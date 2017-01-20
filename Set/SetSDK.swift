@@ -1,11 +1,11 @@
 import Foundation
 
-class Set {
+public class SetSDK {
   
-  public static let sharedInstance: Set = Set()
+  public static let sharedInstance: SetSDK = SetSDK()
   
   public static func launch(appToken: String) {
-    Set.sharedInstance.launch(appToken: appToken)
+    SetSDK.sharedInstance.launch(appToken: appToken)
   }
   
   private init() {
