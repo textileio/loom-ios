@@ -13,7 +13,8 @@ public struct TransitionsInput {
   }
 }
 
-/// A StreamHist, a collection of agglomeratively added measurements along 1D
+/// Transitions is a set of Transitions from any Id -> Id pair
+/// Examples include PlaceId -> PlaceId, StateId -> StateId, PlaceId->ActivityId, etc
 public class Transitions: Sketch {
   
   /// String identifier
