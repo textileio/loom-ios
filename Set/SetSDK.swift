@@ -4,18 +4,18 @@ import RealmSwift
 import Sketches
 
 public class SetSDK {
-  
+
   let locationService = SetLocationService()
-  
+
   private let disposeBag = DisposeBag()
 //  private let realm: Realm!
-  
+
   fileprivate init() {
-    
+
   }
-  
+
   fileprivate func launch(appToken: String, userId: String) {
-    
+
     SetAPIClient.instance.login(withAppToken: appToken)
       .flatMap { [unowned self] _ in
         return self.createRealm(forUserId: userId)
@@ -23,7 +23,7 @@ public class SetSDK {
       .subscribe { realm in
         print(realm)
       }
-    
+
 //    locationService.start()
 //    
 //    let places = Places()
@@ -37,9 +37,6 @@ public class SetSDK {
 //        print("Got some data: \(data)")
 //      })
 //      .addDisposableTo(disposeBag)
-    
-    
-    
   }
   
   private func createRealm(forUserId userId: String) -> Observable<Realm> {
@@ -62,9 +59,9 @@ public class SetSDK {
 // MARK: Static
 
 public extension SetSDK {
-  
+
   fileprivate static let instance: SetSDK = SetSDK()
-  
+
   public static func launch(appToken: String, userId: String, completion: (Error?) -> ()) {
     self.instance.launch(appToken: appToken, userId: userId)
   }
