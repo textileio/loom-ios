@@ -19,9 +19,9 @@ public class SetSDK {
     
     let places = Places()
     
-    
     locationService.locationData
-      .flatMap { location, activityType in
+      .filterForPlaceness()
+      .flatMap { location in
         return places.add(PlacesInput(x: location.coordinate.longitude, y: location.coordinate.latitude, date: location.timestamp))
       }
       .subscribe(onNext: { (data) in
