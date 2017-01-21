@@ -1,5 +1,6 @@
 import Foundation
 import RxSwift
+import Sketches
 
 public class SetSDK {
   
@@ -11,16 +12,24 @@ public class SetSDK {
     
   }
   
-  fileprivate func launch(userId: String) {
+  fileprivate func launch(appToken: String, userId: String) {
     print("Launching Set.")
     
     locationService.start()
     
+    let places = Places()
+    
+    
     locationService.locationData
+      .flatMap { location, activityType in
+        return places.add(PlacesInput(x: location.coordinate.longitude, y: location.coordinate.latitude, date: location.timestamp))
+      }
       .subscribe(onNext: { (data) in
         print("Got some data: \(data)")
       })
       .addDisposableTo(disposeBag)
+    
+    
     
   }
 }
@@ -32,6 +41,6 @@ public extension SetSDK {
   fileprivate static let instance: SetSDK = SetSDK()
   
   public static func launch(appToken: String, userId: String, completion: (Error?) -> ()) {
-    self.instance.launch(userId: userId)
+    self.instance.launch(appToken: appToken, userId: userId)
   }
 }
