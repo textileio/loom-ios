@@ -104,11 +104,13 @@ public class Transitions: Sketch {
       
       if let idx = transitions.index(of: check) {
         //merge(
-        transitions[idx].count += check.count
+        transitions[idx].count += transition.count
         update.changed.insert(transitions[idx])
+        update.merged = (transitions[idx], transition)
       } else {
         transitions.insert(check)
         update.added = check
+        update.merged = (check, transition)
       }
       transitions.remove(transition)
       update.removed.insert(transition)
@@ -124,10 +126,11 @@ public class Transitions: Sketch {
       
       if let idx = transitions.index(of: check) {
         transitions[idx].count += check.count
-        update.changed.insert(transitions[idx])
+        update.merged = (transitions[idx], transition)
       } else {
         transitions.insert(check)
         update.added = check
+        update.merged = (check, transition)
       }
       transitions.remove(transition)
       update.removed.insert(transition)
