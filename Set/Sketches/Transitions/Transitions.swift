@@ -15,6 +15,7 @@ public struct TransitionsInput {
 
 /// Transitions is a set of Transitions from any Id -> Id pair
 /// Examples include PlaceId -> PlaceId, StateId -> StateId, PlaceId->ActivityId, etc
+/// Transitions are Directional. A -> B does not equal B -> A
 public class Transitions: Sketch {
   
   /// String identifier
