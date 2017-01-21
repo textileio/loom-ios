@@ -44,7 +44,7 @@ public class Transitions: Sketch {
    - Returns: A string ID based on the two IDs
    */
   private func generateId(leftId: String, rightId: String) -> String {
-    return leftId + ":" + rightId
+    return leftId + "->" + rightId
   }
   
   /**
