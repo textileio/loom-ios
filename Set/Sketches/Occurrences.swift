@@ -3,9 +3,12 @@ import RxCocoa
 import RxSwift
 import Sketches
 
+/// Sketch of occurence histograms for each places
 class Occurrences: Sketch {
 
+  /// String identifier
   var id: String
+  /// Collection of occurence histograms
   var histograms: Set<Histogram>
 
   /// For Hashable
@@ -13,18 +16,36 @@ class Occurrences: Sketch {
     return id.hashValue
   }
 
+  /**
+   Initializes a new collection of occurence histograms.
+
+   - Parameters:
+   - histograms: A set of histograms to seed with
+   - id: Optional string identifier
+
+   - Returns: A sketch of occurence histograms.
+   */
   init(_ histograms: Set<Histogram> = [], id: String? = nil) {
     self.id = id ?? UUID().uuidString
     self.histograms = histograms
   }
 
-  /// Adds an input to the sketch
+  /**
+   Handles a places sketch update.
+   1) Creates a new histogram with a single occurence (time) from the added place
+   2) Merges the two histograms corresponding to the two merged places
+
+   - Parameters:
+   - input: A places sketch update
+
+   - Returns: A histogram sketch update.
+   */
   func add(_ input: SketchUpdate<Place>) -> SketchUpdate<Histogram> {
     var update = SketchUpdate<Histogram>()
 
     if let addedPlace = input.added {
       let newHistogram = Histogram(id: addedPlace.id)
-      _ = newHistogram.add(Double(addedPlace.lastUpdate))
+      _ = newHistogram.add(Double(addedPlace.lastUpdate)) // write these bin changes to realm
       histograms.insert(newHistogram)
       update.added = newHistogram
     }
@@ -32,17 +53,29 @@ class Occurrences: Sketch {
     if let mergedPlaces = input.merged {
       if let primary = find(byId: mergedPlaces.0.id),
         let secondary = find(byId: mergedPlaces.1.id) {
-        let merged = merge(primary, with: secondary)
-        update.merged = (merged, secondary)
+        _ = merge(primary, with: secondary) // write these bin changes to realm
+        update.merged = (primary, secondary)
+        update.changed.insert(primary)
+        histograms.remove(secondary)
+        update.removed.insert(secondary)
       }
     }
 
-    return update
+    return update.distinct()
   }
 
-  func merge(_ primary: Histogram, with: Histogram, kmax: Int? = nil) -> Histogram {
+  /**
+   Merges two occurence histograms.
+
+   - Parameters:
+   - primary: Histogram to update
+   - with: Histogram to merge into primary
+
+   - Returns: A tuple containing the id of and distance to the nearest neighbor.
+   */
+  func merge(_ primary: Histogram, with: Histogram, kmax: Int? = nil) -> SketchUpdate<Bin> {
     if with.count == 0 { // Probably using sum here
-      return primary
+      return SketchUpdate<Bin>()
     }
     for bin in with.bins {
       bin.parentId = primary.id
@@ -66,10 +99,17 @@ class Occurrences: Sketch {
     } else if with.domainMax != DBL_MIN {
       primary.domainMax = Double(max(primary.domainMax, with.domainMax))
     }
-    _ = primary.trim()
-    return primary
+    return primary.trim()
   }
 
+  /**
+   Finds the histogram with the given id.
+
+   - Parameters:
+   - byId: The id of the histogram to find
+
+   - Returns: The histogram if found.
+   */
   func find(byId id: String) -> Histogram? {
     return histograms.filter{ $0.id == id }.first
   }

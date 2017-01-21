@@ -25,18 +25,25 @@ public class SetSDK {
       }
 
 //    locationService.start()
-//    
+//
 //    let places = Places()
-//    
+//    let occurrences = Occurrences()
+//
 //    locationService.locationData
 //      .filterForPlaceness()
 //      .flatMap { location in
-//        return places.add(PlacesInput(x: location.coordinate.longitude, y: location.coordinate.latitude, date: location.timestamp))
+//        return places.add(PlacesInput(x: location.coordinate.longitude,
+//                                      y: location.coordinate.latitude,
+//                                      date: location.timestamp))
 //      }
-//      .subscribe(onNext: { (data) in
+//      .flatMap { update in
+//        return occurrences.add(update)
+//      }
+//      .subscribe(onNext: { data in
 //        print("Got some data: \(data)")
 //      })
 //      .addDisposableTo(disposeBag)
+
   }
   
   private func createRealm(forUserId userId: String) -> Observable<Realm> {
