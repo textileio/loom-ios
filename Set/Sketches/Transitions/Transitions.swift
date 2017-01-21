@@ -22,6 +22,8 @@ public class Transitions: Sketch {
   public var id: String
   /// Set collection of current bins
   public var transitions: Set<Transition>
+  /// Int count of all observed transitions
+  public var count: Int
   
   /**
    Initializes a new collection of Transitions.
@@ -34,6 +36,10 @@ public class Transitions: Sketch {
   public init (transitions: Set<Transition> = [], id: String? = nil) {
     self.id = id ?? UUID().uuidString
     self.transitions = transitions
+    self.count = 0
+    for t in transitions {
+      self.count += t.count
+    }
   }
   
   /**
@@ -68,6 +74,7 @@ public class Transitions: Sketch {
       transitions.insert(assoc)
       update.added = assoc
     }
+    count += 1
     return update.distinct()
   }
   
@@ -89,6 +96,7 @@ public class Transitions: Sketch {
       transition.contains(anyId: stateA) && transition.contains(anyId: stateB)
     }
     selfself.forEach { transition in
+      count -= transition.count // these were false transitions, remove them from the count
       transitions.remove(transition)
       update.removed.insert(transition)
     }
