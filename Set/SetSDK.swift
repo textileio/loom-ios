@@ -13,21 +13,25 @@ public class SetSDK {
   }
   
   fileprivate func launch(appToken: String, userId: String) {
-    print("Launching Set.")
     
-    locationService.start()
-    
-    let places = Places()
-    
-    locationService.locationData
-      .filterForPlaceness()
-      .flatMap { location in
-        return places.add(PlacesInput(x: location.coordinate.longitude, y: location.coordinate.latitude, date: location.timestamp))
+    SetAPIClient.instance.login(withAppToken: appToken)
+      .subscribe { event in
+        print(event)
       }
-      .subscribe(onNext: { (data) in
-        print("Got some data: \(data)")
-      })
-      .addDisposableTo(disposeBag)
+    
+//    locationService.start()
+//    
+//    let places = Places()
+//    
+//    locationService.locationData
+//      .filterForPlaceness()
+//      .flatMap { location in
+//        return places.add(PlacesInput(x: location.coordinate.longitude, y: location.coordinate.latitude, date: location.timestamp))
+//      }
+//      .subscribe(onNext: { (data) in
+//        print("Got some data: \(data)")
+//      })
+//      .addDisposableTo(disposeBag)
     
     
     
