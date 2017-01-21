@@ -1,0 +1,96 @@
+import Moya
+
+enum SetAPI {
+  case signUp(displayName: String, authorization: String)
+  case login(authorization: String)
+  case uploadPoints(userId: String, pointsJSON: [[String: Any]])
+  case uploadClusters(userId: String, clustersJSON: [[String: Any]])
+}
+
+extension SetAPI: TargetType {
+  
+  static let endpointClosure: MoyaProvider<SetAPI>.EndpointClosure = { (target: SetAPI) -> Endpoint<SetAPI> in
+    let defaultEndpoint = MoyaProvider.defaultEndpointMapping(for: target)
+    let withEncoding = defaultEndpoint.adding(newParameterEncoding: target.parameterEncoding)
+    if let headers = target.additionalHeaders {
+      return withEncoding.adding(newHTTPHeaderFields: headers)
+    }
+    return withEncoding
+  }
+  
+  var baseURL: URL { return URL(string: Bundle.main.object(forInfoDictionaryKey: "SetAPIUrl") as! String)! }
+  
+  var path: String {
+    switch self {
+    case .signUp:
+      return "/users"
+    case .login:
+      return "/users/login"
+    case .uploadPoints(let userId, _):
+      return "/users/\(userId)/points"
+    case .uploadClusters(let userId, _):
+      return "/users/\(userId)/clusters"
+    }
+  }
+  
+  var method: Moya.Method {
+    switch self {
+    case .signUp, .login, .uploadPoints, .uploadClusters:
+      return .post
+    }
+  }
+  
+  var parameters: [String : Any]? {
+    switch self {
+    case .signUp(let displayName, _):
+      return [
+        "display_name": displayName
+      ]
+    case .login(let authorization):
+      return ["x-set-authorization": authorization]
+    case .uploadPoints(_, let pointsJSON):
+      return [
+        "features": pointsJSON,
+        "type": "FeatureCollection"
+      ]
+    case .uploadClusters(_, let clustersJSON):
+      return [
+        "features": clustersJSON,
+        "type": "FeatureCollection"
+      ]
+    }
+  }
+  
+  var sampleData: Data {
+    switch self {
+    case .signUp, .login:
+      return "".utf8Encoded
+    case .uploadPoints, .uploadClusters:
+      return "".utf8Encoded
+    }
+  }
+  
+  var task: Task {
+    switch self {
+    case .signUp, .login, .uploadPoints, .uploadClusters:
+      return .request
+    }
+  }
+  
+  var parameterEncoding: Moya.ParameterEncoding {
+    switch self {
+    case .signUp, .login, .uploadPoints, .uploadClusters:
+      return JSONEncoding.default
+    }
+  }
+  
+  var additionalHeaders: [String: String]? {
+    switch self {
+    case .signUp(_, let authorization):
+      return ["x-set-authorization": authorization]
+    default:
+      return nil
+    }
+  }
+  
+}

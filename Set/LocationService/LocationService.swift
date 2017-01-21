@@ -3,18 +3,10 @@ import CoreLocation
 import CoreMotion
 import RxSwift
 
-public enum SetActivityType: Int {
-  case unknown = -1
-  case stationary = 0
-  case walking = 1
-  case running = 2
-  case automotive = 3
-}
+class SetLocationService {
 
-public class SetLocationService {
-
-  public let authorized: Observable<Bool>
-  public private(set) var locationData: Observable<(CLLocation, SetActivityType)>!
+  let authorized: Observable<Bool>
+  private(set) var locationData: Observable<(CLLocation, SetActivityType)>!
 
   private let locationManager = CLLocationManager()
   private let activities = CMMotionActivityManager().rx_activity
@@ -24,7 +16,7 @@ public class SetLocationService {
   private var nextLocationTimestampMin = Date()
   private var currentActivityType = SetActivityType.unknown
 
-  public init() {
+  init() {
     
     authorized = Observable.deferred { [weak locationManager] _ -> Observable<CLAuthorizationStatus> in
       let status = CLLocationManager.authorizationStatus()
@@ -65,7 +57,7 @@ public class SetLocationService {
     bindStoredState()
   }
 
-  public func start() {
+  func start() {
     locationManager.allowsBackgroundLocationUpdates = true
     locationManager.pausesLocationUpdatesAutomatically = false
     locationManager.requestAlwaysAuthorization()
@@ -78,7 +70,7 @@ public class SetLocationService {
     locationManager.startMonitoringSignificantLocationChanges()
   }
 
-  public func stop() {
+  func stop() {
     locationManager.stopUpdatingLocation()
     locationManager.stopMonitoringSignificantLocationChanges()
   }
