@@ -3,21 +3,15 @@ import RxSwift
 
 public class SetSDK {
   
-  public static let sharedInstance: SetSDK = SetSDK()
-  
-  public static func launch(appToken: String) {
-    SetSDK.sharedInstance.launch(appToken: appToken)
-  }
-  
   let locationService = SetLocationService()
   
   private let disposeBag = DisposeBag()
   
-  private init() {
+  fileprivate init() {
     
   }
   
-  private func launch(appToken: String) {
+  fileprivate func launch(userId: String) {
     print("Launching Set.")
     
     locationService.start()
@@ -28,5 +22,16 @@ public class SetSDK {
       })
       .addDisposableTo(disposeBag)
     
+  }
+}
+
+// MARK: Static
+
+public extension SetSDK {
+  
+  fileprivate static let instance: SetSDK = SetSDK()
+  
+  public static func launch(appToken: String, userId: String, completion: (Error?) -> ()) {
+    self.instance.launch(userId: userId)
   }
 }
