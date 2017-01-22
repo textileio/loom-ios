@@ -1,3 +1,4 @@
+import Foundation
 import RealmSwift
 
 public class SetPoint: Object {
@@ -21,8 +22,7 @@ public class SetPoint: Object {
     self.datetime = datetime
     self.timestamp = datetime.iso8601
   }
-  // swiftlint:enable function_parameter_count
-  
+
   func toJSON(withUserId userId: String) -> [String: Any] {
     return [
       "geometry": [
@@ -40,4 +40,42 @@ public class SetPoint: Object {
       "type": "Feature"
     ]
   }
+}
+
+class RealmPlace: Object {
+  dynamic var id: String = ""
+  dynamic var count: Int = 1
+  dynamic var mass: Double = 0.0
+  dynamic var medianX: Double = 0.0
+  dynamic var medianY: Double = 0.0
+  dynamic var rawMedianX: Double = 0.0
+  dynamic var rawMedianY: Double = 0.0
+  dynamic var neighborId: String = ""
+  dynamic var distToNeighbor: Double = 0.0
+  dynamic var lastUpdate: Double = 0.0
+  dynamic var predictedParent: String = ""
+}
+
+class RealmBin: Object {
+  dynamic var id: String = ""
+  dynamic var center: Double = 0.0
+  dynamic var count: Int = 1
+  dynamic var bucketId: String = ""
+  dynamic var parentId: String = ""
+}
+
+class RealmHistogram: Object {
+  dynamic var id: String = ""
+  dynamic var kmax: Int = 48
+  dynamic var domainMin: Double = DBL_MAX
+  dynamic var domainMax: Double = DBL_MIN
+  dynamic var isWeighted: Bool = false
+}
+
+class RealmTransition: Object {
+  dynamic var id: String = ""
+  dynamic var leftId: String = ""
+  dynamic var rightId: String = ""
+  dynamic var count: Int = 1
+  dynamic var parentId: String = ""
 }

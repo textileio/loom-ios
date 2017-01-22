@@ -1,6 +1,7 @@
 import Foundation
 import RxCocoa
 import RxSwift
+import RealmSwift
 import Sketches
 
 /// Sketch of occurence histograms for each places
@@ -10,6 +11,8 @@ class Occurrences: Sketch {
   var id: String
   /// Collection of occurence histograms
   var histograms: Set<Histogram>
+  /// Realm realm
+  var realm: Realm!
 
   /// For Hashable
   var hashValue: Int {
@@ -25,9 +28,10 @@ class Occurrences: Sketch {
 
    - Returns: A sketch of occurence histograms.
    */
-  init(_ histograms: Set<Histogram> = [], id: String = UUID().uuidString) {
-    self.id = id
+  init(_ histograms: Set<Histogram> = [], realm: Realm) {
+    self.id = UUID().uuidString
     self.histograms = histograms
+    self.realm = realm
   }
 
   /**
