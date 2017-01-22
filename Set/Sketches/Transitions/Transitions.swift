@@ -22,6 +22,10 @@ public class Transitions: Sketch {
   public var transitions: Set<Transition>
   /// Int count of all observed transitions
   public var count: Int
+  /// For Hashable
+  public var hashValue: Int {
+    return id.hashValue
+  }
   
   /**
    Initializes a new collection of Transitions.
@@ -109,11 +113,11 @@ public class Transitions: Sketch {
         //merge(
         transitions[idx].count += transition.count
         update.changed.insert(transitions[idx])
-        update.merged = (transitions[idx], transition)
+        update.merged = [(transitions[idx], transition)]
       } else {
         transitions.insert(check)
         update.added = check
-        update.merged = (check, transition)
+        update.merged = [(check, transition)]
       }
       transitions.remove(transition)
       update.removed.insert(transition)
@@ -129,15 +133,27 @@ public class Transitions: Sketch {
       
       if let idx = transitions.index(of: check) {
         transitions[idx].count += check.count
-        update.merged = (transitions[idx], transition)
+        update.merged = [(transitions[idx], transition)]
       } else {
         transitions.insert(check)
         update.added = check
-        update.merged = (check, transition)
+        update.merged = [(check, transition)]
       }
       transitions.remove(transition)
       update.removed.insert(transition)
     }
     return update.distinct()
   }
+}
+
+// MARK: Hashable
+
+/// Hashable: Equal operator
+public func == (lhs: Transitions, rhs: Transitions) -> Bool {
+  return lhs.id == rhs.id
+}
+
+/// Hashable: Not-equal operator
+public func != (lhs: Transitions, rhs: Transitions) -> Bool {
+  return !(lhs.id == rhs.id)
 }
