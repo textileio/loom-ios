@@ -51,7 +51,7 @@ class RealmPlace: Object {
   dynamic var rawMedianY: Double = 0.0
   dynamic var neighborId: String = ""
   dynamic var distToNeighbor: Double = 0.0
-  dynamic var lastUpdate: Double = 0.0
+  dynamic var lastUpdate: Date = Date()
   dynamic var predictedParent: String = ""
 }
 

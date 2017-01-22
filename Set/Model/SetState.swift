@@ -5,7 +5,7 @@ class SetState {
   var start: Date
   var end: Date
   
-  init(type: Int, id: String, start: Date, end: Date) {
+  init(type: Int = -1, id: String = "", start: Date = Date(), end: Date = Date()) {
     self.type = type
     self.id = id
     self.start = start

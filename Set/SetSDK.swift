@@ -61,8 +61,8 @@ public class SetSDK {
     // Create the module that will save all raw locations to Realm
     rawLocationPersistor = RawLocationPersistor(rawLocationData: rawLocationData, realm: realm)
     
-    let placesSketch = Places()
-    
+    // Maintain the places sketch
+    let placesSketch = Places() // TODO: Init with saved Places
     let placesUpdates = rawLocationData
       .filterForPlaceness()
       .flatMap { location  -> Observable<SketchUpdate<Place>> in
@@ -75,8 +75,8 @@ public class SetSDK {
       }
       .shareReplay(0)
     
-    let checkInOut = SetCheckInOut()
-    
+    // Maintain check in/out
+    let checkInOut = SetCheckInOut() // TODO: Init with last saved SetState
     placesUpdates
       .flatMap { placeUpdate -> Observable<(SetState, SetState)> in
         guard let added = placeUpdate.added else { return Observable.empty() }
@@ -84,18 +84,15 @@ public class SetSDK {
         state.id = added.predictedParent
         state.start = added.lastUpdate
         state.end = added.lastUpdate
-        checkInOut.add(<#T##state: SetState##SetState#>)
+        return checkInOut.add(state)
       }
     
+    // Maintain the occurrences sketch
     let occurrences = Occurrences(realm: realm)
-    
     placesUpdates
       .flatMap { update -> Observable<SketchUpdate<Histogram>> in
         return occurrences.add(update)
       }
-      .subscribe(onNext: { update in
-        print(update)
-      })
   }
   
   private func createRealm(forUserId userId: String) -> Observable<Realm> {

@@ -49,7 +49,7 @@ class Occurrences: Histograms {
 
     if let addedPlace = input.added {
       let newHistogram = Histogram(id: addedPlace.id)
-      _ = newHistogram.add(Double(addedPlace.lastUpdate)) // write these bin changes to realm
+      _ = newHistogram.add(Double(addedPlace.lastUpdate.timeIntervalSince1970)) // write these bin changes to realm
       histograms.insert(newHistogram)
       update.added = newHistogram
     }
