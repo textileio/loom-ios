@@ -50,11 +50,11 @@ class Occurrences: Sketch {
       update.added = newHistogram
     }
 
-    if let mergedPlaces = input.merged {
+    input.merged.forEach { mergedPlaces in
       if let primary = find(byId: mergedPlaces.0.id),
         let secondary = find(byId: mergedPlaces.1.id) {
         _ = merge(primary, with: secondary) // write these bin changes to realm
-        update.merged = (primary, secondary)
+        update.merged.append((primary, secondary))
         update.changed.insert(primary)
         histograms.remove(secondary)
         update.removed.insert(secondary)
