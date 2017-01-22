@@ -1,5 +1,6 @@
 import Foundation
 import RxSwift
+import RealmSwift
 import Sketches
 
 public class SetSDK {
@@ -7,6 +8,7 @@ public class SetSDK {
   let locationService = SetLocationService()
   
   private let disposeBag = DisposeBag()
+//  private let realm: Realm!
   
   fileprivate init() {
     
@@ -15,8 +17,11 @@ public class SetSDK {
   fileprivate func launch(appToken: String, userId: String) {
     
     SetAPIClient.instance.login(withAppToken: appToken)
-      .subscribe { event in
-        print(event)
+      .flatMap { [unowned self] _ in
+        return self.createRealm(forUserId: userId)
+      }
+      .subscribe { realm in
+        print(realm)
       }
     
 //    locationService.start()
@@ -35,6 +40,22 @@ public class SetSDK {
     
     
     
+  }
+  
+  private func createRealm(forUserId userId: String) -> Observable<Realm> {
+    return Observable.create { observer -> Disposable in
+      var config = Realm.Configuration()
+      config.fileURL = config.fileURL!.deletingLastPathComponent().appendingPathComponent("\(userId).realm")
+      do {
+        let realm = try Realm(configuration: config)
+        observer.onNext(realm)
+        observer.onCompleted()
+      }
+      catch {
+        observer.onError(error)
+      }
+      return Disposables.create()
+    }
   }
 }
 
