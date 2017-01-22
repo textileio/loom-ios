@@ -1,85 +1,64 @@
 import Foundation
-import RxCocoa
 import RxSwift
-import RealmSwift
 import Sketches
+
+/// Used for the argument type of Occurrences.add()
+struct OccurrencesInput {
+  let id: String
+  let date: Date
+
+  init(id: String, date: Date) {
+    self.id = id
+    self.date = date
+  }
+}
 
 /// Sketch of occurence histograms for each places
 class Occurrences: Histograms {
-
-  /// String identifier
-  var id: String
   /// Collection of occurence histograms
   var histograms: Set<Histogram>
-  /// Realm realm
-  var realm: Realm!
-  /// Dispose bag
-  var disposeBag: DisposeBag!
-
-  /// For Hashable
-  var hashValue: Int {
-    return id.hashValue
-  }
 
   /**
    Initializes a new collection of occurence histograms.
 
    - Parameters:
    - histograms: A set of histograms to seed with
-   - id: Optional string identifier
 
    - Returns: A sketch of occurence histograms.
    */
-  init(_ histograms: Set<Histogram> = [], realm: Realm) {
-    self.id = UUID().uuidString
+  init(_ histograms: Set<Histogram> = []) {
     self.histograms = histograms
-    self.realm = realm
   }
 
   /**
-   Handles a places sketch update.
-   1) Creates a new histogram with a single occurence (time) from the added place
-   2) Merges the two histograms corresponding to the two merged places
+   Adds an input to the sketch.
 
    - Parameters:
-   - input: A places sketch update
+   - input: OccurrencesInput
 
    - Returns: A histogram sketch update.
    */
-  func add(_ input: SketchUpdate<Place>) -> SketchUpdate<Histogram> {
+  func add(_ input: OccurrencesInput) -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) {
     var update = SketchUpdate<Histogram>()
 
-    if let addedPlace = input.added {
-      let newHistogram = Histogram(id: addedPlace.id)
-      sync(newHistogram.add(Double(addedPlace.lastUpdate.timeIntervalSince1970)))
-      histograms.insert(newHistogram)
-      update.added = newHistogram
-    }
+    let newHistogram = Histogram(id: input.id)
+    let binUpdate = newHistogram.add(input.date.timeIntervalSince1970)
+    histograms.insert(newHistogram)
+    update.added = newHistogram
 
-    input.merged.forEach { mergedPlaces in
-      if let primary = find(byId: mergedPlaces.0.id),
-        let secondary = find(byId: mergedPlaces.1.id) {
-        sync(merge(primary, with: secondary))
-        update.merged.append((primary, secondary))
-        update.changed.insert(primary)
-        histograms.remove(secondary)
-        update.removed.insert(secondary)
-      }
-    }
+    // TODO: move to main chain
+//    input.merged.forEach { mergedPlaces in
+//      if let primary = find(byId: mergedPlaces.0.id),
+//        let secondary = find(byId: mergedPlaces.1.id) {
+//        sync(merge(primary, with: secondary))
+//        update.merged.append((primary, secondary))
+//        update.changed.insert(primary)
+//        histograms.remove(secondary)
+//        update.removed.insert(secondary)
+//      }
+//    }
 
-    return update.distinct()
+    return (update, binUpdate)
   }
 
-}
-
-// MARK: Hashable
-
-/// Hashable: Equal operator
-func == (lhs: Occurrences, rhs: Occurrences) -> Bool {
-  return lhs.id == rhs.id
-}
-
-/// Hashable: Not-equal operator
-func != (lhs: Occurrences, rhs: Occurrences) -> Bool {
-  return !(lhs.id == rhs.id)
 }

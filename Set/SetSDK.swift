@@ -77,22 +77,43 @@ public class SetSDK {
     
     // Maintain check in/out
     let checkInOut = SetCheckInOut() // TODO: Init with last saved SetState
-    placesUpdates
-      .flatMap { placeUpdate -> Observable<(SetState, SetState)> in
-        guard let added = placeUpdate.added else { return Observable.empty() }
+    let checkInOutUpdates = placesUpdates
+      .flatMap { placesUpdate -> Observable<(SetState, SetState)> in
+        guard let added = placesUpdate.added else { return Observable.empty() }
         let state = SetState()
         state.id = added.predictedParent
         state.start = added.lastUpdate
         state.end = added.lastUpdate
         return checkInOut.add(state)
       }
-    
-    // Maintain the occurrences sketch
-    let occurrences = Occurrences(realm: realm)
-    placesUpdates
-      .flatMap { update -> Observable<SketchUpdate<Histogram>> in
-        return occurrences.add(update)
+
+    // Maintain transitions sketch
+    let transitions = Transitions()
+    let transitionsUpdates = checkInOutUpdates
+      .flatMap { stateChange -> Observable<SketchUpdate<Transition>> in
+        return transitions.add(TransitionsInput(leftId: stateChange.0.id,
+                                                rightId: stateChange.1.id))
       }
+
+    // Maintain the occurrences sketch
+    let occurrences = Occurrences()
+    placesUpdates
+      .flatMap { placesUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
+        guard let added = placesUpdate.added else { return Observable.empty() }
+        return occurrences.add(OccurrencesInput(id: added.id, date: added.lastUpdate))
+      }
+
+    // Maintain the durations sketch
+    let durations = Durations()
+    // TODO: ensure both are latest?
+    Observable.combineLatest(transitionsUpdates, checkInOutUpdates) { $0 }
+      .flatMap { transitionUpdate, stateChange -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
+        guard let added = transitionUpdate.added else { return Observable.empty() }
+        let duration = stateChange.0.end.timeIntervalSince1970
+          - stateChange.0.start.timeIntervalSince1970
+        return durations.add(DurationsInput(id: added.id, duration: duration))
+      }
+
   }
   
   private func createRealm(forUserId userId: String) -> Observable<Realm> {

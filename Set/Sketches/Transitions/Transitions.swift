@@ -35,8 +35,8 @@ public class Transitions: Sketch {
    
    - Returns: A collection of bins.
    */
-  public init (transitions: Set<Transition> = [], id: String = UUID().uuidString) {
-    self.id = id
+  public init(transitions: Set<Transition> = []) {
+    self.id = UUID().uuidString
     self.transitions = transitions
     self.count = transitions.reduce(0) { $0 + $1.count }
   }
@@ -109,8 +109,6 @@ public class Transitions: Sketch {
     }
     return result
   }
-  
-  
   
   /**
    Adds a transition

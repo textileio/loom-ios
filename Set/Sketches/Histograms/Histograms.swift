@@ -1,21 +1,10 @@
 import Foundation
 import Sketches
 import RxSwift
-import RealmSwift
-import RxRealm
 
-protocol Histograms: Sketch {
-  /// String identifier
-  var id: String { get }
-  /// Collection of occurence histograms
+protocol Histograms: SketchSketch {
+  /// Collection of histograms
   var histograms: Set<Histogram> { get set }
-  /// Realm realm
-  var realm: Realm! { get }
-  /// Dispose bag
-  var disposeBag: DisposeBag! { get }
-
-  /// For Hashable
-  var hashValue: Int { get }
 }
 
 extension Histograms {
@@ -29,9 +18,10 @@ extension Histograms {
 
    - Returns: A tuple containing the id of and distance to the nearest neighbor.
    */
-  func merge(_ primary: Histogram, with: Histogram, kmax: Int? = nil) -> SketchUpdate<Bin> {
+  mutating func merge(_ primary: Histogram, with: Histogram, kmax: Int? = nil) -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) {
+    var update = SketchUpdate<Histogram>()
     if with.count == 0 { // Probably using sum here
-      return SketchUpdate<Bin>()
+      return (update, SketchUpdate<Bin>())
     }
     for bin in with.bins {
       bin.parentId = primary.id
@@ -55,7 +45,14 @@ extension Histograms {
     } else if with.domainMax != DBL_MIN {
       primary.domainMax = Double(max(primary.domainMax, with.domainMax))
     }
-    return primary.trim()
+
+    let binUpdate = primary.trim()
+
+    update.merged.append((primary, with))
+    update.changed.insert(primary)
+    histograms.remove(with)
+    update.removed.insert(with)
+    return (update, binUpdate)
   }
 
   /**
@@ -70,22 +67,22 @@ extension Histograms {
     return histograms.filter{ $0.id == id }.first
   }
 
-  func sync(_ update: SketchUpdate<Bin>) {
-    if let added = update.added {
-      Observable.from(object: RealmMapper.from(added))
-        .subscribe(realm.rx.add())
-        .addDisposableTo(disposeBag)
-    }
-    update.changed.forEach { bin in
-      Observable.from(object: RealmMapper.from(bin))
-        .subscribe(realm.rx.add(update: true))
-        .addDisposableTo(disposeBag)
-    }
-    update.removed.forEach { bin in
-      Observable.from(object: RealmMapper.from(bin))
-        .subscribe(realm.rx.delete())
-        .addDisposableTo(disposeBag)
-    }
-  }
+//  func sync(_ update: SketchUpdate<Bin>) {
+//    if let added = update.added {
+//      Observable.from(object: RealmMapper.from(added))
+//        .subscribe(realm.rx.add())
+//        .addDisposableTo(disposeBag)
+//    }
+//    update.changed.forEach { bin in
+//      Observable.from(object: RealmMapper.from(bin))
+//        .subscribe(realm.rx.add(update: true))
+//        .addDisposableTo(disposeBag)
+//    }
+//    update.removed.forEach { bin in
+//      Observable.from(object: RealmMapper.from(bin))
+//        .subscribe(realm.rx.delete())
+//        .addDisposableTo(disposeBag)
+//    }
+//  }
 
 }
