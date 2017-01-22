@@ -13,6 +13,8 @@ class Occurrences: Histograms {
   var histograms: Set<Histogram>
   /// Realm realm
   var realm: Realm!
+  /// Dispose bag
+  var disposeBag: DisposeBag!
 
   /// For Hashable
   var hashValue: Int {
@@ -49,7 +51,7 @@ class Occurrences: Histograms {
 
     if let addedPlace = input.added {
       let newHistogram = Histogram(id: addedPlace.id)
-      _ = newHistogram.add(Double(addedPlace.lastUpdate.timeIntervalSince1970)) // write these bin changes to realm
+      sync(newHistogram.add(Double(addedPlace.lastUpdate.timeIntervalSince1970)))
       histograms.insert(newHistogram)
       update.added = newHistogram
     }
@@ -57,7 +59,7 @@ class Occurrences: Histograms {
     input.merged.forEach { mergedPlaces in
       if let primary = find(byId: mergedPlaces.0.id),
         let secondary = find(byId: mergedPlaces.1.id) {
-        _ = merge(primary, with: secondary) // write these bin changes to realm
+        sync(merge(primary, with: secondary))
         update.merged.append((primary, secondary))
         update.changed.insert(primary)
         histograms.remove(secondary)

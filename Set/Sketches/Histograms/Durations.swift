@@ -24,6 +24,8 @@ class Durations: Histograms {
   var histograms: Set<Histogram>
   /// Realm realm
   var realm: Realm!
+  /// Dispose bag
+  var disposeBag: DisposeBag!
 
   /// For Hashable
   var hashValue: Int {

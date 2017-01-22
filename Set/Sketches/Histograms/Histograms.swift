@@ -1,11 +1,19 @@
 import Foundation
 import Sketches
+import RxSwift
+import RealmSwift
+import RxRealm
 
 protocol Histograms: Sketch {
   /// String identifier
   var id: String { get }
   /// Collection of occurence histograms
   var histograms: Set<Histogram> { get set }
+  /// Realm realm
+  var realm: Realm! { get }
+  /// Dispose bag
+  var disposeBag: DisposeBag! { get }
+
   /// For Hashable
   var hashValue: Int { get }
 }
@@ -60,6 +68,24 @@ extension Histograms {
    */
   func find(byId id: String) -> Histogram? {
     return histograms.filter{ $0.id == id }.first
+  }
+
+  func sync(_ update: SketchUpdate<Bin>) {
+    if let added = update.added {
+      Observable.from(object: RealmMapper.from(added))
+        .subscribe(realm.rx.add())
+        .addDisposableTo(disposeBag)
+    }
+    update.changed.forEach { bin in
+      Observable.from(object: RealmMapper.from(bin))
+        .subscribe(realm.rx.add(update: true))
+        .addDisposableTo(disposeBag)
+    }
+    update.removed.forEach { bin in
+      Observable.from(object: RealmMapper.from(bin))
+        .subscribe(realm.rx.delete())
+        .addDisposableTo(disposeBag)
+    }
   }
 
 }

@@ -3,7 +3,7 @@ import Sketches
 
 struct RealmMapper {
 
-  func from(_ view: Place) -> RealmPlace {
+  static func from(_ view: Place) -> RealmPlace {
     let model = RealmPlace()
     model.id = view.id
     model.count = view.count
@@ -19,7 +19,7 @@ struct RealmMapper {
     return model
   }
 
-  func to(_ model: RealmPlace) -> Place {
+  static func to(_ model: RealmPlace) -> Place {
     let view = Place(center: [model.medianX, model.medianY],
                      date: model.lastUpdate,
                      id: model.id)
@@ -34,7 +34,7 @@ struct RealmMapper {
     return view
   }
 
-  func from(_ view: Bin) -> RealmBin {
+  static func from(_ view: Bin) -> RealmBin {
     let model = RealmBin()
     model.id = view.id
     model.center = view.center
@@ -44,7 +44,7 @@ struct RealmMapper {
     return model
   }
 
-  func to(_ model: RealmBin) -> Bin {
+  static func to(_ model: RealmBin) -> Bin {
     let view = Bin(center: model.center,
                    count: model.count,
                    parentId: model.parentId,
@@ -52,7 +52,7 @@ struct RealmMapper {
     return view
   }
 
-  func from(_ view: Histogram) -> RealmHistogram {
+  static func from(_ view: Histogram) -> RealmHistogram {
     let model = RealmHistogram()
     model.id = view.id
     model.kmax = view.kmax
@@ -63,7 +63,7 @@ struct RealmMapper {
     return model
   }
 
-  func to(_ model: RealmHistogram, bins: [RealmBin]) -> Histogram {
+  static func to(_ model: RealmHistogram, bins: [RealmBin]) -> Histogram {
     let view = Histogram(id: model.id,
                          kmax: model.kmax,
                          isWeighted: model.isWeighted,
@@ -72,7 +72,7 @@ struct RealmMapper {
     return view
   }
 
-  func from(_ view: Transition) -> RealmTransition {
+  static func from(_ view: Transition) -> RealmTransition {
     let model = RealmTransition()
     model.id = view.id
     model.leftId = view.leftId
@@ -82,7 +82,7 @@ struct RealmMapper {
     return model
   }
 
-  func to(_ model: RealmTransition) -> Transition {
+  static func to(_ model: RealmTransition) -> Transition {
     let view = Transition(leftId: model.leftId,
                           rightId: model.rightId,
                           parentId: model.parentId,
@@ -90,7 +90,7 @@ struct RealmMapper {
     return view
   }
   
-  func from(_ view: SetState) -> RealmSetState {
+  static func from(_ view: SetState) -> RealmSetState {
     let model = RealmSetState()
     model.id = view.id
     model.type = view.type
@@ -99,7 +99,7 @@ struct RealmMapper {
     return model
   }
   
-  func to(_ model: RealmSetState) -> SetState {
+  static func to(_ model: RealmSetState) -> SetState {
     let view = SetState(type: model.type,
                         id: model.id,
                         start: model.start,

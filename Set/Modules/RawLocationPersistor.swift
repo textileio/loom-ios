@@ -4,11 +4,11 @@ import RealmSwift
 import RxRealm
 
 class RawLocationPersistor {
-  
+
   let rawLocationData: Observable<(CLLocation, SetActivityType)>
   let realm: Realm
   let disposeBag = DisposeBag()
-  
+
   func setup() {
     rawLocationData
       .map { location, activityType -> RealmPoint in
@@ -25,8 +25,7 @@ class RawLocationPersistor {
       .subscribe(realm.rx.add())
       .addDisposableTo(disposeBag)
   }
-  
-  
+
   init(rawLocationData: Observable<(CLLocation, SetActivityType)>, realm: Realm) {
     self.rawLocationData = rawLocationData
     self.realm = realm
