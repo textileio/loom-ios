@@ -1,6 +1,4 @@
 import Foundation
-import RxSwift
-import RxCocoa
 import Sketches
 
 /// Used for the argument type of Transitions.add()
@@ -33,13 +31,10 @@ public class Transitions: Sketch {
    
    - Returns: A collection of bins.
    */
-  public init (transitions: Set<Transition> = [], id: String? = nil) {
-    self.id = id ?? UUID().uuidString
+  public init (transitions: Set<Transition> = [], id: String = UUID().uuidString) {
+    self.id = id
     self.transitions = transitions
-    self.count = 0
-    for t in transitions {
-      self.count += t.count
-    }
+    self.count = transitions.reduce(0) { $0 + $1.count }
   }
   
   /**
@@ -89,8 +84,6 @@ public class Transitions: Sketch {
    */
   public func merge(_ stateA: String, with stateB: String) -> SketchUpdate<Transition> {
     var update = SketchUpdate<Transition>()
-    let stateA = stateA
-    let stateB = stateB
     // remove self-to-self matches
     let selfself = transitions.filter { transition in
       transition.contains(anyId: stateA) && transition.contains(anyId: stateB)

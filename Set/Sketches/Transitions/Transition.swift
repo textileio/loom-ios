@@ -1,6 +1,4 @@
 import Foundation
-import RxSwift
-import RxCocoa
 
 /// A Transition of any two object's by unique ID
 open class Transition: Hashable {
@@ -13,7 +11,7 @@ open class Transition: Hashable {
   /// Count of transition occurrences
   public var count: Int
   /// A unique id to reference the Bin's parent Histogram
-  public var parentId: String = ""
+  public var parentId: String
   /// For Hashable
   public var hashValue: Int {
     return id.hashValue
