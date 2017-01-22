@@ -37,7 +37,6 @@ public class Transitions: Sketch {
     self.id = id ?? UUID().uuidString
     self.transitions = transitions
     self.count = 0
-    self.transitionState = 1
     for t in transitions {
       self.count += t.count
     }
