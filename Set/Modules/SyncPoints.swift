@@ -7,7 +7,7 @@ class SyncPoints {
   let disposeBag = DisposeBag()
   
   init(realm: Realm) {
-    let points = realm.objects(SetPoint.self)
+    let points = realm.objects(RealmPoint.self)
     Observable.collection(from: points)
       .map { points in
         return "Got \(points.count) points"

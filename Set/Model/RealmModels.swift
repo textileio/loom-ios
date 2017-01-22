@@ -1,7 +1,7 @@
 import Foundation
 import RealmSwift
 
-public class SetPoint: Object {
+public class RealmPoint: Object {
   dynamic public var cluster_id: String = ""
   dynamic public var longitude: Double = 0
   dynamic public var accuracy: Double = 0
@@ -10,8 +10,7 @@ public class SetPoint: Object {
   dynamic public var speed: Double = 0
   dynamic public var datetime: Date = Date()
   dynamic public var timestamp: String = ""
-  
-  // swiftlint:disable function_parameter_count
+
   convenience public init(longitude: Double, latitude: Double, accuracy: Double, motionType: Int, speed: Double, datetime: Date) {
     self.init()
     self.longitude = longitude
@@ -70,6 +69,7 @@ class RealmHistogram: Object {
   dynamic var domainMin: Double = DBL_MAX
   dynamic var domainMax: Double = DBL_MIN
   dynamic var isWeighted: Bool = false
+  dynamic var isGrowable: Bool = true
 }
 
 class RealmTransition: Object {
