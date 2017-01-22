@@ -55,6 +55,64 @@ public class Transitions: Sketch {
   }
   
   /**
+   Gets a stored transition if it exists, else null
+   
+   - Parameters:
+   - leftId: String ID
+   - rightId: String ID
+   
+   - Returns: A Transition or nil
+   */
+  public func getTransition(leftId: String, rightId: String) -> Transition? {
+    let customId = generateId(leftId: leftId, rightId: rightId)
+    let assoc = Transition(leftId: leftId, rightId: rightId, parentId: self.id, id: customId)
+    if let idx = transitions.index(of: assoc) {
+      return transitions[idx]
+    }
+    return nil
+  }
+  
+  /**
+   Visitation count from state.
+   
+   - Parameters:
+   - leftId: The string ID to count visitations from.
+   */
+  public func visitationFrom( leftId: String ) -> Int {
+    var result = 0
+    for transition in transitions.filter({ $0.leftId == leftId }) {
+      result += transition.count
+    }
+    return result
+  }
+  
+  /**
+   Visitation count from state.
+   
+   - Parameters:
+   - leftId: The string ID to count visitations from.
+   */
+  public func queryFrom( leftId: String ) -> Array<Transition> {
+    return transitions.filter{ $0.leftId == leftId }
+  }
+  
+  /**
+   Visitation count to state.
+   
+   - Parameters:
+   - rightId: The string ID to count visitations to.
+   */
+  public func visitationTo( rightId: String ) -> Int {
+    var result = 0
+    for transition in transitions.filter({ $0.rightId == rightId }) {
+      result += transition.count
+    }
+    return result
+  }
+  
+  
+  
+  /**
    Adds a transition
    
    - Parameters:
