@@ -69,6 +69,7 @@ class RealmHistogram: Object {
   dynamic var domainMin: Double = DBL_MAX
   dynamic var domainMax: Double = DBL_MIN
   dynamic var isWeighted: Bool = false
+  dynamic var isGrowable: Bool = true
 }
 
 class RealmTransition: Object {
