@@ -16,24 +16,54 @@ class Markov {
    - Parameters:
    - leftId: ID of the start State.
    - duration: the measured duration at leftId
+   - extendableDuration: Bool, says that duration may be longer than now, increase it if needed
    
-   - Returns: A tuple of best match (rightId, probability)
+   
+   - Returns: A tuple of best match (probability, rightId, duration)
    
    */
-  public func next( leftId: String, duration: Double) -> (String, Double) {
-    var maxProb = DBL_MIN
-    var rightId = ""
-    for transition in transitions.queryFrom(leftId: leftId) {
-      var prob = Double(transition.count) / Double(transitions.visitationFrom(leftId: leftId))
-      for histogram in durations.filter({ $0.id == transition.id }) {
-        prob *= histogram.pdf(duration)
+  public func next( leftId: String, duration: Double, extendableDuration: Bool = true) -> (Double, String, Double) {
+    if extendableDuration {
+      var maxProb = DBL_MIN
+      var rightId = ""
+      for transition in transitions.queryFrom(leftId: leftId) {
+        var prob = Double(transition.count) / Double(transitions.visitationFrom(leftId: leftId))
+        for histogram in durations.filter({ $0.id == transition.id }) {
+          prob *= histogram.pdf(duration)
+        }
+        if prob > maxProb {
+          maxProb = prob
+          rightId = transition.rightId
+        }
       }
-      if prob > maxProb {
-        maxProb = prob
-        rightId = transition.rightId
+      return (maxProb, rightId, duration)
+    } else {
+      var maxProb = DBL_MIN
+      var durationProb = DBL_MIN
+      var rightId = ""
+      for transition in transitions.queryFrom(leftId: leftId) {
+        var targetDuration = duration
+        var countMax = -1
+        var prob = Double(transition.count) / Double(transitions.visitationFrom(leftId: leftId))
+        for histogram in durations.filter({ $0.id == transition.id }) {
+          // walk up the Bin.count hill, look for the peak, choose that as duration, exit
+          for bin in histogram.bins.filter({ $0.center > duration }) {
+            if bin.count > countMax {
+              countMax = bin.count
+              targetDuration = bin.center
+              break
+            }
+          }
+          prob *= histogram.pdf(targetDuration)
+        }
+        if prob > maxProb {
+          durationProb = targetDuration
+          maxProb = prob
+          rightId = transition.rightId
+        }
       }
+      return (maxProb, rightId, durationProb)
     }
-    return (rightId, maxProb)
   }
   
   /**
