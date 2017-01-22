@@ -34,9 +34,6 @@ public class SetSDK {
 
     locationService.start()
 
-//    let places = Places()
-//    let occurrences = Occurrences()
-
     let foo = locationService.locationData
       .filterForPlaceness()
 //      .flatMap { location in
@@ -58,8 +55,47 @@ public class SetSDK {
     
     syncPoints = SyncPoints(realm: realm)
     
+    // This is our shared Observable of raw location data
     let rawLocationData = locationService.locationData.shareReplay(0)
+    
+    // Create the module that will save all raw locations to Realm
     rawLocationPersistor = RawLocationPersistor(rawLocationData: rawLocationData, realm: realm)
+    
+    let placesSketch = Places()
+    
+    let placesUpdates = rawLocationData
+      .filterForPlaceness()
+      .flatMap { location  -> Observable<SketchUpdate<Place>> in
+        let placesInput = PlacesInput(
+          x: location.coordinate.longitude,
+          y: location.coordinate.latitude,
+          date: location.timestamp
+        )
+        return placesSketch.add(placesInput)
+      }
+      .shareReplay(0)
+    
+    let checkInOut = SetCheckInOut()
+    
+    placesUpdates
+      .flatMap { placeUpdate -> Observable<(SetState, SetState)> in
+        guard let added = placeUpdate.added else { return Observable.empty() }
+        let state = SetState()
+        state.id = added.predictedParent
+        state.start = added.lastUpdate
+        state.end = added.lastUpdate
+        checkInOut.add(<#T##state: SetState##SetState#>)
+      }
+    
+    let occurrences = Occurrences(realm: realm)
+    
+    placesUpdates
+      .flatMap { update -> Observable<SketchUpdate<Histogram>> in
+        return occurrences.add(update)
+      }
+      .subscribe(onNext: { update in
+        print(update)
+      })
   }
   
   private func createRealm(forUserId userId: String) -> Observable<Realm> {
