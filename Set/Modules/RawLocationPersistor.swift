@@ -11,8 +11,8 @@ class RawLocationPersistor {
   
   func setup() {
     rawLocationData
-      .map { location, activityType -> SetPoint in
-        let point = SetPoint()
+      .map { location, activityType -> RealmPoint in
+        let point = RealmPoint()
         point.accuracy = location.horizontalAccuracy
         point.datetime = location.timestamp
         point.latitude = location.coordinate.latitude

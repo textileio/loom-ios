@@ -59,6 +59,7 @@ struct RealmMapper {
     model.domainMin = view.domainMin
     model.domainMax = view.domainMax
     model.isWeighted = view.isWeighted
+    model.isGrowable = view.isGrowable
     return model
   }
 
@@ -66,6 +67,7 @@ struct RealmMapper {
     let view = Histogram(id: model.id,
                          kmax: model.kmax,
                          isWeighted: model.isWeighted,
+                         isGrowable: model.isGrowable,
                          bins: bins.map { to($0) })
     return view
   }

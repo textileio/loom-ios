@@ -12,8 +12,8 @@ public class SetSDK {
   private var rawLocationPersistor: RawLocationPersistor!
   private var syncPoints: SyncPoints!
 
-  fileprivate func getPoints() -> Results<SetPoint> {
-    return realm.objects(SetPoint.self)
+  fileprivate func getPoints() -> Results<RealmPoint> {
+    return realm.objects(RealmPoint.self)
   }
   
   fileprivate init() {
@@ -89,7 +89,7 @@ public extension SetSDK {
     instance.launch(appToken: appToken, userId: userId)
   }
   
-  public static func getPoints() -> Results<SetPoint> {
+  public static func getPoints() -> Results<RealmPoint> {
     return instance.getPoints()
   }
 }
