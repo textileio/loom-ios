@@ -27,6 +27,13 @@ public class Transitions: Sketch {
     return id.hashValue
   }
   
+  public var checkedOut: String? = nil
+  public var checkedOutDuration: String? = nil
+  public var checkedIn: String? = nil
+  public var checkedInLastSeen: Date? = nil
+  // 0 = At Place, 1 = Between Places, 2 = Unknown
+  public var transitionState: Int
+  
   /**
    Initializes a new collection of Transitions.
    
