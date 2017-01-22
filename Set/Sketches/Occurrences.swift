@@ -25,8 +25,8 @@ class Occurrences: Sketch {
 
    - Returns: A sketch of occurence histograms.
    */
-  init(_ histograms: Set<Histogram> = [], id: String? = nil) {
-    self.id = id ?? UUID().uuidString
+  init(_ histograms: Set<Histogram> = [], id: String = UUID().uuidString) {
+    self.id = id
     self.histograms = histograms
   }
 
