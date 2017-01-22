@@ -8,8 +8,14 @@ public class SetSDK {
   let locationService = SetLocationService()
 
   private let disposeBag = DisposeBag()
-//  private let realm: Realm!
+  private var realm: Realm!
+  private var rawLocationPersistor: RawLocationPersistor!
+  private var syncPoints: SyncPoints!
 
+  fileprivate func getPoints() -> Results<SetPoint> {
+    return realm.objects(SetPoint.self)
+  }
+  
   fileprivate init() {
 
   }
@@ -20,17 +26,19 @@ public class SetSDK {
       .flatMap { [unowned self] _ in
         return self.createRealm(forUserId: userId)
       }
-      .subscribe { realm in
-        print(realm)
-      }
+      .subscribe(onNext: { [weak self] realm in
+        self?.realm = realm
+        self?.launchLocation()
+      })
+      .addDisposableTo(disposeBag)
 
-//    locationService.start()
-//
+    locationService.start()
+
 //    let places = Places()
 //    let occurrences = Occurrences()
-//
-//    locationService.locationData
-//      .filterForPlaceness()
+
+    let foo = locationService.locationData
+      .filterForPlaceness()
 //      .flatMap { location in
 //        return places.add(PlacesInput(x: location.coordinate.longitude,
 //                                      y: location.coordinate.latitude,
@@ -39,11 +47,19 @@ public class SetSDK {
 //      .flatMap { update in
 //        return occurrences.add(update)
 //      }
-//      .subscribe(onNext: { data in
-//        print("Got some data: \(data)")
-//      })
-//      .addDisposableTo(disposeBag)
+    foo.subscribe(onNext: { data in
+      print("Got some data: \(data)")
+    })
+    .addDisposableTo(disposeBag)
 
+  }
+  
+  private func launchLocation() {
+    
+    syncPoints = SyncPoints(realm: realm)
+    
+    let rawLocationData = locationService.locationData.shareReplay(0)
+    rawLocationPersistor = RawLocationPersistor(rawLocationData: rawLocationData, realm: realm)
   }
   
   private func createRealm(forUserId userId: String) -> Observable<Realm> {
@@ -70,6 +86,10 @@ public extension SetSDK {
   fileprivate static let instance: SetSDK = SetSDK()
 
   public static func launch(appToken: String, userId: String, completion: (Error?) -> ()) {
-    self.instance.launch(appToken: appToken, userId: userId)
+    instance.launch(appToken: appToken, userId: userId)
+  }
+  
+  public static func getPoints() -> Results<SetPoint> {
+    return instance.getPoints()
   }
 }

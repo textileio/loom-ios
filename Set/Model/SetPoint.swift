@@ -1,14 +1,14 @@
 import RealmSwift
 
-class SetPoint: Object {
-  dynamic var cluster_id: String = ""
-  dynamic var longitude: Double = 0
-  dynamic var accuracy: Double = 0
-  dynamic var latitude: Double = 0
-  dynamic var motionType: Int = 1
-  dynamic var speed: Double = 0
-  dynamic var datetime: Date = Date()
-  dynamic var timestamp: String = ""
+public class SetPoint: Object {
+  dynamic public var cluster_id: String = ""
+  dynamic public var longitude: Double = 0
+  dynamic public var accuracy: Double = 0
+  dynamic public var latitude: Double = 0
+  dynamic public var motionType: Int = 1
+  dynamic public var speed: Double = 0
+  dynamic public var datetime: Date = Date()
+  dynamic public var timestamp: String = ""
   
   // swiftlint:disable function_parameter_count
   convenience public init(longitude: Double, latitude: Double, accuracy: Double, motionType: Int, speed: Double, datetime: Date) {
