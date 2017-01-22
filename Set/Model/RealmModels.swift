@@ -51,7 +51,7 @@ class RealmPlace: Object {
   dynamic var rawMedianY: Double = 0.0
   dynamic var neighborId: String = ""
   dynamic var distToNeighbor: Double = 0.0
-  dynamic var lastUpdate: Double = 0.0
+  dynamic var lastUpdate: Date = Date()
   dynamic var predictedParent: String = ""
 }
 
@@ -80,7 +80,7 @@ class RealmTransition: Object {
   dynamic var parentId: String = ""
 }
 
-class SetState: Object {
+class RealmSetState: Object {
   /// -1 == unknown, 0 == at known state, 1 == between known state
   dynamic var type: Int = -1
   dynamic var id: String = ""

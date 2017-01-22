@@ -89,5 +89,22 @@ struct RealmMapper {
                           id: model.id)
     return view
   }
+  
+  func from(_ view: SetState) -> RealmSetState {
+    let model = RealmSetState()
+    model.id = view.id
+    model.type = view.type
+    model.start = view.start
+    model.end = view.end
+    return model
+  }
+  
+  func to(_ model: RealmSetState) -> SetState {
+    let view = SetState(type: model.type,
+                        id: model.id,
+                        start: model.start,
+                        end: model.end)
+    return view
+  }
 
 }
