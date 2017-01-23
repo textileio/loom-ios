@@ -1,7 +1,5 @@
 import Foundation
-import RealmSwift
 import RxSwift
-import RxRealm
 import Sketches
 
 /// Used for the argument type of Durations.add()
@@ -17,30 +15,18 @@ struct DurationsInput {
 
 /// Sketch of duration histograms for each state
 class Durations: Histograms {
-  /// String identifier
-  var id: String
   /// Collection of duration histograms
   var histograms: Set<Histogram>
-  /// Realm mapper
-  var mapper: RealmMapper
-
-  /// For Hashable
-  var hashValue: Int {
-    return id.hashValue
-  }
 
   /**
    Initializes a new collection of durations histograms.
 
    - Parameters:
-   - mapper: Realm mapper
    - histograms: A set of histograms to seed with
 
    - Returns: A sketch of duration histograms.
    */
-  init(mapper: RealmMapper, histograms: Set<Histogram> = []) {
-    self.id = UUID().uuidString
-    self.mapper = mapper
+  init(histograms: Set<Histogram> = []) {
     self.histograms = histograms
   }
 
@@ -52,27 +38,15 @@ class Durations: Histograms {
 
    - Returns: A histogram sketch update.
    */
-  func add(_ input: DurationsInput) -> SketchUpdate<Histogram> {
+  func add(_ input: DurationsInput) -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) {
     var update = SketchUpdate<Histogram>()
 
     let newHistogram = Histogram(id: input.id)
-    mapper.write(newHistogram.add(input.duration), from: RealmMapper.from)
+    let binUpdates = newHistogram.add(input.duration)
     histograms.insert(newHistogram)
-    update.added = newHistogram
 
-    return update
+    update.added = newHistogram
+    return (update, binUpdates)
   }
 
-}
-
-// MARK: Hashable
-
-/// Hashable: Equal operator
-func == (lhs: Durations, rhs: Durations) -> Bool {
-  return lhs.id == rhs.id
-}
-
-/// Hashable: Not-equal operator
-func != (lhs: Durations, rhs: Durations) -> Bool {
-  return !(lhs.id == rhs.id)
 }

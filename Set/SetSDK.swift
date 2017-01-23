@@ -91,35 +91,40 @@ public class SetSDK {
       })
 
     // Maintain the occurrences sketch
-    var occurrences = Occurrences(mapper: mapper)
+    var occurrences = Occurrences()
     _ = placesUpdates
       .do(onNext: { [weak self] update in
         if let added = update.added {
-          self?.mapper.write(occurrences.add(OccurrencesInput(id: added.id,
-                                                              date: added.lastUpdate)),
-                            from: RealmMapper.from)
+          let addOccurrenceUpdates = occurrences.add(OccurrencesInput(id: added.id,
+                                                                      date: added.lastUpdate))
+          self?.mapper.write(addOccurrenceUpdates.0, from: RealmMapper.from)
+          self?.mapper.write(addOccurrenceUpdates.1, from: RealmMapper.from)
         }
         update.merged.forEach { merge in
-          self?.mapper.write(occurrences.merge(merge.0.id,
-                                               withId: merge.0.id),
-                            from: RealmMapper.from)
+          let mergeOccurrenceUpdates = occurrences.merge(merge.0.id,
+                                                         withId: merge.0.id)
+          self?.mapper.write(mergeOccurrenceUpdates.0, from: RealmMapper.from)
+          self?.mapper.write(mergeOccurrenceUpdates.1, from: RealmMapper.from)
         }
       })
 
     // Maintain the durations sketch
-    var durations = Durations(mapper: mapper)
+    var durations = Durations()
     _ = Observable.zip(transitionsUpdates, checkInOutUpdates) { $0 }
       .do(onNext: { [weak self] update, stateChange in
         if let added = update.added {
           let duration = stateChange.0.end.timeIntervalSince1970
             - stateChange.0.start.timeIntervalSince1970
-          self?.mapper.write(durations.add(DurationsInput(id: added.id,
-                                                          duration: duration)),
-                            from: RealmMapper.from)
+          let addDurationUpdates = durations.add(DurationsInput(id: added.id,
+                                                                duration: duration))
+          self?.mapper.write(addDurationUpdates.0, from: RealmMapper.from)
+          self?.mapper.write(addDurationUpdates.1, from: RealmMapper.from)
         }
         update.merged.forEach { merge in
-          self?.mapper.write(durations.merge(merge.0.id,
-                                             withId: merge.0.id), from: RealmMapper.from)
+          let mergeDurationUpdates = durations.merge(merge.0.id,
+                                                     withId: merge.0.id)
+          self?.mapper.write(mergeDurationUpdates.0, from: RealmMapper.from)
+          self?.mapper.write(mergeDurationUpdates.1, from: RealmMapper.from)
         }
       })
 
