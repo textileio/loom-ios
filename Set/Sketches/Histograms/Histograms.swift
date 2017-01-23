@@ -9,10 +9,8 @@ protocol Histograms: Sketch {
   var id: String { get }
   /// Collection of occurence histograms
   var histograms: Set<Histogram> { get set }
-  /// Realm realm
-  var realm: Realm { get }
-  /// Dispose bag
-  var disposeBag: DisposeBag! { get }
+  /// Realm mapper
+  var mapper: RealmMapper { get }
 
   /// For Hashable
   var hashValue: Int { get }
@@ -61,7 +59,7 @@ extension Histograms {
       primary.domainMax = Double(max(primary.domainMax, with.domainMax))
     }
 
-    _ = primary.trim() // write changes to realm
+    mapper.write(primary.trim(), from: RealmMapper.from)
 
     update.merged.append((primary, with))
     update.changed.insert(primary)

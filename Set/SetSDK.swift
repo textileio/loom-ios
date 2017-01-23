@@ -9,6 +9,7 @@ public class SetSDK {
 
   private let disposeBag = DisposeBag()
   private var realm: Realm!
+  private var mapper: RealmMapper!
   private var rawLocationPersistor: RawLocationPersistor!
   private var syncPoints: SyncPoints!
 
@@ -28,27 +29,12 @@ public class SetSDK {
       }
       .subscribe(onNext: { [weak self] realm in
         self?.realm = realm
+        self?.mapper = RealmMapper(realm: realm)
         self?.launchLocation()
       })
       .addDisposableTo(disposeBag)
 
     locationService.start()
-
-    let foo = locationService.locationData
-      .filterForPlaceness()
-//      .flatMap { location in
-//        return places.add(PlacesInput(x: location.coordinate.longitude,
-//                                      y: location.coordinate.latitude,
-//                                      date: location.timestamp))
-//      }
-//      .flatMap { update in
-//        return occurrences.add(update)
-//      }
-    foo.subscribe(onNext: { data in
-      print("Got some data: \(data)")
-    })
-    .addDisposableTo(disposeBag)
-
   }
   
   private func launchLocation() {
@@ -73,6 +59,9 @@ public class SetSDK {
         )
         return placesSketch.add(placesInput)
       }
+      .do(onNext: { [weak self] update in
+        self?.mapper.write(update, from: RealmMapper.from)
+      })
       .shareReplay(0)
     
     // Maintain check in/out
@@ -86,6 +75,9 @@ public class SetSDK {
         state.end = added.lastUpdate
         return checkInOut.add(state)
       }
+      .do(onNext: { [weak self] update in
+        self?.mapper.write(update.1)
+      })
 
     // Maintain transitions sketch
     let transitions = Transitions()
@@ -94,33 +86,40 @@ public class SetSDK {
         return transitions.add(TransitionsInput(leftId: stateChange.0.id,
                                                 rightId: stateChange.1.id))
       }
+      .do(onNext: { [weak self] update in
+        self?.mapper.write(update, from: RealmMapper.from)
+      })
 
     // Maintain the occurrences sketch
-    var occurrences = Occurrences(realm: realm)
-    placesUpdates
-      .do(onNext: { update in
+    var occurrences = Occurrences(mapper: mapper)
+    _ = placesUpdates
+      .do(onNext: { [weak self] update in
         if let added = update.added {
-          _ = occurrences.add(OccurrencesInput(id: added.id,
-                                               date: added.lastUpdate))
+          self?.mapper.write(occurrences.add(OccurrencesInput(id: added.id,
+                                                              date: added.lastUpdate)),
+                            from: RealmMapper.from)
         }
         update.merged.forEach { merge in
-          _ = occurrences.merge(merge.0.id,
-                                withId: merge.0.id)
+          self?.mapper.write(occurrences.merge(merge.0.id,
+                                               withId: merge.0.id),
+                            from: RealmMapper.from)
         }
       })
 
     // Maintain the durations sketch
-    var durations = Durations(realm: realm)
-    Observable.zip(transitionsUpdates, checkInOutUpdates) { $0 }
-      .do(onNext: { update, stateChange in
+    var durations = Durations(mapper: mapper)
+    _ = Observable.zip(transitionsUpdates, checkInOutUpdates) { $0 }
+      .do(onNext: { [weak self] update, stateChange in
         if let added = update.added {
           let duration = stateChange.0.end.timeIntervalSince1970
             - stateChange.0.start.timeIntervalSince1970
-          durations.add(DurationsInput(id: added.id, duration: duration))
+          self?.mapper.write(durations.add(DurationsInput(id: added.id,
+                                                          duration: duration)),
+                            from: RealmMapper.from)
         }
         update.merged.forEach { merge in
-          _ = durations.merge(merge.0.id,
-                              withId: merge.0.id)
+          self?.mapper.write(durations.merge(merge.0.id,
+                                             withId: merge.0.id), from: RealmMapper.from)
         }
       })
 

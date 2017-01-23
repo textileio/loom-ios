@@ -21,10 +21,8 @@ class Durations: Histograms {
   var id: String
   /// Collection of duration histograms
   var histograms: Set<Histogram>
-  /// Realm realm
-  var realm: Realm
-  /// Dispose bag
-  var disposeBag: DisposeBag!
+  /// Realm mapper
+  var mapper: RealmMapper
 
   /// For Hashable
   var hashValue: Int {
@@ -35,16 +33,15 @@ class Durations: Histograms {
    Initializes a new collection of durations histograms.
 
    - Parameters:
-   - realm: Default Realm realm
+   - mapper: Realm mapper
    - histograms: A set of histograms to seed with
 
    - Returns: A sketch of duration histograms.
    */
-  init(realm: Realm, histograms: Set<Histogram> = []) {
+  init(mapper: RealmMapper, histograms: Set<Histogram> = []) {
     self.id = UUID().uuidString
-    self.realm = realm
+    self.mapper = mapper
     self.histograms = histograms
-    self.disposeBag = DisposeBag()
   }
 
   /**
@@ -59,7 +56,7 @@ class Durations: Histograms {
     var update = SketchUpdate<Histogram>()
 
     let newHistogram = Histogram(id: input.id)
-    _ = newHistogram.add(input.duration)
+    mapper.write(newHistogram.add(input.duration), from: RealmMapper.from)
     histograms.insert(newHistogram)
     update.added = newHistogram
 

@@ -21,10 +21,8 @@ class Occurrences: Histograms {
   var id: String
   /// Collection of occurence histograms
   var histograms: Set<Histogram>
-  /// Realm realm
-  var realm: Realm
-  /// Dispose bag
-  var disposeBag: DisposeBag!
+  /// Realm mapper
+  var mapper: RealmMapper
 
   /// For Hashable
   var hashValue: Int {
@@ -35,16 +33,15 @@ class Occurrences: Histograms {
    Initializes a new collection of occurence histograms.
 
    - Parameters:
-   - realm: Default Realm realm
+   - mapper: Realm mapper
    - histograms: A set of histograms to seed with
 
    - Returns: A sketch of occurence histograms.
    */
-  init(realm: Realm, histograms: Set<Histogram> = []) {
+  init(mapper: RealmMapper, histograms: Set<Histogram> = []) {
     self.id = UUID().uuidString
-    self.realm = realm
+    self.mapper = mapper
     self.histograms = histograms
-    self.disposeBag = DisposeBag()
   }
 
   /**
@@ -59,7 +56,8 @@ class Occurrences: Histograms {
     var update = SketchUpdate<Histogram>()
 
     let newHistogram = Histogram(id: input.id)
-    _ = newHistogram.add(input.date.timeIntervalSince1970) // write changes to realm
+    mapper.write(newHistogram.add(input.date.timeIntervalSince1970),
+                 from: RealmMapper.from)
     histograms.insert(newHistogram)
     update.added = newHistogram
 

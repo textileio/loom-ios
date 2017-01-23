@@ -2,7 +2,7 @@ import Foundation
 import RealmSwift
 
 public class RealmPoint: Object {
-  dynamic public var cluster_id: String = ""
+  dynamic public var clusterId: String = ""
   dynamic public var longitude: Double = 0
   dynamic public var accuracy: Double = 0
   dynamic public var latitude: Double = 0
@@ -30,7 +30,7 @@ public class RealmPoint: Object {
       ],
       "properties": [
         "accuracy": accuracy,
-        "cluster_id": cluster_id,
+        "cluster_id": clusterId,
         "motion_type": motionType,
         "speed": speed,
         "timestamp": timestamp,

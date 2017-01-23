@@ -1,7 +1,8 @@
 import Foundation
+import Sketches
 
 /// A Transition of any two object's by unique ID
-open class Transition: Hashable {
+open class Transition: Sketchable {
   /// String identifier
   public var id: String
   /// Left identifier
