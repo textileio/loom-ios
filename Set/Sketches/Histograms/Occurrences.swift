@@ -59,21 +59,9 @@ class Occurrences: Histograms {
     var update = SketchUpdate<Histogram>()
 
     let newHistogram = Histogram(id: input.id)
-    _ = newHistogram.add(input.date.timeIntervalSince1970)
+    _ = newHistogram.add(input.date.timeIntervalSince1970) // write changes to realm
     histograms.insert(newHistogram)
     update.added = newHistogram
-
-    // TODO: move to main chain
-//    input.merged.forEach { mergedPlaces in
-//      if let primary = find(byId: mergedPlaces.0.id),
-//        let secondary = find(byId: mergedPlaces.1.id) {
-//        sync(merge(primary, with: secondary))
-//        update.merged.append((primary, secondary))
-//        update.changed.insert(primary)
-//        histograms.remove(secondary)
-//        update.removed.insert(secondary)
-//      }
-//    }
 
     return update
   }

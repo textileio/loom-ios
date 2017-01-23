@@ -29,14 +29,14 @@ extension Histograms {
 
    - Returns: A tuple containing histogram sketch update and bin sketch update.
    */
-  mutating func merge(_ primaryId: String, withId: String, kmax: Int? = nil) -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) {
-    guard let primary = find(byId: primaryId), let with = find(byId: withId) else {
-      return (SketchUpdate<Histogram>(), SketchUpdate<Bin>())
-    }
+  mutating func merge(_ primaryId: String, withId: String, kmax: Int? = nil) -> SketchUpdate<Histogram> {
     var update = SketchUpdate<Histogram>()
+    guard let primary = find(byId: primaryId), let with = find(byId: withId) else {
+      return update
+    }
 
     if with.count == 0 { // Probably using sum here
-      return (update, SketchUpdate<Bin>())
+      return update
     }
     for bin in with.bins {
       bin.parentId = primary.id
@@ -61,13 +61,13 @@ extension Histograms {
       primary.domainMax = Double(max(primary.domainMax, with.domainMax))
     }
 
-    let binUpdate = primary.trim()
+    _ = primary.trim() // write changes to realm
 
     update.merged.append((primary, with))
     update.changed.insert(primary)
     histograms.remove(with)
     update.removed.insert(with)
-    return (update, binUpdate)
+    return update
   }
 
   /**
