@@ -1,15 +1,36 @@
 import Foundation
 import Sketches
+/// Used for the argument type of Durations.add()
+struct SetNext {
+  let leftId: String
+  let rightId: String
+  let duration: Double
+  let probability: Double
+  let peakRightId: String
+  let peakDuration: Double
+  let peakProbability: Double
+  let normalization: Double
+  
+  init(leftId: String, rightId: String, duration: Double, probability: Double, normalization: Double, peakRightId: String? = nil, peakDuration: Double? = nil, peakProbability: Double? = nil) {
+    self.leftId = leftId
+    self.rightId = rightId
+    self.duration = duration
+    self.probability = probability
+    self.peakRightId = peakRightId ?? rightId
+    self.peakDuration = peakDuration ?? duration
+    self.peakProbability = peakProbability ?? probability
+    self.normalization = normalization
+  }
+}
 
 class Markov {
   private var transitions: Transitions
-  private var durations: Set<Histogram>
+  private var durations: Durations
   
-  init(transitions: Transitions, durations: Set<Histogram>) {
+  init(transitions: Transitions, durations: Durations) {
     self.transitions = transitions
     self.durations = durations
   }
-
   /**
    Return probability of a single transition for given duration.
    
@@ -22,47 +43,117 @@ class Markov {
    - Returns: A tuple of best match (probability, rightId, duration)
    
    */
-  public func next( leftId: String, duration: Double, extendableDuration: Bool = true) -> (Double, String, Double) {
-    if extendableDuration {
+  public func next( leftId: String, duration: Double, extendableDuration: Bool = true) -> SetNext {
+    /// look for the single exact best next prediction if you checkout of leftId after duration (no longer)
+    if !extendableDuration {
+      /// the highest observed probability
       var maxProb = DBL_MIN
+      /// the rightId of the highest probability
       var rightId = ""
+      /// the sum of probabilities from all possible scenarios
+      var totalProb = 0.0
+      /// a simple count of all transitions that have been seen starting at leftId
+      /// if this value was Zero, that's where we can try to get a guess outside of Markov
+      let totalTransitions = transitions.visitationFrom(leftId: leftId)
+      /// get all transitions that start at leftId
       for transition in transitions.queryFrom(leftId: leftId) {
-        var prob = Double(transition.count) / Double(transitions.visitationFrom(leftId: leftId))
-        for histogram in durations.filter({ $0.id == transition.id }) {
-          prob *= histogram.pdf(duration)
+        /// calculate the probability of this transition compared to all transitions
+        var prob = Double(transition.count) / Double(totalTransitions)
+        /// Grab the corresponding Histogram from the durations
+        if let histogram = durations.histograms.filter({ $0.id == transition.id }).first {
+          prob *= ((histogram.pdf(duration) + 1.0) / 2.0)
         }
+        /// update the total observed probabilities
+        totalProb += prob
+        /// if this is our best probability yet, save it
         if prob > maxProb {
           maxProb = prob
           rightId = transition.rightId
         }
       }
-      return (maxProb, rightId, duration)
+      /// Reduce +inf records to just be 100%
+      // maxProb = min(maxProb / totalProb, 1.0)
+      /// Return our SetNext object
+      return SetNext(
+        leftId: leftId,
+        rightId: rightId,
+        duration: duration,
+        probability: maxProb,
+        normalization: totalProb
+      )
     } else {
-      var maxProb = DBL_MIN
-      var durationProb = DBL_MIN
+      /// best probability seen exactly at given duration
+      var maxNowProb = DBL_MIN
+      /// best probability if walk up histogram (only if duration probability increasing)
+      var maxPeakProb = DBL_MIN
+      /// the final duration where probability starts decreasing again
+      var peakDuration = 0.0
+      /// the destination if you leave right now
       var rightId = ""
+      /// the destination if you wait until the peak duration
+      var peakRightId = ""
+      /// the total observed probabilities across all possible transitions
+      var totalProb = 0.0
+      /// a simple count of all transitions that have been seen starting at leftId
+      /// if this value was Zero, that's where we can try to get a guess outside of Markov
+      let totalTransitions = transitions.visitationFrom(leftId: leftId)
+      // grab all the transitions that originate at leftId
       for transition in transitions.queryFrom(leftId: leftId) {
-        var targetDuration = duration
-        var countMax = -1
-        var prob = Double(transition.count) / Double(transitions.visitationFrom(leftId: leftId))
-        for histogram in durations.filter({ $0.id == transition.id }) {
-          // walk up the Bin.count hill, look for the peak, choose that as duration, exit
-          for bin in histogram.bins.filter({ $0.center > duration }) {
+        /// just the probability of seeing this transition at all
+        let prob = Double(transition.count) / Double(totalTransitions)
+        /// store that prob as the starting probability for the given duration
+        var nowProb = prob * 1.0
+        /// store the prob as the starting probability for the walk up the histogram
+        var peakProb = prob * 1.0
+        /// store the current duration as the first best guess for peak duration
+        var peakDur = duration
+        /// get the Histogram that corresponds to this transition
+        if let histogram = durations.histograms.filter({ $0.id == transition.id }).first {
+          /// update the nowProb by multiplying with the probability it happening at the current duration
+          nowProb *= min(histogram.pdf(duration), 1.0)
+          /// we'll use countMax to see if by moving right, we will find greater probability of the transition (walk up hill)
+          var countMax = -1
+          /// iterate over each bin in the histogram to the left of the current duration's bin
+          innerloop: for bin in histogram.bins.filter({ $0.center > duration }).sorted(by: { (a, b) -> Bool in
+            a.center < b.center
+          }) {
+            /// if the count of the bin is greater than our count max, record its center as the best guess for departure time.
             if bin.count > countMax {
               countMax = bin.count
-              targetDuration = bin.center
-              break
+              peakDur = bin.center
+            } else if bin.count < countMax {
+              /// if we start going downhill, break out of the loop
+              break innerloop
             }
           }
-          prob *= histogram.pdf(targetDuration)
+          /// update the peakProb with the pdf of the center of the best bin
+          peakProb *= min(histogram.pdf(peakDur), 1.0)
         }
-        if prob > maxProb {
-          durationProb = targetDuration
-          maxProb = prob
+        /// update our total bin for normalizing all probabilities
+        totalProb += max(nowProb,peakProb)
+        /// record our best move for the current duration
+        if nowProb > maxNowProb {
+          maxNowProb = nowProb
           rightId = transition.rightId
         }
+        /// record our best move if allowed to dwell
+        if peakProb > maxPeakProb {
+          maxPeakProb = peakProb
+          peakDuration = peakDur
+          peakRightId = transition.rightId
+        }
       }
-      return (maxProb, rightId, durationProb)
+      /// send off our response
+      return SetNext(
+        leftId: leftId,
+        rightId: rightId,
+        duration: duration,
+        probability: min(maxNowProb, 1.0),
+        normalization: totalProb,
+        peakRightId: peakRightId,
+        peakDuration: peakDuration,
+        peakProbability: min(maxPeakProb, 1.0)
+      )
     }
   }
   
@@ -80,14 +171,13 @@ class Markov {
     var results = [(String, Double)]()
     for transition in transitions.queryFrom(leftId: leftId) {
       var prob = Double(transition.count) / Double(transitions.visitationFrom(leftId: leftId))
-      for histogram in durations.filter({ $0.id == transition.id }) {
+      for histogram in durations.histograms.filter({ $0.id == transition.id }) {
         prob *= histogram.pdf(duration)
       }
       results.append((transition.rightId, prob))
     }
     return results
   }
-
   /**
    Return probability of a single transition for given duration.
    
@@ -103,13 +193,12 @@ class Markov {
     var prob = 0.0
     if let transition = transitions.getTransition(leftId: leftId, rightId: rightId) {
       prob = Double(transition.count) / Double(transitions.visitationFrom(leftId: leftId))
-      for histogram in durations.filter({ $0.id == transition.id }) {
+      for histogram in durations.histograms.filter({ $0.id == transition.id }) {
         prob *= histogram.pdf(duration)
       }
     }
     return max(prob, 1e-6)
   }
-
   /**
    Return query result of path.
    
@@ -161,11 +250,10 @@ class Markov {
   private func durationDensity( leftId: String, rightId: String, duration: Double ) -> Double {
     var prob = 0.0
     if let transition = transitions.getTransition(leftId: leftId, rightId: rightId) {
-      for histogram in durations.filter({ $0.id == transition.id }) {
+      for histogram in durations.histograms.filter({ $0.id == transition.id }) {
         prob = histogram.pdf(duration)
       }
     }
     return max(prob, 1e-6)
   }
 }
-
