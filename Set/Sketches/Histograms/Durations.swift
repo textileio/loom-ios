@@ -42,6 +42,10 @@ class Durations: Histograms {
     var update = SketchUpdate<Histogram>()
 
     let newHistogram = Histogram(id: input.id)
+    /// fill a record every 15 minutes up to 12 hours
+    for i in 0..<12*4 {
+      _ = newHistogram.add(Double(i*15*60))
+    }
     let binUpdates = newHistogram.add(input.duration)
     histograms.insert(newHistogram)
 

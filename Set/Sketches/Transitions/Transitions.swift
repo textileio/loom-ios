@@ -50,7 +50,7 @@ public class Transitions: Sketch {
    
    - Returns: A string ID based on the two IDs
    */
-  private func generateId(leftId: String, rightId: String) -> String {
+  public func getId(leftId: String, rightId: String) -> String {
     return leftId + "->" + rightId
   }
   
@@ -64,7 +64,7 @@ public class Transitions: Sketch {
    - Returns: A Transition or nil
    */
   public func getTransition(leftId: String, rightId: String) -> Transition? {
-    let customId = generateId(leftId: leftId, rightId: rightId)
+    let customId = getId(leftId: leftId, rightId: rightId)
     let assoc = Transition(leftId: leftId, rightId: rightId, parentId: self.id, id: customId)
     if let idx = transitions.index(of: assoc) {
       return transitions[idx]
@@ -120,7 +120,7 @@ public class Transitions: Sketch {
    */
   public func add(_ input: TransitionsInput) -> SketchUpdate<Transition> {
     var update = SketchUpdate<Transition>()
-    let customId = generateId(leftId: input.leftId, rightId: input.rightId)
+    let customId = getId(leftId: input.leftId, rightId: input.rightId)
     let assoc = Transition(leftId: input.leftId, rightId: input.rightId, parentId: self.id, id: customId)
     if let idx = transitions.index(of: assoc) {
       transitions[idx].count += 1
@@ -158,7 +158,7 @@ public class Transitions: Sketch {
       transition.leftId == stateB
     }
     leftmatch.forEach { transition in
-      let customId = generateId(leftId: stateA, rightId: transition.rightId)
+      let customId = getId(leftId: stateA, rightId: transition.rightId)
       let check = Transition(leftId: stateA,
                              rightId: transition.rightId,
                              parentId: self.id,
@@ -183,7 +183,7 @@ public class Transitions: Sketch {
       transition.rightId == stateB
     }
     rightmatch.forEach { transition in
-      let customId = generateId(leftId: transition.leftId, rightId: stateA)
+      let customId = getId(leftId: transition.leftId, rightId: stateA)
       let check = Transition(leftId: transition.leftId, rightId: stateA, parentId: self.id, id: customId)
       check.count = transition.count
       
