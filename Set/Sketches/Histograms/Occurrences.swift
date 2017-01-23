@@ -1,5 +1,7 @@
 import Foundation
+import RealmSwift
 import RxSwift
+import RxRealm
 import Sketches
 
 /// Used for the argument type of Occurrences.add()
@@ -15,19 +17,34 @@ struct OccurrencesInput {
 
 /// Sketch of occurence histograms for each places
 class Occurrences: Histograms {
+  /// String identifier
+  var id: String
   /// Collection of occurence histograms
   var histograms: Set<Histogram>
+  /// Realm realm
+  var realm: Realm
+  /// Dispose bag
+  var disposeBag: DisposeBag!
+
+  /// For Hashable
+  var hashValue: Int {
+    return id.hashValue
+  }
 
   /**
    Initializes a new collection of occurence histograms.
 
    - Parameters:
+   - realm: Default Realm realm
    - histograms: A set of histograms to seed with
 
    - Returns: A sketch of occurence histograms.
    */
-  init(_ histograms: Set<Histogram> = []) {
+  init(realm: Realm, histograms: Set<Histogram> = []) {
+    self.id = UUID().uuidString
+    self.realm = realm
     self.histograms = histograms
+    self.disposeBag = DisposeBag()
   }
 
   /**
@@ -38,11 +55,11 @@ class Occurrences: Histograms {
 
    - Returns: A histogram sketch update.
    */
-  func add(_ input: OccurrencesInput) -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) {
+  func add(_ input: OccurrencesInput) -> SketchUpdate<Histogram> {
     var update = SketchUpdate<Histogram>()
 
     let newHistogram = Histogram(id: input.id)
-    let binUpdate = newHistogram.add(input.date.timeIntervalSince1970)
+    _ = newHistogram.add(input.date.timeIntervalSince1970)
     histograms.insert(newHistogram)
     update.added = newHistogram
 
@@ -58,7 +75,19 @@ class Occurrences: Histograms {
 //      }
 //    }
 
-    return (update, binUpdate)
+    return update
   }
 
+}
+
+// MARK: Hashable
+
+/// Hashable: Equal operator
+func == (lhs: Occurrences, rhs: Occurrences) -> Bool {
+  return lhs.id == rhs.id
+}
+
+/// Hashable: Not-equal operator
+func != (lhs: Occurrences, rhs: Occurrences) -> Bool {
+  return !(lhs.id == rhs.id)
 }

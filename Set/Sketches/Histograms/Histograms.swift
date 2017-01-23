@@ -1,10 +1,21 @@
 import Foundation
-import Sketches
+import RealmSwift
 import RxSwift
+import RxRealm
+import Sketches
 
-protocol Histograms: SketchSketch {
-  /// Collection of histograms
+protocol Histograms: Sketch {
+  /// String identifier
+  var id: String { get }
+  /// Collection of occurence histograms
   var histograms: Set<Histogram> { get set }
+  /// Realm realm
+  var realm: Realm { get }
+  /// Dispose bag
+  var disposeBag: DisposeBag! { get }
+
+  /// For Hashable
+  var hashValue: Int { get }
 }
 
 extension Histograms {
@@ -13,13 +24,17 @@ extension Histograms {
    Merges two histograms.
 
    - Parameters:
-   - primary: Histogram to update
-   - with: Histogram to merge into primary
+   - primaryId: Id of histogram to update
+   - withId: Id of histogram to merge into primary
 
-   - Returns: A tuple containing the id of and distance to the nearest neighbor.
+   - Returns: A tuple containing histogram sketch update and bin sketch update.
    */
-  mutating func merge(_ primary: Histogram, with: Histogram, kmax: Int? = nil) -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) {
+  mutating func merge(_ primaryId: String, withId: String, kmax: Int? = nil) -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) {
+    guard let primary = find(byId: primaryId), let with = find(byId: withId) else {
+      return (SketchUpdate<Histogram>(), SketchUpdate<Bin>())
+    }
     var update = SketchUpdate<Histogram>()
+
     if with.count == 0 { // Probably using sum here
       return (update, SketchUpdate<Bin>())
     }
@@ -66,23 +81,5 @@ extension Histograms {
   func find(byId id: String) -> Histogram? {
     return histograms.filter{ $0.id == id }.first
   }
-
-//  func sync(_ update: SketchUpdate<Bin>) {
-//    if let added = update.added {
-//      Observable.from(object: RealmMapper.from(added))
-//        .subscribe(realm.rx.add())
-//        .addDisposableTo(disposeBag)
-//    }
-//    update.changed.forEach { bin in
-//      Observable.from(object: RealmMapper.from(bin))
-//        .subscribe(realm.rx.add(update: true))
-//        .addDisposableTo(disposeBag)
-//    }
-//    update.removed.forEach { bin in
-//      Observable.from(object: RealmMapper.from(bin))
-//        .subscribe(realm.rx.delete())
-//        .addDisposableTo(disposeBag)
-//    }
-//  }
 
 }

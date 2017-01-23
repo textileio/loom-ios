@@ -96,23 +96,33 @@ public class SetSDK {
       }
 
     // Maintain the occurrences sketch
-    let occurrences = Occurrences()
+    var occurrences = Occurrences(realm: realm)
     placesUpdates
-      .flatMap { placesUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
-        guard let added = placesUpdate.added else { return Observable.empty() }
-        return occurrences.add(OccurrencesInput(id: added.id, date: added.lastUpdate))
-      }
+      .do(onNext: { update in
+        if let added = update.added {
+          _ = occurrences.add(OccurrencesInput(id: added.id,
+                                               date: added.lastUpdate))
+        }
+        update.merged.forEach { merge in
+          _ = occurrences.merge(merge.0.id,
+                                withId: merge.0.id)
+        }
+      })
 
     // Maintain the durations sketch
-    let durations = Durations()
-    // TODO: ensure both are latest?
-    Observable.combineLatest(transitionsUpdates, checkInOutUpdates) { $0 }
-      .flatMap { transitionUpdate, stateChange -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
-        guard let added = transitionUpdate.added else { return Observable.empty() }
-        let duration = stateChange.0.end.timeIntervalSince1970
-          - stateChange.0.start.timeIntervalSince1970
-        return durations.add(DurationsInput(id: added.id, duration: duration))
-      }
+    var durations = Durations(realm: realm)
+    Observable.zip(transitionsUpdates, checkInOutUpdates) { $0 }
+      .do(onNext: { update, stateChange in
+        if let added = update.added {
+          let duration = stateChange.0.end.timeIntervalSince1970
+            - stateChange.0.start.timeIntervalSince1970
+          durations.add(DurationsInput(id: added.id, duration: duration))
+        }
+        update.merged.forEach { merge in
+          _ = durations.merge(merge.0.id,
+                              withId: merge.0.id)
+        }
+      })
 
   }
   
