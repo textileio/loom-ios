@@ -1,4 +1,7 @@
 import Foundation
+import RealmSwift
+import RxSwift
+import RxRealm
 import Sketches
 
 protocol Histograms: Sketch {
@@ -6,6 +9,11 @@ protocol Histograms: Sketch {
   var id: String { get }
   /// Collection of occurence histograms
   var histograms: Set<Histogram> { get set }
+  /// Realm realm
+  var realm: Realm { get }
+  /// Dispose bag
+  var disposeBag: DisposeBag! { get }
+
   /// For Hashable
   var hashValue: Int { get }
 }
@@ -16,14 +24,19 @@ extension Histograms {
    Merges two histograms.
 
    - Parameters:
-   - primary: Histogram to update
-   - with: Histogram to merge into primary
+   - primaryId: Id of histogram to update
+   - withId: Id of histogram to merge into primary
 
-   - Returns: A tuple containing the id of and distance to the nearest neighbor.
+   - Returns: A tuple containing histogram sketch update and bin sketch update.
    */
-  func merge(_ primary: Histogram, with: Histogram, kmax: Int? = nil) -> SketchUpdate<Bin> {
+  mutating func merge(_ primaryId: String, withId: String, kmax: Int? = nil) -> SketchUpdate<Histogram> {
+    var update = SketchUpdate<Histogram>()
+    guard let primary = find(byId: primaryId), let with = find(byId: withId) else {
+      return update
+    }
+
     if with.count == 0 { // Probably using sum here
-      return SketchUpdate<Bin>()
+      return update
     }
     for bin in with.bins {
       bin.parentId = primary.id
@@ -47,7 +60,14 @@ extension Histograms {
     } else if with.domainMax != DBL_MIN {
       primary.domainMax = Double(max(primary.domainMax, with.domainMax))
     }
-    return primary.trim()
+
+    _ = primary.trim() // write changes to realm
+
+    update.merged.append((primary, with))
+    update.changed.insert(primary)
+    histograms.remove(with)
+    update.removed.insert(with)
+    return update
   }
 
   /**

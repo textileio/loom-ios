@@ -1,7 +1,14 @@
 import Foundation
+import RealmSwift
 import Sketches
 
 struct RealmMapper {
+
+  var realm: Realm
+
+  init(realm: Realm) {
+    self.realm = realm
+  }
 
   func from(_ view: Place) -> RealmPlace {
     let model = RealmPlace()
