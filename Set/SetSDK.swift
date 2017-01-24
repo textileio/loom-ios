@@ -28,11 +28,10 @@ public class SetSDK {
   fileprivate func getAllNext() -> [(String, Double)] {
     return Markov(transitions: transitions,
                   durations: durations).allNext(leftId: checkInOut.currentState.id,
-                                                duration: checkInOut.currentState.duration())
+                                                duration: checkInOut.currentState.duration)
   }
 
   fileprivate func launch(appToken: String, userId: String) {
-
     SetAPIClient.instance.login(withAppToken: appToken)
       .flatMap { [unowned self] _ in
         return self.createRealm(forUserId: userId)
@@ -122,7 +121,7 @@ public class SetSDK {
       .do(onNext: { [weak self] update, stateChange in
         if let added = update.added {
           let addDurationUpdates = self?.durations.add(DurationsInput(id: added.id,
-                                                                      duration: stateChange.0.duration()))
+                                                                      duration: stateChange.0.duration))
           self?.mapper.write(addDurationUpdates!.0, from: RealmMapper.from)
           self?.mapper.write(addDurationUpdates!.1, from: RealmMapper.from)
         }

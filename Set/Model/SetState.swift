@@ -4,15 +4,17 @@ class SetState {
   var id: String
   var start: Date
   var end: Date
+
+  var duration: Double {
+    get {
+      return end.timeIntervalSince1970 - start.timeIntervalSince1970
+    }
+  }
   
   init(type: Int = -1, id: String = "", start: Date = Date(), end: Date = Date()) {
     self.type = type
     self.id = id
     self.start = start
     self.end = end
-  }
-
-  func duration() -> Double {
-    return end.timeIntervalSince1970 - start.timeIntervalSince1970
   }
 }
