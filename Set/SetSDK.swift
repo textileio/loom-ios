@@ -66,70 +66,81 @@ public class SetSDK {
         )
         return self.placesSketch.add(placesInput)
       }
-      .do(onNext: { [weak self] update in
-        self?.mapper.write(update, from: RealmMapper.from)
+      .do(onNext: { update in
+        self.mapper.write(update, from: RealmMapper.from)
       })
       .shareReplay(0)
 
     // Maintain check in/out
     checkInOut = SetCheckInOut() // TODO: Init with last saved SetState
     let checkInOutUpdates = placesUpdates
-      .flatMap { placesUpdate -> Observable<(SetState, SetState)> in
-        guard let added = placesUpdate.added else { return Observable.empty() }
+      .flatMap { update -> Observable<(SetState, SetState)> in
+        guard let added = update.added else { return Observable.empty() }
         let state = SetState()
         state.id = added.predictedParent
         state.start = added.lastUpdate
         state.end = added.lastUpdate
         return self.checkInOut.add(state)
       }
-      .do(onNext: { [weak self] update in
-        self?.mapper.write(update.1)
+      .do(onNext: { update in
+        self.mapper.write(update.1)
       })
+      .shareReplay(0)
 
     // Maintain transitions sketch
     transitions = Transitions()
-    let transitionsUpdates = checkInOutUpdates
+    let placeTransitionsUpdates = placesUpdates
+      .flatMap { update -> Observable<SketchUpdate<Transition>> in
+        guard update.merged.count > 0 else { return Observable.empty() }
+        // Note: A place update will never have more than one merge
+        return self.transitions.merge(update.merged[0].0.id,
+                                      with: update.merged[0].1.id)
+      }
+    let checkInCheckOutTransitionsUpdates = checkInOutUpdates
       .flatMap { stateChange -> Observable<SketchUpdate<Transition>> in
         return self.transitions.add(TransitionsInput(leftId: stateChange.0.id,
                                                      rightId: stateChange.1.id))
       }
-      .do(onNext: { [weak self] update in
-        self?.mapper.write(update, from: RealmMapper.from)
+    let transitionsUpdates = Observable.of(placeTransitionsUpdates,
+                                           checkInCheckOutTransitionsUpdates)
+      .merge()
+      .do(onNext: { update in
+        self.mapper.write(update, from: RealmMapper.from)
       })
 
     // Maintain the occurrences sketch
     occurrences = Occurrences()
     _ = placesUpdates
-      .do(onNext: { [weak self] update in
+      .do(onNext: { update in
         if let added = update.added {
-          let addOccurrenceUpdates = self?.occurrences.add(OccurrencesInput(id: added.id,
-                                                                            date: added.lastUpdate))
-          self?.mapper.write(addOccurrenceUpdates!.0, from: RealmMapper.from)
-          self?.mapper.write(addOccurrenceUpdates!.1, from: RealmMapper.from)
+          let addOccurrenceUpdates = self.occurrences.add(OccurrencesInput(id: added.id,
+                                                                           date: added.lastUpdate))
+          self.mapper.write(addOccurrenceUpdates.0, from: RealmMapper.from)
+          self.mapper.write(addOccurrenceUpdates.1, from: RealmMapper.from)
         }
         update.merged.forEach { merge in
-          let mergeOccurrenceUpdates = self?.occurrences.merge(merge.0.id,
-                                                               withId: merge.0.id)
-          self?.mapper.write(mergeOccurrenceUpdates!.0, from: RealmMapper.from)
-          self?.mapper.write(mergeOccurrenceUpdates!.1, from: RealmMapper.from)
+          let mergeOccurrenceUpdates = self.occurrences.merge(merge.0.id,
+                                                              withId: merge.0.id)
+          self.mapper.write(mergeOccurrenceUpdates.0, from: RealmMapper.from)
+          self.mapper.write(mergeOccurrenceUpdates.1, from: RealmMapper.from)
         }
       })
 
     // Maintain the durations sketch
     durations = Durations()
     _ = Observable.zip(transitionsUpdates, checkInOutUpdates) { $0 }
-      .do(onNext: { [weak self] update, stateChange in
+      .do(onNext: { update, stateChange in
         if let added = update.added {
-          let addDurationUpdates = self?.durations.add(DurationsInput(id: added.id,
-                                                                      duration: stateChange.0.duration))
-          self?.mapper.write(addDurationUpdates!.0, from: RealmMapper.from)
-          self?.mapper.write(addDurationUpdates!.1, from: RealmMapper.from)
+          let addDurationUpdates = self.durations.add(DurationsInput(id: added.id,
+                                                                     duration: stateChange.0.duration))
+          self.mapper.write(addDurationUpdates.0, from: RealmMapper.from)
+          self.mapper.write(addDurationUpdates.1, from: RealmMapper.from)
         }
         update.merged.forEach { merge in
-          let mergeDurationUpdates = self?.durations.merge(merge.0.id,
-                                                           withId: merge.0.id)
-          self?.mapper.write(mergeDurationUpdates!.0, from: RealmMapper.from)
-          self?.mapper.write(mergeDurationUpdates!.1, from: RealmMapper.from)
+          let mergeDurationUpdates = self.durations.merge(merge.0.id,
+                                                          withId: merge.0.id)
+          self.mapper.write(mergeDurationUpdates.0, from: RealmMapper.from)
+          self.mapper.write(mergeDurationUpdates.1, from: RealmMapper.from)
         }
       })
   }

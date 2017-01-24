@@ -1,4 +1,5 @@
 import Foundation
+import RxSwift
 import Sketches
 
 /// Used for the argument type of Transitions.add()
@@ -15,7 +16,6 @@ struct TransitionsInput {
 /// Examples include PlaceId -> PlaceId, StateId -> StateId, PlaceId->ActivityId, etc
 /// Transitions are Directional. A -> B does not equal B -> A
 class Transitions: Sketch {
-  
   /// String identifier
   var id: String
   /// Set collection of current bins
@@ -26,7 +26,7 @@ class Transitions: Sketch {
   var hashValue: Int {
     return id.hashValue
   }
-  
+
   /**
    Initializes a new collection of Transitions.
    
@@ -40,7 +40,7 @@ class Transitions: Sketch {
     self.transitions = transitions
     self.count = transitions.reduce(0) { $0 + $1.count }
   }
-  
+
   /**
    Creates a predictable ID based on the lefthand:righthand id values
    
@@ -53,7 +53,7 @@ class Transitions: Sketch {
   func getId(leftId: String, rightId: String) -> String {
     return leftId + "->" + rightId
   }
-  
+
   /**
    Gets a stored transition if it exists, else null
    
@@ -71,7 +71,7 @@ class Transitions: Sketch {
     }
     return nil
   }
-  
+
   /**
    Visitation count from state.
    
@@ -85,7 +85,7 @@ class Transitions: Sketch {
     }
     return result
   }
-  
+
   /**
    Visitation count from state.
    
@@ -95,7 +95,7 @@ class Transitions: Sketch {
   func queryFrom( leftId: String ) -> Array<Transition> {
     return transitions.filter{ $0.leftId == leftId }
   }
-  
+
   /**
    Visitation count to state.
    
@@ -109,7 +109,7 @@ class Transitions: Sketch {
     }
     return result
   }
-  
+
   /**
    Adds a transition
    
@@ -132,7 +132,7 @@ class Transitions: Sketch {
     count += 1
     return update.distinct()
   }
-  
+
   /**
    Adds a transition
    
@@ -140,7 +140,7 @@ class Transitions: Sketch {
    - idA: the target state Id to merge into
    - idB: the state Id that will be merged into idA
    
-   - Returns:
+   - Returns: Transition sketch update
    */
   func merge(_ stateA: String, with stateB: String) -> SketchUpdate<Transition> {
     var update = SketchUpdate<Transition>()
@@ -164,7 +164,7 @@ class Transitions: Sketch {
                              parentId: self.id,
                              id: customId)
       check.count = transition.count
-      
+
       if let idx = transitions.index(of: check) {
         //merge(
         transitions[idx].count += transition.count
@@ -199,6 +199,19 @@ class Transitions: Sketch {
       update.removed.insert(transition)
     }
     return update.distinct()
+  }
+
+  /**
+   Adds a transition
+
+   - Parameters:
+   - idA: the target state Id to merge into
+   - idB: the state Id that will be merged into idA
+
+   - Returns: Observable transition sketch update
+   */
+  func merge(_ stateA: String, with stateB: String) -> Observable<SketchUpdate<Transition>> {
+    return Observable.just(merge(stateA, with: stateB))
   }
 }
 
