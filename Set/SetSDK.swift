@@ -75,7 +75,7 @@ public class SetSDK {
     checkInOut = SetCheckInOut() // TODO: Init with last saved SetState
     let checkInOutUpdates = placesUpdates
       .flatMap { update -> Observable<(SetState, SetState)> in
-        guard let added = update.added else { return Observable.empty() }
+        guard let added = update.added.first else { return Observable.empty() }
         let state = SetState()
         state.id = added.predictedParent
         state.start = added.lastUpdate
@@ -91,10 +91,9 @@ public class SetSDK {
     transitions = Transitions()
     let placeTransitionsUpdates = placesUpdates
       .flatMap { update -> Observable<SketchUpdate<Transition>> in
-        guard update.merged.count > 0 else { return Observable.empty() }
+        guard let merge = update.merged.first else { return Observable.empty() }
         // Note: A place update will never have more than one merge
-        return self.transitions.merge(update.merged[0].0.id,
-                                      with: update.merged[0].1.id)
+        return self.transitions.merge(merge.0.id, with: merge.1.id)
       }
     let checkInCheckOutTransitionsUpdates = checkInOutUpdates
       .flatMap { stateChange -> Observable<SketchUpdate<Transition>> in
@@ -112,7 +111,7 @@ public class SetSDK {
     occurrences = Occurrences()
     _ = placesUpdates
       .do(onNext: { update in
-        if let added = update.added {
+        if let added = update.added.first {
           let addOccurrenceUpdates = self.occurrences.add(OccurrencesInput(id: added.id,
                                                                            date: added.lastUpdate))
           self.mapper.write(addOccurrenceUpdates.0, from: RealmMapper.from)
@@ -130,7 +129,7 @@ public class SetSDK {
     durations = Durations()
     _ = Observable.zip(transitionsUpdates, checkInOutUpdates) { $0 }
       .do(onNext: { update, stateChange in
-        if let added = update.added {
+        if let added = update.added.first {
           let addDurationUpdates = self.durations.add(DurationsInput(id: added.id,
                                                                      duration: stateChange.0.duration))
           self.mapper.write(addDurationUpdates.0, from: RealmMapper.from)

@@ -36,21 +36,28 @@ class Durations: Histograms {
    - Parameters:
    - input: DurationsInput
 
-   - Returns: A histogram sketch update.
+   - Returns: A tuple containing histogram sketch update and bin sketch update.
    */
   func add(_ input: DurationsInput) -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) {
     var update = SketchUpdate<Histogram>()
 
-    let newHistogram = Histogram(id: input.id)
-    /// fill a record every 15 minutes up to 12 hours
-    for i in 0..<12*4 {
-      _ = newHistogram.add(Double(i*15*60))
+    var histogram = Histogram(id: input.id)
+    if let idx = histograms.index(of: histogram) {
+      histogram = histograms[idx]
+      update.changed.insert(histogram)
+    } else {
+      histograms.insert(histogram)
+      update.added.insert(histogram)
     }
-    let binUpdates = newHistogram.add(input.duration)
-    histograms.insert(newHistogram)
+    /// fill a record every 15 minutes up to 12 hours
+    var binUpdates = [SketchUpdate<Bin>]()
+    for i in 0..<12*4 {
+      binUpdates.append(histogram.add(Double(i * 15 * 60)))
+    }
+    binUpdates.append(histogram.add(input.duration))
+    var mergedBinUpdates = SketchUpdate.merge(binUpdates)
 
-    update.added = newHistogram
-    return (update, binUpdates)
+    return (update.distinct(), mergedBinUpdates.distinct())
   }
 
 }

@@ -116,7 +116,7 @@ class Transitions: Sketch {
    - Parameters:
    - input: A new TransitionsInput containing a lefthand Id and a righthand Id
    
-   - Returns:
+   - Returns: A transitions sketch update
    */
   func add(_ input: TransitionsInput) -> SketchUpdate<Transition> {
     var update = SketchUpdate<Transition>()
@@ -127,7 +127,7 @@ class Transitions: Sketch {
       update.changed.insert(transitions[idx])
     } else {
       transitions.insert(assoc)
-      update.added = assoc
+      update.added.insert(assoc)
     }
     count += 1
     return update.distinct()
@@ -172,7 +172,7 @@ class Transitions: Sketch {
         update.merged = [(transitions[idx], transition)]
       } else {
         transitions.insert(check)
-        update.added = check
+        update.added.insert(check)
         update.merged = [(check, transition)]
       }
       transitions.remove(transition)
@@ -192,7 +192,7 @@ class Transitions: Sketch {
         update.merged = [(transitions[idx], transition)]
       } else {
         transitions.insert(check)
-        update.added = check
+        update.added.insert(check)
         update.merged = [(check, transition)]
       }
       transitions.remove(transition)

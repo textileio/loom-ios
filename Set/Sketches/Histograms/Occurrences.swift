@@ -36,17 +36,31 @@ class Occurrences: Histograms {
    - Parameters:
    - input: OccurrencesInput
 
-   - Returns: A histogram sketch update.
+   - Returns: A tuple containing histogram sketch update and bin sketch update.
    */
   func add(_ input: OccurrencesInput) -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) {
     var update = SketchUpdate<Histogram>()
 
-    let newHistogram = Histogram(id: input.id)
-    let binUpdates = newHistogram.add(input.date.timeIntervalSince1970)
-    histograms.insert(newHistogram)
+    var histogram = Histogram(id: input.id)
+    if let idx = histograms.index(of: histogram) {
+      histogram = histograms[idx]
+      update.changed.insert(histogram)
+    } else {
+      histograms.insert(histogram)
+      update.added.insert(histogram)
+    }
+    var binUpdates = histogram.add(getSecondOfWeek(input.date))
 
-    update.added = newHistogram
-    return (update, binUpdates)
+    return (update.distinct(), binUpdates.distinct())
+  }
+
+  func getSecondOfWeek(_ date: Date) -> Double {
+    let interval = date.timeIntervalSince1970
+    let calendar = Calendar.current
+    let startOfWeek = calendar.date(from: calendar.dateComponents([.yearForWeekOfYear,
+                                                                   .weekOfYear],
+                                                                  from: date))?.timeIntervalSince1970
+    return interval - (startOfWeek ?? 0)
   }
 
 }

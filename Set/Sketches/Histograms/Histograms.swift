@@ -49,13 +49,13 @@ extension Histograms {
     } else if with.domainMax != DBL_MIN {
       primary.domainMax = Double(max(primary.domainMax, with.domainMax))
     }
-    let binUpdates = primary.trim()
+    var binUpdates = primary.trim()
 
     update.merged.append((primary, with))
     update.changed.insert(primary)
     histograms.remove(with)
     update.removed.insert(with)
-    return (update, binUpdates)
+    return (update.distinct(), binUpdates.distinct())
   }
 
   /**
