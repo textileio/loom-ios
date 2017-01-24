@@ -114,18 +114,14 @@ struct RealmMapper {
   }
 
   func write<C>(_ update: SketchUpdate<C>, from: (_ view: C) -> Object) where C: Sketchable {
-    update.added.forEach { view in
-      try! realm.write {
+    try! realm.write {
+      update.added.forEach { view in
         realm.add(from(view))
       }
-    }
-    update.changed.forEach { view in
-      try! realm.write {
+      update.changed.forEach { view in
         realm.add(from(view), update: true)
       }
-    }
-    update.removed.forEach { view in
-      try! realm.write {
+      update.removed.forEach { view in
         realm.delete(from(view))
       }
     }
