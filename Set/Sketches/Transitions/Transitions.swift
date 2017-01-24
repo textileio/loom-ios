@@ -2,10 +2,10 @@ import Foundation
 import Sketches
 
 /// Used for the argument type of Transitions.add()
-public struct TransitionsInput {
-  public let leftId: String
-  public let rightId: String
-  public init(leftId: String, rightId: String) {
+struct TransitionsInput {
+  let leftId: String
+  let rightId: String
+  init(leftId: String, rightId: String) {
     self.leftId = leftId
     self.rightId = rightId
   }
@@ -14,16 +14,16 @@ public struct TransitionsInput {
 /// Transitions is a set of Transitions from any Id -> Id pair
 /// Examples include PlaceId -> PlaceId, StateId -> StateId, PlaceId->ActivityId, etc
 /// Transitions are Directional. A -> B does not equal B -> A
-public class Transitions: Sketch {
+class Transitions: Sketch {
   
   /// String identifier
-  public var id: String
+  var id: String
   /// Set collection of current bins
-  public var transitions: Set<Transition>
+  var transitions: Set<Transition>
   /// Int count of all observed transitions
-  public var count: Int
+  var count: Int
   /// For Hashable
-  public var hashValue: Int {
+  var hashValue: Int {
     return id.hashValue
   }
   
@@ -35,7 +35,7 @@ public class Transitions: Sketch {
    
    - Returns: A collection of bins.
    */
-  public init(transitions: Set<Transition> = []) {
+  init(transitions: Set<Transition> = []) {
     self.id = UUID().uuidString
     self.transitions = transitions
     self.count = transitions.reduce(0) { $0 + $1.count }
@@ -50,7 +50,7 @@ public class Transitions: Sketch {
    
    - Returns: A string ID based on the two IDs
    */
-  public func getId(leftId: String, rightId: String) -> String {
+  func getId(leftId: String, rightId: String) -> String {
     return leftId + "->" + rightId
   }
   
@@ -63,7 +63,7 @@ public class Transitions: Sketch {
    
    - Returns: A Transition or nil
    */
-  public func getTransition(leftId: String, rightId: String) -> Transition? {
+  func getTransition(leftId: String, rightId: String) -> Transition? {
     let customId = getId(leftId: leftId, rightId: rightId)
     let assoc = Transition(leftId: leftId, rightId: rightId, parentId: self.id, id: customId)
     if let idx = transitions.index(of: assoc) {
@@ -78,7 +78,7 @@ public class Transitions: Sketch {
    - Parameters:
    - leftId: The string ID to count visitations from.
    */
-  public func visitationFrom( leftId: String ) -> Int {
+  func visitationFrom( leftId: String ) -> Int {
     var result = 0
     for transition in transitions.filter({ $0.leftId == leftId }) {
       result += transition.count
@@ -92,7 +92,7 @@ public class Transitions: Sketch {
    - Parameters:
    - leftId: The string ID to count visitations from.
    */
-  public func queryFrom( leftId: String ) -> Array<Transition> {
+  func queryFrom( leftId: String ) -> Array<Transition> {
     return transitions.filter{ $0.leftId == leftId }
   }
   
@@ -102,7 +102,7 @@ public class Transitions: Sketch {
    - Parameters:
    - rightId: The string ID to count visitations to.
    */
-  public func visitationTo( rightId: String ) -> Int {
+  func visitationTo( rightId: String ) -> Int {
     var result = 0
     for transition in transitions.filter({ $0.rightId == rightId }) {
       result += transition.count
@@ -118,7 +118,7 @@ public class Transitions: Sketch {
    
    - Returns:
    */
-  public func add(_ input: TransitionsInput) -> SketchUpdate<Transition> {
+  func add(_ input: TransitionsInput) -> SketchUpdate<Transition> {
     var update = SketchUpdate<Transition>()
     let customId = getId(leftId: input.leftId, rightId: input.rightId)
     let assoc = Transition(leftId: input.leftId, rightId: input.rightId, parentId: self.id, id: customId)
@@ -142,7 +142,7 @@ public class Transitions: Sketch {
    
    - Returns:
    */
-  public func merge(_ stateA: String, with stateB: String) -> SketchUpdate<Transition> {
+  func merge(_ stateA: String, with stateB: String) -> SketchUpdate<Transition> {
     var update = SketchUpdate<Transition>()
     // remove self-to-self matches
     let selfself = transitions.filter { transition in
@@ -205,11 +205,11 @@ public class Transitions: Sketch {
 // MARK: Hashable
 
 /// Hashable: Equal operator
-public func == (lhs: Transitions, rhs: Transitions) -> Bool {
+func == (lhs: Transitions, rhs: Transitions) -> Bool {
   return lhs.id == rhs.id
 }
 
 /// Hashable: Not-equal operator
-public func != (lhs: Transitions, rhs: Transitions) -> Bool {
+func != (lhs: Transitions, rhs: Transitions) -> Bool {
   return !(lhs.id == rhs.id)
 }

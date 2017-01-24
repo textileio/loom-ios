@@ -13,12 +13,22 @@ public class SetSDK {
   private var rawLocationPersistor: RawLocationPersistor!
   private var syncPoints: SyncPoints!
 
+  private var placesSketch: Places!
+  private var checkInOut: SetCheckInOut!
+  private var transitions: Transitions!
+  private var occurrences: Occurrences!
+  private var durations: Durations!
+
+  fileprivate init() {}
+
   fileprivate func getPoints() -> Results<RealmPoint> {
     return realm.objects(RealmPoint.self)
   }
-  
-  fileprivate init() {
 
+  fileprivate func getAllNext() -> [(String, Double)] {
+    return Markov(transitions: transitions,
+                  durations: durations).allNext(leftId: checkInOut.currentState.id,
+                                                duration: checkInOut.currentState.duration())
   }
 
   fileprivate func launch(appToken: String, userId: String) {
@@ -36,19 +46,17 @@ public class SetSDK {
 
     locationService.start()
   }
-  
+
   private func launchLocation() {
-    
-    syncPoints = SyncPoints(realm: realm)
-    
+
     // This is our shared Observable of raw location data
     let rawLocationData = locationService.locationData.shareReplay(0)
     
     // Create the module that will save all raw locations to Realm
     rawLocationPersistor = RawLocationPersistor(rawLocationData: rawLocationData, realm: realm)
-    
+
     // Maintain the places sketch
-    let placesSketch = Places() // TODO: Init with saved Places
+    placesSketch = Places() // TODO: Init with saved Places
     let placesUpdates = rawLocationData
       .filterForPlaceness()
       .flatMap { location  -> Observable<SketchUpdate<Place>> in
@@ -57,15 +65,15 @@ public class SetSDK {
           y: location.coordinate.latitude,
           date: location.timestamp
         )
-        return placesSketch.add(placesInput)
+        return self.placesSketch.add(placesInput)
       }
       .do(onNext: { [weak self] update in
         self?.mapper.write(update, from: RealmMapper.from)
       })
       .shareReplay(0)
-    
+
     // Maintain check in/out
-    let checkInOut = SetCheckInOut() // TODO: Init with last saved SetState
+    checkInOut = SetCheckInOut() // TODO: Init with last saved SetState
     let checkInOutUpdates = placesUpdates
       .flatMap { placesUpdate -> Observable<(SetState, SetState)> in
         guard let added = placesUpdate.added else { return Observable.empty() }
@@ -73,63 +81,60 @@ public class SetSDK {
         state.id = added.predictedParent
         state.start = added.lastUpdate
         state.end = added.lastUpdate
-        return checkInOut.add(state)
+        return self.checkInOut.add(state)
       }
       .do(onNext: { [weak self] update in
         self?.mapper.write(update.1)
       })
 
     // Maintain transitions sketch
-    let transitions = Transitions()
+    transitions = Transitions()
     let transitionsUpdates = checkInOutUpdates
       .flatMap { stateChange -> Observable<SketchUpdate<Transition>> in
-        return transitions.add(TransitionsInput(leftId: stateChange.0.id,
-                                                rightId: stateChange.1.id))
+        return self.transitions.add(TransitionsInput(leftId: stateChange.0.id,
+                                                     rightId: stateChange.1.id))
       }
       .do(onNext: { [weak self] update in
         self?.mapper.write(update, from: RealmMapper.from)
       })
 
     // Maintain the occurrences sketch
-    var occurrences = Occurrences()
+    occurrences = Occurrences()
     _ = placesUpdates
       .do(onNext: { [weak self] update in
         if let added = update.added {
-          let addOccurrenceUpdates = occurrences.add(OccurrencesInput(id: added.id,
-                                                                      date: added.lastUpdate))
-          self?.mapper.write(addOccurrenceUpdates.0, from: RealmMapper.from)
-          self?.mapper.write(addOccurrenceUpdates.1, from: RealmMapper.from)
+          let addOccurrenceUpdates = self?.occurrences.add(OccurrencesInput(id: added.id,
+                                                                            date: added.lastUpdate))
+          self?.mapper.write(addOccurrenceUpdates!.0, from: RealmMapper.from)
+          self?.mapper.write(addOccurrenceUpdates!.1, from: RealmMapper.from)
         }
         update.merged.forEach { merge in
-          let mergeOccurrenceUpdates = occurrences.merge(merge.0.id,
-                                                         withId: merge.0.id)
-          self?.mapper.write(mergeOccurrenceUpdates.0, from: RealmMapper.from)
-          self?.mapper.write(mergeOccurrenceUpdates.1, from: RealmMapper.from)
+          let mergeOccurrenceUpdates = self?.occurrences.merge(merge.0.id,
+                                                               withId: merge.0.id)
+          self?.mapper.write(mergeOccurrenceUpdates!.0, from: RealmMapper.from)
+          self?.mapper.write(mergeOccurrenceUpdates!.1, from: RealmMapper.from)
         }
       })
 
     // Maintain the durations sketch
-    var durations = Durations()
+    durations = Durations()
     _ = Observable.zip(transitionsUpdates, checkInOutUpdates) { $0 }
       .do(onNext: { [weak self] update, stateChange in
         if let added = update.added {
-          let duration = stateChange.0.end.timeIntervalSince1970
-            - stateChange.0.start.timeIntervalSince1970
-          let addDurationUpdates = durations.add(DurationsInput(id: added.id,
-                                                                duration: duration))
-          self?.mapper.write(addDurationUpdates.0, from: RealmMapper.from)
-          self?.mapper.write(addDurationUpdates.1, from: RealmMapper.from)
+          let addDurationUpdates = self?.durations.add(DurationsInput(id: added.id,
+                                                                      duration: stateChange.0.duration()))
+          self?.mapper.write(addDurationUpdates!.0, from: RealmMapper.from)
+          self?.mapper.write(addDurationUpdates!.1, from: RealmMapper.from)
         }
         update.merged.forEach { merge in
-          let mergeDurationUpdates = durations.merge(merge.0.id,
-                                                     withId: merge.0.id)
-          self?.mapper.write(mergeDurationUpdates.0, from: RealmMapper.from)
-          self?.mapper.write(mergeDurationUpdates.1, from: RealmMapper.from)
+          let mergeDurationUpdates = self?.durations.merge(merge.0.id,
+                                                           withId: merge.0.id)
+          self?.mapper.write(mergeDurationUpdates!.0, from: RealmMapper.from)
+          self?.mapper.write(mergeDurationUpdates!.1, from: RealmMapper.from)
         }
       })
-
   }
-  
+
   private func createRealm(forUserId userId: String) -> Observable<Realm> {
     return Observable.create { observer -> Disposable in
       var config = Realm.Configuration()
@@ -156,8 +161,13 @@ public extension SetSDK {
   public static func launch(appToken: String, userId: String, completion: (Error?) -> ()) {
     instance.launch(appToken: appToken, userId: userId)
   }
-  
+
   public static func getPoints() -> Results<RealmPoint> {
     return instance.getPoints()
   }
+
+  public static func getAllNext() -> [(String, Double)] {
+    return instance.getAllNext()
+  }
+
 }

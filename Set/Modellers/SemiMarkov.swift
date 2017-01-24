@@ -1,7 +1,8 @@
 import Foundation
 import Sketches
-/// Used for the argument type of Durations.add()
-struct SetNext {
+
+/// Used for the return type of Markov.next()
+public struct SetNext {
   let leftId: String
   let rightId: String
   let duration: Double
@@ -23,7 +24,7 @@ struct SetNext {
   }
 }
 
-class Markov {
+struct Markov {
   private var transitions: Transitions
   private var durations: Durations
   
@@ -31,6 +32,7 @@ class Markov {
     self.transitions = transitions
     self.durations = durations
   }
+
   /**
    Return probability of a single transition for given duration.
    
@@ -43,7 +45,7 @@ class Markov {
    - Returns: A tuple of best match (probability, rightId, duration)
    
    */
-  public func next( leftId: String, duration: Double, extendableDuration: Bool = true) -> SetNext {
+  func next(leftId: String, duration: Double, extendableDuration: Bool = true) -> SetNext {
     /// look for the single exact best next prediction if you checkout of leftId after duration (no longer)
     if !extendableDuration {
       /// the highest observed probability
@@ -167,7 +169,7 @@ class Markov {
    - Returns: A tuple of best match (rightId, probability)
    
    */
-  public func allNext( leftId: String, duration: Double) -> Array<(String, Double)> {
+  func allNext(leftId: String, duration: Double) -> [(String, Double)] {
     var results = [(String, Double)]()
     for transition in transitions.queryFrom(leftId: leftId) {
       var prob = Double(transition.count) / Double(transitions.visitationFrom(leftId: leftId))
@@ -178,6 +180,7 @@ class Markov {
     }
     return results
   }
+
   /**
    Return probability of a single transition for given duration.
    
@@ -189,7 +192,7 @@ class Markov {
    - Returns: A Double probability
    
    */
-  public func query( leftId: String, duration: Double, rightId: String) -> Double {
+  func query(leftId: String, duration: Double, rightId: String) -> Double {
     var prob = 0.0
     if let transition = transitions.getTransition(leftId: leftId, rightId: rightId) {
       prob = Double(transition.count) / Double(transitions.visitationFrom(leftId: leftId))
@@ -199,6 +202,7 @@ class Markov {
     }
     return max(prob, 1e-6)
   }
+
   /**
    Return query result of path.
    
@@ -210,14 +214,14 @@ class Markov {
    'chain': (start, duration, end, probability, joint probability)
    
    */
-  public func query( paths: Array<(String, Double, String)>) -> Array<(String, Double, String, Double, Double)> {
+  func query(paths: [(String, Double, String)]) -> [(String, Double, String, Double, Double)] {
     var probs = [Double]()
     for path in paths {
       let prob = query( leftId: path.0, duration: path.1, rightId: path.2 )
       probs.append(prob)
     }
     let jointProbability = probs.reduce(1.0, {$0 * $1})
-    var results = Array<(String, Double, String, Double, Double)>()
+    var results = [(String, Double, String, Double, Double)]()
     for ((s1, d, s2), prob) in zip(paths, probs) {
       results.append((s1, d, s2, prob, jointProbability))
     }
@@ -231,7 +235,7 @@ class Markov {
    - leftId: ID of start State.
    - rightId: ID of end State.
    */
-  public func transitionProbability(leftId: String, rightId: String) -> Double {
+  func transitionProbability(leftId: String, rightId: String) -> Double {
     var prob = 0.0
     if let transition = transitions.getTransition(leftId: leftId, rightId: rightId) {
       prob = Double(transition.count) / Double(transitions.visitationFrom(leftId: leftId))
@@ -247,7 +251,7 @@ class Markov {
    - rightId: ID of the end State.
    - d: The total duration at state i.
    */
-  private func durationDensity( leftId: String, rightId: String, duration: Double ) -> Double {
+  private func durationDensity(leftId: String, rightId: String, duration: Double ) -> Double {
     var prob = 0.0
     if let transition = transitions.getTransition(leftId: leftId, rightId: rightId) {
       for histogram in durations.histograms.filter({ $0.id == transition.id }) {

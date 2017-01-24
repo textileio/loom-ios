@@ -11,4 +11,8 @@ class SetState {
     self.start = start
     self.end = end
   }
+
+  func duration() -> Double {
+    return end.timeIntervalSince1970 - start.timeIntervalSince1970
+  }
 }
