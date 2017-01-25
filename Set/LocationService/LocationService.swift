@@ -5,8 +5,36 @@ import RxSwift
 
 class SetLocationService {
 
-  let authorized: Observable<Bool>
-  private(set) var locationData: Observable<(CLLocation, SetActivityType)>!
+  lazy private(set) var authorized: Observable<Bool> = Observable.deferred { _ -> Observable<CLAuthorizationStatus> in
+    let status = CLLocationManager.authorizationStatus()
+    return self.locationManager
+      .rx.didChangeAuthorizationStatus
+      .startWith(status)
+    }
+    .map {
+      switch $0 {
+      case .authorizedAlways:
+        return true
+      default:
+        return false
+      }
+    }
+  
+  lazy private(set) var locationData: Observable<(CLLocation, SetActivityType)> = self.locationManager.rx.didUpdateLocations
+    .flatMap {
+      return $0.last.map(Observable.just) ?? Observable.empty()
+    }
+    .filter { [weak self] location in
+      guard let _self = self else { return false }
+      return _self.locationIsValid(location)
+    }
+    .map { [weak self] location in
+      return (location, self?.currentActivityType ?? .unknown)
+    }
+    .shareReplay(0)
+    .do(onNext: { [weak self] data in
+      self?.updateStoredState(withLocation: data.0)
+    })
 
   private let locationManager = CLLocationManager()
   private let activities = CMMotionActivityManager().rx_activity
@@ -17,43 +45,8 @@ class SetLocationService {
   private var currentActivityType = SetActivityType.unknown
 
   init() {
-    
-    authorized = Observable.deferred { [weak locationManager] _ -> Observable<CLAuthorizationStatus> in
-      let status = CLLocationManager.authorizationStatus()
-      guard let locationManager = locationManager else {
-        return Observable.just(status)
-      }
-      return locationManager
-        .rx.didChangeAuthorizationStatus
-        .startWith(status)
-      }
-      .map {
-        switch $0 {
-        case .authorizedAlways:
-          return true
-        default:
-          return false
-        }
-      }
-    
-    locationData = locationManager.rx.didUpdateLocations
-      .flatMap {
-        return $0.last.map(Observable.just) ?? Observable.empty()
-      }
-      .filter { [weak self] location in
-        guard let _self = self else { return false }
-        return _self.locationIsValid(location)
-      }
-      .map { [weak self] location in
-        return (location, self?.currentActivityType ?? .unknown)
-      }
-      .do(onNext: { [weak self] data in
-        self?.updateStoredState(withLocation: data.0)
-      })
-    
     self.locationManager.desiredAccuracy = kCLLocationAccuracyBest
     self.locationManager.distanceFilter = kCLDistanceFilterNone
-    
     bindStoredState()
   }
 

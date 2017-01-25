@@ -49,7 +49,7 @@ public class SetSDK {
   private func launchLocation() {
 
     // This is our shared Observable of raw location data
-    let rawLocationData = locationService.locationData.shareReplay(0)
+    let rawLocationData = locationService.locationData
     
     // Create the module that will save all raw locations to Realm
     rawLocationPersistor = RawLocationPersistor(rawLocationData: rawLocationData, realm: realm)
@@ -58,51 +58,23 @@ public class SetSDK {
     placesSketch = Places() // TODO: Init with saved Places
     let placesUpdates = rawLocationData
       .filterForPlaceness()
-      .flatMap { location  -> Observable<SketchUpdate<Place>> in
-        let placesInput = PlacesInput(
-          x: location.coordinate.longitude,
-          y: location.coordinate.latitude,
-          date: location.timestamp
-        )
-        return self.placesSketch.add(placesInput)
-      }
+      .updateSketch(places: placesSketch)
       .do(onNext: { update in
         self.mapper.write(update, from: RealmMapper.from)
       })
-      .shareReplay(0)
 
     // Maintain check in/out
     checkInOut = SetCheckInOut() // TODO: Init with last saved SetState
     let checkInOutUpdates = placesUpdates
-      .flatMap { update -> Observable<(SetState, SetState)> in
-        guard let added = update.added.first else { return Observable.empty() }
-        let state = SetState()
-        state.id = added.predictedParent
-        state.start = added.lastUpdate
-        state.end = added.lastUpdate
-        return self.checkInOut.add(state)
-      }
+      .updateCheckInOut(checkInOut)
       .do(onNext: { update in
         self.mapper.write(update.1)
       })
-      .shareReplay(0)
 
     // Maintain transitions sketch
     transitions = Transitions()
-    let placeTransitionsUpdates = placesUpdates
-      .flatMap { update -> Observable<SketchUpdate<Transition>> in
-        guard let merge = update.merged.first else { return Observable.empty() }
-        // Note: A place update will never have more than one merge
-        return self.transitions.merge(merge.0.id, with: merge.1.id)
-      }
-    let checkInCheckOutTransitionsUpdates = checkInOutUpdates
-      .flatMap { stateChange -> Observable<SketchUpdate<Transition>> in
-        return self.transitions.add(TransitionsInput(leftId: stateChange.0.id,
-                                                     rightId: stateChange.1.id))
-      }
-    let transitionsUpdates = Observable.of(placeTransitionsUpdates,
-                                           checkInCheckOutTransitionsUpdates)
-      .merge()
+    let transitionsUpdates = Observable.combineLatest(placesUpdates, checkInOutUpdates) { $0 }
+      .updateSketch(transitions: transitions)
       .do(onNext: { update in
         self.mapper.write(update, from: RealmMapper.from)
       })
@@ -110,20 +82,8 @@ public class SetSDK {
     // Maintain the occurrences sketch
     occurrences = Occurrences()
     _ = placesUpdates
-      .do(onNext: { update in
-        if let added = update.added.first {
-          let addOccurrenceUpdates = self.occurrences.add(OccurrencesInput(id: added.id,
-                                                                           date: added.lastUpdate))
-          self.mapper.write(addOccurrenceUpdates.0, from: RealmMapper.from)
-          self.mapper.write(addOccurrenceUpdates.1, from: RealmMapper.from)
-        }
-        update.merged.forEach { merge in
-          let mergeOccurrenceUpdates = self.occurrences.merge(merge.0.id,
-                                                              withId: merge.0.id)
-          self.mapper.write(mergeOccurrenceUpdates.0, from: RealmMapper.from)
-          self.mapper.write(mergeOccurrenceUpdates.1, from: RealmMapper.from)
-        }
-      })
+      .updateSketch(occurrences: occurrences)
+      //.subscribeForDBWrites
 
     // Maintain the durations sketch
     durations = Durations()
