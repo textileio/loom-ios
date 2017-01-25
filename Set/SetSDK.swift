@@ -4,20 +4,20 @@ import RealmSwift
 import Sketches
 
 public class SetSDK {
+  
+  let placesSketch = Places()
+  let checkInOut = SetCheckInOut()
+  let transitions = Transitions()
+  let occurrences = Occurrences()
+  let durations = Durations()
 
   let locationService = SetLocationService()
 
-  private let disposeBag = DisposeBag()
+  private let disposeBag = CompositeDisposable()
   private var realm: Realm!
   private var mapper: RealmMapper!
   private var rawLocationPersistor: RawLocationPersistor!
   private var syncPoints: SyncPoints!
-
-  private var placesSketch: Places!
-  private var checkInOut: SetCheckInOut!
-  private var transitions: Transitions!
-  private var occurrences: Occurrences!
-  private var durations: Durations!
 
   fileprivate init() {}
 
@@ -32,7 +32,7 @@ public class SetSDK {
   }
 
   fileprivate func launch(appToken: String, userId: String) {
-    SetAPIClient.instance.login(withAppToken: appToken)
+    let disposable = SetAPIClient.instance.login(withAppToken: appToken)
       .flatMap { [unowned self] _ in
         return self.createRealm(forUserId: userId)
       }
@@ -41,55 +41,61 @@ public class SetSDK {
         self?.mapper = RealmMapper(realm: realm)
         self?.launchLocation()
       })
-      .addDisposableTo(disposeBag)
+    _ = disposeBag.insert(disposable)
 
     locationService.start()
   }
 
   private func launchLocation() {
 
+    // Initialize all the components with state already stored in Realm
+    //---------------------------------------------------------------------------------------
+    
+    // TODO: Coming ASAP!
+    
+    // Wire together all the components via Observalbes
+    //---------------------------------------------------------------------------------------
+    
     // This is our shared Observable of raw location data
     let rawLocationData = locationService.locationData
-    
-    // Create the module that will save all raw locations to Realm
-    rawLocationPersistor = RawLocationPersistor(rawLocationData: rawLocationData, realm: realm)
 
     // Maintain the places sketch
-    placesSketch = Places() // TODO: Init with saved Places
     let placesUpdates = rawLocationData
       .filterForPlaceness()
       .updateSketch(places: placesSketch)
-      .do(onNext: { update in
-        self.mapper.write(update, from: RealmMapper.from)
-      })
 
     // Maintain check in/out
-    checkInOut = SetCheckInOut() // TODO: Init with last saved SetState
     let checkInOutUpdates = placesUpdates
       .updateCheckInOut(checkInOut)
       .do(onNext: { update in
-        self.mapper.write(update.1)
+        self.mapper.write(update.1) // Only persisting the second SetState?
       })
 
     // Maintain transitions sketch
-    transitions = Transitions()
     let transitionsUpdates = Observable.combineLatest(placesUpdates, checkInOutUpdates) { $0 }
       .updateSketch(transitions: transitions)
-      .do(onNext: { update in
-        self.mapper.write(update, from: RealmMapper.from)
-      })
 
     // Maintain the occurrences sketch
-    occurrences = Occurrences()
-    _ = placesUpdates
+    let occurrencesUpdates = placesUpdates
       .updateSketch(occurrences: occurrences)
-      //.subscribeForDBWrites
 
     // Maintain the durations sketch
-    durations = Durations()
-    _ = Observable.zip(transitionsUpdates, checkInOutUpdates) { $0 }
+    let durationsUpdates = Observable.zip(transitionsUpdates, checkInOutUpdates) { $0 }
       .updateSketch(durations: durations)
-      //.subscribeForDBWrites
+    
+    // Subscribe database writers to the components we are interested in persisting
+    //--------------------------------------------------------------------------------------
+    
+    let d0 = rawLocationData.subscribe(mapper.writer())
+    let d1 = placesUpdates.subscribe(mapper.writer())
+    let d2 = transitionsUpdates.subscribe(mapper.writer())
+    let d3 = occurrencesUpdates.subscribe(mapper.writer())
+    let d4 = durationsUpdates.subscribe(mapper.writer())
+    _ = disposeBag.insert(d0)
+    _ = disposeBag.insert(d1)
+    _ = disposeBag.insert(d2)
+    _ = disposeBag.insert(d3)
+    _ = disposeBag.insert(d4)
   }
 
   private func createRealm(forUserId userId: String) -> Observable<Realm> {

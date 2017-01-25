@@ -1,6 +1,82 @@
 import Foundation
 import RealmSwift
+import RxSwift
+import RxRealm
 import Sketches
+
+protocol Persistable {
+  associatedtype PersistableType: Object
+  var persistableRepresentation: PersistableType { get }
+}
+
+extension SetPoint: Persistable {
+  var persistableRepresentation: RealmPoint {
+    let point = RealmPoint()
+    point.accuracy = location.horizontalAccuracy
+    point.datetime = location.timestamp
+    point.latitude = location.coordinate.latitude
+    point.longitude = location.coordinate.longitude
+    point.motionType = activityType.rawValue
+    point.speed = location.speed
+    point.timestamp = location.timestamp.iso8601
+    return point
+  }
+}
+
+extension Place: Persistable {
+  var persistableRepresentation: RealmPlace {
+    let model = RealmPlace()
+    model.id = id
+    model.count = count
+    model.mass = mass
+    model.medianX = median[0]
+    model.medianY = median[1]
+    model.rawMedianX = rawMedian[0]
+    model.rawMedianY = rawMedian[1]
+    model.neighborId = neighborId ?? ""
+    model.distToNeighbor = distToNeighbor
+    model.lastUpdate = lastUpdate
+    model.predictedParent = predictedParent
+    return model
+  }
+}
+
+extension Transition: Persistable {
+  var persistableRepresentation: RealmTransition {
+    let model = RealmTransition()
+    model.id = id
+    model.leftId = leftId
+    model.rightId = rightId
+    model.count = count
+    model.parentId = parentId
+    return model
+  }
+}
+
+extension Histogram: Persistable {
+  var persistableRepresentation: RealmHistogram {
+    let model = RealmHistogram()
+    model.id = id
+    model.kmax = kmax
+    model.domainMin = domainMin
+    model.domainMax = domainMax
+    model.isWeighted = isWeighted
+    model.isGrowable = isGrowable
+    return model
+  }
+}
+
+extension Bin: Persistable {
+  var persistableRepresentation: RealmBin {
+    let model = RealmBin()
+    model.id = id
+    model.center = center
+    model.count = count
+    model.bucketId = bucketId
+    model.parentId = parentId
+    return model
+  }
+}
 
 struct RealmMapper {
   var realm: Realm
@@ -111,6 +187,70 @@ struct RealmMapper {
                         start: model.start,
                         end: model.end)
     return view
+  }
+  
+  func writer<C>() -> AnyObserver<C> where C: Persistable {
+    return AnyObserver<C> { event in
+      switch event {
+      case .next(let value):
+        try! self.realm.write {
+          self.realm.add(value.persistableRepresentation)
+        }
+      default:
+        break
+      }
+    }
+  }
+  
+  func writer<C>() -> AnyObserver<SketchUpdate<C>> where C: Persistable {
+    return AnyObserver<SketchUpdate<C>> { event in
+      switch event {
+      case .next(let update):
+        try! self.realm.write {
+          update.added.forEach { view in
+            self.realm.add(view.persistableRepresentation)
+          }
+          update.changed.forEach { view in
+            self.realm.add(view.persistableRepresentation, update: true)
+          }
+          update.removed.forEach { view in
+            self.realm.delete(view.persistableRepresentation)
+          }
+        }
+      default:
+        break
+      }
+    }
+  }
+  
+  func writer<C, D>() -> AnyObserver<(SketchUpdate<C>, SketchUpdate<D>)> where C: Persistable, D: Persistable {
+    return AnyObserver<(SketchUpdate<C>, SketchUpdate<D>)> { event in
+      switch event {
+      case .next(let update):
+        try! self.realm.write {
+          update.0.added.forEach { view in
+            self.realm.add(view.persistableRepresentation)
+          }
+          update.1.added.forEach { view in
+            self.realm.add(view.persistableRepresentation)
+          }
+          update.0.changed.forEach { view in
+            self.realm.add(view.persistableRepresentation, update: true)
+          }
+          update.1.changed.forEach { view in
+            self.realm.add(view.persistableRepresentation, update: true)
+          }
+          update.0.removed.forEach { view in
+            self.realm.delete(view.persistableRepresentation)
+          }
+          update.1.removed.forEach { view in
+            self.realm.delete(view.persistableRepresentation)
+          }
+        }
+      default:
+        break
+      }
+    }
   }
 
   func write<C>(_ update: SketchUpdate<C>, from: (_ view: C) -> Object) where C: Sketchable {
