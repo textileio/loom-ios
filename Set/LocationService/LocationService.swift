@@ -20,7 +20,7 @@ class SetLocationService {
       }
     }
   
-  lazy private(set) var locationData: Observable<(CLLocation, SetActivityType)> = self.locationManager.rx.didUpdateLocations
+  lazy private(set) var locationData: Observable<SetPoint> = self.locationManager.rx.didUpdateLocations
     .flatMap {
       return $0.last.map(Observable.just) ?? Observable.empty()
     }
@@ -29,11 +29,11 @@ class SetLocationService {
       return _self.locationIsValid(location)
     }
     .map { [weak self] location in
-      return (location, self?.currentActivityType ?? .unknown)
+      return SetPoint(location: location, activityType: self?.currentActivityType ?? .unknown)
     }
     .shareReplay(0)
-    .do(onNext: { [weak self] data in
-      self?.updateStoredState(withLocation: data.0)
+    .do(onNext: { [weak self] point in
+      self?.updateStoredState(withLocation: point.location)
     })
 
   private let locationManager = CLLocationManager()
