@@ -88,20 +88,8 @@ public class SetSDK {
     // Maintain the durations sketch
     durations = Durations()
     _ = Observable.zip(transitionsUpdates, checkInOutUpdates) { $0 }
-      .do(onNext: { update, stateChange in
-        if let added = update.added.first {
-          let addDurationUpdates = self.durations.add(DurationsInput(id: added.id,
-                                                                     duration: stateChange.0.duration))
-          self.mapper.write(addDurationUpdates.0, from: RealmMapper.from)
-          self.mapper.write(addDurationUpdates.1, from: RealmMapper.from)
-        }
-        update.merged.forEach { merge in
-          let mergeDurationUpdates = self.durations.merge(merge.0.id,
-                                                          withId: merge.0.id)
-          self.mapper.write(mergeDurationUpdates.0, from: RealmMapper.from)
-          self.mapper.write(mergeDurationUpdates.1, from: RealmMapper.from)
-        }
-      })
+      .updateSketch(durations: durations)
+      //.subscribeForDBWrites
   }
 
   private func createRealm(forUserId userId: String) -> Observable<Realm> {

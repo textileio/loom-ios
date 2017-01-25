@@ -31,9 +31,9 @@ extension ObservableType where Self.E == SketchUpdate<Place> {
           addOccurrenceUpdates = nil
         }
         
-        let mergeOccurrenceUpdates = placesSketchUpdate.merged.map({ (merge) in
+        let mergeOccurrenceUpdates = placesSketchUpdate.merged.map { merge in
           return occurrencesSketch.merge(merge.0.id, withId: merge.1.id) // WHY IS THIS MUTATING AND ADD ISN'T?
-        })
+        }
         
         var allUpdates = mergeOccurrenceUpdates
         
