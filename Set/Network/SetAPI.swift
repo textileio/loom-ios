@@ -8,7 +8,7 @@ enum SetAPI {
 }
 
 extension SetAPI: TargetType {
-  
+
   static let endpointClosure: MoyaProvider<SetAPI>.EndpointClosure = { (target: SetAPI) -> Endpoint<SetAPI> in
     let defaultEndpoint = MoyaProvider.defaultEndpointMapping(for: target)
     let withEncoding = defaultEndpoint.adding(newParameterEncoding: target.parameterEncoding)
@@ -17,9 +17,9 @@ extension SetAPI: TargetType {
     }
     return withEncoding
   }
-  
-  var baseURL: URL { return URL(string: Bundle.main.object(forInfoDictionaryKey: "SetAPIUrl") as! String)! }
-  
+
+  var baseURL: URL { return URL(string: "http://api.set.gl")! }
+
   var path: String {
     switch self {
     case .signUp:
@@ -32,14 +32,14 @@ extension SetAPI: TargetType {
       return "/users/\(userId)/clusters"
     }
   }
-  
+
   var method: Moya.Method {
     switch self {
     case .signUp, .login, .uploadPoints, .uploadClusters:
       return .post
     }
   }
-  
+
   var parameters: [String : Any]? {
     switch self {
     case .signUp(let displayName, _):
@@ -60,7 +60,7 @@ extension SetAPI: TargetType {
       ]
     }
   }
-  
+
   var sampleData: Data {
     switch self {
     case .signUp, .login:
@@ -69,21 +69,21 @@ extension SetAPI: TargetType {
       return "".utf8Encoded
     }
   }
-  
+
   var task: Task {
     switch self {
     case .signUp, .login, .uploadPoints, .uploadClusters:
       return .request
     }
   }
-  
+
   var parameterEncoding: Moya.ParameterEncoding {
     switch self {
     case .signUp, .login, .uploadPoints, .uploadClusters:
       return JSONEncoding.default
     }
   }
-  
+
   var additionalHeaders: [String: String]? {
     switch self {
     case .signUp(_, let authorization):
@@ -92,5 +92,5 @@ extension SetAPI: TargetType {
       return nil
     }
   }
-  
+
 }

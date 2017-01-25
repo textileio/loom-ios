@@ -4,14 +4,14 @@ import RealmSwift
 import Sketches
 
 public class SetSDK {
-  
+
   var placesSketch: Places!
   let checkInOut = SetCheckInOut()
   let transitions = Transitions()
   let occurrences = Occurrences()
   let durations = Durations()
 
-  let locationService = SetLocationService()
+  var locationService: LocationService
 
   private let disposeBag = CompositeDisposable()
   private var realm: Realm!
@@ -19,7 +19,9 @@ public class SetSDK {
   private var rawLocationPersistor: RawLocationPersistor!
   private var syncPoints: SyncPoints!
 
-  fileprivate init() {}
+  fileprivate init() {
+    locationService = SetLocationService()
+  }
 
   fileprivate func getPoints() -> Results<RealmPoint> {
     return realm.objects(RealmPoint.self)
@@ -31,7 +33,7 @@ public class SetSDK {
                                                 duration: checkInOut.currentState.duration)
   }
 
-  fileprivate func launch(appToken: String, userId: String) {
+  fileprivate func launch(appToken: String, userId: String, locationService: LocationService = SetLocationService()) {
     let disposable = SetAPIClient.instance.login(withAppToken: appToken)
       .flatMap { [unowned self] _ in
         return self.createRealm(forUserId: userId)
@@ -43,7 +45,8 @@ public class SetSDK {
       })
     _ = disposeBag.insert(disposable)
 
-    locationService.start()
+    self.locationService = locationService
+    self.locationService.start()
   }
 
   private func launchLocation() {
@@ -123,8 +126,8 @@ public extension SetSDK {
 
   fileprivate static let instance: SetSDK = SetSDK()
 
-  public static func launch(appToken: String, userId: String, completion: (Error?) -> ()) {
-    instance.launch(appToken: appToken, userId: userId)
+  public static func launch(appToken: String, userId: String, locationService: LocationService = SetLocationService(), completion: (Error?) -> ()) {
+    instance.launch(appToken: appToken, userId: userId, locationService: locationService)
   }
 
   public static func getPoints() -> Results<RealmPoint> {
