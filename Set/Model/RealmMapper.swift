@@ -78,6 +78,17 @@ extension Bin: Persistable {
   }
 }
 
+extension SetState: Persistable {
+  var persistableRepresentation: RealmSetState {
+    let model = RealmSetState()
+    model.id = id
+    model.type = type
+    model.start = start
+    model.end = end
+    return model
+  }
+}
+
 struct RealmMapper {
   var realm: Realm
 

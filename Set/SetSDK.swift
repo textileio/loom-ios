@@ -67,9 +67,6 @@ public class SetSDK {
     // Maintain check in/out
     let checkInOutUpdates = placesUpdates
       .updateCheckInOut(checkInOut)
-      .do(onNext: { update in
-        self.mapper.write(update.1) // Only persisting the second SetState?
-      })
 
     // Maintain transitions sketch
     let transitionsUpdates = Observable.combineLatest(placesUpdates, checkInOutUpdates) { $0 }
@@ -88,14 +85,16 @@ public class SetSDK {
     
     let d0 = rawLocationData.subscribe(mapper.writer())
     let d1 = placesUpdates.subscribe(mapper.writer())
-    let d2 = transitionsUpdates.subscribe(mapper.writer())
-    let d3 = occurrencesUpdates.subscribe(mapper.writer())
-    let d4 = durationsUpdates.subscribe(mapper.writer())
+    let d2 = checkInOutUpdates.map { $0.1 }.subscribe(mapper.writer())
+    let d3 = transitionsUpdates.subscribe(mapper.writer())
+    let d4 = occurrencesUpdates.subscribe(mapper.writer())
+    let d5 = durationsUpdates.subscribe(mapper.writer())
     _ = disposeBag.insert(d0)
     _ = disposeBag.insert(d1)
     _ = disposeBag.insert(d2)
     _ = disposeBag.insert(d3)
     _ = disposeBag.insert(d4)
+    _ = disposeBag.insert(d5)
   }
 
   private func createRealm(forUserId userId: String) -> Observable<Realm> {
