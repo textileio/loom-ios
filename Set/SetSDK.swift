@@ -31,47 +31,41 @@ public class SetSDK {
                                                 duration: checkInOut.currentState.duration)
   }
 
+  fileprivate func getPlaces() -> Places {
+    return placesSketch
+  }
+
   fileprivate func launch(appToken: String, userId: String, locationService: LocationService, persist: Bool, completion: @escaping (Error?) -> ()) {
-
-    var config = Realm.Configuration()
-    config.fileURL = config.fileURL!.deletingLastPathComponent().appendingPathComponent("PHONE_REMOVED.realm")
-    realm = try! Realm(configuration: config)
-
-    mapper = RealmMapper(realm: realm)
+    self.locationService = locationService
     self.persist = persist
 
-//    let disposable = SetAPIClient.instance.login(withAppToken: appToken)
-//      .flatMap { [unowned self] _ in
-//        return self.createRealm(forUserId: userId)
-//      }
-//      .subscribe(onNext: { [weak self] realm in
-//        self?.realm = realm
-//        self?.mapper = RealmMapper(realm: realm)
-//        self?.launchLocation()
-//        completion(nil)
-//      })
-//    _ = disposeBag.insert(disposable)
-
-    self.locationService = locationService
-
-    launchLocation()
-    self.locationService.start()
-    completion(nil)
+    let disposable = SetAPIClient.instance.verify(withAppToken: appToken, userId: userId)
+      .flatMap { [unowned self] _ in
+        return self.createRealm(forUserId: userId)
+      }
+      .subscribe(onNext: { [weak self] realm in
+        self?.realm = realm
+        self?.mapper = RealmMapper(realm: realm)
+        self?.launchLocation()
+        self?.locationService.start()
+        completion(nil)
+      })
+    _ = disposeBag.insert(disposable)
   }
 
   private func launchLocation() {
 
     // Initialize all the components with state already stored in Realm
     //---------------------------------------------------------------------------------------
-    
+
     // TODO: Coming ASAP!
-    
+
     let places: [Place] = realm.objects(RealmPlace.self).map { Place(persisted: $0) }
     placesSketch = Places(places: Set(places))
-    
+
     // Wire together all the components via Observalbes
     //---------------------------------------------------------------------------------------
-    
+
     // This is our shared Observable of raw location data
     let rawLocationData = locationService.locationData
 
@@ -113,12 +107,8 @@ public class SetSDK {
       _ = disposeBag.insert(d4)
       _ = disposeBag.insert(d5)
     } else {
-      _ = occurrencesUpdates.subscribe {
-        print("OCCURRENCE", $0)
-      }
-      _ = durationsUpdates.subscribe {
-        print("DURATION", $0)
-      }
+      _ = occurrencesUpdates.subscribe {}
+      _ = durationsUpdates.subscribe {}
     }
 
   }
@@ -156,6 +146,10 @@ public extension SetSDK {
 
   public static func getAllNext() -> [(String, Double)] {
     return instance.getAllNext()
+  }
+
+  public static func getPlaces() -> Places {
+    return instance.getPlaces()
   }
 
 }

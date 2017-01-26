@@ -39,10 +39,6 @@ public class RealmPoint: Object {
       "type": "Feature"
     ]
   }
-  
-  override public static func primaryKey() -> String? {
-    return "id"
-  }
 }
 
 class RealmPlace: Object {
@@ -58,7 +54,7 @@ class RealmPlace: Object {
   dynamic var lastUpdate: Date = Date()
   dynamic var predictedParent: String = ""
   
-  override public static func primaryKey() -> String? {
+  override static func primaryKey() -> String? {
     return "id"
   }
 }
@@ -70,7 +66,7 @@ class RealmBin: Object {
   dynamic var bucketId: String = ""
   dynamic var parentId: String = ""
 
-  override public static func primaryKey() -> String? {
+  override static func primaryKey() -> String? {
     return "id"
   }
 }
@@ -83,7 +79,7 @@ class RealmHistogram: Object {
   dynamic var isWeighted: Bool = false
   dynamic var isGrowable: Bool = true
 
-  override public static func primaryKey() -> String? {
+  override static func primaryKey() -> String? {
     return "id"
   }
 }
@@ -95,7 +91,7 @@ class RealmTransition: Object {
   dynamic var count: Int = 1
   dynamic var parentId: String = ""
 
-  override public static func primaryKey() -> String? {
+  override static func primaryKey() -> String? {
     return "id"
   }
 }
@@ -107,7 +103,7 @@ class RealmSetState: Object {
   dynamic var start: Date = Date()
   dynamic var end: Date = Date()
 
-  override public static func primaryKey() -> String? {
+  override static func primaryKey() -> String? {
     return "id"
   }
 }

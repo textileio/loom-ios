@@ -3,6 +3,7 @@ import Moya
 enum SetAPI {
   case signUp(displayName: String, authorization: String)
   case login(authorization: String)
+  case verify(userId: String, token: String)
   case uploadPoints(userId: String, pointsJSON: [[String: Any]])
   case uploadClusters(userId: String, clustersJSON: [[String: Any]])
 }
@@ -18,7 +19,14 @@ extension SetAPI: TargetType {
     return withEncoding
   }
 
-  var baseURL: URL { return URL(string: "http://192.168.0.3:8000")! }
+  var baseURL: URL {
+    for bundle in Bundle.allFrameworks {
+      if let url = bundle.object(forInfoDictionaryKey: "SetAPIUrl") as? String {
+        return URL(string: url)!
+      }
+    }
+    return URL(string: "http://localhost:8000")!
+  }
 
   var path: String {
     switch self {
@@ -26,6 +34,8 @@ extension SetAPI: TargetType {
       return "/users"
     case .login:
       return "/users/login"
+    case .verify(let userId, _):
+      return "/users/\(userId)/verify"
     case .uploadPoints(let userId, _):
       return "/users/\(userId)/points"
     case .uploadClusters(let userId, _):
@@ -35,7 +45,7 @@ extension SetAPI: TargetType {
 
   var method: Moya.Method {
     switch self {
-    case .signUp, .login, .uploadPoints, .uploadClusters:
+    case .signUp, .login, .verify, .uploadPoints, .uploadClusters:
       return .post
     }
   }
@@ -48,6 +58,8 @@ extension SetAPI: TargetType {
       ]
     case .login(let authorization):
       return ["x-set-authorization": authorization]
+    case .verify(_, _):
+      return [:]
     case .uploadPoints(_, let pointsJSON):
       return [
         "features": pointsJSON,
@@ -63,7 +75,7 @@ extension SetAPI: TargetType {
 
   var sampleData: Data {
     switch self {
-    case .signUp, .login:
+    case .signUp, .login, .verify:
       return "".utf8Encoded
     case .uploadPoints, .uploadClusters:
       return "".utf8Encoded
@@ -72,14 +84,14 @@ extension SetAPI: TargetType {
 
   var task: Task {
     switch self {
-    case .signUp, .login, .uploadPoints, .uploadClusters:
+    case .signUp, .login, .verify, .uploadPoints, .uploadClusters:
       return .request
     }
   }
 
   var parameterEncoding: Moya.ParameterEncoding {
     switch self {
-    case .signUp, .login, .uploadPoints, .uploadClusters:
+    case .signUp, .login, .verify, .uploadPoints, .uploadClusters:
       return JSONEncoding.default
     }
   }
@@ -88,6 +100,8 @@ extension SetAPI: TargetType {
     switch self {
     case .signUp(_, let authorization):
       return ["x-set-authorization": authorization]
+    case .verify(_, let token):
+      return ["Authorization": "Bearer \(token)"]
     default:
       return nil
     }
