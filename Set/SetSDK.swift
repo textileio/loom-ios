@@ -5,127 +5,114 @@ import Sketches
 
 public class SetSDK {
 
-  let locationService = SetLocationService()
+  var placesSketch: Places!
+  let checkInOut = SetCheckInOut()
+  let transitions = Transitions()
+  let occurrences = Occurrences()
+  let durations = Durations()
 
-  private let disposeBag = DisposeBag()
+  private let disposeBag = CompositeDisposable()
+  private var locationService: LocationService!
+  private var persist: Bool!
   private var realm: Realm!
+  private var mapper: RealmMapper!
   private var rawLocationPersistor: RawLocationPersistor!
   private var syncPoints: SyncPoints!
+
+  fileprivate init() {}
 
   fileprivate func getPoints() -> Results<RealmPoint> {
     return realm.objects(RealmPoint.self)
   }
-  
-  fileprivate init() {
 
+  fileprivate func getAllNext() -> [(String, Double)] {
+    return Markov(transitions: transitions,
+                  durations: durations).allNext(leftId: checkInOut.currentState.id,
+                                                duration: checkInOut.currentState.duration)
   }
 
-  fileprivate func launch(appToken: String, userId: String) {
+  fileprivate func getPlaces() -> Places {
+    return placesSketch
+  }
 
-    SetAPIClient.instance.login(withAppToken: appToken)
+  fileprivate func launch(appToken: String, userId: String, locationService: LocationService, persist: Bool, completion: @escaping (Error?) -> ()) {
+    self.locationService = locationService
+    self.persist = persist
+
+    let disposable = SetAPIClient.instance.verify(withAppToken: appToken, userId: userId)
       .flatMap { [unowned self] _ in
         return self.createRealm(forUserId: userId)
       }
       .subscribe(onNext: { [weak self] realm in
         self?.realm = realm
+        self?.mapper = RealmMapper(realm: realm)
         self?.launchLocation()
+        self?.locationService.start()
+        completion(nil)
       })
-      .addDisposableTo(disposeBag)
-
-    locationService.start()
-
-    let foo = locationService.locationData
-      .filterForPlaceness()
-//      .flatMap { location in
-//        return places.add(PlacesInput(x: location.coordinate.longitude,
-//                                      y: location.coordinate.latitude,
-//                                      date: location.timestamp))
-//      }
-//      .flatMap { update in
-//        return occurrences.add(update)
-//      }
-    foo.subscribe(onNext: { data in
-      print("Got some data: \(data)")
-    })
-    .addDisposableTo(disposeBag)
-
+    _ = disposeBag.insert(disposable)
   }
-  
+
   private func launchLocation() {
-    
-    syncPoints = SyncPoints(realm: realm)
-    
+
+    // Initialize all the components with state already stored in Realm
+    //---------------------------------------------------------------------------------------
+
+    // TODO: Coming ASAP!
+
+    let places: [Place] = realm.objects(RealmPlace.self).map { Place(persisted: $0) }
+    placesSketch = Places(places: Set(places))
+
+    // Wire together all the components via Observalbes
+    //---------------------------------------------------------------------------------------
+
     // This is our shared Observable of raw location data
-    let rawLocationData = locationService.locationData.shareReplay(0)
-    
-    // Create the module that will save all raw locations to Realm
-    rawLocationPersistor = RawLocationPersistor(rawLocationData: rawLocationData, realm: realm)
-    
+    let rawLocationData = locationService.locationData
+
     // Maintain the places sketch
-    let placesSketch = Places() // TODO: Init with saved Places
     let placesUpdates = rawLocationData
       .filterForPlaceness()
-      .flatMap { location  -> Observable<SketchUpdate<Place>> in
-        let placesInput = PlacesInput(
-          x: location.coordinate.longitude,
-          y: location.coordinate.latitude,
-          date: location.timestamp
-        )
-        return placesSketch.add(placesInput)
-      }
-      .shareReplay(0)
-    
+      .updateSketch(places: placesSketch)
+
     // Maintain check in/out
-    let checkInOut = SetCheckInOut() // TODO: Init with last saved SetState
     let checkInOutUpdates = placesUpdates
-      .flatMap { placesUpdate -> Observable<(SetState, SetState)> in
-        guard let added = placesUpdate.added else { return Observable.empty() }
-        let state = SetState()
-        state.id = added.predictedParent
-        state.start = added.lastUpdate
-        state.end = added.lastUpdate
-        return checkInOut.add(state)
-      }
+      .updateCheckInOut(checkInOut)
 
     // Maintain transitions sketch
-    let transitions = Transitions()
-    let transitionsUpdates = checkInOutUpdates
-      .flatMap { stateChange -> Observable<SketchUpdate<Transition>> in
-        return transitions.add(TransitionsInput(leftId: stateChange.0.id,
-                                                rightId: stateChange.1.id))
-      }
+    let transitionsUpdates = Observable.combineLatest(placesUpdates, checkInOutUpdates) { $0 }
+      .updateSketch(transitions: transitions)
 
     // Maintain the occurrences sketch
-    var occurrences = Occurrences(realm: realm)
-    placesUpdates
-      .do(onNext: { update in
-        if let added = update.added {
-          _ = occurrences.add(OccurrencesInput(id: added.id,
-                                               date: added.lastUpdate))
-        }
-        update.merged.forEach { merge in
-          _ = occurrences.merge(merge.0.id,
-                                withId: merge.0.id)
-        }
-      })
+    let occurrencesUpdates = placesUpdates
+      .updateSketch(occurrences: occurrences)
 
     // Maintain the durations sketch
-    var durations = Durations(realm: realm)
-    Observable.zip(transitionsUpdates, checkInOutUpdates) { $0 }
-      .do(onNext: { update, stateChange in
-        if let added = update.added {
-          let duration = stateChange.0.end.timeIntervalSince1970
-            - stateChange.0.start.timeIntervalSince1970
-          durations.add(DurationsInput(id: added.id, duration: duration))
-        }
-        update.merged.forEach { merge in
-          _ = durations.merge(merge.0.id,
-                              withId: merge.0.id)
-        }
-      })
+    let durationsUpdates = Observable.zip(transitionsUpdates, checkInOutUpdates) { $0 }
+      .updateSketch(durations: durations)
+
+    // Subscribe database writers to the components we are interested in persisting
+    //--------------------------------------------------------------------------------------
+
+    if persist == true {
+      let d0 = rawLocationData.subscribe(mapper.writer())
+      let d1 = placesUpdates.subscribe(mapper.writer())
+      let d2 = checkInOutUpdates.map { $0.1 }.subscribe(mapper.writer())
+      let d3 = transitionsUpdates.subscribe(mapper.writer())
+      let d4 = occurrencesUpdates.subscribe(mapper.writer())
+      let d5 = durationsUpdates.subscribe(mapper.writer())
+      _ = disposeBag.insert(d0)
+      _ = disposeBag.insert(d1)
+      _ = disposeBag.insert(d2)
+      _ = disposeBag.insert(d3)
+      _ = disposeBag.insert(d4)
+      _ = disposeBag.insert(d5)
+    } else {
+      _ = occurrencesUpdates.subscribe {}
+      _ = durationsUpdates.subscribe {}
+    }
 
   }
-  
+
   private func createRealm(forUserId userId: String) -> Observable<Realm> {
     return Observable.create { observer -> Disposable in
       var config = Realm.Configuration()
@@ -149,11 +136,20 @@ public extension SetSDK {
 
   fileprivate static let instance: SetSDK = SetSDK()
 
-  public static func launch(appToken: String, userId: String, completion: (Error?) -> ()) {
-    instance.launch(appToken: appToken, userId: userId)
+  public static func launch(appToken: String, userId: String, locationService: LocationService = SetLocationService(), persist: Bool = true, completion: @escaping (Error?) -> ()) {
+    instance.launch(appToken: appToken, userId: userId, locationService: locationService, persist: persist, completion: completion)
   }
-  
+
   public static func getPoints() -> Results<RealmPoint> {
     return instance.getPoints()
   }
+
+  public static func getAllNext() -> [(String, Double)] {
+    return instance.getAllNext()
+  }
+
+  public static func getPlaces() -> Places {
+    return instance.getPlaces()
+  }
+
 }

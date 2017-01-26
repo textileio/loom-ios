@@ -1,11 +1,12 @@
 import Foundation
+import RxSwift
 import Sketches
 
 /// Used for the argument type of Transitions.add()
-public struct TransitionsInput {
-  public let leftId: String
-  public let rightId: String
-  public init(leftId: String, rightId: String) {
+struct TransitionsInput {
+  let leftId: String
+  let rightId: String
+  init(leftId: String, rightId: String) {
     self.leftId = leftId
     self.rightId = rightId
   }
@@ -14,19 +15,18 @@ public struct TransitionsInput {
 /// Transitions is a set of Transitions from any Id -> Id pair
 /// Examples include PlaceId -> PlaceId, StateId -> StateId, PlaceId->ActivityId, etc
 /// Transitions are Directional. A -> B does not equal B -> A
-public class Transitions: Sketch {
-  
+class Transitions: Sketch {
   /// String identifier
-  public var id: String
+  var id: String
   /// Set collection of current bins
-  public var transitions: Set<Transition>
+  var transitions: Set<Transition>
   /// Int count of all observed transitions
-  public var count: Int
+  var count: Int
   /// For Hashable
-  public var hashValue: Int {
+  var hashValue: Int {
     return id.hashValue
   }
-  
+
   /**
    Initializes a new collection of Transitions.
    
@@ -35,12 +35,12 @@ public class Transitions: Sketch {
    
    - Returns: A collection of bins.
    */
-  public init(transitions: Set<Transition> = []) {
+  init(transitions: Set<Transition> = []) {
     self.id = UUID().uuidString
     self.transitions = transitions
     self.count = transitions.reduce(0) { $0 + $1.count }
   }
-  
+
   /**
    Creates a predictable ID based on the lefthand:righthand id values
    
@@ -50,10 +50,10 @@ public class Transitions: Sketch {
    
    - Returns: A string ID based on the two IDs
    */
-  private func generateId(leftId: String, rightId: String) -> String {
+  func getId(leftId: String, rightId: String) -> String {
     return leftId + "->" + rightId
   }
-  
+
   /**
    Gets a stored transition if it exists, else null
    
@@ -63,76 +63,76 @@ public class Transitions: Sketch {
    
    - Returns: A Transition or nil
    */
-  public func getTransition(leftId: String, rightId: String) -> Transition? {
-    let customId = generateId(leftId: leftId, rightId: rightId)
+  func getTransition(leftId: String, rightId: String) -> Transition? {
+    let customId = getId(leftId: leftId, rightId: rightId)
     let assoc = Transition(leftId: leftId, rightId: rightId, parentId: self.id, id: customId)
     if let idx = transitions.index(of: assoc) {
       return transitions[idx]
     }
     return nil
   }
-  
+
   /**
    Visitation count from state.
    
    - Parameters:
    - leftId: The string ID to count visitations from.
    */
-  public func visitationFrom( leftId: String ) -> Int {
+  func visitationFrom( leftId: String ) -> Int {
     var result = 0
     for transition in transitions.filter({ $0.leftId == leftId }) {
       result += transition.count
     }
     return result
   }
-  
+
   /**
    Visitation count from state.
    
    - Parameters:
    - leftId: The string ID to count visitations from.
    */
-  public func queryFrom( leftId: String ) -> Array<Transition> {
+  func queryFrom( leftId: String ) -> Array<Transition> {
     return transitions.filter{ $0.leftId == leftId }
   }
-  
+
   /**
    Visitation count to state.
    
    - Parameters:
    - rightId: The string ID to count visitations to.
    */
-  public func visitationTo( rightId: String ) -> Int {
+  func visitationTo( rightId: String ) -> Int {
     var result = 0
     for transition in transitions.filter({ $0.rightId == rightId }) {
       result += transition.count
     }
     return result
   }
-  
+
   /**
    Adds a transition
    
    - Parameters:
    - input: A new TransitionsInput containing a lefthand Id and a righthand Id
    
-   - Returns:
+   - Returns: A transitions sketch update
    */
-  public func add(_ input: TransitionsInput) -> SketchUpdate<Transition> {
+  func add(_ input: TransitionsInput) -> SketchUpdate<Transition> {
     var update = SketchUpdate<Transition>()
-    let customId = generateId(leftId: input.leftId, rightId: input.rightId)
+    let customId = getId(leftId: input.leftId, rightId: input.rightId)
     let assoc = Transition(leftId: input.leftId, rightId: input.rightId, parentId: self.id, id: customId)
     if let idx = transitions.index(of: assoc) {
       transitions[idx].count += 1
       update.changed.insert(transitions[idx])
     } else {
       transitions.insert(assoc)
-      update.added = assoc
+      update.added.insert(assoc)
     }
     count += 1
     return update.distinct()
   }
-  
+
   /**
    Adds a transition
    
@@ -140,9 +140,9 @@ public class Transitions: Sketch {
    - idA: the target state Id to merge into
    - idB: the state Id that will be merged into idA
    
-   - Returns:
+   - Returns: Transition sketch update
    */
-  public func merge(_ stateA: String, with stateB: String) -> SketchUpdate<Transition> {
+  func merge(_ stateA: String, with stateB: String) -> SketchUpdate<Transition> {
     var update = SketchUpdate<Transition>()
     // remove self-to-self matches
     let selfself = transitions.filter { transition in
@@ -158,13 +158,13 @@ public class Transitions: Sketch {
       transition.leftId == stateB
     }
     leftmatch.forEach { transition in
-      let customId = generateId(leftId: stateA, rightId: transition.rightId)
+      let customId = getId(leftId: stateA, rightId: transition.rightId)
       let check = Transition(leftId: stateA,
                              rightId: transition.rightId,
                              parentId: self.id,
                              id: customId)
       check.count = transition.count
-      
+
       if let idx = transitions.index(of: check) {
         //merge(
         transitions[idx].count += transition.count
@@ -172,7 +172,7 @@ public class Transitions: Sketch {
         update.merged = [(transitions[idx], transition)]
       } else {
         transitions.insert(check)
-        update.added = check
+        update.added.insert(check)
         update.merged = [(check, transition)]
       }
       transitions.remove(transition)
@@ -183,7 +183,7 @@ public class Transitions: Sketch {
       transition.rightId == stateB
     }
     rightmatch.forEach { transition in
-      let customId = generateId(leftId: transition.leftId, rightId: stateA)
+      let customId = getId(leftId: transition.leftId, rightId: stateA)
       let check = Transition(leftId: transition.leftId, rightId: stateA, parentId: self.id, id: customId)
       check.count = transition.count
       
@@ -192,7 +192,7 @@ public class Transitions: Sketch {
         update.merged = [(transitions[idx], transition)]
       } else {
         transitions.insert(check)
-        update.added = check
+        update.added.insert(check)
         update.merged = [(check, transition)]
       }
       transitions.remove(transition)
@@ -200,16 +200,29 @@ public class Transitions: Sketch {
     }
     return update.distinct()
   }
+
+  /**
+   Adds a transition
+
+   - Parameters:
+   - idA: the target state Id to merge into
+   - idB: the state Id that will be merged into idA
+
+   - Returns: Observable transition sketch update
+   */
+  func merge(_ stateA: String, with stateB: String) -> Observable<SketchUpdate<Transition>> {
+    return Observable.just(merge(stateA, with: stateB))
+  }
 }
 
 // MARK: Hashable
 
 /// Hashable: Equal operator
-public func == (lhs: Transitions, rhs: Transitions) -> Bool {
+func == (lhs: Transitions, rhs: Transitions) -> Bool {
   return lhs.id == rhs.id
 }
 
 /// Hashable: Not-equal operator
-public func != (lhs: Transitions, rhs: Transitions) -> Bool {
+func != (lhs: Transitions, rhs: Transitions) -> Bool {
   return !(lhs.id == rhs.id)
 }

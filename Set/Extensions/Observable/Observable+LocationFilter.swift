@@ -2,26 +2,26 @@ import Foundation
 import RxSwift
 import CoreLocation
 
-extension ObservableType where Self.E == (CLLocation, SetActivityType) {
+extension ObservableType where Self.E == SetPoint {
   
   private var MIN_NON_STATIONARY_DIST: Double { return 50.0 }
   
   func filterForPlaceness() -> Observable<CLLocation> {
     let lastStationaryLocation = self
-      .filter { $1 == .stationary }
-      .map { $0.0 }
+      .filter { $0.activityType == .stationary }
+      .map { $0.location }
     
     return Observable.combineLatest(self, lastStationaryLocation) { $0 }
       .filter { newData, lastStationaryLocation in
-        switch newData.1 {
+        switch newData.activityType {
         case .unknown, .automotive:
           return false
         case .walking, .running:
-          return newData.0.distance(from: lastStationaryLocation) < self.MIN_NON_STATIONARY_DIST
+          return newData.location.distance(from: lastStationaryLocation) < self.MIN_NON_STATIONARY_DIST
         case .stationary:
           return true
         }
       }
-      .map { $0.0.0 }
+      .map { $0.0.location }
   }
 }

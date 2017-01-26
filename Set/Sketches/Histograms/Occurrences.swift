@@ -1,7 +1,5 @@
 import Foundation
-import RealmSwift
 import RxSwift
-import RxRealm
 import Sketches
 
 /// Used for the argument type of Occurrences.add()
@@ -17,34 +15,19 @@ struct OccurrencesInput {
 
 /// Sketch of occurence histograms for each places
 class Occurrences: Histograms {
-  /// String identifier
-  var id: String
   /// Collection of occurence histograms
   var histograms: Set<Histogram>
-  /// Realm realm
-  var realm: Realm
-  /// Dispose bag
-  var disposeBag: DisposeBag!
-
-  /// For Hashable
-  var hashValue: Int {
-    return id.hashValue
-  }
 
   /**
    Initializes a new collection of occurence histograms.
 
    - Parameters:
-   - realm: Default Realm realm
    - histograms: A set of histograms to seed with
 
    - Returns: A sketch of occurence histograms.
    */
-  init(realm: Realm, histograms: Set<Histogram> = []) {
-    self.id = UUID().uuidString
-    self.realm = realm
+  init(histograms: Set<Histogram> = []) {
     self.histograms = histograms
-    self.disposeBag = DisposeBag()
   }
 
   /**
@@ -53,29 +36,31 @@ class Occurrences: Histograms {
    - Parameters:
    - input: OccurrencesInput
 
-   - Returns: A histogram sketch update.
+   - Returns: A tuple containing histogram sketch update and bin sketch update.
    */
-  func add(_ input: OccurrencesInput) -> SketchUpdate<Histogram> {
+  func add(_ input: OccurrencesInput) -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) {
     var update = SketchUpdate<Histogram>()
 
-    let newHistogram = Histogram(id: input.id)
-    _ = newHistogram.add(input.date.timeIntervalSince1970) // write changes to realm
-    histograms.insert(newHistogram)
-    update.added = newHistogram
+    var histogram = Histogram(id: input.id)
+    if let idx = histograms.index(of: histogram) {
+      histogram = histograms[idx]
+      update.changed.insert(histogram)
+    } else {
+      histograms.insert(histogram)
+      update.added.insert(histogram)
+    }
+    var binUpdates = histogram.add(getSecondOfWeek(input.date))
 
-    return update
+    return (update.distinct(), binUpdates.distinct())
   }
 
-}
+  func getSecondOfWeek(_ date: Date) -> Double {
+    let interval = date.timeIntervalSince1970
+    let calendar = Calendar.current
+    let startOfWeek = calendar.date(from: calendar.dateComponents([.yearForWeekOfYear,
+                                                                   .weekOfYear],
+                                                                  from: date))?.timeIntervalSince1970
+    return interval - (startOfWeek ?? 0)
+  }
 
-// MARK: Hashable
-
-/// Hashable: Equal operator
-func == (lhs: Occurrences, rhs: Occurrences) -> Bool {
-  return lhs.id == rhs.id
-}
-
-/// Hashable: Not-equal operator
-func != (lhs: Occurrences, rhs: Occurrences) -> Bool {
-  return !(lhs.id == rhs.id)
 }

@@ -8,7 +8,7 @@ class SetCheckInOut {
   /// Maximum minutes allowed in a transition
   private let maximumStateChangeThreshold: Int = 60*12
   /// Object stored in realm that tracks the latest known state
-  public var currentState: SetState
+  var currentState: SetState
   
   /**
    Initializes a new CheckInOut manager.
@@ -28,7 +28,7 @@ class SetCheckInOut {
    - state: the currently known SetState
    
    */
-  public func add(_ state: SetState) -> Observable<(SetState, SetState)>  {
+  func add(_ state: SetState) -> Observable<(SetState, SetState)>  {
     let calendar = Calendar.current
     switch currentState.type {
     case 1:

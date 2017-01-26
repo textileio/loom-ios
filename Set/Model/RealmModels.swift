@@ -2,7 +2,7 @@ import Foundation
 import RealmSwift
 
 public class RealmPoint: Object {
-  dynamic public var cluster_id: String = ""
+  dynamic public var clusterId: String = ""
   dynamic public var longitude: Double = 0
   dynamic public var accuracy: Double = 0
   dynamic public var latitude: Double = 0
@@ -30,7 +30,7 @@ public class RealmPoint: Object {
       ],
       "properties": [
         "accuracy": accuracy,
-        "cluster_id": cluster_id,
+        "cluster_id": clusterId,
         "motion_type": motionType,
         "speed": speed,
         "timestamp": timestamp,
@@ -53,6 +53,10 @@ class RealmPlace: Object {
   dynamic var distToNeighbor: Double = 0.0
   dynamic var lastUpdate: Date = Date()
   dynamic var predictedParent: String = ""
+  
+  override static func primaryKey() -> String? {
+    return "id"
+  }
 }
 
 class RealmBin: Object {
@@ -61,6 +65,10 @@ class RealmBin: Object {
   dynamic var count: Int = 1
   dynamic var bucketId: String = ""
   dynamic var parentId: String = ""
+
+  override static func primaryKey() -> String? {
+    return "id"
+  }
 }
 
 class RealmHistogram: Object {
@@ -70,6 +78,10 @@ class RealmHistogram: Object {
   dynamic var domainMax: Double = DBL_MIN
   dynamic var isWeighted: Bool = false
   dynamic var isGrowable: Bool = true
+
+  override static func primaryKey() -> String? {
+    return "id"
+  }
 }
 
 class RealmTransition: Object {
@@ -78,12 +90,20 @@ class RealmTransition: Object {
   dynamic var rightId: String = ""
   dynamic var count: Int = 1
   dynamic var parentId: String = ""
+
+  override static func primaryKey() -> String? {
+    return "id"
+  }
 }
 
 class RealmSetState: Object {
+  dynamic var id: String = ""
   /// -1 == unknown, 0 == at known state, 1 == between known state
   dynamic var type: Int = -1
-  dynamic var id: String = ""
   dynamic var start: Date = Date()
   dynamic var end: Date = Date()
+
+  override static func primaryKey() -> String? {
+    return "id"
+  }
 }
