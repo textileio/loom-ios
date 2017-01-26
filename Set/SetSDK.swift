@@ -94,7 +94,7 @@ public class SetSDK {
       .updateCheckInOut(checkInOut)
 
     // Maintain transitions sketch
-    let transitionsUpdates = Observable.combineLatest(placesUpdates, checkInOutUpdates) { $0 }
+    let transitionsUpdates = Observable.zip(placesUpdates, checkInOutUpdates) { $0 }
       .updateSketch(transitions: transitionsSketch)
 
     // Maintain the occurrences sketch
