@@ -123,8 +123,8 @@ public class SetSDK {
       _ = disposeBag.insert(d4)
       _ = disposeBag.insert(d5)
     } else {
-      _ = occurrencesUpdates.subscribe {}
-      _ = durationsUpdates.subscribe {}
+      _ = disposeBag.insert(occurrencesUpdates.subscribe {})
+      _ = disposeBag.insert(durationsUpdates.subscribe {})
     }
 
     locationService.start()
