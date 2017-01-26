@@ -28,7 +28,11 @@ public class SetSDK {
                                                       duration: checkInOut.currentState.duration)
   }
 
-  fileprivate func launch() {
+  fileprivate func getPlaces() -> Places {
+    return placesSketch
+  }
+
+  fileprivate func launch(completion: @escaping (Error?) -> ()) {
     guard let appToken = SetSDK.appToken,
       let userId = SetSDK.userId,
       let usingPersistence = SetSDK.usingPersistence,
@@ -37,7 +41,7 @@ public class SetSDK {
         fatalError("Unititialized SetSDK. Call SetSDK.initialize() before launching!")
       }
 
-    let disposable = SetAPIClient.instance.login(withAppToken: appToken)
+    let disposable = SetAPIClient.instance.verify(withAppToken: appToken, userId: userId)
       .flatMap { [unowned self] _ -> Observable<Realm?> in
         if usingPersistence {
           return self.createRealm(forUserId: userId)
@@ -48,6 +52,7 @@ public class SetSDK {
       .subscribe(onNext: { [weak self] realm in
         self?.realm = realm
         self?.startModel(withLocationService: locationService, andRealm: realm)
+        completion(nil)
       })
     _ = disposeBag.insert(disposable)
   }
@@ -64,7 +69,9 @@ public class SetSDK {
     if let realm = realm {
       try! FileManager.default.removeItem(at: realm.configuration.fileURL!)
     }
-    launch()
+    launch() { _ in
+
+    }
   }
 
   private func startModel(withLocationService locationService: LocationService, andRealm realm: Realm?) {
@@ -120,6 +127,9 @@ public class SetSDK {
       _ = disposeBag.insert(d3)
       _ = disposeBag.insert(d4)
       _ = disposeBag.insert(d5)
+    } else {
+      _ = occurrencesUpdates.subscribe {}
+      _ = durationsUpdates.subscribe {}
     }
 
     locationService.start()
@@ -199,8 +209,8 @@ public extension SetSDK {
     self.initialize(appToken: appToken, userId: userId, usingPersistence: true, locationService: SetLocationService())
   }
 
-  public static func launch(completion: (Error?) -> ()) {
-    instance.launch()
+  public static func launch(completion: @escaping (Error?) -> ()) {
+    instance.launch(completion: completion)
   }
 
   public static func shutDown() {
@@ -217,6 +227,10 @@ public extension SetSDK {
 
   public static func getAllNext() -> [(String, Double)] {
     return instance.getAllNext()
+  }
+
+  public static func getPlaces() -> Places {
+    return instance.getPlaces()
   }
 
 }
