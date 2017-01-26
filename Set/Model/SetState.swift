@@ -1,4 +1,4 @@
-class SetState {
+final class SetState {
   /// -1 == unknown, 0 == at known state, 1 == between known state
   var type: Int
   var id: String

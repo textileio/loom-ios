@@ -5,7 +5,7 @@ import Sketches
 
 public class SetSDK {
   
-  let placesSketch = Places()
+  var placesSketch: Places!
   let checkInOut = SetCheckInOut()
   let transitions = Transitions()
   let occurrences = Occurrences()
@@ -52,6 +52,9 @@ public class SetSDK {
     //---------------------------------------------------------------------------------------
     
     // TODO: Coming ASAP!
+    
+    let places: [Place] = realm.objects(RealmPlace.self).map { Place(persisted: $0) }
+    placesSketch = Places(places: Set(places))
     
     // Wire together all the components via Observalbes
     //---------------------------------------------------------------------------------------

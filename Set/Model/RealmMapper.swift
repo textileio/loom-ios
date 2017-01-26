@@ -3,13 +3,30 @@ import RealmSwift
 import RxSwift
 import RxRealm
 import Sketches
+import CoreLocation
 
 protocol Persistable {
   associatedtype PersistableType: Object
   var persistableRepresentation: PersistableType { get }
+  init(persisted: PersistableType)
 }
 
 extension SetPoint: Persistable {
+  
+  internal convenience init(persisted: RealmPoint) {
+    let location = CLLocation(
+      coordinate: CLLocationCoordinate2D(latitude:0, longitude:0),
+      altitude: 0,
+      horizontalAccuracy: persisted.accuracy,
+      verticalAccuracy: 0,
+      course: 0,
+      speed: persisted.speed,
+      timestamp: persisted.datetime
+    )
+    let activityType = SetActivityType(rawValue: persisted.motionType) ?? .unknown
+    self.init(location: location, activityType: activityType)
+  }
+
   var persistableRepresentation: RealmPoint {
     let point = RealmPoint()
     point.accuracy = location.horizontalAccuracy
@@ -24,6 +41,18 @@ extension SetPoint: Persistable {
 }
 
 extension Place: Persistable {
+  
+  internal convenience init(persisted: RealmPlace) {
+    self.init(center: [persisted.medianX, persisted.medianY],
+              date: persisted.lastUpdate,
+              id: persisted.id)
+    count = persisted.count
+    mass = persisted.mass
+    neighborId = persisted.neighborId == "" ? nil : persisted.neighborId
+    distToNeighbor = persisted.distToNeighbor
+    predictedParent = persisted.predictedParent
+  }
+
   var persistableRepresentation: RealmPlace {
     let model = RealmPlace()
     model.id = id
@@ -42,6 +71,12 @@ extension Place: Persistable {
 }
 
 extension Transition: Persistable {
+  
+  internal convenience init(persisted: RealmTransition) {
+    self.init(leftId: persisted.leftId, rightId: persisted.rightId, parentId: persisted.parentId, id: persisted.id)
+    count = persisted.count
+  }
+
   var persistableRepresentation: RealmTransition {
     let model = RealmTransition()
     model.id = id
@@ -54,6 +89,16 @@ extension Transition: Persistable {
 }
 
 extension Histogram: Persistable {
+  
+  internal convenience init(persisted: RealmHistogram) {
+    let bins = persisted.realm?.objects(RealmBin.self)
+      .filter("parentId == %@", persisted.id)
+      .map { Bin(persisted: $0) } ?? [Bin]()
+    self.init(id: persisted.id, kmax: persisted.kmax, isWeighted: persisted.isWeighted, isGrowable: persisted.isGrowable, bins: bins)
+    domainMin = persisted.domainMin
+    domainMax = persisted.domainMax
+  }
+
   var persistableRepresentation: RealmHistogram {
     let model = RealmHistogram()
     model.id = id
@@ -67,6 +112,12 @@ extension Histogram: Persistable {
 }
 
 extension Bin: Persistable {
+  
+  internal convenience init(persisted: RealmBin) {
+    self.init(center: persisted.center, count: persisted.count, parentId: persisted.parentId, id: persisted.id)
+    bucketId = persisted.bucketId
+  }
+
   var persistableRepresentation: RealmBin {
     let model = RealmBin()
     model.id = id
@@ -79,6 +130,11 @@ extension Bin: Persistable {
 }
 
 extension SetState: Persistable {
+  
+  internal convenience init(persisted: RealmSetState) {
+    self.init(type: persisted.type, id: persisted.id, start: persisted.start, end: persisted.end)
+  }
+
   var persistableRepresentation: RealmSetState {
     let model = RealmSetState()
     model.id = id
@@ -94,110 +150,6 @@ struct RealmMapper {
 
   init(realm: Realm) {
     self.realm = realm
-  }
-
-  static func from(_ view: Place) -> RealmPlace {
-    let model = RealmPlace()
-    model.id = view.id
-    model.count = view.count
-    model.mass = view.mass
-    model.medianX = view.median[0]
-    model.medianY = view.median[1]
-    model.rawMedianX = view.rawMedian[0]
-    model.rawMedianY = view.rawMedian[1]
-    model.neighborId = view.neighborId ?? ""
-    model.distToNeighbor = view.distToNeighbor
-    model.lastUpdate = view.lastUpdate
-    model.predictedParent = view.predictedParent
-    return model
-  }
-
-  static func to(_ model: RealmPlace) -> Place {
-    let view = Place(center: [model.medianX, model.medianY],
-                     date: model.lastUpdate,
-                     id: model.id)
-    view.count = model.count
-    view.mass = model.mass
-    view.median = [model.medianX, model.medianY]
-    view.rawMedian = [model.rawMedianX, model.rawMedianY]
-    view.neighborId = model.neighborId == "" ? nil : model.neighborId
-    view.distToNeighbor = model.distToNeighbor
-    view.lastUpdate = model.lastUpdate
-    view.predictedParent = model.predictedParent
-    return view
-  }
-
-  static func from(_ view: Bin) -> RealmBin {
-    let model = RealmBin()
-    model.id = view.id
-    model.center = view.center
-    model.count = view.count
-    model.bucketId = view.bucketId
-    model.parentId = view.parentId
-    return model
-  }
-
-  static func to(_ model: RealmBin) -> Bin {
-    let view = Bin(center: model.center,
-                   count: model.count,
-                   parentId: model.parentId,
-                   id: model.id)
-    return view
-  }
-
-  static func from(_ view: Histogram) -> RealmHistogram {
-    let model = RealmHistogram()
-    model.id = view.id
-    model.kmax = view.kmax
-    model.domainMin = view.domainMin
-    model.domainMax = view.domainMax
-    model.isWeighted = view.isWeighted
-    model.isGrowable = view.isGrowable
-    return model
-  }
-
-  static func to(_ model: RealmHistogram, bins: [RealmBin]) -> Histogram {
-    let view = Histogram(id: model.id,
-                         kmax: model.kmax,
-                         isWeighted: model.isWeighted,
-                         isGrowable: model.isGrowable,
-                         bins: bins.map { to($0) })
-    return view
-  }
-
-  static func from(_ view: Transition) -> RealmTransition {
-    let model = RealmTransition()
-    model.id = view.id
-    model.leftId = view.leftId
-    model.rightId = view.rightId
-    model.count = view.count
-    model.parentId = view.parentId
-    return model
-  }
-
-  static func to(_ model: RealmTransition) -> Transition {
-    let view = Transition(leftId: model.leftId,
-                          rightId: model.rightId,
-                          parentId: model.parentId,
-                          id: model.id)
-    return view
-  }
-
-  static func from(_ view: SetState) -> RealmSetState {
-    let model = RealmSetState()
-    model.id = view.id
-    model.type = view.type
-    model.start = view.start
-    model.end = view.end
-    return model
-  }
-
-  static func to(_ model: RealmSetState) -> SetState {
-    let view = SetState(type: model.type,
-                        id: model.id,
-                        start: model.start,
-                        end: model.end)
-    return view
   }
   
   func writer<C>() -> AnyObserver<C> where C: Persistable {
@@ -275,12 +227,6 @@ struct RealmMapper {
       update.removed.forEach { view in
         realm.delete(from(view))
       }
-    }
-  }
-
-  func write(_ view: SetState) {
-    try! realm.write {
-      realm.add(RealmMapper.from(view), update: true)
     }
   }
   

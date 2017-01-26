@@ -2,7 +2,7 @@ import Foundation
 import Sketches
 
 /// A Transition of any two object's by unique ID
-class Transition: Sketchable {
+final class Transition: Sketchable {
   /// String identifier
   var id: String
   /// Left identifier
