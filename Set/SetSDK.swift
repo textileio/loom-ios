@@ -78,7 +78,6 @@ public class SetSDK {
       createEmptyModelComponents()
     }
 
-
     // Wire together all the components via Observalbes
     //---------------------------------------------------------------------------------------
 
@@ -187,18 +186,12 @@ public class SetSDK {
 
 public extension SetSDK {
 
-  fileprivate static let instance: SetSDK = SetSDK()
+  internal static let instance: SetSDK = SetSDK()
 
   fileprivate static var appToken: String?
   fileprivate static var userId: String?
   fileprivate static var usingPersistence: Bool?
   fileprivate static var locationService: LocationService?
-
-  internal static var sharedInstance: SetSDK {
-    get {
-      return instance
-    }
-  }
 
   internal static func initialize(appToken: String, userId: String, usingPersistence: Bool = true, locationService: LocationService = SetLocationService() ) {
     self.appToken = appToken
