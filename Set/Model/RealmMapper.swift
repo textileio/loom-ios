@@ -94,7 +94,8 @@ extension Histogram: Persistable {
     let bins = persisted.realm?.objects(RealmBin.self)
       .filter("parentId == %@", persisted.id)
       .map { Bin(persisted: $0) } ?? [Bin]()
-    self.init(id: persisted.id, kmax: persisted.kmax, isWeighted: persisted.isWeighted, isGrowable: persisted.isGrowable, bins: bins)
+    let type = Histogram.ContainerType.init(rawValue: persisted.type) ?? .occurrences
+    self.init(id: persisted.id, kmax: persisted.kmax, isWeighted: persisted.isWeighted, isGrowable: persisted.isGrowable, bins: bins, type: type)
     domainMin = persisted.domainMin
     domainMax = persisted.domainMax
   }
@@ -107,6 +108,7 @@ extension Histogram: Persistable {
     model.domainMax = domainMax
     model.isWeighted = isWeighted
     model.isGrowable = isGrowable
+    model.type = type.rawValue
     return model
   }
 }

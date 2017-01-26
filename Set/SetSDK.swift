@@ -6,10 +6,10 @@ import Sketches
 public class SetSDK {
 
   var placesSketch: Places!
-  let checkInOut = SetCheckInOut()
-  let transitions = Transitions()
-  let occurrences = Occurrences()
-  let durations = Durations()
+  var checkInOut: SetCheckInOut!
+  var transitionsSketch: Transitions!
+  var occurrencesSketch: Occurrences!
+  var durationsSketch: Durations!
 
   private let disposeBag = CompositeDisposable()
   private var locationService: LocationService!
@@ -26,8 +26,8 @@ public class SetSDK {
   }
 
   fileprivate func getAllNext() -> [(String, Double)] {
-    return Markov(transitions: transitions,
-                  durations: durations).allNext(leftId: checkInOut.currentState.id,
+    return Markov(transitions: transitionsSketch,
+                  durations: durationsSketch).allNext(leftId: checkInOut.currentState.id,
                                                 duration: checkInOut.currentState.duration)
   }
 
@@ -63,6 +63,28 @@ public class SetSDK {
     let places: [Place] = realm.objects(RealmPlace.self).map { Place(persisted: $0) }
     placesSketch = Places(places: Set(places))
 
+    let latestRealmSetState = realm.objects(RealmSetState.self).sorted(byKeyPath: "start", ascending: false).first
+    let latestSetState: SetState
+    if let realmSetState = latestRealmSetState {
+      latestSetState = SetState(persisted: realmSetState)
+    } else {
+      latestSetState = SetState()
+    }
+    checkInOut = SetCheckInOut(state: latestSetState)
+
+    let transitions: [Transition] = realm.objects(RealmTransition.self).map { Transition(persisted: $0) }
+    transitionsSketch = Transitions(transitions: Set(transitions))
+
+    let occurrenceHistograms: [Histogram] = realm.objects(RealmHistogram.self)
+      .filter("type == %@", Histogram.ContainerType.occurrences.rawValue)
+      .map { Histogram(persisted: $0) }
+    occurrencesSketch = Occurrences(histograms: Set(occurrenceHistograms))
+
+    let durationHistograms: [Histogram] = realm.objects(RealmHistogram.self)
+      .filter("type == %@", Histogram.ContainerType.durations.rawValue)
+      .map { Histogram(persisted: $0) }
+    durationsSketch = Durations(histograms: Set(durationHistograms))
+
     // Wire together all the components via Observalbes
     //---------------------------------------------------------------------------------------
 
@@ -80,15 +102,15 @@ public class SetSDK {
 
     // Maintain transitions sketch
     let transitionsUpdates = Observable.combineLatest(placesUpdates, checkInOutUpdates) { $0 }
-      .updateSketch(transitions: transitions)
+      .updateSketch(transitions: transitionsSketch)
 
     // Maintain the occurrences sketch
     let occurrencesUpdates = placesUpdates
-      .updateSketch(occurrences: occurrences)
+      .updateSketch(occurrences: occurrencesSketch)
 
     // Maintain the durations sketch
     let durationsUpdates = Observable.zip(transitionsUpdates, checkInOutUpdates) { $0 }
-      .updateSketch(durations: durations)
+      .updateSketch(durations: durationsSketch)
 
     // Subscribe database writers to the components we are interested in persisting
     //--------------------------------------------------------------------------------------
