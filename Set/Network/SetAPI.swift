@@ -18,7 +18,7 @@ extension SetAPI: TargetType {
     return withEncoding
   }
 
-  var baseURL: URL { return URL(string: "http://api.set.gl")! }
+  var baseURL: URL { return URL(string: "http://192.168.0.3:8000")! }
 
   var path: String {
     switch self {

@@ -4,25 +4,21 @@ import CoreMotion
 import RxSwift
 
 class MockLocationService: LocationService {
-  private var data: [(CLLocation, SetActivityType)]
-  private var subject: PublishSubject<(CLLocation, SetActivityType)>
-  var locationData: Observable<(CLLocation, SetActivityType)> {
+  private var subject: PublishSubject<SetPoint> = PublishSubject()
+  var locationData: Observable<SetPoint> {
     get {
       return subject.asObservable()
     }
   }
 
-  init(data: [(CLLocation, SetActivityType)]) {
-    self.data = data
-    self.subject = PublishSubject()
-  }
+  init() {}
 
   func start() {}
 
   func stop() {}
 
-  func next() {
-//    subject.onNext([data.removeFirst()])
+  func publish(_ point: SetPoint) {
+    subject.onNext(point)
   }
   
 }

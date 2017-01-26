@@ -11,17 +11,15 @@ public class SetSDK {
   let occurrences = Occurrences()
   let durations = Durations()
 
-  var locationService: LocationService
-
   private let disposeBag = CompositeDisposable()
+  private var locationService: LocationService!
+  private var persist: Bool!
   private var realm: Realm!
   private var mapper: RealmMapper!
   private var rawLocationPersistor: RawLocationPersistor!
   private var syncPoints: SyncPoints!
 
-  fileprivate init() {
-    locationService = SetLocationService()
-  }
+  fileprivate init() {}
 
   fileprivate func getPoints() -> Results<RealmPoint> {
     return realm.objects(RealmPoint.self)
@@ -33,20 +31,32 @@ public class SetSDK {
                                                 duration: checkInOut.currentState.duration)
   }
 
-  fileprivate func launch(appToken: String, userId: String, locationService: LocationService = SetLocationService()) {
-    let disposable = SetAPIClient.instance.login(withAppToken: appToken)
-      .flatMap { [unowned self] _ in
-        return self.createRealm(forUserId: userId)
-      }
-      .subscribe(onNext: { [weak self] realm in
-        self?.realm = realm
-        self?.mapper = RealmMapper(realm: realm)
-        self?.launchLocation()
-      })
-    _ = disposeBag.insert(disposable)
+  fileprivate func launch(appToken: String, userId: String, locationService: LocationService, persist: Bool, completion: @escaping (Error?) -> ()) {
+
+    var config = Realm.Configuration()
+    config.fileURL = config.fileURL!.deletingLastPathComponent().appendingPathComponent("PHONE_REMOVED.realm")
+    realm = try! Realm(configuration: config)
+
+    mapper = RealmMapper(realm: realm)
+    self.persist = persist
+
+//    let disposable = SetAPIClient.instance.login(withAppToken: appToken)
+//      .flatMap { [unowned self] _ in
+//        return self.createRealm(forUserId: userId)
+//      }
+//      .subscribe(onNext: { [weak self] realm in
+//        self?.realm = realm
+//        self?.mapper = RealmMapper(realm: realm)
+//        self?.launchLocation()
+//        completion(nil)
+//      })
+//    _ = disposeBag.insert(disposable)
 
     self.locationService = locationService
+
+    launchLocation()
     self.locationService.start()
+    completion(nil)
   }
 
   private func launchLocation() {
@@ -85,22 +95,32 @@ public class SetSDK {
     // Maintain the durations sketch
     let durationsUpdates = Observable.zip(transitionsUpdates, checkInOutUpdates) { $0 }
       .updateSketch(durations: durations)
-    
+
     // Subscribe database writers to the components we are interested in persisting
     //--------------------------------------------------------------------------------------
-    
-    let d0 = rawLocationData.subscribe(mapper.writer())
-    let d1 = placesUpdates.subscribe(mapper.writer())
-    let d2 = checkInOutUpdates.map { $0.1 }.subscribe(mapper.writer())
-    let d3 = transitionsUpdates.subscribe(mapper.writer())
-    let d4 = occurrencesUpdates.subscribe(mapper.writer())
-    let d5 = durationsUpdates.subscribe(mapper.writer())
-    _ = disposeBag.insert(d0)
-    _ = disposeBag.insert(d1)
-    _ = disposeBag.insert(d2)
-    _ = disposeBag.insert(d3)
-    _ = disposeBag.insert(d4)
-    _ = disposeBag.insert(d5)
+
+    if persist == true {
+      let d0 = rawLocationData.subscribe(mapper.writer())
+      let d1 = placesUpdates.subscribe(mapper.writer())
+      let d2 = checkInOutUpdates.map { $0.1 }.subscribe(mapper.writer())
+      let d3 = transitionsUpdates.subscribe(mapper.writer())
+      let d4 = occurrencesUpdates.subscribe(mapper.writer())
+      let d5 = durationsUpdates.subscribe(mapper.writer())
+      _ = disposeBag.insert(d0)
+      _ = disposeBag.insert(d1)
+      _ = disposeBag.insert(d2)
+      _ = disposeBag.insert(d3)
+      _ = disposeBag.insert(d4)
+      _ = disposeBag.insert(d5)
+    } else {
+      _ = occurrencesUpdates.subscribe {
+        print("OCCURRENCE", $0)
+      }
+      _ = durationsUpdates.subscribe {
+        print("DURATION", $0)
+      }
+    }
+
   }
 
   private func createRealm(forUserId userId: String) -> Observable<Realm> {
@@ -126,8 +146,8 @@ public extension SetSDK {
 
   fileprivate static let instance: SetSDK = SetSDK()
 
-  public static func launch(appToken: String, userId: String, locationService: LocationService = SetLocationService(), completion: (Error?) -> ()) {
-    instance.launch(appToken: appToken, userId: userId, locationService: locationService)
+  public static func launch(appToken: String, userId: String, locationService: LocationService = SetLocationService(), persist: Bool = true, completion: @escaping (Error?) -> ()) {
+    instance.launch(appToken: appToken, userId: userId, locationService: locationService, persist: persist, completion: completion)
   }
 
   public static func getPoints() -> Results<RealmPoint> {

@@ -1,8 +1,9 @@
 import Foundation
 import CoreLocation
+import CoreMotion
 import RxSwift
 
-class SetLocationService {
+class SetLocationService: LocationService {
 
   lazy private(set) var authorized: Observable<Bool> = Observable.deferred { _ -> Observable<CLAuthorizationStatus> in
     let status = CLLocationManager.authorizationStatus()
@@ -144,4 +145,5 @@ class SetLocationService {
       })
       .addDisposableTo(disposeBag)
   }
+
 }

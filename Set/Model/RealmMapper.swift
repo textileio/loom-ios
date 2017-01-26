@@ -177,7 +177,10 @@ struct RealmMapper {
             self.realm.add(view.persistableRepresentation, update: true)
           }
           update.removed.forEach { view in
-            self.realm.delete(view.persistableRepresentation)
+            let predicate = NSPredicate(format: "id = %@", view.id)
+            self.realm.objects(C.PersistableType.self).filter(predicate).forEach {
+              self.realm.delete($0)
+            }
           }
         }
       default:
@@ -204,10 +207,16 @@ struct RealmMapper {
             self.realm.add(view.persistableRepresentation, update: true)
           }
           update.0.removed.forEach { view in
-            self.realm.delete(view.persistableRepresentation)
+            let predicate = NSPredicate(format: "id = %@", view.id)
+            self.realm.objects(C.PersistableType.self).filter(predicate).forEach {
+              self.realm.delete($0)
+            }
           }
           update.1.removed.forEach { view in
-            self.realm.delete(view.persistableRepresentation)
+            let predicate = NSPredicate(format: "id = %@", view.id)
+            self.realm.objects(C.PersistableType.self).filter(predicate).forEach {
+              self.realm.delete($0)
+            }
           }
         }
       default:
