@@ -6,16 +6,13 @@ import Sketches
 public class SetSDK {
 
   var placesSketch: Places!
-  let checkInOut = SetCheckInOut()
-  let transitions = Transitions()
-  let occurrences = Occurrences()
-  let durations = Durations()
+  var checkInOut: SetCheckInOut!
+  var transitionsSketch: Transitions!
+  var occurrencesSketch: Occurrences!
+  var durationsSketch: Durations!
 
   private let disposeBag = CompositeDisposable()
-  private var locationService: LocationService!
-  private var persist: Bool!
   private var realm: Realm!
-  private var mapper: RealmMapper!
   private var rawLocationPersistor: RawLocationPersistor!
   private var syncPoints: SyncPoints!
 
@@ -26,42 +23,65 @@ public class SetSDK {
   }
 
   fileprivate func getAllNext() -> [(String, Double)] {
-    return Markov(transitions: transitions,
-                  durations: durations).allNext(leftId: checkInOut.currentState.id,
-                                                duration: checkInOut.currentState.duration)
+    return Markov(transitions: transitionsSketch,
+                  durations: durationsSketch).allNext(leftId: checkInOut.currentState.id,
+                                                      duration: checkInOut.currentState.duration)
   }
 
   fileprivate func getPlaces() -> Places {
     return placesSketch
   }
 
-  fileprivate func launch(appToken: String, userId: String, locationService: LocationService, persist: Bool, completion: @escaping (Error?) -> ()) {
-    self.locationService = locationService
-    self.persist = persist
+  fileprivate func launch(completion: @escaping (Error?) -> ()) {
+    guard let appToken = SetSDK.appToken,
+      let userId = SetSDK.userId,
+      let usingPersistence = SetSDK.usingPersistence,
+      let locationService = SetSDK.locationService
+      else {
+        fatalError("Unititialized SetSDK. Call SetSDK.initialize() before launching!")
+      }
 
     let disposable = SetAPIClient.instance.verify(withAppToken: appToken, userId: userId)
-      .flatMap { [unowned self] _ in
-        return self.createRealm(forUserId: userId)
+      .flatMap { [unowned self] _ -> Observable<Realm?> in
+        if usingPersistence {
+          return self.createRealm(forUserId: userId)
+        } else {
+          return Observable.just(nil)
+        }
       }
       .subscribe(onNext: { [weak self] realm in
         self?.realm = realm
-        self?.mapper = RealmMapper(realm: realm)
-        self?.launchLocation()
-        self?.locationService.start()
+        self?.startModel(withLocationService: locationService, andRealm: realm)
         completion(nil)
       })
     _ = disposeBag.insert(disposable)
   }
 
-  private func launchLocation() {
+  fileprivate func shutDown() {
+    if let locationService = SetSDK.locationService {
+      locationService.stop()
+    }
+    disposeBag.dispose()
+  }
 
-    // Initialize all the components with state already stored in Realm
-    //---------------------------------------------------------------------------------------
+  fileprivate func reset() {
+    shutDown()
+    if let realm = realm {
+      try! FileManager.default.removeItem(at: realm.configuration.fileURL!)
+    }
+    launch() { _ in
 
-    // TODO: Coming ASAP!
+    }
+  }
 
-    let places: [Place] = realm.objects(RealmPlace.self).map { Place(persisted: $0) }
-    placesSketch = Places(places: Set(places))
+  private func startModel(withLocationService locationService: LocationService, andRealm realm: Realm?) {
+    if let realm = realm {
+      // Initialize all the components with state already stored in Realm
+      createModelComponentsFromRealm(realm)
+    } else {
+      createEmptyModelComponents()
+    }
+
 
     // Wire together all the components via Observalbes
     //---------------------------------------------------------------------------------------
@@ -80,20 +100,21 @@ public class SetSDK {
 
     // Maintain transitions sketch
     let transitionsUpdates = Observable.combineLatest(placesUpdates, checkInOutUpdates) { $0 }
-      .updateSketch(transitions: transitions)
+      .updateSketch(transitions: transitionsSketch)
 
     // Maintain the occurrences sketch
     let occurrencesUpdates = placesUpdates
-      .updateSketch(occurrences: occurrences)
+      .updateSketch(occurrences: occurrencesSketch)
 
     // Maintain the durations sketch
     let durationsUpdates = Observable.zip(transitionsUpdates, checkInOutUpdates) { $0 }
-      .updateSketch(durations: durations)
+      .updateSketch(durations: durationsSketch)
 
     // Subscribe database writers to the components we are interested in persisting
     //--------------------------------------------------------------------------------------
 
-    if persist == true {
+    if let realm = realm {
+      let mapper = RealmMapper(realm: realm)
       let d0 = rawLocationData.subscribe(mapper.writer())
       let d1 = placesUpdates.subscribe(mapper.writer())
       let d2 = checkInOutUpdates.map { $0.1 }.subscribe(mapper.writer())
@@ -111,9 +132,45 @@ public class SetSDK {
       _ = durationsUpdates.subscribe {}
     }
 
+    locationService.start()
   }
 
-  private func createRealm(forUserId userId: String) -> Observable<Realm> {
+  private func createEmptyModelComponents() {
+    placesSketch = Places()
+    checkInOut = SetCheckInOut()
+    transitionsSketch = Transitions()
+    occurrencesSketch = Occurrences()
+    durationsSketch = Durations()
+  }
+
+  private func createModelComponentsFromRealm(_ realm: Realm) {
+    let places: [Place] = realm.objects(RealmPlace.self).map { Place(persisted: $0) }
+    placesSketch = Places(places: Set(places))
+
+    let latestRealmSetState = realm.objects(RealmSetState.self).sorted(byKeyPath: "start", ascending: false).first
+    let latestSetState: SetState
+    if let realmSetState = latestRealmSetState {
+      latestSetState = SetState(persisted: realmSetState)
+    } else {
+      latestSetState = SetState()
+    }
+    checkInOut = SetCheckInOut(state: latestSetState)
+
+    let transitions: [Transition] = realm.objects(RealmTransition.self).map { Transition(persisted: $0) }
+    transitionsSketch = Transitions(transitions: Set(transitions))
+
+    let occurrenceHistograms: [Histogram] = realm.objects(RealmHistogram.self)
+      .filter("type == %@", Histogram.ContainerType.occurrences.rawValue)
+      .map { Histogram(persisted: $0) }
+    occurrencesSketch = Occurrences(histograms: Set(occurrenceHistograms))
+
+    let durationHistograms: [Histogram] = realm.objects(RealmHistogram.self)
+      .filter("type == %@", Histogram.ContainerType.durations.rawValue)
+      .map { Histogram(persisted: $0) }
+    durationsSketch = Durations(histograms: Set(durationHistograms))
+  }
+
+  private func createRealm(forUserId userId: String) -> Observable<Realm?> {
     return Observable.create { observer -> Disposable in
       var config = Realm.Configuration()
       config.fileURL = config.fileURL!.deletingLastPathComponent().appendingPathComponent("\(userId).realm")
@@ -136,8 +193,32 @@ public extension SetSDK {
 
   fileprivate static let instance: SetSDK = SetSDK()
 
-  public static func launch(appToken: String, userId: String, locationService: LocationService = SetLocationService(), persist: Bool = true, completion: @escaping (Error?) -> ()) {
-    instance.launch(appToken: appToken, userId: userId, locationService: locationService, persist: persist, completion: completion)
+  fileprivate static var appToken: String?
+  fileprivate static var userId: String?
+  fileprivate static var usingPersistence: Bool?
+  fileprivate static var locationService: LocationService?
+
+  internal static func initialize(appToken: String, userId: String, usingPersistence: Bool = true, locationService: LocationService = SetLocationService() ) {
+    self.appToken = appToken
+    self.userId = userId
+    self.usingPersistence = usingPersistence
+    self.locationService = locationService
+  }
+
+  public static func initialize(appToken: String, userId: String) {
+    self.initialize(appToken: appToken, userId: userId, usingPersistence: true, locationService: SetLocationService())
+  }
+
+  public static func launch(completion: @escaping (Error?) -> ()) {
+    instance.launch(completion: completion)
+  }
+
+  public static func shutDown() {
+    instance.shutDown()
+  }
+
+  public static func reset() {
+    instance.reset()
   }
 
   public static func getPoints() -> Results<RealmPoint> {

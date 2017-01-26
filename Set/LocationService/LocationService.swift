@@ -1,9 +1,7 @@
-import Foundation
-import CoreLocation
 import RxSwift
 
-public protocol LocationService {
+protocol LocationService {
   var locationData: Observable<SetPoint> { get }
-  func start()
-  func stop()
+  func start() -> Void
+  func stop() -> Void
 }

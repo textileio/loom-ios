@@ -78,6 +78,7 @@ class RealmHistogram: Object {
   dynamic var domainMax: Double = DBL_MIN
   dynamic var isWeighted: Bool = false
   dynamic var isGrowable: Bool = true
+  dynamic var type: Int = 0
 
   override static func primaryKey() -> String? {
     return "id"
