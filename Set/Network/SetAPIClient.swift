@@ -10,6 +10,12 @@ class SetAPIClient {
       .request(.login(authorization: appToken))
       .filterSuccessfulStatusCodes()
   }
+
+  func verify(withAppToken appToken: String, userId: String) -> Observable<Response> {
+    return provider
+      .request(.verify(userId: userId, token: appToken))
+      .filterSuccessfulStatusCodes()
+  }
   
 //  lazy var syncPointsAction: Action<SetUser, Void> = Action(
 //    enabledIf: self.reachabilityService.reachability.map { $0.reachable },
