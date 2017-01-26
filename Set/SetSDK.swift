@@ -5,11 +5,11 @@ import Sketches
 
 public class SetSDK {
 
-  var placesSketch: Places!
-  var checkInOut: SetCheckInOut!
-  var transitionsSketch: Transitions!
-  var occurrencesSketch: Occurrences!
-  var durationsSketch: Durations!
+  internal var placesSketch: Places!
+  internal var checkInOut: SetCheckInOut!
+  internal var transitionsSketch: Transitions!
+  internal var occurrencesSketch: Occurrences!
+  internal var durationsSketch: Durations!
 
   private let disposeBag = CompositeDisposable()
   private var realm: Realm!
@@ -26,10 +26,6 @@ public class SetSDK {
     return Markov(transitions: transitionsSketch,
                   durations: durationsSketch).allNext(leftId: checkInOut.currentState.id,
                                                       duration: checkInOut.currentState.duration)
-  }
-
-  fileprivate func getPlaces() -> Places {
-    return placesSketch
   }
 
   fileprivate func launch(completion: @escaping (Error?) -> ()) {
@@ -198,6 +194,12 @@ public extension SetSDK {
   fileprivate static var usingPersistence: Bool?
   fileprivate static var locationService: LocationService?
 
+  internal static var sharedInstance: SetSDK {
+    get {
+      return instance
+    }
+  }
+
   internal static func initialize(appToken: String, userId: String, usingPersistence: Bool = true, locationService: LocationService = SetLocationService() ) {
     self.appToken = appToken
     self.userId = userId
@@ -227,10 +229,6 @@ public extension SetSDK {
 
   public static func getAllNext() -> [(String, Double)] {
     return instance.getAllNext()
-  }
-
-  public static func getPlaces() -> Places {
-    return instance.getPlaces()
   }
 
 }
