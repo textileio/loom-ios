@@ -18,7 +18,7 @@ class SetLocationService: LocationService {
       default:
         return false
       }
-  }
+    }
 
   lazy private(set) var locationData: Observable<SetPoint> = self.locationManager.rx.didUpdateLocations
     .flatMap {
@@ -92,7 +92,6 @@ class SetLocationService: LocationService {
 
   private func updateStoredState(withLocation location: CLLocation) {
     nextLocationTimestampMin = getNextLocationTimestampMin(from: location.timestamp)
-
     // Try to defer updates if activity type is known
     if !deferringLocations {
       switch currentActivityType {
@@ -136,7 +135,6 @@ class SetLocationService: LocationService {
         }
         if let type = type, type != self?.currentActivityType {
           self?.currentActivityType = type
-
           // Activity changed. Reset next valid interval and deferred updates.
           self?.nextLocationTimestampMin = Date()
           self?.locationManager.disallowDeferredLocationUpdates()
