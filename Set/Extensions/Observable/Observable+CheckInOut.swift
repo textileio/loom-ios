@@ -3,7 +3,7 @@ import RxSwift
 import Sketches
 
 extension ObservableType where Self.E == SketchUpdate<Place> {
-  func updateCheckInOut(_ checkInOut: SetCheckInOut) -> Observable<(SetState, SetState)> {
+  func updateCheckOutIn(_ checkOutIn: SetCheckOutIn) -> Observable<(SetState, SetState)> {
     return self
       .flatMap { placesSketchUpdate -> Observable<(SetState, SetState)> in
         guard let added = placesSketchUpdate.added.first else { return Observable.empty() }
@@ -11,7 +11,7 @@ extension ObservableType where Self.E == SketchUpdate<Place> {
         state.id = added.predictedParent
         state.start = added.lastUpdate
         state.end = added.lastUpdate
-        return checkInOut.add(state)
+        return checkOutIn.add(state)
       }
       .shareReplay(0)
   }

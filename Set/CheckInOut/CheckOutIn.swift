@@ -1,7 +1,7 @@
 import Foundation
 import RxSwift
 
-class SetCheckInOut {
+class SetCheckOutIn {
   
   /// Minimum minutes allowed out of a current state without checkout
   private let minuteStateChangeThreshold: Int = 30
@@ -11,7 +11,7 @@ class SetCheckInOut {
   var currentState: SetState
   
   /**
-   Initializes a new CheckInOut manager.
+   Initializes a new CheckOutIn manager.
    
    - Parameters:
    - state: the currently stored SetState in realm, or none

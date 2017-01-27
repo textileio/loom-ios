@@ -50,7 +50,7 @@ extension ObservableType where Self.E == SketchUpdate<Place> {
 //        state.id = added.predictedParent
 //        state.start = added.lastUpdate
 //        state.end = added.lastUpdate
-//        return checkInOut.add(state)
+//        return checkOutIn.add(state)
       }
       .shareReplay(0)
   }
