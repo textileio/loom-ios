@@ -31,7 +31,7 @@ class SetCheckInOut {
   func add(_ state: SetState) -> Observable<(SetState, SetState)>  {
     let calendar = Calendar.current
     switch currentState.type {
-    case 1:
+    case .known:
       // check if state changed
       if currentState.id != state.id {
         let components = calendar.dateComponents([.minute], from: currentState.end, to: state.start)
@@ -47,7 +47,7 @@ class SetCheckInOut {
         // just update clock. todo, sync currentState to realm
         currentState.end = state.end
       }
-    case 2:
+    case .between:
       // check if state changed
       if currentState.id != state.id {
         let components = calendar.dateComponents([.minute], from: currentState.end, to: state.start)
@@ -65,13 +65,13 @@ class SetCheckInOut {
           currentState.end = state.end
         } else {
           currentState = state
-          currentState.type = 1
+          currentState.type = .known
         }
         // todo, sync currentState to realm
       }
     default:
       currentState = state
-      currentState.type = 1
+      currentState.type = .known
       // todo, sync currentState to realm
     }
     return Observable.empty()
