@@ -52,7 +52,7 @@ class RealmPlace: Object {
   dynamic var neighborId: String = ""
   dynamic var distToNeighbor: Double = 0.0
   dynamic var lastUpdate: Date = Date()
-  dynamic var predictedParent: String = ""
+  dynamic var predictedParent: String? = nil
   
   override static func primaryKey() -> String? {
     return "id"
