@@ -23,9 +23,9 @@ public class SetSDK {
   }
 
   fileprivate func getAllNext() -> [(String, Double)] {
-    return Markov(transitions: transitionsSketch,
-                  durations: durationsSketch).allNext(leftId: checkOutIn.currentState.id,
-                                                      duration: checkOutIn.currentState.duration)
+    guard let currentStateId = checkOutIn.currentState.id else { return [] }
+    return Markov(transitions: transitionsSketch, durations: durationsSketch)
+      .allNext(leftId: currentStateId, duration: checkOutIn.currentState.duration)
   }
 
   fileprivate func launch(completion: @escaping (Error?) -> ()) {

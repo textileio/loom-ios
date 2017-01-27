@@ -14,8 +14,13 @@ extension ObservableType where Self.E == (SketchUpdate<Place>, (SetState, SetSta
           placesTransition = Observable.empty()
         }
         
-        let input = TransitionsInput(leftId: stateChangeUpdate.0.id, rightId: stateChangeUpdate.1.id)
-        let stateChangeTransition: Observable<SketchUpdate<Transition>> = transitionsSketch.add(input)
+        let stateChangeTransition: Observable<SketchUpdate<Transition>>
+        if let leftId = stateChangeUpdate.0.id, let rightId = stateChangeUpdate.1.id {
+          let input = TransitionsInput(leftId: leftId, rightId: rightId)
+          stateChangeTransition = transitionsSketch.add(input)
+        } else {
+          stateChangeTransition = Observable.empty()
+        }
         
         return Observable.of(placesTransition, stateChangeTransition).merge()
       }

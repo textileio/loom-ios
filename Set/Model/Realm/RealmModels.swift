@@ -98,7 +98,7 @@ class RealmTransition: Object {
 }
 
 class RealmSetState: Object {
-  dynamic var id: String = ""
+  dynamic var id: String? = nil
   /// -1 == unknown, 0 == at known state, 1 == between known state
   dynamic var type: Int = -1
   dynamic var start: Date = Date()

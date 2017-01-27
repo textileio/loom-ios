@@ -7,7 +7,7 @@ final class SetState {
   }
   
   var type: StateType
-  var id: String
+  var id: String?
   var start: Date
   var end: Date
 
@@ -17,7 +17,7 @@ final class SetState {
     }
   }
   
-  init(type: StateType = .unknown, id: String = "", start: Date = Date(), end: Date = Date()) {
+  init(type: StateType = .unknown, id: String? = nil, start: Date = Date(), end: Date = Date()) {
     self.type = type
     self.id = id
     self.start = start
