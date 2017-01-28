@@ -1,14 +1,39 @@
 import Foundation
 import RxSwift
+import Sketches
 
 class SetCheckOutIn {
   
+  private let calendar = Calendar.current
   /// Minimum minutes allowed out of a current state without checkout
   private let minuteStateChangeThreshold: Int = 30
   /// Maximum minutes allowed in a transition
   private let maximumStateChangeThreshold: Int = 60*12
-  /// Object stored in realm that tracks the latest known state
-  var currentState: SetState
+  /// Track the last observed state
+  var lastState: SetState?
+  /// Object that tracks the latest known state
+  var lastKnownState: SetState?
+  private let stateChange = Variable<(SetState, SetState)?>(nil)
+  lazy private(set) var stateChanges: Observable<(SetState, SetState)> = self.stateChange
+    .asObservable()
+    .filter { $0 != nil }
+    .map { $0!}
+  
+  lazy private(set) var placesObserver: AnyObserver<SketchUpdate<Place>> = AnyObserver { event in
+    if case .next(let placesSketchUpdate) = event {
+      guard let added = placesSketchUpdate.added.first else { return }
+      let state = SetState()
+      state.id = added.predictedParent
+      state.start = added.lastUpdate
+      state.end = added.lastUpdate
+      if let _ = added.predictedParent {
+        state.type = .known
+      } else {
+        state.type = .between
+      }
+      self.add(state)
+    }
+  }
   
   /**
    Initializes a new CheckOutIn manager.
@@ -17,8 +42,8 @@ class SetCheckOutIn {
    - state: the currently stored SetState in realm, or none
    
    */
-  init(state: SetState = SetState()) {
-    self.currentState = state
+  init(state: SetState? = nil) {
+    self.lastKnownState = state
   }
   
   /**
@@ -28,52 +53,59 @@ class SetCheckOutIn {
    - state: the currently known SetState
    
    */
-  func add(_ state: SetState) -> Observable<(SetState, SetState)>  {
-    let calendar = Calendar.current
-    switch currentState.type {
-    case .known:
-      // check if state changed
-      if currentState.id != state.id {
-        let components = calendar.dateComponents([.minute], from: currentState.end, to: state.start)
-        if components.minute! < maximumStateChangeThreshold {
-          // issue checkout/checkin
-          let result = Observable.just((currentState, state))
-          currentState = state
-          return result
-        } else {
-          currentState = state
-        }
-      } else {
-        // just update clock. todo, sync currentState to realm
-        currentState.end = state.end
+  func add(_ newState: SetState) {
+    // To start tracking check out/in we need a last known state, and implicitly a last state
+    guard let lastKnownState = lastKnownState, let lastState = lastState else {
+      if case .known = newState.type {
+        self.lastKnownState = newState
+        self.lastState = newState
       }
-    case .between:
-      // check if state changed
-      if currentState.id != state.id {
-        let components = calendar.dateComponents([.minute], from: currentState.end, to: state.start)
-        if components.minute! < maximumStateChangeThreshold {
-          // issue checkout/checkin
-          let result = Observable.just((currentState, state))
-          currentState = state
-          return result
-        } else {
-          currentState = state
-        }
-      } else {
-        let components = calendar.dateComponents([.minute], from: currentState.end, to: state.start)
-        if components.minute! < minuteStateChangeThreshold {
-          currentState.end = state.end
-        } else {
-          currentState = state
-          currentState.type = .known
-        }
-        // todo, sync currentState to realm
-      }
-    default:
-      currentState = state
-      currentState.type = .known
-      // todo, sync currentState to realm
+      return
     }
-    return Observable.empty()
+    
+    switch (lastState.type, newState.type) {
+    
+    case (.known, .known) where lastState.id == newState.id:
+      print("Same place")
+      self.lastKnownState?.end = newState.end
+      self.lastState = newState
+    
+    case (.known, .between), (.between, .between):
+      print("Moving from known to between")
+      self.lastState = newState
+      
+    case (.between, .known) where lastKnownState.id == newState.id:
+      print("Moving from between back to our last known place")
+      // Calculate the time passed since we left the last known place and returned to there
+      let timeGap = calendar.dateComponents([.minute], from: lastKnownState.end, to: newState.start).minute!
+      if timeGap < minuteStateChangeThreshold {
+        // We weren't gone for long, so just extend the dutation of our last known place
+        self.lastKnownState?.end = newState.end
+        self.lastState = newState
+      } else {
+        // We were gone for a while, so throw out our old record of the known place and start tracking it again from scratch
+        self.lastKnownState = newState
+        self.lastState = newState
+      }
+      
+    case (.between, .known) where lastKnownState.id != newState.id, (.known, .known) where lastKnownState.id != newState.id:
+      print("Moving from between to a different known place")
+      let timeGap = calendar.dateComponents([.minute], from: lastKnownState.end, to: newState.start).minute!
+      if timeGap < maximumStateChangeThreshold {
+        // **** Issue checkout/checkin ****
+        stateChange.value = (self.lastKnownState!, newState)
+        self.lastKnownState = newState
+        self.lastState = newState
+      } else {
+        // Ignore the transition, just start tracking the new known place
+        self.lastKnownState = newState
+        self.lastState = newState
+      }
+    
+    default: // case (.known, .unknown):
+      print("Unknown new state, reset")
+      self.lastKnownState = nil
+      self.lastState = nil
+    }
   }
 }

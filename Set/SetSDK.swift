@@ -4,9 +4,10 @@ import RealmSwift
 import Sketches
 
 public class SetSDK {
+  
+  internal var checkOutIn: SetCheckOutIn!
 
   internal var placesSketch: Places!
-  internal var checkOutIn: SetCheckOutIn!
   internal var transitionsSketch: Transitions!
   internal var occurrencesSketch: Occurrences!
   internal var durationsSketch: Durations!
@@ -23,9 +24,9 @@ public class SetSDK {
   }
 
   fileprivate func getAllNext() -> [(String, Double)] {
-    guard let currentStateId = checkOutIn.currentState.id else { return [] }
+    guard let currentState = checkOutIn.lastKnownState, let currentStateId = currentState.id else { return [] }
     return Markov(transitions: transitionsSketch, durations: durationsSketch)
-      .allNext(leftId: currentStateId, duration: checkOutIn.currentState.duration)
+      .allNext(leftId: currentStateId, duration: currentState.duration)
   }
 
   fileprivate func launch(completion: @escaping (Error?) -> ()) {
@@ -89,10 +90,12 @@ public class SetSDK {
       .filterForPlaceness()
       .updateSketch(places: placesSketch)
 
-    // Maintain check in/out
-    let checkOutInUpdates = placesUpdates
-      .updateCheckOutIn(checkOutIn)
-
+    // Subscribe CheckOutIn to placeUpdates
+    let checkOutInDisposable = placesUpdates.subscribe(checkOutIn.placesObserver)
+    _ = disposeBag.insert(checkOutInDisposable)
+    
+//    checkOutIn.stateChanges // TODO: Somehting with this to get it into Transitions
+    
     // Maintain transitions sketch
     let transitionsUpdates = Observable.zip(placesUpdates, checkOutInUpdates) { $0 }
       .updateSketch(transitions: transitionsSketch)
@@ -112,7 +115,7 @@ public class SetSDK {
       let mapper = RealmMapper(realm: realm)
       let d0 = rawLocationData.subscribe(mapper.writer())
       let d1 = placesUpdates.subscribe(mapper.writer())
-      let d2 = checkOutInUpdates.map { $0.1 }.subscribe(mapper.writer())
+      let d2 = checkOutIn.stateChanges.map { $0.1 }.subscribe(mapper.writer())
       let d3 = transitionsUpdates.subscribe(mapper.writer())
       let d4 = occurrencesUpdates.subscribe(mapper.writer())
       let d5 = durationsUpdates.subscribe(mapper.writer())
@@ -131,17 +134,14 @@ public class SetSDK {
   }
 
   private func createEmptyModelComponents() {
-    placesSketch = Places()
     checkOutIn = SetCheckOutIn()
+    placesSketch = Places()
     transitionsSketch = Transitions()
     occurrencesSketch = Occurrences()
     durationsSketch = Durations()
   }
 
   private func createModelComponentsFromRealm(_ realm: Realm) {
-    let places: [Place] = realm.objects(RealmPlace.self).map { Place(persisted: $0) }
-    placesSketch = Places(places: Set(places))
-
     let latestRealmSetState = realm.objects(RealmSetState.self).sorted(byKeyPath: "start", ascending: false).first
     let latestSetState: SetState
     if let realmSetState = latestRealmSetState {
@@ -150,6 +150,9 @@ public class SetSDK {
       latestSetState = SetState()
     }
     checkOutIn = SetCheckOutIn(state: latestSetState)
+    
+    let places: [Place] = realm.objects(RealmPlace.self).map { Place(persisted: $0) }
+    placesSketch = Places(places: Set(places))
 
     let transitions: [Transition] = realm.objects(RealmTransition.self).map { Transition(persisted: $0) }
     transitionsSketch = Transitions(transitions: Set(transitions))
