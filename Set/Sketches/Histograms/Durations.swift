@@ -7,11 +7,9 @@ struct DurationsInput {
   let id: String
   let duration: Double?
 
-  init(id: String, duration: Double = nil) {
+  init(id: String, duration: Double?) {
     self.id = id // this will be added transition id from a transition's update
-    if let duration = duration {
-      self.duration = duration // this will be state's end - start
-    }
+    self.duration = duration // this will be state's end - start
   }
 }
 
