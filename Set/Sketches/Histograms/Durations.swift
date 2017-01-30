@@ -5,9 +5,9 @@ import Sketches
 /// Used for the argument type of Durations.add()
 struct DurationsInput {
   let id: String
-  let duration: Double
+  let duration: Double?
 
-  init(id: String, duration: Double) {
+  init(id: String, duration: Double?) {
     self.id = id // this will be added transition id from a transition's update
     self.duration = duration // this will be state's end - start
   }
@@ -49,13 +49,16 @@ class Durations: Histograms {
       histograms.insert(histogram)
       update.added.insert(histogram)
     }
-    /// fill a record every 15 minutes up to 12 hours
-    var binUpdates = [SketchUpdate<Bin>]()
-    for i in 0..<12*4 {
-      binUpdates.append(histogram.add(Double(i * 15 * 60)))
+    if let duration = input.duration {
+      /// fill a record every 15 minutes up to 12 hours
+      var binUpdates = [SketchUpdate<Bin>]()
+      for i in 0..<12*4 {
+        binUpdates.append(histogram.add(Double(i * 15 * 60)))
+      }
+      var mergedBinUpdates = SketchUpdate.merge(binUpdates)
+      // add our new value
+      binUpdates.append(histogram.add(duration))
     }
-    binUpdates.append(histogram.add(input.duration))
-    var mergedBinUpdates = SketchUpdate.merge(binUpdates)
 
     return (update.distinct(), mergedBinUpdates.distinct())
   }
