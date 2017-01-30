@@ -94,11 +94,12 @@ public class SetSDK {
     let checkOutInDisposable = placesUpdates.subscribe(checkOutIn.placesObserver)
     _ = disposeBag.insert(checkOutInDisposable)
     
-//    checkOutIn.stateChanges // TODO: Somehting with this to get it into Transitions
-    
     // Maintain transitions sketch
-    let transitionsUpdates = Observable.zip(placesUpdates, checkOutInUpdates) { $0 }
+    let transitionsAdditions = checkOutIn.stateChanges
       .updateSketch(transitions: transitionsSketch)
+    let transitionsMerges = placesUpdates
+      .updateSketch(transitions: transitionsSketch)
+    let transitionsUpdates = Observable.of(transitionsAdditions, transitionsMerges).merge()
 
     // Maintain the occurrences sketch
     let occurrencesUpdates = placesUpdates

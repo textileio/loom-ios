@@ -20,16 +20,15 @@ extension ObservableType where Self.E == (SketchUpdate<Transition>, (SetState, S
     var durationsSketch = sketch
     
     return self
-      .flatMap { update, stateChange -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
+      .flatMap { transitionsUpdate, checkOutInUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
         let addDurationUpdates: (SketchUpdate<Histogram>, SketchUpdate<Bin>)?
-        if let added = update.added.first {
-          addDurationUpdates = durationsSketch.add(DurationsInput(id: added.id, duration: stateChange.0.duration))
-          
+        if let added = transitionsUpdate.added.first {
+          addDurationUpdates = durationsSketch.add(DurationsInput(id: added.id, duration: checkOutInUpdate.0.duration))
         } else {
           addDurationUpdates = nil
         }
         
-        let mergeDurationUpdates = update.merged.map { merge in
+        let mergeDurationUpdates = transitionsUpdate.merged.map { merge in
           return durationsSketch.merge(merge.0.id, withId: merge.0.id)
         }
         
@@ -42,4 +41,8 @@ extension ObservableType where Self.E == (SketchUpdate<Transition>, (SetState, S
         return Observable.from(allUpdates)
       }
   }
+}
+
+extension ObservableType where Self.E == SketchUpdate<Transition> {
+  
 }

@@ -35,6 +35,8 @@ extension ObservableType where Self.E == SketchUpdate<Place> {
           return occurrencesSketch.merge(merge.0.id, withId: merge.1.id) // WHY IS THIS MUTATING AND ADD ISN'T?
         }
         
+        // TODO: Is there any reason to merge the updates from add and merge here instead of concatenating them?
+        
         var allUpdates = mergeOccurrenceUpdates
         
         if let addOccurrenceUpdates = addOccurrenceUpdates {
