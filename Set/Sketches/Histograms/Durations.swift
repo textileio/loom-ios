@@ -49,17 +49,17 @@ class Durations: Histograms {
       histograms.insert(histogram)
       update.added.insert(histogram)
     }
+    var mergedBinUpdates =  SketchUpdate<Bin>()
     if let duration = input.duration {
       /// fill a record every 15 minutes up to 12 hours
       var binUpdates = [SketchUpdate<Bin>]()
       for i in 0..<12*4 {
         binUpdates.append(histogram.add(Double(i * 15 * 60)))
       }
-      var mergedBinUpdates = SketchUpdate.merge(binUpdates)
       // add our new value
       binUpdates.append(histogram.add(duration))
+      mergedBinUpdates = SketchUpdate.merge(binUpdates)
     }
-
     return (update.distinct(), mergedBinUpdates.distinct())
   }
 
