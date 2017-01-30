@@ -56,9 +56,9 @@ class Durations: Histograms {
       for i in 0..<12*4 {
         binUpdates.append(histogram.add(Double(i * 15 * 60)))
       }
-      mergedBinUpdates = SketchUpdate.merge(binUpdates)
       // add our new value
       binUpdates.append(histogram.add(duration))
+      mergedBinUpdates = SketchUpdate.merge(binUpdates)
     }
     return (update.distinct(), mergedBinUpdates.distinct())
   }
