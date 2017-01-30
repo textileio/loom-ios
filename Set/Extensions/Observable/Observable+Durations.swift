@@ -28,7 +28,7 @@ extension ObservableType where Self.E == SketchUpdate<Transition> {
         }
         
         let mergeDurationUpdates = transitionsUpdate.merged.map { merge in
-          return durationsSketch.merge(merge.0.id, withId: merge.0.id)
+          return durationsSketch.merge(merge.0.id, withId: merge.1.id)
         }
         
         var allUpdates = mergeDurationUpdates
