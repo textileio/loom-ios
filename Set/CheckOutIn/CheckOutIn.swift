@@ -22,6 +22,21 @@ class SetCheckOutIn {
   lazy private(set) var placesObserver: AnyObserver<SketchUpdate<Place>> = AnyObserver { event in
     if case .next(let placesSketchUpdate) = event {
       guard let added = placesSketchUpdate.added.first else { return }
+      
+      // Nicely handle updating internal States if internal states were just merged away
+      if let merged = placesSketchUpdate.merged.first {
+        if let lastKnownState = self.lastKnownState, let id = lastKnownState.id {
+          if lastKnownState.id == merged.1.id {
+            self.lastKnownState?.id = merged.0.id
+          }
+        }
+        if let lastState = self.lastState, let id = lastState.id {
+          if lastState.id == merged.1.id {
+            self.lastState?.id = merged.0.id
+          }
+        }
+      }
+      
       let state = SetState()
       state.id = added.predictedParent
       state.start = added.lastUpdate
@@ -66,16 +81,16 @@ class SetCheckOutIn {
     switch (lastState.type, newState.type) {
     
     case (.known, .known) where lastState.id == newState.id:
-      print("Same place")
+      //print("Same place")
       self.lastKnownState?.end = newState.end
       self.lastState = newState
     
     case (.known, .between), (.between, .between):
-      print("Moving from known to between")
+      //print("Moving from known to between")
       self.lastState = newState
       
     case (.between, .known) where lastKnownState.id == newState.id:
-      print("Moving from between back to our last known place")
+      //print("Moving from between back to our last known place")
       // Calculate the time passed since we left the last known place and returned to there
       let timeGap = calendar.dateComponents([.minute], from: lastKnownState.end, to: newState.start).minute!
       if timeGap < minuteStateChangeThreshold {
@@ -89,7 +104,7 @@ class SetCheckOutIn {
       }
       
     case (.between, .known) where lastKnownState.id != newState.id, (.known, .known) where lastKnownState.id != newState.id:
-      print("Moving from between to a different known place")
+      //print("Moving from between to a different known place")
       let timeGap = calendar.dateComponents([.minute], from: lastKnownState.end, to: newState.start).minute!
       if timeGap < maximumStateChangeThreshold {
         // **** Issue checkout/checkin ****
@@ -103,7 +118,7 @@ class SetCheckOutIn {
       }
     
     default: // case (.known, .unknown):
-      print("Unknown new state, reset")
+      //print("Unknown new state, reset")
       self.lastKnownState = nil
       self.lastState = nil
     }

@@ -17,7 +17,10 @@ struct DurationsInput {
 class Durations: Histograms {
   /// Collection of duration histograms
   var histograms: Set<Histogram>
-
+  // The number of bins to seed at the start of a new histogram
+  var seedBinCount: Int = 12*4
+  // the Double stride between each seed bin
+  var seedBinStride: Double = 15 * 60
   /**
    Initializes a new collection of durations histograms.
 
@@ -53,8 +56,8 @@ class Durations: Histograms {
     if let duration = input.duration {
       /// fill a record every 15 minutes up to 12 hours
       var binUpdates = [SketchUpdate<Bin>]()
-      for i in 0..<12*4 {
-        binUpdates.append(histogram.add(Double(i * 15 * 60)))
+      for i in 0..<seedBinCount {
+        binUpdates.append(histogram.add(Double(i) * seedBinStride))
       }
       // add our new value
       binUpdates.append(histogram.add(duration))
