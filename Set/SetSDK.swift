@@ -106,7 +106,7 @@ public class SetSDK {
       .updateSketch(occurrences: occurrencesSketch)
 
     // Maintain the durations sketch
-    let durationsUpdates = Observable.zip(transitionsUpdates, checkOutInUpdates) { $0 }
+    let durationsUpdates = transitionsUpdates
       .updateSketch(durations: durationsSketch)
 
     // Subscribe database writers to the components we are interested in persisting
