@@ -1,0 +1,56 @@
+import Foundation
+import Sketches
+
+/// A Transition of any two object's by unique ID
+final class Transition: Sketchable {
+  /// String identifier
+  var id: String
+  /// Left identifier
+  var leftId: String
+  /// Right identifier
+  var rightId: String
+  /// Value of the transition, can be used for whatever
+  var value: Double?
+  /// Count of transition occurrences
+  var count: Int
+  /// A unique id to reference the Bin's parent Histogram
+  var parentId: String
+  /// For Hashable
+  var hashValue: Int {
+    return id.hashValue
+  }
+
+  /**
+   Initializes a new Transition.
+   
+   - Parameters:
+   - leftId: String ID of left object
+   - rightId: String ID of right object
+   - parentId: Optional identifier of parent
+   - id: Optional identifier
+   
+   - Returns: A bin.
+   */
+  init(leftId: String, rightId: String, value: Double? = nil, parentId: String, id: String? = nil) {
+    self.id = id ?? UUID().uuidString
+    self.leftId = leftId
+    self.rightId = rightId
+    self.value = value
+    self.parentId = parentId
+    self.count = 1
+  }
+  
+  func contains(anyId: String) -> Bool {
+    if leftId == anyId || rightId == anyId {
+      return true
+    }
+    return false
+  }
+}
+
+// MARK: Hashable
+func == (lhs: Transition, rhs: Transition) -> Bool {
+  return lhs.id == rhs.id }
+func != (lhs: Transition, rhs: Transition) -> Bool {
+  return !(lhs.id == rhs.id)
+}
