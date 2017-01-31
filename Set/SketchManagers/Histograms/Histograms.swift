@@ -58,6 +58,30 @@ extension Histograms {
     return (update.distinct(), binUpdates.distinct())
   }
 
+  
+  /**
+   Removes an instance of a sketch.
+   
+   - Parameters:
+   - id: Id of Histogram to remove
+   
+   - Returns: A tuple containing histogram sketch update and bin sketch update.
+   */
+  mutating func remove(byId id: String) -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) {
+    var update = SketchUpdate<Histogram>()
+    var binUpdate = SketchUpdate<Bin>()
+    if let gone = histograms.filter({$0.id == id}).first {
+      // iterate backward through bins removing them
+      for i in gone.bins.count-1...0 {
+        binUpdate.removed.insert(gone.bins[i])
+        gone.bins.remove(at: i)
+      }
+      histograms.remove(gone)
+      update.removed.insert(gone)
+    }
+    return (update.distinct(), binUpdate.distinct())
+  }
+  
   /**
    Finds the histogram with the given id.
 
