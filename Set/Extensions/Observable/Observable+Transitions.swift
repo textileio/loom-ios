@@ -2,10 +2,10 @@ import Foundation
 import RxSwift
 import Sketches
 
-extension ObservableType where Self.E == (SketchUpdate<Place>, (SetState, SetState)) {
+extension ObservableType where Self.E == SketchUpdate<Place> {
   func updateSketch(transitions transitionsSketch: Transitions) -> Observable<SketchUpdate<Transition>> {
     return self
-      .flatMap { placesSketchUpdate, stateChangeUpdate -> Observable<SketchUpdate<Transition>> in
+      .flatMap { placesSketchUpdate -> Observable<SketchUpdate<Transition>> in
         // Note: A place update will never have more than one merge
         let placesTransition: Observable<SketchUpdate<Transition>>
         if let merge = placesSketchUpdate.merged.first {
@@ -13,13 +13,25 @@ extension ObservableType where Self.E == (SketchUpdate<Place>, (SetState, SetSta
         } else {
           placesTransition = Observable.empty()
         }
-        
-        let input = TransitionsInput(leftId: stateChangeUpdate.0.id, rightId: stateChangeUpdate.1.id)
-        let stateChangeTransition: Observable<SketchUpdate<Transition>> = transitionsSketch.add(input)
-        
-        return Observable.of(placesTransition, stateChangeTransition).merge()
+        return placesTransition
       }
       .shareReplay(0)
   }
 }
 
+extension ObservableType where Self.E == (SetState, SetState) {
+  func updateSketch(transitions transitionsSketch: Transitions) -> Observable<SketchUpdate<Transition>> {
+    return self
+      .flatMap { stateChangeUpdate -> Observable<SketchUpdate<Transition>> in
+        let stateChangeTransition: Observable<SketchUpdate<Transition>>
+        if let leftId = stateChangeUpdate.0.id, let rightId = stateChangeUpdate.1.id {
+          let input = TransitionsInput(leftId: leftId, rightId: rightId, value: stateChangeUpdate.0.duration)
+          stateChangeTransition = transitionsSketch.add(input)
+        } else {
+          stateChangeTransition = Observable.empty()
+        }
+        return stateChangeTransition
+      }
+      .shareReplay(0)
+  }
+}

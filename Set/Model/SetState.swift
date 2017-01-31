@@ -1,7 +1,13 @@
 final class SetState {
   /// -1 == unknown, 0 == at known state, 1 == between known state
-  var type: Int
-  var id: String
+  enum StateType: Int {
+    case unknown = -1
+    case known = 0
+    case between = 1
+  }
+  
+  var type: StateType
+  var id: String?
   var start: Date
   var end: Date
 
@@ -11,7 +17,7 @@ final class SetState {
     }
   }
   
-  init(type: Int = -1, id: String = "", start: Date = Date(), end: Date = Date()) {
+  init(type: StateType = .unknown, id: String? = nil, start: Date = Date(), end: Date = Date()) {
     self.type = type
     self.id = id
     self.start = start

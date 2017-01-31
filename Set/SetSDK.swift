@@ -4,9 +4,10 @@ import RealmSwift
 import Sketches
 
 public class SetSDK {
+  
+  internal var checkOutIn: SetCheckOutIn!
 
   internal var placesSketch: Places!
-  internal var checkInOut: SetCheckInOut!
   internal var transitionsSketch: Transitions!
   internal var occurrencesSketch: Occurrences!
   internal var durationsSketch: Durations!
@@ -23,9 +24,9 @@ public class SetSDK {
   }
 
   fileprivate func getAllNext() -> [(String, Double)] {
-    return Markov(transitions: transitionsSketch,
-                  durations: durationsSketch).allNext(leftId: checkInOut.currentState.id,
-                                                      duration: checkInOut.currentState.duration)
+    guard let currentState = checkOutIn.lastKnownState, let currentStateId = currentState.id else { return [] }
+    return Markov(transitions: transitionsSketch, durations: durationsSketch)
+      .allNext(leftId: currentStateId, duration: currentState.duration)
   }
 
   fileprivate func launch(completion: @escaping (Error?) -> ()) {
@@ -89,20 +90,23 @@ public class SetSDK {
       .filterForPlaceness()
       .updateSketch(places: placesSketch)
 
-    // Maintain check in/out
-    let checkInOutUpdates = placesUpdates
-      .updateCheckInOut(checkInOut)
-
+    // Subscribe CheckOutIn to placeUpdates
+    let checkOutInDisposable = placesUpdates.subscribe(checkOutIn.placesObserver)
+    _ = disposeBag.insert(checkOutInDisposable)
+    
     // Maintain transitions sketch
-    let transitionsUpdates = Observable.combineLatest(placesUpdates, checkInOutUpdates) { $0 }
+    let transitionsAdditions = checkOutIn.stateChanges
       .updateSketch(transitions: transitionsSketch)
+    let transitionsMerges = placesUpdates
+      .updateSketch(transitions: transitionsSketch)
+    let transitionsUpdates = Observable.of(transitionsAdditions, transitionsMerges).merge()
 
     // Maintain the occurrences sketch
     let occurrencesUpdates = placesUpdates
       .updateSketch(occurrences: occurrencesSketch)
 
     // Maintain the durations sketch
-    let durationsUpdates = Observable.zip(transitionsUpdates, checkInOutUpdates) { $0 }
+    let durationsUpdates = transitionsUpdates
       .updateSketch(durations: durationsSketch)
 
     // Subscribe database writers to the components we are interested in persisting
@@ -112,7 +116,7 @@ public class SetSDK {
       let mapper = RealmMapper(realm: realm)
       let d0 = rawLocationData.subscribe(mapper.writer())
       let d1 = placesUpdates.subscribe(mapper.writer())
-      let d2 = checkInOutUpdates.map { $0.1 }.subscribe(mapper.writer())
+      let d2 = checkOutIn.stateChanges.map { $0.1 }.subscribe(mapper.writer())
       let d3 = transitionsUpdates.subscribe(mapper.writer())
       let d4 = occurrencesUpdates.subscribe(mapper.writer())
       let d5 = durationsUpdates.subscribe(mapper.writer())
@@ -123,25 +127,22 @@ public class SetSDK {
       _ = disposeBag.insert(d4)
       _ = disposeBag.insert(d5)
     } else {
-      _ = occurrencesUpdates.subscribe {}
-      _ = durationsUpdates.subscribe {}
+      _ = disposeBag.insert(occurrencesUpdates.subscribe {})
+      _ = disposeBag.insert(durationsUpdates.subscribe {})
     }
 
     locationService.start()
   }
 
   private func createEmptyModelComponents() {
+    checkOutIn = SetCheckOutIn()
     placesSketch = Places()
-    checkInOut = SetCheckInOut()
     transitionsSketch = Transitions()
     occurrencesSketch = Occurrences()
     durationsSketch = Durations()
   }
 
   private func createModelComponentsFromRealm(_ realm: Realm) {
-    let places: [Place] = realm.objects(RealmPlace.self).map { Place(persisted: $0) }
-    placesSketch = Places(places: Set(places))
-
     let latestRealmSetState = realm.objects(RealmSetState.self).sorted(byKeyPath: "start", ascending: false).first
     let latestSetState: SetState
     if let realmSetState = latestRealmSetState {
@@ -149,7 +150,10 @@ public class SetSDK {
     } else {
       latestSetState = SetState()
     }
-    checkInOut = SetCheckInOut(state: latestSetState)
+    checkOutIn = SetCheckOutIn(state: latestSetState)
+    
+    let places: [Place] = realm.objects(RealmPlace.self).map { Place(persisted: $0) }
+    placesSketch = Places(places: Set(places))
 
     let transitions: [Transition] = realm.objects(RealmTransition.self).map { Transition(persisted: $0) }
     transitionsSketch = Transitions(transitions: Set(transitions))

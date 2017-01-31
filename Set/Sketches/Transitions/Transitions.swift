@@ -6,9 +6,11 @@ import Sketches
 struct TransitionsInput {
   let leftId: String
   let rightId: String
-  init(leftId: String, rightId: String) {
+  let value: Double
+  init(leftId: String, rightId: String, value: Double) {
     self.leftId = leftId
     self.rightId = rightId
+    self.value = value
   }
 }
 
@@ -78,12 +80,8 @@ class Transitions: Sketch {
    - Parameters:
    - leftId: The string ID to count visitations from.
    */
-  func visitationFrom( leftId: String ) -> Int {
-    var result = 0
-    for transition in transitions.filter({ $0.leftId == leftId }) {
-      result += transition.count
-    }
-    return result
+  func visitationFrom(leftId: String ) -> Int {
+    return self.queryFrom(leftId: leftId).reduce(0) { $0 + $1.count }
   }
 
   /**
@@ -92,7 +90,7 @@ class Transitions: Sketch {
    - Parameters:
    - leftId: The string ID to count visitations from.
    */
-  func queryFrom( leftId: String ) -> Array<Transition> {
+  func queryFrom(leftId: String ) -> Array<Transition> {
     return transitions.filter{ $0.leftId == leftId }
   }
 
@@ -102,12 +100,10 @@ class Transitions: Sketch {
    - Parameters:
    - rightId: The string ID to count visitations to.
    */
-  func visitationTo( rightId: String ) -> Int {
-    var result = 0
-    for transition in transitions.filter({ $0.rightId == rightId }) {
-      result += transition.count
-    }
-    return result
+  func visitationTo(rightId: String ) -> Int {
+    return transitions
+      .filter { $0.rightId == rightId }
+      .reduce(0) { $0 + $1.count }
   }
 
   /**
@@ -121,9 +117,10 @@ class Transitions: Sketch {
   func add(_ input: TransitionsInput) -> SketchUpdate<Transition> {
     var update = SketchUpdate<Transition>()
     let customId = getId(leftId: input.leftId, rightId: input.rightId)
-    let assoc = Transition(leftId: input.leftId, rightId: input.rightId, parentId: self.id, id: customId)
+    let assoc = Transition(leftId: input.leftId, rightId: input.rightId, value: input.value, parentId: self.id, id: customId)
     if let idx = transitions.index(of: assoc) {
       transitions[idx].count += 1
+      transitions[idx].value = input.value
       update.changed.insert(transitions[idx])
     } else {
       transitions.insert(assoc)

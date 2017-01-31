@@ -1,7 +1,7 @@
 import RxSwift
 import Sketches
 
-extension ObservableType where Self.E == (SketchUpdate<Transition>, (SetState, SetState)) {
+extension ObservableType where Self.E == SketchUpdate<Transition> {
   func updateSketch(durations sketch: Durations) -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
     
 //    if let added = update.added.first {
@@ -20,24 +20,19 @@ extension ObservableType where Self.E == (SketchUpdate<Transition>, (SetState, S
     var durationsSketch = sketch
     
     return self
-      .flatMap { update, stateChange -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
-        let addDurationUpdates: (SketchUpdate<Histogram>, SketchUpdate<Bin>)?
-        if let added = update.added.first {
-          addDurationUpdates = durationsSketch.add(DurationsInput(id: added.id, duration: stateChange.0.duration))
-          
-        } else {
-          addDurationUpdates = nil
+      .flatMap { transitionsUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
+        
+        let addDurationUpdates = transitionsUpdate.added.map { add -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) in
+          let input = DurationsInput(id: add.id, duration: add.value)
+          return durationsSketch.add(input)
         }
         
-        let mergeDurationUpdates = update.merged.map { merge in
-          return durationsSketch.merge(merge.0.id, withId: merge.0.id)
+        let mergeDurationUpdates = transitionsUpdate.merged.map { merge in
+          return durationsSketch.merge(merge.0.id, withId: merge.1.id)
         }
         
         var allUpdates = mergeDurationUpdates
-        
-        if let addDurationUpdates = addDurationUpdates {
-          allUpdates.append(addDurationUpdates)
-        }
+        allUpdates.append(contentsOf: addDurationUpdates)
         
         return Observable.from(allUpdates)
       }

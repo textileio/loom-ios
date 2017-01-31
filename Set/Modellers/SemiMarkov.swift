@@ -63,6 +63,7 @@ struct Markov {
         var prob = Double(transition.count) / Double(totalTransitions)
         /// Grab the corresponding Histogram from the durations
         if let histogram = durations.histograms.filter({ $0.id == transition.id }).first {
+          print("pdf", ((histogram.pdf(duration) + 1.0) / 2.0))
           prob *= ((histogram.pdf(duration) + 1.0) / 2.0)
         }
         /// update the total observed probabilities

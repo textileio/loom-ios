@@ -9,6 +9,8 @@ final class Transition: Sketchable {
   var leftId: String
   /// Right identifier
   var rightId: String
+  /// Value of the transition, can be used for whatever
+  var value: Double?
   /// Count of transition occurrences
   var count: Int
   /// A unique id to reference the Bin's parent Histogram
@@ -29,10 +31,11 @@ final class Transition: Sketchable {
    
    - Returns: A bin.
    */
-  init(leftId: String, rightId: String, parentId: String, id: String? = nil) {
+  init(leftId: String, rightId: String, value: Double? = nil, parentId: String, id: String? = nil) {
     self.id = id ?? UUID().uuidString
     self.leftId = leftId
     self.rightId = rightId
+    self.value = value
     self.parentId = parentId
     self.count = 1
   }
