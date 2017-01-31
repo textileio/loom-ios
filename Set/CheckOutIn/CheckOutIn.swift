@@ -21,32 +21,22 @@ class SetCheckOutIn {
   
   lazy private(set) var placesObserver: AnyObserver<SketchUpdate<Place>> = AnyObserver { event in
     if case .next(let placesSketchUpdate) = event {
-      guard let added = placesSketchUpdate.added.first else { return }
+      if let added = placesSketchUpdate.added.first {
+        let state = SetState()
+        state.id = added.predictedParent
+        state.start = added.lastUpdate
+        state.end = added.lastUpdate
+        if let _ = added.predictedParent {
+          state.type = .known
+        } else {
+          state.type = .between
+        }
+        self.add(state)
+      }
       
-      // Nicely handle updating internal States if internal states were just merged away
       if let merged = placesSketchUpdate.merged.first {
-        if let lastKnownState = self.lastKnownState, let id = lastKnownState.id {
-          if lastKnownState.id == merged.1.id {
-            self.lastKnownState?.id = merged.0.id
-          }
-        }
-        if let lastState = self.lastState, let id = lastState.id {
-          if lastState.id == merged.1.id {
-            self.lastState?.id = merged.0.id
-          }
-        }
+        self.handleMerge(merged)
       }
-      
-      let state = SetState()
-      state.id = added.predictedParent
-      state.start = added.lastUpdate
-      state.end = added.lastUpdate
-      if let _ = added.predictedParent {
-        state.type = .known
-      } else {
-        state.type = .between
-      }
-      self.add(state)
     }
   }
   
@@ -121,6 +111,15 @@ class SetCheckOutIn {
       //print("Unknown new state, reset")
       self.lastKnownState = nil
       self.lastState = nil
+    }
+  }
+  
+  func handleMerge(_ merged: (Place, Place)) {
+    if lastKnownState?.id == merged.1.id {
+      lastKnownState?.id = merged.0.id
+    }
+    if lastState?.id == merged.1.id {
+      lastState?.id = merged.0.id
     }
   }
 }
