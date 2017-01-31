@@ -17,43 +17,21 @@ class SetAPIClient {
       .filterSuccessfulStatusCodes()
   }
   
-//  lazy var syncPointsAction: Action<SetUser, Void> = Action(
-//    enabledIf: self.reachabilityService.reachability.map { $0.reachable },
-//    workFactory: { user -> Observable<Void> in
-//      return self.syncPointsForUser(user)
-//  }
-//  )
-//  
-//  func syncPointsForUser(_ user: SetUser) -> Observable<Void> {
-//    return Observable.just(try! Realm().objects(SetPoint.self))
-//      .withLatestFrom(reachabilityService.reachability) { $0 }
-//      .flatMap { points, reachabilityStatus -> Observable<[SetPoint]> in
-//        switch reachabilityStatus {
-//        case .unreachable:
-//          return Observable.empty() // This could throw an error?
-//        case .reachable(let viaWiFi):
-//          if !viaWiFi && points.count < self.MIN_BATCH_SIZE_NO_WIFI {
-//            return Observable.empty()
-//          } else if viaWiFi && points.count < self.MIN_BATCH_SIZE {
-//            return Observable.empty()
-//          } else {
-//            // Get up to max point and sync, calling recursively when done
-//            guard points.count > 0 else { return Observable.empty() }
-//            let endCount = min(self.MAX_BATCH_SIZE, points.count)
-//            let pointsToUpload = points[0..<endCount]
-//            let pointsArray = Array(pointsToUpload)
-//            return self.uploadPoints(pointsArray, forUser: user)
-//          }
-//        }
-//      }
-//      .flatMap { points in
-//        return  self.deleteObjects(points)
-//      }
-//      .flatMap { _ in
-//        return self.syncPointsForUser(user)
-//    }
-//  }
-//  
+  func uploadPoints(_ points: [RealmPoint], forUserId userId: String) -> Observable<[RealmPoint]> {
+    let pointsJSON = points.map { $0.toJSON(withUserId: userId) }
+    return provider.request(.uploadPoints(userId: userId, pointsJSON: pointsJSON))
+      .filterSuccessfulStatusCodes()
+      .map { _ in return points }
+      .catchError { error -> Observable<[RealmPoint]> in
+        if case Moya.Error.statusCode(let response) = error, response.statusCode == 409 {
+          // The data already exists on the server
+          return Observable.just(points)
+        } else {
+          throw error
+        }
+      }
+  }
+
 //  lazy var syncClustersAction: Action<SetUser, Void> = Action(
 //    enabledIf: self.reachabilityService.reachability.map { $0.reachable },
 //    workFactory: { user -> Observable<Void> in
@@ -90,43 +68,11 @@ class SetAPIClient {
 //        return self.syncClustersForUser(user)
 //    }
 //  }
-//  
-//  private func deleteObjects(_ objects: [Object]) -> Observable<Void> {
-//    return Observable.create({ observer -> Disposable in
-//      do {
-//        let realm = try Realm()
-//        try realm.write {
-//          realm.delete(objects)
-//          observer.onNext()
-//          observer.onCompleted()
-//        }
-//      } catch {
-//        observer.onError(error)
-//      }
-//      return Disposables.create()
-//    })
-//  }
-//  
+//
+//
 //  // MARK: Private methods
-//  
-//  private func uploadPoints(_ points: [SetPoint], forUser user: SetUser) -> Observable<[SetPoint]> {
-//    guard let userId = user.id else { return Observable.error(SetError.runtimeError) }
-//    
-//    let pointsJSON = points.map { $0.toJSON(withUserId: userId) }
-//    
-//    return provider.request(.uploadPoints(userId: userId, pointsJSON: pointsJSON))
-//      .filterSuccessfulStatusCodes()
-//      .map { _ in return points }
-//      .catchError { error -> Observable<[SetPoint]> in
-//        if case Moya.Error.statusCode(let response) = error, response.statusCode == 409 {
-//          // The data already exists on the server
-//          return Observable.just(points)
-//        } else {
-//          throw error
-//        }
-//    }
-//  }
-//  
+//
+//
 //  private func uploadClusters(_ clusters: [ClusterResult], forUser user: SetUser) -> Observable<[ClusterResult]> {
 //    guard let userId = user.id else { return Observable.error(SetError.runtimeError) }
 //    
