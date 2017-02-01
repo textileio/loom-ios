@@ -177,6 +177,7 @@ public class SetSDK {
     return Observable.create { observer -> Disposable in
       var config = Realm.Configuration()
       config.fileURL = config.fileURL!.deletingLastPathComponent().appendingPathComponent("\(userId).realm")
+      config.deleteRealmIfMigrationNeeded = true
       do {
         let realm = try Realm(configuration: config)
         observer.onNext(realm)
