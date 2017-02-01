@@ -48,7 +48,7 @@ public class SetSDK {
       }
       .subscribe(onNext: { [weak self] realm in
         self?.realm = realm
-        self?.startModel(withLocationService: locationService, andRealm: realm)
+        self?.startModel(withLocationService: locationService, userId: userId, andRealm: realm)
         completion(nil)
       })
     _ = disposeBag.insert(disposable)
@@ -71,7 +71,7 @@ public class SetSDK {
     }
   }
 
-  private func startModel(withLocationService locationService: LocationService, andRealm realm: Realm?) {
+  private func startModel(withLocationService locationService: LocationService, userId: String, andRealm realm: Realm?) {
     if let realm = realm {
       // Initialize all the components with state already stored in Realm
       createModelComponentsFromRealm(realm)
@@ -109,10 +109,10 @@ public class SetSDK {
     let durationsUpdates = transitionsUpdates
       .updateSketch(durations: durationsSketch)
 
-    // Subscribe database writers to the components we are interested in persisting
-    //--------------------------------------------------------------------------------------
 
     if let realm = realm {
+      // Subscribe database writers to the components we are interested in persisting
+      //--------------------------------------------------------------------------------------
       let mapper = RealmMapper(realm: realm)
       let d0 = rawLocationData.subscribe(mapper.writer())
       let d1 = placesUpdates.subscribe(mapper.writer())
@@ -126,6 +126,10 @@ public class SetSDK {
       _ = disposeBag.insert(d3)
       _ = disposeBag.insert(d4)
       _ = disposeBag.insert(d5)
+      
+      // Setup database listeners
+      syncPoints = SyncPoints(realm: realm, userId: userId)
+      
     } else {
       _ = disposeBag.insert(occurrencesUpdates.subscribe {})
       _ = disposeBag.insert(durationsUpdates.subscribe {})
@@ -173,6 +177,7 @@ public class SetSDK {
     return Observable.create { observer -> Disposable in
       var config = Realm.Configuration()
       config.fileURL = config.fileURL!.deletingLastPathComponent().appendingPathComponent("\(userId).realm")
+      config.deleteRealmIfMigrationNeeded = true
       do {
         let realm = try Realm(configuration: config)
         observer.onNext(realm)
