@@ -32,7 +32,7 @@ class Durations: Histograms {
   init(histograms: Set<Histogram> = []) {
     self.histograms = histograms
   }
-
+  
   /**
    Adds an input to the sketch.
 
@@ -43,26 +43,23 @@ class Durations: Histograms {
    */
   func add(_ input: DurationsInput) -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) {
     var update = SketchUpdate<Histogram>()
-
+    var binUpdates = [SketchUpdate<Bin>]()
     var histogram = Histogram(id: input.id, kmax: 128, isGrowable: false)
     if let idx = histograms.index(of: histogram) {
       histogram = histograms[idx]
       update.changed.insert(histogram)
+      if let duration = input.duration {
+        binUpdates.append(histogram.add(duration))
+      }
     } else {
       histograms.insert(histogram)
       update.added.insert(histogram)
+      if let duration = input.duration {
+        binUpdates.append(histogram.add(duration))
+      }
     }
     var mergedBinUpdates =  SketchUpdate<Bin>()
-    if let duration = input.duration {
-      /// fill a record every 15 minutes up to 12 hours
-      var binUpdates = [SketchUpdate<Bin>]()
-      for i in 0..<seedBinCount {
-        binUpdates.append(histogram.add(Double(i) * seedBinStride))
-      }
-      // add our new value
-      binUpdates.append(histogram.add(duration))
-      mergedBinUpdates = SketchUpdate.merge(binUpdates)
-    }
+    mergedBinUpdates = SketchUpdate.merge(binUpdates)
     return (update.distinct(), mergedBinUpdates.distinct())
   }
 

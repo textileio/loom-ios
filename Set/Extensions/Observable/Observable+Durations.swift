@@ -23,12 +23,14 @@ extension ObservableType where Self.E == SketchUpdate<Transition> {
       .flatMap { transitionsUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
         
         let addDurationUpdates = transitionsUpdate.added.map { add -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) in
+
           let input = DurationsInput(id: add.id, duration: add.value)
           return durationsSketch.add(input)
         }
         
-        let mergeDurationUpdates = transitionsUpdate.merged.map { merge in
-          return durationsSketch.merge(merge.0.id, withId: merge.1.id)
+        let mergeDurationUpdates = transitionsUpdate.merged.map { merge -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) in
+          let result = durationsSketch.merge(merge.0.id, withId: merge.1.id)
+          return result
         }
         
         let removeDurationUpdates = transitionsUpdate.removed.map { remove -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) in

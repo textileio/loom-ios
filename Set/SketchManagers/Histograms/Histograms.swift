@@ -30,8 +30,10 @@ extension Histograms {
     guard let primary = find(byId: primaryId), let with = find(byId: withId) else {
       return (update, SketchUpdate<Bin>())
     }
-
+    
     if with.count == 0 { // Probably using sum here
+      histograms.remove(with)
+      update.removed.insert(with)
       return (update, SketchUpdate<Bin>())
     }
     for bin in with.bins {
