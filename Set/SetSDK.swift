@@ -13,7 +13,7 @@ public class SetSDK {
   internal var durationsSketch: Durations!
 
   private let disposeBag = CompositeDisposable()
-  private var realm: Realm!
+  private lazy var realm: Realm = self.createRealm()
   private var rawLocationPersistor: RawLocationPersistor!
   private var syncPoints: SyncPoints!
 
@@ -21,6 +21,10 @@ public class SetSDK {
 
   fileprivate func getPoints() -> Results<RealmPoint> {
     return realm.objects(RealmPoint.self)
+  }
+  
+  fileprivate func getPlaces() -> Results<RealmPlace> {
+    return realm.objects(RealmPlace.self)
   }
 
   fileprivate func getAllNext() -> [(String, Double)] {
@@ -39,16 +43,8 @@ public class SetSDK {
       }
 
     let disposable = SetAPIClient.instance.verify(withAppToken: appToken, userId: userId)
-      .flatMap { [unowned self] _ -> Observable<Realm?> in
-        if usingPersistence {
-          return self.createRealm(forUserId: userId)
-        } else {
-          return Observable.just(nil)
-        }
-      }
       .subscribe(onNext: { [weak self] realm in
-        self?.realm = realm
-        self?.startModel(withLocationService: locationService, userId: userId, andRealm: realm)
+        self?.startModel(withLocationService: locationService, userId: userId, usingPersistence: usingPersistence)
         completion(nil)
       })
     _ = disposeBag.insert(disposable)
@@ -63,18 +59,17 @@ public class SetSDK {
 
   fileprivate func reset() {
     shutDown()
-    if let realm = realm {
-      try! FileManager.default.removeItem(at: realm.configuration.fileURL!)
-    }
+    try! FileManager.default.removeItem(at: realm.configuration.fileURL!)
+    realm = createRealm()
     launch() { _ in
 
     }
   }
 
-  private func startModel(withLocationService locationService: LocationService, userId: String, andRealm realm: Realm?) {
-    if let realm = realm {
+  private func startModel(withLocationService locationService: LocationService, userId: String, usingPersistence: Bool) {
+    if usingPersistence {
       // Initialize all the components with state already stored in Realm
-      createModelComponentsFromRealm(realm)
+      createModelComponentsFromRealm()
     } else {
       createEmptyModelComponents()
     }
@@ -110,7 +105,7 @@ public class SetSDK {
       .updateSketch(durations: durationsSketch)
 
 
-    if let realm = realm {
+    if usingPersistence {
       // Subscribe database writers to the components we are interested in persisting
       //--------------------------------------------------------------------------------------
       let mapper = RealmMapper(realm: realm)
@@ -146,7 +141,7 @@ public class SetSDK {
     durationsSketch = Durations()
   }
 
-  private func createModelComponentsFromRealm(_ realm: Realm) {
+  private func createModelComponentsFromRealm() {
     let latestRealmSetState = realm.objects(RealmSetState.self).sorted(byKeyPath: "start", ascending: false).first
     let latestSetState: SetState
     if let realmSetState = latestRealmSetState {
@@ -173,21 +168,11 @@ public class SetSDK {
     durationsSketch = Durations(histograms: Set(durationHistograms))
   }
 
-  private func createRealm(forUserId userId: String) -> Observable<Realm?> {
-    return Observable.create { observer -> Disposable in
-      var config = Realm.Configuration()
-      config.fileURL = config.fileURL!.deletingLastPathComponent().appendingPathComponent("\(userId).realm")
-      config.deleteRealmIfMigrationNeeded = true
-      do {
-        let realm = try Realm(configuration: config)
-        observer.onNext(realm)
-        observer.onCompleted()
-      }
-      catch {
-        observer.onError(error)
-      }
-      return Disposables.create()
-    }
+  private func createRealm() -> Realm {
+    var config = Realm.Configuration()
+    config.fileURL = config.fileURL!.deletingLastPathComponent().appendingPathComponent("set.realm")
+    config.deleteRealmIfMigrationNeeded = true
+    return try! Realm(configuration: config)
   }
 }
 
@@ -227,6 +212,10 @@ public extension SetSDK {
 
   public static func getPoints() -> Results<RealmPoint> {
     return instance.getPoints()
+  }
+  
+  public static func getPlaces() -> Results<RealmPlace> {
+    return instance.getPlaces()
   }
 
   public static func getAllNext() -> [(String, Double)] {
