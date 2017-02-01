@@ -4,13 +4,15 @@ import RealmSwift
 import Sketches
 
 public class SetSDK {
-  
+
   internal var checkOutIn: SetCheckOutIn!
 
   internal var placesSketch: Places!
   internal var transitionsSketch: Transitions!
   internal var occurrencesSketch: Occurrences!
   internal var durationsSketch: Durations!
+  internal var checkOutSketch: Occurrences!
+  internal var checkInSketch: Occurrences!
 
   private let disposeBag = CompositeDisposable()
   private lazy var realm: Realm = self.createRealm()
@@ -21,16 +23,6 @@ public class SetSDK {
 
   fileprivate func getPoints() -> Results<RealmPoint> {
     return realm.objects(RealmPoint.self)
-  }
-  
-  fileprivate func getPlaces() -> Results<RealmPlace> {
-    return realm.objects(RealmPlace.self)
-  }
-
-  fileprivate func getAllNext() -> [(String, Double)] {
-    guard let currentState = checkOutIn.lastKnownState, let currentStateId = currentState.id else { return [] }
-    return Markov(transitions: transitionsSketch, durations: durationsSketch)
-      .allNext(leftId: currentStateId, duration: currentState.duration)
   }
 
   fileprivate func launch(completion: @escaping (Error?) -> ()) {
@@ -88,7 +80,21 @@ public class SetSDK {
     // Subscribe CheckOutIn to placeUpdates
     let checkOutInDisposable = placesUpdates.subscribe(checkOutIn.placesObserver)
     _ = disposeBag.insert(checkOutInDisposable)
-    
+
+    // Maintain checkouts sketch
+    let checkOutAdditions = checkOutIn.stateChanges
+      .updateSketch(checkOuts: checkOutSketch)
+    let checkOutMerges = placesUpdates
+      .updateSketch(checkOuts: checkOutSketch)
+    let checkOutUpdates = Observable.of(checkOutAdditions, checkOutMerges).merge()
+
+    // Maintain checkins sketch
+    let checkInAdditions = checkOutIn.stateChanges
+      .updateSketch(checkIns: checkInSketch)
+    let checkInMerges = placesUpdates
+      .updateSketch(checkIns: checkInSketch)
+    let checkInUpdates = Observable.of(checkInAdditions, checkInMerges).merge()
+
     // Maintain transitions sketch
     let transitionsAdditions = checkOutIn.stateChanges
       .updateSketch(transitions: transitionsSketch)
@@ -115,19 +121,24 @@ public class SetSDK {
       let d3 = transitionsUpdates.subscribe(mapper.writer())
       let d4 = occurrencesUpdates.subscribe(mapper.writer())
       let d5 = durationsUpdates.subscribe(mapper.writer())
+      let d6 = checkOutUpdates.subscribe(mapper.writer())
+      let d7 = checkInUpdates.subscribe(mapper.writer())
       _ = disposeBag.insert(d0)
       _ = disposeBag.insert(d1)
       _ = disposeBag.insert(d2)
       _ = disposeBag.insert(d3)
       _ = disposeBag.insert(d4)
       _ = disposeBag.insert(d5)
-      
+      _ = disposeBag.insert(d6)
+      _ = disposeBag.insert(d7)
+
       // Setup database listeners
       syncPoints = SyncPoints(realm: realm, userId: userId)
-      
     } else {
       _ = disposeBag.insert(occurrencesUpdates.subscribe {})
       _ = disposeBag.insert(durationsUpdates.subscribe {})
+      _ = disposeBag.insert(checkInUpdates.subscribe {})
+      _ = disposeBag.insert(checkOutUpdates.subscribe {})
     }
 
     locationService.start()
@@ -139,6 +150,8 @@ public class SetSDK {
     transitionsSketch = Transitions()
     occurrencesSketch = Occurrences()
     durationsSketch = Durations()
+    checkOutSketch = Occurrences(convertToX: getSecondOfDay)
+    checkInSketch = Occurrences(convertToX: getSecondOfDay)
   }
 
   private func createModelComponentsFromRealm() {
@@ -150,7 +163,7 @@ public class SetSDK {
       latestSetState = SetState()
     }
     checkOutIn = SetCheckOutIn(state: latestSetState)
-    
+
     let places: [Place] = realm.objects(RealmPlace.self).map { Place(persisted: $0) }
     placesSketch = Places(places: Set(places))
 
@@ -166,6 +179,16 @@ public class SetSDK {
       .filter("type == %@", Histogram.ContainerType.durations.rawValue)
       .map { Histogram(persisted: $0) }
     durationsSketch = Durations(histograms: Set(durationHistograms))
+
+    let checkOutHistograms: [Histogram] = realm.objects(RealmHistogram.self)
+      .filter("type == %@", Histogram.ContainerType.checkouts.rawValue)
+      .map { Histogram(persisted: $0) }
+    checkOutSketch = Occurrences(histograms: Set(checkOutHistograms), convertToX: getSecondOfDay)
+
+    let checkInHistograms: [Histogram] = realm.objects(RealmHistogram.self)
+      .filter("type == %@", Histogram.ContainerType.checkins.rawValue)
+      .map { Histogram(persisted: $0) }
+    checkInSketch = Occurrences(histograms: Set(checkInHistograms), convertToX: getSecondOfDay)
   }
 
   private func createRealm() -> Realm {
@@ -213,13 +236,9 @@ public extension SetSDK {
   public static func getPoints() -> Results<RealmPoint> {
     return instance.getPoints()
   }
-  
-  public static func getPlaces() -> Results<RealmPlace> {
-    return instance.getPlaces()
-  }
 
-  public static func getAllNext() -> [(String, Double)] {
-    return instance.getAllNext()
+  public static func getNow() -> SetNow? {
+    return instance.getNow()
   }
 
 }

@@ -2,6 +2,13 @@ import Foundation
 import RxSwift
 import Sketches
 
+func getSecondOfDay(_ date: Date) -> Double {
+  let calendar = Calendar.current
+  let hour = calendar.component(.hour, from: date)
+  let second = calendar.component(.second, from: date)
+  return Double((hour * 60) + second)
+}
+
 protocol Histograms: SketchSketch {
   /// Collection of occurence histograms
   var histograms: Set<Histogram> { get set }
@@ -72,7 +79,7 @@ extension Histograms {
     var binUpdate = SketchUpdate<Bin>()
     if let gone = histograms.filter({$0.id == id}).first {
       // iterate backward through bins removing them
-      for i in gone.bins.count-1...0 {
+      for i in stride(from: gone.bins.count-1, through: 0, by: -1) {
         binUpdate.removed.insert(gone.bins[i])
         gone.bins.remove(at: i)
       }

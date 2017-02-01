@@ -13,10 +13,20 @@ struct OccurrencesInput {
   }
 }
 
+func getSecondOfWeek(_ date: Date) -> Double {
+  let interval = date.timeIntervalSince1970
+  let calendar = Calendar.current
+  let startOfWeek = calendar.date(from: calendar.dateComponents([.yearForWeekOfYear,
+                                                                 .weekOfYear],
+                                                                from: date))?.timeIntervalSince1970
+  return interval - (startOfWeek ?? 0)
+}
+
 /// Sketch of occurence histograms for each places
 class Occurrences: Histograms {
   /// Collection of occurence histograms
   var histograms: Set<Histogram>
+  var convertToX: (Date) -> Double
 
   /**
    Initializes a new collection of occurence histograms.
@@ -26,8 +36,9 @@ class Occurrences: Histograms {
 
    - Returns: A sketch of occurence histograms.
    */
-  init(histograms: Set<Histogram> = []) {
+  init(histograms: Set<Histogram> = [], convertToX: @escaping (Date) -> Double = getSecondOfWeek) {
     self.histograms = histograms
+    self.convertToX = convertToX 
   }
 
   /**
@@ -49,18 +60,8 @@ class Occurrences: Histograms {
       histograms.insert(histogram)
       update.added.insert(histogram)
     }
-    var binUpdates = histogram.add(getSecondOfWeek(input.date))
+    var binUpdates = histogram.add(convertToX(input.date))
 
     return (update.distinct(), binUpdates.distinct())
   }
-
-  func getSecondOfWeek(_ date: Date) -> Double {
-    let interval = date.timeIntervalSince1970
-    let calendar = Calendar.current
-    let startOfWeek = calendar.date(from: calendar.dateComponents([.yearForWeekOfYear,
-                                                                   .weekOfYear],
-                                                                  from: date))?.timeIntervalSince1970
-    return interval - (startOfWeek ?? 0)
-  }
-
 }
