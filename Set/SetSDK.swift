@@ -239,10 +239,5 @@ public extension SetSDK {
 
   public static func getNow() -> SetNow? {
     return instance.getNow()
-   }
-
-  public static func getLeaving() -> (leaving: Date, duration: Double, confidence: Double)? {
-    return instance.getLeaving()
   }
-
 }

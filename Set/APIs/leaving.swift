@@ -10,7 +10,7 @@ import Foundation
 
 
 public extension SetSDK {
-  private func predictDeparture(leftId: String, date: Date, duration: Double) -> (leaving: Date, duration: Double, confidence: Double) {
+  internal func predictStateEnd(leftId: String, date: Date, duration: Double) -> (end: Date, duration: Double, confidence: Double) {
     let calendar = Calendar.current
     // Get the Single CHeckOut Histogram for the leftId
     let checkout = checkOutSketch.find(byId: leftId)
@@ -19,17 +19,25 @@ public extension SetSDK {
     // This is the total records that should be in all Durations histograms of this leftId
     let durationsTotal = transitionsIdCount.map{ $0.1 }.reduce(0, +)
     // We will step for this many seconds each loop
-    var increment = 60.0 * 5
+    let increment = 60.0 * 5
+    // This section just makes the api always give back whole 5 minute dates
+    // i needed to do this, or the minor variations between a prediction now and another one 10 seconds from now, may make the predicted exit data move around a bit
+    // find nearest whole minute
+    let round2sixty = 60 - calendar.component(.second, from: date) % 60
+    // the respone for Final timestamp we predict at this place, round up to nearest minute
+    var finalDate = calendar.date(byAdding: .second, value: round2sixty, to: date)!
+    // find nearest 5 minute
+    let round2five = 5 - calendar.component(.minute, from: finalDate) % 5
+    // round up our starting date
+    finalDate = calendar.date(byAdding: .minute, value: round2five, to: finalDate)!
     // the response for Total Duration we predict at this palce
-    var totalDuration = duration
-    // the respone for Final timestamp we predict at this place
-    var finalDate = date
+    var totalDuration = duration + Double(round2five) * 60 + Double(round2sixty)
     
     var cdf = 0.0
     var maxCheckOutCDF = 0.0
     var maxDurationCDF = 0.0
     // Walk forward in time until we find a threshold CDF of Checkout.CDF * Duration.CDF
-    while cdf <= 0.75 && totalDuration < 60*60*24 {
+    while cdf <= 0.1 && totalDuration < 60*60*18 {
       totalDuration += increment
       finalDate = calendar.date(byAdding: .second, value: Int(increment), to: finalDate)!
       
@@ -37,7 +45,7 @@ public extension SetSDK {
       if let c = checkout {
         var ccdf = 0.0
         if checkoutX < c.domainMin {
-          ccdf = 0.5
+          ccdf = 0.0
         } else if checkoutX > c.domainMax {
           ccdf = 1.0
         } else {
@@ -53,9 +61,9 @@ public extension SetSDK {
           // Here we CDF x Record Count so that histograms are weighted
           var dcdf = 0.0
           if d.count == 0 {
-            dcdf = 0.5
+            dcdf = 0.0
           } else if totalDuration < d.domainMin {
-            dcdf = 0.5
+            dcdf = 0.0
           } else if d.domainMax < totalDuration {
             dcdf = 1.0
           } else {
@@ -69,24 +77,24 @@ public extension SetSDK {
       maxDurationCDF = max(avgCdf, maxDurationCDF)
       
       cdf = maxCheckOutCDF * maxDurationCDF
-      increment = increment * 1.05
+      //increment = increment * 1.05
     }
     
-    return (leaving: finalDate, duration: totalDuration, confidence: cdf)
+    return (end: finalDate, duration: totalDuration, confidence: cdf)
   }
   
   
-  public func getLeaving(date: Date = Date()) -> (leaving: Date, duration: Double, confidence: Double)?  {
+  /// Possible future implementation of the public API
+  /*
+  public func getLeaving(date: Date = Date()) -> (end: Date, duration: Double, confidence: Double)?  {
     if let lastKnownState = checkOutIn.lastKnownState, let id = lastKnownState.id {
-      //print(checkOutSketch.histograms.count)
-      //print()
+
       if let _ = checkOutSketch.find(byId: id) {
-        print("okay", date)
         let duration = date.timeIntervalSince1970 - lastKnownState.start.timeIntervalSince1970
-        /print("left", id)
-        return predictDeparture(leftId: id, date: date, duration: duration)
+        return predictStateEnd(leftId: id, date: date, duration: duration)
       }
     }
     return nil
   }
+  */
 }
