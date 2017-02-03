@@ -2,7 +2,7 @@ import Foundation
 import Sketches
 
 /// Used for the return type of Markov.next()
-public struct SetNext {
+public struct MarkovNext {
   let leftId: String
   let rightId: String
   let duration: Double
@@ -41,11 +41,9 @@ struct Markov {
    - duration: the measured duration at leftId
    - extendableDuration: Bool, says that duration may be longer than now, increase it if needed
    
-   
    - Returns: A tuple of best match (probability, rightId, duration)
-   
    */
-  func next(leftId: String, duration: Double, extendableDuration: Bool = true) -> SetNext {
+  func next(leftId: String, duration: Double, extendableDuration: Bool = true) -> MarkovNext {
     /// look for the single exact best next prediction if you checkout of leftId after duration (no longer)
     if !extendableDuration {
       /// the highest observed probability
@@ -76,8 +74,8 @@ struct Markov {
       }
       /// Reduce +inf records to just be 100%
       // maxProb = min(maxProb / totalProb, 1.0)
-      /// Return our SetNext object
-      return SetNext(
+      /// Return our next object
+      return MarkovNext(
         leftId: leftId,
         rightId: rightId,
         duration: duration,
@@ -147,7 +145,7 @@ struct Markov {
         }
       }
       /// send off our response
-      return SetNext(
+      return MarkovNext(
         leftId: leftId,
         rightId: rightId,
         duration: duration,
@@ -168,7 +166,6 @@ struct Markov {
    - duration: the measured duration at leftId
    
    - Returns: A tuple of best match (rightId, probability)
-   
    */
   func allNext(leftId: String, duration: Double) -> [(String, Double)] {
     var results = [(String, Double)]()
@@ -191,7 +188,6 @@ struct Markov {
    - rightId: ID of the end State.
    
    - Returns: A Double probability
-   
    */
   func query(leftId: String, duration: Double, rightId: String) -> Double {
     var prob = 0.0
@@ -213,7 +209,6 @@ struct Markov {
    - Returns: An Array of tuples with state transitions and corresponding
    probabilities. The tuple also includes the joint probability of the query
    'chain': (start, duration, end, probability, joint probability)
-   
    */
   func query(paths: [(String, Double, String)]) -> [(String, Double, String, Double, Double)] {
     var probs = [Double]()

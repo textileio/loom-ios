@@ -1,4 +1,4 @@
-final class SetState {
+final class SetTransitionState {
   /// -1 == unknown, 0 == at known state, 1 == between known state
   enum StateType: Int {
     case unknown = -1

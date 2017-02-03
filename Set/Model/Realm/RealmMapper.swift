@@ -131,15 +131,15 @@ extension Bin: Persistable {
   }
 }
 
-extension SetState: Persistable {
+extension SetTransitionState: Persistable {
   
-  internal convenience init(persisted: RealmSetState) {
-    let stateType = SetState.StateType(rawValue: persisted.type) ?? .unknown
+  internal convenience init(persisted: RealmSetTransitionState) {
+    let stateType = SetTransitionState.StateType(rawValue: persisted.type) ?? .unknown
     self.init(type: stateType, id: persisted.id, start: persisted.start, end: persisted.end)
   }
 
-  var persistableRepresentation: RealmSetState {
-    let model = RealmSetState()
+  var persistableRepresentation: RealmSetTransitionState {
+    let model = RealmSetTransitionState()
     model.id = id
     model.type = type.rawValue
     model.start = start

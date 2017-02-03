@@ -13,7 +13,12 @@ struct OccurrencesInput {
   }
 }
 
-func getSecondOfWeek(_ date: Date) -> Double {
+enum OccurrencesBasis {
+  case day
+  case week
+}
+
+private func getSecondOfWeek(_ date: Date) -> Double {
   let interval = date.timeIntervalSince1970
   let calendar = Calendar.current
   let startOfWeek = calendar.date(from: calendar.dateComponents([.yearForWeekOfYear,
@@ -22,11 +27,18 @@ func getSecondOfWeek(_ date: Date) -> Double {
   return interval - (startOfWeek ?? 0)
 }
 
+private func getSecondOfDay(_ date: Date) -> Double {
+  let calendar = Calendar.current
+  let hour = calendar.component(.hour, from: date)
+  let second = calendar.component(.second, from: date)
+  return Double((hour * 60) + second)
+}
+
 /// Sketch of occurence histograms for each places
 class Occurrences: Histograms {
   /// Collection of occurence histograms
   var histograms: Set<Histogram>
-  var convertToX: (Date) -> Double
+  var basis: OccurrencesBasis
 
   /**
    Initializes a new collection of occurence histograms.
@@ -36,9 +48,9 @@ class Occurrences: Histograms {
 
    - Returns: A sketch of occurence histograms.
    */
-  init(histograms: Set<Histogram> = [], convertToX: @escaping (Date) -> Double = getSecondOfWeek) {
+  init(histograms: Set<Histogram> = [], basis: OccurrencesBasis = .week) {
     self.histograms = histograms
-    self.convertToX = convertToX 
+    self.basis = basis
   }
 
   /**
@@ -60,8 +72,17 @@ class Occurrences: Histograms {
       histograms.insert(histogram)
       update.added.insert(histogram)
     }
-    var binUpdates = histogram.add(convertToX(input.date))
+    var binUpdates = histogram.add(valueOf(input.date))
 
     return (update.distinct(), binUpdates.distinct())
+  }
+
+  func valueOf(_ date: Date) -> Double {
+    switch basis {
+    case .day:
+      return getSecondOfDay(date)
+    default:
+      return getSecondOfWeek(date)
+    }
   }
 }

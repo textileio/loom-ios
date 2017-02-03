@@ -2,13 +2,6 @@ import Foundation
 import RxSwift
 import Sketches
 
-func getSecondOfDay(_ date: Date) -> Double {
-  let calendar = Calendar.current
-  let hour = calendar.component(.hour, from: date)
-  let second = calendar.component(.second, from: date)
-  return Double((hour * 60) + second)
-}
-
 protocol Histograms: SketchSketch {
   /// Collection of occurence histograms
   var histograms: Set<Histogram> { get set }

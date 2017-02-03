@@ -10,11 +10,11 @@ class SetCheckOutIn {
   /// Maximum minutes allowed in a transition
   private let maximumStateChangeThreshold: Int = 60*12
   /// Track the last observed state
-  var lastState: SetState?
+  var lastState: SetTransitionState?
   /// Object that tracks the latest known state
-  var lastKnownState: SetState?
-  private let stateChange = Variable<(SetState, SetState)?>(nil)
-  lazy private(set) var stateChanges: Observable<(SetState, SetState)> = self.stateChange
+  var lastKnownState: SetTransitionState?
+  private let stateChange = Variable<(SetTransitionState, SetTransitionState)?>(nil)
+  lazy private(set) var stateChanges: Observable<(SetTransitionState, SetTransitionState)> = self.stateChange
     .asObservable()
     .filter { $0 != nil }
     .map { $0!}
@@ -22,7 +22,7 @@ class SetCheckOutIn {
   lazy private(set) var placesObserver: AnyObserver<SketchUpdate<Place>> = AnyObserver { event in
     if case .next(let placesSketchUpdate) = event {
       if let added = placesSketchUpdate.added.first {
-        let state = SetState()
+        let state = SetTransitionState()
         state.id = added.predictedParent
         state.start = added.lastUpdate
         state.end = added.lastUpdate
@@ -47,7 +47,7 @@ class SetCheckOutIn {
    - state: the currently stored SetState in realm, or none
    
    */
-  init(state: SetState? = nil) {
+  init(state: SetTransitionState? = nil) {
     self.lastKnownState = state
   }
   
@@ -58,7 +58,7 @@ class SetCheckOutIn {
    - state: the currently known SetState
    
    */
-  func add(_ newState: SetState) {
+  func add(_ newState: SetTransitionState) {
     // To start tracking check out/in we need a last known state, and implicitly a last state
     guard let lastKnownState = lastKnownState, let lastState = lastState else {
       if case .known = newState.type {

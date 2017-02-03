@@ -90,7 +90,7 @@ class Transitions: Sketch {
    - Parameters:
    - leftId: The string ID to count visitations from.
    */
-  func queryFrom(leftId: String ) -> Array<Transition> {
+  func queryFrom(leftId: String ) -> [Transition] {
     return transitions.filter{ $0.leftId == leftId }
   }
 

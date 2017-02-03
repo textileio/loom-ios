@@ -150,17 +150,17 @@ public class SetSDK {
     transitionsSketch = Transitions()
     occurrencesSketch = Occurrences()
     durationsSketch = Durations()
-    checkOutSketch = Occurrences(convertToX: getSecondOfDay)
-    checkInSketch = Occurrences(convertToX: getSecondOfDay)
+    checkOutSketch = Occurrences(basis: .day)
+    checkInSketch = Occurrences(basis: .day)
   }
 
-  private func createModelComponentsFromRealm() {
-    let latestRealmSetState = realm.objects(RealmSetState.self).sorted(byKeyPath: "start", ascending: false).first
-    let latestSetState: SetState
+  private func createModelComponentsFromRealm(_ realm: Realm) {
+    let latestRealmSetState = realm.objects(RealmSetTransitionState.self).sorted(byKeyPath: "start", ascending: false).first
+    let latestSetState: SetTransitionState
     if let realmSetState = latestRealmSetState {
-      latestSetState = SetState(persisted: realmSetState)
+      latestSetState = SetTransitionState(persisted: realmSetState)
     } else {
-      latestSetState = SetState()
+      latestSetState = SetTransitionState()
     }
     checkOutIn = SetCheckOutIn(state: latestSetState)
 
@@ -183,12 +183,13 @@ public class SetSDK {
     let checkOutHistograms: [Histogram] = realm.objects(RealmHistogram.self)
       .filter("type == %@", Histogram.ContainerType.checkouts.rawValue)
       .map { Histogram(persisted: $0) }
-    checkOutSketch = Occurrences(histograms: Set(checkOutHistograms), convertToX: getSecondOfDay)
+
+    checkOutSketch = Occurrences(histograms: Set(checkOutHistograms), basis: .day)
 
     let checkInHistograms: [Histogram] = realm.objects(RealmHistogram.self)
       .filter("type == %@", Histogram.ContainerType.checkins.rawValue)
       .map { Histogram(persisted: $0) }
-    checkInSketch = Occurrences(histograms: Set(checkInHistograms), convertToX: getSecondOfDay)
+    checkInSketch = Occurrences(histograms: Set(checkInHistograms), basis: .day)
   }
 
   private func createRealm() -> Realm {
@@ -237,7 +238,12 @@ public extension SetSDK {
     return instance.getPoints()
   }
 
-  public static func getNow() -> SetNow? {
+  public static func getNow() -> (state: SetState, timestamp: Date) {
     return instance.getNow()
   }
+
+  public static func getNextPlace() -> (place: SetPlacePrediction?, timestamp: Date) {
+    return instance.getNextPlace()
+  }
+
 }

@@ -19,7 +19,7 @@ extension ObservableType where Self.E == SketchUpdate<Place> {
   }
 }
 
-extension ObservableType where Self.E == (SetState, SetState) {
+extension ObservableType where Self.E == (SetTransitionState, SetTransitionState) {
   func updateSketch(transitions transitionsSketch: Transitions) -> Observable<SketchUpdate<Transition>> {
     return self
       .flatMap { stateChangeUpdate -> Observable<SketchUpdate<Transition>> in

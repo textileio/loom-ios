@@ -17,7 +17,7 @@ extension ObservableType where Self.E == SketchUpdate<Place> {
   }
 }
 
-extension ObservableType where Self.E == (SetState, SetState) {
+extension ObservableType where Self.E == (SetTransitionState, SetTransitionState) {
   func updateSketch(checkOuts checkOutSketch: Occurrences) ->  Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
     return self
       .flatMap { stateChangeUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
@@ -50,7 +50,7 @@ extension ObservableType where Self.E == SketchUpdate<Place> {
   }
 }
 
-extension ObservableType where Self.E == (SetState, SetState) {
+extension ObservableType where Self.E == (SetTransitionState, SetTransitionState) {
   func updateSketch(checkIns checkInSketch: Occurrences) ->  Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
     return self
       .flatMap { stateChangeUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
