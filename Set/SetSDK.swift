@@ -164,7 +164,7 @@ public class SetSDK {
     checkInSketch = Occurrences(basis: .day)
   }
 
-  private func createModelComponentsFromRealm(_ realm: Realm) {
+  private func createModelComponentsFromRealm() {
     let latestRealmSetState = realm.objects(RealmSetTransitionState.self).sorted(byKeyPath: "start", ascending: false).first
     let latestSetState: SetTransitionState
     if let realmSetState = latestRealmSetState {
