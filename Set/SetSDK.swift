@@ -25,6 +25,16 @@ public class SetSDK {
     return realm.objects(RealmPoint.self)
   }
 
+  fileprivate func getPlaces() -> Results<RealmPlace> {
+    return realm.objects(RealmPlace.self)
+  }
+
+  fileprivate func getAllNext() -> [(String, Double)] {
+    guard let currentState = checkOutIn.lastKnownState, let currentStateId = currentState.id else { return [] }
+    return Markov(transitions: transitionsSketch, durations: durationsSketch)
+      .allNext(leftId: currentStateId, duration: currentState.duration)
+  }
+
   fileprivate func launch(completion: @escaping (Error?) -> ()) {
     guard let appToken = SetSDK.appToken,
       let userId = SetSDK.userId,
@@ -110,7 +120,6 @@ public class SetSDK {
     let durationsUpdates = transitionsUpdates
       .updateSketch(durations: durationsSketch)
 
-
     if usingPersistence {
       // Subscribe database writers to the components we are interested in persisting
       //--------------------------------------------------------------------------------------
@@ -134,6 +143,7 @@ public class SetSDK {
 
       // Setup database listeners
       syncPoints = SyncPoints(realm: realm, userId: userId)
+
     } else {
       _ = disposeBag.insert(occurrencesUpdates.subscribe {})
       _ = disposeBag.insert(durationsUpdates.subscribe {})
@@ -238,12 +248,20 @@ public extension SetSDK {
     return instance.getPoints()
   }
 
+  public static func getPlaces() -> Results<RealmPlace> {
+    return instance.getPlaces()
+  }
+
   public static func getNow() -> (state: SetState, timestamp: Date) {
     return instance.getNow()
   }
 
   public static func getNextPlace() -> (place: SetPlacePrediction?, timestamp: Date) {
     return instance.getNextPlace()
+  }
+
+  public static func getAllNext() -> [(String, Double)] {
+    return instance.getAllNext()
   }
 
 }
