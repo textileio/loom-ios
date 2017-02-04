@@ -22,15 +22,13 @@ class SetCheckOutIn {
   lazy private(set) var placesObserver: AnyObserver<SketchUpdate<Place>> = AnyObserver { event in
     if case .next(let placesSketchUpdate) = event {
       if let added = placesSketchUpdate.added.first {
-        let state = SetState()
-        state.id = added.predictedParent
-        state.start = added.lastUpdate
-        state.end = added.lastUpdate
-        if let _ = added.predictedParent {
-          state.type = .known
-        } else {
-          state.type = .between
-        }
+        let stateType: SetState.StateType = added.predictedParent != nil ? .known : .between
+        let state = SetState(
+          type: stateType,
+          id: added.predictedParent,
+          start: added.lastUpdate,
+          end: added.lastUpdate
+        )
         self.add(state)
       }
       
