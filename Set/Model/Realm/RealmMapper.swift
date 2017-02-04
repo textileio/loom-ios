@@ -133,8 +133,8 @@ extension Bin: Persistable {
 
 extension SetTransitionState: Persistable {
   
-  internal convenience init(persisted: RealmSetTransitionState) {
-    let stateType = SetTransitionState.StateType(rawValue: persisted.type) ?? .unknown
+  internal init(persisted: RealmSetTransitionState) {
+    let stateType = SetState.StateType(rawValue: persisted.type) ?? .unknown
     self.init(type: stateType, id: persisted.id, start: persisted.start, end: persisted.end)
   }
 
