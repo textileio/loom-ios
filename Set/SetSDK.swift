@@ -1,5 +1,6 @@
 import Foundation
 import RxSwift
+import RxCocoa
 import RealmSwift
 import Sketches
 
@@ -26,9 +27,16 @@ public class SetSDK {
   fileprivate func getPlaces() -> Results<RealmPlace> {
     return realm.objects(RealmPlace.self)
   }
+  
+  fileprivate func getCheckOutInData() -> (lastKnownState: Observable<SetState?>, lastState: Observable<SetState?>, stateChanges: Observable<(SetState, SetState)>) {
+    let lastKnown = checkOutIn.lastKnownState.asObservable()
+    let last = checkOutIn.lastState.asObservable()
+    let changes = checkOutIn.stateChanges.asObservable()
+    return (lastKnownState: lastKnown, lastState: last, stateChanges: changes)
+  }
 
   fileprivate func getAllNext() -> [(String, Double)] {
-    guard let currentState = checkOutIn.lastKnownState, let currentStateId = currentState.id else { return [] }
+    guard let currentState = checkOutIn.lastKnownState.value, let currentStateId = currentState.id else { return [] }
     return Markov(transitions: transitionsSketch, durations: durationsSketch)
       .allNext(leftId: currentStateId, duration: currentState.duration)
   }
@@ -216,6 +224,10 @@ public extension SetSDK {
   
   public static func getPlaces() -> Results<RealmPlace> {
     return instance.getPlaces()
+  }
+  
+  public static func getCheckOutInData() -> (lastKnownState: Observable<SetState?>, lastState: Observable<SetState?>, stateChanges: Observable<(SetState, SetState)>) {
+    return instance.getCheckOutInData()
   }
 
   public static func getAllNext() -> [(String, Double)] {
