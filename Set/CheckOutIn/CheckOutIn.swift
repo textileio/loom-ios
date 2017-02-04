@@ -10,9 +10,9 @@ class SetCheckOutIn {
   /// Maximum minutes allowed in a transition
   private let maximumStateChangeThreshold: Int = 60*12
   /// Track the last observed state
-  var lastState: SetTransitionState?
+  var lastState: Variable<SetTransitionState?> = Variable(nil)
   /// Object that tracks the latest known state
-  var lastKnownState: SetTransitionState?
+  var lastKnownState: Variable<SetTransitionState?> = Variable(nil)
   private let stateChange = Variable<(SetTransitionState, SetTransitionState)?>(nil)
   lazy private(set) var stateChanges: Observable<(SetTransitionState, SetTransitionState)> = self.stateChange
     .asObservable()
@@ -46,7 +46,7 @@ class SetCheckOutIn {
    
    */
   init(state: SetTransitionState? = nil) {
-    self.lastKnownState = state
+    self.lastKnownState.value = state
   }
   
   /**
@@ -58,10 +58,10 @@ class SetCheckOutIn {
    */
   func add(_ newState: SetTransitionState) {
     // To start tracking check out/in we need a last known state, and implicitly a last state
-    guard let lastKnownState = lastKnownState, let lastState = lastState else {
+    guard let lastKnownState = lastKnownState.value, let lastState = lastState.value else {
       if case .known = newState.type {
-        self.lastKnownState = newState
-        self.lastState = newState
+        self.lastKnownState.value = newState
+        self.lastState.value = newState
       }
       return
     }
@@ -70,12 +70,12 @@ class SetCheckOutIn {
     
     case (.known, .known) where lastState.id == newState.id:
       //print("Same place")
-      self.lastKnownState?.end = newState.end
-      self.lastState = newState
+      self.lastKnownState.value = lastKnownState.extend(end: newState.end)
+      self.lastState.value = newState
     
     case (.known, .between), (.between, .between):
       //print("Moving from known to between")
-      self.lastState = newState
+      self.lastState.value = newState
       
     case (.between, .known) where lastKnownState.id == newState.id:
       //print("Moving from between back to our last known place")
@@ -83,12 +83,12 @@ class SetCheckOutIn {
       let timeGap = calendar.dateComponents([.minute], from: lastKnownState.end, to: newState.start).minute!
       if timeGap < minuteStateChangeThreshold {
         // We weren't gone for long, so just extend the dutation of our last known place
-        self.lastKnownState?.end = newState.end
-        self.lastState = newState
+        self.lastKnownState.value = lastKnownState.extend(end: newState.end)
+        self.lastState.value = newState
       } else {
         // We were gone for a while, so throw out our old record of the known place and start tracking it again from scratch
-        self.lastKnownState = newState
-        self.lastState = newState
+        self.lastKnownState.value = newState
+        self.lastState.value = newState
       }
       
     case (.between, .known) where lastKnownState.id != newState.id, (.known, .known) where lastKnownState.id != newState.id:
@@ -96,28 +96,28 @@ class SetCheckOutIn {
       let timeGap = calendar.dateComponents([.minute], from: lastKnownState.end, to: newState.start).minute!
       if timeGap < maximumStateChangeThreshold {
         // **** Issue checkout/checkin ****
-        stateChange.value = (self.lastKnownState!, newState)
-        self.lastKnownState = newState
-        self.lastState = newState
+        stateChange.value = (self.lastKnownState.value!, newState)
+        self.lastKnownState.value = newState
+        self.lastState.value = newState
       } else {
         // Ignore the transition, just start tracking the new known place
-        self.lastKnownState = newState
-        self.lastState = newState
+        self.lastKnownState.value = newState
+        self.lastState.value = newState
       }
     
     default: // case (.known, .unknown):
       //print("Unknown new state, reset")
-      self.lastKnownState = nil
-      self.lastState = nil
+      self.lastKnownState.value = nil
+      self.lastState.value = nil
     }
   }
   
   func handleMerge(_ merged: (Place, Place)) {
-    if lastKnownState?.id == merged.1.id {
-      lastKnownState?.id = merged.0.id
+    if lastKnownState.value?.id == merged.1.id {
+      lastKnownState.value = lastKnownState.value?.update(id: merged.0.id)
     }
-    if lastState?.id == merged.1.id {
-      lastState?.id = merged.0.id
+    if lastState.value?.id == merged.1.id {
+      lastState.value = lastState.value?.update(id: merged.0.id)
     }
   }
 }
