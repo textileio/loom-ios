@@ -23,8 +23,10 @@ extension Histograms {
     guard let primary = find(byId: primaryId), let with = find(byId: withId) else {
       return (update, SketchUpdate<Bin>())
     }
-
+    
     if with.count == 0 { // Probably using sum here
+      histograms.remove(with)
+      update.removed.insert(with)
       return (update, SketchUpdate<Bin>())
     }
     for bin in with.bins {
@@ -58,6 +60,30 @@ extension Histograms {
     return (update.distinct(), binUpdates.distinct())
   }
 
+  
+  /**
+   Removes an instance of a sketch.
+   
+   - Parameters:
+   - id: Id of Histogram to remove
+   
+   - Returns: A tuple containing histogram sketch update and bin sketch update.
+   */
+  mutating func remove(byId id: String) -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) {
+    var update = SketchUpdate<Histogram>()
+    var binUpdate = SketchUpdate<Bin>()
+    if let gone = histograms.filter({$0.id == id}).first {
+      // iterate backward through bins removing them
+      for i in stride(from: gone.bins.count-1, through: 0, by: -1) {
+        binUpdate.removed.insert(gone.bins[i])
+        gone.bins.remove(at: i)
+      }
+      histograms.remove(gone)
+      update.removed.insert(gone)
+    }
+    return (update.distinct(), binUpdate.distinct())
+  }
+  
   /**
    Finds the histogram with the given id.
 

@@ -1,0 +1,79 @@
+import Foundation
+import CoreLocation
+
+public struct SetPlace {
+  let location: CLLocation
+  let label: String?
+
+  init(location: CLLocation, label: String? = nil) {
+    self.location = location
+    self.label = label
+  }
+}
+
+public enum SetTripMode {
+  case unknown
+  case walking
+  case running
+  case biking
+  case automotive
+  case driving
+  case bus
+  case train
+}
+
+public struct SetTrip {
+  let start: SetPlace
+  let end: SetPlace
+  let mode: SetTripMode
+
+  init(start: SetPlace, end: SetPlace, mode: SetTripMode) {
+    self.start = start
+    self.end = end
+    self.mode = mode
+  }
+}
+
+public struct SetTimePrediction {
+  let date: Date
+  let confidence: Double
+  let windowStart: Date?
+  let windowEnd: Date?
+
+  init(_ date: Date, confidence: Double) {
+    self.date = date
+    self.confidence = confidence
+    self.windowStart = nil
+    self.windowEnd = nil
+  }
+
+  init(_ date: Date, windowStart: Date, windowEnd: Date, confidence: Double) {
+    self.date = date
+    self.windowStart = windowStart
+    self.windowEnd = windowEnd
+    self.confidence = confidence
+  }
+}
+
+public struct SetPlacePrediction {
+  let place: SetPlace
+  let confidence: Double
+
+  init(_ place: SetPlace, confidence: Double) {
+    self.place = place
+    self.confidence = confidence
+  }
+}
+
+public enum SetBounds {
+  case unknown
+  case past(start: Date, end: Date)
+  case current(start: Date, end: SetTimePrediction)
+  case future(start: SetTimePrediction, end: SetTimePrediction)
+}
+
+public enum SetState {
+  case unknown
+  case place(state: SetPlace, bounds: SetBounds)
+  case trip(state: SetTrip, bounds: SetBounds)
+}

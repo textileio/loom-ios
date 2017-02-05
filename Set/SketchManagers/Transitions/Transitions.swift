@@ -90,7 +90,7 @@ class Transitions: Sketch {
    - Parameters:
    - leftId: The string ID to count visitations from.
    */
-  func queryFrom(leftId: String ) -> Array<Transition> {
+  func queryFrom(leftId: String ) -> [Transition] {
     return transitions.filter{ $0.leftId == leftId }
   }
 
@@ -183,6 +183,9 @@ class Transitions: Sketch {
       let customId = getId(leftId: transition.leftId, rightId: stateA)
       let check = Transition(leftId: transition.leftId, rightId: stateA, parentId: self.id, id: customId)
       check.count = transition.count
+      // TODO: This should be left nil, or we are duplicating samples. 
+      // but couldn't make it work without doing this for now
+      check.value = transition.value
       
       if let idx = transitions.index(of: check) {
         transitions[idx].count += check.count
