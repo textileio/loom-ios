@@ -14,8 +14,10 @@ protocol Persistable {
 extension SetPoint: Persistable {
   
   internal convenience init(persisted: RealmPoint) {
+   
+    
     let location = CLLocation(
-      coordinate: CLLocationCoordinate2D(latitude:0, longitude:0),
+      coordinate: CLLocationCoordinate2D(latitude: persisted.latitude, longitude: persisted.longitude),
       altitude: 0,
       horizontalAccuracy: persisted.accuracy,
       verticalAccuracy: 0,
