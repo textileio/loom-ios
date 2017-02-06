@@ -22,7 +22,7 @@ class SetCheckOutIn {
   lazy private(set) var placesObserver: AnyObserver<SketchUpdate<Place>> = AnyObserver { event in
     if case .next(let placesSketchUpdate) = event {
       if let added = placesSketchUpdate.added.first {
-        let stateType: SetState.StateType = added.predictedParent != nil ? .known : .between
+        let stateType: SetTransitionState.StateType = added.predictedParent != nil ? .known : .between
         let state = SetTransitionState(
           type: stateType,
           id: added.predictedParent,

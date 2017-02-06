@@ -6,7 +6,7 @@ public extension SetSDK {
   public func getNextPlace() -> (place: SetPlacePrediction?, timestamp: Date) {
     var placePrediction: SetPlacePrediction?
 
-    if let lastKnownState = checkOutIn.lastKnownState,
+    if let lastKnownState = checkOutIn.lastKnownState.value,
       let lastKnownPlace = placesSketch.places.filter({$0.id == lastKnownState.id}).first {
       var likelyDuration = lastKnownState.duration
 

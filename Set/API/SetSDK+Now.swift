@@ -6,7 +6,7 @@ public extension SetSDK {
   public func getNow() -> (state: SetState, timestamp: Date) {
     var state: SetState = .unknown
 
-    if let lastKnownState = checkOutIn.lastKnownState,
+    if let lastKnownState = checkOutIn.lastKnownState.value,
       let lastKnownPlace = placesSketch.places.filter({$0.id == lastKnownState.id}).first {
 
       // Default state assums that we have already left
