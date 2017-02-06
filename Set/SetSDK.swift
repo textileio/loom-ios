@@ -271,10 +271,6 @@ public extension SetSDK {
   public static func getNextPlace() -> (place: SetPlacePrediction?, timestamp: Date) {
     return instance.getNextPlace()
   }
-    
-  public static func getCheckOutInData() -> (lastKnownState: Observable<SetState?>, lastState: Observable<SetState?>, stateChanges: Observable<(SetState, SetState)>) {
-    return instance.getCheckOutInData()
-  }
 
   public static func getAllNext() -> [(String, Double)] {
     return instance.getAllNext()
