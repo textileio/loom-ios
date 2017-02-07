@@ -69,7 +69,7 @@ class Occurrences: Histograms {
       update.changed.insert(histogram)
       binUpdates = histogram.add(valueOf(input.date))
     } else {
-      let histogram = Histogram(association: input.id)
+      let histogram = Histogram(association: input.id, type: .occurrences)
       histograms.insert(histogram)
       update.added.insert(histogram)
       binUpdates = histogram.add(valueOf(input.date))
