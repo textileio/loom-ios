@@ -44,14 +44,13 @@ class Durations: Histograms {
   func add(_ input: DurationsInput) -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) {
     var update = SketchUpdate<Histogram>()
     var binUpdates = [SketchUpdate<Bin>]()
-    var histogram = Histogram(association: input.id, kmax: 128, isGrowable: false)
-    if let idx = histograms.index(of: histogram) {
-      histogram = histograms[idx]
+    if let histogram = find(byId: input.id) {
       update.changed.insert(histogram)
       if let duration = input.duration {
         binUpdates.append(histogram.add(duration))
       }
     } else {
+      let histogram = Histogram(association: input.id, kmax: 128, isGrowable: false)
       histograms.insert(histogram)
       update.added.insert(histogram)
       if let duration = input.duration {
