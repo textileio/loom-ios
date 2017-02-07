@@ -63,16 +63,17 @@ class Occurrences: Histograms {
    */
   func add(_ input: OccurrencesInput) -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) {
     var update = SketchUpdate<Histogram>()
+    var binUpdates = SketchUpdate<Bin>()
 
-    var histogram = Histogram(association: input.id)
-    if let idx = histograms.index(of: histogram) {
-      histogram = histograms[idx]
+    if let histogram = find(byAssociation: input.id) {
       update.changed.insert(histogram)
+      binUpdates = histogram.add(valueOf(input.date))
     } else {
+      let histogram = Histogram(association: input.id)
       histograms.insert(histogram)
       update.added.insert(histogram)
+      binUpdates = histogram.add(valueOf(input.date))
     }
-    var binUpdates = histogram.add(valueOf(input.date))
 
     return (update.distinct(), binUpdates.distinct())
   }
