@@ -97,7 +97,7 @@ extension Histogram: Persistable {
       .filter("parentId == %@", persisted.id)
       .map { Bin(persisted: $0) } ?? [Bin]()
     let type = Histogram.ContainerType.init(rawValue: persisted.type) ?? .occurrences
-    self.init(id: persisted.id, kmax: persisted.kmax, isWeighted: persisted.isWeighted, isGrowable: persisted.isGrowable, bins: bins, type: type)
+    self.init(id: persisted.id, association: persisted.association, kmax: persisted.kmax, isWeighted: persisted.isWeighted, isGrowable: persisted.isGrowable, bins: bins, type: type)
     domainMin = persisted.domainMin
     domainMax = persisted.domainMax
   }
@@ -105,6 +105,7 @@ extension Histogram: Persistable {
   var persistableRepresentation: RealmHistogram {
     let model = RealmHistogram()
     model.id = id
+    model.association = association
     model.kmax = kmax
     model.domainMin = domainMin
     model.domainMax = domainMax
@@ -162,7 +163,7 @@ struct RealmMapper {
       switch event {
       case .next(let value):
         try! self.realm.write {
-          self.realm.add(value.persistableRepresentation)
+          self.realm.add(value.persistableRepresentation, update: true)
         }
       default:
         break
@@ -226,20 +227,6 @@ struct RealmMapper {
         }
       default:
         break
-      }
-    }
-  }
-
-  func write<C>(_ update: SketchUpdate<C>, from: (_ view: C) -> Object) where C: Sketchable {
-    try! realm.write {
-      update.added.forEach { view in
-        realm.add(from(view))
-      }
-      update.changed.forEach { view in
-        realm.add(from(view), update: true)
-      }
-      update.removed.forEach { view in
-        realm.delete(from(view))
       }
     }
   }

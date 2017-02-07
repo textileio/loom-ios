@@ -60,7 +60,7 @@ struct Markov {
         /// calculate the probability of this transition compared to all transitions
         var prob = Double(transition.count) / Double(totalTransitions)
         /// Grab the corresponding Histogram from the durations
-        if let histogram = durations.histograms.filter({ $0.id == transition.id }).first {
+        if let histogram = durations.histograms.filter({ $0.association == transition.id }).first {
           print("pdf", ((histogram.pdf(duration) + 1.0) / 2.0))
           prob *= ((histogram.pdf(duration) + 1.0) / 2.0)
         }
@@ -109,7 +109,7 @@ struct Markov {
         /// store the current duration as the first best guess for peak duration
         var peakDur = duration
         /// get the Histogram that corresponds to this transition
-        if let histogram = durations.histograms.filter({ $0.id == transition.id }).first {
+        if let histogram = durations.histograms.filter({ $0.association == transition.id }).first {
           /// update the nowProb by multiplying with the probability it happening at the current duration
           nowProb *= min(histogram.pdf(duration), 1.0)
           /// we'll use countMax to see if by moving right, we will find greater probability of the transition (walk up hill)
@@ -171,7 +171,7 @@ struct Markov {
     var results = [(String, Double)]()
     for transition in transitions.queryFrom(leftId: leftId) {
       var prob = Double(transition.count) / Double(transitions.visitationFrom(leftId: leftId))
-      for histogram in durations.histograms.filter({ $0.id == transition.id }) {
+      for histogram in durations.histograms.filter({ $0.association == transition.id }) {
         prob *= histogram.pdf(duration)
       }
       results.append((transition.rightId, prob))
@@ -193,7 +193,7 @@ struct Markov {
     var prob = 0.0
     if let transition = transitions.getTransition(leftId: leftId, rightId: rightId) {
       prob = Double(transition.count) / Double(transitions.visitationFrom(leftId: leftId))
-      for histogram in durations.histograms.filter({ $0.id == transition.id }) {
+      for histogram in durations.histograms.filter({ $0.association == transition.id }) {
         prob *= histogram.pdf(duration)
       }
     }
@@ -250,7 +250,7 @@ struct Markov {
   private func durationDensity(leftId: String, rightId: String, duration: Double ) -> Double {
     var prob = 0.0
     if let transition = transitions.getTransition(leftId: leftId, rightId: rightId) {
-      for histogram in durations.histograms.filter({ $0.id == transition.id }) {
+      for histogram in durations.histograms.filter({ $0.association == transition.id }) {
         prob = histogram.pdf(duration)
       }
     }

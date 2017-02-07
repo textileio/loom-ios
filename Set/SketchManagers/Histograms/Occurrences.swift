@@ -64,7 +64,7 @@ class Occurrences: Histograms {
   func add(_ input: OccurrencesInput) -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) {
     var update = SketchUpdate<Histogram>()
 
-    var histogram = Histogram(id: input.id)
+    var histogram = Histogram(association: input.id)
     if let idx = histograms.index(of: histogram) {
       histogram = histograms[idx]
       update.changed.insert(histogram)

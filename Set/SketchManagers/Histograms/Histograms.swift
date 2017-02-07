@@ -72,7 +72,7 @@ extension Histograms {
   mutating func remove(byId id: String) -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) {
     var update = SketchUpdate<Histogram>()
     var binUpdate = SketchUpdate<Bin>()
-    if let gone = histograms.filter({$0.id == id}).first {
+    if let gone = histograms.filter({$0.association == id}).first {
       // iterate backward through bins removing them
       for i in stride(from: gone.bins.count-1, through: 0, by: -1) {
         binUpdate.removed.insert(gone.bins[i])
@@ -93,7 +93,7 @@ extension Histograms {
    - Returns: The histogram if found.
    */
   func find(byId id: String) -> Histogram? {
-    return histograms.filter{ $0.id == id }.first
+    return histograms.filter{ $0.association == id }.first
   }
 
 }

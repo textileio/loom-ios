@@ -2,6 +2,7 @@ import Foundation
 import RealmSwift
 
 public class RealmPoint: Object {
+  dynamic public var id: String = UUID().uuidString
   dynamic public var clusterId: String = ""
   dynamic public var longitude: Double = 0
   dynamic public var accuracy: Double = 0
@@ -10,6 +11,10 @@ public class RealmPoint: Object {
   dynamic public var speed: Double = 0
   dynamic public var datetime: Date = Date()
   dynamic public var timestamp: String = ""
+  
+  override public static func primaryKey() -> String? {
+    return "id"
+  }
 
   convenience public init(longitude: Double, latitude: Double, accuracy: Double, motionType: Int, speed: Double, datetime: Date) {
     self.init()
@@ -73,6 +78,7 @@ class RealmBin: Object {
 
 class RealmHistogram: Object {
   dynamic var id: String = ""
+  dynamic var association: String?
   dynamic var kmax: Int = 48
   dynamic var domainMin: Double = DBL_MAX
   dynamic var domainMax: Double = DBL_MIN
