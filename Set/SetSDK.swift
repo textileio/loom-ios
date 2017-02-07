@@ -168,7 +168,7 @@ public class SetSDK {
       let d2 = checkOutIn.stateChanges.map { $0.1 }.subscribe(mapper.writer())
       let d3 = transitionsUpdates.subscribe(mapper.writer())
       let d4 = occurrencesUpdates.subscribe(mapper.writer())
-//      let d5 = durationsUpdates.subscribe(mapper.writer())
+      let d5 = durationsUpdates.subscribe(mapper.writer())
       let d6 = checkOutUpdates.subscribe(mapper.writer())
       let d7 = checkInUpdates.subscribe(mapper.writer())
       _ = disposeBag.insert(d0)
@@ -176,7 +176,7 @@ public class SetSDK {
       _ = disposeBag.insert(d2)
       _ = disposeBag.insert(d3)
       _ = disposeBag.insert(d4)
-//      _ = disposeBag.insert(d5)
+      _ = disposeBag.insert(d5)
       _ = disposeBag.insert(d6)
       _ = disposeBag.insert(d7)
 

@@ -20,7 +20,7 @@ extension Histograms {
    */
   mutating func merge(_ primaryId: String, withId: String, kmax: Int? = nil) -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) {
     var update = SketchUpdate<Histogram>()
-    guard let primary = find(byId: primaryId), let with = find(byId: withId) else {
+    guard let primary = find(byAssociation: primaryId), let with = find(byAssociation: withId) else {
       return (update, SketchUpdate<Bin>())
     }
     
@@ -65,14 +65,14 @@ extension Histograms {
    Removes an instance of a sketch.
    
    - Parameters:
-   - id: Id of Histogram to remove
+   - byAssociation: Association identifier of Histogram to remove
    
    - Returns: A tuple containing histogram sketch update and bin sketch update.
    */
-  mutating func remove(byId id: String) -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) {
+  mutating func remove(byAssociation association: String) -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) {
     var update = SketchUpdate<Histogram>()
     var binUpdate = SketchUpdate<Bin>()
-    if let gone = histograms.filter({$0.association == id}).first {
+    if let gone = histograms.filter({$0.association == association}).first {
       // iterate backward through bins removing them
       for i in stride(from: gone.bins.count-1, through: 0, by: -1) {
         binUpdate.removed.insert(gone.bins[i])
@@ -88,12 +88,12 @@ extension Histograms {
    Finds the histogram with the given id.
 
    - Parameters:
-   - byId: The id of the histogram to find
+   - byAssociation: Association identifier of Histogram to find
 
    - Returns: The histogram if found.
    */
-  func find(byId id: String) -> Histogram? {
-    return histograms.filter{ $0.association == id }.first
+  func find(byAssociation association: String) -> Histogram? {
+    return histograms.filter{ $0.association == association }.first
   }
 
 }

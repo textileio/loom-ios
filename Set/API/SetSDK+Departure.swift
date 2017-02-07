@@ -9,7 +9,7 @@ internal extension SetSDK {
     let calendar = Calendar.current
 
     // Get the CheckOut Histogram for the state
-    let checkout = checkOutSketch.find(byId: stateId)
+    let checkout = checkOutSketch.find(byAssociation: stateId)
 
     // Get a tuple of (id, count) for all transitions from the state
     let transitionsIdCount = transitionsSketch.queryFrom(leftId: stateId).map{ ($0.id, $0.count) }
@@ -61,7 +61,7 @@ internal extension SetSDK {
 
       var cdfs = [Double]()
       for idCount in transitionsIdCount {
-        if let d = durationsSketch.find(byId: idCount.0) {
+        if let d = durationsSketch.find(byAssociation: idCount.0) {
           // Here we CDF x Record Count so that histograms are weighted
           var dcdf = 0.0
           if d.count == 0 {

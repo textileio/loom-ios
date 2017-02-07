@@ -34,7 +34,7 @@ extension ObservableType where Self.E == SketchUpdate<Transition> {
         }
         
         let removeDurationUpdates = transitionsUpdate.removed.map { remove -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) in
-          return durationsSketch.remove(byId: remove.id)
+          return durationsSketch.remove(byAssociation: remove.id)
         }
         
         var allUpdates = removeDurationUpdates
