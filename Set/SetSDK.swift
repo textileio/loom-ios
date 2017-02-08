@@ -195,7 +195,7 @@ public class SetSDK {
 
   private func createEmptyModelComponents() {
     checkOutIn = SetCheckOutIn()
-    placesSketch = Places()
+    placesSketch = Places(kmax: 3)
     transitionsSketch = Transitions()
     occurrencesSketch = Occurrences()
     durationsSketch = Durations()
