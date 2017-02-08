@@ -2,7 +2,6 @@ import Foundation
 import RxSwift
 import Sketches
 
-
 public enum ContainerType: Int {
   case occurrences =  0
   case durations =    1
