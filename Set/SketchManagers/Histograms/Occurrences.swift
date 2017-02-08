@@ -2,14 +2,23 @@ import Foundation
 import RxSwift
 import Sketches
 
+public enum ContainerType: Int {
+  case occurrences =  0
+  case durations =    1
+  case checkins =     2
+  case checkouts =    3
+}
+
 /// Used for the argument type of Occurrences.add()
 struct OccurrencesInput {
   let id: String
   let date: Date
+  let type: ContainerType
 
-  init(id: String, date: Date) {
+  init(id: String, date: Date, type: ContainerType) {
     self.id = id
     self.date = date
+    self.type = type
   }
 }
 
@@ -63,16 +72,17 @@ class Occurrences: Histograms {
    */
   func add(_ input: OccurrencesInput) -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) {
     var update = SketchUpdate<Histogram>()
+    var binUpdates = SketchUpdate<Bin>()
 
-    var histogram = Histogram(id: input.id)
-    if let idx = histograms.index(of: histogram) {
-      histogram = histograms[idx]
+    if let histogram = find(byAssociation: input.id) {
       update.changed.insert(histogram)
+      binUpdates = histogram.add(valueOf(input.date))
     } else {
+      let histogram = Histogram(association: input.id, type: .occurrences)
       histograms.insert(histogram)
       update.added.insert(histogram)
+      binUpdates = histogram.add(valueOf(input.date))
     }
-    var binUpdates = histogram.add(valueOf(input.date))
 
     return (update.distinct(), binUpdates.distinct())
   }

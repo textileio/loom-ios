@@ -1,5 +1,7 @@
 import Foundation
 import RxSwift
+import RxCocoa
+import RxRealm
 import RealmSwift
 import Sketches
 
@@ -20,17 +22,54 @@ public class SetSDK {
   private var syncPoints: SyncPoints!
 
   fileprivate init() {}
-
-  fileprivate func getPoints() -> Results<RealmPoint> {
-    return realm.objects(RealmPoint.self)
+  
+  fileprivate func getPlaces() -> Observable<[Place]> {
+    return Observable.collection(from: realm.objects(RealmPlace.self))
+      .map { results in
+        return results.map { Place(persisted: $0) }
+      }
   }
 
-  fileprivate func getPlaces() -> Results<RealmPlace> {
-    return realm.objects(RealmPlace.self)
+  fileprivate func getPoints() -> Observable<([SetPoint], RealmChangeset?)> {
+    return Observable.changeset(from: realm.objects(RealmPoint.self))
+      .map { (points, changeset) in
+        return (points.map { SetPoint(persisted: $0) }, changeset)
+      }
+  }
+  
+  fileprivate func getCheckOutInData() -> (lastKnownState: Observable<(SetTransitionState, Place)?>, lastState: Observable<SetTransitionState?>, stateChanges: Observable<((SetTransitionState, Place), (SetTransitionState, Place))>) {
+    let lastKnown = checkOutIn.lastKnownState
+      .asObservable()
+      .map { [weak self] state -> (SetTransitionState, Place)? in
+        guard
+          let `self` = self,
+          let state = state,
+          let stateId = state.id,
+          let realmPlace = self.realm.object(ofType: RealmPlace.self, forPrimaryKey: stateId)
+          else { return nil }
+        return (state, Place(persisted: realmPlace))
+    }
+    
+    let last = checkOutIn.lastState.asObservable()
+    
+    let changes = checkOutIn.stateChanges
+      .asObservable()
+      .map { beginningState, endState -> ((SetTransitionState, Place), (SetTransitionState, Place))? in
+        let beginningRealmPlace = self.realm.object(ofType: RealmPlace.self, forPrimaryKey: beginningState.id)
+        let endRealmPlace = self.realm.object(ofType: RealmPlace.self, forPrimaryKey: endState.id)
+        guard let beginning = beginningRealmPlace, let end = endRealmPlace else { return nil }
+        let beginningPlace = Place(persisted: beginning)
+        let endPlace = Place(persisted: end)
+        return ((beginningState, beginningPlace), (endState, endPlace))
+      }
+      .filter { $0 != nil }
+      .map { $0! }
+    
+    return (lastKnownState: lastKnown, lastState: last, stateChanges: changes)
   }
 
   fileprivate func getAllNext() -> [(String, Double)] {
-    guard let currentState = checkOutIn.lastKnownState, let currentStateId = currentState.id else { return [] }
+    guard let currentState = checkOutIn.lastKnownState.value, let currentStateId = currentState.id else { return [] }
     return Markov(transitions: transitionsSketch, durations: durationsSketch)
       .allNext(leftId: currentStateId, duration: currentState.duration)
   }
@@ -127,8 +166,8 @@ public class SetSDK {
       let d0 = rawLocationData.subscribe(mapper.writer())
       let d1 = placesUpdates.subscribe(mapper.writer())
       let d2 = checkOutIn.stateChanges.map { $0.1 }.subscribe(mapper.writer())
-      let d3 = transitionsUpdates.subscribe(mapper.writer())
-      let d4 = occurrencesUpdates.subscribe(mapper.writer())
+      let d3 = occurrencesUpdates.subscribe(mapper.writer())
+      let d4 = transitionsUpdates.subscribe(mapper.writer())
       let d5 = durationsUpdates.subscribe(mapper.writer())
       let d6 = checkOutUpdates.subscribe(mapper.writer())
       let d7 = checkInUpdates.subscribe(mapper.writer())
@@ -244,12 +283,16 @@ public extension SetSDK {
     instance.reset()
   }
 
-  public static func getPoints() -> Results<RealmPoint> {
+  public static func getPoints() -> Observable<([SetPoint], RealmChangeset?)> {
     return instance.getPoints()
   }
-
-  public static func getPlaces() -> Results<RealmPlace> {
+  
+  public static func getPlaces() -> Observable<[Place]> {
     return instance.getPlaces()
+  }
+  
+  public static func getCheckOutInData() -> (lastKnownState: Observable<(SetTransitionState, Place)?>, lastState: Observable<SetTransitionState?>, stateChanges: Observable<((SetTransitionState, Place), (SetTransitionState, Place))>) {
+    return instance.getCheckOutInData()
   }
 
   public static func getNow() -> (state: SetState, timestamp: Date) {
