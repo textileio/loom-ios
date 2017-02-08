@@ -37,11 +37,8 @@ extension ObservableType where Self.E == SketchUpdate<Place> {
         
         // TODO: Is there any reason to merge the updates from add and merge here instead of concatenating them?
         
-        var allUpdates = mergeOccurrenceUpdates
-        
-        if let addOccurrenceUpdates = addOccurrenceUpdates {
-          allUpdates.append(addOccurrenceUpdates)
-        }
+        var allUpdates = addOccurrenceUpdates != nil ? [addOccurrenceUpdates!] : []
+        allUpdates.append(contentsOf: mergeOccurrenceUpdates)
         
         return Observable.from(allUpdates)
         

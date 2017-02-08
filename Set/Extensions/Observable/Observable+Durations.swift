@@ -37,9 +37,9 @@ extension ObservableType where Self.E == SketchUpdate<Transition> {
           return durationsSketch.remove(byAssociation: remove.id)
         }
         
-        var allUpdates = removeDurationUpdates
+        var allUpdates = addDurationUpdates
         allUpdates.append(contentsOf: mergeDurationUpdates)
-        allUpdates.append(contentsOf: addDurationUpdates)
+        allUpdates.append(contentsOf: removeDurationUpdates)
         
         return Observable.from(allUpdates)
       }
