@@ -80,7 +80,7 @@ class Transitions: Sketch {
    - Parameters:
    - leftId: The string ID to count visitations from.
    */
-  func visitationFrom(leftId: String ) -> Int {
+  func visitationCountFrom(leftId: String ) -> Int {
     return self.queryFrom(leftId: leftId).reduce(0) { $0 + $1.count }
   }
 
