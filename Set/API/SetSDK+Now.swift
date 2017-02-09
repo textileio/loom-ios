@@ -29,7 +29,7 @@ public extension SetSDK {
 
       let place = SetPlace(location: CLLocation(latitude: lastKnownPlace.median[1],
                                                 longitude: lastKnownPlace.median[0]))
-      state = .place(state: place, bounds: stateBounds)
+      state = .place(place: place, bounds: stateBounds)
     }
 
     return (state, Date())
