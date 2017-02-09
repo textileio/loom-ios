@@ -49,8 +49,8 @@ public struct SetTimePrediction {
 }
 
 public struct SetPlacePrediction {
-  let place: SetPlace
-  let confidence: Double
+  public let place: SetPlace
+  public let confidence: Double
 
   init(_ place: SetPlace, confidence: Double) {
     self.place = place
