@@ -2,10 +2,15 @@ import Foundation
 import CoreLocation
 
 public struct SetPlace {
+<<<<<<< HEAD
   public let location: CLLocation // Shoould we us CLLocationCoordinate2D?
   public let label: String?
+=======
+  let location: CLLocationCoordinate2D
+  let label: String?
+>>>>>>> master
 
-  init(location: CLLocation, label: String? = nil) {
+  init(location: CLLocationCoordinate2D, label: String? = nil) {
     self.location = location
     self.label = label
   }

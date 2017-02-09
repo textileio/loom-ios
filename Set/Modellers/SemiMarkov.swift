@@ -52,17 +52,26 @@ struct Markov {
       var rightId = ""
       /// the sum of probabilities from all possible scenarios
       var totalProb = 0.0
+      /// get all transitions that start at leftId
+      let allTransitions = transitions.queryFrom(leftId: leftId)
       /// a simple count of all transitions that have been seen starting at leftId
       /// if this value was Zero, that's where we can try to get a guess outside of Markov
-      let totalTransitions = transitions.visitationFrom(leftId: leftId)
+      let allTransitionsCount = Double(allTransitions.count)
       /// get all transitions that start at leftId
-      for transition in transitions.queryFrom(leftId: leftId) {
+      for transition in allTransitions {
         /// calculate the probability of this transition compared to all transitions
-        var prob = Double(transition.count) / Double(totalTransitions)
+        var prob = Double(transition.count) / allTransitionsCount
         /// Grab the corresponding Histogram from the durations
         if let histogram = durations.histograms.filter({ $0.association == transition.id }).first {
-          print("pdf", ((histogram.pdf(duration) + 1.0) / 2.0))
-          prob *= ((histogram.pdf(duration) + 1.0) / 2.0)
+          var cdf = 0.0
+          if duration < histogram.domainMin {
+            cdf = 0.0
+          } else if duration > histogram.domainMax {
+            cdf = 1.0
+          } else {
+            cdf = histogram.cdf(duration)
+          }
+          prob *= cdf
         }
         /// update the total observed probabilities
         totalProb += prob
@@ -95,13 +104,15 @@ struct Markov {
       var peakRightId = ""
       /// the total observed probabilities across all possible transitions
       var totalProb = 0.0
+      /// get all transitions that start at leftId
+      let allTransitions = transitions.queryFrom(leftId: leftId)
       /// a simple count of all transitions that have been seen starting at leftId
       /// if this value was Zero, that's where we can try to get a guess outside of Markov
-      let totalTransitions = transitions.visitationFrom(leftId: leftId)
-      // grab all the transitions that originate at leftId
-      for transition in transitions.queryFrom(leftId: leftId) {
+      let allTransitionsCount = Double(allTransitions.count)
+      /// get all transitions that start at leftId
+      for transition in allTransitions {
         /// just the probability of seeing this transition at all
-        let prob = Double(transition.count) / Double(totalTransitions)
+        let prob = Double(transition.count) / allTransitionsCount
         /// store that prob as the starting probability for the given duration
         var nowProb = prob * 1.0
         /// store the prob as the starting probability for the walk up the histogram
@@ -111,7 +122,15 @@ struct Markov {
         /// get the Histogram that corresponds to this transition
         if let histogram = durations.histograms.filter({ $0.association == transition.id }).first {
           /// update the nowProb by multiplying with the probability it happening at the current duration
-          nowProb *= min(histogram.pdf(duration), 1.0)
+          var cdf = 0.0
+          if duration < histogram.domainMin {
+            cdf = 0.0
+          } else if duration > histogram.domainMax {
+            cdf = 1.0
+          } else {
+            cdf = histogram.cdf(duration)
+          }
+          nowProb *= cdf
           /// we'll use countMax to see if by moving right, we will find greater probability of the transition (walk up hill)
           var countMax = -1
           /// iterate over each bin in the histogram to the left of the current duration's bin
@@ -128,10 +147,19 @@ struct Markov {
             }
           }
           /// update the peakProb with the pdf of the center of the best bin
-          peakProb *= min(histogram.pdf(peakDur), 1.0)
+          var peakCdf = 0.0
+          if duration < histogram.domainMin {
+            peakCdf = 0.0
+          } else if duration > histogram.domainMax {
+            peakCdf = 1.0
+          } else {
+            peakCdf = histogram.cdf(peakDur)
+          }
+          peakProb *= peakCdf
+
         }
         /// update our total bin for normalizing all probabilities
-        totalProb += max(nowProb,peakProb)
+        totalProb += max(nowProb, peakProb)
         /// record our best move for the current duration
         if nowProb > maxNowProb {
           maxNowProb = nowProb
@@ -165,17 +193,40 @@ struct Markov {
    - leftId: ID of the start State.
    - duration: the measured duration at leftId
    
-   - Returns: A tuple of best match (rightId, probability)
+   - Returns: An array of MarkovNexts
    */
-  func allNext(leftId: String, duration: Double) -> [(String, Double)] {
-    var results = [(String, Double)]()
-    for transition in transitions.queryFrom(leftId: leftId) {
-      var prob = Double(transition.count) / Double(transitions.visitationFrom(leftId: leftId))
-      for histogram in durations.histograms.filter({ $0.association == transition.id }) {
-        prob *= histogram.pdf(duration)
+  func allNext(leftId: String, duration: Double) -> [MarkovNext] {
+    var results = [MarkovNext]()
+    var tmpResults = [(String, Double)]()
+    var totalProb = 0.0
+    let allTransitions = transitions.queryFrom(leftId: leftId)
+    let allTransitionsCount = Double(allTransitions.count)
+    for transition in allTransitions {
+      var prob = Double(transition.count) / allTransitionsCount
+      if let histogram = durations.histograms.filter({ $0.association == transition.id }).first {
+        var cdf = 0.0
+        if duration < histogram.domainMin {
+          cdf = 0.0
+        } else if duration > histogram.domainMax {
+          cdf = 1.0
+        } else {
+          cdf = histogram.cdf(duration)
+        }
+        prob *= cdf
       }
-      results.append((transition.rightId, prob))
+      totalProb += prob
+      tmpResults.append((transition.rightId, prob))
     }
+    for result in tmpResults {
+      results.append(MarkovNext(
+        leftId: leftId,
+        rightId: result.0,
+        duration: duration,
+        probability: result.1,
+        normalization: totalProb
+      ))
+    }
+
     return results
   }
 
@@ -192,9 +243,17 @@ struct Markov {
   func query(leftId: String, duration: Double, rightId: String) -> Double {
     var prob = 0.0
     if let transition = transitions.getTransition(leftId: leftId, rightId: rightId) {
-      prob = Double(transition.count) / Double(transitions.visitationFrom(leftId: leftId))
-      for histogram in durations.histograms.filter({ $0.association == transition.id }) {
-        prob *= histogram.pdf(duration)
+      prob = Double(transition.count) / Double(transitions.visitationCountFrom(leftId: leftId))
+      if let histogram = durations.histograms.filter({ $0.association == transition.id }).first {
+        var cdf = 0.0
+        if duration < histogram.domainMin {
+          cdf = 0.0
+        } else if duration > histogram.domainMax {
+          cdf = 1.0
+        } else {
+          cdf = histogram.cdf(duration)
+        }
+        prob *= cdf
       }
     }
     return max(prob, 1e-6)
@@ -234,7 +293,7 @@ struct Markov {
   func transitionProbability(leftId: String, rightId: String) -> Double {
     var prob = 0.0
     if let transition = transitions.getTransition(leftId: leftId, rightId: rightId) {
-      prob = Double(transition.count) / Double(transitions.visitationFrom(leftId: leftId))
+      prob = Double(transition.count) / Double(transitions.visitationCountFrom(leftId: leftId))
     }
     return max(prob, 1e-6)
   }
@@ -250,8 +309,12 @@ struct Markov {
   private func durationDensity(leftId: String, rightId: String, duration: Double ) -> Double {
     var prob = 0.0
     if let transition = transitions.getTransition(leftId: leftId, rightId: rightId) {
-      for histogram in durations.histograms.filter({ $0.association == transition.id }) {
-        prob = histogram.pdf(duration)
+      if let histogram = durations.histograms.filter({ $0.association == transition.id }).first {
+        if duration > histogram.domainMax {
+          prob = 1.0
+        } else {
+          prob = histogram.cdf(duration)
+        }
       }
     }
     return max(prob, 1e-6)

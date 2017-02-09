@@ -68,12 +68,6 @@ public class SetSDK {
     return (lastKnownState: lastKnown, lastState: last, stateChanges: changes)
   }
 
-  fileprivate func getAllNext() -> [(String, Double)] {
-    guard let currentState = checkOutIn.lastKnownState.value, let currentStateId = currentState.id else { return [] }
-    return Markov(transitions: transitionsSketch, durations: durationsSketch)
-      .allNext(leftId: currentStateId, duration: currentState.duration)
-  }
-
   fileprivate func launch(completion: @escaping (Error?) -> ()) {
     guard let appToken = SetSDK.appToken,
       let userId = SetSDK.userId,
@@ -307,8 +301,8 @@ public extension SetSDK {
     return instance.getNextPlace()
   }
 
-  public static func getAllNext() -> [(String, Double)] {
-    return instance.getAllNext()
+  public static func getAllNextPlaces() -> (places: [SetPlacePrediction], timestamp: Date) {
+    return instance.getAllNextPlaces()
   }
 
 }

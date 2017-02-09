@@ -27,9 +27,15 @@ public extension SetSDK {
         // TODO: Sample other similar places to find the probable duration
       }
 
+<<<<<<< HEAD
       let place = SetPlace(location: CLLocation(latitude: lastKnownPlace.median[1],
                                                 longitude: lastKnownPlace.median[0]))
       state = .place(place: place, bounds: stateBounds)
+=======
+      let place = SetPlace(location: CLLocationCoordinate2D(latitude: lastKnownPlace.median[1],
+                                                            longitude: lastKnownPlace.median[0]))
+      state = .place(state: place, bounds: stateBounds)
+>>>>>>> master
     }
 
     return (state, Date())
