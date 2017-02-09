@@ -73,12 +73,16 @@ internal extension SetSDK {
           } else {
             dcdf = d.cdf(totalDuration) * Double(idCount.1)
           }
-          cdfs.append( dcdf )
+          cdfs.append(dcdf)
         }
       }
-      let avgCdf = cdfs.reduce(0, +) / Double(durationRecordTotal)
-      maxDurationCDF = max(avgCdf, maxDurationCDF)
-      cdf = maxCheckOutCDF * maxDurationCDF
+      if durationRecordTotal == 0 {
+        cdf = 0 // TODO: No transitions from this place. So, write other means to get likely duration here.
+      } else {
+        let avgCdf = cdfs.reduce(0, +) / Double(durationRecordTotal)
+        maxDurationCDF = max(avgCdf, maxDurationCDF)
+        cdf = maxCheckOutCDF * maxDurationCDF
+      }
     }
 
     return SetTimePrediction(finalDate,

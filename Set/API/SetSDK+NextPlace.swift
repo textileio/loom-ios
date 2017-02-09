@@ -28,9 +28,10 @@ public extension SetSDK {
         .next(leftId: lastKnownPlace.id, duration: likelyDuration, extendableDuration: false)
 
       if let sketchPlace = placesSketch.places.filter({$0.id == prediction.rightId}).first {
-        let place = SetPlace(location: CLLocation(latitude: sketchPlace.median[1],
-                                                  longitude: sketchPlace.median[0]))
-        placePrediction = SetPlacePrediction(place, confidence: prediction.normalization)
+        let place = SetPlace(location: CLLocationCoordinate2D(latitude: sketchPlace.median[1],
+                                                              longitude: sketchPlace.median[0]))
+        placePrediction = SetPlacePrediction(place,
+                                             confidence: prediction.probability / prediction.normalization)
       }
     }
 

@@ -2,10 +2,10 @@ import Foundation
 import CoreLocation
 
 public struct SetPlace {
-  let location: CLLocation
+  let location: CLLocationCoordinate2D
   let label: String?
 
-  init(location: CLLocation, label: String? = nil) {
+  init(location: CLLocationCoordinate2D, label: String? = nil) {
     self.location = location
     self.label = label
   }
