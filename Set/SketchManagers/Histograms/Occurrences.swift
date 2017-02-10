@@ -95,4 +95,13 @@ class Occurrences: Histograms {
       return getSecondOfWeek(date)
     }
   }
+  
+  func valueTo(_ x: Double) -> Date {
+    switch basis {
+    case .day:
+      return getSecondOfDay(date)
+    default:
+      return getSecondOfWeek(date)
+    }
+  }
 }
