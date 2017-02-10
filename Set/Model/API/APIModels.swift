@@ -37,13 +37,11 @@ public struct SetTrip {
 public struct SetTimePrediction {
   public let date: Date
   public let confidence: Double
-  public let windowStart: Date? // If these will either be set or nil together, we should use an optional tuple
-  public let windowEnd: Date? // Will these always be symmetrical around date? If so, we could provide a single TimeInterval
+  public let interval: TimeInterval?
 
-  init(_ date: Date, windowStart: Date? = nil, windowEnd: Date? = nil, confidence: Double) {
+  init(_ date: Date, interval: TimeInterval? = nil, confidence: Double) {
     self.date = date
-    self.windowStart = windowStart
-    self.windowEnd = windowEnd
+    self.interval = interval
     self.confidence = confidence
   }
 }
