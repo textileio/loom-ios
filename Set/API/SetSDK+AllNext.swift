@@ -7,14 +7,10 @@ public extension SetSDK {
     return getAllNext(fromState: getNow().state)
   }
 
-  public func getAllNext(withDepth depth: Int) -> (states: [[SetState]], timestamp: Date) {
-    guard 1...5 ~= depth else {
-      fatalError("getAllNext(withDepth:) depth must be between 1 and 5.")
-    }
-
+  public func getAllNext(withDepth depth: SetNextDepth) -> (states: [[SetState]], timestamp: Date) {
     var allNextStates: [[SetState]] = getAllNext().states.map { [$0] }
     for i in 0...allNextStates.count {
-      for j in 1...depth-1 {
+      for j in 1...depth.rawValue-1 {
         allNextStates[i].append(getNext(fromState: allNextStates[i][j-1]).state)
       }
     }

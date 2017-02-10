@@ -131,4 +131,9 @@ public enum SetState {
       return confidence
     }
   }
+
+}
+
+public enum SetNextDepth: Int {
+  case one = 1, two, three, four, five
 }

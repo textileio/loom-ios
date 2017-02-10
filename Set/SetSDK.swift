@@ -301,7 +301,7 @@ public extension SetSDK {
     return instance.getNext()
   }
 
-  public static func getNext(withDepth depth: Int) -> (states: [SetState], timestamp: Date) {
+  public static func getNext(withDepth depth: SetNextDepth) -> (states: [SetState], timestamp: Date) {
     return instance.getNext(withDepth: depth)
   }
 
@@ -309,7 +309,7 @@ public extension SetSDK {
     return instance.getAllNext()
   }
 
-  public static func getAllNext(withDepth depth: Int) -> (states: [[SetState]], timestamp: Date) {
+  public static func getAllNext(withDepth depth: SetNextDepth) -> (states: [[SetState]], timestamp: Date) {
     return instance.getAllNext(withDepth: depth)
   }
 
