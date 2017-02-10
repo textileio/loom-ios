@@ -2,7 +2,7 @@ import Foundation
 import Sketches
 
 /// Used for the return type of Markov.next()
-public struct MarkovNext {
+public struct MarkovPrediction {
   let leftId: String
   let rightId: String
   let duration: Double
@@ -12,7 +12,7 @@ public struct MarkovNext {
   let peakProbability: Double
   let normalization: Double
   
-  init(leftId: String, rightId: String, duration: Double, probability: Double, normalization: Double, peakRightId: String? = nil, peakDuration: Double? = nil, peakProbability: Double? = nil) {
+  init(leftId: String, rightId: String, duration: TimeInterval, probability: Double, normalization: Double, peakRightId: String? = nil, peakDuration: Double? = nil, peakProbability: Double? = nil) {
     self.leftId = leftId
     self.rightId = rightId
     self.duration = duration
@@ -43,7 +43,7 @@ struct Markov {
    
    - Returns: A tuple of best match (probability, rightId, duration)
    */
-  func next(leftId: String, duration: Double, extendableDuration: Bool = true) -> MarkovNext {
+  func next(leftId: String, duration: TimeInterval, extendableDuration: Bool = true) -> MarkovPrediction {
     /// look for the single exact best next prediction if you checkout of leftId after duration (no longer)
     if !extendableDuration {
       /// the highest observed probability
@@ -84,7 +84,7 @@ struct Markov {
       /// Reduce +inf records to just be 100%
       // maxProb = min(maxProb / totalProb, 1.0)
       /// Return our next object
-      return MarkovNext(
+      return MarkovPrediction(
         leftId: leftId,
         rightId: rightId,
         duration: duration,
@@ -173,7 +173,7 @@ struct Markov {
         }
       }
       /// send off our response
-      return MarkovNext(
+      return MarkovPrediction(
         leftId: leftId,
         rightId: rightId,
         duration: duration,
@@ -195,8 +195,8 @@ struct Markov {
    
    - Returns: An array of MarkovNexts
    */
-  func allNext(leftId: String, duration: Double) -> [MarkovNext] {
-    var results = [MarkovNext]()
+  func allNext(leftId: String, duration: TimeInterval) -> [MarkovPrediction] {
+    var results = [MarkovPrediction]()
     var tmpResults = [(String, Double)]()
     var totalProb = 0.0
     let allTransitions = transitions.queryFrom(leftId: leftId)
@@ -218,7 +218,7 @@ struct Markov {
       tmpResults.append((transition.rightId, prob))
     }
     for result in tmpResults {
-      results.append(MarkovNext(
+      results.append(MarkovPrediction(
         leftId: leftId,
         rightId: result.0,
         duration: duration,
@@ -240,7 +240,7 @@ struct Markov {
    
    - Returns: A Double probability
    */
-  func query(leftId: String, duration: Double, rightId: String) -> Double {
+  func query(leftId: String, duration: TimeInterval, rightId: String) -> Double {
     var prob = 0.0
     if let transition = transitions.getTransition(leftId: leftId, rightId: rightId) {
       prob = Double(transition.count) / Double(transitions.visitationCountFrom(leftId: leftId))
@@ -306,7 +306,7 @@ struct Markov {
    - rightId: ID of the end State.
    - d: The total duration at state i.
    */
-  private func durationDensity(leftId: String, rightId: String, duration: Double ) -> Double {
+  private func durationDensity(leftId: String, rightId: String, duration: TimeInterval) -> Double {
     var prob = 0.0
     if let transition = transitions.getTransition(leftId: leftId, rightId: rightId) {
       if let histogram = durations.histograms.filter({ $0.association == transition.id }).first {

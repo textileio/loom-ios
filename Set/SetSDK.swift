@@ -297,12 +297,20 @@ public extension SetSDK {
     return instance.getDeparture(fromState: state, withWindow: window)
   }
 
-  public static func getNextPlace() -> (place: SetPlacePrediction?, timestamp: Date) {
-    return instance.getNextPlace()
+  public static func getNext() -> (state: SetState, timestamp: Date) {
+    return instance.getNext()
   }
 
-  public static func getAllNextPlaces() -> (places: [SetPlacePrediction], timestamp: Date) {
-    return instance.getAllNextPlaces()
+  public static func getNext(withDepth depth: Int) -> (states: [SetState], timestamp: Date) {
+    return instance.getNext(withDepth: depth)
+  }
+
+  public static func getAllNext() -> (states: [SetState], timestamp: Date) {
+    return instance.getAllNext()
+  }
+
+  public static func getAllNext(withDepth depth: Int) -> (states: [[SetState]], timestamp: Date) {
+    return instance.getAllNext(withDepth: depth)
   }
 
 }
