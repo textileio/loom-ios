@@ -24,10 +24,10 @@ public extension SetSDK {
 
   internal func getAllNext(fromState: SetState) -> (states: [SetState], timestamp: Date) {
     guard case .unknown = fromState else {
-      return ([.unknown], Date())
+      return ([], Date())
     }
     guard case .unknown = fromState.bounds else {
-      return ([.unknown], Date())
+      return ([], Date())
     }
     var nextStates: [SetState] = []
 
