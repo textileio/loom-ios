@@ -1,11 +1,15 @@
 import Foundation
 
-internal extension SetSDK {
+public extension SetSDK {
 
-  internal func getDeparture(fromState state: SetTransitionState, withWindow window: TimeInterval) -> SetTimePrediction? {
-    guard let stateId = state.id else {
+  public func getDeparture(fromState state: SetTransitionState, withWindow window: TimeInterval) -> SetTimePrediction? {
+    guard let id = state.id else {
       return nil
     }
+    return getDeparture(fromStateId: id, withStart: state.start, withEnd: state.end, withWindow: window)
+  }
+
+  internal func getDeparture(fromStateId stateId: String, withStart start: Date, withEnd end: Date, withWindow window: TimeInterval = 300.0) -> SetTimePrediction {
     let calendar = Calendar.current
 
     // Get the CheckOut Histogram for the state
@@ -23,10 +27,10 @@ internal extension SetSDK {
     // This section just makes the api always give back whole 5 minute dates
     // I needed to do this, or the minor variations between a prediction now and another one 10 seconds from now, may make the predicted exit data move around a bit
     // find nearest whole minute
-    let round2sixty = 60 - calendar.component(.second, from: state.end) % 60
+    let round2sixty = 60 - calendar.component(.second, from: end) % 60
 
     // Final timestamp we predict at this place, round up to nearest minute
-    var finalDate = calendar.date(byAdding: .second, value: round2sixty, to: state.end)!
+    var finalDate = calendar.date(byAdding: .second, value: round2sixty, to: end)!
 
     // Find nearest 5 minute
     let round2five = 5 - calendar.component(.minute, from: finalDate) % 5
@@ -35,7 +39,8 @@ internal extension SetSDK {
     finalDate = calendar.date(byAdding: .minute, value: round2five, to: finalDate)!
 
     // Total Duration we predict at this palce
-    var totalDuration = state.duration + Double(round2five) * 60 + Double(round2sixty)
+    let stateDuration = end.timeIntervalSince1970 - start.timeIntervalSince1970
+    var totalDuration = stateDuration + Double(round2five) * 60 + Double(round2sixty)
 
     var cdf = 0.0
     var maxCheckOutCDF = 0.0
@@ -45,7 +50,7 @@ internal extension SetSDK {
       totalDuration += increment
       finalDate = calendar.date(byAdding: .second, value: Int(increment), to: finalDate)!
 
-      let checkoutX = checkOutSketch.valueOf(state.end)
+      let checkoutX = checkOutSketch.valueOf(end)
       if let c = checkout {
         var ccdf = 0.0
         if checkoutX < c.domainMin {
@@ -85,9 +90,7 @@ internal extension SetSDK {
       }
     }
 
-    return SetTimePrediction(finalDate,
-                             interval: window,
-                             confidence: cdf)
+    return SetTimePrediction(finalDate, window: window, confidence: cdf)
   }
 
 }

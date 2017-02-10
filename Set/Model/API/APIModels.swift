@@ -2,10 +2,12 @@ import Foundation
 import CoreLocation
 
 public struct SetPlace {
+  public let id: String
   public let location: CLLocationCoordinate2D
   public let label: String?
 
-  init(location: CLLocationCoordinate2D, label: String? = nil) {
+  init(id: String, location: CLLocationCoordinate2D, label: String? = nil) {
+    self.id = id
     self.location = location
     self.label = label
   }
@@ -23,11 +25,13 @@ public enum SetTripMode {
 }
 
 public struct SetTrip {
+  public let id: String
   public let start: SetPlace
   public let end: SetPlace
   public let mode: SetTripMode
 
-  init(start: SetPlace, end: SetPlace, mode: SetTripMode) {
+  init(id: String, start: SetPlace, end: SetPlace, mode: SetTripMode) {
+    self.id = id
     self.start = start
     self.end = end
     self.mode = mode
@@ -36,22 +40,23 @@ public struct SetTrip {
 
 public struct SetTimePrediction {
   public let date: Date
-  public let confidence: Double
-  public let interval: TimeInterval?
+  public var confidence: Double
+  public let window: TimeInterval
 
-  init(_ date: Date, interval: TimeInterval? = nil, confidence: Double) {
-    self.date = date
-    self.interval = interval
-    self.confidence = confidence
+  var windowStart: Date {
+    get {
+      return date - window / 2.0
+    }
   }
-}
+  var windowEnd: Date {
+    get {
+      return date + window / 2.0
+    }
+  }
 
-public struct SetPlacePrediction {
-  public let place: SetPlace
-  public let confidence: Double
-
-  init(_ place: SetPlace, confidence: Double) {
-    self.place = place
+  init(_ date: Date, window: TimeInterval = 0.0, confidence: Double = 1.0) {
+    self.date = date
+    self.window = window
     self.confidence = confidence
   }
 }
@@ -61,10 +66,74 @@ public enum SetBounds {
   case past(start: Date, end: Date)
   case current(start: Date, end: SetTimePrediction)
   case future(start: SetTimePrediction, end: SetTimePrediction)
+
+  var duration: TimeInterval {
+    switch self {
+    case .unknown:
+      return 0
+    case let .past(start, end):
+      return end.timeIntervalSince1970 - start.timeIntervalSince1970
+    case let .current(start, end):
+      return end.date.timeIntervalSince1970 - start.timeIntervalSince1970
+    case let .future(start, end):
+      return end.date.timeIntervalSince1970 - start.date.timeIntervalSince1970
+    }
+  }
+
+  var rawBounds: (start: Date, end: Date) {
+    switch self {
+    case .unknown:
+      return (Date(timeIntervalSince1970: 0.0), Date(timeIntervalSince1970: 0.0))
+    case let .past(start, end):
+      return (start, end)
+    case let .current(start, end):
+      return (start, end.date)
+    case let .future(start, end):
+      return (start.date, end.date)
+    }
+  }
 }
 
 public enum SetState {
   case unknown
-  case place(place: SetPlace, bounds: SetBounds)
-  case trip(trip: SetTrip, bounds: SetBounds)
+  case place(place: SetPlace, bounds: SetBounds, confidence: Double)
+  case trip(trip: SetTrip, bounds: SetBounds, confidence: Double)
+
+  var id: String {
+    switch self {
+    case .unknown:
+      return ""
+    case let .place(place, _, _):
+      return place.id
+    case let .trip(trip, _, _):
+      return trip.id
+    }
+  }
+
+  var bounds: SetBounds {
+    switch self {
+    case .unknown:
+      return .unknown
+    case let .place(_, bounds, _):
+      return bounds
+    case let .trip(_, bounds, _):
+      return bounds
+    }
+  }
+
+  var confidence: Double {
+    switch self {
+    case .unknown:
+      return 0
+    case let .place(_, _, confidence):
+      return confidence
+    case let .trip(_, _, confidence):
+      return confidence
+    }
+  }
+
+}
+
+public enum SetNextDepth: Int {
+  case one = 1, two, three, four, five
 }
