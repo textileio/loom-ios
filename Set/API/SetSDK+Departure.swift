@@ -86,8 +86,7 @@ internal extension SetSDK {
     }
 
     return SetTimePrediction(finalDate,
-                             windowStart: finalDate - window,
-                             windowEnd: finalDate + window,
+                             interval: window,
                              confidence: cdf)
   }
 

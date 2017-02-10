@@ -2,8 +2,8 @@ import Foundation
 import CoreLocation
 
 public struct SetPlace {
-  let location: CLLocationCoordinate2D
-  let label: String?
+  public let location: CLLocationCoordinate2D
+  public let label: String?
 
   init(location: CLLocationCoordinate2D, label: String? = nil) {
     self.location = location
@@ -23,9 +23,9 @@ public enum SetTripMode {
 }
 
 public struct SetTrip {
-  let start: SetPlace
-  let end: SetPlace
-  let mode: SetTripMode
+  public let start: SetPlace
+  public let end: SetPlace
+  public let mode: SetTripMode
 
   init(start: SetPlace, end: SetPlace, mode: SetTripMode) {
     self.start = start
@@ -35,29 +35,20 @@ public struct SetTrip {
 }
 
 public struct SetTimePrediction {
-  let date: Date
-  let confidence: Double
-  let windowStart: Date?
-  let windowEnd: Date?
+  public let date: Date
+  public let confidence: Double
+  public let interval: TimeInterval?
 
-  init(_ date: Date, confidence: Double) {
+  init(_ date: Date, interval: TimeInterval? = nil, confidence: Double) {
     self.date = date
-    self.confidence = confidence
-    self.windowStart = nil
-    self.windowEnd = nil
-  }
-
-  init(_ date: Date, windowStart: Date, windowEnd: Date, confidence: Double) {
-    self.date = date
-    self.windowStart = windowStart
-    self.windowEnd = windowEnd
+    self.interval = interval
     self.confidence = confidence
   }
 }
 
 public struct SetPlacePrediction {
-  let place: SetPlace
-  let confidence: Double
+  public let place: SetPlace
+  public let confidence: Double
 
   init(_ place: SetPlace, confidence: Double) {
     self.place = place
@@ -74,6 +65,6 @@ public enum SetBounds {
 
 public enum SetState {
   case unknown
-  case place(state: SetPlace, bounds: SetBounds)
-  case trip(state: SetTrip, bounds: SetBounds)
+  case place(place: SetPlace, bounds: SetBounds)
+  case trip(trip: SetTrip, bounds: SetBounds)
 }

@@ -26,10 +26,10 @@ public extension SetSDK {
         // We have never been to the current place before...
         // TODO: Sample other similar places to find the probable duration
       }
-
+      
       let place = SetPlace(location: CLLocationCoordinate2D(latitude: lastKnownPlace.median[1],
-                                                            longitude: lastKnownPlace.median[0]))
-      state = .place(state: place, bounds: stateBounds)
+                                                longitude: lastKnownPlace.median[0]))
+      state = .place(place: place, bounds: stateBounds)
     }
 
     return (state, Date())

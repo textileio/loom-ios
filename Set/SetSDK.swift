@@ -292,6 +292,10 @@ public extension SetSDK {
   public static func getNow() -> (state: SetState, timestamp: Date) {
     return instance.getNow()
   }
+  
+  public static func getDeparture(fromState state: SetTransitionState, withWindow window: TimeInterval) -> SetTimePrediction? {
+    return instance.getDeparture(fromState: state, withWindow: window)
+  }
 
   public static func getNextPlace() -> (place: SetPlacePrediction?, timestamp: Date) {
     return instance.getNextPlace()
