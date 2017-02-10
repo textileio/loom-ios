@@ -105,6 +105,16 @@ class Transitions: Sketch {
       .filter { $0.rightId == rightId }
       .reduce(0) { $0 + $1.count }
   }
+  
+  /**
+   Visitation to state.
+   
+   - Parameters:
+   - rightId: The string ID to get visitations to.
+   */
+  func queryTo(rightId: String ) -> [Transition] {
+    return transitions.filter{ $0.rightId == rightId }
+  }
 
   /**
    Adds a transition

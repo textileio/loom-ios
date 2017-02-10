@@ -312,5 +312,17 @@ public extension SetSDK {
   public static func getAllNext(withDepth depth: SetNextDepth) -> (states: [[SetState]], timestamp: Date) {
     return instance.getAllNext(withDepth: depth)
   }
-
+  
+  public static func getUnknown(){
+    let uk = FromUnknown(
+                places: instance.placesSketch,
+                checkins: instance.checkInSketch,
+                transitions: instance.transitionsSketch,
+                durations: instance.durationsSketch)
+    print(instance.checkOutIn.lastKnownState)
+    if let lastKnownState = instance.checkOutIn.lastKnownState.value,
+      let lastKnownPlace = instance.placesSketch.places.filter({$0.id == lastKnownState.id}).first {
+      uk.next(leftId: lastKnownPlace.id, time: lastKnownState.end)
+    }
+  }
 }
