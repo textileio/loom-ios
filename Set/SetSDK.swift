@@ -319,7 +319,7 @@ public extension SetSDK {
                 checkins: instance.checkInSketch,
                 transitions: instance.transitionsSketch,
                 durations: instance.durationsSketch)
-    print(instance.checkOutIn.lastKnownState)
+    
     if let lastKnownState = instance.checkOutIn.lastKnownState.value,
       let lastKnownPlace = instance.placesSketch.places.filter({$0.id == lastKnownState.id}).first {
       uk.next(leftId: lastKnownPlace.id, time: lastKnownState.end)
