@@ -9,7 +9,7 @@ public extension SetSDK {
 
   public func getAllNext(withDepth depth: Int) -> (states: [[SetState]], timestamp: Date) {
     guard 1...5 ~= depth else {
-      fatalError("getNext(withDepth:) depth must be between 1 and 5.")
+      fatalError("getAllNext(withDepth:) depth must be between 1 and 5.")
     }
 
     var allNextStates: [[SetState]] = getAllNext().states.map { [$0] }
