@@ -9,7 +9,7 @@ public extension SetSDK {
 
   public func getAllNext(withDepth depth: SetNextDepth) -> (states: [[SetState]], timestamp: Date) {
     var allNextStates: [[SetState]] = getAllNext().states.map { [$0] }
-    for i in 0...allNextStates.count {
+    for i in 0..<allNextStates.count {
       for j in 1...depth.rawValue-1 {
         allNextStates[i].append(getNext(fromState: allNextStates[i][j-1]).state)
       }
@@ -19,11 +19,15 @@ public extension SetSDK {
   }
 
   internal func getAllNext(fromState: SetState) -> (states: [SetState], timestamp: Date) {
-    guard case .unknown = fromState else {
+    switch fromState {
+    case .unknown:
       return ([], Date())
+    default: break
     }
-    guard case .unknown = fromState.bounds else {
+    switch fromState.bounds {
+    case .unknown:
       return ([], Date())
+    default: break
     }
     var nextStates: [SetState] = []
 

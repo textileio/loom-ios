@@ -17,11 +17,15 @@ public extension SetSDK {
   }
 
   internal func getNext(fromState: SetState) -> (state: SetState, timestamp: Date) {
-    guard case .unknown = fromState else {
+    switch fromState {
+    case .unknown:
       return (.unknown, Date())
+    default: break
     }
-    guard case .unknown = fromState.bounds else {
+    switch fromState.bounds {
+    case .unknown:
       return (.unknown, Date())
+    default: break
     }
 
     // Get a prediction from our semi-Markov model
