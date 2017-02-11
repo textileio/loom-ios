@@ -6,9 +6,9 @@ class SetCheckOutIn {
   
   private let calendar = Calendar.current
   /// Minimum minutes allowed out of a current state without checkout
-  private let minuteStateChangeThreshold: Int = 30
+  private let maximumStateGapThreshold: Int = 60 // one hour
   /// Maximum minutes allowed in a transition
-  private let maximumStateChangeThreshold: Int = 60*15
+  private let maximumStateChangeThreshold: Int = 60*4 // four hours
   /// Track the last observed state
   var lastState: Variable<SetTransitionState?> = Variable(nil)
   /// Object that tracks the latest known state
@@ -79,10 +79,13 @@ class SetCheckOutIn {
       self.lastState.value = newState
       
     case (.between, .known) where lastKnownState.id == newState.id:
-      //print("Moving from between back to our last known place")
       // Calculate the time passed since we left the last known place and returned to there
       let timeGap = calendar.dateComponents([.minute], from: lastKnownState.end, to: newState.start).minute!
-      if timeGap < minuteStateChangeThreshold {
+      /*
+       this probably doesn't happen in the current system, but indicates that we are getting points that
+       are not at a known location.
+       */
+      if timeGap < maximumStateGapThreshold {
         // We weren't gone for long, so just extend the dutation of our last known place
         self.lastKnownState.value = lastKnownState.extend(end: newState.end)
         self.lastState.value = newState
@@ -93,8 +96,11 @@ class SetCheckOutIn {
       }
       
     case (.between, .known) where lastKnownState.id != newState.id, (.known, .known) where lastKnownState.id != newState.id:
-      //print("Moving from between to a different known place")
       let timeGap = calendar.dateComponents([.minute], from: lastKnownState.end, to: newState.start).minute!
+      /*
+       this would work better if we were getting Timestamps even when a user is moving
+       however, since we aren't, we need to make this gap pretty large... changed to 4 hours
+       */
       if timeGap < maximumStateChangeThreshold {
         // **** Issue checkout/checkin ****
         stateChange.value = (self.lastKnownState.value!, newState)

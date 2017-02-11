@@ -325,4 +325,10 @@ public extension SetSDK {
                        durations: instance.durationsSketch).next(leftId: lastKnownPlace.id,
                                                                  time: lastKnownState.end)
   }
+  
+  public static func getStateInstance() -> (known: SetTransitionState?, last: SetTransitionState?) {
+    let lastKnownState = instance.checkOutIn.lastKnownState.value
+    let lastState = instance.checkOutIn.lastState.value
+    return (known: lastKnownState, last: lastState)
+  }
 }
