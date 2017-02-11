@@ -36,11 +36,24 @@ private func getSecondOfWeek(_ date: Date) -> Double {
   return interval - (startOfWeek ?? 0)
 }
 
+private func getDateFromSecondOfWeek(_ seconds: Double, forWeekOfDate date: Date) -> Date {
+  let calendar = Calendar.current
+  let start = calendar.date(from: calendar.dateComponents([.yearForWeekOfYear,
+                                                           .weekOfYear],
+                                                          from: date))!
+  return calendar.date(byAdding: .second, value: Int(seconds), to: start)!
+}
+
 private func getSecondOfDay(_ date: Date) -> Double {
   let calendar = Calendar.current
-  let hour = calendar.component(.hour, from: date)
-  let second = calendar.component(.second, from: date)
-  return Double((hour * 60) + second)
+  let start = calendar.startOfDay(for: date)
+  return date.timeIntervalSince(start)
+}
+
+private func getDateFromSecondOfDay(_ seconds: Double, forDayOfDate date: Date) -> Date {
+  let calendar = Calendar.current
+  let start = calendar.startOfDay(for: date)
+  return calendar.date(byAdding: .second, value: Int(seconds), to: start)!
 }
 
 /// Sketch of occurence histograms for each places
@@ -93,6 +106,15 @@ class Occurrences: Histograms {
       return getSecondOfDay(date)
     default:
       return getSecondOfWeek(date)
+    }
+  }
+  
+  func valueTo(_ seconds: Double, date: Date) -> Date {
+    switch basis {
+    case .day:
+      return getDateFromSecondOfDay(seconds, forDayOfDate: date)
+    default:
+      return getDateFromSecondOfWeek(seconds, forWeekOfDate: date)
     }
   }
 }

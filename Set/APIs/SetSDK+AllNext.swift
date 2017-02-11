@@ -31,6 +31,19 @@ public extension SetSDK {
     }
     var nextStates: [SetState] = []
 
+    // Determine if we have any prior knowledge about this from state
+    // If not, we'll use FromUnkown to estimate next arrive at a known state
+    // If so, we'll use use the Markov model to get all the next likely states
+    let transitionsFromCount = transitionsSketch.visitationCountFrom(leftId: fromState.id)
+    if transitionsFromCount == 0 {
+      return ([getNext(fromState: fromState,
+                      withPrediction: FromUnknown(places: placesSketch,
+                                                  checkins: checkInSketch,
+                                                  transitions: transitionsSketch,
+                                                  durations: durationsSketch).next(leftId: fromState.id,
+                                                                                   time: fromState.bounds.rawBounds.end))], Date())
+    }
+
     // Get predictions from our semi-Markov model
     let predictions = Markov(transitions: transitionsSketch, durations: durationsSketch)
       .allNext(leftId: fromState.id, duration: fromState.bounds.duration)
