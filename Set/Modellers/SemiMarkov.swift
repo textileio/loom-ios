@@ -1,29 +1,6 @@
 import Foundation
 import Sketches
 
-/// Used for the return type of Markov.next()
-public struct MarkovPrediction {
-  let leftId: String
-  let rightId: String
-  let duration: Double
-  let probability: Double
-  let peakRightId: String
-  let peakDuration: Double
-  let peakProbability: Double
-  let normalization: Double
-  
-  init(leftId: String, rightId: String, duration: TimeInterval, probability: Double, normalization: Double, peakRightId: String? = nil, peakDuration: Double? = nil, peakProbability: Double? = nil) {
-    self.leftId = leftId
-    self.rightId = rightId
-    self.duration = duration
-    self.probability = probability
-    self.peakRightId = peakRightId ?? rightId
-    self.peakDuration = peakDuration ?? duration
-    self.peakProbability = peakProbability ?? probability
-    self.normalization = normalization
-  }
-}
-
 struct Markov {
   private var transitions: Transitions
   private var durations: Durations
@@ -84,13 +61,11 @@ struct Markov {
       /// Reduce +inf records to just be 100%
       // maxProb = min(maxProb / totalProb, 1.0)
       /// Return our next object
-      return MarkovPrediction(
-        leftId: leftId,
-        rightId: rightId,
-        duration: duration,
-        probability: maxProb,
-        normalization: totalProb
-      )
+      return MarkovPrediction(leftId: leftId,
+                              rightId: rightId,
+                              duration: duration,
+                              probability: maxProb,
+                              normalization: totalProb)
     } else {
       /// best probability seen exactly at given duration
       var maxNowProb = DBL_MIN
@@ -173,16 +148,14 @@ struct Markov {
         }
       }
       /// send off our response
-      return MarkovPrediction(
-        leftId: leftId,
-        rightId: rightId,
-        duration: duration,
-        probability: min(maxNowProb, 1.0),
-        normalization: totalProb,
-        peakRightId: peakRightId,
-        peakDuration: peakDuration,
-        peakProbability: min(maxPeakProb, 1.0)
-      )
+      return MarkovPrediction(leftId: leftId,
+                              rightId: rightId,
+                              duration: duration,
+                              probability: min(maxNowProb, 1.0),
+                              normalization: totalProb,
+                              peakRightId: peakRightId,
+                              peakDuration: peakDuration,
+                              peakProbability: min(maxPeakProb, 1.0))
     }
   }
   
@@ -218,13 +191,11 @@ struct Markov {
       tmpResults.append((transition.rightId, prob))
     }
     for result in tmpResults {
-      results.append(MarkovPrediction(
-        leftId: leftId,
-        rightId: result.0,
-        duration: duration,
-        probability: result.1,
-        normalization: totalProb
-      ))
+      results.append(MarkovPrediction(leftId: leftId,
+                                      rightId: result.0,
+                                      duration: duration,
+                                      probability: result.1,
+                                      normalization: totalProb))
     }
 
     return results

@@ -2,14 +2,14 @@ import Foundation
 
 public extension SetSDK {
 
-  public func getDeparture(fromState state: SetTransitionState, withWindow window: TimeInterval) -> SetTimePrediction? {
+  public func getDeparture(fromKnownState state: SetTransitionState, withWindow window: TimeInterval) -> SetTimePrediction? {
     guard let id = state.id else {
       return nil
     }
-    return getDeparture(fromStateId: id, withStart: state.start, withEnd: state.end, withWindow: window)
+    return getDeparture(fromKnownStateId: id, withStart: state.start, withEnd: state.end, withWindow: window)
   }
 
-  internal func getDeparture(fromStateId stateId: String, withStart start: Date, withEnd end: Date, withWindow window: TimeInterval = 300.0) -> SetTimePrediction {
+  internal func getDeparture(fromKnownStateId stateId: String, withStart start: Date, withEnd end: Date, withWindow window: TimeInterval = 300.0) -> SetTimePrediction {
     let calendar = Calendar.current
 
     // Get the CheckOut Histogram for the state

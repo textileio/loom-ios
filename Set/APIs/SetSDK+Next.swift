@@ -1,0 +1,117 @@
+import Foundation
+import CoreLocation
+
+public extension SetSDK {
+
+  public func getNext() -> (state: SetState, timestamp: Date) {
+    return getNext(fromState: getNow().state)
+  }
+
+  public func getNext(withDepth depth: SetNextDepth) -> (states: [SetState], timestamp: Date) {
+    var nextStates: [SetState] = [getNext().state]
+    for i in 1...depth.rawValue-1 {
+      nextStates.append(getNext(fromState: nextStates[i-1]).state)
+    }
+
+    return (nextStates, Date())
+  }
+
+  internal func getNext(fromState: SetState) -> (state: SetState, timestamp: Date) {
+    switch fromState {
+    case .unknown:
+      return (.unknown, Date())
+    default: break
+    }
+    switch fromState.bounds {
+    case .unknown:
+      return (.unknown, Date())
+    default: break
+    }
+
+    // Determine if we have any prior knowledge about this from state
+    // If not, we'll use FromUnkown to estimate next arrive at a known state
+    // If so, we'll use use the Markov model to get the next likely state
+    let transitionsFromCount = transitionsSketch.visitationCountFrom(leftId: fromState.id)
+    if transitionsFromCount == 0 {
+      return (getNext(fromState: fromState,
+                      withPrediction: FromUnknown(places: placesSketch,
+                                                  checkins: checkInSketch,
+                                                  transitions: transitionsSketch,
+                                                  durations: durationsSketch).next(leftId: fromState.id,
+                                                                                   time: fromState.bounds.rawBounds.end)), Date())
+    }
+
+    // Get a prediction from our semi-Markov model
+    let prediction = Markov(transitions: transitionsSketch, durations: durationsSketch)
+      .next(leftId: fromState.id, duration: fromState.bounds.duration, extendableDuration: false)
+
+    return (getNext(fromState: fromState, withPrediction: prediction), Date())
+  }
+
+  internal func getNext(fromState: SetState, withPrediction prediction: FromUnknownPrediction?) -> SetState {
+    guard let prediction = prediction else {
+      return .unknown
+    }
+    // We have an idea when they'll be at a known state next
+    // We just say with no confidence that the next state will start at that time
+
+    // Look up the predicted next place from our existing places
+    guard let existingSketchPlace = placesSketch.find(byId: prediction.rightId) else {
+      return .unknown
+    }
+
+    // Make the next place for the next state
+    let nextPlace = SetPlace(id: existingSketchPlace.id,
+                             location: CLLocationCoordinate2D(latitude: existingSketchPlace.median[1],
+                                                              longitude: existingSketchPlace.median[0]))
+
+    // Because it's known, we can get a prediction for the end of the next state bounds
+    let nextStateBoundsEndPrediction = getDeparture(fromKnownStateId: prediction.rightId,
+                                                    withStart: fromState.bounds.rawBounds.start,
+                                                    withEnd: prediction.arrival.date)
+
+    // Make the next state bounds
+    let nextStateBounds: SetBounds = .future(start: prediction.arrival,
+                                             end: nextStateBoundsEndPrediction)
+
+    // Finally, make the next state
+    return .place(place: nextPlace,
+                  bounds: nextStateBounds,
+                  confidence: fromState.confidence * prediction.probability)
+  }
+
+  internal func getNext(fromState: SetState, withPrediction prediction: MarkovPrediction) -> SetState {
+
+    // Look up the predicted next place from our existing places
+    guard let existingSketchPlace = placesSketch.find(byId: prediction.rightId) else {
+      return .unknown
+    }
+
+    // Make the next place for the next state
+    let nextPlace = SetPlace(id: existingSketchPlace.id,
+                             location: CLLocationCoordinate2D(latitude: existingSketchPlace.median[1],
+                                                              longitude: existingSketchPlace.median[0]))
+
+    // Get a prediction for the end of the next state bounds
+    var nextStateBoundsEndPrediction = getDeparture(fromKnownStateId: nextPlace.id,
+                                                    withStart: fromState.bounds.rawBounds.start,
+                                                    withEnd: fromState.bounds.rawBounds.end)
+
+    // Make the next state bounds
+    var nextStateBounds: SetBounds = .unknown
+    switch fromState.bounds {
+    case .unknown: break // case is gaurded above, will never be called
+    case let .past(_, end):
+      nextStateBounds = .future(start: SetTimePrediction(end), end: nextStateBoundsEndPrediction)
+    case let .current(_, end), let .future(_, end):
+      nextStateBoundsEndPrediction.confidence *= end.confidence
+      nextStateBounds = .future(start: end, end: nextStateBoundsEndPrediction)
+    }
+
+    // Finally, make the next state
+    return .place(place: nextPlace,
+                  bounds: nextStateBounds,
+                  confidence: fromState.confidence * prediction.probability / prediction.normalization)
+  }
+
+}

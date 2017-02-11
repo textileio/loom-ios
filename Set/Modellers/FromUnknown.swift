@@ -1,29 +1,6 @@
 import Foundation
 import Sketches
 
-/// Used for the return type of Markov.next()
-public struct UnknownNext {
-  let leftId: String
-  let rightId: String
-  let duration: Double
-  let probability: Double
-  let peakRightId: String
-  let peakDuration: Double
-  let peakProbability: Double
-  let normalization: Double
-  
-  init(leftId: String, rightId: String, duration: Double, probability: Double, normalization: Double, peakRightId: String? = nil, peakDuration: Double? = nil, peakProbability: Double? = nil) {
-    self.leftId = leftId
-    self.rightId = rightId
-    self.duration = duration
-    self.probability = probability
-    self.peakRightId = peakRightId ?? rightId
-    self.peakDuration = peakDuration ?? duration
-    self.peakProbability = peakProbability ?? probability
-    self.normalization = normalization
-  }
-}
-
 struct FromUnknown {
   private var places: Places
   private var checkins: Occurrences // same type as Occurrences, but should be the CheckIn histogram sketch
@@ -37,10 +14,10 @@ struct FromUnknown {
     self.durations = durations
   }
   
-  func next(leftId: String, time: Date) /* Should return -> MarkovNext */ {
+  func next(leftId: String, time: Date) -> FromUnknownPrediction? {
     if let place = places.find(byId: leftId) {
       /* This should also be filtered by some max distance */
-      let neighborhood = places.getKNN(10, toPoint: place.median)
+      let neighborhood = places.getKNN(10, toPoint: place.median, limitBy: nil)
       // count all observed transitions
       var allTransitionsCount = 0
       // collect each distinct inbound probability
@@ -104,10 +81,15 @@ struct FromUnknown {
       // The Date predictions will often be pretty bad (just 20 minutes more than current) since we have 
       // no idea how long the person will actually stay in the current State
       if let maxInbound = maxInbound {
-        print("Prediction:", maxInbound.id, "| date", checkins.valueTo(maxInbound.x, date: time), "| probability:", maxInbound.rawProb * maxInbound.timeProb / finalObservedTransitions, "| currently", time)
-      } else {
-        print("no prediction")
+//        print("Prediction:", maxInbound.id, "| date", checkins.valueTo(maxInbound.x, date: time), "| probability:", maxInbound.rawProb * maxInbound.timeProb / finalObservedTransitions, "| currently", time)
+        return FromUnknownPrediction(leftId: leftId,
+                                     rightId: maxInbound.id,
+                                     arrival: SetTimePrediction(checkins.valueTo(maxInbound.x, date: time), confidence: 0.0),
+                                     probability: maxInbound.rawProb * maxInbound.timeProb / finalObservedTransitions)
       }
     }
+
+    return nil
   }
+
 }

@@ -36,28 +36,24 @@ private func getSecondOfWeek(_ date: Date) -> Double {
   return interval - (startOfWeek ?? 0)
 }
 
-private func fromSecondOfWeek(x: Double, date: Date) -> Date {
+private func getDateFromSecondOfWeek(_ seconds: Double, forWeekOfDate date: Date) -> Date {
   let calendar = Calendar.current
   let start = calendar.date(from: calendar.dateComponents([.yearForWeekOfYear,
-                                                               .weekOfYear],
-                                                              from: date))!
-  return calendar.date(byAdding: .second, value: Int(x), to: start)!
+                                                           .weekOfYear],
+                                                          from: date))!
+  return calendar.date(byAdding: .second, value: Int(seconds), to: start)!
 }
 
 private func getSecondOfDay(_ date: Date) -> Double {
   let calendar = Calendar.current
-//  let hour = calendar.component(.hour, from: date)
-//  let minute = calendar.component(.minute, from: date)
-//  let second = calendar.component(.second, from: date)
-  //  return Double((hour * 60) + (minute * 3600) + second)
   let start = calendar.startOfDay(for: date)
   return date.timeIntervalSince(start)
 }
 
-private func fromSecondOfDay(x: Double, date: Date) -> Date {
+private func getDateFromSecondOfDay(_ seconds: Double, forDayOfDate date: Date) -> Date {
   let calendar = Calendar.current
   let start = calendar.startOfDay(for: date)
-  return calendar.date(byAdding: .second, value: Int(x), to: start)!
+  return calendar.date(byAdding: .second, value: Int(seconds), to: start)!
 }
 
 /// Sketch of occurence histograms for each places
@@ -113,12 +109,12 @@ class Occurrences: Histograms {
     }
   }
   
-  func valueTo(_ x: Double, date: Date) -> Date {
+  func valueTo(_ seconds: Double, date: Date) -> Date {
     switch basis {
     case .day:
-      return fromSecondOfDay(x: x, date: date)
+      return getDateFromSecondOfDay(seconds, forDayOfDate: date)
     default:
-      return fromSecondOfWeek(x: x, date: date)
+      return getDateFromSecondOfWeek(seconds, forWeekOfDate: date)
     }
   }
 }

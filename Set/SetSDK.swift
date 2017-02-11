@@ -293,8 +293,8 @@ public extension SetSDK {
     return instance.getNow()
   }
   
-  public static func getDeparture(fromState state: SetTransitionState, withWindow window: TimeInterval) -> SetTimePrediction? {
-    return instance.getDeparture(fromState: state, withWindow: window)
+  public static func getDeparture(fromKnownState state: SetTransitionState, withWindow window: TimeInterval) -> SetTimePrediction? {
+    return instance.getDeparture(fromKnownState: state, withWindow: window)
   }
 
   public static func getNext() -> (state: SetState, timestamp: Date) {
@@ -313,16 +313,16 @@ public extension SetSDK {
     return instance.getAllNext(withDepth: depth)
   }
   
-  public static func getUnknown(){
-    let uk = FromUnknown(
-                places: instance.placesSketch,
-                checkins: instance.checkInSketch,
-                transitions: instance.transitionsSketch,
-                durations: instance.durationsSketch)
-    
-    if let lastKnownState = instance.checkOutIn.lastKnownState.value,
-      let lastKnownPlace = instance.placesSketch.places.filter({$0.id == lastKnownState.id}).first {
-      uk.next(leftId: lastKnownPlace.id, time: lastKnownState.end)
+  public static func getNextFromUnknown() -> FromUnknownPrediction? {
+    guard let lastKnownState = instance.checkOutIn.lastKnownState.value,
+      let lastKnownStateId = lastKnownState.id,
+      let lastKnownPlace = instance.placesSketch.find(byId: lastKnownStateId) else {
+      return nil
     }
+    return FromUnknown(places: instance.placesSketch,
+                       checkins: instance.checkInSketch,
+                       transitions: instance.transitionsSketch,
+                       durations: instance.durationsSketch).next(leftId: lastKnownPlace.id,
+                                                                 time: lastKnownState.end)
   }
 }
