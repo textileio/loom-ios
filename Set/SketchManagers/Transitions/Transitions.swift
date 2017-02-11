@@ -7,10 +7,12 @@ struct TransitionsInput {
   let leftId: String
   let rightId: String
   let value: Double
-  init(leftId: String, rightId: String, value: Double) {
+  let between: Double
+  init(leftId: String, rightId: String, value: Double, between: Double) {
     self.leftId = leftId
     self.rightId = rightId
     self.value = value
+    self.between = between
   }
 }
 
@@ -129,8 +131,14 @@ class Transitions: Sketch {
     let customId = getId(leftId: input.leftId, rightId: input.rightId)
     let assoc = Transition(leftId: input.leftId, rightId: input.rightId, value: input.value, parentId: self.id, id: customId)
     if let idx = transitions.index(of: assoc) {
+      // tracks the mean between value, not just the last observed value
+      var newBetween = input.between
+      if let between = transitions[idx].between {
+        newBetween = ((between * Double(transitions[idx].count)) + input.between) / Double(transitions[idx].count + 1)
+      }
       transitions[idx].count += 1
       transitions[idx].value = input.value
+      transitions[idx].between = newBetween
       update.changed.insert(transitions[idx])
     } else {
       transitions.insert(assoc)

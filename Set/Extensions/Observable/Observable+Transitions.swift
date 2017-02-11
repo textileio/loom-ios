@@ -25,7 +25,8 @@ extension ObservableType where Self.E == (SetTransitionState, SetTransitionState
       .flatMap { stateChangeUpdate -> Observable<SketchUpdate<Transition>> in
         let stateChangeTransition: Observable<SketchUpdate<Transition>>
         if let leftId = stateChangeUpdate.0.id, let rightId = stateChangeUpdate.1.id {
-          let input = TransitionsInput(leftId: leftId, rightId: rightId, value: stateChangeUpdate.0.duration)
+          let between = stateChangeUpdate.1.start.timeIntervalSince(stateChangeUpdate.0.end)
+          let input = TransitionsInput(leftId: leftId, rightId: rightId, value: stateChangeUpdate.0.duration, between: between)
           stateChangeTransition = transitionsSketch.add(input)
         } else {
           stateChangeTransition = Observable.empty()
