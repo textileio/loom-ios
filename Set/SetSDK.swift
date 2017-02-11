@@ -69,6 +69,15 @@ public class SetSDK {
     
     return (lastKnownState: lastKnown, lastState: last, stateChanges: changes)
   }
+  
+  fileprivate func syncPointsFromServer() -> Observable<Void> {
+    guard let userId = SetSDK.userId else { return Observable.empty() }
+    let pastTime = Date(timeIntervalSinceNow: -604800)
+    return SetAPIClient.instance.getSyncedPoints(forUserId: userId, start: pastTime, stop: Date())
+      .map { json in
+        return ()
+      }
+  }
 
   fileprivate func launch(completion: @escaping (Error?) -> ()) {
     guard let appToken = SetSDK.appToken,
@@ -159,7 +168,15 @@ public class SetSDK {
       // Subscribe database writers to the components we are interested in persisting
       //--------------------------------------------------------------------------------------
       let mapper = RealmMapper(realm: realm)
-      let d0 = rawLocationData.subscribe(mapper.writer())
+      
+      // Only write points to Realm for syncing if we're using the real location service
+      if locationService is SetLocationService {
+        let d0 = rawLocationData.subscribe(mapper.writer())
+        _ = disposeBag.insert(d0)
+        syncPoints = SyncPoints(realm: realm, userId: userId)
+      }
+      
+      
       let d1 = placesUpdates.subscribe(mapper.writer())
       let d2 = checkOutIn.stateChanges.map { $0.1 }.subscribe(mapper.writer())
       let d3 = occurrencesUpdates.subscribe(mapper.writer())
@@ -167,7 +184,6 @@ public class SetSDK {
       let d5 = durationsUpdates.subscribe(mapper.writer())
       let d6 = checkOutUpdates.subscribe(mapper.writer())
       let d7 = checkInUpdates.subscribe(mapper.writer())
-      _ = disposeBag.insert(d0)
       _ = disposeBag.insert(d1)
       _ = disposeBag.insert(d2)
       _ = disposeBag.insert(d3)
@@ -175,10 +191,6 @@ public class SetSDK {
       _ = disposeBag.insert(d5)
       _ = disposeBag.insert(d6)
       _ = disposeBag.insert(d7)
-
-      // Setup database listeners
-      syncPoints = SyncPoints(realm: realm, userId: userId)
-
     } else {
       _ = disposeBag.insert(occurrencesUpdates.subscribe {})
       _ = disposeBag.insert(durationsUpdates.subscribe {})
@@ -357,6 +369,10 @@ public extension SetSDK {
                        transitions: instance.transitionsSketch,
                        durations: instance.durationsSketch).next(leftId: lastKnownPlace.id,
                                                                  time: lastKnownState.end)
+  }
+  
+  public static func syncPointsFromServer() -> Observable<Void> {
+    return instance.syncPointsFromServer()
   }
 
 }

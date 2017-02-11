@@ -1,5 +1,7 @@
 import Moya
 import RxSwift
+import SwiftyJSON
+import CoreLocation
 
 class SetAPIClient {
   
@@ -29,6 +31,39 @@ class SetAPIClient {
         } else {
           throw error
         }
+      }
+  }
+  
+  func getSyncedPoints(forUserId userId: String, start: Date, stop: Date) -> Observable<SetPoint> {
+    return provider.request(.getPoints(userId: userId, start: start, stop: stop))
+      .filterSuccessfulStatusCodes()
+      .mapJSON()
+      .map { jsonData in
+        return JSON(jsonData)
+      }
+      .flatMap { json -> Observable<SetPoint> in
+        let dateFormatter = DateFormatter()
+        dateFormatter.dateFormat =  "yyyy-MM-dd'T'HH:mm:ss.SSSX"
+        let points = json["features"].array?
+          .map { json -> SetPoint? in
+            guard let longitude = json["geometry"]["coordinates"][0].double,
+              let latitude = json["geometry"]["coordinates"][1].double,
+              let accuracy = json["properties"]["accuracy"].double,
+              let speed = json["properties"]["speed"].double,
+              let timestamp = json["properties"]["timestamp"].string,
+              let motionType = json["properties"]["motion_type"].int,
+              let activityType = SetActivityType(rawValue: motionType),
+              let date = dateFormatter.date(from: timestamp)
+              else { return nil }
+            
+            let coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+            let location = CLLocation(coordinate: coordinate, altitude: 0, horizontalAccuracy: accuracy, verticalAccuracy: 0, course: 0, speed: speed, timestamp: date)
+            
+            return SetPoint(location: location, activityType: activityType)
+          }
+          .flatMap { $0 }
+        
+        return Observable.from(points ?? [])
       }
   }
 
