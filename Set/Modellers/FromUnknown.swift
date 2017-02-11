@@ -17,7 +17,7 @@ struct FromUnknown {
   func next(leftId: String, time: Date) -> FromUnknownPrediction? {
     if let place = places.find(byId: leftId) {
       /* This should also be filtered by some max distance */
-      let neighborhood = places.getKNN(10, toPoint: place.median, limitBy: nil).filter{$0.id != leftId}
+      let neighborhood = places.getKNN(10, toPoint: place.median, limitBy: 100000).filter{$0.id != leftId}
       // count all observed transitions
       var allTransitionsCount = 0
       // collect each distinct inbound probability
