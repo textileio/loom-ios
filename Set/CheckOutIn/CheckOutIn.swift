@@ -169,12 +169,6 @@ class SetCheckOutIn {
   }
   
   func getCurrent() -> SetTransitionState? {
-    if let lastUncertain = uncertainState.value {
-      return lastUncertain
-    }
-    if let lastKnown = lastKnownState.value {
-      return lastKnown
-    }
-    return nil
+    return uncertainState.value ?? lastKnownState.value ?? nil
   }
 }
