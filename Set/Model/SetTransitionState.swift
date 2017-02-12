@@ -4,6 +4,7 @@ public struct SetTransitionState {
     case unknown = -1
     case known = 0
     case between = 1
+    case uncertain = 2
     
     public var displayName: String {
       switch self {
@@ -13,6 +14,8 @@ public struct SetTransitionState {
         return "Known"
       case .between:
         return "Between"
+      case .uncertain:
+        return "Uncertain"
       }
     }
   }
@@ -22,9 +25,10 @@ public struct SetTransitionState {
   public let start: Date
   public let end: Date
 
+  
   public var duration: Double {
     get {
-      return end.timeIntervalSince1970 - start.timeIntervalSince1970
+      return end.timeIntervalSince(start)
     }
   }
   

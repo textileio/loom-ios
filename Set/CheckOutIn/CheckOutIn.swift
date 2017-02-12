@@ -3,8 +3,9 @@ import RxSwift
 import Sketches
 
 class SetCheckOutIn {
-  
   private let calendar = Calendar.current
+  // how long it takes to be certain of a new state
+  private let certaintyThreshold = 60 * 15.0
   /// Minimum minutes allowed out of a current state without checkout
   private let maximumStateGapThreshold: Int = 60 // one hour
   /// Maximum minutes allowed in a transition
@@ -13,6 +14,9 @@ class SetCheckOutIn {
   var lastState: Variable<SetTransitionState?> = Variable(nil)
   /// Object that tracks the latest known state
   var lastKnownState: Variable<SetTransitionState?> = Variable(nil)
+  /// Uncertain state
+  var uncertainState: Variable<SetTransitionState?> = Variable(nil)
+  
   private let stateChange = Variable<(SetTransitionState, SetTransitionState)?>(nil)
   lazy private(set) var stateChanges: Observable<(SetTransitionState, SetTransitionState)> = self.stateChange
     .asObservable()
@@ -70,8 +74,20 @@ class SetCheckOutIn {
     switch (lastState.type, newState.type) {
     
     case (.known, .known) where lastState.id == newState.id:
-      //print("Same place")
-      self.lastKnownState.value = lastKnownState.extend(end: newState.end)
+      // extend our uncertain location if that's where we are, otherwise fall back to our lastKnown
+      if let uncertain = self.uncertainState.value, let unid = uncertain.id, unid == newState.id {
+        self.uncertainState.value = uncertain.extend(end: newState.end)
+        if let u = self.uncertainState.value, certaintyThreshold < u.duration {
+          // our uncertain location just became certain
+          stateChange.value = (self.uncertainState.value!, self.lastKnownState.value!)
+          self.lastKnownState.value = self.uncertainState.value
+          self.uncertainState.value = nil
+        }
+      } else if lastKnownState.id == newState.id {
+        self.lastKnownState.value = lastKnownState.extend(end: newState.end)
+      } else {
+        self.uncertainState.value = newState
+      }
       self.lastState.value = newState
     
     case (.known, .between), (.between, .between):
@@ -88,32 +104,56 @@ class SetCheckOutIn {
       if timeGap < maximumStateGapThreshold {
         // We weren't gone for long, so just extend the dutation of our last known place
         self.lastKnownState.value = lastKnownState.extend(end: newState.end)
-        self.lastState.value = newState
       } else {
         // We were gone for a while, so throw out our old record of the known place and start tracking it again from scratch
         self.lastKnownState.value = newState
+      }
+      self.lastState.value = newState
+      
+    // in this case, we are tracking an uncertain state that we see again. so let's update how long we've been there
+    // if it passes the threshold, we should trigger the old transition we wern't certain about
+    case (.between, .known) where self.uncertainState.value?.id == newState.id:
+      if let uncertain = self.uncertainState.value {
+        // Calculate the time passed since we left the last known place and returned to there
+        let timeGap = calendar.dateComponents([.minute], from: uncertain.end, to: newState.start).minute!
+        /*
+         this probably doesn't happen in the current system, but indicates that we are getting points that
+         are not at a known location.
+         */
+        if timeGap < maximumStateGapThreshold {
+          // We weren't gone for long, so just extend the dutation of our last known place
+          self.uncertainState.value = uncertain.extend(end: newState.end)
+          if certaintyThreshold < uncertain.duration {
+            stateChange.value = (self.uncertainState.value!, self.lastKnownState.value!)
+            // our uncertain location just became certain
+            self.lastKnownState.value = self.uncertainState.value
+            self.uncertainState.value = nil
+          }
+        } else {
+          // We were gone for a while, so throw out our old record of the known place and start tracking it again from scratch
+          self.uncertainState.value = newState
+        }
         self.lastState.value = newState
       }
       
-    case (.between, .known) where lastKnownState.id != newState.id, (.known, .known) where lastKnownState.id != newState.id:
-      let timeGap = calendar.dateComponents([.minute], from: lastKnownState.end, to: newState.start).minute!
-      /*
-       this would work better if we were getting Timestamps even when a user is moving
-       however, since we aren't, we need to make this gap pretty large... changed to 4 hours
-       */
-      if timeGap < maximumStateChangeThreshold {
-        // **** Issue checkout/checkin ****
-        stateChange.value = (self.lastKnownState.value!, newState)
-        self.lastKnownState.value = newState
-        self.lastState.value = newState
+    case (.between, .known) where lastKnownState.id != newState.id,
+         (.known, .known) where lastKnownState.id != newState.id:
+      // this case can only happen in the (.known, .known)
+      if let uncertain = self.uncertainState.value, uncertain.id == newState.id {
+        self.uncertainState.value = uncertain.extend(end: newState.end)
+        if certaintyThreshold < uncertain.duration {
+          stateChange.value = (self.uncertainState.value!, self.lastKnownState.value!)
+          // our uncertain location just became certain
+          self.lastKnownState.value = self.uncertainState.value
+          self.uncertainState.value = nil
+        }
       } else {
-        // Ignore the transition, just start tracking the new known place
-        self.lastKnownState.value = newState
-        self.lastState.value = newState
+        // otherwise we are at a new uncertain state
+        self.uncertainState.value = newState
       }
-    
+      // and always update our lastState
+      self.lastState.value = newState
     default: // case (.known, .unknown):
-      //print("Unknown new state, reset")
       self.lastKnownState.value = nil
       self.lastState.value = nil
     }
