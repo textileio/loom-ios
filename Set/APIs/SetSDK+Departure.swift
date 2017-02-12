@@ -23,7 +23,7 @@ public extension SetSDK {
     // Round up our starting date
     finalDate = calendar.date(byAdding: .minute, value: round2five, to: finalDate)!
     // how far forward to look for an optimal checkout, 15 hours
-    let maxForwardWindow = 60*60*15.0
+    let maxForwardWindow = 60*60*5.0
     
     
     // Get the CheckOut Histogram for the state
@@ -34,13 +34,13 @@ public extension SetSDK {
     if let checkout = checkout {
       if checkoutX < checkout.domainMin && checkout.domainMin - checkoutX < maxForwardWindow {
         // The minCheckout we've seen before is less then our scan, take it!
-        print("minCheckout")
+//        print("minCheckout")
         let bestCheckout = checkout.bins.first?.center
         confidence = checkout.pdf(bestCheckout!.nextUp) // use PDF because CDF will be <>0
         finalDate = calendar.date(byAdding: .second, value: Int(bestCheckout! - checkoutX), to: finalDate)!
       } else if checkoutX > checkout.domainMax {
         // We've never stayed this late before, so let's check our Duration data for our best guess
-        print("overFlow")
+//        print("overFlow")
         if let place = placesSketch.find(byId: stateId) {
           var neighborhood = placesSketch.getKNN(10, toPoint: place.median, limitBy: 50000).flatMap{
               checkInSketch.find(byAssociation: $0.id)?.bins
@@ -69,7 +69,7 @@ public extension SetSDK {
         }
       } else {
         // we are current in the range of Checkouts we've seen before, so let's scan for the closest optimal checkout
-        print("real")
+//        print("real")
         var bestCheckout = checkoutX
         var movingConfidence = confidence.nextUp
         // We will step for this many seconds each loop
