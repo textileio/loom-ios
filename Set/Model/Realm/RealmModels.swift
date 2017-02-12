@@ -96,6 +96,7 @@ class RealmTransition: Object {
   dynamic var leftId: String = ""
   dynamic var rightId: String = ""
   dynamic var count: Int = 1
+  dynamic var between: Double = 0.0
   dynamic var parentId: String = ""
 
   override static func primaryKey() -> String? {

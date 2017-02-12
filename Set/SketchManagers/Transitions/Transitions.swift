@@ -7,10 +7,12 @@ struct TransitionsInput {
   let leftId: String
   let rightId: String
   let value: Double
-  init(leftId: String, rightId: String, value: Double) {
+  let between: Double
+  init(leftId: String, rightId: String, value: Double, between: Double) {
     self.leftId = leftId
     self.rightId = rightId
     self.value = value
+    self.between = between
   }
 }
 
@@ -127,10 +129,11 @@ class Transitions: Sketch {
   func add(_ input: TransitionsInput) -> SketchUpdate<Transition> {
     var update = SketchUpdate<Transition>()
     let customId = getId(leftId: input.leftId, rightId: input.rightId)
-    let assoc = Transition(leftId: input.leftId, rightId: input.rightId, value: input.value, parentId: self.id, id: customId)
+    let assoc = Transition(leftId: input.leftId, rightId: input.rightId, value: input.value, between: input.between, parentId: self.id, id: customId)
     if let idx = transitions.index(of: assoc) {
+      transitions[idx].between = calculateMeanBetween(transitions[idx], assoc)
       transitions[idx].count += 1
-      transitions[idx].value = input.value
+      transitions[idx].value = assoc.value
       update.changed.insert(transitions[idx])
     } else {
       transitions.insert(assoc)
@@ -171,10 +174,11 @@ class Transitions: Sketch {
                              parentId: self.id,
                              id: customId)
       check.count = transition.count
+      check.between = transition.between
 
       if let idx = transitions.index(of: check) {
-        //merge(
-        transitions[idx].count += transition.count
+        transitions[idx].between = calculateMeanBetween(transitions[idx], check)
+        transitions[idx].count += check.count
         update.changed.insert(transitions[idx])
         update.merged = [(transitions[idx], transition)]
       } else {
@@ -193,12 +197,14 @@ class Transitions: Sketch {
       let customId = getId(leftId: transition.leftId, rightId: stateA)
       let check = Transition(leftId: transition.leftId, rightId: stateA, parentId: self.id, id: customId)
       check.count = transition.count
+      check.between = transition.between
       // TODO: This should be left nil, or we are duplicating samples. 
       // but couldn't make it work without doing this for now
       check.value = transition.value
-      
       if let idx = transitions.index(of: check) {
+        transitions[idx].between = calculateMeanBetween(transitions[idx], check)
         transitions[idx].count += check.count
+        update.changed.insert(transitions[idx])
         update.merged = [(transitions[idx], transition)]
       } else {
         transitions.insert(check)
@@ -211,6 +217,27 @@ class Transitions: Sketch {
     return update.distinct()
   }
 
+  /**
+  Calculate a new mean between value for two Transitions before they merge 
+   
+   - Parameters:
+   - tranition1: the first transition
+   - tranition2: the second transition
+   
+   - Returns: A double of the new between value
+  **/
+  func calculateMeanBetween(_ tranition1: Transition, _ transition2: Transition) -> Double {
+    // update our mean transit time
+    var newBetween = 0.0
+    if let tbetween = tranition1.between{
+      newBetween = tbetween
+    }
+    if let obetween = transition2.between {
+      let totalCount = Double(transition2.count + tranition1.count)
+      newBetween = (newBetween * Double(tranition1.count) + obetween * Double(transition2.count)) / totalCount
+    }
+    return newBetween
+  }
   /**
    Adds a transition
 
