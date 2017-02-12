@@ -175,6 +175,6 @@ class SetCheckOutIn {
     if let lastKnown = lastKnownState.value {
       return lastKnown
     }
-    return
+    return nil
   }
 }

@@ -326,9 +326,9 @@ public extension SetSDK {
                                                                  time: lastKnownState.end)
   }
   
-  public static func getStateInstance() -> (known: SetTransitionState?, last: SetTransitionState?) {
+  public static func getStateInstance() -> (current: SetTransitionState?, last: SetTransitionState?) {
     let lastKnownState = instance.checkOutIn.getCurrent()
     let lastState = instance.checkOutIn.lastState.value
-    return (known: lastKnownState, last: lastState)
+    return (current: lastKnownState, last: lastState)
   }
 }
