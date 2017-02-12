@@ -167,4 +167,8 @@ class SetCheckOutIn {
       lastState.value = lastState.value?.update(id: merged.0.id)
     }
   }
+  
+  func getCurrent() -> SetTransitionState? {
+    return uncertainState.value ?? lastKnownState.value ?? nil
+  }
 }
