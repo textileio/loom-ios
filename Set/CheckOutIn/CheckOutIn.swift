@@ -112,7 +112,7 @@ class SetCheckOutIn {
       
     // in this case, we are tracking an uncertain state that we see again. so let's update how long we've been there
     // if it passes the threshold, we should trigger the old transition we wern't certain about
-    case (.between, .known) where self.uncertainState.value != nil && self.uncertainState.value?.id == newState.id:
+    case (.between, .known) where self.uncertainState.value?.id == newState.id:
       if let uncertain = self.uncertainState.value {
         // Calculate the time passed since we left the last known place and returned to there
         let timeGap = calendar.dateComponents([.minute], from: uncertain.end, to: newState.start).minute!
