@@ -79,7 +79,7 @@ class SetCheckOutIn {
         self.uncertainState.value = uncertain.extend(end: newState.end)
         if let u = self.uncertainState.value, certaintyThreshold < u.duration {
           // our uncertain location just became certain
-          stateChange.value = (self.uncertainState.value!, self.lastKnownState.value!)
+          stateChange.value = (self.lastKnownState.value!, self.uncertainState.value!)
           self.lastKnownState.value = self.uncertainState.value
           self.uncertainState.value = nil
         }
@@ -124,7 +124,7 @@ class SetCheckOutIn {
           // We weren't gone for long, so just extend the dutation of our last known place
           self.uncertainState.value = uncertain.extend(end: newState.end)
           if certaintyThreshold < uncertain.duration {
-            stateChange.value = (self.uncertainState.value!, self.lastKnownState.value!)
+            stateChange.value = (self.lastKnownState.value!, self.uncertainState.value!)
             // our uncertain location just became certain
             self.lastKnownState.value = self.uncertainState.value
             self.uncertainState.value = nil
@@ -142,7 +142,7 @@ class SetCheckOutIn {
       if let uncertain = self.uncertainState.value, uncertain.id == newState.id {
         self.uncertainState.value = uncertain.extend(end: newState.end)
         if certaintyThreshold < uncertain.duration {
-          stateChange.value = (self.uncertainState.value!, self.lastKnownState.value!)
+          stateChange.value = (self.lastKnownState.value!, self.uncertainState.value!)
           // our uncertain location just became certain
           self.lastKnownState.value = self.uncertainState.value
           self.uncertainState.value = nil
