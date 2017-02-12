@@ -71,12 +71,37 @@ public class SetSDK {
   }
   
   fileprivate func syncPointsFromServer() -> Observable<Void> {
-    guard let userId = SetSDK.userId else { return Observable.empty() }
-    let pastTime = Date(timeIntervalSinceNow: -604800)
-    return SetAPIClient.instance.getSyncedPoints(forUserId: userId, start: pastTime, stop: Date())
-      .map { json in
-        return ()
+    return Observable<LocationService>.create { observer -> Disposable in
+      guard let userId = SetSDK.userId else {
+        observer.onCompleted()
+        return Disposables.create()
       }
+      let start = Date(timeIntervalSinceNow: -604800)
+      let stop = Date()
+      
+      self.shutDown()
+      self.resetRealm()
+      SetSDK.usingPersistence = true
+      let locationService = SyncedPointsLocationService(userId: userId, start: start, stop: stop)
+      SetSDK.locationService = locationService
+      observer.onNext(locationService)
+      observer.onCompleted()
+      return Disposables.create()
+    }
+    .do(onCompleted: { [weak self] in
+      guard let appToken = SetSDK.appToken,
+        let userId = SetSDK.userId,
+        let usingPersistence = SetSDK.usingPersistence,
+        let locationService = SetSDK.locationService
+        else {
+          fatalError("Unititialized SetSDK. Call SetSDK.initialize() before launching!")
+        }
+      self?.startModel(withLocationService: locationService, userId: userId, usingPersistence: usingPersistence)
+    })
+    .flatMap { locationService in
+      return locationService.locationData
+    }
+    .map { _ in return () }
   }
 
   fileprivate func launch(completion: @escaping (Error?) -> ()) {
@@ -105,11 +130,15 @@ public class SetSDK {
 
   fileprivate func reset() {
     shutDown()
-    try! FileManager.default.removeItem(at: realm.configuration.fileURL!)
-    realm = createRealm()
+    resetRealm()
     launch() { _ in
 
     }
+  }
+  
+  private func resetRealm() {
+    try! FileManager.default.removeItem(at: realm.configuration.fileURL!)
+    realm = createRealm()
   }
 
   private func startModel(withLocationService locationService: LocationService, userId: String, usingPersistence: Bool) {

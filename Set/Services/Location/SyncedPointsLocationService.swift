@@ -13,7 +13,11 @@ class SyncedPointsLocationService: LocationService {
   
   func start()  {
     SetAPIClient.instance.getSyncedPoints(forUserId: userId, start: begin, stop: end)
-      .subscribe(locationsSubject.asObserver())
+      .subscribe(onNext: { [weak self] point in
+        self?.locationsSubject.onNext(point)
+      }, onCompleted: { [weak self] in
+        self?.locationsSubject.onCompleted()
+      })
       .addDisposableTo(disposeBag)
   }
   
