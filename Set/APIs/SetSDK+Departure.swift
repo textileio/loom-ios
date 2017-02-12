@@ -42,21 +42,25 @@ public extension SetSDK {
     let stateDuration = end.timeIntervalSince1970 - start.timeIntervalSince1970
     var totalDuration = stateDuration + Double(round2five) * 60 + Double(round2sixty)
 
+    var maxWhenNotFound: (Double, Date) = (0.0, finalDate)
     var cdf = 0.0
     var maxCheckOutCDF = 0.0
     var maxDurationCDF = 0.0
+    let maxForwardWindow = 60*60*15.0 // how far forward to look for an optimal checkout, 15 hours
     // Walk forward in time until we find a threshold CDF of Checkout.CDF * Duration.CDF
-    while cdf <= 0.1 && totalDuration < 60*60*18 {
+    while cdf <= 0.25 && totalDuration < maxForwardWindow {
       totalDuration += increment
       finalDate = calendar.date(byAdding: .second, value: Int(increment), to: finalDate)!
 
-      let checkoutX = checkOutSketch.valueOf(end)
+      let checkoutX = checkOutSketch.valueOf(finalDate)
       if let c = checkout {
         var ccdf = 0.0
         if checkoutX < c.domainMin {
           ccdf = 0.0
         } else if checkoutX > c.domainMax {
-          ccdf = 1.0
+          // some confidence they will leave, but we've never seen this before
+          // intentionally equal to the while cdf<= statement above, to skip more scanning
+          ccdf = 0.11
         } else {
           ccdf = c.cdf(checkoutX)
         }
@@ -74,7 +78,7 @@ public extension SetSDK {
           } else if totalDuration < d.domainMin {
             dcdf = 0.0
           } else if d.domainMax < totalDuration {
-            dcdf = 1.0
+            dcdf = 0.11
           } else {
             dcdf = d.cdf(totalDuration) * Double(idCount.1)
           }
@@ -88,8 +92,19 @@ public extension SetSDK {
         maxDurationCDF = max(avgCdf, maxDurationCDF)
         cdf = maxCheckOutCDF * maxDurationCDF
       }
+      
+      if cdf > maxWhenNotFound.0 {
+        maxWhenNotFound = (cdf, finalDate)
+      }
     }
-
+    // in case we scanned the whole window, don't just give back the last value, give back the best found
+    if totalDuration >= maxForwardWindow {
+      cdf = maxWhenNotFound.0
+      finalDate = maxWhenNotFound.1
+      if cdf <= 0.121 {
+        cdf = 0.0
+      }
+    }
     return SetTimePrediction(finalDate, window: window, confidence: cdf)
   }
 

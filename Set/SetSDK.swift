@@ -285,16 +285,8 @@ public extension SetSDK {
     return instance.getPlaces()
   }
   
-  public static func getCheckOutInData() -> (lastKnownState: Observable<(SetTransitionState, Place)?>, lastState: Observable<SetTransitionState?>, stateChanges: Observable<((SetTransitionState, Place), (SetTransitionState, Place))>) {
-    return instance.getCheckOutInData()
-  }
-
   public static func getNow() -> (state: SetState, timestamp: Date) {
     return instance.getNow()
-  }
-  
-  public static func getDeparture(fromKnownState state: SetTransitionState, withWindow window: TimeInterval) -> SetTimePrediction? {
-    return instance.getDeparture(fromKnownState: state, withWindow: window)
   }
 
   public static func getNext() -> (state: SetState, timestamp: Date) {
@@ -326,9 +318,23 @@ public extension SetSDK {
                                                                  time: lastKnownState.end)
   }
   
+  /* START test helper methods */
+  
   public static func getStateInstance() -> (current: SetTransitionState?, last: SetTransitionState?) {
     let lastKnownState = instance.checkOutIn.getCurrent()
     let lastState = instance.checkOutIn.lastState.value
     return (current: lastKnownState, last: lastState)
   }
+  
+  public static func getStateInstanceFull() -> (uncertain: SetTransitionState?, known: SetTransitionState?, last: SetTransitionState?) {
+    let lastKnownState = instance.checkOutIn.lastKnownState.value
+    let uncertainState = instance.checkOutIn.uncertainState.value
+    let lastState = instance.checkOutIn.lastState.value
+    return (uncertain: uncertainState, known: lastKnownState, last: lastState)
+  }
+  
+  public static func getDeparture(fromKnownState state: SetTransitionState, withWindow window: TimeInterval) -> SetTimePrediction? {
+    return instance.getDeparture(fromKnownState: state, withWindow: window)
+  }
+
 }
