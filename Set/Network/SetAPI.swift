@@ -6,6 +6,7 @@ enum SetAPI {
   case verify(userId: String, token: String)
   case uploadPoints(userId: String, pointsJSON: [[String: Any]])
   case uploadClusters(userId: String, clustersJSON: [[String: Any]])
+  case geocodeVenues(userId: String, longitude: Double, latitude: Double)
 }
 
 extension SetAPI: TargetType {
@@ -40,12 +41,14 @@ extension SetAPI: TargetType {
       return "/users/\(userId)/points"
     case .uploadClusters(let userId, _):
       return "/users/\(userId)/clusters"
+    case .geocodeVenues(let userId, _, _):
+      return "/users/\(userId)/geocoder/venues"
     }
   }
 
   var method: Moya.Method {
     switch self {
-    case .signUp, .login, .verify, .uploadPoints, .uploadClusters:
+    case .signUp, .login, .verify, .uploadPoints, .uploadClusters, .geocodeVenues:
       return .post
     }
   }
@@ -70,6 +73,11 @@ extension SetAPI: TargetType {
         "features": clustersJSON,
         "type": "FeatureCollection"
       ]
+    case .geocodeVenues(_, let longitude, let latitude):
+      return [
+        "latitude": latitude,
+        "longitude": longitude
+      ]
     }
   }
 
@@ -77,21 +85,21 @@ extension SetAPI: TargetType {
     switch self {
     case .signUp, .login, .verify:
       return "".utf8Encoded
-    case .uploadPoints, .uploadClusters:
+    case .uploadPoints, .uploadClusters, .geocodeVenues:
       return "".utf8Encoded
     }
   }
 
   var task: Task {
     switch self {
-    case .signUp, .login, .verify, .uploadPoints, .uploadClusters:
+    case .signUp, .login, .verify, .uploadPoints, .uploadClusters, .geocodeVenues:
       return .request
     }
   }
 
   var parameterEncoding: Moya.ParameterEncoding {
     switch self {
-    case .signUp, .login, .verify, .uploadPoints, .uploadClusters:
+    case .signUp, .login, .verify, .uploadPoints, .uploadClusters, .geocodeVenues:
       return JSONEncoding.default
     }
   }

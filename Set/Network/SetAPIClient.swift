@@ -32,6 +32,16 @@ class SetAPIClient {
       }
   }
 
+  func geocodeVenues(withLongitude longitude: Double, withLatitude latitude: Double, forUserId userId: String) -> Observable<Response> {
+    print("GEOCODING")
+    return provider.request(.geocodeVenues(userId: userId, longitude: longitude, latitude: latitude))
+      .filterSuccessfulStatusCodes()
+//      .map { _ in return points }
+//    for venue in venues {
+//      print(venue)
+//    }
+  }
+
 //  lazy var syncClustersAction: Action<SetUser, Void> = Action(
 //    enabledIf: self.reachabilityService.reachability.map { $0.reachable },
 //    workFactory: { user -> Observable<Void> in
