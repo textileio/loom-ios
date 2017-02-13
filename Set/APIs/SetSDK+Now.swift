@@ -39,10 +39,15 @@ public extension SetSDK {
           stateBounds = .current(start: lastKnownTransitionState.start, end: endPrediction)
         }
       }
-
+      var label: String? = nil
+      if let home = getHome(), lastKnownPlace.id == home.id {
+        label = home.label
+      }
       let place = SetPlace(id: lastKnownPlace.id,
                            location: CLLocationCoordinate2D(latitude: lastKnownPlace.median[1],
-                                                            longitude: lastKnownPlace.median[0]))
+                                                            longitude: lastKnownPlace.median[0]),
+                           label: label)
+      
       state = .place(place: place,
                      bounds: stateBounds,
                      confidence: 1.0) // Confidence here refers to the place, the time bounds will have their own confidence levels

@@ -191,7 +191,7 @@ public class SetSDK {
     checkOutIn = SetCheckOutIn()
     placesSketch = Places(kmax: 3)
     transitionsSketch = Transitions()
-    occurrencesSketch = Occurrences()
+    occurrencesSketch = Occurrences(basis: .day)
     durationsSketch = Durations()
     checkOutSketch = Occurrences(basis: .day)
     checkInSketch = Occurrences(basis: .day)
