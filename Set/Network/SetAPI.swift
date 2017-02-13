@@ -48,8 +48,10 @@ extension SetAPI: TargetType {
 
   var method: Moya.Method {
     switch self {
-    case .signUp, .login, .verify, .uploadPoints, .uploadClusters, .geocodeVenues:
+    case .signUp, .login, .verify, .uploadPoints, .uploadClusters:
       return .post
+    case geocodeVenues:
+      return .get
     }
   }
 
