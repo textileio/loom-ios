@@ -1,5 +1,6 @@
 import Foundation
 import CoreLocation
+import Sketches
 
 public extension SetSDK {
   public func getHome() -> SetPlace? {
@@ -7,9 +8,12 @@ public extension SetSDK {
     if SetSDK.instance.placesSketch.places.count <= 2 { return nil }
     let places = SetSDK.instance.placesSketch.trim(byMassRatio: 0.0).sorted(by: { $0.mass > $1.mass })
     let home = places
-      .flatMap{($0, SetSDK.instance.occurrencesSketch.find(byAssociation: $0.id)?.variance)}
-      .filter{$0.1 != nil} // remove any where we have no varience data
-      .sorted(by: { $0.1! > $1.1! })
+      .flatMap{ place -> (Place, Double)? in
+        guard let varience = SetSDK.instance.occurrencesSketch.find(byAssociation: place.id)?.variance else { return nil }
+        return (place, varience)
+       }
+      .filter{$0.1 > 10000000}
+      .sorted(by: { $0.1 > $1.1 })
       .first
     if let home = home {
       return SetPlace(id: home.0.id,
