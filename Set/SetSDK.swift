@@ -341,5 +341,4 @@ public extension SetSDK {
   public static func getDeparture(fromKnownState state: SetTransitionState, withWindow window: TimeInterval) -> SetTimePrediction? {
     return instance.getDeparture(fromKnownState: state, withWindow: window)
   }
-
 }

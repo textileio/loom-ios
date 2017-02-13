@@ -23,4 +23,17 @@ public extension SetSDK {
     }
     return nil
   }
+  
+  private func getAddress(withCoordinates coordinates: CLLocationCoordinate2D, completionHandler: @escaping ((CLPlacemark?, Error?)->())) {
+    let lat: CLLocationDegrees = coordinates.latitude
+    let lon: CLLocationDegrees = coordinates.longitude
+    let rawLocation: CLLocation =  CLLocation(latitude: lat, longitude: lon)
+    CLGeocoder().reverseGeocodeLocation(rawLocation, completionHandler: {(placemarks, error) -> Void in
+      var placemark: CLPlacemark? = nil
+      if let pm: CLPlacemark = placemarks?[0] {
+        placemark = pm
+      }
+      completionHandler(placemark, error)
+    })
+  }
 }
