@@ -50,7 +50,7 @@ extension SetAPI: TargetType {
     switch self {
     case .signUp, .login, .verify, .uploadPoints, .uploadClusters:
       return .post
-    case geocodeVenues:
+    case .geocodeVenues:
       return .get
     }
   }
