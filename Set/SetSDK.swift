@@ -16,10 +16,13 @@ public class SetSDK {
   internal var checkOutSketch: Occurrences!
   internal var checkInSketch: Occurrences!
 
-  private let disposeBag = CompositeDisposable()
+  private var disposeBag = DisposeBag()
   private lazy var realm: Realm = self.createRealm()
   private var rawLocationPersistor: RawLocationPersistor!
   private var syncPoints: SyncPoints!
+  
+  private let queue = DispatchQueue(label: "set")
+  private lazy var scheduler: SchedulerType = ConcurrentDispatchQueueScheduler(queue: self.queue)
 
   fileprivate init() {}
   
@@ -70,6 +73,28 @@ public class SetSDK {
     return (lastKnownState: lastKnown, lastState: last, stateChanges: changes)
   }
   
+  fileprivate func testSync() {
+    guard let userId = SetSDK.userId else {
+      return
+    }
+    
+    let begin = Date(timeIntervalSinceNow: -604800)
+    let end = Date()
+    
+    self.shutDown()
+    self.resetRealm()
+    
+    let locationService = SyncedPointsLocationService(userId: userId, start: begin, stop: end)
+    
+    SetSDK.locationService = locationService
+    
+    startModel(withLocationService: locationService, userId: userId, usingPersistence: true)
+    
+    locationService.locationData.subscribe(onCompleted: {
+      print("DONE")
+    })
+  }
+  
   fileprivate func syncPointsFromServer() -> Observable<Void> {
     return Observable<LocationService>.create { observer -> Disposable in
       guard let userId = SetSDK.userId else {
@@ -81,22 +106,18 @@ public class SetSDK {
       
       self.shutDown()
       self.resetRealm()
-      SetSDK.usingPersistence = true
       let locationService = SyncedPointsLocationService(userId: userId, start: start, stop: stop)
-      SetSDK.locationService = locationService
       observer.onNext(locationService)
       observer.onCompleted()
       return Disposables.create()
     }
-    .do(onCompleted: { [weak self] in
+    .do(onNext: { [weak self] locationService in
       guard let appToken = SetSDK.appToken,
-        let userId = SetSDK.userId,
-        let usingPersistence = SetSDK.usingPersistence,
-        let locationService = SetSDK.locationService
+        let userId = SetSDK.userId
         else {
           fatalError("Unititialized SetSDK. Call SetSDK.initialize() before launching!")
         }
-      self?.startModel(withLocationService: locationService, userId: userId, usingPersistence: usingPersistence)
+      self?.startModel(withLocationService: locationService, userId: userId, usingPersistence: true)
     })
     .flatMap { locationService in
       return locationService.locationData
@@ -125,7 +146,7 @@ public class SetSDK {
     if let locationService = SetSDK.locationService {
       locationService.stop()
     }
-    disposeBag.dispose()
+    disposeBag = DisposeBag()
   }
 
   fileprivate func reset() {
@@ -137,8 +158,9 @@ public class SetSDK {
   }
   
   private func resetRealm() {
-    try! FileManager.default.removeItem(at: realm.configuration.fileURL!)
-    realm = createRealm()
+    try! realm.write {
+      realm.deleteAll()
+    }
   }
 
   private func startModel(withLocationService locationService: LocationService, userId: String, usingPersistence: Bool) {
@@ -161,8 +183,9 @@ public class SetSDK {
       .updateSketch(places: placesSketch)
 
     // Subscribe CheckOutIn to placeUpdates
-    let checkOutInDisposable = placesUpdates.subscribe(checkOutIn.placesObserver)
-    _ = disposeBag.insert(checkOutInDisposable)
+    placesUpdates
+      .subscribe(checkOutIn.placesObserver)
+      .addDisposableTo(disposeBag)
 
     // Maintain checkouts sketch
     let checkOutAdditions = checkOutIn.stateChanges
@@ -200,31 +223,25 @@ public class SetSDK {
       
       // Only write points to Realm for syncing if we're using the real location service
       if locationService is SetLocationService {
-        let d0 = rawLocationData.subscribe(mapper.writer())
-        _ = disposeBag.insert(d0)
+        rawLocationData
+          .subscribe(mapper.writer())
+          .addDisposableTo(disposeBag)
         syncPoints = SyncPoints(realm: realm, userId: userId)
       }
       
       
-      let d1 = placesUpdates.subscribe(mapper.writer())
-      let d2 = checkOutIn.stateChanges.map { $0.1 }.subscribe(mapper.writer())
-      let d3 = occurrencesUpdates.subscribe(mapper.writer())
-      let d4 = transitionsUpdates.subscribe(mapper.writer())
-      let d5 = durationsUpdates.subscribe(mapper.writer())
-      let d6 = checkOutUpdates.subscribe(mapper.writer())
-      let d7 = checkInUpdates.subscribe(mapper.writer())
-      _ = disposeBag.insert(d1)
-      _ = disposeBag.insert(d2)
-      _ = disposeBag.insert(d3)
-      _ = disposeBag.insert(d4)
-      _ = disposeBag.insert(d5)
-      _ = disposeBag.insert(d6)
-      _ = disposeBag.insert(d7)
+      placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      checkOutIn.stateChanges.map { $0.1 }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      occurrencesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      transitionsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      checkOutUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      checkInUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
     } else {
-      _ = disposeBag.insert(occurrencesUpdates.subscribe {})
-      _ = disposeBag.insert(durationsUpdates.subscribe {})
-      _ = disposeBag.insert(checkInUpdates.subscribe {})
-      _ = disposeBag.insert(checkOutUpdates.subscribe {})
+      occurrencesUpdates.subscribe {}.addDisposableTo(disposeBag)
+      durationsUpdates.subscribe {}.addDisposableTo(disposeBag)
+      checkInUpdates.subscribe {}.addDisposableTo(disposeBag)
+      checkOutUpdates.subscribe {}.addDisposableTo(disposeBag)
     }
 
     locationService.start()
@@ -402,6 +419,10 @@ public extension SetSDK {
   
   public static func syncPointsFromServer() -> Observable<Void> {
     return instance.syncPointsFromServer()
+  }
+  
+  public static func testSync() {
+    return instance.testSync()
   }
 
 }

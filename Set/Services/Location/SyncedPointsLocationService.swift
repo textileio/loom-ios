@@ -11,10 +11,20 @@ class SyncedPointsLocationService: LocationService {
   
   private var disposeBag = DisposeBag()
   
+  private var pointCount = 0
+  
   func start()  {
     SetAPIClient.instance.getSyncedPoints(forUserId: userId, start: begin, stop: end)
+      .do(onNext: { [weak self] points in
+        self?.pointCount = points.count
+      })
+      .flatMap { points in
+        Observable.from(points)
+      }
       .subscribe(onNext: { [weak self] point in
         self?.locationsSubject.onNext(point)
+        self?.pointCount -= 1
+        print("POINT COUNT = \(self?.pointCount)")
       }, onCompleted: { [weak self] in
         self?.locationsSubject.onCompleted()
       })

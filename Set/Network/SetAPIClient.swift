@@ -34,14 +34,14 @@ class SetAPIClient {
       }
   }
   
-  func getSyncedPoints(forUserId userId: String, start: Date, stop: Date) -> Observable<SetPoint> {
+  func getSyncedPoints(forUserId userId: String, start: Date, stop: Date) -> Observable<[SetPoint]> {
     return provider.request(.getPoints(userId: userId, start: start, stop: stop))
       .filterSuccessfulStatusCodes()
       .mapJSON()
       .map { jsonData in
         return JSON(jsonData)
       }
-      .flatMap { json -> Observable<SetPoint> in
+      .map { json -> [SetPoint] in
         let dateFormatter = DateFormatter()
         dateFormatter.dateFormat =  "yyyy-MM-dd'T'HH:mm:ss.SSSX"
         let points = json["features"].array?
@@ -63,7 +63,7 @@ class SetAPIClient {
           }
           .flatMap { $0 }
         
-        return Observable.from(points ?? [])
+        return points ?? []
       }
   }
 
