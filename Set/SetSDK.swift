@@ -318,6 +318,11 @@ public extension SetSDK {
                                                                  time: lastKnownState.end)
   }
   
+  
+  public static func getHome() -> SetPlace? {
+    return instance.getHome()
+  }
+  
   /* START test helper methods */
   
   public static func getStateInstance() -> (current: SetTransitionState?, last: SetTransitionState?) {
