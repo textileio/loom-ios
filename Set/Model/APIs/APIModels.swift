@@ -43,12 +43,13 @@ public struct SetTimePrediction {
   public var confidence: Double
   public let window: TimeInterval
 
-  var windowStart: Date {
+  public var windowStart: Date {
     get {
       return date - window / 2.0
     }
   }
-  var windowEnd: Date {
+  
+  public var windowEnd: Date {
     get {
       return date + window / 2.0
     }
@@ -67,7 +68,7 @@ public enum SetBounds {
   case current(start: Date, end: SetTimePrediction)
   case future(start: SetTimePrediction, end: SetTimePrediction)
 
-  var duration: TimeInterval {
+  public var duration: TimeInterval {
     switch self {
     case .unknown:
       return 0
@@ -80,7 +81,7 @@ public enum SetBounds {
     }
   }
 
-  var rawBounds: (start: Date, end: Date) {
+  public var rawBounds: (start: Date, end: Date) {
     switch self {
     case .unknown:
       return (Date(timeIntervalSince1970: 0.0), Date(timeIntervalSince1970: 0.0))
@@ -99,7 +100,7 @@ public enum SetState {
   case place(place: SetPlace, bounds: SetBounds, confidence: Double)
   case trip(trip: SetTrip, bounds: SetBounds, confidence: Double)
 
-  var id: String {
+  public var id: String {
     switch self {
     case .unknown:
       return ""
@@ -110,7 +111,7 @@ public enum SetState {
     }
   }
 
-  var bounds: SetBounds {
+  public var bounds: SetBounds {
     switch self {
     case .unknown:
       return .unknown
@@ -121,7 +122,7 @@ public enum SetState {
     }
   }
 
-  var confidence: Double {
+  public var confidence: Double {
     switch self {
     case .unknown:
       return 0
