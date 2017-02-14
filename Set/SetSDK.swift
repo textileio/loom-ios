@@ -280,11 +280,15 @@ public extension SetSDK {
   public static func getPoints() -> Observable<([SetPoint], RealmChangeset?)> {
     return instance.getPoints()
   }
-  
+
   public static func getPlaces() -> Observable<[Place]> {
     return instance.getPlaces()
   }
-  
+
+  public static func getCheckOutInData() -> (lastKnownState: Observable<(SetTransitionState, Place)?>, lastState: Observable<SetTransitionState?>, stateChanges: Observable<((SetTransitionState, Place), (SetTransitionState, Place))>) {
+    return instance.getCheckOutInData()
+  }
+
   public static func getNow() -> (state: SetState, timestamp: Date) {
     return instance.getNow()
   }
@@ -293,16 +297,32 @@ public extension SetSDK {
     return instance.getNext()
   }
 
+  public static func getNext(fromState: SetState) -> (state: SetState, timestamp: Date) {
+    return instance.getNext(fromState: fromState)
+  }
+
   public static func getNext(withDepth depth: SetNextDepth) -> (states: [SetState], timestamp: Date) {
     return instance.getNext(withDepth: depth)
+  }
+
+  public static func getNext(fromState: SetState, withDepth depth: SetNextDepth) -> (states: [SetState], timestamp: Date) {
+    return instance.getNext(fromState: fromState, withDepth: depth)
   }
 
   public static func getAllNext() -> (states: [SetState], timestamp: Date) {
     return instance.getAllNext()
   }
 
+  public static func getAllNext(fromState: SetState) -> (states: [SetState], timestamp: Date) {
+    return instance.getAllNext(fromState: fromState)
+  }
+
   public static func getAllNext(withDepth depth: SetNextDepth) -> (states: [[SetState]], timestamp: Date) {
     return instance.getAllNext(withDepth: depth)
+  }
+
+  public static func getAllNext(fromState: SetState, withDepth depth: SetNextDepth) -> (states: [[SetState]], timestamp: Date) {
+    return instance.getAllNext(fromState: fromState, withDepth: depth)
   }
 
   public static func getHome() -> SetPlace? {

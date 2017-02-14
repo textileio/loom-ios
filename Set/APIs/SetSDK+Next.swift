@@ -7,16 +7,7 @@ public extension SetSDK {
     return getNext(fromState: getNow().state)
   }
 
-  public func getNext(withDepth depth: SetNextDepth) -> (states: [SetState], timestamp: Date) {
-    var nextStates: [SetState] = [getNext().state]
-    for i in 1...depth.rawValue-1 {
-      nextStates.append(getNext(fromState: nextStates[i-1]).state)
-    }
-
-    return (nextStates, Date())
-  }
-
-  internal func getNext(fromState: SetState) -> (state: SetState, timestamp: Date) {
+  public func getNext(fromState: SetState) -> (state: SetState, timestamp: Date) {
     switch fromState {
     case .unknown:
       return (.unknown, Date())
@@ -28,27 +19,38 @@ public extension SetSDK {
     default: break
     }
 
-    // Determine if we have any prior knowledge about this from state
-    // If not, we'll use FromUnkown to estimate next arrive at a known state
-    // If so, we'll use use the Markov model to get the next likely state
-    let transitionsFromCount = transitionsSketch.visitationCountFrom(leftId: fromState.id)
-    if transitionsFromCount == 0 {
-      return (getNext(fromState: fromState,
-                      withPrediction: FromUnknown(places: placesSketch,
-                                                  checkins: checkInSketch,
-                                                  transitions: transitionsSketch,
-                                                  durations: durationsSketch).next(leftId: fromState.id,
-                                                                                   time: fromState.bounds.rawBounds.end)), Date())
-    }
-
-    // Get a prediction from our semi-Markov model
+    // Try to get a prediction from our semi-Markov model
     let prediction = Markov(transitions: transitionsSketch, durations: durationsSketch)
       .next(leftId: fromState.id, duration: fromState.bounds.duration, extendableDuration: false)
 
-    return (getNext(fromState: fromState, withPrediction: prediction), Date())
+    if let prediction = prediction {
+      return (getNext(fromState: fromState, withPrediction: prediction), Date())
+    }
+
+    // We don't have any prior knowledge about this from state
+    // So, we'll use FromUnkown to estimate next arrive at a known state
+    return (getNext(fromState: fromState,
+                    withPrediction: FromUnknown(places: placesSketch,
+                                                checkins: checkInSketch,
+                                                transitions: transitionsSketch,
+                                                durations: durationsSketch).next(leftId: fromState.id,
+                                                                                 time: fromState.bounds.rawBounds.end)), Date())
   }
 
-  internal func getNext(fromState: SetState, withPrediction prediction: FromUnknownPrediction?) -> SetState {
+  public func getNext(withDepth depth: SetNextDepth) -> (states: [SetState], timestamp: Date) {
+    return getNext(fromState: getNow().state, withDepth: depth)
+  }
+
+  public func getNext(fromState: SetState, withDepth depth: SetNextDepth) -> (states: [SetState], timestamp: Date) {
+    var nextStates: [SetState] = [getNext(fromState: fromState).state]
+    for i in 1...depth.rawValue-1 {
+      nextStates.append(getNext(fromState: nextStates[i-1]).state)
+    }
+
+    return (nextStates, Date())
+  }
+
+  func getNext(fromState: SetState, withPrediction prediction: FromUnknownPrediction?) -> SetState {
     guard let prediction = prediction else {
       return .unknown
     }
@@ -84,7 +86,7 @@ public extension SetSDK {
                   confidence: fromState.confidence * prediction.probability)
   }
 
-  internal func getNext(fromState: SetState, withPrediction prediction: MarkovPrediction) -> SetState {
+  func getNext(fromState: SetState, withPrediction prediction: MarkovPrediction) -> SetState {
 
     // Look up the predicted next place from our existing places
     guard let existingSketchPlace = placesSketch.find(byId: prediction.rightId) else {
