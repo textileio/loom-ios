@@ -20,22 +20,29 @@ struct Markov {
    
    - Returns: A tuple of best match (probability, rightId, duration)
    */
-  func next(leftId: String, duration: TimeInterval, extendableDuration: Bool = true) -> MarkovPrediction {
+  func next(leftId: String, duration: TimeInterval, extendableDuration: Bool = true) -> MarkovPrediction? {
+    /// get all transitions that start at leftId
+    let allTransitions = transitions.queryFrom(leftId: leftId)
+
+    // if we don't have any transitions, we can't do anything here
+    guard allTransitions.count > 0 else {
+      return nil
+    }
+
+    /// the rightId of the highest probability
+    var rightId = ""
+    /// the sum of probabilities from all possible scenarios
+    var totalProb = 0.0
+    /// the duration of the most probable transition
+    var transitionDuration = 0.0
+    /// a simple count of all transitions that have been seen starting at leftId
+    /// if this value was Zero, that's where we can try to get a guess outside of Markov
+    let allTransitionsCount = Double(allTransitions.count)
+
     /// look for the single exact best next prediction if you checkout of leftId after duration (no longer)
     if !extendableDuration {
       /// the highest observed probability
       var maxProb = DBL_MIN
-      /// the rightId of the highest probability
-      var rightId = ""
-      /// the sum of probabilities from all possible scenarios
-      var totalProb = 0.0
-      /// the duration of the most probable transition
-      var transitionDuration = 0.0
-      /// get all transitions that start at leftId
-      let allTransitions = transitions.queryFrom(leftId: leftId)
-      /// a simple count of all transitions that have been seen starting at leftId
-      /// if this value was Zero, that's where we can try to get a guess outside of Markov
-      let allTransitionsCount = Double(allTransitions.count)
       /// get all transitions that start at leftId
       for transition in allTransitions {
         /// calculate the probability of this transition compared to all transitions
@@ -77,19 +84,8 @@ struct Markov {
       var maxPeakProb = DBL_MIN
       /// the final duration where probability starts decreasing again
       var peakDuration = 0.0
-      /// the destination if you leave right now
-      var rightId = ""
       /// the destination if you wait until the peak duration
       var peakRightId = ""
-      /// the total observed probabilities across all possible transitions
-      var totalProb = 0.0
-      /// the duration of the most probable transition
-      var transitionDuration = 0.0
-      /// get all transitions that start at leftId
-      let allTransitions = transitions.queryFrom(leftId: leftId)
-      /// a simple count of all transitions that have been seen starting at leftId
-      /// if this value was Zero, that's where we can try to get a guess outside of Markov
-      let allTransitionsCount = Double(allTransitions.count)
       /// get all transitions that start at leftId
       for transition in allTransitions {
         /// just the probability of seeing this transition at all
@@ -176,12 +172,19 @@ struct Markov {
    
    - Returns: An array of MarkovNexts
    */
-  func allNext(leftId: String, duration: TimeInterval) -> [MarkovPrediction] {
+  func allNext(leftId: String, duration: TimeInterval) -> [MarkovPrediction]? {
+
+    let allTransitions = transitions.queryFrom(leftId: leftId)
+    // if we don't have any transitions, we can't do anything here
+    guard allTransitions.count > 0 else {
+      return nil
+    }
+
     var results = [MarkovPrediction]()
     var tmpResults = [(String, TimeInterval, Double)]()
     var totalProb = 0.0
-    let allTransitions = transitions.queryFrom(leftId: leftId)
     let allTransitionsCount = Double(allTransitions.count)
+
     for transition in allTransitions {
       var prob = Double(transition.count) / allTransitionsCount
       if let histogram = durations.histograms.filter({ $0.association == transition.id }).first {
