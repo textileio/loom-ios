@@ -53,7 +53,8 @@ class SetAPIClient {
               let timestamp = json["properties"]["timestamp"].string,
               let motionType = json["properties"]["motion_type"].int,
               let activityType = SetActivityType(rawValue: motionType),
-              let date = dateFormatter.date(from: timestamp)
+//              let date = dateFormatter.date(from: timestamp)
+              let date = Date.Formatter.iso8601.date(from: timestamp)
               else { return nil }
             
             let coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)

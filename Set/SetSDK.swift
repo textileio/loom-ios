@@ -78,8 +78,8 @@ public class SetSDK {
       return
     }
     
-    let begin = Date(timeIntervalSinceNow: -604800)
-    let end = Date()
+    let begin = Date(timeIntervalSince1970: 1483603200)
+    let end = Date(timeIntervalSince1970: 1484380800)
     
     self.shutDown()
     self.resetRealm()

@@ -16,18 +16,27 @@ class SyncedPointsLocationService: LocationService {
   func start()  {
     SetAPIClient.instance.getSyncedPoints(forUserId: userId, start: begin, stop: end)
       .do(onNext: { [weak self] points in
-        self?.pointCount = points.count
+        guard let `self` = self else { return }
+        print("Got \(points.count) points")
+        var i = 0
+        func publish(_ point: SetPoint, completion: @escaping () -> Void) {
+          DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+            self.locationsSubject.onNext(point)
+            print("published: \(i)")
+            completion()
+          }
+        }
+        func publishCompletion() {
+          if i < points.count {
+            publish(points[i], completion: publishCompletion)
+            i += 1
+          } else {
+            self.locationsSubject.onCompleted()
+          }
+        }
+        publishCompletion()
       })
-      .flatMap { points in
-        Observable.from(points)
-      }
-      .subscribe(onNext: { [weak self] point in
-        self?.locationsSubject.onNext(point)
-        self?.pointCount -= 1
-        print("POINT COUNT = \(self?.pointCount)")
-      }, onCompleted: { [weak self] in
-        self?.locationsSubject.onCompleted()
-      })
+      .subscribe {}
       .addDisposableTo(disposeBag)
   }
   
