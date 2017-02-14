@@ -7,10 +7,10 @@ public extension SetSDK {
     guard let id = state.id else {
       return nil
     }
-    return getDeparture(fromKnownStateId: id, withStart: state.start, withEnd: state.end, withWindow: window)
+    return getDeparture(fromKnownStateId: id, withEnd: state.end, withWindow: window)
   }
 
-  internal func getDeparture(fromKnownStateId stateId: String, withStart start: Date, withEnd end: Date, withWindow window: TimeInterval = 300.0) -> SetTimePrediction {
+  internal func getDeparture(fromKnownStateId stateId: String, withEnd end: Date, withWindow window: TimeInterval = 300.0) -> SetTimePrediction {
     let calendar = Calendar.current
     // This section just makes the api always give back whole 5 minute dates
     // I needed to do this, or the minor variations between a prediction now and another one 10 seconds from now, may make the predicted exit data move around a bit

@@ -7,8 +7,8 @@ struct TransitionsInput {
   let leftId: String
   let rightId: String
   let value: Double
-  let between: Double
-  init(leftId: String, rightId: String, value: Double, between: Double) {
+  let between: TimeInterval
+  init(leftId: String, rightId: String, value: Double, between: TimeInterval) {
     self.leftId = leftId
     self.rightId = rightId
     self.value = value
@@ -226,17 +226,12 @@ class Transitions: Sketch {
    
    - Returns: A double of the new between value
   **/
-  func calculateMeanBetween(_ tranition1: Transition, _ transition2: Transition) -> Double {
+  func calculateMeanBetween(_ tranition1: Transition, _ transition2: Transition) -> TimeInterval {
     // update our mean transit time
-    var newBetween = 0.0
-    if let tbetween = tranition1.between{
-      newBetween = tbetween
-    }
-    if let obetween = transition2.between {
-      let totalCount = Double(transition2.count + tranition1.count)
-      newBetween = (newBetween * Double(tranition1.count) + obetween * Double(transition2.count)) / totalCount
-    }
-    return newBetween
+    let totalCount = Double(transition2.count + tranition1.count)
+    return (tranition1.between * Double(tranition1.count)
+      + transition2.between * Double(transition2.count))
+      / totalCount
   }
   /**
    Adds a transition

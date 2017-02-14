@@ -72,7 +72,6 @@ public extension SetSDK {
 
     // Because it's known, we can get a prediction for the end of the next state bounds
     let nextStateBoundsEndPrediction = getDeparture(fromKnownStateId: prediction.rightId,
-                                                    withStart: fromState.bounds.rawBounds.start,
                                                     withEnd: prediction.arrival.date)
 
     // Make the next state bounds
@@ -104,18 +103,20 @@ public extension SetSDK {
 
     // Get a prediction for the end of the next state bounds
     var nextStateBoundsEndPrediction = getDeparture(fromKnownStateId: nextPlace.id,
-                                                    withStart: fromState.bounds.rawBounds.start,
-                                                    withEnd: fromState.bounds.rawBounds.end)
+                                                    withEnd: fromState.bounds.rawBounds.end + prediction.transitionDuration)
 
     // Make the next state bounds
     var nextStateBounds: SetBounds = .unknown
     switch fromState.bounds {
     case .unknown: break // case is gaurded above, will never be called
     case let .past(_, end):
-      nextStateBounds = .future(start: SetTimePrediction(end), end: nextStateBoundsEndPrediction)
+      nextStateBounds = .future(start: SetTimePrediction(end + prediction.transitionDuration), end: nextStateBoundsEndPrediction)
     case let .current(_, end), let .future(_, end):
       nextStateBoundsEndPrediction.confidence *= end.confidence
-      nextStateBounds = .future(start: end, end: nextStateBoundsEndPrediction)
+      let nextStateBoundsStartPrediction = SetTimePrediction(end.date + prediction.transitionDuration,
+                                                             window: end.window,
+                                                             confidence: end.confidence)
+      nextStateBounds = .future(start: nextStateBoundsStartPrediction, end: nextStateBoundsEndPrediction)
     }
 
     // Finally, make the next state

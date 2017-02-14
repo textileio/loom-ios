@@ -3,17 +3,27 @@ import Foundation
 public struct MarkovPrediction {
   let leftId: String
   let rightId: String
-  let duration: Double
+  let duration: TimeInterval
+  let transitionDuration: TimeInterval
   let probability: Double
-  let peakRightId: String
-  let peakDuration: Double
-  let peakProbability: Double
   let normalization: Double
+  let peakRightId: String
+  let peakDuration: TimeInterval
+  let peakProbability: Double
 
-  init(leftId: String, rightId: String, duration: TimeInterval, probability: Double, normalization: Double, peakRightId: String? = nil, peakDuration: Double? = nil, peakProbability: Double? = nil) {
+  init(leftId: String,
+       rightId: String,
+       duration: TimeInterval,
+       transitionDuration: TimeInterval,
+       probability: Double,
+       normalization: Double,
+       peakRightId: String? = nil,
+       peakDuration: TimeInterval? = nil,
+       peakProbability: Double? = nil) {
     self.leftId = leftId
     self.rightId = rightId
     self.duration = duration
+    self.transitionDuration = transitionDuration
     self.probability = probability
     self.peakRightId = peakRightId ?? rightId
     self.peakDuration = peakDuration ?? duration
