@@ -304,12 +304,35 @@ public extension SetSDK {
   public static func getAllNext(withDepth depth: SetNextDepth) -> (states: [[SetState]], timestamp: Date) {
     return instance.getAllNext(withDepth: depth)
   }
-  
-  public static func getNextFromUnknown() -> FromUnknownPrediction? {
+
+  public static func getHome() -> SetPlace? {
+    return instance.getHome()
+  }
+
+  // MARK: Internal test helper methods
+
+  internal static func getStateInstance() -> (current: SetTransitionState?, last: SetTransitionState?) {
+    let lastKnownState = instance.checkOutIn.getCurrent()
+    let lastState = instance.checkOutIn.lastState.value
+    return (current: lastKnownState, last: lastState)
+  }
+
+  internal static func getStateInstanceFull() -> (uncertain: SetTransitionState?, known: SetTransitionState?, last: SetTransitionState?) {
+    let lastKnownState = instance.checkOutIn.lastKnownState.value
+    let uncertainState = instance.checkOutIn.uncertainState.value
+    let lastState = instance.checkOutIn.lastState.value
+    return (uncertain: uncertainState, known: lastKnownState, last: lastState)
+  }
+
+  internal static func getDeparture(fromKnownState state: SetTransitionState, withWindow window: TimeInterval) -> SetTimePrediction? {
+    return instance.getDeparture(fromKnownState: state, withWindow: window)
+  }
+
+  internal static func getNextFromUnknown() -> FromUnknownPrediction? {
     guard let lastKnownState = instance.checkOutIn.lastKnownState.value,
       let lastKnownStateId = lastKnownState.id,
       let lastKnownPlace = instance.placesSketch.find(byId: lastKnownStateId) else {
-      return nil
+        return nil
     }
     return FromUnknown(places: instance.placesSketch,
                        checkins: instance.checkInSketch,
@@ -317,28 +340,5 @@ public extension SetSDK {
                        durations: instance.durationsSketch).next(leftId: lastKnownPlace.id,
                                                                  time: lastKnownState.end)
   }
-  
-  
-  public static func getHome() -> SetPlace? {
-    return instance.getHome()
-  }
-  
-  /* START test helper methods */
-  
-  public static func getStateInstance() -> (current: SetTransitionState?, last: SetTransitionState?) {
-    let lastKnownState = instance.checkOutIn.getCurrent()
-    let lastState = instance.checkOutIn.lastState.value
-    return (current: lastKnownState, last: lastState)
-  }
-  
-  public static func getStateInstanceFull() -> (uncertain: SetTransitionState?, known: SetTransitionState?, last: SetTransitionState?) {
-    let lastKnownState = instance.checkOutIn.lastKnownState.value
-    let uncertainState = instance.checkOutIn.uncertainState.value
-    let lastState = instance.checkOutIn.lastState.value
-    return (uncertain: uncertainState, known: lastKnownState, last: lastState)
-  }
-  
-  public static func getDeparture(fromKnownState state: SetTransitionState, withWindow window: TimeInterval) -> SetTimePrediction? {
-    return instance.getDeparture(fromKnownState: state, withWindow: window)
-  }
+
 }

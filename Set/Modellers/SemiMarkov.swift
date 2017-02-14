@@ -29,6 +29,8 @@ struct Markov {
       var rightId = ""
       /// the sum of probabilities from all possible scenarios
       var totalProb = 0.0
+      /// the duration of the most probable transition
+      var transitionDuration = 0.0
       /// get all transitions that start at leftId
       let allTransitions = transitions.queryFrom(leftId: leftId)
       /// a simple count of all transitions that have been seen starting at leftId
@@ -56,6 +58,7 @@ struct Markov {
         if prob > maxProb {
           maxProb = prob
           rightId = transition.rightId
+          transitionDuration = transition.between
         }
       }
       /// Reduce +inf records to just be 100%
@@ -64,6 +67,7 @@ struct Markov {
       return MarkovPrediction(leftId: leftId,
                               rightId: rightId,
                               duration: duration,
+                              transitionDuration: transitionDuration,
                               probability: maxProb,
                               normalization: totalProb)
     } else {
@@ -79,6 +83,8 @@ struct Markov {
       var peakRightId = ""
       /// the total observed probabilities across all possible transitions
       var totalProb = 0.0
+      /// the duration of the most probable transition
+      var transitionDuration = 0.0
       /// get all transitions that start at leftId
       let allTransitions = transitions.queryFrom(leftId: leftId)
       /// a simple count of all transitions that have been seen starting at leftId
@@ -139,6 +145,7 @@ struct Markov {
         if nowProb > maxNowProb {
           maxNowProb = nowProb
           rightId = transition.rightId
+          transitionDuration = transition.between
         }
         /// record our best move if allowed to dwell
         if peakProb > maxPeakProb {
@@ -151,6 +158,7 @@ struct Markov {
       return MarkovPrediction(leftId: leftId,
                               rightId: rightId,
                               duration: duration,
+                              transitionDuration: transitionDuration,
                               probability: min(maxNowProb, 1.0),
                               normalization: totalProb,
                               peakRightId: peakRightId,
@@ -170,7 +178,7 @@ struct Markov {
    */
   func allNext(leftId: String, duration: TimeInterval) -> [MarkovPrediction] {
     var results = [MarkovPrediction]()
-    var tmpResults = [(String, Double)]()
+    var tmpResults = [(String, TimeInterval, Double)]()
     var totalProb = 0.0
     let allTransitions = transitions.queryFrom(leftId: leftId)
     let allTransitionsCount = Double(allTransitions.count)
@@ -188,13 +196,14 @@ struct Markov {
         prob *= cdf
       }
       totalProb += prob
-      tmpResults.append((transition.rightId, prob))
+      tmpResults.append((transition.rightId, transition.between, prob))
     }
     for result in tmpResults {
       results.append(MarkovPrediction(leftId: leftId,
                                       rightId: result.0,
                                       duration: duration,
-                                      probability: result.1,
+                                      transitionDuration: result.1,
+                                      probability: result.2,
                                       normalization: totalProb))
     }
 
