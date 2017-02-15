@@ -20,7 +20,7 @@ class SyncedPointsLocationService: LocationService {
         print("Got \(points.count) points")
         var i = 0
         func publish(_ point: SetPoint, completion: @escaping () -> Void) {
-          DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+          DispatchQueue.main.asyncAfter(deadline: .now() + 0.01) {
             self.locationsSubject.onNext(point)
             print("published: \(i)")
             completion()

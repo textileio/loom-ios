@@ -78,13 +78,13 @@ public class SetSDK {
       return
     }
     
-    let begin = Date(timeIntervalSince1970: 1483603200)
-    let end = Date(timeIntervalSince1970: 1484380800)
+    let begin = Date(timeIntervalSince1970: 1483862400)
+    let end = Date(timeIntervalSince1970: 1484467200)
     
     self.shutDown()
     self.resetRealm()
     
-    let locationService = SyncedPointsLocationService(userId: userId, start: begin, stop: end)
+    let locationService = SyncedPointsLocationService(userId: "PHONE_REMOVED", start: begin, stop: end)
     
     SetSDK.locationService = locationService
     
