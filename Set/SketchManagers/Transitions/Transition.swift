@@ -10,7 +10,7 @@ final class Transition: Sketchable {
   /// Right identifier
   var rightId: String
   /// Value of the transition, can be used for whatever
-  var value: Double
+  var value: Double?
   // Tracks any discrete value on the transition. initially tracking mean time between the two states (transit time)
   var between: TimeInterval
   /// Count of transition occurrences
@@ -35,7 +35,7 @@ final class Transition: Sketchable {
    
    - Returns: A bin.
    */
-  init(leftId: String, rightId: String, value: Double = 0.0, between: TimeInterval = 0.0, lastObserved: Date, parentId: String, id: String? = nil) {
+  init(leftId: String, rightId: String, value: Double? = nil, between: TimeInterval = 0.0, lastObserved: Date, parentId: String, id: String? = nil) {
     self.id = id ?? UUID().uuidString
     self.leftId = leftId
     self.rightId = rightId
