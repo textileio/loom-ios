@@ -38,8 +38,8 @@ public class SetSDK {
   }
   
   fileprivate func getCheckOutInData() -> (lastKnownState: Observable<(SetTransitionState, Place)?>, lastState: Observable<SetTransitionState?>, stateChanges: Observable<((SetTransitionState, Place), (SetTransitionState, Place))>) {
-    let lastKnown = checkOutIn.lastKnownState
-      .asObservable()
+    let lastKnown = Observable.of(checkOutIn.lastKnownState.asObservable(), checkOutIn.uncertainState.asObservable())
+      .merge()
       .map { [weak self] state -> (SetTransitionState, Place)? in
         guard
           let `self` = self,

@@ -6,7 +6,7 @@ public extension SetSDK {
   public func getNow() -> (state: SetState, timestamp: Date) {
     var state: SetState = .unknown
 
-    if let lastKnownTransitionState = checkOutIn.lastKnownState.value,
+    if let lastKnownTransitionState = checkOutIn.getCurrent(),
       let lastKnownTransitionStateId = lastKnownTransitionState.id,
       let lastKnownPlace = placesSketch.find(byId: lastKnownTransitionStateId) {
 
