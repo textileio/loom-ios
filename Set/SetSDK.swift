@@ -26,10 +26,10 @@ public class SetSDK {
 
   fileprivate init() {}
   
-  fileprivate func getPlaces() -> Observable<[Place]> {
-    return Observable.collection(from: realm.objects(RealmPlace.self))
-      .map { results in
-        return results.map { Place(persisted: $0) }
+  fileprivate func getPlaces() -> Observable<([Place], RealmChangeset?)> {
+    return Observable.changeset(from: realm.objects(RealmPlace.self))
+      .map { (places, changeset) in
+        return (places.map { Place(persisted: $0) }, changeset)
       }
   }
 
@@ -341,7 +341,7 @@ public extension SetSDK {
     return instance.getPoints()
   }
 
-  public static func getPlaces() -> Observable<[Place]> {
+  public static func getPlaces() -> Observable<([Place], RealmChangeset?)> {
     return instance.getPlaces()
   }
 
