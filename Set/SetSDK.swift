@@ -385,7 +385,7 @@ public extension SetSDK {
     return instance.getHome()
   }
 
-  public static func getLatestTrips(withDepth depth: Int = 1) -> Array<SetTrip> {
+  public static func getLatestTrips(withDepth depth: Int = 1) -> [SetTrip] {
     return instance.getLatestTrips(withDepth: depth)
   }
 

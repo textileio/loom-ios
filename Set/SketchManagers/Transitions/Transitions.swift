@@ -259,7 +259,7 @@ class Transitions: Sketch {
 
    - Returns: Observable transition sketch update
    */
-  func getLatest(withDepth depth: Int = 1) -> Array<Transition> {
+  func getLatest(withDepth depth: Int = 1) -> [Transition] {
     return Array(transitions.sorted(by: { $0.lastObserved > $1.lastObserved }).prefix(depth))
   }
 }
