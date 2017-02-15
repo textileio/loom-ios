@@ -38,8 +38,8 @@ public class SetSDK {
   }
   
   fileprivate func getCheckOutInData() -> (lastKnownState: Observable<(SetTransitionState, Place)?>, lastState: Observable<SetTransitionState?>, stateChanges: Observable<((SetTransitionState, Place), (SetTransitionState, Place))>) {
-    let lastKnown = checkOutIn.lastKnownState
-      .asObservable()
+    let lastKnown = Observable.of(checkOutIn.lastKnownState.asObservable(), checkOutIn.uncertainState.asObservable())
+      .merge()
       .map { [weak self] state -> (SetTransitionState, Place)? in
         guard
           let `self` = self,
@@ -309,11 +309,7 @@ public extension SetSDK {
     return instance.getNext(fromState: fromState, withDepth: depth)
   }
 
-  public static func getAllNext() -> (states: [SetState], timestamp: Date) {
-    return instance.getAllNext()
-  }
-
-  public static func getAllNext(fromState: SetState) -> (states: [SetState], timestamp: Date) {
+  public static func getAllNext(fromState: SetState = getNow().state) -> (states: [SetState], timestamp: Date) {
     return instance.getAllNext(fromState: fromState)
   }
 
