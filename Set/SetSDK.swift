@@ -385,6 +385,10 @@ public extension SetSDK {
     return instance.getHome()
   }
 
+  public static func getLatestTrips(withDepth depth: Int = 1) -> Array<SetTrip> {
+    return instance.getLatestTrips(withDepth: depth)
+  }
+
   // MARK: Internal test helper methods
 
   internal static func getStateInstance() -> (current: SetTransitionState?, last: SetTransitionState?) {

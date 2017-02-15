@@ -75,7 +75,7 @@ extension Place: Persistable {
 extension Transition: Persistable {
   
   internal convenience init(persisted: RealmTransition) {
-    self.init(leftId: persisted.leftId, rightId: persisted.rightId, parentId: persisted.parentId, id: persisted.id)
+    self.init(leftId: persisted.leftId, rightId: persisted.rightId, value: persisted.value, between: persisted.between, lastObserved: persisted.lastObserved, parentId: persisted.parentId, id: persisted.id)
     count = persisted.count
   }
 
@@ -85,7 +85,10 @@ extension Transition: Persistable {
     model.leftId = leftId
     model.rightId = rightId
     model.count = count
+    model.value = value
+    model.lastObserved = lastObserved
     model.parentId = parentId
+    model.between = between 
     return model
   }
 }

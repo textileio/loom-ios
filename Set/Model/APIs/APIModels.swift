@@ -27,13 +27,17 @@ public enum SetTripMode {
 public struct SetTrip {
   public let id: String
   public let start: SetPlace
+  public let startTime: Date
   public let end: SetPlace
+  public let endTime: Date
   public let mode: SetTripMode
 
-  init(id: String, start: SetPlace, end: SetPlace, mode: SetTripMode) {
+  init(id: String, start: SetPlace, startTime: Date, end: SetPlace, endTime: Date, mode: SetTripMode) {
     self.id = id
     self.start = start
+    self.startTime = startTime
     self.end = end
+    self.endTime = endTime
     self.mode = mode
   }
 }

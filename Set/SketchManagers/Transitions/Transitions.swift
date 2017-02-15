@@ -8,11 +8,13 @@ struct TransitionsInput {
   let rightId: String
   let value: Double
   let between: TimeInterval
-  init(leftId: String, rightId: String, value: Double, between: TimeInterval) {
+  let created: Date
+  init(leftId: String, rightId: String, value: Double, between: TimeInterval, created: Date) {
     self.leftId = leftId
     self.rightId = rightId
     self.value = value
     self.between = between
+    self.created = created
   }
 }
 
@@ -69,7 +71,7 @@ class Transitions: Sketch {
    */
   func getTransition(leftId: String, rightId: String) -> Transition? {
     let customId = getId(leftId: leftId, rightId: rightId)
-    let assoc = Transition(leftId: leftId, rightId: rightId, parentId: self.id, id: customId)
+    let assoc = Transition(leftId: leftId, rightId: rightId, lastObserved: Date(), parentId: self.id, id: customId)
     if let idx = transitions.index(of: assoc) {
       return transitions[idx]
     }
@@ -129,11 +131,12 @@ class Transitions: Sketch {
   func add(_ input: TransitionsInput) -> SketchUpdate<Transition> {
     var update = SketchUpdate<Transition>()
     let customId = getId(leftId: input.leftId, rightId: input.rightId)
-    let assoc = Transition(leftId: input.leftId, rightId: input.rightId, value: input.value, between: input.between, parentId: self.id, id: customId)
+    let assoc = Transition(leftId: input.leftId, rightId: input.rightId, value: input.value, between: input.between, lastObserved: input.created, parentId: self.id, id: customId)
     if let idx = transitions.index(of: assoc) {
       transitions[idx].between = calculateMeanBetween(transitions[idx], assoc)
       transitions[idx].count += 1
       transitions[idx].value = assoc.value
+      transitions[idx].lastObserved = assoc.lastObserved
       update.changed.insert(transitions[idx])
     } else {
       transitions.insert(assoc)
@@ -171,6 +174,7 @@ class Transitions: Sketch {
       let customId = getId(leftId: stateA, rightId: transition.rightId)
       let check = Transition(leftId: stateA,
                              rightId: transition.rightId,
+                             lastObserved: transition.lastObserved,
                              parentId: self.id,
                              id: customId)
       check.count = transition.count
@@ -179,6 +183,7 @@ class Transitions: Sketch {
       if let idx = transitions.index(of: check) {
         transitions[idx].between = calculateMeanBetween(transitions[idx], check)
         transitions[idx].count += check.count
+        transitions[idx].lastObserved = max(check.lastObserved, transitions[idx].lastObserved)
         update.changed.insert(transitions[idx])
         update.merged = [(transitions[idx], transition)]
       } else {
@@ -195,7 +200,7 @@ class Transitions: Sketch {
     }
     rightmatch.forEach { transition in
       let customId = getId(leftId: transition.leftId, rightId: stateA)
-      let check = Transition(leftId: transition.leftId, rightId: stateA, parentId: self.id, id: customId)
+      let check = Transition(leftId: transition.leftId, rightId: stateA, lastObserved: transition.lastObserved, parentId: self.id, id: customId)
       check.count = transition.count
       check.between = transition.between
       // TODO: This should be left nil, or we are duplicating samples. 
@@ -204,6 +209,7 @@ class Transitions: Sketch {
       if let idx = transitions.index(of: check) {
         transitions[idx].between = calculateMeanBetween(transitions[idx], check)
         transitions[idx].count += check.count
+        transitions[idx].lastObserved = max(check.lastObserved, transitions[idx].lastObserved)
         update.changed.insert(transitions[idx])
         update.merged = [(transitions[idx], transition)]
       } else {
@@ -244,6 +250,17 @@ class Transitions: Sketch {
    */
   func merge(_ stateA: String, with stateB: String) -> Observable<SketchUpdate<Transition>> {
     return Observable.just(merge(stateA, with: stateB))
+  }
+  /**
+   Get latest transitions by timestamp
+
+   - Parameters:
+   - withDepth: how many transitions to return
+
+   - Returns: Observable transition sketch update
+   */
+  func getLatest(withDepth depth: Int = 1) -> Array<Transition> {
+    return Array(transitions.sorted(by: { $0.lastObserved > $1.lastObserved }).prefix(depth))
   }
 }
 
