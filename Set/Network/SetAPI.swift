@@ -5,6 +5,7 @@ enum SetAPI {
   case login(authorization: String)
   case verify(userId: String, token: String)
   case uploadPoints(userId: String, pointsJSON: [[String: Any]])
+  case getPoints(userId: String, start: Date, stop: Date)
   case uploadClusters(userId: String, clustersJSON: [[String: Any]])
   case geocodeVenues(userId: String, longitude: Double, latitude: Double)
 }
@@ -39,6 +40,8 @@ extension SetAPI: TargetType {
       return "/users/\(userId)/verify"
     case .uploadPoints(let userId, _):
       return "/users/\(userId)/points"
+    case .getPoints(let userId, _, _):
+      return "/users/\(userId)/points"
     case .uploadClusters(let userId, _):
       return "/users/\(userId)/clusters"
     case .geocodeVenues(let userId, _, _):
@@ -50,7 +53,7 @@ extension SetAPI: TargetType {
     switch self {
     case .signUp, .login, .verify, .uploadPoints, .uploadClusters:
       return .post
-    case .geocodeVenues:
+    case .getPoints, .geocodeVenues:
       return .get
     }
   }
@@ -70,6 +73,11 @@ extension SetAPI: TargetType {
         "features": pointsJSON,
         "type": "FeatureCollection"
       ]
+    case .getPoints(_, let start, let stop):
+      return [
+        "start": start.iso8601,
+        "stop": stop.iso8601
+      ]
     case .uploadClusters(_, let clustersJSON):
       return [
         "features": clustersJSON,
@@ -87,14 +95,14 @@ extension SetAPI: TargetType {
     switch self {
     case .signUp, .login, .verify:
       return "".utf8Encoded
-    case .uploadPoints, .uploadClusters, .geocodeVenues:
+    case .uploadPoints, .uploadClusters, .getPoints, .geocodeVenues:
       return "".utf8Encoded
     }
   }
 
   var task: Task {
     switch self {
-    case .signUp, .login, .verify, .uploadPoints, .uploadClusters, .geocodeVenues:
+    case .signUp, .login, .verify, .uploadPoints, .getPoints, .geocodeVenues, .uploadClusters:
       return .request
     }
   }
@@ -103,6 +111,8 @@ extension SetAPI: TargetType {
     switch self {
     case .signUp, .login, .verify, .uploadPoints, .uploadClusters, .geocodeVenues:
       return JSONEncoding.default
+    case .getPoints:
+      return URLEncoding.queryString
     }
   }
 

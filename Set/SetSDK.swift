@@ -16,17 +16,20 @@ public class SetSDK {
   internal var checkOutSketch: Occurrences!
   internal var checkInSketch: Occurrences!
 
-  private let disposeBag = CompositeDisposable()
+  private var disposeBag = DisposeBag()
   private lazy var realm: Realm = self.createRealm()
   private var rawLocationPersistor: RawLocationPersistor!
   private var syncPoints: SyncPoints!
+  
+  private let queue = DispatchQueue(label: "set")
+  private lazy var scheduler: SchedulerType = ConcurrentDispatchQueueScheduler(queue: self.queue)
 
   fileprivate init() {}
   
-  fileprivate func getPlaces() -> Observable<[Place]> {
-    return Observable.collection(from: realm.objects(RealmPlace.self))
-      .map { results in
-        return results.map { Place(persisted: $0) }
+  fileprivate func getPlaces() -> Observable<([Place], RealmChangeset?)> {
+    return Observable.changeset(from: realm.objects(RealmPlace.self))
+      .map { (places, changeset) in
+        return (places.map { Place(persisted: $0) }, changeset)
       }
   }
 
@@ -69,6 +72,58 @@ public class SetSDK {
     
     return (lastKnownState: lastKnown, lastState: last, stateChanges: changes)
   }
+  
+  fileprivate func testSync() {
+    guard let userId = SetSDK.userId else {
+      return
+    }
+    
+    let begin = Date(timeIntervalSince1970: 1483862400)
+    let end = Date(timeIntervalSince1970: 1484467200)
+    
+    self.shutDown()
+    self.resetRealm()
+    
+    let locationService = SyncedPointsLocationService(userId: "PHONE_REMOVED", start: begin, stop: end)
+    
+    SetSDK.locationService = locationService
+    
+    startModel(withLocationService: locationService, userId: userId, usingPersistence: true)
+    
+    locationService.locationData.subscribe(onCompleted: {
+      print("DONE")
+    })
+  }
+  
+  fileprivate func syncPointsFromServer() -> Observable<Void> {
+    return Observable<LocationService>.create { observer -> Disposable in
+      guard let userId = SetSDK.userId else {
+        observer.onCompleted()
+        return Disposables.create()
+      }
+      let start = Date(timeIntervalSinceNow: -604800)
+      let stop = Date()
+      
+      self.shutDown()
+      self.resetRealm()
+      let locationService = SyncedPointsLocationService(userId: userId, start: start, stop: stop)
+      observer.onNext(locationService)
+      observer.onCompleted()
+      return Disposables.create()
+    }
+    .do(onNext: { [weak self] locationService in
+      guard let appToken = SetSDK.appToken,
+        let userId = SetSDK.userId
+        else {
+          fatalError("Unititialized SetSDK. Call SetSDK.initialize() before launching!")
+        }
+      self?.startModel(withLocationService: locationService, userId: userId, usingPersistence: true)
+    })
+    .flatMap { locationService in
+      return locationService.locationData
+    }
+    .map { _ in return () }
+  }
 
   fileprivate func launch(completion: @escaping (Error?) -> ()) {
     guard let appToken = SetSDK.appToken,
@@ -91,15 +146,20 @@ public class SetSDK {
     if let locationService = SetSDK.locationService {
       locationService.stop()
     }
-    disposeBag.dispose()
+    disposeBag = DisposeBag()
   }
 
   fileprivate func reset() {
     shutDown()
-    try! FileManager.default.removeItem(at: realm.configuration.fileURL!)
-    realm = createRealm()
+    resetRealm()
     launch() { _ in
 
+    }
+  }
+  
+  private func resetRealm() {
+    try! realm.write {
+      realm.deleteAll()
     }
   }
 
@@ -123,8 +183,9 @@ public class SetSDK {
       .updateSketch(places: placesSketch)
 
     // Subscribe CheckOutIn to placeUpdates
-    let checkOutInDisposable = placesUpdates.subscribe(checkOutIn.placesObserver)
-    _ = disposeBag.insert(checkOutInDisposable)
+    placesUpdates
+      .subscribe(checkOutIn.placesObserver)
+      .addDisposableTo(disposeBag)
 
     // Maintain checkouts sketch
     let checkOutAdditions = checkOutIn.stateChanges
@@ -159,31 +220,28 @@ public class SetSDK {
       // Subscribe database writers to the components we are interested in persisting
       //--------------------------------------------------------------------------------------
       let mapper = RealmMapper(realm: realm)
-      let d0 = rawLocationData.subscribe(mapper.writer())
-      let d1 = placesUpdates.subscribe(mapper.writer())
-      let d2 = checkOutIn.stateChanges.map { $0.1 }.subscribe(mapper.writer())
-      let d3 = occurrencesUpdates.subscribe(mapper.writer())
-      let d4 = transitionsUpdates.subscribe(mapper.writer())
-      let d5 = durationsUpdates.subscribe(mapper.writer())
-      let d6 = checkOutUpdates.subscribe(mapper.writer())
-      let d7 = checkInUpdates.subscribe(mapper.writer())
-      _ = disposeBag.insert(d0)
-      _ = disposeBag.insert(d1)
-      _ = disposeBag.insert(d2)
-      _ = disposeBag.insert(d3)
-      _ = disposeBag.insert(d4)
-      _ = disposeBag.insert(d5)
-      _ = disposeBag.insert(d6)
-      _ = disposeBag.insert(d7)
-
-      // Setup database listeners
-      syncPoints = SyncPoints(realm: realm, userId: userId)
-
+      
+      // Only write points to Realm for syncing if we're using the real location service
+      if locationService is SetLocationService {
+        rawLocationData
+          .subscribe(mapper.writer())
+          .addDisposableTo(disposeBag)
+        syncPoints = SyncPoints(realm: realm, userId: userId)
+      }
+      
+      
+      placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      checkOutIn.stateChanges.map { $0.1 }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      occurrencesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      transitionsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      checkOutUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      checkInUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
     } else {
-      _ = disposeBag.insert(occurrencesUpdates.subscribe {})
-      _ = disposeBag.insert(durationsUpdates.subscribe {})
-      _ = disposeBag.insert(checkInUpdates.subscribe {})
-      _ = disposeBag.insert(checkOutUpdates.subscribe {})
+      occurrencesUpdates.subscribe {}.addDisposableTo(disposeBag)
+      durationsUpdates.subscribe {}.addDisposableTo(disposeBag)
+      checkInUpdates.subscribe {}.addDisposableTo(disposeBag)
+      checkOutUpdates.subscribe {}.addDisposableTo(disposeBag)
     }
 
     locationService.start()
@@ -283,7 +341,7 @@ public extension SetSDK {
     return instance.getPoints()
   }
 
-  public static func getPlaces() -> Observable<[Place]> {
+  public static func getPlaces() -> Observable<([Place], RealmChangeset?)> {
     return instance.getPlaces()
   }
 
@@ -327,6 +385,10 @@ public extension SetSDK {
     return instance.getHome()
   }
 
+  public static func getLatestTrips(withDepth depth: Int = 1) -> [SetTrip] {
+    return instance.getLatestTrips(withDepth: depth)
+  }
+
   // MARK: Internal test helper methods
 
   internal static func getStateInstance() -> (current: SetTransitionState?, last: SetTransitionState?) {
@@ -357,6 +419,14 @@ public extension SetSDK {
                        transitions: instance.transitionsSketch,
                        durations: instance.durationsSketch).next(leftId: lastKnownPlace.id,
                                                                  time: lastKnownState.end)
+  }
+  
+  public static func syncPointsFromServer() -> Observable<Void> {
+    return instance.syncPointsFromServer()
+  }
+  
+  public static func testSync() {
+    return instance.testSync()
   }
 
 }
