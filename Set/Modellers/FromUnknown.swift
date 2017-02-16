@@ -72,7 +72,7 @@ struct FromUnknown {
           
         }
       }
-      let finalObservedTransitions = targetWithCheckout.reduce(0) { $0 + $1.1 }
+      let finalObservedTransitions = max(targetWithCheckout.reduce(0) { $0 + $1.1 }, 0.01)
       let maxInbound = targetWithCheckout.max { $0.rawProb * $0.timeProb / finalObservedTransitions < $1.rawProb * $1.timeProb / finalObservedTransitions }
       /* TODO: We should actually look for Ties within the set
          and then smartly choose a winner. An easy first guess is 
@@ -86,6 +86,8 @@ struct FromUnknown {
                                      rightId: maxInbound.id,
                                      arrival: SetTimePrediction(checkins.valueTo(maxInbound.x, date: time), confidence: 0.0),
                                      probability: maxInbound.rawProb * maxInbound.timeProb / finalObservedTransitions)
+      } else {
+        return nil
       }
     }
 
