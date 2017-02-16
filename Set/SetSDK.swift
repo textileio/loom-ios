@@ -79,7 +79,7 @@ public class SetSDK {
     }
 
     let begin = Date(timeIntervalSince1970: 1483603200)
-    let end = Date(timeIntervalSince1970: 1486880800)
+    let end = Date(timeIntervalSince1970: 1485880800)
     
     self.shutDown()
     self.resetRealm()
@@ -222,14 +222,13 @@ public class SetSDK {
       let mapper = RealmMapper(realm: realm)
       
       // Only write points to Realm for syncing if we're using the real location service
-      if locationService is SetLocationService {
+//      if locationService is SetLocationService {
         rawLocationData
           .subscribe(mapper.writer())
           .addDisposableTo(disposeBag)
-        syncPoints = SyncPoints(realm: realm, userId: userId)
-      }
-      
-      
+//        syncPoints = SyncPoints(realm: realm, userId: userId)
+//      }
+
       placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutIn.stateChanges.map { $0.1 }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       occurrencesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)

@@ -5,6 +5,7 @@ public extension SetSDK {
 
   public func getNow() -> (state: SetState, timestamp: Date) {
     var state: SetState = .unknown
+    guard checkOutIn != nil else { return (state, Date()) }
 
     if let lastKnownTransitionState = checkOutIn.getCurrent(),
       let lastKnownTransitionStateId = lastKnownTransitionState.id,
