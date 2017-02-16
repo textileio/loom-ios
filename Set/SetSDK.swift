@@ -77,9 +77,9 @@ public class SetSDK {
     guard let userId = SetSDK.userId else {
       return
     }
-    
-    let begin = Date(timeIntervalSince1970: 1483862400)
-    let end = Date(timeIntervalSince1970: 1484467200)
+
+    let begin = Date(timeIntervalSince1970: 1483603200)
+    let end = Date(timeIntervalSince1970: 1486880800)
     
     self.shutDown()
     self.resetRealm()

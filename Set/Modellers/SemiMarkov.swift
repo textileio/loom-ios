@@ -2,10 +2,12 @@ import Foundation
 import Sketches
 
 struct Markov {
+  private var places: Places
   private var transitions: Transitions
   private var durations: Durations
   
-  init(transitions: Transitions, durations: Durations) {
+  init(places: Places, transitions: Transitions, durations: Durations) {
+    self.places = places
     self.transitions = transitions
     self.durations = durations
   }
@@ -110,7 +112,7 @@ struct Markov {
           nowProb *= cdf
           /// we'll use countMax to see if by moving right, we will find greater probability of the transition (walk up hill)
           var countMax = -1
-          /// iterate over each bin in the histogram to the left of the current duration's bin
+          /// iterate over each bin in the histogram to the right of the current duration's bin
           innerloop: for bin in histogram.bins.filter({ $0.center > duration }).sorted(by: { (a, b) -> Bool in
             a.center < b.center
           }) {
@@ -197,6 +199,11 @@ struct Markov {
           cdf = histogram.cdf(duration)
         }
         prob *= cdf
+      }
+      // takes into account how much we know abou this place
+      // we may want to duplicate this step in the single step markov above
+      if let placeMass = places.find(byId: transition.rightId)?.mass {
+        prob *= placeMass / places.places.reduce(0) { $0.0 + $0.1.mass }
       }
       totalProb += prob
       tmpResults.append((transition.rightId, transition.between, prob))

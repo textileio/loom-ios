@@ -17,7 +17,7 @@ public extension SetSDK {
     var nextStates: [SetState] = []
 
     // Try to get predictions from our semi-Markov model
-    let predictions = Markov(transitions: transitionsSketch, durations: durationsSketch)
+    let predictions = Markov(places: placesSketch, transitions: transitionsSketch, durations: durationsSketch)
       .allNext(leftId: fromState.id, duration: fromState.bounds.duration)
 
     if let predictions = predictions {
