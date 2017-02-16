@@ -276,7 +276,7 @@ public class SetSDK {
     let occurrenceHistograms: [Histogram] = realm.objects(RealmHistogram.self)
       .filter("type == %@", Histogram.ContainerType.occurrences.rawValue)
       .map { Histogram(persisted: $0) }
-    occurrencesSketch = Occurrences(histograms: Set(occurrenceHistograms))
+    occurrencesSketch = Occurrences(histograms: Set(occurrenceHistograms), basis: .day)
 
     let durationHistograms: [Histogram] = realm.objects(RealmHistogram.self)
       .filter("type == %@", Histogram.ContainerType.durations.rawValue)
