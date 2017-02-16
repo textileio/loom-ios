@@ -201,6 +201,7 @@ struct Markov {
         prob *= cdf
       }
       // takes into account how much we know abou this place
+      // we may want to duplicate this step in the single step markov above
       if let placeMass = places.find(byId: transition.rightId)?.mass {
         prob *= placeMass / places.places.reduce(0) { $0.0 + $0.1.mass }
       }
