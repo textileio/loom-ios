@@ -20,7 +20,7 @@ public extension SetSDK {
     }
 
     // Try to get a prediction from our semi-Markov model
-    let prediction = Markov(transitions: transitionsSketch, durations: durationsSketch)
+    let prediction = Markov(places: placesSketch, transitions: transitionsSketch, durations: durationsSketch)
       .next(leftId: fromState.id, duration: fromState.bounds.duration, extendableDuration: false)
 
     if let prediction = prediction {
