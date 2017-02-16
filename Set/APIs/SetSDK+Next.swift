@@ -3,10 +3,6 @@ import CoreLocation
 
 public extension SetSDK {
 
-  public func getNext() -> (state: SetState, timestamp: Date) {
-    return getNext(fromState: getNow().state)
-  }
-
   public func getNext(fromState: SetState) -> (state: SetState, timestamp: Date) {
     switch fromState {
     case .unknown:

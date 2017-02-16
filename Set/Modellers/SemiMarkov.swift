@@ -214,7 +214,7 @@ struct Markov {
                                       duration: duration,
                                       transitionDuration: result.1,
                                       probability: result.2,
-                                      normalization: totalProb))
+                                      normalization: totalProb == 0 ? 1 : totalProb))
     }
 
     return results
