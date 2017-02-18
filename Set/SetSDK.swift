@@ -74,9 +74,9 @@ public class SetSDK {
   }
   
   fileprivate func testSync(begin: Date, end: Date, userId: String) {
-    guard let userId = SetSDK.userId else {
-      return
-    }
+//    guard let userId = SetSDK.userId else {
+//      return
+//    }
     
     self.shutDown()
     self.resetRealm()
