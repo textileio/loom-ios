@@ -26,10 +26,7 @@ public extension SetSDK {
     // We don't have any prior knowledge about this from state
     // So, we'll use FromUnkown to estimate next arrive at a known state
     return (getNext(fromState: fromState,
-                    withPrediction: FromUnknown(places: placesSketch,
-                                                checkins: checkInSketch,
-                                                transitions: transitionsSketch,
-                                                durations: durationsSketch).next(leftId: fromState.id,
+                    withPrediction: nextFromUnknown(leftId: fromState.id,
                                                                                  time: fromState.bounds.rawBounds.end)), Date())
   }
 

@@ -407,11 +407,7 @@ public extension SetSDK {
       let lastKnownPlace = instance.placesSketch.find(byId: lastKnownStateId) else {
         return nil
     }
-    return FromUnknown(places: instance.placesSketch,
-                       occurrences: instance.occurrencesSketch,
-                       checkins: instance.checkInSketch,
-                       transitions: instance.transitionsSketch,
-                       durations: instance.durationsSketch).next(leftId: lastKnownPlace.id,
+    return instance.nextFromUnknown(leftId: lastKnownPlace.id,
                                                                  time: lastKnownState.end)
   }
   

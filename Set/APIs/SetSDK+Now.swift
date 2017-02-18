@@ -22,10 +22,7 @@ public extension SetSDK {
         // If so, we'll estimate departure from this state
         let transitionsFromCount = transitionsSketch.visitationCountFrom(leftId: lastKnownTransitionStateId)
         if transitionsFromCount == 0 {
-          let nextKnownPrediction = FromUnknown(places: placesSketch,
-                                                checkins: checkInSketch,
-                                                transitions: transitionsSketch,
-                                                durations: durationsSketch).next(leftId: lastKnownTransitionStateId,
+          let nextKnownPrediction = nextFromUnknown(leftId: lastKnownTransitionStateId,
                                                                                  time: lastKnownTransitionState.end)
           if let nextKnownPrediction = nextKnownPrediction {
             // We have an idea when they'll be at a known state next
