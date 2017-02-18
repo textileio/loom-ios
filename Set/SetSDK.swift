@@ -66,6 +66,10 @@ public class SetSDK {
   }
   
   fileprivate func testSync(begin: Date, end: Date, userId: String) {
+//    guard let userId = SetSDK.userId else {
+//      return
+//    }
+    
     self.shutDown()
     self.resetRealm()
     
@@ -274,7 +278,7 @@ public class SetSDK {
     let occurrenceHistograms: [Histogram] = realm.objects(RealmHistogram.self)
       .filter("type == %@", Histogram.ContainerType.occurrences.rawValue)
       .map { Histogram(persisted: $0) }
-    occurrencesSketch = Occurrences(histograms: Set(occurrenceHistograms))
+    occurrencesSketch = Occurrences(histograms: Set(occurrenceHistograms), basis: .day)
 
     let durationHistograms: [Histogram] = realm.objects(RealmHistogram.self)
       .filter("type == %@", Histogram.ContainerType.durations.rawValue)
