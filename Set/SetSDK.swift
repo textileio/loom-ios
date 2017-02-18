@@ -246,7 +246,7 @@ public class SetSDK {
 
   private func createEmptyModelComponents() {
     checkOutIn = SetCheckOutIn()
-    placesSketch = Places(kmax: 3)
+    placesSketch = Places(kmax: 2)
     transitionsSketch = Transitions()
     occurrencesSketch = Occurrences(basis: .day)
     durationsSketch = Durations()
@@ -265,7 +265,7 @@ public class SetSDK {
     checkOutIn = SetCheckOutIn(state: latestSetState)
 
     let places: [Place] = realm.objects(RealmPlace.self).map { Place(persisted: $0) }
-    placesSketch = Places(places: Set(places))
+    placesSketch = Places(kmax: 2, places: Set(places))
 
     let transitions: [Transition] = realm.objects(RealmTransition.self).map { Transition(persisted: $0) }
     transitionsSketch = Transitions(transitions: Set(transitions))
