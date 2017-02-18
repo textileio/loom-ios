@@ -26,7 +26,7 @@ public extension SetSDK {
     // So, we'll use FromUnkown to estimate next arrive at a known state
     return (getNext(fromState: fromState,
                     withPrediction: nextFromUnknown(leftId: fromState.id,
-                                                                                 time: fromState.bounds.rawBounds.end)), Date())
+                                                    time: fromState.bounds.rawBounds.end)), Date())
   }
 
   public func getNext(withDepth depth: SetNextDepth) -> (states: [SetState], timestamp: Date) {
