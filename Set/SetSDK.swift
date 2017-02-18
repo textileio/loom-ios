@@ -66,18 +66,11 @@ public class SetSDK {
     return (lastKnownState: lastKnown, lastState: last, stateChanges: changes)
   }
   
-  fileprivate func testSync() {
-    guard let userId = SetSDK.userId else {
-      return
-    }
-
-    let begin = Date(timeIntervalSinceNow: -60*60*24*14)
-    let end = Date(timeIntervalSinceNow: -60*60*24*7)
-    
+  fileprivate func testSync(begin: Date, end: Date, userId: String) {
     self.shutDown()
     self.resetRealm()
     
-    let locationService = SyncedPointsLocationService(userId: "PHONE_REMOVED", start: begin, stop: end)
+    let locationService = SyncedPointsLocationService(userId: userId, start: begin, stop: end)
     
     SetSDK.locationService = locationService
     
@@ -425,8 +418,8 @@ public extension SetSDK {
     return instance.syncPointsFromServer()
   }
   
-  public static func testSync() {
-    return instance.testSync()
+  public static func testSync(begin: Date, end: Date, userId: String) {
+    return instance.testSync(begin: begin, end: end, userId: userId)
   }
 
   public static func getPlaces() -> Variable<(Set<Place>, SketchUpdate<Place>)?> {
