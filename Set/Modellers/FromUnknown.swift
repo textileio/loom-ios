@@ -28,10 +28,12 @@ struct FromUnknown {
       for neighbor in neighborhood {
         // find all inbound trips to that neighbor
         for transition in transitions.queryFrom(leftId: neighbor.id) {
-          allTransitionsCount += transition.count
-          transitionProbabilities.append(Double(transition.count))
-          // we only care about the Id of the right side (inbound)
-          transitionIds.append(transition.rightId)
+          if transition.rightId != leftId {
+            allTransitionsCount += transition.count
+            transitionProbabilities.append(Double(transition.count))
+            // we only care about the Id of the right side (inbound)
+            transitionIds.append(transition.rightId)
+          }
         }
       }
       // put transitions back together with probabilities
