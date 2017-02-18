@@ -26,20 +26,13 @@ public class SetSDK {
 
   fileprivate init() {}
   
-  fileprivate func getPlaces() -> Observable<([Place], RealmChangeset?)> {
-    return Observable.changeset(from: realm.objects(RealmPlace.self))
-      .map { (places, changeset) in
-        return (places.map { Place(persisted: $0) }, changeset)
-      }
-  }
-
   fileprivate func getPoints() -> Observable<([SetPoint], RealmChangeset?)> {
     return Observable.changeset(from: realm.objects(RealmPoint.self))
       .map { (points, changeset) in
         return (points.map { SetPoint(persisted: $0) }, changeset)
       }
   }
-  
+
   fileprivate func getCheckOutInData() -> (lastKnownState: Observable<(SetTransitionState, Place)?>, lastState: Observable<SetTransitionState?>, stateChanges: Observable<((SetTransitionState, Place), (SetTransitionState, Place))>) {
     let uncertainState = checkOutIn.uncertainState.asObservable()
     let lastKnownState = checkOutIn.lastKnownState.asObservable()
@@ -50,9 +43,9 @@ public class SetSDK {
           let `self` = self,
           let state = state,
           let stateId = state.id,
-          let realmPlace = self.realm.object(ofType: RealmPlace.self, forPrimaryKey: stateId)
+          let place = (self.placesSketch.places.filter { $0.id == stateId }.first)
           else { return nil }
-        return (state, Place(persisted: realmPlace))
+        return (state, place)
     }
     
     let last = checkOutIn.lastState.asObservable()
@@ -60,11 +53,10 @@ public class SetSDK {
     let changes = checkOutIn.stateChanges
       .asObservable()
       .map { beginningState, endState -> ((SetTransitionState, Place), (SetTransitionState, Place))? in
-        let beginningRealmPlace = self.realm.object(ofType: RealmPlace.self, forPrimaryKey: beginningState.id)
-        let endRealmPlace = self.realm.object(ofType: RealmPlace.self, forPrimaryKey: endState.id)
-        guard let beginning = beginningRealmPlace, let end = endRealmPlace else { return nil }
-        let beginningPlace = Place(persisted: beginning)
-        let endPlace = Place(persisted: end)
+        guard
+          let beginningPlace = (self.placesSketch.places.filter { $0.id == beginningState.id }.first),
+          let endPlace = (self.placesSketch.places.filter { $0.id == endState.id }.first)
+          else { return nil }
         return ((beginningState, beginningPlace), (endState, endPlace))
       }
       .filter { $0 != nil }
@@ -74,9 +66,9 @@ public class SetSDK {
   }
   
   fileprivate func testSync(begin: Date, end: Date, userId: String) {
-    guard let userId = SetSDK.userId else {
-      return
-    }
+//    guard let userId = SetSDK.userId else {
+//      return
+//    }
     
     self.shutDown()
     self.resetRealm()
@@ -85,7 +77,7 @@ public class SetSDK {
     
     SetSDK.locationService = locationService
     
-    startModel(withLocationService: locationService, userId: userId, usingPersistence: true)
+    startModel(withLocationService: locationService, userId: userId, usingPersistence: false)
     
     locationService.locationData.subscribe(onCompleted: {
       print("DONE")
@@ -179,6 +171,13 @@ public class SetSDK {
       .filterForPlaceness()
       .updateSketch(places: placesSketch)
 
+    // Make places public
+    placesUpdates
+      .subscribe(onNext: { update in
+        SetSDK.places.value = (self.placesSketch.places, update)
+      })
+      .addDisposableTo(disposeBag)
+
     // Subscribe CheckOutIn to placeUpdates
     placesUpdates
       .subscribe(checkOutIn.placesObserver)
@@ -225,8 +224,7 @@ public class SetSDK {
           .addDisposableTo(disposeBag)
         syncPoints = SyncPoints(realm: realm, userId: userId)
       }
-      
-      
+
       placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutIn.stateChanges.map { $0.1 }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       occurrencesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -240,6 +238,13 @@ public class SetSDK {
       checkInUpdates.subscribe {}.addDisposableTo(disposeBag)
       checkOutUpdates.subscribe {}.addDisposableTo(disposeBag)
     }
+
+    // Make raw location data public
+    rawLocationData
+      .subscribe(onNext: { point in
+        SetSDK.location.value = point
+      })
+      .addDisposableTo(disposeBag)
 
     locationService.start()
   }
@@ -310,6 +315,8 @@ public extension SetSDK {
   fileprivate static var userId: String?
   fileprivate static var usingPersistence: Bool?
   fileprivate static var locationService: LocationService?
+  fileprivate static var location: Variable<SetPoint?> = Variable(nil)
+  fileprivate static var places: Variable<(Set<Place>, SketchUpdate<Place>)?> = Variable(nil)
 
   internal static func initialize(appToken: String, userId: String, usingPersistence: Bool = true, locationService: LocationService = SetLocationService() ) {
     self.appToken = appToken
@@ -336,10 +343,6 @@ public extension SetSDK {
 
   public static func getPoints() -> Observable<([SetPoint], RealmChangeset?)> {
     return instance.getPoints()
-  }
-
-  public static func getPlaces() -> Observable<([Place], RealmChangeset?)> {
-    return instance.getPlaces()
   }
 
   public static func getCheckOutInData() -> (lastKnownState: Observable<(SetTransitionState, Place)?>, lastState: Observable<SetTransitionState?>, stateChanges: Observable<((SetTransitionState, Place), (SetTransitionState, Place))>) {
@@ -417,6 +420,14 @@ public extension SetSDK {
   
   public static func testSync(begin: Date, end: Date, userId: String) {
     return instance.testSync(begin: begin, end: end, userId: userId)
+  }
+
+  public static func getPlaces() -> Variable<(Set<Place>, SketchUpdate<Place>)?> {
+    return places
+  }
+
+  public static func getLocation() -> Variable<SetPoint?> {
+    return location
   }
 
 }

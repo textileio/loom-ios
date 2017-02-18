@@ -11,7 +11,7 @@ class SyncedPointsLocationService: LocationService {
   
   private var disposeBag = DisposeBag()
   
-  private var pointCount = 0
+  private let calendar = Calendar.current
   
   func start()  {
     SetAPIClient.instance.getSyncedPoints(forUserId: userId, start: begin, stop: end)
@@ -19,16 +19,21 @@ class SyncedPointsLocationService: LocationService {
         guard let `self` = self else { return }
         print("Got \(points.count) points")
         var i = 0
-        func publish(_ point: SetPoint, completion: @escaping () -> Void) {
-          DispatchQueue.main.asyncAfter(deadline: .now() + 0.01) {
+        func publish(_ point: SetPoint, delay: Double, completion: @escaping () -> Void) {
+          DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
             self.locationsSubject.onNext(point)
-            print("published: \(i)")
+            if i % 100 == 0 {
+              print("published: \(i)")
+            }
             completion()
           }
         }
         func publishCompletion() {
           if i < points.count {
-            publish(points[i], completion: publishCompletion)
+            let date = points[i].location.timestamp
+            let seconds = date.timeIntervalSince(self.calendar.startOfDay(for: date))
+            let delay = seconds > 2 * 60 * 60 && seconds < 7 * 60 * 60 ? 0.001 : 0.01 // motor through 2-7am
+            publish(points[i], delay: delay, completion: publishCompletion)
             i += 1
           } else {
             self.locationsSubject.onCompleted()
