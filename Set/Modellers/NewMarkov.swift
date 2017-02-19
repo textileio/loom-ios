@@ -67,54 +67,51 @@ extension SetSDK {
     return nil
   }
 
-  func checkinProbability(associationId: String, atTime: Date, totalMass: Double) -> Double {
+  func checkinProbability(byAssociation: String, atTime: Date, totalMass: Double) -> Double {
     var massRatio = 0.0
-    if let place = placesSketch.find(byId: associationId) {
+    if let place = placesSketch.find(byId: byAssociation) {
       massRatio = place.mass / totalMass
     }
     var checkinProb = 0.0
     var checkoutProb = 0.0
     var occProb = 0.0
     var X = checkInSketch.valueOf(atTime)
-    if let checkin = checkInSketch.find(byAssociation: associationId) {
+    if let checkin = checkInSketch.find(byAssociation: byAssociation) {
       // add a buffered allowance at both sides
       let mid = checkin.domainMin + ((checkin.domainMax - checkin.domainMin) / 2)
       // scale the X to allow for 20% greater at both ends of checkin/out domains
       let scaledX = mid + (X - mid) * 0.9
       // scale X to allow 30% less for checkout... we need to get there before we normally leave!
       checkinProb = checkin.cdf(scaledX)
-      if let occ = occurrencesSketch.find(byAssociation: associationId) {
+      if let occ = occurrencesSketch.find(byAssociation: byAssociation) {
         let windows = max(1.0, ceil((occ.domainMax - occ.domainMin) / (60.0)))
         let mid = occ.domainMin + ((occ.domainMax - occ.domainMin) / 2)
-        occProb = occ.pdf(X) / (1.0 / windows)
+//        occProb = occ.pdf(X) / (1.0 / windows)
+        occProb = max(1.0 - occ.cdf(X), occ.pdf(X))
       }
     }
+    let prob = massRatio * checkinProb * occProb
+    if prob > 0.0 {  print("ci", massRatio , checkinProb , occProb) }
     return massRatio * checkinProb * occProb
   }
 
-//  func checkoutProbability(associationId: String, atTime: Date, totalMass: Double) -> Double {
-//    var massRatio = 0.0
-//    if let place = placesSketch.find(byId: associationId) {
-//      massRatio = place.mass / totalMass
-//    }
-//    var checkoutProb = 0.0
-//    var occProb = 0.0
-//    var X = checkOutSketch.valueOf(atTime)
-//    if let checkout = checkOutSketch.find(byAssociation: associationId) {
-//      // add a buffered allowance at both sides
-//      let mid = checkout.domainMin + ((checkout.domainMax - checkout.domainMin) / 2)
-//      // scale the X to allow for 20% greater at both ends of checkin/out domains
-//      let scaledX = mid + (X - mid) * 0.9
-//      // scale X to allow 30% less for checkout... we need to get there before we normally leave!
-//      checkoutProb = 1.0 - checkout.cdf(X)
-//      if let occ = occurrencesSketch.find(byAssociation: associationId) {
-//        let windows = max(1.0, ceil((occ.domainMax - occ.domainMin) / (60.0)))
-//        let mid = occ.domainMin + ((occ.domainMax - occ.domainMin) / 2)
-//        occProb = occ.pdf(X) / (1.0 / windows)
-//      }
-//    }
-//    return massRatio * checkoutProb * occProb
-//  }
+  func stayingProbability(byAssociation: String, atTime: Date) -> Double {
+    var checkoutProb = 0.0
+    var occProb = 0.0
+    var X = checkOutSketch.valueOf(atTime)
+    if let checkout = checkOutSketch.find(byAssociation: byAssociation) {
+      // add a buffered allowance at both sides
+      let mid = checkout.domainMin + ((checkout.domainMax - checkout.domainMin) / 2)
+      // scale the X to allow for 20% greater at both ends of checkin/out domains
+      let scaledX = mid + (X - mid) * 0.9
+      // scale X to allow 30% less for checkout... we need to get there before we normally leave!
+      checkoutProb = 1.0 - checkout.cdf(X)
+      if let occ = occurrencesSketch.find(byAssociation: byAssociation) {
+        occProb = max(1.0 - occ.cdf(X), occ.pdf(X))
+      }
+    }
+    return occProb
+  }
 
   func allNextFromMarkov(leftId: String, duration: TimeInterval, time: Date) -> Array<MarkovPrediction>? {
     let time = roundTimeUpToWhole(time)
@@ -128,7 +125,7 @@ extension SetSDK {
     // else, let's find some results...
     var results = [(id: String, rawProb: Double, timeProb: Double, finalTime: Date, between: TimeInterval)]()
 
-    let searchSpace: TimeInterval = 3600.0 * 12 // 24 hours
+    let searchSpace: TimeInterval = 3600.0 * 18 // 18 hours
     var top = time.addingTimeInterval(searchSpace)
     let interval: TimeInterval = 15.0 * 60.0 // 15 minutes
     let totalMass = placesSketch.places.reduce(0) { $0.0 + $0.1.mass }
@@ -136,17 +133,20 @@ extension SetSDK {
     var totalProb = 0.0
 
     while X < top {
-//      let stayingProbability = getProbabilityAtTime(byAssociation: leftId, atTime: X)
-//      let stayingProbabilityValue = stayingProbability.sum / Double(stayingProbability.count)
+      let stayProbability = stayingProbability(byAssociation: leftId, atTime: X)
       for target in targets {
         var durProb = 0.0
         if let dur = durationsSketch.find(byAssociation: target.id) {
           durProb = dur.cdf(duration + X.timeIntervalSince(time))
         }
         let transProb = Double(target.count) / Double(allTransitionsCount)
-        let checkinProb = checkinProbability(associationId: target.rightId, atTime: X, totalMass: totalMass)
+        let checkinProb = checkinProbability(byAssociation: target.rightId, atTime: X, totalMass: totalMass)
 
-        let prob = transProb * durProb * checkinProb
+        let prob = transProb * durProb * checkinProb * (1.0 - stayProbability)
+        if checkinProb > 0.0 {
+          print("kn:", transProb, durProb, checkinProb, (1.0 - stayProbability))
+        }
+
         let newResult = (id: target.rightId,
                          rawProb: prob,
                          timeProb: checkinProb,
@@ -154,8 +154,8 @@ extension SetSDK {
                          between: target.between)
 
         if let idx = results.index(where: { $0.id == newResult.id }) {
-          // only keep if it is an improvement of 5% by going longer
-          if 1.05 * results[idx].rawProb < newResult.rawProb {
+          // only keep if it is an improvement of 10% by going longer
+          if 1.1 * results[idx].rawProb < newResult.rawProb {
             results[idx] = newResult
           }
         } else {
@@ -165,10 +165,15 @@ extension SetSDK {
       X = X.addingTimeInterval(interval)
     }
     results = results
+      .filter{ $0.rawProb > 0.0 }
       .sorted(by: { $0.0.rawProb > $0.1.rawProb })
-    results.prefix(5)
+//    results.prefix(5)
     totalProb += results.reduce(0) { $0.0 + $0.1.rawProb }
-    if results.count > 0 { print("best", results[0].rawProb, results[0].finalTime.description(with: Locale.current) ) } else { print("empty") }
+    if results.count > 0 {
+//      print("best", results[0].rawProb, results[0].finalTime.description(with: Locale.current) )
+    } else {
+//      print("empty")
+    }
     let finalResults = results.map {
       return MarkovPrediction(leftId: leftId,
                        rightId: $0.id,

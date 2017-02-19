@@ -23,49 +23,78 @@ extension SetSDK {
       var allTransitionsCount = 0
       // collect each distinct inbound probability
       var transitionProbabilities = [Double]()
+      // collect each distinct inbound probability
+      var transitionBetweens = [Double]()
       // track the id they are associated with
       var transitionIds = [String]()
+      var targets = [(String, Double, Double)]()
       // scan through each neighbor
       for neighbor in neighborhood {
         // find all inbound trips to that neighbor
         for transition in transitionsSketch.queryFrom(leftId: neighbor.id) {
           if transition.rightId != leftId {
             allTransitionsCount += transition.count
-            transitionProbabilities.append(Double(transition.count))
-            // we only care about the Id of the right side (inbound)
-            transitionIds.append(transition.rightId)
+            let result = (transition.rightId, Double(transition.count), transition.between)
+            if result.2 < DBL_MAX {
+              if let idx = targets.index(where: { $0.0 == result.0 }) {
+                targets[idx].1 += result.1
+                targets[idx].2 = min(targets[idx].2, result.2)
+              } else {
+                targets.append(result)
+              }
+            }
           }
         }
       }
-      // put transitions back together with probabilities
-      let tops = zip(transitionIds, transitionProbabilities)
-      var targets: [(String, Double)] = []
-      // group by ID and sum probability (to be divided later by allTransitionsCount
-      Set(tops.map { $0.0 }).forEach { trans in targets += [(trans, tops.filter { $0.0 == trans }.reduce(0) { $0 + Double($1.1) })] }
       
-      var targetWithCheckout = [(id: String, rawProb: Double, timeProb: Double, x: Date)]()
-
-      let searchSpace: TimeInterval = 3600.0 * 6 // 6 hours
-      var top = time
-          top.addTimeInterval(searchSpace)
+      let searchSpace: TimeInterval = 3600.0 * 18 // 18 hours
+      var top = time.addingTimeInterval(searchSpace)
       let interval: TimeInterval = 15.0 * 60.0 // 15 minutes
       let totalMass = placesSketch.places.reduce(0) { $0.0 + $0.1.mass }
-      for target in targets {
-        var X = time
-        while X < top {
+      var X = time.addingTimeInterval(interval)
+      var totalProb = 0.0
+      var results = [(id: String, rawProb: Double, timeProb: Double, finalTime: Date, between: TimeInterval)]()
+
+      while X < top {
+        let stayProbability = stayingProbability(byAssociation: leftId, atTime: X)
+        for target in targets {
           let transProb = target.1 / Double(allTransitionsCount)
-          let checkinProb = checkinProbability(associationId: target.0, atTime: X, totalMass: totalMass)
-          let prob = transProb * checkinProb
-//          let prob = (transProb + massRatio + temporalProbability.sum) / Double(temporalProbability.count + 2)
-          targetWithCheckout.append((id: target.0, rawProb: transProb, timeProb: prob, x: X))
-          X.addTimeInterval(interval)
+          let checkinProb = checkinProbability(byAssociation: target.0, atTime: X, totalMass: totalMass)
+
+          let prob = transProb * checkinProb * (1.0 - stayProbability)
+          if checkinProb > 0.0 {
+            print("uk:", transProb, checkinProb, (1.0 - stayProbability))
+          }
+
+          let newResult = (id: target.0,
+                           rawProb: prob,
+                           timeProb: checkinProb,
+                           finalTime: X,
+                           between: target.2)
+
+          if let idx = results.index(where: { $0.id == newResult.id }) {
+            // only keep if it is an improvement of 10% by going longer
+            if 1.1 * results[idx].rawProb < newResult.rawProb {
+              results[idx] = newResult
+            }
+          } else {
+            results.append(newResult)
+          }
         }
+        X = X.addingTimeInterval(interval)
       }
-      if let maxTarget = targetWithCheckout.max(by: { $0.timeProb < $1.timeProb }) {
+      results = results
+        .filter{ $0.rawProb > 0.0 }
+        .sorted(by: { $0.0.rawProb > $0.1.rawProb })
+      totalProb += results.reduce(0) { $0.0 + $0.1.rawProb }
+
+      if let maxTarget = results.max(by: { $0.rawProb < $1.rawProb }), maxTarget.rawProb > 0 {
         return FromUnknownPrediction(leftId: leftId,
                                      rightId: maxTarget.id,
-                                     arrival: SetTimePrediction(maxTarget.x, confidence: maxTarget.timeProb),
-                                     probability: maxTarget.rawProb * maxTarget.timeProb)
+                                     arrival: SetTimePrediction(
+                                                maxTarget.finalTime.addingTimeInterval(maxTarget.between),
+                                                confidence: maxTarget.timeProb / totalProb),
+                                     probability: maxTarget.rawProb / totalProb)
       }
     }
     
