@@ -4,6 +4,7 @@ import RxCocoa
 import RxRealm
 import RealmSwift
 import Sketches
+import Moya
 
 public class SetSDK {
 
@@ -23,6 +24,8 @@ public class SetSDK {
   
   private let queue = DispatchQueue(label: "set")
   private lazy var scheduler: SchedulerType = ConcurrentDispatchQueueScheduler(queue: self.queue)
+  
+  private var errorHandler: ((SetError) -> ())?
 
   fileprivate init() {}
   
@@ -114,19 +117,41 @@ public class SetSDK {
     .map { _ in return () }
   }
 
-  fileprivate func launch(completion: @escaping (Error?) -> ()) {
+  fileprivate func launch(errorHandler: @escaping (SetError) -> ()) {
+    
+    self.errorHandler = errorHandler
+    
     guard let appToken = SetSDK.appToken,
       let userId = SetSDK.userId,
       let usingPersistence = SetSDK.usingPersistence,
       let locationService = SetSDK.locationService
       else {
-        fatalError("Unititialized SetSDK. Call SetSDK.initialize() before launching!")
+        errorHandler(SetError.sdkNotInitialized)
+        return
       }
+    
+    startModel(withLocationService: locationService, userId: userId, usingPersistence: usingPersistence)
 
     let disposable = SetAPIClient.instance.verify(withAppToken: appToken, userId: userId)
+      .timeout(10, scheduler: MainScheduler.asyncInstance)
       .subscribe(onNext: { [weak self] realm in
-        self?.startModel(withLocationService: locationService, userId: userId, usingPersistence: usingPersistence)
-        completion(nil)
+        // Update the stored state of last time the app token was validated
+        let appData = self?.getPersistedAppData()
+        try! self?.realm.write {
+          appData?.lastAppTokenVerification = Date()
+        }
+      }, onError: { [weak self] error in
+        guard let `self` = self else { return }
+        // Shut down the SDK if we get an unauthorized from the server.
+        // For any other error, only shut it down if more than a week
+        // has passed since our last validation.
+        let appData = self.getPersistedAppData()
+        if case Moya.Error.statusCode(let response) = error, response.statusCode == 401 ||
+          appData.lastAppTokenVerification == nil ||
+          appData.lastAppTokenVerification?.compare(Date(timeIntervalSinceNow: -604800)) == .orderedAscending {
+          self.shutDown()
+          self.errorHandler?(SetError.invalidAppToken)
+        }
       })
     _ = disposeBag.insert(disposable)
   }
@@ -141,15 +166,17 @@ public class SetSDK {
   fileprivate func reset() {
     shutDown()
     resetRealm()
-    launch() { _ in
-
-    }
+    launch(errorHandler: errorHandler ?? { _ in })
   }
   
   private func resetRealm() {
     try! realm.write {
       realm.deleteAll()
     }
+  }
+  
+  private func getPersistedAppData() -> RealmAppData {
+    return realm.objects(RealmAppData.self).first ?? RealmAppData()
   }
 
   private func startModel(withLocationService locationService: LocationService, userId: String, usingPersistence: Bool) {
@@ -329,8 +356,8 @@ public extension SetSDK {
     self.initialize(appToken: appToken, userId: userId, usingPersistence: true, locationService: SetLocationService())
   }
 
-  public static func launch(completion: @escaping (Error?) -> ()) {
-    instance.launch(completion: completion)
+  public static func launch(errorHandler: @escaping (SetError) -> ()) {
+    instance.launch(errorHandler: errorHandler)
   }
 
   public static func shutDown() {
