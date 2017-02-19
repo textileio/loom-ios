@@ -32,7 +32,9 @@ public extension SetSDK {
           }
         } else {
           let endPrediction = getDeparture(fromKnownStateId: lastKnownTransitionStateId,
-                                           withEnd: lastKnownTransitionState.end)
+                                           withEnd: lastKnownTransitionState.end,
+                                           withDuration: lastKnownTransitionState.end.timeIntervalSince(lastKnownTransitionState.start)
+                                          )
           stateBounds = .current(start: lastKnownTransitionState.start, end: endPrediction)
         }
       }

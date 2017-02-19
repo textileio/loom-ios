@@ -16,13 +16,19 @@ public extension SetSDK {
     }
 
     // Try to get a prediction from our semi-Markov model
-    let prediction = Markov(places: placesSketch, transitions: transitionsSketch, durations: durationsSketch)
-      .next(leftId: fromState.id, duration: fromState.bounds.duration, extendableDuration: false)
+//    let prediction = Markov(places: placesSketch, transitions: transitionsSketch, durations: durationsSketch)
+//      .next(leftId: fromState.id, duration: fromState.bounds.duration, extendableDuration: false)
 
-//    let prediction = nextFromMarkov(leftId: fromState.id, duration: fromState.bounds.duration, time: fromState.bounds.rawBounds.end)
+    let prediction = nextFromMarkov(leftId: fromState.id, duration: fromState.bounds.duration, time: fromState.bounds.rawBounds.end)
 
+    // if it is not nil, we are at a known place
     if let prediction = prediction {
-      return (getNext(fromState: fromState, withPrediction: prediction), Date())
+      // if it has values in the array, we have a prediction
+      if prediction.count > 0 {
+        return (getNext(fromState: fromState, withPrediction: prediction[0]), Date())
+      }
+      // otherwise, we couldn't find a good prediction yet
+      return (.unknown, Date())
     }
 
     // We don't have any prior knowledge about this from state
@@ -69,7 +75,9 @@ public extension SetSDK {
 
     // Because it's known, we can get a prediction for the end of the next state bounds
     let nextStateBoundsEndPrediction = getDeparture(fromKnownStateId: prediction.rightId,
-                                                    withEnd: prediction.arrival.date)
+                                                    withEnd: prediction.arrival.date,
+                                                    withDuration: 0.0
+                                                  )
 
     // Make the next state bounds
     let nextStateBounds: SetBounds = .future(start: prediction.arrival,
@@ -100,8 +108,9 @@ public extension SetSDK {
 
     // Get a prediction for the end of the next state bounds
     var nextStateBoundsEndPrediction = getDeparture(fromKnownStateId: nextPlace.id,
-                                                    withEnd: fromState.bounds.rawBounds.end + prediction.transitionDuration)
-
+                                                    withEnd: fromState.bounds.rawBounds.end + prediction.transitionDuration,
+                                                    withDuration: 0.0
+                                                  )
     // Make the next state bounds
     var nextStateBounds: SetBounds = .unknown
     switch fromState.bounds {

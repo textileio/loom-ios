@@ -7,9 +7,7 @@ public struct MarkovPrediction {
   let transitionDuration: TimeInterval
   let probability: Double
   let normalization: Double
-  let peakRightId: String
-  let peakDuration: TimeInterval
-  let peakProbability: Double
+  let leftEnd: Date
 
   init(leftId: String,
        rightId: String,
@@ -17,18 +15,14 @@ public struct MarkovPrediction {
        transitionDuration: TimeInterval,
        probability: Double,
        normalization: Double,
-       peakRightId: String? = nil,
-       peakDuration: TimeInterval? = nil,
-       peakProbability: Double? = nil) {
+       leftEnd: Date) {
     self.leftId = leftId
     self.rightId = rightId
     self.duration = duration
     self.transitionDuration = transitionDuration
     self.probability = probability
-    self.peakRightId = peakRightId ?? rightId
-    self.peakDuration = peakDuration ?? duration
-    self.peakProbability = peakProbability ?? probability
     self.normalization = normalization
+    self.leftEnd = leftEnd
   }
 }
 

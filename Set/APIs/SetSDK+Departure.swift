@@ -3,14 +3,31 @@ import Sketches
 
 public extension SetSDK {
 
+
   public func getDeparture(fromKnownState state: SetTransitionState, withWindow window: TimeInterval) -> SetTimePrediction? {
     guard let id = state.id else {
       return nil
     }
-    return getDeparture(fromKnownStateId: id, withEnd: state.end, withWindow: window)
+    return getDeparture(fromKnownStateId: id, withEnd: state.end, withDuration: state.end.timeIntervalSince(state.start))
   }
 
-  internal func getDeparture(fromKnownStateId stateId: String, withEnd end: Date, withWindow window: TimeInterval = 300.0) -> SetTimePrediction {
+  internal func getDeparture(fromKnownStateId stateId: String, withEnd end: Date, withDuration duration: TimeInterval) -> SetTimePrediction {
+    let prediction = nextFromMarkov(leftId: stateId, duration: duration, time: end)
+    if let prediction = prediction, prediction.count > 0 {
+      let leftEnd = prediction[0].leftEnd
+      let maxWindow = prediction.map { abs($0.leftEnd.timeIntervalSince(leftEnd)) }.sorted(by: { $0 > $1})
+      let window = maxWindow[0] * 0.95
+      return SetTimePrediction(
+        leftEnd.addingTimeInterval(prediction[0].duration),
+        window: window,
+        confidence: prediction[0].probability
+      )
+    } else {
+      return getDepartureFromUnknown(fromKnownStateId: stateId, withEnd: end)
+    }
+  }
+
+  internal func getDepartureFromUnknown(fromKnownStateId stateId: String, withEnd end: Date, withWindow window: TimeInterval = 300.0) -> SetTimePrediction {
     let calendar = Calendar.current
     // This section just makes the api always give back whole 5 minute dates
     // I needed to do this, or the minor variations between a prediction now and another one 10 seconds from now, may make the predicted exit data move around a bit
@@ -92,5 +109,4 @@ public extension SetSDK {
     finalDate = calendar.date(byAdding: .minute, value: nextDiff, to: finalDate) ?? finalDate
     return SetTimePrediction(finalDate, window: window, confidence: confidence)
   }
-
 }

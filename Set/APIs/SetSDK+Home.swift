@@ -10,7 +10,8 @@ public extension SetSDK {
     let home = places
       .flatMap{ place -> (Place, Double)? in
         guard let varience = SetSDK.instance.occurrencesSketch.find(byAssociation: place.id)?.variance else { return nil }
-        return (place, varience)
+        let transitions = SetSDK.instance.transitionsSketch.visitationCountTo(rightId: place.id)
+        return (place, varience * Double(transitions))
        }
       .filter{$0.1 > 10000000}
       .sorted(by: { $0.1 > $1.1 })
