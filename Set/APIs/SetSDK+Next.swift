@@ -122,8 +122,8 @@ public extension SetSDK {
     }
 
     // Try to get a prediction from our semi-Markov model
-//    let prediction = Markov(places: placesSketch, transitions: transitionsSketch, durations: durationsSketch)
-//      .next(leftId: fromState.id, duration: fromState.bounds.duration, extendableDuration: false)
+    //    let prediction = Markov(places: placesSketch, transitions: transitionsSketch, durations: durationsSketch)
+    //      .next(leftId: fromState.id, duration: fromState.bounds.duration, extendableDuration: false)
 
     let prediction = nextFromMarkov(leftId: fromState.id, duration: fromState.bounds.duration, time: fromState.bounds.rawBounds.end)
 
@@ -168,7 +168,7 @@ public extension SetSDK {
     guard let existingSketchPlace = placesSketch.find(byId: prediction.rightId) else {
       return .unknown
     }
-    
+
     var label: String? = nil
     if let home = getHome(), existingSketchPlace.id == home.id {
       label = home.label
@@ -183,7 +183,7 @@ public extension SetSDK {
     let nextStateBoundsEndPrediction = getDeparture(fromKnownStateId: prediction.rightId,
                                                     withEnd: prediction.arrival.date,
                                                     withDuration: 0.0
-                                                  )
+    )
 
     // Make the next state bounds
     let nextStateBounds: SetBounds = .future(start: prediction.arrival,
@@ -201,7 +201,7 @@ public extension SetSDK {
     guard let existingSketchPlace = placesSketch.find(byId: prediction.rightId) else {
       return .unknown
     }
-    
+
     var label: String? = nil
     if let home = getHome(), existingSketchPlace.id == home.id {
       label = home.label
@@ -216,7 +216,7 @@ public extension SetSDK {
     var nextStateBoundsEndPrediction = getDeparture(fromKnownStateId: nextPlace.id,
                                                     withEnd: fromState.bounds.rawBounds.end + prediction.transitionDuration,
                                                     withDuration: 0.0
-                                                  )
+    )
     // Make the next state bounds
     var nextStateBounds: SetBounds = .unknown
     switch fromState.bounds {
@@ -236,5 +236,5 @@ public extension SetSDK {
                   bounds: nextStateBounds,
                   confidence: fromState.confidence * prediction.probability / prediction.normalization)
   }
-
+  
 }

@@ -50,7 +50,7 @@ public extension SetSDK {
         // We've never stayed this late before, so let's check our Duration data for our best guess
         if let place = placesSketch.find(byId: stateId) {
           var neighborhood = placesSketch.getKNN(10, toPoint: place.median, limitBy: 50000).flatMap{
-              checkInSketch.find(byAssociation: $0.id)?.bins
+            checkInSketch.find(byAssociation: $0.id)?.bins
             }
             .flatMap{
               $0
@@ -61,8 +61,8 @@ public extension SetSDK {
             .map{
               ($0.center, $0.count)
             }.sorted {
-                $0.0 < $1.0
-            }
+              $0.0 < $1.0
+          }
           let total = Double(neighborhood.map{$0.1}.reduce(0){$0+$1})
           var recordCount = 0.0
           var bestCheckout = checkoutX
@@ -71,8 +71,8 @@ public extension SetSDK {
             bestCheckout = bin.0
             recordCount += Double(bin.1)
             confidence = recordCount / total
-           }
-           finalDate = calendar.date(byAdding: .second, value: Int(bestCheckout - checkoutX), to: finalDate)!
+          }
+          finalDate = calendar.date(byAdding: .second, value: Int(bestCheckout - checkoutX), to: finalDate)!
         }
       } else {
         // we are current in the range of Checkouts we've seen before, so let's scan for the closest optimal checkout

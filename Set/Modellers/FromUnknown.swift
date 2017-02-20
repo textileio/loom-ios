@@ -46,7 +46,7 @@ extension SetSDK {
           }
         }
       }
-      
+
       let searchSpace: TimeInterval = 3600.0 * 18 // 18 hours
       var top = time.addingTimeInterval(searchSpace)
       let interval: TimeInterval = 15.0 * 60.0 // 15 minutes
@@ -91,12 +91,12 @@ extension SetSDK {
         return FromUnknownPrediction(leftId: leftId,
                                      rightId: maxTarget.id,
                                      arrival: SetTimePrediction(
-                                                maxTarget.finalTime.addingTimeInterval(maxTarget.between),
-                                                confidence: maxTarget.timeProb),
+                                      maxTarget.finalTime.addingTimeInterval(maxTarget.between),
+                                      confidence: maxTarget.timeProb),
                                      probability: maxTarget.rawProb)
       }
     }
-    
+
     return nil
   }
   

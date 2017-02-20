@@ -12,7 +12,7 @@ extension ObservableType where Self.E == SketchUpdate<Place> {
 
         let addWeekDayUpdates: (SketchUpdate<Histogram>, SketchUpdate<Bin>)?
         if let added = placesSketchUpdate.added.first {
-          let input = OccurrencesInput(id: added.id, date: added.lastUpdate, type: .weekday)
+          let input = OccurrencesInput(id: added.id, date: added.lastUpdate, type: .weekdays)
           addWeekDayUpdates = weekDaySketch.add(input)
         } else {
           addWeekDayUpdates = nil
@@ -28,7 +28,7 @@ extension ObservableType where Self.E == SketchUpdate<Place> {
         allUpdates.append(contentsOf: mergeWeekDayUpdates)
 
         return Observable.from(allUpdates)
-
+        
       }
       .shareReplay(0)
   }

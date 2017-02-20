@@ -213,7 +213,6 @@ public class SetSDK {
     let weekDayUpdates = placesUpdates
       .updateSketch(weekdays: weekDaySketch)
 
-
     // Maintain the durations sketch
     let durationsUpdates = transitionsUpdates
       .updateSketch(durations: durationsSketch)
@@ -290,7 +289,7 @@ public class SetSDK {
     occurrencesSketch = Occurrences(histograms: Set(occurrenceHistograms), basis: .day)
 
     let weekdayHistograms: [Histogram] = realm.objects(RealmHistogram.self)
-      .filter("type == %@", Histogram.ContainerType.weekday.rawValue)
+      .filter("type == %@", Histogram.ContainerType.weekdays.rawValue)
       .map { Histogram(persisted: $0) }
     weekDaySketch = Occurrences(histograms: Set(weekdayHistograms), basis: .weekday)
 

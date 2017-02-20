@@ -6,7 +6,7 @@ public extension SetSDK {
   public func getNow() -> (state: SetState, timestamp: Date) {
     var state: SetState = .unknown
     guard checkOutIn != nil else { return (state, Date()) }
-    
+
     if let lastKnownTransitionState = checkOutIn.getCurrent(),
       let lastKnownTransitionStateId = lastKnownTransitionState.id,
       let lastKnownPlace = placesSketch.find(byId: lastKnownTransitionStateId) {
@@ -20,7 +20,7 @@ public extension SetSDK {
         let endPrediction = getDeparture(fromKnownStateId: lastKnownTransitionStateId,
                                          withEnd: lastKnownTransitionState.end,
                                          withDuration: lastKnownTransitionState.end.timeIntervalSince(lastKnownTransitionState.start)
-                                        )
+        )
         stateBounds = .current(start: lastKnownTransitionState.start, end: endPrediction)
       }
       var label: String? = nil
@@ -31,7 +31,7 @@ public extension SetSDK {
                            location: CLLocationCoordinate2D(latitude: lastKnownPlace.median[1],
                                                             longitude: lastKnownPlace.median[0]),
                            label: label)
-      
+
       state = .place(place: place,
                      bounds: stateBounds,
                      confidence: 1.0) // Confidence here refers to the place, the time bounds will have their own confidence levels
