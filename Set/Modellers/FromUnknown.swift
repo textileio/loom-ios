@@ -71,7 +71,8 @@ extension SetSDK {
 
           if let idx = results.index(where: { $0.id == newResult.id }) {
             // only keep if it is an improvement of 1% by going longer
-            if 1.01 * results[idx].timeProb < newResult.timeProb {
+            let diff = 1.0 + (ceil(newResult.finalTime.timeIntervalSince(results[idx].finalTime) / 60.0) / 1000.0)
+            if diff * results[idx].timeProb < newResult.timeProb {
               results[idx] = newResult
             }
           } else {
