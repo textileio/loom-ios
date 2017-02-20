@@ -86,6 +86,7 @@ class SetCheckOutIn {
       } else if lastKnownState.id == newState.id {
         // Calculate the time passed since we left the last known place and returned to there
         let timeGap = calendar.dateComponents([.minute], from: lastKnownState.end, to: newState.start).minute!
+        // this check would go away if checkout was getting true between points
         if timeGap < maximumStateGapThreshold {
           self.lastKnownState.value = lastKnownState.extend(end: newState.end)
         } else {
