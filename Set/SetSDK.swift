@@ -18,7 +18,7 @@ public class SetSDK {
   internal var checkInSketch: Occurrences!
 
   private var disposeBag = DisposeBag()
-  private lazy var realm: Realm = self.createRealm()
+  private var realm: Realm!
   private var rawLocationPersistor: RawLocationPersistor!
   private var syncPoints: SyncPoints!
   
@@ -68,19 +68,18 @@ public class SetSDK {
     return (lastKnownState: lastKnown, lastState: last, stateChanges: changes)
   }
   
-  fileprivate func testSync(begin: Date, end: Date, userId: String) {
-//    guard let userId = SetSDK.userId else {
-//      return
-//    }
+  fileprivate func testSync(begin: Date, end: Date) {
+    guard let userId = SetSDK.userId else { return }
     
     self.shutDown()
-    self.resetRealm()
     
     let locationService = SyncedPointsLocationService(userId: userId, start: begin, stop: end)
-    
     SetSDK.locationService = locationService
+    SetSDK.usingPersistence = false
     
-    startModel(withLocationService: locationService, userId: userId, usingPersistence: false)
+    launch(validatingAppToken: false) { _ in }
+    
+    self.resetRealm()
     
     locationService.locationData.subscribe(onCompleted: {
       print("DONE")
@@ -117,7 +116,7 @@ public class SetSDK {
     .map { _ in return () }
   }
 
-  fileprivate func launch(errorHandler: @escaping (SetError) -> ()) {
+  fileprivate func launch(validatingAppToken: Bool = true, errorHandler: @escaping (SetError) -> ()) {
     
     self.errorHandler = errorHandler
     
@@ -130,9 +129,13 @@ public class SetSDK {
         return
       }
     
+    createRealm(userId: userId)
+    
     startModel(withLocationService: locationService, userId: userId, usingPersistence: usingPersistence)
 
-    let disposable = SetAPIClient.instance.verify(withAppToken: appToken, userId: userId)
+    guard validatingAppToken == true else { return }
+    
+    SetAPIClient.instance.verify(withAppToken: appToken, userId: userId)
       .timeout(10, scheduler: MainScheduler.asyncInstance)
       .subscribe(onNext: { [weak self] realm in
         // Update the stored state of last time the app token was validated
@@ -153,7 +156,7 @@ public class SetSDK {
           self.errorHandler?(SetError.invalidAppToken)
         }
       })
-    _ = disposeBag.insert(disposable)
+      .addDisposableTo(disposeBag)
   }
 
   fileprivate func shutDown() {
@@ -176,7 +179,15 @@ public class SetSDK {
   }
   
   private func getPersistedAppData() -> RealmAppData {
-    return realm.objects(RealmAppData.self).first ?? RealmAppData()
+    if let existingAppData = realm.objects(RealmAppData.self).first {
+      return existingAppData
+    } else {
+      let newAppData = RealmAppData()
+      try! realm.write {
+        realm.add(newAppData)
+      }
+      return newAppData
+    }
   }
 
   private func startModel(withLocationService locationService: LocationService, userId: String, usingPersistence: Bool) {
@@ -324,11 +335,11 @@ public class SetSDK {
     checkInSketch = Occurrences(histograms: Set(checkInHistograms), basis: .day)
   }
 
-  private func createRealm() -> Realm {
+  private func createRealm(userId: String) {
     var config = Realm.Configuration()
-    config.fileURL = config.fileURL!.deletingLastPathComponent().appendingPathComponent("set.realm")
+    config.fileURL = config.fileURL!.deletingLastPathComponent().appendingPathComponent("\(userId).realm")
     config.deleteRealmIfMigrationNeeded = true
-    return try! Realm(configuration: config)
+    realm = try! Realm(configuration: config)
   }
 }
 
@@ -338,8 +349,8 @@ public extension SetSDK {
 
   internal static let instance: SetSDK = SetSDK()
 
-  fileprivate static var appToken: String?
-  fileprivate static var userId: String?
+  public static var appToken: String?
+  public static var userId: String?
   fileprivate static var usingPersistence: Bool?
   fileprivate static var locationService: LocationService?
   fileprivate static var location: Variable<SetPoint?> = Variable(nil)
@@ -448,8 +459,8 @@ public extension SetSDK {
     return instance.syncPointsFromServer()
   }
   
-  public static func testSync(begin: Date, end: Date, userId: String) {
-    return instance.testSync(begin: begin, end: end, userId: userId)
+  public static func testSync(begin: Date, end: Date) {
+    return instance.testSync(begin: begin, end: end)
   }
 
   public static func getPlaces() -> Variable<(Set<Place>, SketchUpdate<Place>)?> {
