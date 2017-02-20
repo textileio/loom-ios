@@ -1,6 +1,10 @@
 import Foundation
 import RealmSwift
 
+class RealmAppData: Object {
+  dynamic var lastAppTokenVerification: Date?
+}
+
 public class RealmPoint: Object {
   dynamic public var id: String = UUID().uuidString
   dynamic public var clusterId: String = ""
