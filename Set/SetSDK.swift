@@ -12,6 +12,7 @@ public class SetSDK {
   internal var placesSketch: Places!
   internal var transitionsSketch: Transitions!
   internal var occurrencesSketch: Occurrences!
+  internal var weekDaySketch: Occurrences!
   internal var durationsSketch: Durations!
   internal var checkOutSketch: Occurrences!
   internal var checkInSketch: Occurrences!
@@ -208,6 +209,11 @@ public class SetSDK {
     let occurrencesUpdates = placesUpdates
       .updateSketch(occurrences: occurrencesSketch)
 
+    // Maintain the occurrences sketch
+    let weekDayUpdates = placesUpdates
+      .updateSketch(weekdays: weekDaySketch)
+
+
     // Maintain the durations sketch
     let durationsUpdates = transitionsUpdates
       .updateSketch(durations: durationsSketch)
@@ -228,12 +234,14 @@ public class SetSDK {
       placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutIn.stateChanges.map { $0.1 }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       occurrencesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      weekDayUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       transitionsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkInUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
     } else {
       occurrencesUpdates.subscribe {}.addDisposableTo(disposeBag)
+      weekDayUpdates.subscribe {}.addDisposableTo(disposeBag)
       durationsUpdates.subscribe {}.addDisposableTo(disposeBag)
       checkInUpdates.subscribe {}.addDisposableTo(disposeBag)
       checkOutUpdates.subscribe {}.addDisposableTo(disposeBag)
@@ -254,6 +262,7 @@ public class SetSDK {
     placesSketch = Places(kmax: 2)
     transitionsSketch = Transitions()
     occurrencesSketch = Occurrences(basis: .day)
+    weekDaySketch = Occurrences(basis: .weekday)
     durationsSketch = Durations()
     checkOutSketch = Occurrences(basis: .day)
     checkInSketch = Occurrences(basis: .day)
@@ -279,6 +288,11 @@ public class SetSDK {
       .filter("type == %@", Histogram.ContainerType.occurrences.rawValue)
       .map { Histogram(persisted: $0) }
     occurrencesSketch = Occurrences(histograms: Set(occurrenceHistograms), basis: .day)
+
+    let weekdayHistograms: [Histogram] = realm.objects(RealmHistogram.self)
+      .filter("type == %@", Histogram.ContainerType.weekday.rawValue)
+      .map { Histogram(persisted: $0) }
+    weekDaySketch = Occurrences(histograms: Set(weekdayHistograms), basis: .weekday)
 
     let durationHistograms: [Histogram] = realm.objects(RealmHistogram.self)
       .filter("type == %@", Histogram.ContainerType.durations.rawValue)
@@ -354,6 +368,7 @@ public extension SetSDK {
   }
 
   public static func getNext(fromState: SetState = getNow().state) -> (state: SetState, timestamp: Date) {
+//    instance.printLog(fromState: fromState)
     return instance.getNext(fromState: fromState)
   }
 

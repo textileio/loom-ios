@@ -7,7 +7,7 @@ public enum ContainerType: Int {
   case durations =    1
   case checkins  =    2
   case checkouts =    3
-  case dayofweek =    4
+  case weekday   =    4
 }
 
 /// Used for the argument type of Occurrences.add()
