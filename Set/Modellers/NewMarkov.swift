@@ -28,7 +28,12 @@ extension SetSDK {
         occProb = max(min(1.0 - occ.cdf(X), occ.pdf(X)), 0.1)
       }
     }
-    return massRatio * ((checkinProb + occProb) / 2)
+    var dailyProb = 0.05
+    X = weekDaySketch.valueOf(atTime)
+    if let daily = weekDaySketch.find(byAssociation: byAssociation) {
+      dailyProb = min(daily.pdf(X), 0.05)
+    }
+    return massRatio * dailyProb * ((checkinProb + occProb) / 2)
   }
 
   func stayingProbability(byAssociation: String, atTime: Date) -> Double {

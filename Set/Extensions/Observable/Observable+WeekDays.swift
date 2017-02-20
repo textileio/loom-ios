@@ -3,33 +3,34 @@ import RxSwift
 import Sketches
 
 extension ObservableType where Self.E == SketchUpdate<Place> {
-  func updateSketch(weekdays sketch: Occurrences) -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
-
+  func updateSketch(weekDays sketch: Occurrences) ->  Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
     var weekDaySketch = sketch
-
     return self
       .flatMap { placesSketchUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
-
-        let addWeekDayUpdates: (SketchUpdate<Histogram>, SketchUpdate<Bin>)?
-        if let added = placesSketchUpdate.added.first {
-          let input = OccurrencesInput(id: added.id, date: added.lastUpdate, type: .weekdays)
-          addWeekDayUpdates = weekDaySketch.add(input)
-        } else {
-          addWeekDayUpdates = nil
-        }
-
+        // Note: A place update will never have more than one merge
         let mergeWeekDayUpdates = placesSketchUpdate.merged.map { merge in
-          return weekDaySketch.merge(merge.0.id, withId: merge.1.id) // WHY IS THIS MUTATING AND ADD ISN'T?
+          return weekDaySketch.merge(merge.0.id, withId: merge.1.id)
         }
-
-        // TODO: Is there any reason to merge the updates from add and merge here instead of concatenating them?
-
-        var allUpdates = addWeekDayUpdates != nil ? [addWeekDayUpdates!] : []
-        allUpdates.append(contentsOf: mergeWeekDayUpdates)
-
-        return Observable.from(allUpdates)
-        
+        return Observable.from(mergeWeekDayUpdates)
       }
       .shareReplay(0)
   }
 }
+
+extension ObservableType where Self.E == (SetTransitionState, SetTransitionState) {
+  func updateSketch(weekDays weekDaySketch: Occurrences) ->  Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
+    return self
+      .flatMap { stateChangeUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
+        let weekdayAddition: Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)>
+        if let id = stateChangeUpdate.1.id {
+          let input = OccurrencesInput(id: id, date: stateChangeUpdate.1.start, type: .weekdays)
+          weekdayAddition = weekDaySketch.add(input)
+        } else {
+          weekdayAddition = Observable.empty()
+        }
+        return weekdayAddition
+      }
+      .shareReplay(0)
+  }
+}
+
