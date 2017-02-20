@@ -13,6 +13,7 @@ public class SetSDK {
   internal var placesSketch: Places!
   internal var transitionsSketch: Transitions!
   internal var occurrencesSketch: Occurrences!
+  internal var weekDaySketch: Occurrences!
   internal var durationsSketch: Durations!
   internal var checkOutSketch: Occurrences!
   internal var checkInSketch: Occurrences!
@@ -228,6 +229,13 @@ public class SetSDK {
       .updateSketch(checkOuts: checkOutSketch)
     let checkOutUpdates = Observable.of(checkOutAdditions, checkOutMerges).merge()
 
+    // Maintain the weekday sketch
+    let weekDayAdditions = checkOutIn.stateChanges
+      .updateSketch(weekDays: weekDaySketch)
+    let weekDayMerges = placesUpdates
+      .updateSketch(weekDays: weekDaySketch)
+    let weekDayUpdates = Observable.of(weekDayAdditions, weekDayMerges).merge()
+
     // Maintain checkins sketch
     let checkInAdditions = checkOutIn.stateChanges
       .updateSketch(checkIns: checkInSketch)
@@ -266,12 +274,14 @@ public class SetSDK {
       placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutIn.stateChanges.map { $0.1 }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       occurrencesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      weekDayUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       transitionsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkInUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
     } else {
       occurrencesUpdates.subscribe {}.addDisposableTo(disposeBag)
+      weekDayUpdates.subscribe {}.addDisposableTo(disposeBag)
       durationsUpdates.subscribe {}.addDisposableTo(disposeBag)
       checkInUpdates.subscribe {}.addDisposableTo(disposeBag)
       checkOutUpdates.subscribe {}.addDisposableTo(disposeBag)
@@ -289,9 +299,10 @@ public class SetSDK {
 
   private func createEmptyModelComponents() {
     checkOutIn = SetCheckOutIn()
-    placesSketch = Places(kmax: 3)
+    placesSketch = Places(kmax: 2)
     transitionsSketch = Transitions()
     occurrencesSketch = Occurrences(basis: .day)
+    weekDaySketch = Occurrences(basis: .weekday)
     durationsSketch = Durations()
     checkOutSketch = Occurrences(basis: .day)
     checkInSketch = Occurrences(basis: .day)
@@ -308,7 +319,7 @@ public class SetSDK {
     checkOutIn = SetCheckOutIn(state: latestSetState)
 
     let places: [Place] = realm.objects(RealmPlace.self).map { Place(persisted: $0) }
-    placesSketch = Places(places: Set(places))
+    placesSketch = Places(kmax: 2, places: Set(places))
 
     let transitions: [Transition] = realm.objects(RealmTransition.self).map { Transition(persisted: $0) }
     transitionsSketch = Transitions(transitions: Set(transitions))
@@ -317,6 +328,11 @@ public class SetSDK {
       .filter("type == %@", Histogram.ContainerType.occurrences.rawValue)
       .map { Histogram(persisted: $0) }
     occurrencesSketch = Occurrences(histograms: Set(occurrenceHistograms), basis: .day)
+
+    let weekdayHistograms: [Histogram] = realm.objects(RealmHistogram.self)
+      .filter("type == %@", Histogram.ContainerType.weekdays.rawValue)
+      .map { Histogram(persisted: $0) }
+    weekDaySketch = Occurrences(histograms: Set(weekdayHistograms), basis: .weekday)
 
     let durationHistograms: [Histogram] = realm.objects(RealmHistogram.self)
       .filter("type == %@", Histogram.ContainerType.durations.rawValue)
@@ -392,6 +408,7 @@ public extension SetSDK {
   }
 
   public static func getNext(fromState: SetState = getNow().state) -> (state: SetState, timestamp: Date) {
+//    instance.printLog(fromState: fromState)
     return instance.getNext(fromState: fromState)
   }
 
@@ -448,10 +465,7 @@ public extension SetSDK {
       let lastKnownPlace = instance.placesSketch.find(byId: lastKnownStateId) else {
         return nil
     }
-    return FromUnknown(places: instance.placesSketch,
-                       checkins: instance.checkInSketch,
-                       transitions: instance.transitionsSketch,
-                       durations: instance.durationsSketch).next(leftId: lastKnownPlace.id,
+    return instance.nextFromUnknown(leftId: lastKnownPlace.id,
                                                                  time: lastKnownState.end)
   }
   

@@ -84,7 +84,15 @@ class SetCheckOutIn {
           self.uncertainState.value = nil
         }
       } else if lastKnownState.id == newState.id {
-        self.lastKnownState.value = lastKnownState.extend(end: newState.end)
+        // Calculate the time passed since we left the last known place and returned to there
+        let timeGap = calendar.dateComponents([.minute], from: lastKnownState.end, to: newState.start).minute!
+        // this check would go away if checkout was getting true between points
+        if timeGap < maximumStateGapThreshold {
+          self.lastKnownState.value = lastKnownState.extend(end: newState.end)
+        } else {
+          self.lastKnownState.value = newState
+        }
+        self.uncertainState.value = nil
       } else {
         self.uncertainState.value = newState
       }
@@ -104,9 +112,11 @@ class SetCheckOutIn {
       if timeGap < maximumStateGapThreshold {
         // We weren't gone for long, so just extend the dutation of our last known place
         self.lastKnownState.value = lastKnownState.extend(end: newState.end)
+        self.uncertainState.value = nil
       } else {
         // We were gone for a while, so throw out our old record of the known place and start tracking it again from scratch
         self.lastKnownState.value = newState
+        self.uncertainState.value = nil
       }
       self.lastState.value = newState
       

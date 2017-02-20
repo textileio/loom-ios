@@ -5,8 +5,9 @@ import Sketches
 public enum ContainerType: Int {
   case occurrences =  0
   case durations =    1
-  case checkins =     2
+  case checkins  =    2
   case checkouts =    3
+  case weekdays  =    4
 }
 
 /// Used for the argument type of Occurrences.add()
@@ -25,6 +26,7 @@ struct OccurrencesInput {
 enum OccurrencesBasis {
   case day
   case week
+  case weekday
 }
 
 private func getSecondOfWeek(_ date: Date) -> Double {
@@ -54,6 +56,19 @@ private func getDateFromSecondOfDay(_ seconds: Double, forDayOfDate date: Date) 
   let calendar = Calendar.current
   let start = calendar.startOfDay(for: date)
   return calendar.date(byAdding: .second, value: Int(seconds), to: start)!
+}
+
+private func getWeekday(_ date: Date) -> Double {
+  let weekday = Calendar.current.component(.weekday, from: date)
+  return Double(weekday)
+}
+
+private func getDateFromWeekday(_ weekday: Double, forDayOfDate date: Date) -> Date {
+  let calendar = Calendar.current
+  let start = calendar.startOfDay(for: date)
+  let basis = Calendar.current.component(.weekday, from: date)
+  let diff = Int(weekday) - basis
+  return calendar.date(byAdding: .day, value: diff, to: start)!
 }
 
 /// Sketch of occurence histograms for each places
@@ -104,17 +119,21 @@ class Occurrences: Histograms {
     switch basis {
     case .day:
       return getSecondOfDay(date)
+    case .weekday:
+      return getWeekday(date)
     default:
       return getSecondOfWeek(date)
     }
   }
   
-  func valueTo(_ seconds: Double, date: Date) -> Date {
+  func valueTo(_ value: Double, date: Date) -> Date {
     switch basis {
     case .day:
-      return getDateFromSecondOfDay(seconds, forDayOfDate: date)
+      return getDateFromSecondOfDay(value, forDayOfDate: date)
+    case .weekday:
+      return getDateFromWeekday(value, forDayOfDate: date)
     default:
-      return getDateFromSecondOfWeek(seconds, forWeekOfDate: date)
+      return getDateFromSecondOfWeek(value, forWeekOfDate: date)
     }
   }
 }

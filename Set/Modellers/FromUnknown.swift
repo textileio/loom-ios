@@ -1,97 +1,103 @@
 import Foundation
 import Sketches
 
-struct FromUnknown {
-  private var places: Places
-  private var checkins: Occurrences // same type as Occurrences, but should be the CheckIn histogram sketch
-  private var transitions: Transitions
-  private var durations: Durations
-  
-  init(places: Places, checkins: Occurrences, transitions: Transitions, durations: Durations) {
-    self.places = places
-    self.checkins = checkins
-    self.transitions = transitions
-    self.durations = durations
+extension SetSDK {
+
+  func roundTimeUpToWhole(_ time: Date, minutes: Int = 15) -> Date {
+    // This section just makes the api always give back whole 5 minute dates
+    // I needed to do this, or the minor variations between a prediction now and another one 10 seconds from now, may make the predicted exit data move around a bit
+    // find nearest whole minute
+    let calendar = Calendar.current
+    let round2sixty = 60 - calendar.component(.second, from: time) % 60
+    let finalDate = calendar.date(byAdding: .second, value: round2sixty, to: time)!
+    let round2fifteen = minutes - calendar.component(.minute, from: finalDate) % minutes
+    return calendar.date(byAdding: .minute, value: round2fifteen, to: finalDate)!
   }
-  
-  func next(leftId: String, time: Date) -> FromUnknownPrediction? {
-    if let place = places.find(byId: leftId) {
+
+  func nextFromUnknown(leftId: String, time: Date) -> FromUnknownPrediction? {
+    if let place = placesSketch.find(byId: leftId) {
+      let time = roundTimeUpToWhole(time)
       /* This should also be filtered by some max distance */
-      let neighborhood = places.getKNN(10, toPoint: place.median, limitBy: 100000).filter{$0.id != leftId}
+      let neighborhood = placesSketch.getKNN(10, toPoint: place.median, limitBy: 100000).filter{$0.id != leftId && $0.count > 10 }
       // count all observed transitions
       var allTransitionsCount = 0
       // collect each distinct inbound probability
-      var transitionProbabilities = [Double]()
-      // track the id they are associated with
-      var transitionIds = [String]()
+      var targets = [(String, Double, Double)]()
       // scan through each neighbor
       for neighbor in neighborhood {
         // find all inbound trips to that neighbor
-        for transition in transitions.queryTo(rightId: neighbor.id) {
-          allTransitionsCount += transition.count
-          transitionProbabilities.append(Double(transition.count))
-          // we only care about the Id of the right side (inbound)
-          transitionIds.append(transition.rightId)
+        for transition in transitionsSketch.queryFrom(leftId: neighbor.id) {
+          if transition.rightId != leftId {
+            allTransitionsCount += transition.count
+            let result = (transition.rightId, Double(transition.count), transition.between)
+            if result.2 < DBL_MAX {
+              if let idx = targets.index(where: { $0.0 == result.0 }) {
+                targets[idx].1 += result.1
+                targets[idx].2 = min(targets[idx].2, result.2)
+              } else {
+                targets.append(result)
+              }
+            }
+          }
         }
       }
-      // put transitions back together with probabilities
-      let tops = zip(transitionIds, transitionProbabilities)
-      var targets: [(String, Double)] = []
-      // group by ID and sum probability (to be divided later by allTransitionsCount
-      Set(tops.map { $0.0 }).forEach { trans in targets += [(trans, tops.filter { $0.0 == trans }.reduce(0) { $0 + Double($1.1) })] }
-      /* Below is how we should further refine the prediction based on exactly the time now */
-      
-      // convert our date to the checkin Histogram x value
-      let X = checkins.valueOf(time) + (20*60) // add 20 minutes
-      /* TODO: we should measure how long it would really take to go from current to target and add it to X */
-      
-      let searchThreshold = 60 * 60.0 // 1 hour
-      var targetWithCheckout = [(id: String, rawProb: Double, timeProb: Double, x: Double)]()
-      for target in targets {
-        // get the CheckIn histogram for our target
-        nestedIf: if let histogram = checkins.find(byAssociation: target.0) {
-          // ignore places we have never seen around this time
-          if histogram.domainMax < X - searchThreshold {
-            break nestedIf
-          } else if histogram.domainMin > X + searchThreshold {
-            break nestedIf
+
+      let searchSpace: TimeInterval = 3600.0 * 18 // 18 hours
+      let top = time.addingTimeInterval(searchSpace)
+      let interval: TimeInterval = 15.0 * 60.0 // 15 minutes
+      let totalMass = placesSketch.places.reduce(0) { $0.0 + $0.1.mass }
+      var X = time.addingTimeInterval(interval)
+      var totalProb = 0.0
+      var results = [(id: String, rawProb: Double, timeProb: Double, finalTime: Date, between: TimeInterval)]()
+
+      while X < top {
+        let stayProbability = stayingProbability(byAssociation: leftId, atTime: X)
+        for target in targets {
+          let transProb = target.1 / Double(allTransitionsCount)
+          var massRatio = 0.0
+          if let place = placesSketch.find(byId: target.0) {
+            massRatio = place.mass / totalMass
           }
-          if histogram.domainMax < X {
-            // if domain is less than X, hist probability=100%
-            targetWithCheckout.append((id: target.0, rawProb: target.1, timeProb: 1.0, x: X))
-          } else if histogram.domainMin > X {
-            // means the domain is small, so just grab the midpoint
-            let m = histogram.median ?? (histogram.domainMax - histogram.domainMin) / 2 + histogram.domainMin
-            let timeProb = histogram.cdf(m)
-            targetWithCheckout.append((id: target.0, rawProb: target.1, timeProb: timeProb, x: m))
+          let checkinProb = checkinProbability(byAssociation: target.0, atTime: X)
+
+          let prob = ((transProb + massRatio) / 2.0) // * ((checkinProb + (1.0 - stayProbability)) / 2)
+          let timeProb = checkinProb / (1.0 - stayProbability)
+
+          let newResult = (id: target.0,
+                           rawProb: prob,
+                           timeProb: timeProb,
+                           finalTime: X,
+                           between: target.2)
+
+          if let idx = results.index(where: { $0.id == newResult.id }) {
+            // only keep if it is an improvement of 1% by going longer
+            let diff = 1.0 + (ceil(newResult.finalTime.timeIntervalSince(results[idx].finalTime) / 60.0) / 1000.0)
+            if diff * results[idx].timeProb < newResult.timeProb {
+              results[idx] = newResult
+            }
           } else {
-            // if X falls in the range, get the real CDF at X
-            let timeProb = histogram.cdf(X)
-            targetWithCheckout.append((id: target.0, rawProb: target.1, timeProb: timeProb, x: X))
+            results.append(newResult)
           }
-          
         }
+        X = X.addingTimeInterval(interval)
       }
-      let finalObservedTransitions = max(targetWithCheckout.reduce(0) { $0 + $1.1 }, 0.01)
-      let maxInbound = targetWithCheckout.max { $0.rawProb * $0.timeProb / finalObservedTransitions < $1.rawProb * $1.timeProb / finalObservedTransitions }
-      /* TODO: We should actually look for Ties within the set
-         and then smartly choose a winner. An easy first guess is 
-         pick the winner that is closest to the current now (X)
-      */
-      // The Date predictions will often be pretty bad (just 20 minutes more than current) since we have 
-      // no idea how long the person will actually stay in the current State
-      if let maxInbound = maxInbound {
-//        print("Prediction:", maxInbound.id, "| date", checkins.valueTo(maxInbound.x, date: time), "| probability:", maxInbound.rawProb * maxInbound.timeProb / finalObservedTransitions, "| currently", time)
+
+      results = results
+        .filter{ $0.rawProb > 0.0 }
+        .sorted(by: { $0.0.rawProb > $0.1.rawProb })
+      totalProb += results.reduce(0) { $0.0 + $0.1.rawProb }
+      totalProb = 1.0
+      if let maxTarget = results.max(by: { $0.rawProb < $1.rawProb }), maxTarget.rawProb > 0 {
         return FromUnknownPrediction(leftId: leftId,
-                                     rightId: maxInbound.id,
-                                     arrival: SetTimePrediction(checkins.valueTo(maxInbound.x, date: time), confidence: 0.0),
-                                     probability: maxInbound.rawProb * maxInbound.timeProb / finalObservedTransitions)
-      } else {
-        return nil
+                                     rightId: maxTarget.id,
+                                     arrival: SetTimePrediction(
+                                      maxTarget.finalTime.addingTimeInterval(maxTarget.between),
+                                      confidence: maxTarget.timeProb),
+                                     probability: maxTarget.rawProb)
       }
     }
 
     return nil
   }
-
+  
 }

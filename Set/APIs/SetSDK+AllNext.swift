@@ -17,8 +17,10 @@ public extension SetSDK {
     var nextStates: [SetState] = []
 
     // Try to get predictions from our semi-Markov model
-    let predictions = Markov(places: placesSketch, transitions: transitionsSketch, durations: durationsSketch)
-      .allNext(leftId: fromState.id, duration: fromState.bounds.duration)
+    //    let predictions = Markov(places: placesSketch, transitions: transitionsSketch, durations: durationsSketch)
+    //      .allNext(leftId: fromState.id, duration: fromState.bounds.duration)
+
+    let predictions = allNextFromMarkov(leftId: fromState.id, duration: fromState.bounds.duration, time: fromState.bounds.rawBounds.end)
 
     if let predictions = predictions {
       for prediction in predictions {
@@ -30,11 +32,8 @@ public extension SetSDK {
     // We don't have any prior knowledge about this from state
     // So, we'll use FromUnkown to estimate next arrive at a known state
     return ([getNext(fromState: fromState,
-                    withPrediction: FromUnknown(places: placesSketch,
-                                                checkins: checkInSketch,
-                                                transitions: transitionsSketch,
-                                                durations: durationsSketch).next(leftId: fromState.id,
-                                                                                 time: fromState.bounds.rawBounds.end))], Date())
+                     withPrediction: nextFromUnknown(leftId: fromState.id,
+                                                     time: fromState.bounds.rawBounds.end))], Date())
   }
 
   public func getAllNext(withDepth depth: SetNextDepth) -> (states: [[SetState]], timestamp: Date) {
@@ -48,8 +47,7 @@ public extension SetSDK {
         allNextStates[i].append(getNext(fromState: allNextStates[i][j-1]).state)
       }
     }
-
     return (allNextStates, Date())
   }
-
+  
 }
