@@ -84,7 +84,13 @@ class SetCheckOutIn {
           self.uncertainState.value = nil
         }
       } else if lastKnownState.id == newState.id {
-        self.lastKnownState.value = lastKnownState.extend(end: newState.end)
+        // Calculate the time passed since we left the last known place and returned to there
+        let timeGap = calendar.dateComponents([.minute], from: lastKnownState.end, to: newState.start).minute!
+        if timeGap < maximumStateGapThreshold {
+          self.lastKnownState.value = lastKnownState.extend(end: newState.end)
+        } else {
+          self.lastKnownState.value = newState
+        }
         self.uncertainState.value = nil
       } else {
         self.uncertainState.value = newState
