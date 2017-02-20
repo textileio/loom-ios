@@ -85,6 +85,7 @@ class SetCheckOutIn {
         }
       } else if lastKnownState.id == newState.id {
         self.lastKnownState.value = lastKnownState.extend(end: newState.end)
+        self.uncertainState.value = nil
       } else {
         self.uncertainState.value = newState
       }
