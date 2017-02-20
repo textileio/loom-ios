@@ -2,21 +2,13 @@ import Foundation
 import RxSwift
 import Sketches
 
-public enum ContainerType: Int {
-  case occurrences =  0
-  case durations =    1
-  case checkins  =    2
-  case checkouts =    3
-  case weekdays  =    4
-}
-
 /// Used for the argument type of Occurrences.add()
 struct OccurrencesInput {
   let id: String
   let date: Date
-  let type: ContainerType
+  let type: Histogram.ContainerType
 
-  init(id: String, date: Date, type: ContainerType) {
+  init(id: String, date: Date, type: Histogram.ContainerType) {
     self.id = id
     self.date = date
     self.type = type
