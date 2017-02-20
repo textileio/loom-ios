@@ -141,7 +141,7 @@ extension SetSDK {
                        rightId: $0.id,
                        duration: $0.finalTime.timeIntervalSince(time),
                        transitionDuration: $0.between,
-                       probability: $0.rawProb,
+                       probability: $0.rawProb / totalProb,
                        normalization: 1.0,
                        leftEnd: $0.finalTime
       )
