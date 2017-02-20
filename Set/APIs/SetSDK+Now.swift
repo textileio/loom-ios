@@ -6,7 +6,7 @@ public extension SetSDK {
   public func getNow() -> (state: SetState, timestamp: Date) {
     var state: SetState = .unknown
     guard checkOutIn != nil else { return (state, Date()) }
-
+    
     if let lastKnownTransitionState = checkOutIn.getCurrent(),
       let lastKnownTransitionStateId = lastKnownTransitionState.id,
       let lastKnownPlace = placesSketch.find(byId: lastKnownTransitionStateId) {
@@ -17,26 +17,11 @@ public extension SetSDK {
 
       // Check for recent data to see if we are still here
       if lastKnownTransitionState.end.timeIntervalSinceNow < 60 * 5.0 {
-
-        // Determine if we have any prior knowledge about this state
-        // If not, we'll use FromUnknown to estimate next arrive at a known state
-        // If so, we'll estimate departure from this state
-        let transitionsFromCount = transitionsSketch.visitationCountFrom(leftId: lastKnownTransitionStateId)
-        if transitionsFromCount == 0 {
-          let nextKnownPrediction = nextFromUnknown(leftId: lastKnownTransitionStateId,
-                                                                                 time: lastKnownTransitionState.end)
-          if let nextKnownPrediction = nextKnownPrediction {
-            // We have an idea when they'll be at a known state next
-            // We just say with no confidence that this state will end at that time
-            stateBounds = .current(start: lastKnownTransitionState.start, end: nextKnownPrediction.arrival)
-          }
-        } else {
-          let endPrediction = getDeparture(fromKnownStateId: lastKnownTransitionStateId,
-                                           withEnd: lastKnownTransitionState.end,
-                                           withDuration: lastKnownTransitionState.end.timeIntervalSince(lastKnownTransitionState.start)
-                                          )
-          stateBounds = .current(start: lastKnownTransitionState.start, end: endPrediction)
-        }
+        let endPrediction = getDeparture(fromKnownStateId: lastKnownTransitionStateId,
+                                         withEnd: lastKnownTransitionState.end,
+                                         withDuration: lastKnownTransitionState.end.timeIntervalSince(lastKnownTransitionState.start)
+                                        )
+        stateBounds = .current(start: lastKnownTransitionState.start, end: endPrediction)
       }
       var label: String? = nil
       if let home = getHome(), lastKnownPlace.id == home.id {

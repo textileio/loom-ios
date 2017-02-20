@@ -3,14 +3,14 @@ import Sketches
 
 extension SetSDK {
 
-  func roundTimeUpToWhole(_ time: Date) -> Date {
+  func roundTimeUpToWhole(_ time: Date, minutes: Int = 15) -> Date {
     // This section just makes the api always give back whole 5 minute dates
     // I needed to do this, or the minor variations between a prediction now and another one 10 seconds from now, may make the predicted exit data move around a bit
     // find nearest whole minute
     let calendar = Calendar.current
     let round2sixty = 60 - calendar.component(.second, from: time) % 60
     let finalDate = calendar.date(byAdding: .second, value: round2sixty, to: time)!
-    let round2fifteen = 15 - calendar.component(.minute, from: finalDate) % 15
+    let round2fifteen = minutes - calendar.component(.minute, from: finalDate) % minutes
     return calendar.date(byAdding: .minute, value: round2fifteen, to: finalDate)!
   }
 
@@ -62,19 +62,17 @@ extension SetSDK {
           let checkinProb = checkinProbability(byAssociation: target.0, atTime: X, totalMass: totalMass)
 
           let prob = transProb * checkinProb * (1.0 - stayProbability)
-          if checkinProb > 0.0 {
-            print("uk:", transProb, checkinProb, (1.0 - stayProbability))
-          }
+          let timeProb = checkinProb / (1.0 - stayProbability)
 
           let newResult = (id: target.0,
                            rawProb: prob,
-                           timeProb: checkinProb,
+                           timeProb: timeProb,
                            finalTime: X,
                            between: target.2)
 
           if let idx = results.index(where: { $0.id == newResult.id }) {
-            // only keep if it is an improvement of 10% by going longer
-            if 1.1 * results[idx].rawProb < newResult.rawProb {
+            // only keep if it is an improvement of 1% by going longer
+            if 1.01 * results[idx].rawProb < newResult.rawProb {
               results[idx] = newResult
             }
           } else {
@@ -83,18 +81,19 @@ extension SetSDK {
         }
         X = X.addingTimeInterval(interval)
       }
+
       results = results
         .filter{ $0.rawProb > 0.0 }
         .sorted(by: { $0.0.rawProb > $0.1.rawProb })
       totalProb += results.reduce(0) { $0.0 + $0.1.rawProb }
-
+      totalProb = 1.0
       if let maxTarget = results.max(by: { $0.rawProb < $1.rawProb }), maxTarget.rawProb > 0 {
         return FromUnknownPrediction(leftId: leftId,
                                      rightId: maxTarget.id,
                                      arrival: SetTimePrediction(
                                                 maxTarget.finalTime.addingTimeInterval(maxTarget.between),
-                                                confidence: maxTarget.timeProb / totalProb),
-                                     probability: maxTarget.rawProb / totalProb)
+                                                confidence: maxTarget.timeProb),
+                                     probability: maxTarget.rawProb)
       }
     }
     

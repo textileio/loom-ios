@@ -104,9 +104,11 @@ class SetCheckOutIn {
       if timeGap < maximumStateGapThreshold {
         // We weren't gone for long, so just extend the dutation of our last known place
         self.lastKnownState.value = lastKnownState.extend(end: newState.end)
+        self.uncertainState.value = nil
       } else {
         // We were gone for a while, so throw out our old record of the known place and start tracking it again from scratch
         self.lastKnownState.value = newState
+        self.uncertainState.value = nil
       }
       self.lastState.value = newState
       

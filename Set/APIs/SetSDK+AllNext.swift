@@ -47,7 +47,6 @@ public extension SetSDK {
         allNextStates[i].append(getNext(fromState: allNextStates[i][j-1]).state)
       }
     }
-
     return (allNextStates, Date())
   }
 

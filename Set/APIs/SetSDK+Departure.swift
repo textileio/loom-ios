@@ -18,7 +18,7 @@ public extension SetSDK {
       let maxWindow = prediction.map { abs($0.leftEnd.timeIntervalSince(leftEnd)) }.sorted(by: { $0 > $1})
       let window = maxWindow[0] * 0.95
       return SetTimePrediction(
-        leftEnd.addingTimeInterval(prediction[0].duration),
+        leftEnd,
         window: window,
         confidence: prediction[0].probability
       )
@@ -31,18 +31,10 @@ public extension SetSDK {
     let calendar = Calendar.current
     // This section just makes the api always give back whole 5 minute dates
     // I needed to do this, or the minor variations between a prediction now and another one 10 seconds from now, may make the predicted exit data move around a bit
-    // find nearest whole minute
-    let round2sixty = 60 - calendar.component(.second, from: end) % 60
-    // Final timestamp we predict at this place, round up to nearest minute
-    var finalDate = calendar.date(byAdding: .second, value: round2sixty, to: end)!
-    // Find nearest 5 minute
-    let round2five = 5 - calendar.component(.minute, from: finalDate) % 5
-    // Round up our starting date
-    finalDate = calendar.date(byAdding: .minute, value: round2five, to: finalDate)!
+    // find nearest whole 15 minutes
+    var finalDate = roundTimeUpToWhole(end, minutes: 15)
     // how far forward to look for an optimal checkout, 15 hours
     let maxForwardWindow = 60*60*5.0
-    
-    
     // Get the CheckOut Histogram for the state
     let checkout = checkOutSketch.find(byAssociation: stateId)
     let checkoutX = checkOutSketch.valueOf(finalDate)
@@ -51,13 +43,11 @@ public extension SetSDK {
     if let checkout = checkout {
       if checkoutX < checkout.domainMin && checkout.domainMin - checkoutX < maxForwardWindow {
         // The minCheckout we've seen before is less then our scan, take it!
-//        print("minCheckout")
         let bestCheckout = checkout.bins.first?.center
         confidence = checkout.pdf(bestCheckout!.nextUp) // use PDF because CDF will be <>0
         finalDate = calendar.date(byAdding: .second, value: Int(bestCheckout! - checkoutX), to: finalDate)!
       } else if checkoutX > checkout.domainMax {
         // We've never stayed this late before, so let's check our Duration data for our best guess
-//        print("overFlow")
         if let place = placesSketch.find(byId: stateId) {
           var neighborhood = placesSketch.getKNN(10, toPoint: place.median, limitBy: 50000).flatMap{
               checkInSketch.find(byAssociation: $0.id)?.bins
@@ -86,11 +76,10 @@ public extension SetSDK {
         }
       } else {
         // we are current in the range of Checkouts we've seen before, so let's scan for the closest optimal checkout
-//        print("real")
         var bestCheckout = checkoutX
         var movingConfidence = confidence.nextUp
         // We will step for this many seconds each loop
-        let increment = 60.0 * 5
+        let increment = 60.0 * 15
         // confidence - some reasonable down blip
         while movingConfidence > confidence && bestCheckout < checkout.domainMax {
           confidence = movingConfidence
@@ -104,9 +93,8 @@ public extension SetSDK {
     } else {
       /* predict for an unknown? */
     }
-    // round up to 5
-    let nextDiff = 5 - calendar.component(.minute, from: finalDate) % 5
-    finalDate = calendar.date(byAdding: .minute, value: nextDiff, to: finalDate) ?? finalDate
+    // round up to 15
+    finalDate = roundTimeUpToWhole(finalDate, minutes: 15)
     return SetTimePrediction(finalDate, window: window, confidence: confidence)
   }
 }
