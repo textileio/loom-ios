@@ -9,7 +9,9 @@ extension SetSDK {
     return nil
   }
 
-  func checkinProbability(byAssociation: String, atTime: Date, totalMass: Double) -> Double {
+  /* Predict the temporal probability of Checking In to a place atTime  */
+  func checkinProbability(byAssociation: String, atTime: Date, totalMass: Double, useWeekday: Bool = false) -> Double {
+    // TODO. move the massratio out of the pure time calc
     var massRatio = 0.0
     if let place = placesSketch.find(byId: byAssociation) {
       massRatio = place.mass / totalMass
@@ -18,29 +20,61 @@ extension SetSDK {
     var occProb = 0.0
     var X = checkInSketch.valueOf(atTime)
     if let checkin = checkInSketch.find(byAssociation: byAssociation) {
-      // add a buffered allowance at both sides
-      let mid = checkin.domainMin + ((checkin.domainMax - checkin.domainMin) / 2)
-      // scale the X to allow for 20% greater at both ends of checkin/out domains
-      let scaledX = mid + (X - mid) * 0.9
-      // scale X to allow 30% less for checkout... we need to get there before we normally leave!
-      checkinProb = checkin.cdf(scaledX)
+      if X > checkin.domainMax {
+        checkinProb = 0.5 * log(checkin.domainMax + 1.0) / log(X + 1.0)
+      } else if X < checkin.domainMin {
+        // Even though we haven't seen you yet, there is sooome prob you checkin
+        checkinProb = 0.5 * log(X + 1.0) / log(checkin.domainMin + 1.0)
+      } else {
+        checkinProb = (2.0 - checkin.cdf(X)) / 2.0
+      }
+
+      // now find the Prob of just being there at all
       if let occ = occurrencesSketch.find(byAssociation: byAssociation) {
-        occProb = max(min(1.0 - occ.cdf(X), occ.pdf(X)), 0.1)
+        if X > occ.domainMax {
+          occProb = 0.2 * log(occ.domainMax + 1.0) / log(X + 1.0)
+        } else if X < occ.domainMin {
+          // Even though we haven't seen you yet, there is sooome prob you will stay
+          occProb = 0.2 * log(X + 1.0) / log(occ.domainMin + 1.0)
+        } else {
+          occProb = (2.0 - occ.cdf(X)) / 2.0
+        }
       }
     }
-    var dailyProb = 1.0
-    X = weekDaySketch.valueOf(atTime)
-    if let daily = weekDaySketch.find(byAssociation: byAssociation) {
-      dailyProb = (daily.pdf(X) + 1.0) / 2.0
+    if useWeekday {
+      var dailyProb = 1.0
+      X = weekDaySketch.valueOf(atTime)
+      if let daily = weekDaySketch.find(byAssociation: byAssociation) {
+        if X > daily.domainMax {
+          dailyProb = 0.5 * log(daily.domainMax + 1.0) / log(X + 1.0)
+        } else if X < daily.domainMin {
+          // Even though we haven't seen you yet, there is sooome prob you will stay
+          dailyProb = 0.5 * log(X + 1.0) / log(daily.domainMin + 1.0)
+        } else {
+          dailyProb = (2.0 - daily.cdf(X)) / 2.0
+        }
+      }
+      return massRatio * checkinProb * occProb * dailyProb
     }
-    return massRatio * ((checkinProb + occProb + dailyProb) / 3)
+    return massRatio * checkinProb * occProb
   }
 
+  /* Calculate the prob that you'll stay at the current place you are seen at atTime */
   func stayingProbability(byAssociation: String, atTime: Date) -> Double {
     var occProb = 0.0
     let X = occurrencesSketch.valueOf(atTime)
     if let occ = occurrencesSketch.find(byAssociation: byAssociation) {
-      occProb = max(min(1.0 - occ.cdf(X), occ.pdf(X)), 0.1)
+      //occProb = max(min(1.0 - occ.cdf(X), occ.pdf(X)), 0.1)
+
+      if X > occ.domainMax {
+        occProb = 0.2 * log(occ.domainMax + 1.0) / log(X + 1.0)
+      } else if X < occ.domainMin {
+        // Even though we haven't seen you yet, there is sooome prob you will stay
+        occProb = 0.2 * log(X + 1.0) / log(occ.domainMin + 1.0)
+      } else {
+        occProb = (2.0 - occ.cdf(X)) / 2.0
+      }
+
     }
     return occProb
   }
@@ -48,17 +82,18 @@ extension SetSDK {
   func allNextFromMarkov(leftId: String, duration: TimeInterval, time: Date) -> Array<MarkovPrediction>? {
     let time = roundTimeUpToWhole(time)
     // grab up all the data
-    var targets = transitionsSketch.queryFrom(leftId: leftId)
+    let targets = transitionsSketch.queryFrom(leftId: leftId)
     // count up all the transitions out of this Place
     let allTransitionsCount = targets.reduce(0) { $0.0 + $0.1.count }
 
+    let useWeekday = false
     // exit to signal that this is an unknown state
     if allTransitionsCount < 2 { return nil }
     // else, let's find some results...
     var results = [(id: String, rawProb: Double, timeProb: Double, finalTime: Date, between: TimeInterval)]()
 
     let searchSpace: TimeInterval = 3600.0 * 18 // 18 hours
-    var top = time.addingTimeInterval(searchSpace)
+    let top = time.addingTimeInterval(searchSpace)
     let interval: TimeInterval = 15.0 * 60.0 // 15 minutes
     let totalMass = placesSketch.places.reduce(0) { $0.0 + $0.1.mass }
     var X = time
@@ -76,7 +111,7 @@ extension SetSDK {
           }
         }
         let transProb = Double(target.count) / Double(allTransitionsCount)
-        let checkinProb = checkinProbability(byAssociation: target.rightId, atTime: X, totalMass: totalMass)
+        let checkinProb = checkinProbability(byAssociation: target.rightId, atTime: X, totalMass: totalMass, useWeekday: useWeekday)
 
         let prob = transProb * durProb * checkinProb * (1.0 - stayProbability)
         let timeProb = checkinProb / (1.0 - stayProbability)

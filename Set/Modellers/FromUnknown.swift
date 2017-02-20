@@ -22,11 +22,6 @@ extension SetSDK {
       // count all observed transitions
       var allTransitionsCount = 0
       // collect each distinct inbound probability
-      var transitionProbabilities = [Double]()
-      // collect each distinct inbound probability
-      var transitionBetweens = [Double]()
-      // track the id they are associated with
-      var transitionIds = [String]()
       var targets = [(String, Double, Double)]()
       // scan through each neighbor
       for neighbor in neighborhood {
@@ -48,7 +43,7 @@ extension SetSDK {
       }
 
       let searchSpace: TimeInterval = 3600.0 * 18 // 18 hours
-      var top = time.addingTimeInterval(searchSpace)
+      let top = time.addingTimeInterval(searchSpace)
       let interval: TimeInterval = 15.0 * 60.0 // 15 minutes
       let totalMass = placesSketch.places.reduce(0) { $0.0 + $0.1.mass }
       var X = time.addingTimeInterval(interval)
