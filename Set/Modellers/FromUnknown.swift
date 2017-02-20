@@ -54,9 +54,13 @@ extension SetSDK {
         let stayProbability = stayingProbability(byAssociation: leftId, atTime: X)
         for target in targets {
           let transProb = target.1 / Double(allTransitionsCount)
-          let checkinProb = checkinProbability(byAssociation: target.0, atTime: X, totalMass: totalMass)
+          var massRatio = 0.0
+          if let place = placesSketch.find(byId: target.0) {
+            massRatio = place.mass / totalMass
+          }
+          let checkinProb = checkinProbability(byAssociation: target.0, atTime: X)
 
-          let prob = transProb * checkinProb * (1.0 - stayProbability)
+          let prob = ((transProb + massRatio) / 2.0) // * ((checkinProb + (1.0 - stayProbability)) / 2)
           let timeProb = checkinProb / (1.0 - stayProbability)
 
           let newResult = (id: target.0,
@@ -67,7 +71,7 @@ extension SetSDK {
 
           if let idx = results.index(where: { $0.id == newResult.id }) {
             // only keep if it is an improvement of 1% by going longer
-            if 1.01 * results[idx].rawProb < newResult.rawProb {
+            if 1.01 * results[idx].timeProb < newResult.timeProb {
               results[idx] = newResult
             }
           } else {

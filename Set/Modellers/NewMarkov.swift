@@ -10,21 +10,16 @@ extension SetSDK {
   }
 
   /* Predict the temporal probability of Checking In to a place atTime  */
-  func checkinProbability(byAssociation: String, atTime: Date, totalMass: Double, useWeekday: Bool = false) -> Double {
-    // TODO. move the massratio out of the pure time calc
-    var massRatio = 0.0
-    if let place = placesSketch.find(byId: byAssociation) {
-      massRatio = place.mass / totalMass
-    }
+  func checkinProbability(byAssociation: String, atTime: Date, useWeekday: Bool = false) -> Double {
     var checkinProb = 0.0
     var occProb = 0.0
     var X = checkInSketch.valueOf(atTime)
     if let checkin = checkInSketch.find(byAssociation: byAssociation) {
       if X > checkin.domainMax {
-        checkinProb = 0.5 * log(checkin.domainMax + 1.0) / log(X + 1.0)
+        checkinProb = 0.8 * log(checkin.domainMax + 1.0) / log(X + 1.0)
       } else if X < checkin.domainMin {
         // Even though we haven't seen you yet, there is sooome prob you checkin
-        checkinProb = 0.5 * log(X + 1.0) / log(checkin.domainMin + 1.0)
+        checkinProb = 0.8 * log(X + 1.0) / log(checkin.domainMin + 1.0)
       } else {
         checkinProb = (2.0 - checkin.cdf(X)) / 2.0
       }
@@ -54,9 +49,9 @@ extension SetSDK {
           dailyProb = (2.0 - daily.cdf(X)) / 2.0
         }
       }
-      return massRatio * checkinProb * occProb * dailyProb
+      return checkinProb * occProb * dailyProb
     }
-    return massRatio * checkinProb * occProb
+    return checkinProb * occProb
   }
 
   /* Calculate the prob that you'll stay at the current place you are seen at atTime */
@@ -104,16 +99,18 @@ extension SetSDK {
         var durProb = 0.0
         if let dur = durationsSketch.find(byAssociation: target.id) {
           let curdur = duration + X.timeIntervalSince(time)
-          if curdur > dur.domainMax {
-            durProb = dur.domainMax / curdur
-          } else {
-            durProb = dur.cdf(curdur)
-          }
+          durProb = dur.cdf(curdur)
         }
         let transProb = Double(target.count) / Double(allTransitionsCount)
-        let checkinProb = checkinProbability(byAssociation: target.rightId, atTime: X, totalMass: totalMass, useWeekday: useWeekday)
+        // TODO. move the massratio out of the pure time calc
+        var massRatio = 0.0
+        if let place = placesSketch.find(byId: target.rightId) {
+          massRatio = place.mass / totalMass
+        }
+        let checkinProb = checkinProbability(byAssociation: target.rightId, atTime: X, useWeekday: useWeekday)
 
-        let prob = transProb * durProb * checkinProb * (1.0 - stayProbability)
+        let prob = ((transProb + durProb + massRatio) / 3.0)
+        // ((checkinProb + (1.0 - stayProbability)) / 2)
         let timeProb = checkinProb / (1.0 - stayProbability)
 
         let newResult = (id: target.rightId,
@@ -123,8 +120,8 @@ extension SetSDK {
                          between: target.between)
 
         if let idx = results.index(where: { $0.id == newResult.id }) {
-          // only keep if it is an improvement of 1% by going longer
-          if 1.01 * results[idx].rawProb < newResult.rawProb {
+          // only keep if it is an improvement of 0.1% by going longer
+          if 1.01 * results[idx].timeProb < newResult.timeProb {
             results[idx] = newResult
           }
         } else {
