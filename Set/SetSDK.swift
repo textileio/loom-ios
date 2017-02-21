@@ -19,7 +19,7 @@ public class SetSDK {
   internal var checkInSketch: Occurrences!
 
   private var disposeBag = DisposeBag()
-  private var realm: Realm!
+  private var realm: Variable<Realm?> = Variable(nil)
   private var rawLocationPersistor: RawLocationPersistor!
   private var syncPoints: SyncPoints!
   
@@ -31,7 +31,12 @@ public class SetSDK {
   fileprivate init() {}
   
   fileprivate func getPoints() -> Observable<([SetPoint], RealmChangeset?)> {
-    return Observable.changeset(from: realm.objects(RealmPoint.self))
+    return realm.asObservable()
+      .filter { $0 != nil }
+      .map { $0! }
+      .flatMap { realm in
+        Observable.changeset(from: realm.objects(RealmPoint.self))
+      }
       .map { (points, changeset) in
         return (points.map { SetPoint(persisted: $0) }, changeset)
       }
@@ -138,10 +143,11 @@ public class SetSDK {
     
     SetAPIClient.instance.verify(withAppToken: appToken, userId: userId)
       .timeout(10, scheduler: MainScheduler.asyncInstance)
-      .subscribe(onNext: { [weak self] realm in
+      .subscribe(onNext: { [weak self] _ in
+        
         // Update the stored state of last time the app token was validated
         let appData = self?.getPersistedAppData()
-        try! self?.realm.write {
+        try! self?.realm.value?.write {
           appData?.lastAppTokenVerification = Date()
         }
       }, onError: { [weak self] error in
@@ -174,18 +180,18 @@ public class SetSDK {
   }
   
   private func resetRealm() {
-    try! realm.write {
-      realm.deleteAll()
+    try! realm.value?.write {
+      realm.value?.deleteAll()
     }
   }
   
   private func getPersistedAppData() -> RealmAppData {
-    if let existingAppData = realm.objects(RealmAppData.self).first {
+    if let existingAppData = realm.value?.objects(RealmAppData.self).first {
       return existingAppData
     } else {
       let newAppData = RealmAppData()
-      try! realm.write {
-        realm.add(newAppData)
+      try! realm.value?.write {
+        realm.value?.add(newAppData)
       }
       return newAppData
     }
@@ -258,7 +264,7 @@ public class SetSDK {
     let durationsUpdates = transitionsUpdates
       .updateSketch(durations: durationsSketch)
 
-    if usingPersistence {
+    if let realm = realm.value, usingPersistence {
       // Subscribe database writers to the components we are interested in persisting
       //--------------------------------------------------------------------------------------
       let mapper = RealmMapper(realm: realm)
@@ -309,7 +315,7 @@ public class SetSDK {
   }
 
   private func createModelComponentsFromRealm() {
-    let latestRealmSetState = realm.objects(RealmSetTransitionState.self).sorted(byKeyPath: "start", ascending: false).first
+    let latestRealmSetState = realm.value?.objects(RealmSetTransitionState.self).sorted(byKeyPath: "start", ascending: false).first
     let latestSetState: SetTransitionState
     if let realmSetState = latestRealmSetState {
       latestSetState = SetTransitionState(persisted: realmSetState)
@@ -318,36 +324,35 @@ public class SetSDK {
     }
     checkOutIn = SetCheckOutIn(state: latestSetState)
 
-    let places: [Place] = realm.objects(RealmPlace.self).map { Place(persisted: $0) }
+    let places: [Place] = realm.value?.objects(RealmPlace.self).map { Place(persisted: $0) } ?? []
     placesSketch = Places(kmax: 2, places: Set(places))
 
-    let transitions: [Transition] = realm.objects(RealmTransition.self).map { Transition(persisted: $0) }
+    let transitions: [Transition] = realm.value?.objects(RealmTransition.self).map { Transition(persisted: $0) } ?? []
     transitionsSketch = Transitions(transitions: Set(transitions))
 
-    let occurrenceHistograms: [Histogram] = realm.objects(RealmHistogram.self)
+    let occurrenceHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
       .filter("type == %@", Histogram.ContainerType.occurrences.rawValue)
-      .map { Histogram(persisted: $0) }
+      .map { Histogram(persisted: $0) } ?? []
     occurrencesSketch = Occurrences(histograms: Set(occurrenceHistograms), basis: .day)
 
-    let weekdayHistograms: [Histogram] = realm.objects(RealmHistogram.self)
+    let weekdayHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
       .filter("type == %@", Histogram.ContainerType.weekdays.rawValue)
-      .map { Histogram(persisted: $0) }
+      .map { Histogram(persisted: $0) } ?? []
     weekDaySketch = Occurrences(histograms: Set(weekdayHistograms), basis: .weekday)
 
-    let durationHistograms: [Histogram] = realm.objects(RealmHistogram.self)
+    let durationHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
       .filter("type == %@", Histogram.ContainerType.durations.rawValue)
-      .map { Histogram(persisted: $0) }
+      .map { Histogram(persisted: $0) } ?? []
     durationsSketch = Durations(histograms: Set(durationHistograms))
 
-    let checkOutHistograms: [Histogram] = realm.objects(RealmHistogram.self)
+    let checkOutHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
       .filter("type == %@", Histogram.ContainerType.checkouts.rawValue)
-      .map { Histogram(persisted: $0) }
-
+      .map { Histogram(persisted: $0) } ?? []
     checkOutSketch = Occurrences(histograms: Set(checkOutHistograms), basis: .day)
 
-    let checkInHistograms: [Histogram] = realm.objects(RealmHistogram.self)
+    let checkInHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
       .filter("type == %@", Histogram.ContainerType.checkins.rawValue)
-      .map { Histogram(persisted: $0) }
+      .map { Histogram(persisted: $0) } ?? []
     checkInSketch = Occurrences(histograms: Set(checkInHistograms), basis: .day)
   }
 
@@ -355,7 +360,14 @@ public class SetSDK {
     var config = Realm.Configuration()
     config.fileURL = config.fileURL!.deletingLastPathComponent().appendingPathComponent("\(userId).realm")
     config.deleteRealmIfMigrationNeeded = true
-    realm = try! Realm(configuration: config)
+    
+    if let realm = try? Realm(configuration: config) {
+      self.realm.value = realm
+    } else {
+      errorHandler?(.internalError)
+    }
+    
+    
   }
 }
 
