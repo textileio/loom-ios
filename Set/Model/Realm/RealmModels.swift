@@ -7,12 +7,9 @@ class RealmAppData: Object {
 
 public class RealmPoint: Object {
   dynamic public var id: String = UUID().uuidString
-  dynamic public var clusterId: String = ""
   dynamic public var longitude: Double = 0
-  dynamic public var accuracy: Double = 0
   dynamic public var latitude: Double = 0
-  dynamic public var motionType: Int = 1
-  dynamic public var speed: Double = 0
+  dynamic public var activityType: Int = 0
   dynamic public var datetime: Date = Date()
   dynamic public var timestamp: String = ""
   
@@ -20,30 +17,24 @@ public class RealmPoint: Object {
     return "id"
   }
 
-  convenience public init(longitude: Double, latitude: Double, accuracy: Double, motionType: Int, speed: Double, datetime: Date) {
+  convenience public init(longitude: Double, latitude: Double, activityType: Int, datetime: Date) {
     self.init()
     self.longitude = longitude
     self.latitude = latitude
-    self.accuracy = accuracy
-    self.motionType = motionType
-    self.speed = speed
+    self.activityType = activityType
     self.datetime = datetime
     self.timestamp = datetime.iso8601
   }
 
-  func toJSON(withUserId userId: String) -> [String: Any] {
+  func toJSON() -> [String: Any] {
     return [
       "geometry": [
         "coordinates": [longitude, latitude],
         "type": "Point"
       ],
       "properties": [
-        "accuracy": accuracy,
-        "cluster_id": clusterId,
-        "motion_type": motionType,
-        "speed": speed,
-        "timestamp": timestamp,
-        "user_id": userId
+        "activity_type": activityType,
+        "timestamp": timestamp
       ],
       "type": "Feature"
     ]
