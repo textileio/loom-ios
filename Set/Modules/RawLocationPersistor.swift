@@ -13,12 +13,10 @@ class RawLocationPersistor {
     rawLocationData
       .map { location, activityType -> RealmPoint in
         let point = RealmPoint()
-        point.accuracy = location.horizontalAccuracy
         point.datetime = location.timestamp
         point.latitude = location.coordinate.latitude
         point.longitude = location.coordinate.longitude
-        point.motionType = activityType.rawValue
-        point.speed = location.speed
+        point.activityType = activityType.rawValue
         point.timestamp = location.timestamp.iso8601
         return point
       }
