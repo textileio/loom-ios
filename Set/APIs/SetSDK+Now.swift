@@ -3,31 +3,6 @@ import CoreLocation
 
 public extension SetSDK {
 
-  /* A simple method for getting the current place as a State
-     Does not include any details about predicted end or next place 
-  */ 
-  public func getState() -> SetState {
-    var state: SetState = .unknown
-    guard checkOutIn != nil else { return state }
-
-    if let lastKnownTransitionState = checkOutIn.getCurrent(),
-      let lastKnownTransitionStateId = lastKnownTransitionState.id,
-      let lastKnownPlace = placesSketch.find(byId: lastKnownTransitionStateId) {
-
-      // Default state assumes that we have already left
-      let stateBounds: SetBounds = .past(start: lastKnownTransitionState.start,
-                                         end: lastKnownTransitionState.end)
-      let place = SetPlace(id: lastKnownPlace.id,
-                           location: CLLocationCoordinate2D(latitude: lastKnownPlace.median[1],
-                                                            longitude: lastKnownPlace.median[0]),
-                           label: "")
-      state = .place(place: place,
-                     bounds: stateBounds,
-                     confidence: 1.0)
-    }
-    return state
-  }
-
   public func getNow() -> (state: SetState, timestamp: Date) {
     var state: SetState = .unknown
     guard checkOutIn != nil else { return (state, Date()) }

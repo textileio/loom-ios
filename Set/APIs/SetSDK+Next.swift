@@ -9,13 +9,21 @@ public extension SetSDK {
       return (.unknown, Date())
     default: break
     }
+    // knownEndTime restricts the predictive methods from looking into the future. 
+    // in the case that we know you DID just leave (.past), this will try to find the
+    // best target given that known.
+    var knownEndTime = false
     switch fromState.bounds {
     case .unknown:
       return (.unknown, Date())
+    case .current:
+      knownEndTime = false
+    case .past:
+      knownEndTime = true
     default: break
     }
 
-    let prediction = nextFromMarkov(leftId: fromState.id, duration: fromState.bounds.duration, time: fromState.bounds.rawBounds.end)
+    let prediction = nextFromMarkov(leftId: fromState.id, duration: fromState.bounds.duration, time: fromState.bounds.rawBounds.end, knownEndTime: knownEndTime)
 
     // if it is not nil, we are at a known place
     if let prediction = prediction {
@@ -31,11 +39,11 @@ public extension SetSDK {
     // So, we'll use FromUnkown to estimate next arrive at a known state
     return (getNext(fromState: fromState,
                     withPrediction: nextFromUnknown(leftId: fromState.id,
-                                                    time: fromState.bounds.rawBounds.end)), Date())
+                                                    time: fromState.bounds.rawBounds.end, knownEndTime: knownEndTime)), Date())
   }
 
   public func getNext(withDepth depth: SetNextDepth) -> (states: [SetState], timestamp: Date) {
-    return getNext(fromState: getState(), withDepth: depth)
+    return getNext(fromState: getNow().state, withDepth: depth)
   }
 
   public func getNext(fromState: SetState, withDepth depth: SetNextDepth) -> (states: [SetState], timestamp: Date) {

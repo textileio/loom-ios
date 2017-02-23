@@ -14,14 +14,14 @@ extension SetSDK {
     return calendar.date(byAdding: .minute, value: round2fifteen, to: finalDate)!
   }
 
-  func nextFromUnknown(leftId: String, time: Date) -> FromUnknownPrediction? {
-    if let next = allNextFromUnknown(leftId: leftId, time: time), next.count > 0 {
+  func nextFromUnknown(leftId: String, time: Date, knownEndTime: Bool = false) -> FromUnknownPrediction? {
+    if let next = allNextFromUnknown(leftId: leftId, time: time, knownEndTime: knownEndTime), next.count > 0 {
       return next[0]
     }
     return nil
   }
 
-  func allNextFromUnknown(leftId: String, time: Date) -> [FromUnknownPrediction]? {
+  func allNextFromUnknown(leftId: String, time: Date, knownEndTime: Bool = false) -> [FromUnknownPrediction]? {
     if let place = placesSketch.find(byId: leftId) {
       let time = roundTimeUpToWhole(time)
       /* This should also be filtered by some max distance */
@@ -49,7 +49,10 @@ extension SetSDK {
         }
       }
 
-      let searchSpace: TimeInterval = 3600.0 * 18 // 18 hours
+      var searchSpace: TimeInterval = 3600.0 * 18 // 18 hours
+      if knownEndTime {
+        searchSpace = 60.0 * 15 // 15 minutes
+      }
       let top = time.addingTimeInterval(searchSpace)
       let interval: TimeInterval = 15.0 * 60.0 // 15 minutes
       let totalMass = placesSketch.places.reduce(0) { $0.0 + $0.1.mass }

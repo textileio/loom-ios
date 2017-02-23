@@ -2,8 +2,8 @@ import Foundation
 import Sketches
 
 extension SetSDK {
-  func nextFromMarkov(leftId: String, duration: TimeInterval, time: Date) -> Array<MarkovPrediction>? {
-    if let results = allNextFromMarkov(leftId: leftId, duration: duration, time: time), results.count > 0 {
+  func nextFromMarkov(leftId: String, duration: TimeInterval, time: Date, knownEndTime: Bool = false) -> Array<MarkovPrediction>? {
+    if let results = allNextFromMarkov(leftId: leftId, duration: duration, time: time, knownEndTime: knownEndTime), results.count > 0 {
       return [results[0]]
     }
     return nil
@@ -95,7 +95,7 @@ extension SetSDK {
     return occProb
   }
 
-  func allNextFromMarkov(leftId: String, duration: TimeInterval, time: Date) -> Array<MarkovPrediction>? {
+  func allNextFromMarkov(leftId: String, duration: TimeInterval, time: Date, knownEndTime: Bool = false) -> Array<MarkovPrediction>? {
     let time = roundTimeUpToWhole(time)
     // grab up all the data
     let targets = transitionsSketch.queryFrom(leftId: leftId)
@@ -110,15 +110,23 @@ extension SetSDK {
     }
     // else, let's find some results...
     var results = [(id: String, rawProb: Double, timeProb: Double, finalTime: Date, between: TimeInterval, stay: Double, trans: Double, sortProb: Double, diff: Double)]()
-
-    let searchSpace: TimeInterval = 3600.0 * 18 // 18 hours
+    // knownEndTime can be used to signal that the user has already left,
+    // so we aren't looking for a prediction in the future, we are looking for 
+    // the best guess right now!
+    var searchSpace: TimeInterval = 3600.0 * 18 // 18 hours
+    if knownEndTime {
+      searchSpace = 60.0 * 15 // 15 minutes
+    }
     let top = time.addingTimeInterval(searchSpace)
     let interval: TimeInterval = 15.0 * 60.0 // 15 minutes
     let totalMass = placesSketch.places.reduce(0) { $0.0 + $0.1.mass }
     var X = time
     var totalProb = 0.0
     while X < top {
-      let stayProbability = stayingProbability(byAssociation: leftId, atTime: X)
+      var stayProbability = stayingProbability(byAssociation: leftId, atTime: X)
+      if knownEndTime {
+        stayProbability = 0.0
+      }
       for target in targets {
         var durProb = 0.0
         if let dur = durationsSketch.find(byAssociation: target.id) {
@@ -131,7 +139,8 @@ extension SetSDK {
         if let place = placesSketch.find(byId: target.rightId) {
           massRatio = place.mass / totalMass
         }
-        var checkinProb = checkinProbability(byAssociation: target.rightId, atTime: X, useWeekday: useWeekday)
+        let checkinTime = X.addingTimeInterval(target.between)
+        var checkinProb = checkinProbability(byAssociation: target.rightId, atTime: checkinTime, useWeekday: useWeekday)
         var prob = 0.0
         if massRatio >= 0.05 {
           prob = (transProb * 0.9) + (0.1 * durProb)

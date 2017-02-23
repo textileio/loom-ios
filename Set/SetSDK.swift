@@ -419,11 +419,7 @@ public extension SetSDK {
     return instance.getNow()
   }
 
-  public static func getState() -> SetState {
-    return instance.getState()
-  }
-
-  public static func getNext(fromState: SetState = getState()) -> (state: SetState, timestamp: Date) {
+  public static func getNext(fromState: SetState = getNow().state) -> (state: SetState, timestamp: Date) {
     return instance.getNext(fromState: fromState)
   }
 
@@ -435,7 +431,7 @@ public extension SetSDK {
     return instance.getNext(fromState: fromState, withDepth: depth)
   }
 
-  public static func getAllNext(fromState: SetState = getState()) -> (states: [SetState], timestamp: Date) {
+  public static func getAllNext(fromState: SetState = getNow().state) -> (states: [SetState], timestamp: Date) {
     return instance.getAllNext(fromState: fromState)
   }
 
