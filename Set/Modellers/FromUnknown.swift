@@ -58,6 +58,7 @@ extension SetSDK {
       var results = [(id: String, rawProb: Double, timeProb: Double, finalTime: Date, between: TimeInterval, sortProb: Double)]()
 
       while X < top {
+        let stayProbability = stayingProbability(byAssociation: leftId, atTime: X)
         for target in targets {
           let transProb = target.1 / Double(allTransitionsCount)
           var massRatio = 0.0
@@ -65,9 +66,9 @@ extension SetSDK {
             massRatio = place.mass / totalMass
           }
           let checkinProb = checkinProbability(byAssociation: target.0, atTime: X)
-          if massRatio > 0.05 && checkinProb > 0.0 {
+          if massRatio > 0.05 && checkinProb > stayProbability {
             let prob = ((transProb + massRatio) / 2.0) // * ((checkinProb + (1.0 - stayProbability)) / 2)
-            let timeProb = checkinProb
+            let timeProb = checkinProb - stayProbability
             var timePenalty = 1.0 - (X.timeIntervalSince(time) / (3600.0 * 24))
             if X.timeIntervalSince(time) / 3600.0 > 12 { timePenalty = 0.0 }
             

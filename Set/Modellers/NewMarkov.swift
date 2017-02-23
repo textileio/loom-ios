@@ -31,7 +31,7 @@ extension SetSDK {
       if let cin = checkInSketch.find(byAssociation: byAssociation) {
         let cinPdf = cin.pdf(X)
         if cinPdf > 0.0 {
-          occProb += cinPdf
+          occProb = occProb * (1.0 + (0.5 * cinPdf))
         }
       }
     }
@@ -62,16 +62,18 @@ extension SetSDK {
     if let occ = occurrencesSketch.find(byAssociation: byAssociation) {
       let occPdf = occ.pdf(X)
       let occCdf = occ.cdf(X)
-      if occCdf < 0.9 && X > occ.domainMin {
+      if occCdf < 0.98 && X > occ.domainMin {
 //        occProb = (1.0 - occCdf)
         occProb = occPdf
+      } else {
+        return 0.0
       }
     }
     // be sure we don't have super high checkout probability waiting
     if let cout = checkOutSketch.find(byAssociation: byAssociation) {
       let coutPdf = cout.pdf(X)
       if coutPdf > 0.0 {
-        occProb -= coutPdf
+        occProb = occProb * (1.0 - (0.5 * coutPdf))
       }
     }
 
@@ -129,13 +131,15 @@ extension SetSDK {
         if let place = placesSketch.find(byId: target.rightId) {
           massRatio = place.mass / totalMass
         }
-        let checkinProb = checkinProbability(byAssociation: target.rightId, atTime: X, useWeekday: useWeekday)
+        var checkinProb = checkinProbability(byAssociation: target.rightId, atTime: X, useWeekday: useWeekday)
         var prob = 0.0
         if massRatio >= 0.05 {
           prob = (transProb * 0.9) + (0.1 * durProb)
         }
 
         if checkinProb > 1.25 * stayProbability && prob > 0.0 {
+
+          checkinProb -= stayProbability
 
           let timePenalty = 1.0 - (X.timeIntervalSince(time) / (3600.0 * 48))
 
