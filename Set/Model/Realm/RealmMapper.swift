@@ -14,29 +14,26 @@ protocol Persistable {
 extension SetPoint: Persistable {
   
   internal convenience init(persisted: RealmPoint) {
-   
-    
+
     let location = CLLocation(
       coordinate: CLLocationCoordinate2D(latitude: persisted.latitude, longitude: persisted.longitude),
       altitude: 0,
-      horizontalAccuracy: persisted.accuracy,
+      horizontalAccuracy: 0,
       verticalAccuracy: 0,
       course: 0,
-      speed: persisted.speed,
+      speed: 0,
       timestamp: persisted.datetime
     )
-    let activityType = SetActivityType(rawValue: persisted.motionType) ?? .unknown
+    let activityType = SetActivityType(rawValue: persisted.activityType) ?? .unknown
     self.init(location: location, activityType: activityType)
   }
 
   var persistableRepresentation: RealmPoint {
     let point = RealmPoint()
-    point.accuracy = location.horizontalAccuracy
     point.datetime = location.timestamp
     point.latitude = location.coordinate.latitude
     point.longitude = location.coordinate.longitude
-    point.motionType = activityType.rawValue
-    point.speed = location.speed
+    point.activityType = activityType.rawValue
     point.timestamp = location.timestamp.iso8601
     return point
   }

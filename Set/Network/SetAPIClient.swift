@@ -20,7 +20,7 @@ class SetAPIClient {
   }
   
   func uploadPoints(_ points: [RealmPoint], forUserId userId: String) -> Observable<[RealmPoint]> {
-    let pointsJSON = points.map { $0.toJSON(withUserId: userId) }
+    let pointsJSON = points.map { $0.toJSON() }
     return provider.request(.uploadPoints(userId: userId, pointsJSON: pointsJSON))
       .filterSuccessfulStatusCodes()
       .map { _ in return points }
@@ -48,17 +48,14 @@ class SetAPIClient {
           .map { json -> SetPoint? in
             guard let longitude = json["geometry"]["coordinates"][0].double,
               let latitude = json["geometry"]["coordinates"][1].double,
-              let accuracy = json["properties"]["accuracy"].double,
-              let speed = json["properties"]["speed"].double,
               let timestamp = json["properties"]["timestamp"].string,
-              let motionType = json["properties"]["motion_type"].int,
-              let activityType = SetActivityType(rawValue: motionType),
-//              let date = dateFormatter.date(from: timestamp)
+              let activityTypeRawValue = json["properties"]["activity_type"].int,
+              let activityType = SetActivityType(rawValue: activityTypeRawValue),
               let date = Date.Formatter.iso8601.date(from: timestamp)
               else { return nil }
             
             let coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
-            let location = CLLocation(coordinate: coordinate, altitude: 0, horizontalAccuracy: accuracy, verticalAccuracy: 0, course: 0, speed: speed, timestamp: date)
+            let location = CLLocation(coordinate: coordinate, altitude: 0, horizontalAccuracy: 0, verticalAccuracy: 0, course: 0, speed: 0, timestamp: date)
             
             return SetPoint(location: location, activityType: activityType)
           }
