@@ -165,7 +165,7 @@ extension SetSDK {
       .filter{ $0.rawProb > 0.0 }
       .sorted(by: { $0.0.sortProb > $0.1.sortProb })
     totalProb += results.reduce(0) { $0.0 + $0.1.rawProb }
-    
+    /*
     print("")
     var label = "* |"
     print("c | left | label | rawP | timeP | totalP | stayP | diff | finalDur")
@@ -179,7 +179,7 @@ extension SetSDK {
       print(label, subtring2, subtring, $0.rawProb, $0.timeProb, totalProb, $0.stay, $0.diff, $0.finalTime.easyPrint())
       label = "  |"
     }
-
+    */
     let finalResults = results.map {
       MarkovPrediction(leftId: leftId,
                        rightId: $0.id,
