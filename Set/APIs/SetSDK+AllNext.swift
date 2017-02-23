@@ -37,7 +37,7 @@ public extension SetSDK {
   }
 
   public func getAllNext(withDepth depth: SetNextDepth) -> (states: [[SetState]], timestamp: Date) {
-    return getAllNext(fromState: getNow().state, withDepth: depth)
+    return getAllNext(fromState: getState(), withDepth: depth)
   }
 
   public func getAllNext(fromState: SetState, withDepth depth: SetNextDepth) -> (states: [[SetState]], timestamp: Date) {

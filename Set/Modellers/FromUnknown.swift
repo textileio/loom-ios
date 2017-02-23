@@ -15,6 +15,13 @@ extension SetSDK {
   }
 
   func nextFromUnknown(leftId: String, time: Date) -> FromUnknownPrediction? {
+    if let next = allNextFromUnknown(leftId: leftId, time: time), next.count > 0 {
+      return next[0]
+    }
+    return nil
+  }
+
+  func allNextFromUnknown(leftId: String, time: Date) -> [FromUnknownPrediction]? {
     if let place = placesSketch.find(byId: leftId) {
       let time = roundTimeUpToWhole(time)
       /* This should also be filtered by some max distance */
@@ -48,10 +55,9 @@ extension SetSDK {
       let totalMass = placesSketch.places.reduce(0) { $0.0 + $0.1.mass }
       var X = time.addingTimeInterval(interval)
       var totalProb = 0.0
-      var results = [(id: String, rawProb: Double, timeProb: Double, finalTime: Date, between: TimeInterval)]()
+      var results = [(id: String, rawProb: Double, timeProb: Double, finalTime: Date, between: TimeInterval, sortProb: Double)]()
 
       while X < top {
-        let stayProbability = stayingProbability(byAssociation: leftId, atTime: X)
         for target in targets {
           let transProb = target.1 / Double(allTransitionsCount)
           var massRatio = 0.0
@@ -59,24 +65,27 @@ extension SetSDK {
             massRatio = place.mass / totalMass
           }
           let checkinProb = checkinProbability(byAssociation: target.0, atTime: X)
-
-          let prob = ((transProb + massRatio) / 2.0) // * ((checkinProb + (1.0 - stayProbability)) / 2)
-          let timeProb = checkinProb / (1.0 - stayProbability)
-
-          let newResult = (id: target.0,
-                           rawProb: prob,
-                           timeProb: timeProb,
-                           finalTime: X,
-                           between: target.2)
-
-          if let idx = results.index(where: { $0.id == newResult.id }) {
-            // only keep if it is an improvement of 1% by going longer
-            let diff = 1.0 + (ceil(newResult.finalTime.timeIntervalSince(results[idx].finalTime) / 60.0) / 1000.0)
-            if diff * results[idx].timeProb < newResult.timeProb {
-              results[idx] = newResult
+          if massRatio > 0.05 && checkinProb > 0.0 {
+            let prob = ((transProb + massRatio) / 2.0) // * ((checkinProb + (1.0 - stayProbability)) / 2)
+            let timeProb = checkinProb
+            var timePenalty = 1.0 - (X.timeIntervalSince(time) / (3600.0 * 24))
+            if X.timeIntervalSince(time) / 3600.0 > 12 { timePenalty = 0.0 }
+            
+            let newResult = (id: target.0,
+                             rawProb: prob,
+                             timeProb: timeProb,
+                             finalTime: X,
+                             between: target.2,
+                             sortProb: (prob + timeProb) * timePenalty
+                            )
+            if let idx = results.index(where: { $0.id == newResult.id }) {
+              // only keep if it is an improvement of 1% by going longer
+              if results[idx].sortProb < newResult.sortProb {
+                results[idx] = newResult
+              }
+            } else {
+              results.append(newResult)
             }
-          } else {
-            results.append(newResult)
           }
         }
         X = X.addingTimeInterval(interval)
@@ -84,17 +93,27 @@ extension SetSDK {
 
       results = results
         .filter{ $0.rawProb > 0.0 }
-        .sorted(by: { $0.0.rawProb > $0.1.rawProb })
+        .sorted(by: { $0.0.sortProb > $0.1.sortProb })
       totalProb += results.reduce(0) { $0.0 + $0.1.rawProb }
       totalProb = 1.0
-      if let maxTarget = results.max(by: { $0.rawProb < $1.rawProb }), maxTarget.rawProb > 0 {
-        return FromUnknownPrediction(leftId: leftId,
+      let finalResults = results.map { maxTarget in
+                FromUnknownPrediction(leftId: leftId,
                                      rightId: maxTarget.id,
                                      arrival: SetTimePrediction(
                                       maxTarget.finalTime.addingTimeInterval(maxTarget.between),
                                       confidence: maxTarget.timeProb),
                                      probability: maxTarget.rawProb)
       }
+      return finalResults
+
+//      if let maxTarget = results.max(by: { $0.sortProb < $1.sortProb }), maxTarget.sortProb > 0 {
+//        return FromUnknownPrediction(leftId: leftId,
+//                                     rightId: maxTarget.id,
+//                                     arrival: SetTimePrediction(
+//                                      maxTarget.finalTime.addingTimeInterval(maxTarget.between),
+//                                      confidence: maxTarget.timeProb),
+//                                     probability: maxTarget.rawProb)
+//      }
     }
 
     return nil

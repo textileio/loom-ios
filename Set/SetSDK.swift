@@ -70,8 +70,8 @@ public class SetSDK {
   }
   
   fileprivate func testSync(begin: Date, end: Date) {
-    guard let userId = SetSDK.userId else { return }
-    
+//    guard let userId = SetSDK.userId else { return }
+    let userId = "PHONE_REMOVED"
     self.shutDown()
     
     let locationService = SyncedPointsLocationService(userId: userId, start: begin, stop: end)
@@ -217,6 +217,7 @@ public class SetSDK {
       })
       .addDisposableTo(disposeBag)
 
+    
     // Subscribe CheckOutIn to placeUpdates
     placesUpdates
       .subscribe(checkOutIn.placesObserver)
@@ -407,8 +408,11 @@ public extension SetSDK {
     return instance.getNow()
   }
 
-  public static func getNext(fromState: SetState = getNow().state) -> (state: SetState, timestamp: Date) {
-//    instance.printLog(fromState: fromState)
+  public static func getState() -> SetState {
+    return instance.getState()
+  }
+
+  public static func getNext(fromState: SetState = getState()) -> (state: SetState, timestamp: Date) {
     return instance.getNext(fromState: fromState)
   }
 
@@ -420,7 +424,7 @@ public extension SetSDK {
     return instance.getNext(fromState: fromState, withDepth: depth)
   }
 
-  public static func getAllNext(fromState: SetState = getNow().state) -> (states: [SetState], timestamp: Date) {
+  public static func getAllNext(fromState: SetState = getState()) -> (states: [SetState], timestamp: Date) {
     return instance.getAllNext(fromState: fromState)
   }
 
