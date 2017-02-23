@@ -96,7 +96,10 @@ extension SetSDK {
   }
 
   func allNextFromMarkov(leftId: String, duration: TimeInterval, time: Date, knownEndTime: Bool = false) -> Array<MarkovPrediction>? {
-    let time = roundTimeUpToWhole(time)
+    var time = time
+    if knownEndTime == false {
+      time = roundTimeUpToWhole(time)
+    }
     // grab up all the data
     let targets = transitionsSketch.queryFrom(leftId: leftId)
     // count up all the transitions out of this Place

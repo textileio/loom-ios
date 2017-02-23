@@ -75,7 +75,8 @@ public class SetSDK {
   }
   
   fileprivate func testSync(begin: Date, end: Date) {
-    guard let userId = SetSDK.userId else { return }
+//    guard let userId = SetSDK.userId else { return }
+let userId = "PHONE_REMOVED"
     self.shutDown()
     
     let locationService = SyncedPointsLocationService(userId: userId, start: begin, stop: end)
