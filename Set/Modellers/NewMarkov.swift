@@ -109,7 +109,7 @@ extension SetSDK {
     let useWeekday = false
     // exit to signals that this is an unknown state
     if allTransitionsCount < 2 { return nil }
-    if let maxT = targets.max(by: { $0.0.count > $0.1.count }) {
+    if let maxT = targets.max(by: { $0.0.count < $0.1.count }) {
       if maxT.count < 3 { return nil }
     }
     // else, let's find some results...
@@ -197,7 +197,7 @@ extension SetSDK {
       .filter{ $0.sortProb > 0.0 }
       .sorted(by: { $0.0.sortProb > $0.1.sortProb })
     totalProb += results.reduce(0) { $0.0 + $0.1.sortProb }
-
+    /*
     print("")
     var label = "* |"
     print("c | left | label | rawP | timeP | totalP | stayP | diff | finalDur")
@@ -211,6 +211,7 @@ extension SetSDK {
       print(label, subtring2, subtring, $0.rawProb, $0.timeProb, totalProb, $0.stay, $0.diff, $0.finalTime.easyPrint())
       label = "  |"
     }
+    */
 
     // A mechanism to stop over-reporting probabilities at the start of the app
     let informationRatio = min(Double(allTransitionsCount) / 40.0, 1.0)
