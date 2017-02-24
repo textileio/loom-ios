@@ -25,10 +25,17 @@ extension SetSDK {
     // Make sure we are talking about a known place
     if let place = placesSketch.find(byId: leftId) {
       // if we are certain about the end-time, just use it as such
-      let time = roundTimeUpToWhole(time)
+      var time = time
+      if knownEndTime == false {
+        time = roundTimeUpToWhole(time)
+      }
 
       // Grab the neighborhood of the current location
-      let neighborhood = placesSketch.getKNN(20, toPoint: place.median, limitBy: 10000).filter{$0.id != leftId && $0.count > 10 }
+      let neighborhood = placesSketch.getKNN(10, toPoint: place.median, limitBy: 10000).filter{$0.id != leftId && $0.count > 10 }
+      // make sure we are assessing enough information
+      if neighborhood.count < 4 {
+        return nil
+      }
       // count all observed transitions
       var allTransitionsCount = 0
       // collect each distinct inbound probability
@@ -51,10 +58,6 @@ extension SetSDK {
       }
       // remove all places with less than 3 previously observed transtions
       targets = targets.filter{ $0.1 > 2 }
-      // make sure we are assessing enough information
-      if targets.count < 3 {
-        return nil
-      }
 
       // each step forward
       let interval: TimeInterval = 15.0 * 60.0 // 15 minutes
@@ -65,7 +68,10 @@ extension SetSDK {
         searchSpace = interval // 15 minutes
       }
       // the max time we'll search
-      let top = time.addingTimeInterval(searchSpace)
+      var top = time
+      if knownEndTime == false {
+        top = time.addingTimeInterval(searchSpace)
+      }
       // get the total mass we've seen
       let totalMass = placesSketch.places.reduce(0) { $0.0 + $0.1.mass }
       // get the first time we'll evaluate
@@ -149,7 +155,8 @@ extension SetSDK {
                                       arrival: SetTimePrediction(
                                       maxTarget.finalTime.addingTimeInterval(maxTarget.between),
                                       confidence: informationRatio * maxTarget.timeProb),
-                                      probability: informationRatio * maxTarget.sortProb / totalProb)
+                                      probability: informationRatio * maxTarget.sortProb / totalProb,
+                                      leftEnd: maxTarget.finalTime)
       }
       /*
       print("")

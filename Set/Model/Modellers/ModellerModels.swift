@@ -25,17 +25,19 @@ public struct MarkovPrediction {
     self.leftEnd = leftEnd
   }
 }
-
+// TODO. this should just be made to match the above
 public struct FromUnknownPrediction {
   let leftId: String
   let rightId: String
   let arrival: SetTimePrediction
   let probability: Double
+  let leftEnd: Date
 
-  init(leftId: String, rightId: String, arrival: SetTimePrediction, probability: Double) {
+  init(leftId: String, rightId: String, arrival: SetTimePrediction, probability: Double, leftEnd: Date) {
     self.leftId = leftId
     self.rightId = rightId
     self.arrival = arrival
     self.probability = probability
+    self.leftEnd = leftEnd
   }
 }

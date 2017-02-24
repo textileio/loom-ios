@@ -74,8 +74,9 @@ public extension SetSDK {
     }
     // Make the next place for the next state
     let nextPlace = SetPlace(id: existingSketchPlace.id,
-                             location: CLLocationCoordinate2D(latitude: existingSketchPlace.median[1],
-                                                              longitude: existingSketchPlace.median[0]),
+                             location: CLLocationCoordinate2D(
+                                latitude: existingSketchPlace.median[1],
+                                longitude: existingSketchPlace.median[0]),
                              label: label)
 
     // Because it's known, we can get a prediction for the end of the next state bounds
@@ -107,8 +108,9 @@ public extension SetSDK {
     }
     // Make the next place for the next state
     let nextPlace = SetPlace(id: existingSketchPlace.id,
-                             location: CLLocationCoordinate2D(latitude: existingSketchPlace.median[1],
-                                                              longitude: existingSketchPlace.median[0]),
+                             location: CLLocationCoordinate2D(
+                                latitude: existingSketchPlace.median[1],
+                                longitude: existingSketchPlace.median[0]),
                              label: label)
 
     // Get a prediction for the end of the next state bounds

@@ -18,12 +18,13 @@ public extension SetSDK {
       var label: String? = nil
       if let home = getHome(), lastKnownPlace.id == home.id {
         label = home.label
-      }// Confidence here refers to the place, the time bounds will have their own confidence levels
+      }
 
       let place = SetPlace(id: lastKnownPlace.id,
-                           location: CLLocationCoordinate2D(latitude: lastKnownPlace.median[1],
-                                                            longitude: lastKnownPlace.median[0]),
-                           label: label)
+             location: CLLocationCoordinate2D(
+                  latitude: lastKnownPlace.median[1],
+                  longitude: lastKnownPlace.median[0]),
+             label: label)
 
       state = .place(place: place,
                      bounds: stateBounds,
@@ -33,14 +34,33 @@ public extension SetSDK {
       // Check for recent data to see if we are still here
       if lastKnownTransitionState.end.timeIntervalSinceNow < 60 * 5.0 {
         // if we are not here, use the predicted next to guess when we leave
-        let next = getNext(fromState: state)
-        let leftEnd = next.state.bounds.rawBounds.end
-        if leftEnd > lastKnownTransitionState.end {
-          let endPrediction = SetTimePrediction(leftEnd, window: 3600, confidence: next.state.confidence)
-          stateBounds = .current(start: lastKnownTransitionState.start, end: endPrediction)
-          state = .place(place: place,
-                         bounds: stateBounds,
-                         confidence: 1.0)
+        let prediction = nextFromMarkov(leftId: state.id, duration: state.bounds.duration, time: state.bounds.rawBounds.end, knownEndTime: false)
+        // if it is not nil, we are at a known place
+        if let prediction = prediction {
+          // if it has values in the array, we have a prediction
+          if prediction.count > 0 {
+            let endPrediction = SetTimePrediction(
+              prediction[0].leftEnd,
+              window: 3600,
+              confidence: prediction[0].probability
+            )
+            stateBounds = .current(start: lastKnownTransitionState.start, end: endPrediction)
+            state = .place(place: place,
+                           bounds: stateBounds,
+                           confidence: 1.0)
+          }
+        } else if let fromUknown = nextFromUnknown(leftId: state.id,
+                                           time: state.bounds.rawBounds.end,
+                                           knownEndTime: false) {
+            let endPrediction = SetTimePrediction(
+              fromUknown.leftEnd,
+              window: 3600,
+              confidence: fromUknown.probability
+            )
+            stateBounds = .current(start: lastKnownTransitionState.start, end: endPrediction)
+            state = .place(place: place,
+                           bounds: stateBounds,
+                           confidence: 1.0)
         }
       }
     }

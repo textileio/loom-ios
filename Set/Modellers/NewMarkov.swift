@@ -97,7 +97,10 @@ extension SetSDK {
   }
 
   func allNextFromMarkov(leftId: String, duration: TimeInterval, time: Date, knownEndTime: Bool = false) -> Array<MarkovPrediction>? {
-    let time = roundTimeUpToWhole(time)
+    var time = time
+    if knownEndTime == false {
+      time = roundTimeUpToWhole(time)
+    }
     // grab up all the data
     let targets = transitionsSketch.queryFrom(leftId: leftId)
     // count up all the transitions out of this Place
@@ -118,12 +121,15 @@ extension SetSDK {
     if knownEndTime {
       searchSpace = 60.0 * 15 // 15 minutes
     }
-    let top = time.addingTimeInterval(searchSpace)
+    var top = time
+    if knownEndTime == false {
+      top = time.addingTimeInterval(searchSpace)
+    }
     let interval: TimeInterval = 15.0 * 60.0 // 15 minutes
     let totalMass = placesSketch.places.reduce(0) { $0.0 + $0.1.mass }
     var X = time
     var totalProb = 0.0
-    while X < top {
+    while X <= top {
       var stayProbability = stayingProbability(byAssociation: leftId, atTime: X)
       if knownEndTime {
         stayProbability = 0.0
@@ -195,7 +201,8 @@ extension SetSDK {
       .sorted(by: { $0.0.sortProb > $0.1.sortProb })
     totalProb += results.reduce(0) { $0.0 + $0.1.sortProb }
     /*
-    print("")
+    if results.count > 0 {
+      print("")
     var label = "* |"
     print("c | left | label | rawP | timeP | totalP | stayP | diff | finalDur")
     results.forEach {
@@ -207,6 +214,7 @@ extension SetSDK {
 
       print(label, subtring2, subtring, $0.rawProb, $0.timeProb, totalProb, $0.stay, $0.diff, $0.finalTime.easyPrint())
       label = "  |"
+    }
     }
     */
 
