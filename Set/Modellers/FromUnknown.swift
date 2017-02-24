@@ -25,17 +25,10 @@ extension SetSDK {
     // Make sure we are talking about a known place
     if let place = placesSketch.find(byId: leftId) {
       // if we are certain about the end-time, just use it as such
-      var time = time
-      // if we aren't certain about the time, act on whole minutes (nicer, consistant output)
-      if knownEndTime == false {
-        time = roundTimeUpToWhole(time)
-      }
+      let time = roundTimeUpToWhole(time)
+
       // Grab the neighborhood of the current location
-      let neighborhood = placesSketch.getKNN(8, toPoint: place.median, limitBy: 10000).filter{$0.id != leftId && $0.count > 10 }
-      // make sure we are assessing enough information
-      if neighborhood.count < 3 {
-        return nil
-      }
+      let neighborhood = placesSketch.getKNN(20, toPoint: place.median, limitBy: 10000).filter{$0.id != leftId && $0.count > 10 }
       // count all observed transitions
       var allTransitionsCount = 0
       // collect each distinct inbound probability
@@ -58,6 +51,10 @@ extension SetSDK {
       }
       // remove all places with less than 3 previously observed transtions
       targets = targets.filter{ $0.1 > 2 }
+      // make sure we are assessing enough information
+      if targets.count < 3 {
+        return nil
+      }
 
       // each step forward
       let interval: TimeInterval = 15.0 * 60.0 // 15 minutes
@@ -154,6 +151,21 @@ extension SetSDK {
                                       confidence: informationRatio * maxTarget.timeProb),
                                       probability: informationRatio * maxTarget.sortProb / totalProb)
       }
+      /*
+      print("")
+      var label = "* |"
+      print("c | left | label | rawP | timeP | totalP | finalDur | UKNOWN")
+      results.forEach {
+        let range = $0.id.startIndex..<$0.id.index($0.id.startIndex, offsetBy: 5)
+        let subtring = $0.id[range]
+
+        let range2 = leftId.startIndex..<leftId.index(leftId.startIndex, offsetBy: 5)
+        let subtring2 = leftId[range2]
+
+        print(label, subtring2, subtring, $0.rawProb, $0.timeProb, totalProb, $0.finalTime.easyPrint())
+        label = "  |"
+      }
+      */
       return finalResults
     }
 

@@ -30,9 +30,9 @@ extension SetSDK {
     if occProb > 0.0 {
       if let cin = checkInSketch.find(byAssociation: byAssociation) {
         X = checkInSketch.valueOf(atTime)
-        let cinPdf = cin.probWindow(X, withWindow: 60.0 * 15, isCentered: true)
-        if cinPdf > 0.0 {
-          occProb = occProb * (1.0 + (0.5 * cinPdf))
+        let cinCdf = cin.cdf(X)
+        if cinCdf > 0.98 || cinCdf <= 0.0 {
+          occProb = 0.0
         }
       }
     }
@@ -72,9 +72,9 @@ extension SetSDK {
     // be sure we don't have super high checkout probability waiting
     if let cout = checkOutSketch.find(byAssociation: byAssociation) {
       X = checkOutSketch.valueOf(atTime)
-      let coutPdf = cout.probWindow(X, withWindow: 60.0 * 15, isCentered: true)
-      if coutPdf > 0.0 {
-        occProb = occProb * (1.0 - (0.5 * coutPdf))
+      let coutCdf = cout.cdf(X)
+      if coutCdf > 0.98 {
+        occProb = 0.1
       }
     }
 
@@ -97,10 +97,7 @@ extension SetSDK {
   }
 
   func allNextFromMarkov(leftId: String, duration: TimeInterval, time: Date, knownEndTime: Bool = false) -> Array<MarkovPrediction>? {
-    var time = time
-    if knownEndTime == false {
-      time = roundTimeUpToWhole(time)
-    }
+    let time = roundTimeUpToWhole(time)
     // grab up all the data
     let targets = transitionsSketch.queryFrom(leftId: leftId)
     // count up all the transitions out of this Place
@@ -110,7 +107,7 @@ extension SetSDK {
     // exit to signals that this is an unknown state
     if allTransitionsCount < 2 { return nil }
     if let maxT = targets.max(by: { $0.0.count < $0.1.count }) {
-      if maxT.count < 3 { return nil }
+      if maxT.count < 2 { return nil }
     }
     // else, let's find some results...
     var results = [(id: String, rawProb: Double, timeProb: Double, finalTime: Date, between: TimeInterval, stay: Double, trans: Double, sortProb: Double, diff: Double)]()

@@ -12,14 +12,12 @@ public extension SetSDK {
     // knownEndTime restricts the predictive methods from looking into the future. 
     // in the case that we know you DID just leave (.past), this will try to find the
     // best target given that known.
-    var knownEndTime = false
+    var knownEndTime = true
     switch fromState.bounds {
     case .unknown:
       return (.unknown, Date())
-    case .current:
+    case .future:
       knownEndTime = false
-    case .past:
-      knownEndTime = true
     default: break
     }
     
