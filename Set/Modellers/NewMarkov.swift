@@ -108,9 +108,9 @@ extension SetSDK {
 
     let useWeekday = false
     // exit to signals that this is an unknown state
-    if allTransitionsCount < 2 { return nil }
+    if allTransitionsCount < 4 { return nil }
     if let maxT = targets.max(by: { $0.0.count < $0.1.count }) {
-      if maxT.count < 2 { return nil }
+      if maxT.count < 3 { return nil }
     }
     // else, let's find some results...
     var results = [(id: String, rawProb: Double, timeProb: Double, finalTime: Date, between: TimeInterval, stay: Double, trans: Double, sortProb: Double, diff: Double)]()
