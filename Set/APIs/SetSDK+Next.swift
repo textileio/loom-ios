@@ -2,130 +2,29 @@ import Foundation
 import CoreLocation
 
 public extension SetSDK {
-
-  public func printLog(fromState: SetState) {
-    //leftId, time, duration,
-    var output = [String]()
-    let leftId = fromState.id
-    let duration = fromState.bounds.duration
-    let time = fromState.bounds.rawBounds.end
-    output.append(leftId)
-    output.append(String(time.timeIntervalSince1970))
-    output.append(String(duration))
-    // Get values of current place
-    var cdf = 0.0
-    var pdf = 0.0
-    var X = occurrencesSketch.valueOf(time)
-    if let hist = occurrencesSketch.find(byAssociation: leftId) {
-      cdf = hist.cdf(X)
-      pdf = hist.pdf(X)
-    }
-    output.append(String(cdf))
-    output.append(String(pdf))
-
-    cdf = 0.0
-    pdf = 0.0
-    X = checkInSketch.valueOf(time)
-    if let hist = checkInSketch.find(byAssociation: leftId) {
-      cdf = hist.cdf(X)
-      pdf = hist.pdf(X)
-    }
-    output.append(String(cdf))
-    output.append(String(pdf))
-
-    cdf = 0.0
-    pdf = 0.0
-    X = checkOutSketch.valueOf(time)
-    if let occ = checkOutSketch.find(byAssociation: leftId) {
-      cdf = occ.cdf(X)
-      pdf = occ.pdf(X)
-    }
-    output.append(String(cdf))
-    output.append(String(pdf))
-
-    let totalMass = placesSketch.places.reduce(0) { $0.0 + $0.1.mass }
-    output.append(String(totalMass))
-    var massRatio = 0.0
-    if let place = placesSketch.find(byId: leftId) {
-      massRatio = place.mass / totalMass
-    }
-    output.append(String(massRatio))
-    let transitionCount = transitionsSketch.visitationCountFrom(leftId: leftId)
-    output.append(String(transitionCount))
-
-    for place in placesSketch.places {
-      if place.id != leftId {
-        var line = output
-        let rightId = place.id
-        line.append(rightId)
-
-        massRatio = place.mass / totalMass
-        line.append(String(massRatio))
-        var connections = 0
-        var durPdf = 0.0
-        var durCdf = 0.0
-        if let transition = transitionsSketch.getTransition(leftId: leftId, rightId: rightId) {
-          connections = transition.count
-          if let dur = durationsSketch.find(byAssociation: transition.id) {
-            durCdf = dur.cdf(duration)
-            durPdf = dur.pdf(duration)
-          }
-        }
-        line.append(String(connections))
-        line.append(String(durCdf))
-        line.append(String(durPdf))
-
-        cdf = 0.0
-        pdf = 0.0
-        X = occurrencesSketch.valueOf(time)
-        if let hist = occurrencesSketch.find(byAssociation: rightId) {
-          cdf = hist.cdf(X)
-          pdf = hist.pdf(X)
-        }
-        line.append(String(cdf))
-        line.append(String(pdf))
-
-        cdf = 0.0
-        pdf = 0.0
-        X = checkInSketch.valueOf(time)
-        if let hist = checkInSketch.find(byAssociation: rightId) {
-          cdf = hist.cdf(X)
-          pdf = hist.pdf(X)
-        }
-        line.append(String(cdf))
-        line.append(String(pdf))
-
-        cdf = 0.0
-        pdf = 0.0
-        X = checkOutSketch.valueOf(time)
-        if let occ = checkOutSketch.find(byAssociation: rightId) {
-          cdf = occ.cdf(X)
-          pdf = occ.pdf(X)
-        }
-        line.append(String(cdf))
-        line.append(String(pdf))
-        print(line.joined(separator: ", "))
-      }
-    }
-  }
-
+  
   public func getNext(fromState: SetState) -> (state: SetState, timestamp: Date) {
     switch fromState {
     case .unknown:
       return (.unknown, Date())
     default: break
     }
+    // knownEndTime restricts the predictive methods from looking into the future. 
+    // in the case that we know you DID just leave (.past), this will try to find the
+    // best target given that known.
+    var knownEndTime = true
     switch fromState.bounds {
     case .unknown:
       return (.unknown, Date())
+    case .future:
+      knownEndTime = false
     default: break
     }
+    
+    // let's go live with no predictions coming out!
+//    return (.unknown, Date())
 
-    // Try to get a prediction from our semi-Markov model
-    //    let prediction = Markov(places: placesSketch, transitions: transitionsSketch, durations: durationsSketch)
-    //      .next(leftId: fromState.id, duration: fromState.bounds.duration, extendableDuration: false)
-
-    let prediction = nextFromMarkov(leftId: fromState.id, duration: fromState.bounds.duration, time: fromState.bounds.rawBounds.end)
+    let prediction = nextFromMarkov(leftId: fromState.id, duration: fromState.bounds.duration, time: fromState.bounds.rawBounds.end, knownEndTime: knownEndTime)
 
     // if it is not nil, we are at a known place
     if let prediction = prediction {
@@ -141,7 +40,7 @@ public extension SetSDK {
     // So, we'll use FromUnkown to estimate next arrive at a known state
     return (getNext(fromState: fromState,
                     withPrediction: nextFromUnknown(leftId: fromState.id,
-                                                    time: fromState.bounds.rawBounds.end)), Date())
+                                                    time: fromState.bounds.rawBounds.end, knownEndTime: knownEndTime)), Date())
   }
 
   public func getNext(withDepth depth: SetNextDepth) -> (states: [SetState], timestamp: Date) {
@@ -175,8 +74,9 @@ public extension SetSDK {
     }
     // Make the next place for the next state
     let nextPlace = SetPlace(id: existingSketchPlace.id,
-                             location: CLLocationCoordinate2D(latitude: existingSketchPlace.median[1],
-                                                              longitude: existingSketchPlace.median[0]),
+                             location: CLLocationCoordinate2D(
+                                latitude: existingSketchPlace.median[1],
+                                longitude: existingSketchPlace.median[0]),
                              label: label)
 
     // Because it's known, we can get a prediction for the end of the next state bounds
@@ -208,8 +108,9 @@ public extension SetSDK {
     }
     // Make the next place for the next state
     let nextPlace = SetPlace(id: existingSketchPlace.id,
-                             location: CLLocationCoordinate2D(latitude: existingSketchPlace.median[1],
-                                                              longitude: existingSketchPlace.median[0]),
+                             location: CLLocationCoordinate2D(
+                                latitude: existingSketchPlace.median[1],
+                                longitude: existingSketchPlace.median[0]),
                              label: label)
 
     // Get a prediction for the end of the next state bounds

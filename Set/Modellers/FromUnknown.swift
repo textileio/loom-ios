@@ -14,87 +14,166 @@ extension SetSDK {
     return calendar.date(byAdding: .minute, value: round2fifteen, to: finalDate)!
   }
 
-  func nextFromUnknown(leftId: String, time: Date) -> FromUnknownPrediction? {
+  func nextFromUnknown(leftId: String, time: Date, knownEndTime: Bool = false) -> FromUnknownPrediction? {
+    if let next = allNextFromUnknown(leftId: leftId, time: time, knownEndTime: knownEndTime), next.count > 0 {
+      return next[0]
+    }
+    return nil
+  }
+
+  func allNextFromUnknown(leftId: String, time: Date, knownEndTime: Bool = false) -> [FromUnknownPrediction]? {
+    // Make sure we are talking about a known place
     if let place = placesSketch.find(byId: leftId) {
-      let time = roundTimeUpToWhole(time)
-      /* This should also be filtered by some max distance */
-      let neighborhood = placesSketch.getKNN(10, toPoint: place.median, limitBy: 100000).filter{$0.id != leftId && $0.count > 10 }
+      // if we are certain about the end-time, just use it as such
+      var time = time
+      if knownEndTime == false {
+        time = roundTimeUpToWhole(time)
+      }
+
+      // Grab the neighborhood of the current location
+      let neighborhood = placesSketch.getKNN(10, toPoint: place.median, limitBy: 10000).filter{$0.id != leftId && $0.count > 10 }
+      // make sure we are assessing enough information
+      if neighborhood.count < 4 {
+        return nil
+      }
       // count all observed transitions
       var allTransitionsCount = 0
       // collect each distinct inbound probability
       var targets = [(String, Double, Double)]()
-      // scan through each neighbor
+      // for each neighbor in the neighborhood, find out where it usually goes
       for neighbor in neighborhood {
         // find all inbound trips to that neighbor
         for transition in transitionsSketch.queryFrom(leftId: neighbor.id) {
           if transition.rightId != leftId {
             allTransitionsCount += transition.count
             let result = (transition.rightId, Double(transition.count), transition.between)
-            if result.2 < DBL_MAX {
-              if let idx = targets.index(where: { $0.0 == result.0 }) {
-                targets[idx].1 += result.1
-                targets[idx].2 = min(targets[idx].2, result.2)
-              } else {
-                targets.append(result)
-              }
+            if let idx = targets.index(where: { $0.0 == result.0 }) {
+              targets[idx].1 += result.1
+              targets[idx].2 = min(targets[idx].2, max(result.2, 60.0 * 5))
+            } else {
+              targets.append(result)
             }
           }
         }
       }
+      // remove all places with less than 3 previously observed transtions
+      targets = targets.filter{ $0.1 > 2 }
 
-      let searchSpace: TimeInterval = 3600.0 * 18 // 18 hours
-      let top = time.addingTimeInterval(searchSpace)
+      // each step forward
       let interval: TimeInterval = 15.0 * 60.0 // 15 minutes
+      // we'll search forward in time to find the right exit time from the known location
+      var searchSpace: TimeInterval = 3600.0 * 18 // 18 hours
+      // Unless we know the end-time, in which case just search the first window
+      if knownEndTime {
+        searchSpace = interval // 15 minutes
+      }
+      // the max time we'll search
+      var top = time
+      if knownEndTime == false {
+        top = time.addingTimeInterval(searchSpace)
+      }
+      // get the total mass we've seen
       let totalMass = placesSketch.places.reduce(0) { $0.0 + $0.1.mass }
-      var X = time.addingTimeInterval(interval)
+      // get the first time we'll evaluate
+      var X = time
+      // count up all probability we've seen so far
       var totalProb = 0.0
-      var results = [(id: String, rawProb: Double, timeProb: Double, finalTime: Date, between: TimeInterval)]()
-
-      while X < top {
-        let stayProbability = stayingProbability(byAssociation: leftId, atTime: X)
+      // a container to aggregate results
+      var results = [(id: String, rawProb: Double, timeProb: Double, finalTime: Date, between: TimeInterval, sortProb: Double)]()
+      // start looping forward in time. if we know the end-time, this will only fire once
+      while X <= top {
+        // this is the temporal probability of staying at the current place at time X
+        var stayProbability = stayingProbability(byAssociation: leftId, atTime: X)
+        // now loop through each possible target, and find its probability at time X
         for target in targets {
+          // transition probability is this-observed / total-observed
           let transProb = target.1 / Double(allTransitionsCount)
+
+          // this is tempor probability of the target at time X
+          let checkinProb = checkinProbability(byAssociation: target.0, atTime: X)
+
+          // get our mass ratio
           var massRatio = 0.0
           if let place = placesSketch.find(byId: target.0) {
             massRatio = place.mass / totalMass
           }
-          let checkinProb = checkinProbability(byAssociation: target.0, atTime: X)
 
-          let prob = ((transProb + massRatio) / 2.0) // * ((checkinProb + (1.0 - stayProbability)) / 2)
-          let timeProb = checkinProb / (1.0 - stayProbability)
-
-          let newResult = (id: target.0,
-                           rawProb: prob,
-                           timeProb: timeProb,
-                           finalTime: X,
-                           between: target.2)
-
-          if let idx = results.index(where: { $0.id == newResult.id }) {
-            // only keep if it is an improvement of 1% by going longer
-            let diff = 1.0 + (ceil(newResult.finalTime.timeIntervalSince(results[idx].finalTime) / 60.0) / 1000.0)
-            if diff * results[idx].timeProb < newResult.timeProb {
-              results[idx] = newResult
+          // hack to ensure that when at home, you never leave in the a.m.
+          let hour = Calendar.current.component(.hour, from: X)
+          if massRatio > 0.25 && hour < 4 {
+            stayProbability = 1
+          }
+          // if mass isn't teeny and temporal probabilyt of new place is higher than staying
+          if massRatio > 0.01 && checkinProb > stayProbability {
+            // our raw probability will just be transitions weighted by mass
+            let prob = ((transProb + massRatio) / 2.0)
+            // our time probability is the diff between going and staying
+            let timeProb = checkinProb - stayProbability
+            // we create a time penalty, since we don't want encourage long times
+            var timePenalty = 1.0 - (X.timeIntervalSince(time) / (3600.0 * 24))
+            // we have a hard cap of 12 hours, and then the penalty is 100%
+            if X.timeIntervalSince(time) / 3600.0 > 12 { timePenalty = 0.0 }
+            // sort prob allows a target to differ over time. raw prob will be the same always, so we add its timeProb which will go up and down. we then penalize for very long times
+            let sortProb = (prob + timeProb) * timePenalty
+            // create our new Result tuple
+            let newResult = (id: target.0,
+                             rawProb: prob,
+                             timeProb: timeProb,
+                             finalTime: X,
+                             between: target.2, // avg time spent in transition
+                             sortProb: sortProb
+                            )
+            // if we have a best prediction for this target, update it or throw out
+            if let idx = results.index(where: { $0.id == newResult.id }) {
+              // we use the weighted sortProb to pick the winner (see above)
+              if results[idx].sortProb < newResult.sortProb {
+                results[idx] = newResult
+              }
+            } else {
+              results.append(newResult)
+              totalProb += stayProbability
             }
-          } else {
-            results.append(newResult)
           }
         }
+        // go to the next step
         X = X.addingTimeInterval(interval)
       }
-
+      // filter all results for non-0
+      // sort by our sorting probabilty
       results = results
         .filter{ $0.rawProb > 0.0 }
-        .sorted(by: { $0.0.rawProb > $0.1.rawProb })
-      totalProb += results.reduce(0) { $0.0 + $0.1.rawProb }
-      totalProb = 1.0
-      if let maxTarget = results.max(by: { $0.rawProb < $1.rawProb }), maxTarget.rawProb > 0 {
-        return FromUnknownPrediction(leftId: leftId,
-                                     rightId: maxTarget.id,
-                                     arrival: SetTimePrediction(
+        .sorted(by: { $0.0.sortProb > $0.1.sortProb })
+      totalProb += results.reduce(0) { $0.0 + $0.1.sortProb }
+      // tempted to try sortProb / totalProb for the final probability, but need to test
+
+      // A mechanism to stop over-reporting probabilities at the start of the app
+      let informationRatio = min(Double(allTransitionsCount) / 1000.0, 1.0)
+
+      let finalResults = results.map { maxTarget in
+                FromUnknownPrediction(leftId: leftId,
+                                      rightId: maxTarget.id,
+                                      arrival: SetTimePrediction(
                                       maxTarget.finalTime.addingTimeInterval(maxTarget.between),
-                                      confidence: maxTarget.timeProb),
-                                     probability: maxTarget.rawProb)
+                                      confidence: informationRatio * maxTarget.timeProb),
+                                      probability: informationRatio * maxTarget.sortProb / totalProb,
+                                      leftEnd: maxTarget.finalTime)
       }
+      /*
+      print("")
+      var label = "* |"
+      print("c | left | label | rawP | timeP | totalP | finalDur | UKNOWN")
+      results.forEach {
+        let range = $0.id.startIndex..<$0.id.index($0.id.startIndex, offsetBy: 5)
+        let subtring = $0.id[range]
+
+        let range2 = leftId.startIndex..<leftId.index(leftId.startIndex, offsetBy: 5)
+        let subtring2 = leftId[range2]
+
+        print(label, subtring2, subtring, $0.rawProb, $0.timeProb, totalProb, $0.finalTime.easyPrint())
+        label = "  |"
+      }
+      */
+      return finalResults
     }
 
     return nil

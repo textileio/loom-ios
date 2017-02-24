@@ -11,6 +11,10 @@ public extension SetSDK {
     return getDeparture(fromKnownStateId: id, withEnd: state.end, withDuration: state.end.timeIntervalSince(state.start))
   }
 
+  /* Motified to use the nextFromMarkov to first find the next transition we'd suspect 
+     and then using that transition, find the time that would mean we would leave.
+     Helps to consolidate the # of predictive functions we are trying to create.
+   */
   internal func getDeparture(fromKnownStateId stateId: String, withEnd end: Date, withDuration duration: TimeInterval) -> SetTimePrediction {
     let prediction = nextFromMarkov(leftId: stateId, duration: duration, time: end)
     if let prediction = prediction, prediction.count > 0 {
@@ -26,7 +30,7 @@ public extension SetSDK {
       return getDepartureFromUnknown(fromKnownStateId: stateId, withEnd: end)
     }
   }
-
+  // In the case that we don't know where we are, we can run a prediciton of departureFromUnknown
   internal func getDepartureFromUnknown(fromKnownStateId stateId: String, withEnd end: Date, withWindow window: TimeInterval = 300.0) -> SetTimePrediction {
     let calendar = Calendar.current
     // This section just makes the api always give back whole 5 minute dates

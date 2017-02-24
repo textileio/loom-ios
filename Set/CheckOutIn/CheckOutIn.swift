@@ -53,7 +53,19 @@ class SetCheckOutIn {
     self.lastKnownState.value = state
     self.lastState.value = state
   }
-  
+
+  func latestUpdate() -> Date {
+    // one year ago
+    var result = Date().addingTimeInterval(-1 * 3600 * 24 * 365.0)
+    if let known = lastKnownState.value {
+      result = known.end
+    }
+    if let last = lastState.value {
+      result = max(result, last.end)
+    }
+    return result
+  }
+
   /**
    Sends the record of a State (currently places)
    
