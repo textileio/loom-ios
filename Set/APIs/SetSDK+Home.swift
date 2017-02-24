@@ -5,7 +5,7 @@ import Sketches
 public extension SetSDK {
   public func getHome() -> SetPlace? {
     // check if it is too soon to start guessing
-    if SetSDK.instance.placesSketch.places.count <= 2 { return nil }
+    if SetSDK.instance.placesSketch.places.count <= 6 { return nil }
     let places = SetSDK.instance.placesSketch.trim(byMassRatio: 0.0).sorted(by: { $0.mass > $1.mass })
     let home = places
       .flatMap{ place -> (Place, Double)? in

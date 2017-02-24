@@ -17,7 +17,7 @@ extension SetSDK {
     if X < 3600 * 2.0 { return occProb }
     // now find the Prob of just being there at all
     if let occ = occurrencesSketch.find(byAssociation: byAssociation) {
-      let occPdf = occ.pdf(X)
+      let occPdf = occ.probWindow(X, withWindow: 60.0 * 15, isCentered: true)
       let occCdf = occ.cdf(X)
       if occCdf < 0.9 && X > occ.domainMin {
         occProb = occPdf
@@ -29,7 +29,8 @@ extension SetSDK {
     // be sure we don't have super high checkin probability waiting
     if occProb > 0.0 {
       if let cin = checkInSketch.find(byAssociation: byAssociation) {
-        let cinPdf = cin.pdf(X)
+        X = checkInSketch.valueOf(atTime)
+        let cinPdf = cin.probWindow(X, withWindow: 60.0 * 15, isCentered: true)
         if cinPdf > 0.0 {
           occProb = occProb * (1.0 + (0.5 * cinPdf))
         }
@@ -60,10 +61,9 @@ extension SetSDK {
     var X = occurrencesSketch.valueOf(atTime)
     // now find the Prob of just being there at all
     if let occ = occurrencesSketch.find(byAssociation: byAssociation) {
-      let occPdf = occ.pdf(X)
+      let occPdf = occ.probWindow(X, withWindow: 60.0 * 15, isCentered: true)
       let occCdf = occ.cdf(X)
       if occCdf < 0.98 && X > occ.domainMin {
-//        occProb = (1.0 - occCdf)
         occProb = occPdf
       } else {
         return 0.0
@@ -71,7 +71,8 @@ extension SetSDK {
     }
     // be sure we don't have super high checkout probability waiting
     if let cout = checkOutSketch.find(byAssociation: byAssociation) {
-      let coutPdf = cout.pdf(X)
+      X = checkOutSketch.valueOf(atTime)
+      let coutPdf = cout.probWindow(X, withWindow: 60.0 * 15, isCentered: true)
       if coutPdf > 0.0 {
         occProb = occProb * (1.0 - (0.5 * coutPdf))
       }
@@ -142,6 +143,16 @@ extension SetSDK {
         if let place = placesSketch.find(byId: target.rightId) {
           massRatio = place.mass / totalMass
         }
+
+        // hack to ensure that when at home, you never leave in the a.m.
+        if massRatio > 0.25 && knownEndTime == false {
+          let calendar = Calendar.current
+          let hour = calendar.component(.hour, from: X)
+          if hour < 4 {
+            stayProbability = 1.0
+          }
+        }
+
         let checkinTime = X.addingTimeInterval(target.between)
         var checkinProb = checkinProbability(byAssociation: target.rightId, atTime: checkinTime, useWeekday: useWeekday)
         var prob = 0.0
@@ -149,11 +160,16 @@ extension SetSDK {
           prob = (transProb * 0.9) + (0.1 * durProb)
         }
 
-        if checkinProb > 1.25 * stayProbability && prob > 0.0 {
+        if checkinProb > 1.1 * stayProbability && prob > 0.0 {
 
           checkinProb -= stayProbability
 
-          let timePenalty = 1.0 - (X.timeIntervalSince(time) / (3600.0 * 48))
+          // we create a time penalty, since we don't want encourage long times
+          var timePenalty = 1.0 - (X.timeIntervalSince(time) / (3600.0 * 48))
+          // we have a hard cap of 18 hours, and then the penalty is 100%
+          if X.timeIntervalSince(time) / 3600.0 > 18 { timePenalty = 0.0 }
+          // sort prob allows a target to differ over time. raw prob will be the same always, so we add its timeProb which will go up and down. we then penalize for very long times
+          let sortProb = (prob + checkinProb) * timePenalty
 
           let newResult = (id: target.rightId,
                            rawProb: prob + checkinProb,
@@ -162,7 +178,7 @@ extension SetSDK {
                            between: target.between,
                            stay: stayProbability,
                            trans: transProb,
-                           sortProb: checkinProb * prob * timePenalty,
+                           sortProb: sortProb,
                            diff: timePenalty * (prob + checkinProb))
 
           if let idx = results.index(where: { $0.id == newResult.id }) {
@@ -178,10 +194,10 @@ extension SetSDK {
     }
 
     results = results
-      .filter{ $0.rawProb > 0.0 }
+      .filter{ $0.sortProb > 0.0 }
       .sorted(by: { $0.0.sortProb > $0.1.sortProb })
-    totalProb += results.reduce(0) { $0.0 + $0.1.rawProb }
-    /*
+    totalProb += results.reduce(0) { $0.0 + $0.1.sortProb }
+
     print("")
     var label = "* |"
     print("c | left | label | rawP | timeP | totalP | stayP | diff | finalDur")
@@ -195,13 +211,16 @@ extension SetSDK {
       print(label, subtring2, subtring, $0.rawProb, $0.timeProb, totalProb, $0.stay, $0.diff, $0.finalTime.easyPrint())
       label = "  |"
     }
-    */
+
+    // A mechanism to stop over-reporting probabilities at the start of the app
+    let informationRatio = min(Double(allTransitionsCount) / 40.0, 1.0)
+
     let finalResults = results.map {
       MarkovPrediction(leftId: leftId,
                        rightId: $0.id,
                        duration: $0.finalTime.timeIntervalSince(time) - duration,
                        transitionDuration: $0.between,
-                       probability: $0.rawProb / totalProb,
+                       probability: informationRatio * $0.rawProb / totalProb,
                        normalization: 1.0,
                        leftEnd: $0.finalTime
       )

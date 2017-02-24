@@ -31,12 +31,15 @@ extension SetSDK {
         time = roundTimeUpToWhole(time)
       }
       // Grab the neighborhood of the current location
-      let neighborhood = placesSketch.getKNN(8, toPoint: place.median, limitBy: 100000).filter{$0.id != leftId && $0.count > 10 }
+      let neighborhood = placesSketch.getKNN(8, toPoint: place.median, limitBy: 10000).filter{$0.id != leftId && $0.count > 10 }
+      // make sure we are assessing enough information
+      if neighborhood.count < 3 {
+        return nil
+      }
       // count all observed transitions
       var allTransitionsCount = 0
       // collect each distinct inbound probability
       var targets = [(String, Double, Double)]()
-
       // for each neighbor in the neighborhood, find out where it usually goes
       for neighbor in neighborhood {
         // find all inbound trips to that neighbor
@@ -44,18 +47,17 @@ extension SetSDK {
           if transition.rightId != leftId {
             allTransitionsCount += transition.count
             let result = (transition.rightId, Double(transition.count), transition.between)
-            if result.2 < DBL_MAX {
-              if let idx = targets.index(where: { $0.0 == result.0 }) {
-                targets[idx].1 += result.1
-                targets[idx].2 = min(targets[idx].2, result.2)
-              } else {
-                targets.append(result)
-              }
+            if let idx = targets.index(where: { $0.0 == result.0 }) {
+              targets[idx].1 += result.1
+              targets[idx].2 = min(targets[idx].2, max(result.2, 60.0 * 5))
+            } else {
+              targets.append(result)
             }
           }
         }
       }
-
+      // remove all places with less than 3 previously observed transtions
+      targets = targets.filter{ $0.1 > 2 }
 
       // each step forward
       let interval: TimeInterval = 15.0 * 60.0 // 15 minutes
@@ -70,7 +72,7 @@ extension SetSDK {
       // get the total mass we've seen
       let totalMass = placesSketch.places.reduce(0) { $0.0 + $0.1.mass }
       // get the first time we'll evaluate
-      var X = time.addingTimeInterval(interval)
+      var X = time
       // count up all probability we've seen so far
       var totalProb = 0.0
       // a container to aggregate results
@@ -78,7 +80,7 @@ extension SetSDK {
       // start looping forward in time. if we know the end-time, this will only fire once
       while X <= top {
         // this is the temporal probability of staying at the current place at time X
-        let stayProbability = stayingProbability(byAssociation: leftId, atTime: X)
+        var stayProbability = stayingProbability(byAssociation: leftId, atTime: X)
         // now loop through each possible target, and find its probability at time X
         for target in targets {
           // transition probability is this-observed / total-observed
@@ -92,8 +94,14 @@ extension SetSDK {
           if let place = placesSketch.find(byId: target.0) {
             massRatio = place.mass / totalMass
           }
+
+          // hack to ensure that when at home, you never leave in the a.m.
+          let hour = Calendar.current.component(.hour, from: X)
+          if massRatio > 0.25 && hour < 4 {
+            stayProbability = 1
+          }
           // if mass isn't teeny and temporal probabilyt of new place is higher than staying
-          if massRatio > 0.05 && checkinProb > stayProbability {
+          if massRatio > 0.01 && checkinProb > stayProbability {
             // our raw probability will just be transitions weighted by mass
             let prob = ((transProb + massRatio) / 2.0)
             // our time probability is the diff between going and staying
@@ -120,6 +128,7 @@ extension SetSDK {
               }
             } else {
               results.append(newResult)
+              totalProb += stayProbability
             }
           }
         }
@@ -133,13 +142,17 @@ extension SetSDK {
         .sorted(by: { $0.0.sortProb > $0.1.sortProb })
       totalProb += results.reduce(0) { $0.0 + $0.1.sortProb }
       // tempted to try sortProb / totalProb for the final probability, but need to test
+
+      // A mechanism to stop over-reporting probabilities at the start of the app
+      let informationRatio = min(Double(allTransitionsCount) / 1000.0, 1.0)
+
       let finalResults = results.map { maxTarget in
                 FromUnknownPrediction(leftId: leftId,
-                                     rightId: maxTarget.id,
-                                     arrival: SetTimePrediction(
+                                      rightId: maxTarget.id,
+                                      arrival: SetTimePrediction(
                                       maxTarget.finalTime.addingTimeInterval(maxTarget.between),
-                                      confidence: maxTarget.timeProb),
-                                     probability: maxTarget.rawProb)
+                                      confidence: informationRatio * maxTarget.timeProb),
+                                      probability: informationRatio * maxTarget.sortProb / totalProb)
       }
       return finalResults
     }
