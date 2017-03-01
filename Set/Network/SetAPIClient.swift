@@ -19,9 +19,9 @@ class SetAPIClient {
       .filterSuccessfulStatusCodes()
   }
   
-  func uploadPoints(_ points: [RealmPoint], forUserId userId: String) -> Observable<[RealmPoint]> {
+  func uploadPoints(_ points: [RealmPoint], forClientId clientId: String, andUserId userId: String) -> Observable<[RealmPoint]> {
     let pointsJSON = points.map { $0.toJSON() }
-    return provider.request(.uploadPoints(userId: userId, pointsJSON: pointsJSON))
+    return provider.request(.uploadPoints(clientId: clientId, userId: userId, pointsJSON: pointsJSON))
       .filterSuccessfulStatusCodes()
       .map { _ in return points }
       .catchError { error -> Observable<[RealmPoint]> in
@@ -34,8 +34,8 @@ class SetAPIClient {
       }
   }
   
-  func getSyncedPoints(forUserId userId: String, start: Date, stop: Date) -> Observable<[SetPoint]> {
-    return provider.request(.getPoints(userId: userId, start: start, stop: stop))
+  func getSyncedPoints(forClientId clientId: String, andUserId userId: String, start: Date, stop: Date) -> Observable<[SetPoint]> {
+    return provider.request(.getPoints(clientId: clientId, userId: userId, start: start, stop: stop))
       .filterSuccessfulStatusCodes()
       .mapJSON()
       .map { jsonData in

@@ -1,11 +1,14 @@
 import Moya
 
 enum SetAPI {
+  case registerClient(clientId: String, clientSecret: String)
+  case registerUser(clientId: String, userId: String) // access token handled elsewhere?
+  case createUser(clientId: String)
   case signUp(displayName: String, authorization: String)
   case login(authorization: String)
   case verify(userId: String, token: String)
-  case uploadPoints(userId: String, pointsJSON: [[String: Any]])
-  case getPoints(userId: String, start: Date, stop: Date)
+  case uploadPoints(clientId: String, userId: String, pointsJSON: [[String: Any]])
+  case getPoints(clientId: String, userId: String, start: Date, stop: Date)
   case uploadClusters(userId: String, clustersJSON: [[String: Any]])
   case geocodeVenues(userId: String, longitude: Double, latitude: Double)
 }
@@ -32,16 +35,18 @@ extension SetAPI: TargetType {
 
   var path: String {
     switch self {
+    case .registerClient:
+      return "/applications/register"
+    case .registerUser(let clientId, _), .createUser(let clientId, _):
+      return "/applications/\(clientId)/users/register"
     case .signUp:
       return "/users"
     case .login:
       return "/users/login"
     case .verify(let userId, _):
       return "/users/\(userId)/verify"
-    case .uploadPoints(let userId, _):
-      return "/users/\(userId)/points"
-    case .getPoints(let userId, _, _):
-      return "/users/\(userId)/points"
+    case .uploadPoints(let clientId, let userId, _), .getPoints(let clientId, let userId, _, _):
+      return "/applications/\(clientId)/users/\(userId)/points"
     case .uploadClusters(let userId, _):
       return "/users/\(userId)/clusters"
     case .geocodeVenues(let userId, _, _):
@@ -51,7 +56,9 @@ extension SetAPI: TargetType {
 
   var method: Moya.Method {
     switch self {
-    case .signUp, .login, .verify, .uploadPoints, .uploadClusters:
+    case .registerUser:
+      return .put
+    case .registerClient, .createUser, .signUp, .login, .verify, .uploadPoints, .uploadClusters:
       return .post
     case .getPoints, .geocodeVenues:
       return .get
@@ -60,6 +67,17 @@ extension SetAPI: TargetType {
 
   var parameters: [String : Any]? {
     switch self {
+    case .registerClient(let clientId, let clientSecret):
+      return [
+        "client_id": clientId,
+        "client_secret": clientSecret
+      ]
+    case .registerUser(_, let userId):
+      return [
+        "id": userId
+      ]
+    case .createUser:
+      return [:]
     case .signUp(let displayName, _):
       return [
         "display_name": displayName
@@ -102,14 +120,14 @@ extension SetAPI: TargetType {
 
   var task: Task {
     switch self {
-    case .signUp, .login, .verify, .uploadPoints, .getPoints, .geocodeVenues, .uploadClusters:
+    case .registerClient, .registerUser, .createUser, .signUp, .login, .verify, .uploadPoints, .getPoints, .geocodeVenues, .uploadClusters:
       return .request
     }
   }
 
   var parameterEncoding: Moya.ParameterEncoding {
     switch self {
-    case .signUp, .login, .verify, .uploadPoints, .uploadClusters, .geocodeVenues:
+    case .registerClient, .registerUser, .createUser, .signUp, .login, .verify, .uploadPoints, .uploadClusters, .geocodeVenues:
       return JSONEncoding.default
     case .getPoints:
       return URLEncoding.queryString
