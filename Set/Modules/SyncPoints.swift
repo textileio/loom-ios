@@ -55,7 +55,7 @@ class SyncPoints {
             let endCount = min(self.MAX_BATCH_SIZE, points.count)
             let pointsToUpload = points[0..<endCount]
             let pointsArray = Array(pointsToUpload)
-            return self.apiClient.uploadPoints(pointsArray, forUserId: self.userId)
+            return self.apiClient.uploadPoints(pointsArray, forClientId: "asdf", andUserId: self.userId)
           }
         }
       }

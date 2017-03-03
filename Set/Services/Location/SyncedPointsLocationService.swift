@@ -14,7 +14,7 @@ class SyncedPointsLocationService: LocationService {
   private let calendar = Calendar.current
   
   func start()  {
-    SetAPIClient.instance.getSyncedPoints(forUserId: userId, start: begin, stop: end)
+    SetAPIClient.instance.getSyncedPoints(forClientId: "ASdf", andUserId: userId, start: begin, stop: end)
       .do(onNext: { [weak self] points in
         guard let `self` = self else { return }
         print("Got \(points.count) points")

@@ -1,8 +1,87 @@
 import Foundation
 import RealmSwift
 
+class Token {
+  let accessToken: String
+  let accessTokenExpiration: Date
+  let refreshToken: String
+  let subjectId: String
+  
+  var valid: Bool {
+    return accessTokenExpiration.compare(Date()) == .orderedDescending
+  }
+  
+  init(accessToken: String, accessTokenExpiration: Date, refreshToken: String, subjectId: String) {
+    self.accessToken = accessToken
+    self.accessTokenExpiration = accessTokenExpiration
+    self.refreshToken = refreshToken
+    self.subjectId = subjectId
+  }
+}
+
+class TokenData {
+  
+  static let instance = TokenData()
+  
+  private var clientToken: Token?
+  private var userToken: Token?
+  
+  func tokenForScope(tokenScope: SetAPI.TokenScope) -> Token? {
+    switch tokenScope {
+    case .client:
+      return clientToken
+    case .user:
+      return userToken
+    case .none:
+      return nil
+    }
+  }
+  
+  func set(token: Token, forScope scope: SetAPI.TokenScope) {
+    switch scope {
+    case .client:
+      clientToken = token
+    case .user:
+      userToken = token
+    default:
+      break
+    }
+  }
+  
+  private init() {
+    
+  }
+}
+
 class RealmAppData: Object {
-  dynamic var lastAppTokenVerification: Date?
+  dynamic var lastAppTokenVerification: Date? // TODO: Remove this i think
+  dynamic var clientToken: String?
+  dynamic var clientTokenExpiration: Date?
+  dynamic var clientRefreshToken: String?
+  dynamic var userToken: String?
+  dynamic var userTokenExpiration: Date?
+  dynamic var userRefreshToken: String?
+  
+  func invalidateClientToken() throws {
+    try self.realm?.write {
+      self.clientToken = nil
+      self.clientTokenExpiration = nil
+      self.clientRefreshToken = nil
+    }
+  }
+  
+  func invalidateUserToken() throws {
+    try self.realm?.write {
+      self.userToken = nil
+      self.userTokenExpiration = nil
+      self.userRefreshToken = nil
+    }
+  }
+  
+  func invalidateAllTokens() throws {
+    try invalidateClientToken()
+    try invalidateUserToken()
+  }
 }
 
 public class RealmPoint: Object {

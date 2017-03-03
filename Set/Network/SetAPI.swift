@@ -4,6 +4,7 @@ enum SetAPI {
   case registerClient(clientId: String, clientSecret: String)
   case registerUser(clientId: String, userId: String) // access token handled elsewhere?
   case createUser(clientId: String)
+  case refreshToken(expiredToken: String, refreshToken: String)
   case signUp(displayName: String, authorization: String)
   case login(authorization: String)
   case verify(userId: String, token: String)
@@ -37,8 +38,10 @@ extension SetAPI: TargetType {
     switch self {
     case .registerClient:
       return "/applications/register"
-    case .registerUser(let clientId, _), .createUser(let clientId, _):
+    case .registerUser(let clientId, _), .createUser(let clientId):
       return "/applications/\(clientId)/users/register"
+    case .refreshToken:
+      return "/auth/token"
     case .signUp:
       return "/users"
     case .login:
@@ -58,7 +61,7 @@ extension SetAPI: TargetType {
     switch self {
     case .registerUser:
       return .put
-    case .registerClient, .createUser, .signUp, .login, .verify, .uploadPoints, .uploadClusters:
+    case .registerClient, .createUser, .refreshToken, .signUp, .login, .verify, .uploadPoints, .uploadClusters:
       return .post
     case .getPoints, .geocodeVenues:
       return .get
@@ -78,6 +81,11 @@ extension SetAPI: TargetType {
       ]
     case .createUser:
       return [:]
+    case .refreshToken(let expiredToken, let refreshToken):
+      return [
+        "access_token" : expiredToken,
+        "refresh_token": refreshToken
+      ]
     case .signUp(let displayName, _):
       return [
         "display_name": displayName
@@ -86,12 +94,12 @@ extension SetAPI: TargetType {
       return ["x-set-authorization": authorization]
     case .verify(_, _):
       return [:]
-    case .uploadPoints(_, let pointsJSON):
+    case .uploadPoints(_, _, let pointsJSON):
       return [
         "features": pointsJSON,
         "type": "FeatureCollection"
       ]
-    case .getPoints(_, let start, let stop):
+    case .getPoints(_, _, let start, let stop):
       return [
         "start": start.iso8601,
         "stop": stop.iso8601
@@ -111,29 +119,38 @@ extension SetAPI: TargetType {
 
   var sampleData: Data {
     switch self {
-    case .signUp, .login, .verify:
-      return "".utf8Encoded
-    case .uploadPoints, .uploadClusters, .getPoints, .geocodeVenues:
+    default:
       return "".utf8Encoded
     }
   }
 
   var task: Task {
     switch self {
-    case .registerClient, .registerUser, .createUser, .signUp, .login, .verify, .uploadPoints, .getPoints, .geocodeVenues, .uploadClusters:
+    case .registerClient, .registerUser, .createUser, .refreshToken, .signUp, .login, .verify, .uploadPoints, .getPoints, .geocodeVenues, .uploadClusters:
       return .request
     }
   }
 
   var parameterEncoding: Moya.ParameterEncoding {
     switch self {
-    case .registerClient, .registerUser, .createUser, .signUp, .login, .verify, .uploadPoints, .uploadClusters, .geocodeVenues:
+    case .registerClient, .registerUser, .createUser, .refreshToken, .signUp, .login, .verify, .uploadPoints, .uploadClusters, .geocodeVenues:
       return JSONEncoding.default
     case .getPoints:
       return URLEncoding.queryString
     }
   }
+}
 
+// MARK - Custom stuff
+
+extension SetAPI {
+  
+  enum TokenScope {
+    case none
+    case client
+    case user
+  }
+  
   var additionalHeaders: [String: String]? {
     switch self {
     case .signUp(_, let authorization):
@@ -144,5 +161,17 @@ extension SetAPI: TargetType {
       return nil
     }
   }
-
+  
+  var tokenScope: TokenScope {
+    switch self {
+    case .registerClient:
+      return .none
+    case .registerUser, .createUser:
+        return .client
+    case .uploadPoints, .getPoints:
+      return .user
+    default:
+      return .none
+    }
+  }
 }
