@@ -26,7 +26,7 @@ class AuthenticatedProvider: RxMoyaProvider<SetAPI> {
     let tokenScope = endpoint.tokenScope
     
     if case .none = tokenScope {
-      // We don't need a token, just let things procede
+      // We don't need a token, just let things proceed
       return Observable.just(())
     }
     
