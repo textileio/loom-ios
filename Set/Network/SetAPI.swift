@@ -2,15 +2,11 @@ import Moya
 
 enum SetAPI {
   case registerClient(clientId: String, clientSecret: String)
-  case registerUser(clientId: String, userId: String) // access token handled elsewhere?
+  case registerUser(clientId: String, userId: String)
   case createUser(clientId: String)
   case refreshToken(expiredToken: String, refreshToken: String)
-  case signUp(displayName: String, authorization: String)
-  case login(authorization: String)
-  case verify(userId: String, token: String)
   case uploadPoints(clientId: String, userId: String, pointsJSON: [[String: Any]])
   case getPoints(clientId: String, userId: String, start: Date, stop: Date)
-  case uploadClusters(userId: String, clustersJSON: [[String: Any]])
   case geocodeVenues(userId: String, longitude: Double, latitude: Double)
 }
 
@@ -19,9 +15,6 @@ extension SetAPI: TargetType {
   static let endpointClosure: MoyaProvider<SetAPI>.EndpointClosure = { (target: SetAPI) -> Endpoint<SetAPI> in
     let defaultEndpoint = MoyaProvider.defaultEndpointMapping(for: target)
     let withEncoding = defaultEndpoint.adding(newParameterEncoding: target.parameterEncoding)
-    if let headers = target.additionalHeaders {
-      return withEncoding.adding(newHTTPHeaderFields: headers)
-    }
     return withEncoding
   }
 
@@ -42,16 +35,8 @@ extension SetAPI: TargetType {
       return "/applications/\(clientId)/users/register"
     case .refreshToken:
       return "/auth/token"
-    case .signUp:
-      return "/users"
-    case .login:
-      return "/users/login"
-    case .verify(let userId, _):
-      return "/users/\(userId)/verify"
     case .uploadPoints(let clientId, let userId, _), .getPoints(let clientId, let userId, _, _):
       return "/applications/\(clientId)/users/\(userId)/points"
-    case .uploadClusters(let userId, _):
-      return "/users/\(userId)/clusters"
     case .geocodeVenues(let userId, _, _):
       return "/users/\(userId)/geocoder/venues"
     }
@@ -61,7 +46,7 @@ extension SetAPI: TargetType {
     switch self {
     case .registerUser:
       return .put
-    case .registerClient, .createUser, .refreshToken, .signUp, .login, .verify, .uploadPoints, .uploadClusters:
+    case .registerClient, .createUser, .refreshToken, .uploadPoints:
       return .post
     case .getPoints, .geocodeVenues:
       return .get
@@ -80,20 +65,12 @@ extension SetAPI: TargetType {
         "id": userId
       ]
     case .createUser:
-      return [:]
+      return nil
     case .refreshToken(let expiredToken, let refreshToken):
       return [
         "access_token" : expiredToken,
         "refresh_token": refreshToken
       ]
-    case .signUp(let displayName, _):
-      return [
-        "display_name": displayName
-      ]
-    case .login(let authorization):
-      return ["x-set-authorization": authorization]
-    case .verify(_, _):
-      return [:]
     case .uploadPoints(_, _, let pointsJSON):
       return [
         "features": pointsJSON,
@@ -103,11 +80,6 @@ extension SetAPI: TargetType {
       return [
         "start": start.iso8601,
         "stop": stop.iso8601
-      ]
-    case .uploadClusters(_, let clustersJSON):
-      return [
-        "features": clustersJSON,
-        "type": "FeatureCollection"
       ]
     case .geocodeVenues(_, let longitude, let latitude):
       return [
@@ -126,14 +98,14 @@ extension SetAPI: TargetType {
 
   var task: Task {
     switch self {
-    case .registerClient, .registerUser, .createUser, .refreshToken, .signUp, .login, .verify, .uploadPoints, .getPoints, .geocodeVenues, .uploadClusters:
+    case .registerClient, .registerUser, .createUser, .refreshToken, .uploadPoints, .getPoints, .geocodeVenues:
       return .request
     }
   }
 
   var parameterEncoding: Moya.ParameterEncoding {
     switch self {
-    case .registerClient, .registerUser, .createUser, .refreshToken, .signUp, .login, .verify, .uploadPoints, .uploadClusters, .geocodeVenues:
+    case .registerClient, .registerUser, .createUser, .refreshToken, .uploadPoints, .geocodeVenues:
       return JSONEncoding.default
     case .getPoints:
       return URLEncoding.queryString
@@ -149,17 +121,6 @@ extension SetAPI {
     case none
     case client
     case user
-  }
-  
-  var additionalHeaders: [String: String]? {
-    switch self {
-    case .signUp(_, let authorization):
-      return ["x-set-authorization": authorization]
-    case .verify(_, let token):
-      return ["Authorization": "Bearer \(token)"]
-    default:
-      return nil
-    }
   }
   
   var tokenScope: TokenScope {
