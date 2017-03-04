@@ -73,6 +73,16 @@ public class SetSDK {
     
     return (lastKnownState: lastKnown, lastState: last, stateChanges: changes)
   }
+
+  fileprivate func getCurrentKnownPlace() -> Place? {
+    guard let currentState = checkOutIn.getCurrent() else {
+      return nil
+    }
+    guard currentState.id == checkOutIn.lastKnownState.value?.id else {
+      return nil
+    }
+    return placesSketch.places.filter { $0.id == checkOutIn.lastKnownState.value?.id }.first
+  }
   
   fileprivate func testSync(begin: Date, end: Date) {
     guard let userId = SetSDK.userId else { return }
@@ -143,7 +153,7 @@ public class SetSDK {
     SetAPIClient.instance.verify(withAppToken: appToken, userId: userId)
       .timeout(10, scheduler: MainScheduler.asyncInstance)
       .subscribe(onNext: { [weak self] _ in
-        
+
         // Update the stored state of last time the app token was validated
         let appData = self?.getPersistedAppData()
         try! self?.realm.value?.write {
@@ -366,8 +376,6 @@ public class SetSDK {
     } else {
       errorHandler?(.internalError)
     }
-    
-    
   }
 }
 
@@ -413,6 +421,10 @@ public extension SetSDK {
 
   public static func getCheckOutInData() -> (lastKnownState: Observable<(SetTransitionState, Place)?>, lastState: Observable<SetTransitionState?>, stateChanges: Observable<((SetTransitionState, Place), (SetTransitionState, Place))>) {
     return instance.getCheckOutInData()
+  }
+
+  public static func getCurrentKnownPlace() -> Place? {
+    return instance.getCurrentKnownPlace()
   }
 
   public static func getNow() -> (state: SetState, timestamp: Date) {

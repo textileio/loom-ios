@@ -2,6 +2,8 @@ import Foundation
 import CoreLocation
 import CoreMotion
 import RxSwift
+import Sketches
+import UserNotifications
 
 class SetLocationService: LocationService {
 
@@ -29,35 +31,60 @@ class SetLocationService: LocationService {
       return _self.locationIsValid(location)
     }
     .map { [weak self] location in
+      self?.notify("got set point")
       return SetPoint(location: location, activityType: self?.currentActivityType ?? .unknown)
     }
     .shareReplay(0)
-    .do(onNext: { [weak self] point in
-      self?.updateStoredState(withLocation: point.location)
-    })
 
   private let locationManager = CLLocationManager()
   private let activities = CMMotionActivityManager().rx_activity
   private let disposeBag = DisposeBag()
 
-  private var deferringLocations =  false
   private var nextLocationTimestampMin = Date()
   private var currentActivityType = SetActivityType.unknown
+  private var currentRegion: CLRegion?
 
   init() {
-    self.locationManager.desiredAccuracy = kCLLocationAccuracyBest
-    self.locationManager.distanceFilter = kCLDistanceFilterNone
+    locationManager.desiredAccuracy = kCLLocationAccuracyBest
+    locationManager.distanceFilter = kCLDistanceFilterNone
+    locationManager.allowsBackgroundLocationUpdates = true
+    locationManager.pausesLocationUpdatesAutomatically = false
+
     bindStoredState()
+    locationData
+      .subscribe(onNext: { [weak self] point in
+        self?.updateStoredState(withLocation: point.location)
+      })
+      .addDisposableTo(disposeBag)
+
+    locationManager.rx.didStartMonitoringForRegion
+      .subscribe(onNext: { [weak self] region in
+        self?.notify("started region" + region.identifier)
+        self?.stop()
+      })
+      .addDisposableTo(disposeBag)
+
+    locationManager.rx.didExitRegion
+      .subscribe(onNext: { [weak self] region in
+        self?.notify("exited region " + region.identifier)
+        self?.locationManager.stopMonitoring(for: region)
+        self?.start()
+      })
+      .addDisposableTo(disposeBag)
   }
 
   func start() {
-    locationManager.allowsBackgroundLocationUpdates = true
-    locationManager.pausesLocationUpdatesAutomatically = false
-    locationManager.requestAlwaysAuthorization()
-
     nextLocationTimestampMin = Date()
-    deferringLocations = false
     currentActivityType = .unknown
+
+    if CLLocationManager.locationServicesEnabled() {
+      switch(CLLocationManager.authorizationStatus()) {
+      case .authorizedAlways:
+        break
+      default:
+        locationManager.requestAlwaysAuthorization()
+      }
+    }
 
     locationManager.startUpdatingLocation()
     locationManager.startMonitoringSignificantLocationChanges()
@@ -73,9 +100,9 @@ class SetLocationService: LocationService {
     case .unknown:
       return timestamp // case should never be called (unknown is initial value only)
     case .stationary:
-      return timestamp.addingTimeInterval(60)
+      return timestamp.addingTimeInterval(120)
     case .walking, .running, .automotive:
-      return timestamp.addingTimeInterval(10)
+      return timestamp.addingTimeInterval(30)
     }
   }
 
@@ -84,7 +111,8 @@ class SetLocationService: LocationService {
     // Ignore locations from earlier than that needed by current activity
     // Ignore cell tower and wifi locations (verticalAccuracy < 0)
     // Ignore "invalid" locations (horizontalAccuracy < 0)
-    return self.currentActivityType != .unknown &&
+    return
+      self.currentActivityType != .unknown &&
       location.timestamp.timeIntervalSince(self.nextLocationTimestampMin) >= 0 &&
       location.verticalAccuracy >= 0 &&
       location.horizontalAccuracy >= 0
@@ -92,33 +120,17 @@ class SetLocationService: LocationService {
 
   private func updateStoredState(withLocation location: CLLocation) {
     nextLocationTimestampMin = getNextLocationTimestampMin(from: location.timestamp)
-    // Try to defer updates if activity type is known
-    if !deferringLocations {
-      switch currentActivityType {
-      case .stationary:
-        locationManager.allowDeferredLocationUpdates(untilTraveled: 5, timeout: 60)
-      case .walking, .running:
-        locationManager.allowDeferredLocationUpdates(untilTraveled: 5, timeout: 10)
-      case .automotive:
-        locationManager.allowDeferredLocationUpdates(untilTraveled: 50, timeout: 10)
-      default:
-        break
-      }
-      deferringLocations = true
+
+    if let currentKnownPlace = SetSDK.getCurrentKnownPlace(),
+      CLLocationManager.isMonitoringAvailable(for: CLCircularRegion.self) {
+      let coordinate = CLLocationCoordinate2DMake(currentKnownPlace.median[1], currentKnownPlace.median[0])
+      currentRegion = CLCircularRegion(center: CLLocationCoordinate2D(latitude: coordinate.latitude,
+                                                                      longitude: coordinate.longitude), radius: 50.0, identifier: currentKnownPlace.id)
+      locationManager.startMonitoring(for: currentRegion!)
     }
   }
 
   private func bindStoredState() {
-    locationManager.rx.didFinishDeferredUpdatesWithError
-      .subscribe { [weak self] event in
-        self?.deferringLocations = false
-        if let element = event.element, element == nil {
-          // Broken in iOS 10 (error will always be present).
-          // http://stackoverflow.com/questions/39498899/deferredlocationupdatesavailable-returns-no-in-ios-10
-        }
-      }
-      .addDisposableTo(disposeBag)
-
     activities
       .subscribe(onNext: { [weak self] activity in
         var type: SetActivityType?
@@ -135,13 +147,18 @@ class SetLocationService: LocationService {
         }
         if let type = type, type != self?.currentActivityType {
           self?.currentActivityType = type
-          // Activity changed. Reset next valid interval and deferred updates.
           self?.nextLocationTimestampMin = Date()
-          self?.locationManager.disallowDeferredLocationUpdates()
-          self?.deferringLocations = false
         }
       })
       .addDisposableTo(disposeBag)
+  }
+
+  private func notify(_ message: String) {
+    let content = UNMutableNotificationContent()
+    content.body = message
+    UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString,
+                                                                 content: content,
+                                                                 trigger: nil))
   }
 
 }
