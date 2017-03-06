@@ -3,4 +3,5 @@ public enum SetError: Error {
   case invalidAppToken
   case internalError
   case jsonDecodingError
+  case invalidUserIdFormat
 }

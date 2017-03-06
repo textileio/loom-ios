@@ -12,12 +12,6 @@ enum SetAPI {
 
 extension SetAPI: TargetType {
 
-  static let endpointClosure: MoyaProvider<SetAPI>.EndpointClosure = { (target: SetAPI) -> Endpoint<SetAPI> in
-    let defaultEndpoint = MoyaProvider.defaultEndpointMapping(for: target)
-    let withEncoding = defaultEndpoint.adding(newParameterEncoding: target.parameterEncoding)
-    return withEncoding
-  }
-
   var baseURL: URL {
     for bundle in Bundle.allFrameworks {
       if let url = bundle.object(forInfoDictionaryKey: "SetAPIUrl") as? String {

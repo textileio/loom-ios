@@ -5,11 +5,36 @@ import CoreLocation
 
 class SetAPIClient {
   
-  lazy private var provider: AuthenticatedProvider = AuthenticatedProvider(endpointClosure: SetAPI.endpointClosure, plugins: [AuthenticationHeaderPlugin(), NetworkLoggerPlugin(verbose: true)])
+  let configuration: SetConfiguration
   
-  func uploadPoints(_ points: [RealmPoint], forClientId clientId: String, andUserId userId: String) -> Observable<[RealmPoint]> {
+  func registerClient() -> Observable<Token> {
+    return configuration.provider.request(.registerClient(clientId: configuration.clientId, clientSecret: configuration.clientSecret))
+      .filterSuccessfulStatusCodes()
+      .toToken()
+  }
+  
+  func registerUser() -> Observable<Token> {
+    return configuration.provider.request(.registerUser(clientId: configuration.clientId, userId: configuration.userId))
+      .filterSuccessfulStatusCodes()
+      .toToken()
+  }
+  
+  func createUser() -> Observable<Token> {
+    return configuration.provider.request(.createUser(clientId: configuration.clientId))
+      .filterSuccessfulStatusCodes()
+      .toToken()
+  }
+  
+  func refreshToken(_ token: Token) -> Observable<Token> {
+    return configuration.provider.request(.refreshToken(expiredToken: token.accessToken, refreshToken: token.refreshToken))
+      .filterSuccessfulStatusCodes()
+      .toToken()
+  }
+  
+  
+  func uploadPoints(_ points: [RealmPoint]) -> Observable<[RealmPoint]> {
     let pointsJSON = points.map { $0.toJSON() }
-    return provider.request(.uploadPoints(clientId: clientId, userId: userId, pointsJSON: pointsJSON))
+    return configuration.provider.request(.uploadPoints(clientId: configuration.clientId, userId: configuration.userId, pointsJSON: pointsJSON))
       .filterSuccessfulStatusCodes()
       .map { _ in return points }
       .catchError { error -> Observable<[RealmPoint]> in
@@ -22,8 +47,8 @@ class SetAPIClient {
       }
   }
   
-  func getSyncedPoints(forClientId clientId: String, andUserId userId: String, start: Date, stop: Date) -> Observable<[SetPoint]> {
-    return provider.request(.getPoints(clientId: clientId, userId: userId, start: start, stop: stop))
+  func getSyncedPoints(start: Date, stop: Date) -> Observable<[SetPoint]> {
+    return configuration.provider.request(.getPoints(clientId: configuration.clientId, userId: configuration.userId, start: start, stop: stop))
       .filterSuccessfulStatusCodes()
       .mapJSON()
       .map { jsonData in
@@ -53,18 +78,34 @@ class SetAPIClient {
       }
   }
 
-  func geocodeVenues(withLongitude longitude: Double, withLatitude latitude: Double, forUserId userId: String) -> Observable<Response> {
-    print("GEOCODING")
-    return provider.request(.geocodeVenues(userId: userId, longitude: longitude, latitude: latitude))
+  func geocodeVenues(withLongitude longitude: Double, withLatitude latitude: Double) -> Observable<Response> {
+    return configuration.provider.request(.geocodeVenues(userId: configuration.userId, longitude: longitude, latitude: latitude))
       .filterSuccessfulStatusCodes()
   }
   
-  fileprivate init() {
-    
+  init(configuration: SetConfiguration) {
+    self.configuration = configuration
+    self.configuration.provider.apiClient = self
   }
   
 }
 
-extension SetAPIClient {
-  static let instance = SetAPIClient()
+extension ObservableType where Self.E == Moya.Response {
+  func toToken() -> Observable<Token> {
+    return self
+      .mapJSON()
+      .map { JSON($0) }
+      .map { json -> Token in
+        guard
+          let accessToken = json["access_token"].string,
+          let expiresAt = json["expires_at"].double,
+          let refreshToken = json["refresh_token"].string,
+          let refreshExpiresAt = json["refresh_expires_at"].double,
+          let subjectId = json["subject_id"].string
+          else {
+            throw SetError.jsonDecodingError
+        }
+        return Token(accessToken: accessToken, accessTokenExpiration: Date(timeIntervalSince1970: expiresAt), refreshToken: refreshToken, refreshTokenExpiration: Date(timeIntervalSince1970: refreshExpiresAt), subjectId: subjectId)
+      }
+  }
 }

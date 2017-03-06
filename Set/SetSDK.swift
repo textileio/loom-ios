@@ -6,7 +6,53 @@ import RealmSwift
 import Sketches
 import Moya
 
+public struct SetConfiguration {
+  public let clientId: String
+  public let clientSecret: String
+  public let userId: String
+  internal let usingPersistence: Bool
+  internal let locationService: LocationService
+  internal let provider: AuthenticatedProvider
+  
+  public init(clientId: String, clientSecret: String, userId: String) {
+    
+    let provider = AuthenticatedProvider(
+      endpointClosure: { (target: SetAPI) -> Endpoint<SetAPI> in
+        let defaultEndpoint = MoyaProvider.defaultEndpointMapping(for: target)
+        let withEncoding = defaultEndpoint.adding(newParameterEncoding: target.parameterEncoding)
+        return withEncoding
+      },
+      plugins: [AuthenticationHeaderPlugin(), NetworkLoggerPlugin(verbose: true)]
+    )
+    
+    self.init(clientId: clientId, clientSecret: clientSecret, userId: userId, usingPersistence: true, locationService: SetLocationService(), provider: provider)
+  }
+  
+  internal init(clientId: String, clientSecret: String, userId: String, usingPersistence: Bool = true, locationService: LocationService = SetLocationService(), provider: AuthenticatedProvider) {
+    self.clientId = clientId
+    self.clientSecret = clientSecret
+    self.userId = userId
+    self.usingPersistence = usingPersistence
+    self.locationService = locationService
+    self.provider = provider
+  }
+  
+  internal func subjectId(forTokenScope tokenScope: SetAPI.TokenScope) -> String? {
+    switch tokenScope {
+    case .client:
+      return clientId
+    case .user:
+      return userId
+    case .none:
+      return nil
+    }
+  }
+}
+
 public class SetSDK {
+  
+  internal var configuration: SetConfiguration!
+  internal var apiClient: SetAPIClient!
 
   internal var checkOutIn: SetCheckOutIn!
 
@@ -22,11 +68,6 @@ public class SetSDK {
   private var realm: Variable<Realm?> = Variable(nil)
   private var rawLocationPersistor: RawLocationPersistor!
   private var syncPoints: SyncPoints!
-  
-  private let queue = DispatchQueue(label: "set")
-  private lazy var scheduler: SchedulerType = ConcurrentDispatchQueueScheduler(queue: self.queue)
-  
-  private var errorHandler: ((SetError) -> ())?
 
   fileprivate init() {}
   
@@ -75,107 +116,94 @@ public class SetSDK {
   }
   
   fileprivate func testSync(begin: Date, end: Date) {
-    guard let userId = SetSDK.userId else { return }
+    guard let configuration = configuration else { return }
     self.shutDown()
     
-    let locationService = SyncedPointsLocationService(userId: userId, start: begin, stop: end)
-    SetSDK.locationService = locationService
-    SetSDK.usingPersistence = false
+    let locationService = SyncedPointsLocationService(apiClient: apiClient, start: begin, stop: end)
     
-    launch(validatingAppToken: false) { _ in }
+    let newConfiguration = SetConfiguration(
+      clientId: configuration.clientId,
+      clientSecret: configuration.clientSecret,
+      userId: configuration.userId,
+      usingPersistence: false,
+      locationService: locationService,
+      provider: configuration.provider
+    )
+    
+    launch(withConfiguration: newConfiguration, validatingAppToken: false) { _ in }
     
     self.resetRealm()
     
     locationService.locationData.subscribe(onCompleted: {
       print("DONE")
     })
+    .addDisposableTo(disposeBag)
   }
   
-  fileprivate func syncPointsFromServer() -> Observable<Void> {
-    return Observable<LocationService>.create { observer -> Disposable in
-      guard let userId = SetSDK.userId else {
-        observer.onCompleted()
-        return Disposables.create()
-      }
-      let start = Date(timeIntervalSinceNow: -604800)
-      let stop = Date()
-      
-      self.shutDown()
-      self.resetRealm()
-      let locationService = SyncedPointsLocationService(userId: userId, start: start, stop: stop)
-      observer.onNext(locationService)
-      observer.onCompleted()
-      return Disposables.create()
-    }
-    .do(onNext: { [weak self] locationService in
-      guard let appToken = SetSDK.appToken,
-        let userId = SetSDK.userId
-        else {
-          fatalError("Unititialized SetSDK. Call SetSDK.initialize() before launching!")
-        }
-      self?.startModel(withLocationService: locationService, userId: userId, usingPersistence: true)
-    })
-    .flatMap { locationService in
-      return locationService.locationData
-    }
-    .map { _ in return () }
+  public func launch(withConfiguration configuration: SetConfiguration, completion: @escaping (SetError?) -> ()) {
+    launch(withConfiguration: configuration, validatingAppToken: true, completion: completion)
   }
 
-  fileprivate func launch(validatingAppToken: Bool = true, errorHandler: @escaping (SetError) -> ()) {
+  internal func launch(withConfiguration configuration: SetConfiguration, validatingAppToken: Bool = true, completion: @escaping (SetError?) -> ()) {
     
-    self.errorHandler = errorHandler
+    self.configuration = configuration
+    self.apiClient = SetAPIClient(configuration: configuration)
     
-    guard let appToken = SetSDK.appToken,
-      let userId = SetSDK.userId,
-      let usingPersistence = SetSDK.usingPersistence,
-      let locationService = SetSDK.locationService
-      else {
-        errorHandler(SetError.sdkNotInitialized)
-        return
+    // TODO: Validate user id format?
+    
+    let clientToken = TokenData.instance.tokenForScope(tokenScope: .client)
+    let clientRegistration: Observable<Token>
+    if clientToken?.isValidForSubjectId(configuration.clientId) == true {
+      clientRegistration = Observable.just(clientToken!)
+    } else {
+      clientRegistration = apiClient.registerClient()
+        .do(onNext: { token in
+          TokenData.instance.set(token: token, forScope: .client)
+        })
+    }
+    
+    let userToken = TokenData.instance.tokenForScope(tokenScope: .user)
+    let userRegistration: Observable<Token>
+    if userToken?.isValidForSubjectId(configuration.userId) == true {
+      userRegistration = Observable.just(userToken!)
+    } else {
+      userRegistration = apiClient.registerUser()
+        .do(onNext: { token in
+          TokenData.instance.set(token: token, forScope: .user)
+        })
+    }
+    
+    let serverRegistration = clientRegistration
+      .flatMap { _ in
+        return userRegistration
       }
+      .map { _ in () }
     
-    createRealm(userId: userId)
+    let registration = validatingAppToken ? serverRegistration : Observable.just(())
     
-    startModel(withLocationService: locationService, userId: userId, usingPersistence: usingPersistence)
-
-    guard validatingAppToken == true else { return }
-    
-    SetAPIClient.instance.verify(withAppToken: appToken, userId: userId)
-      .timeout(10, scheduler: MainScheduler.asyncInstance)
+    registration
       .subscribe(onNext: { [weak self] _ in
-        
-        // Update the stored state of last time the app token was validated
-        let appData = self?.getPersistedAppData()
-        try! self?.realm.value?.write {
-          appData?.lastAppTokenVerification = Date()
+        do {
+          try self?.createRealm(userId: configuration.userId)
+        } catch {
+          completion(.internalError)
+          return
         }
-      }, onError: { [weak self] error in
-        guard let `self` = self else { return }
-        // Shut down the SDK if we get an unauthorized from the server.
-        // For any other error, only shut it down if more than a week
-        // has passed since our last validation.
-        let appData = self.getPersistedAppData()
-        if case Moya.Error.statusCode(let response) = error, response.statusCode == 401 ||
-          appData.lastAppTokenVerification == nil ||
-          appData.lastAppTokenVerification?.compare(Date(timeIntervalSinceNow: -604800)) == .orderedAscending {
-          self.shutDown()
-          self.errorHandler?(SetError.invalidAppToken)
+        self?.startModel(withLocationService: configuration.locationService, userId: configuration.userId, usingPersistence: configuration.usingPersistence)
+        completion(nil)
+      }, onError: { error in
+        if case Moya.Error.statusCode(let response) = error, response.statusCode == 401 {
+          completion(.invalidAppToken)
+        } else {
+          completion(.internalError)
         }
       })
       .addDisposableTo(disposeBag)
   }
 
   fileprivate func shutDown() {
-    if let locationService = SetSDK.locationService {
-      locationService.stop()
-    }
+    configuration?.locationService.stop()
     disposeBag = DisposeBag()
-  }
-
-  fileprivate func reset() {
-    shutDown()
-    resetRealm()
-    launch(errorHandler: errorHandler ?? { _ in })
   }
   
   private func resetRealm() {
@@ -274,7 +302,7 @@ public class SetSDK {
         rawLocationData
           .subscribe(mapper.writer())
           .addDisposableTo(disposeBag)
-        syncPoints = SyncPoints(realm: realm, userId: userId)
+        syncPoints = SyncPoints(realm: realm, apiClient: apiClient)
       }
 
       placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -356,18 +384,11 @@ public class SetSDK {
     checkInSketch = Occurrences(histograms: Set(checkInHistograms), basis: .day)
   }
 
-  private func createRealm(userId: String) {
+  private func createRealm(userId: String) throws {
     var config = Realm.Configuration()
     config.fileURL = config.fileURL!.deletingLastPathComponent().appendingPathComponent("\(userId).realm")
     config.deleteRealmIfMigrationNeeded = true
-    
-    if let realm = try? Realm(configuration: config) {
-      self.realm.value = realm
-    } else {
-      errorHandler?(.internalError)
-    }
-    
-    
+    realm.value = try Realm(configuration: config)
   }
 }
 
@@ -375,36 +396,13 @@ public class SetSDK {
 
 public extension SetSDK {
 
-  internal static let instance: SetSDK = SetSDK()
+  public static let instance: SetSDK = SetSDK()
 
-  public static var appToken: String?
-  public static var userId: String?
-  fileprivate static var usingPersistence: Bool?
-  fileprivate static var locationService: LocationService?
   fileprivate static var location: Variable<SetPoint?> = Variable(nil)
   fileprivate static var places: Variable<(Set<Place>, SketchUpdate<Place>)?> = Variable(nil)
 
-  internal static func initialize(appToken: String, userId: String, usingPersistence: Bool = true, locationService: LocationService = SetLocationService() ) {
-    self.appToken = appToken
-    self.userId = userId
-    self.usingPersistence = usingPersistence
-    self.locationService = locationService
-  }
-
-  public static func initialize(appToken: String, userId: String) {
-    self.initialize(appToken: appToken, userId: userId, usingPersistence: true, locationService: SetLocationService())
-  }
-
-  public static func launch(errorHandler: @escaping (SetError) -> ()) {
-    instance.launch(errorHandler: errorHandler)
-  }
-
   public static func shutDown() {
     instance.shutDown()
-  }
-
-  public static func reset() {
-    instance.reset()
   }
 
   public static func getPoints() -> Observable<([SetPoint], RealmChangeset?)> {
@@ -478,10 +476,6 @@ public extension SetSDK {
     }
     return instance.nextFromUnknown(leftId: lastKnownPlace.id,
                                                                  time: lastKnownState.end)
-  }
-  
-  public static func syncPointsFromServer() -> Observable<Void> {
-    return instance.syncPointsFromServer()
   }
   
   public static func testSync(begin: Date, end: Date) {

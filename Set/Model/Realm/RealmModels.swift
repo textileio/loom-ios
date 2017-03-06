@@ -5,16 +5,18 @@ class Token {
   let accessToken: String
   let accessTokenExpiration: Date
   let refreshToken: String
+  let refreshTokenExpiration: Date
   let subjectId: String
   
-  var valid: Bool {
-    return accessTokenExpiration.compare(Date()) == .orderedDescending
+  func isValidForSubjectId(_ subjectId: String) -> Bool {
+    return subjectId == self.subjectId && accessTokenExpiration.compare(Date()) == .orderedDescending
   }
   
-  init(accessToken: String, accessTokenExpiration: Date, refreshToken: String, subjectId: String) {
+  init(accessToken: String, accessTokenExpiration: Date, refreshToken: String, refreshTokenExpiration: Date, subjectId: String) {
     self.accessToken = accessToken
     self.accessTokenExpiration = accessTokenExpiration
     self.refreshToken = refreshToken
+    self.refreshTokenExpiration = refreshTokenExpiration
     self.subjectId = subjectId
   }
 }

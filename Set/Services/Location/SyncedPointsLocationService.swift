@@ -5,7 +5,7 @@ class SyncedPointsLocationService: LocationService {
   lazy var locationData: Observable<SetPoint> = self.locationsSubject.asObservable()
   private let locationsSubject = PublishSubject<SetPoint>()
   
-  private let userId: String
+  private let apiClient: SetAPIClient
   private let begin: Date
   private let end: Date
   
@@ -14,7 +14,7 @@ class SyncedPointsLocationService: LocationService {
   private let calendar = Calendar.current
   
   func start()  {
-    SetAPIClient.instance.getSyncedPoints(forClientId: "ASdf", andUserId: userId, start: begin, stop: end)
+    apiClient.getSyncedPoints(start: begin, stop: end)
       .do(onNext: { [weak self] points in
         guard let `self` = self else { return }
         print("Got \(points.count) points")
@@ -49,8 +49,8 @@ class SyncedPointsLocationService: LocationService {
     disposeBag = DisposeBag()
   }
   
-  init(userId: String, start: Date, stop: Date) {
-    self.userId = userId
+  init(apiClient: SetAPIClient, start: Date, stop: Date) {
+    self.apiClient = apiClient
     self.begin = start
     self.end = stop
   }

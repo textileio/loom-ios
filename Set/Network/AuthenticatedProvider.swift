@@ -1,14 +1,10 @@
 import Foundation
 import Moya
 import RxSwift
-import SwiftyJSON
 
 class AuthenticatedProvider: RxMoyaProvider<SetAPI> {
   
-  // TODO: Get these from somewhere
-  let clientId = "asdf"
-  let clientSecret = "ASDf"
-  let userId: String? = "Adsf"
+  weak var apiClient: SetAPIClient!
   
   override func request(_ endpoint: SetAPI) -> Observable<Response> {
     let actualRequest = super.request(endpoint)
@@ -18,7 +14,7 @@ class AuthenticatedProvider: RxMoyaProvider<SetAPI> {
       }
   }
   
-  override public init(
+  public override init(
     endpointClosure: @escaping MoyaProvider<SetAPI>.EndpointClosure = MoyaProvider.defaultEndpointMapping,
     requestClosure: @escaping MoyaProvider<SetAPI>.RequestClosure = MoyaProvider.defaultRequestMapping,
     stubClosure: @escaping MoyaProvider<SetAPI>.StubClosure = MoyaProvider.neverStub,
@@ -39,7 +35,7 @@ class AuthenticatedProvider: RxMoyaProvider<SetAPI> {
     
     let token = TokenData.instance.tokenForScope(tokenScope: tokenScope)
     
-    if token?.valid == true {
+    if let subjectId = apiClient.configuration.subjectId(forTokenScope: tokenScope), token?.isValidForSubjectId(subjectId) == true {
       // We have a valid token, bypass updating the token
       return Observable.just(())
     }
@@ -53,7 +49,7 @@ class AuthenticatedProvider: RxMoyaProvider<SetAPI> {
   
   private func tokenRequest(refreshingToken token: Token?, withScope tokenScope: SetAPI.TokenScope) -> Observable<Token> {
     if let token = token {
-      return  refreshToken(token)
+      return  apiClient.refreshToken(token)
         .catchError { [weak self] e -> Observable<Token> in
           guard let `self` = self else { throw SetError.internalError }
           
@@ -67,11 +63,10 @@ class AuthenticatedProvider: RxMoyaProvider<SetAPI> {
           switch tokenScope {
           case .client:
             // Register the client
-            return self.registerClient(withId: self.clientId, andSecret: self.clientSecret)
+            return self.apiClient.registerClient()
           case .user:
             // Register the user
-            guard let userId = self.userId else { throw SetError.internalError }
-            return self.registerUser(withId: userId, forClientId: self.clientId)
+            return self.apiClient.registerUser()
           default:
             throw SetError.internalError // This can't happen
           }
@@ -79,59 +74,12 @@ class AuthenticatedProvider: RxMoyaProvider<SetAPI> {
     } else {
       switch tokenScope {
       case .client:
-        return registerClient(withId: clientId, andSecret: clientSecret)
+        return apiClient.registerClient()
       case .user:
-        if let userId = userId {
-          return registerUser(withId: userId, forClientId: clientId)
-        } else {
-          return createUser(forClientId: clientId)
-        }
+        return apiClient.registerUser()
       default:
         return Observable.error(SetError.internalError) // This can't happen
       }
-    }
-  }
-  
-  private func refreshToken(_ token: Token) -> Observable<Token> {
-    return self.request(.refreshToken(expiredToken: token.accessToken, refreshToken: token.refreshToken))
-      .filterSuccessfulStatusCodes()
-      .toToken()
-  }
-  
-  private func registerClient(withId id: String, andSecret secret: String) -> Observable<Token> {
-    return self.request(.registerClient(clientId: id, clientSecret: secret))
-      .filterSuccessfulStatusCodes()
-      .toToken()
-  }
-  
-  private func registerUser(withId userId: String, forClientId clientId: String) -> Observable<Token> {
-    return self.request(.registerUser(clientId: clientId, userId: userId))
-      .filterSuccessfulStatusCodes()
-      .toToken()
-  }
-  
-  private func createUser(forClientId clientId: String) -> Observable<Token> {
-    return self.request(.createUser(clientId: clientId))
-      .filterSuccessfulStatusCodes()
-      .toToken()
-  }
-}
-
-extension ObservableType where Self.E == Moya.Response {
-  func toToken() -> Observable<Token> {
-    return self
-      .mapJSON()
-      .map { JSON($0) }
-      .map { json -> Token in
-        guard
-          let accessToken = json["access_token"].string,
-          let expiresAt = json["expires_at"].double,
-          let refreshToken = json["refresh_token"].string,
-          let subjectId = json["subject_id"].string
-          else {
-            throw SetError.jsonDecodingError
-        }
-        return Token(accessToken: accessToken, accessTokenExpiration: Date(timeIntervalSince1970: expiresAt), refreshToken: refreshToken, subjectId: subjectId)
     }
   }
 }
