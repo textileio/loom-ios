@@ -40,16 +40,12 @@ class AuthenticatedProvider: RxMoyaProvider<SetAPI> {
       return Observable.just(())
     }
     
-    return tokenRequest(refreshingToken: token, withScope: tokenScope)
-      .do(onNext: { token in
-        TokenData.instance.set(token: token, forScope: tokenScope)
-      })
-      .map { _ in return () }
+    return tokenRequest(refreshingToken: token, withScope: tokenScope).map { _ in return () }
   }
   
   private func tokenRequest(refreshingToken token: Token?, withScope tokenScope: SetAPI.TokenScope) -> Observable<Token> {
     if let token = token {
-      return  apiClient.refreshToken(token)
+      return  apiClient.refreshToken(token, forScope: tokenScope)
         .catchError { [weak self] e -> Observable<Token> in
           guard let `self` = self else { throw SetError.internalError }
           

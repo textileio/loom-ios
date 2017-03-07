@@ -11,24 +11,36 @@ class SetAPIClient {
     return configuration.provider.request(.registerClient(clientId: configuration.clientId, clientSecret: configuration.clientSecret))
       .filterSuccessfulStatusCodes()
       .toToken()
+      .do(onNext: { token in
+        TokenData.instance.set(token: token, forScope: .client)
+      })
   }
   
   func registerUser() -> Observable<Token> {
     return configuration.provider.request(.registerUser(clientId: configuration.clientId, userId: configuration.userId))
       .filterSuccessfulStatusCodes()
       .toToken()
+      .do(onNext: { token in
+        TokenData.instance.set(token: token, forScope: .user)
+      })
   }
   
   func createUser() -> Observable<Token> {
     return configuration.provider.request(.createUser(clientId: configuration.clientId))
       .filterSuccessfulStatusCodes()
       .toToken()
+      .do(onNext: { token in
+        TokenData.instance.set(token: token, forScope: .user)
+      })
   }
   
-  func refreshToken(_ token: Token) -> Observable<Token> {
+  func refreshToken(_ token: Token, forScope scope: SetAPI.TokenScope) -> Observable<Token> {
     return configuration.provider.request(.refreshToken(expiredToken: token.accessToken, refreshToken: token.refreshToken))
       .filterSuccessfulStatusCodes()
       .toToken()
+      .do(onNext: { token in
+        TokenData.instance.set(token: token, forScope: scope)
+      })
   }
   
   
