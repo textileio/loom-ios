@@ -36,7 +36,7 @@ class SetLocationService: NSObject, LocationService {
   private let MaxBGTime: TimeInterval = 170
   private let MinBGTime: TimeInterval = 2
   private let WaitForLocationsTime: TimeInterval = 3
-  private let AcceptableLocationAccuracy: CLLocationAccuracy = 10
+  private let AcceptableLocationAccuracy: CLLocationAccuracy = 100
   private let KeepActivityHistoryCount: Int = 10
 
   private let locationManager = CLLocationManager()
