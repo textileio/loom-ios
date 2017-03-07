@@ -144,7 +144,7 @@ public class SetSDK {
     launch(withConfiguration: configuration, validatingAppToken: true, completion: completion)
   }
 
-  internal func launch(withConfiguration configuration: SetConfiguration, validatingAppToken: Bool = true, completion: @escaping (SetError?) -> ()) {
+  private func launch(withConfiguration configuration: SetConfiguration, validatingAppToken: Bool = true, completion: @escaping (SetError?) -> ()) {
     
     self.configuration = configuration
     self.apiClient = SetAPIClient(configuration: configuration)
