@@ -34,7 +34,7 @@ class SetLocationService: NSObject, LocationService {
     .shareReplay(0)
 
   private let MaxBGTime: TimeInterval = 170
-  private let MinBGTime: TimeInterval = 2
+  private let ActiveBGTime: TimeInterval = 60
   private let WaitForLocationsTime: TimeInterval = 3
   private let AcceptableLocationAccuracy: CLLocationAccuracy = 100
   private let KeepActivityHistoryCount: Int = 10
@@ -203,7 +203,7 @@ class SetLocationService: NSObject, LocationService {
     case .stationary:
       return MaxBGTime
     case .walking, .running, .automotive, .cycling:
-      return 30
+      return ActiveBGTime
     }
   }
 
