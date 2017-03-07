@@ -1,4 +1,5 @@
 import Moya
+import SwiftyJSON
 
 enum SetAPI {
   case registerClient(clientId: String, clientSecret: String)
@@ -85,6 +86,8 @@ extension SetAPI: TargetType {
 
   var sampleData: Data {
     switch self {
+    case .registerClient, .registerUser, .createUser, .refreshToken:
+      return futureExpiringTokenFromData(stubbedResponse("Token"))
     default:
       return "".utf8Encoded
     }
@@ -129,4 +132,19 @@ extension SetAPI {
       return .none
     }
   }
+  
+  fileprivate func futureExpiringTokenFromData(_ data: Data) -> Data {
+    var json = JSON(data)
+    json["expires_at"] = JSON(Date(timeIntervalSinceNow: 60*60*24*7).timeIntervalSince1970)
+    json["refresh_expires_at"] = JSON(Date(timeIntervalSinceNow: 60*60*24*7).timeIntervalSince1970)
+    return try! json.rawData()
+  }
+}
+
+func stubbedResponse(_ filename: String) -> Data! {
+  @objc class TestClass: NSObject { }
+  
+  let bundle = Bundle(for: TestClass.self)
+  let path = bundle.path(forResource: filename, ofType: "json")
+  return (try? Data(contentsOf: URL(fileURLWithPath: path!)))
 }
