@@ -5,7 +5,7 @@ import RxSwift
 import Sketches
 import UserNotifications
 
-class SetLocationService: NSObject, LocationService, CLLocationManagerDelegate {
+class SetLocationService: NSObject, LocationService {
 
   lazy private(set) var authorized: Observable<Bool> = Observable.deferred { _ -> Observable<CLAuthorizationStatus> in
     let status = CLLocationManager.authorizationStatus()
@@ -22,13 +22,14 @@ class SetLocationService: NSObject, LocationService, CLLocationManagerDelegate {
       }
     }
 
-  private var lastGoodLocations: Variable<[CLLocation]> = Variable.init([])
+  private var lastLocations = [CLLocation]()
+  private var lastGoodLocations: Variable<[CLLocation]> = Variable([])
   lazy private(set) var locationData: Observable<SetPoint> = self.lastGoodLocations.asObservable()
     .flatMap {
       return $0.last.map(Observable.just) ?? Observable.empty()
     }
     .map { [weak self] location in
-      return SetPoint(location: location, activityType: self?.currentActivityType ?? .unknown)
+      return SetPoint(location: location, activityType: self?.currentActivityType ?? .stationary)
     }
     .shareReplay(0)
 
@@ -36,11 +37,11 @@ class SetLocationService: NSObject, LocationService, CLLocationManagerDelegate {
   private let MinBGTime: TimeInterval = 2
   private let WaitForLocationsTime: TimeInterval = 3
   private let AcceptableLocationAccuracy: CLLocationAccuracy = 10
+  private let KeepActivityHistoryCount: Int = 10
 
   private let locationManager = CLLocationManager()
   private let significantLocationManager = CLLocationManager()
   private let activities = CMMotionActivityManager().rx_activity
-  private var currentActivityType = SetActivityType.unknown
   private let disposeBag = DisposeBag()
 
   private var isRunning = false
@@ -48,7 +49,7 @@ class SetLocationService: NSObject, LocationService, CLLocationManagerDelegate {
   private var checkLocationTimer: Timer?
   private var waitTimer: Timer?
   private var task: UIBackgroundTaskIdentifier = UIBackgroundTaskInvalid
-  private var lastLocations = [CLLocation]()
+  private var currentActivityType = SetActivityType.stationary
 
   override init() {
     super.init()
@@ -56,16 +57,58 @@ class SetLocationService: NSObject, LocationService, CLLocationManagerDelegate {
     locationManager.distanceFilter = kCLDistanceFilterNone
     locationManager.allowsBackgroundLocationUpdates = true
     locationManager.pausesLocationUpdatesAutomatically = false
-    locationManager.delegate = self
-
-    significantLocationManager.desiredAccuracy = kCLLocationAccuracyThreeKilometers
     significantLocationManager.allowsBackgroundLocationUpdates = true
     significantLocationManager.pausesLocationUpdatesAutomatically = false
-    significantLocationManager.delegate = self
 
-    currentActivityType = .unknown
+    locationManager.rx.didUpdateLocations
+      .subscribe(onNext: { [weak self] locations in
+        guard
+          let `self` = self,
+          self.isManagerRunning,
+          locations.count > 0 else { return }
+        self.lastLocations = locations
+        if self.waitTimer == nil {
+          self.startWaitTimer()
+        }
+      })
+      .addDisposableTo(disposeBag)
 
-    bindStoredState()
+    significantLocationManager.rx.didUpdateLocations
+      .subscribe(onNext: { [weak self] location in
+        guard
+          let `self` = self,
+          !self.isRunning else { return }
+        self.notify("Rebooted location")
+        self.startUpdatingLocation() // hack to restart task cycle from a sig. change update
+      })
+      .addDisposableTo(disposeBag)
+
+    activities
+      .subscribe(onNext: { [weak self] activity in
+        guard
+          let `self` = self,
+          activity.confidence == .high else { return }
+        var type: SetActivityType?
+        if activity.walking {
+          type = .walking
+        } else if activity.running {
+          type = .running
+        } else if activity.cycling {
+          type = .cycling
+        } else if activity.automotive {
+          type = .automotive
+        } else if activity.stationary {
+          type = .stationary // Should be after auto since both may be true, i.e., at a stop light
+        }
+        if let type = type, type != self.currentActivityType {
+          let lastActivityType = self.currentActivityType
+          self.currentActivityType = type
+          if lastActivityType == .stationary {
+            self.resetUpdatingLocation()
+          }
+        }
+      })
+      .addDisposableTo(disposeBag)
   }
 
   func start() {
@@ -75,41 +118,8 @@ class SetLocationService: NSObject, LocationService, CLLocationManagerDelegate {
   }
 
   func stop() {
-    stopUpdatingLocation(true)
+    stopUpdatingLocation()
     significantLocationManager.stopMonitoringSignificantLocationChanges()
-  }
-
-  private func getNextCheckLocationInterval() -> TimeInterval {
-    switch currentActivityType {
-    case .unknown, .stationary:
-      return MaxBGTime
-    case .walking, .running, .automotive, .cycling:
-      return 60
-    }
-  }
-
-  private func bindStoredState() {
-    activities
-      .subscribe(onNext: { [weak self] activity in
-        var type: SetActivityType?
-        if activity.stationary {
-          type = .stationary
-        } else if activity.walking {
-          type = .walking
-        } else if activity.running {
-          type = .running
-        } else if activity.cycling {
-          type = .running
-        } else if activity.automotive {
-          type = .automotive
-        } else if activity.unknown {
-          type = self?.currentActivityType // use last known value
-        }
-        if let type = type, type != self?.currentActivityType {
-          self?.currentActivityType = type
-        }
-      })
-      .addDisposableTo(disposeBag)
   }
 
   private func startUpdatingLocation() {
@@ -121,20 +131,26 @@ class SetLocationService: NSObject, LocationService, CLLocationManagerDelegate {
     startLocationManager()
   }
 
-  private func stopUpdatingLocation(_ includeNotifications: Bool = false) {
+  private func stopUpdatingLocation() {
     isRunning = false
-
     stopLocationManager()
     stopBackgroundTask()
     stopCheckLocationTimer()
-    if includeNotifications {
-      removeNotifications()
-    }
+    removeNotifications()
+  }
+
+  private func resetUpdatingLocation() {
+    isRunning = false
+    stopWaitTimer()
+    stopLocationManager()
+    stopBackgroundTask()
+    stopCheckLocationTimer()
+    isRunning = true
+    startLocationManager()
   }
 
   private func addNotifications() {
     removeNotifications()
-
     NotificationCenter.default.addObserver(self, selector:  #selector(applicationDidEnterBackground),
                                            name: NSNotification.Name.UIApplicationDidEnterBackground,
                                            object: nil)
@@ -157,28 +173,13 @@ class SetLocationService: NSObject, LocationService, CLLocationManagerDelegate {
     locationManager.stopUpdatingLocation()
   }
 
-  @objc func applicationDidEnterBackground() {
+  @objc private func applicationDidEnterBackground() {
     stopBackgroundTask()
     startBackgroundTask()
   }
 
-  @objc func applicationDidBecomeActive() {
+  @objc private func applicationDidBecomeActive() {
     stopBackgroundTask()
-  }
-
-  public func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-    if !isRunning && manager.distanceFilter == kCLLocationAccuracyThreeKilometers {
-      startUpdatingLocation() // hack to restart
-      return
-    }
-    guard isManagerRunning else { return }
-    guard locations.count > 0 else { return }
-
-    lastLocations = locations
-
-    if waitTimer == nil {
-      startWaitTimer()
-    }
   }
 
   private func startCheckLocationTimer() {
@@ -197,7 +198,16 @@ class SetLocationService: NSObject, LocationService, CLLocationManagerDelegate {
     }
   }
 
-  @objc func checkLocationTimerEvent() {
+  private func getNextCheckLocationInterval() -> TimeInterval {
+    switch currentActivityType {
+    case .stationary:
+      return MaxBGTime
+    case .walking, .running, .automotive, .cycling:
+      return 30
+    }
+  }
+
+  @objc private func checkLocationTimerEvent() {
     stopCheckLocationTimer()
     startLocationManager()
     // starting from iOS 7 and above stop background task with delay, otherwise location service won't start

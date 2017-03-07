@@ -14,7 +14,7 @@ extension ObservableType where Self.E == SetPoint {
     return Observable.combineLatest(self, lastStationaryLocation) { $0 }
       .filter { newData, lastStationaryLocation in
         switch newData.activityType {
-        case .unknown, .automotive, .cycling:
+        case .automotive, .cycling:
           return false
         case .walking, .running:
           return newData.location.distance(from: lastStationaryLocation) < self.MIN_NON_STATIONARY_DIST
