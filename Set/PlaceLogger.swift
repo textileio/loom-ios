@@ -88,15 +88,34 @@ class PlaceLogger {
 
 
   public func clear() {
-    // Output tuple:
-    // state_id, known_state, start, end, duration, target_id, target_start, known_target, predicted_target, predicted_start
+    statelog = [(String, Date, Date, Int, String, Date, String?, Date?)]()
   }
 
 
-  public func dump() {
+  public func dump() -> [(String, Bool, Date, Date, Int, String, Date, Bool, String?, Date?)] {
     // Output tuple:
     // state_id, known_state, start, end, duration, target_id, target_start, known_target, predicted_target, predicted_start
-//    var row  = (String, Bool, Int, Int, duration, target_id, target_start, known_target, predicted_target, predicted_start)
+    var result  = [(String, Bool, Date, Date, Int, String, Date, Bool, String?, Date?)]()
+    var i = 0
+    while i < statelog.count {
+      let knownState = self.parent.transitionsSketch.visitationCountFrom(leftId: statelog[i].0)
+      let knownTarget = self.parent.transitionsSketch.visitationCountFrom(leftId: statelog[i].4)
+      let row = (
+        statelog[i].0,
+        knownState > 0,
+        statelog[i].1,
+        statelog[i].2,
+        statelog[i].3,
+        statelog[i].4,
+        statelog[i].5,
+        knownTarget > 0,
+        statelog[i].6,
+        statelog[i].7
+      )
+      result.append(row)
+      i += 1
+    }
+    return result
   }
 
   public func printLog() {
