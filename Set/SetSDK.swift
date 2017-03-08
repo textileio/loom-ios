@@ -167,9 +167,6 @@ public class SetSDK {
       clientRegistration = Observable.just(clientToken!)
     } else {
       clientRegistration = apiClient.registerClient()
-        .do(onNext: { token in
-          TokenData.instance.set(token: token, forScope: .client)
-        })
     }
     
     let userToken = TokenData.instance.tokenForScope(tokenScope: .user)
@@ -178,9 +175,6 @@ public class SetSDK {
       userRegistration = Observable.just(userToken!)
     } else {
       userRegistration = apiClient.registerUser()
-        .do(onNext: { token in
-          TokenData.instance.set(token: token, forScope: .user)
-        })
     }
     
     let serverRegistration = clientRegistration
