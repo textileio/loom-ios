@@ -1,6 +1,4 @@
 import Foundation
-import CoreLocation
-import CoreMotion
 import RxSwift
 
 class MockLocationService: LocationService {

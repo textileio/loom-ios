@@ -213,8 +213,6 @@ extension Reactive where Base: CLLocationManager {
             }
     }
 
-
-
 }
 
 
