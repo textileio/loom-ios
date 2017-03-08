@@ -18,6 +18,8 @@ public class SetSDK {
   internal var checkOutSketch: Occurrences!
   internal var checkInSketch: Occurrences!
 
+  internal var placeLogger: PlaceLogger!
+
   private var disposeBag = DisposeBag()
   private var realm: Variable<Realm?> = Variable(nil)
   private var rawLocationPersistor: RawLocationPersistor!
@@ -264,6 +266,18 @@ public class SetSDK {
     let durationsUpdates = transitionsUpdates
       .updateSketch(durations: durationsSketch)
 
+
+//    checkOutIn.stateChanges
+//      .updateSketch(logger: placeLogger)
+
+    checkOutIn.stateChanges
+      .subscribe(placeLogger.checkinObserver)
+      .addDisposableTo(disposeBag)
+
+    placesUpdates
+      .subscribe(placeLogger.placesObserver)
+      .addDisposableTo(disposeBag)
+
     if let realm = realm.value, usingPersistence {
       // Subscribe database writers to the components we are interested in persisting
       //--------------------------------------------------------------------------------------
@@ -312,6 +326,8 @@ public class SetSDK {
     durationsSketch = Durations()
     checkOutSketch = Occurrences(basis: .day)
     checkInSketch = Occurrences(basis: .day)
+    placeLogger = PlaceLogger()
+    placeLogger.parent = self
   }
 
   private func createModelComponentsFromRealm() {
@@ -495,5 +511,11 @@ public extension SetSDK {
   public static func getLocation() -> Variable<SetPoint?> {
     return location
   }
+
+
+  public static func printLogger() {
+    self.instance.placeLogger.printLog()
+  }
+
 
 }
