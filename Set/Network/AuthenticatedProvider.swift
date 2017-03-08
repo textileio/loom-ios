@@ -7,11 +7,13 @@ class AuthenticatedProvider: RxMoyaProvider<SetAPI> {
   weak var apiClient: SetAPIClient!
   
   override func request(_ endpoint: SetAPI) -> Observable<Response> {
-    let actualRequest = super.request(endpoint)
-    return self.authenticateEndpoint(endpoint)
-      .flatMap { _ in
-        return actualRequest
+    return Observable.deferred {
+      let actualRequest = super.request(endpoint)
+      return self.authenticateEndpoint(endpoint)
+        .flatMap { _ in
+          return actualRequest
       }
+    }
   }
   
   public override init(
