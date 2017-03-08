@@ -50,6 +50,22 @@ class TokenData {
     }
   }
   
+  func clearTokenForScope(_ scope: SetAPI.TokenScope) {
+    switch scope {
+    case .client:
+      clientToken = nil
+    case .user:
+      userToken = nil
+    default:
+      break
+    }
+  }
+  
+  func clearAllTokens() {
+    clearTokenForScope(.client)
+    clearTokenForScope(.user)
+  }
+  
   private init() {
     
   }
