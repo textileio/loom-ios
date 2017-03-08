@@ -11,9 +11,9 @@ class SyncPoints {
   
   private let disposeBag = DisposeBag()
   
-  private let MIN_BATCH_SIZE = 120
-  private let MIN_BATCH_SIZE_NO_WIFI = 120
-  private let MAX_BATCH_SIZE = 12000
+  private let MIN_BATCH_SIZE = 10
+  private let MIN_BATCH_SIZE_NO_WIFI = 10
+  private let MAX_BATCH_SIZE = 10000
   
   private lazy var syncPointsAction: Action<Void, Void> = Action(
     enabledIf: self.reachabilityService.reachability.map { $0.reachable },

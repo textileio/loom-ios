@@ -3,18 +3,18 @@ import CoreLocation
 import RxSwift
 
 class GeolocationService {
-  
+
   static let instance = GeolocationService()
   private (set) var authorized: Observable<Bool>
   private (set) var location: Observable<CLLocationCoordinate2D>
-  
+
   private let locationManager = CLLocationManager()
-  
+
   private init() {
-    
+
     locationManager.distanceFilter = kCLDistanceFilterNone
     locationManager.desiredAccuracy = kCLLocationAccuracyBest
-    
+
     authorized = Observable.deferred { [weak locationManager] _ -> Observable<CLAuthorizationStatus> in
       let status = CLLocationManager.authorizationStatus()
       guard let locationManager = locationManager else {
@@ -32,16 +32,15 @@ class GeolocationService {
           return false
         }
       }
-    
+
     location = locationManager.rx.didUpdateLocations
       .flatMap {
         return $0.last.map(Observable.just) ?? Observable.empty()
       }
       .map { $0.coordinate }
-    
-    
+
     locationManager.requestAlwaysAuthorization()
     locationManager.startUpdatingLocation()
   }
-  
+
 }

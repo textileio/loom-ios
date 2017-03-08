@@ -193,4 +193,5 @@ class SetCheckOutIn {
   func getCurrent() -> SetTransitionState? {
     return uncertainState.value ?? lastKnownState.value ?? nil
   }
+
 }
