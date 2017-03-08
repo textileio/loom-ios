@@ -33,9 +33,7 @@ extension SetSDK {
       // Grab the neighborhood of the current location
       let neighborhood = placesSketch.getKNN(10, toPoint: place.median, limitBy: 10000).filter{$0.id != leftId && $0.count > 10 }
       // make sure we are assessing enough information
-      if neighborhood.count < 4 {
-        return nil
-      }
+      if neighborhood.count < 1 { return nil }
       // count all observed transitions
       var allTransitionsCount = 0
       // collect each distinct inbound probability

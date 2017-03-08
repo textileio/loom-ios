@@ -55,27 +55,22 @@ extension SetSDK {
     return occProb
   }
 
-  /* Calculate the prob that you'll stay at the current place you are seen at atTime */
+  /* Calculate Prob that you'll stay at current Place at atTime */
   func stayingProbability(byAssociation: String, atTime: Date, useWeekday: Bool = false) -> Double {
     var occProb = 0.0
     var X = occurrencesSketch.valueOf(atTime)
-    // now find the Prob of just being there at all
+    // First find Prob of just being there *at all*
     if let occ = occurrencesSketch.find(byAssociation: byAssociation) {
-      let occPdf = occ.probWindow(X, withWindow: 60.0 * 15, isCentered: true)
-      let occCdf = occ.cdf(X)
-      if occCdf < 0.98 && X > occ.domainMin {
-        occProb = occPdf
-      } else {
-        return 0.0
-      }
+      occProb = occ.probWindow(X, withWindow: 60.0 * 15, isCentered: true)
     }
-    // be sure we don't have super high checkout probability waiting
+    // Adjust for checkout probability within 15 minutes of current time...
     if let cout = checkOutSketch.find(byAssociation: byAssociation) {
       X = checkOutSketch.valueOf(atTime)
-      let coutCdf = cout.cdf(X)
-      if coutCdf > 0.98 {
-        occProb = 0.1
-      }
+      let coutProb = cout.probWindow(X, withWindow: 60.0 * 15, isCentered: true)
+      // Adjust occProb 'down' if we have a high probability of checkout within
+      // a ~15 minut window, otherwise 1 - coutProb will 'take care of itself'
+      // by usually being (1 - 0.0). i.e., we basically leave occProb alone :)
+      occProb *= (1 - coutProb)
     }
 
     if useWeekday {
@@ -107,11 +102,10 @@ extension SetSDK {
     let allTransitionsCount = targets.reduce(0) { $0.0 + $0.1.count }
 
     let useWeekday = false
+
     // exit to signals that this is an unknown state
-    if allTransitionsCount < 4 { return nil }
-    if let maxT = targets.max(by: { $0.0.count < $0.1.count }) {
-      if maxT.count < 3 { return nil }
-    }
+    if allTransitionsCount < 1 { return nil }
+
     // else, let's find some results...
     var results = [(id: String, rawProb: Double, timeProb: Double, finalTime: Date, between: TimeInterval, stay: Double, trans: Double, sortProb: Double, diff: Double)]()
     // knownEndTime can be used to signal that the user has already left,
