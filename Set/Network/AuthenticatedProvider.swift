@@ -35,7 +35,7 @@ class AuthenticatedProvider: RxMoyaProvider<SetAPI> {
       return Observable.just(())
     }
     
-    let token = TokenData.instance.tokenForScope(tokenScope: tokenScope)
+    let token = TokenData.instance.tokenForScope(tokenScope)
     
     if let subjectId = apiClient.configuration.subjectId(forTokenScope: tokenScope), token?.isValidForSubjectId(subjectId) == true {
       // We have a valid token, bypass updating the token
@@ -45,7 +45,7 @@ class AuthenticatedProvider: RxMoyaProvider<SetAPI> {
     return tokenRequest(refreshingToken: token, withScope: tokenScope).map { _ in return () }
   }
   
-  private func tokenRequest(refreshingToken token: Token?, withScope tokenScope: SetAPI.TokenScope) -> Observable<Token> {
+  private func tokenRequest(refreshingToken token: Token?, withScope tokenScope: TokenScope) -> Observable<Token> {
     if let token = token {
       return  apiClient.refreshToken(token, forScope: tokenScope)
         .catchError { [weak self] e -> Observable<Token> in

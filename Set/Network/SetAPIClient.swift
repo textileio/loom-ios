@@ -34,7 +34,7 @@ class SetAPIClient {
       })
   }
   
-  func refreshToken(_ token: Token, forScope scope: SetAPI.TokenScope) -> Observable<Token> {
+  func refreshToken(_ token: Token, forScope scope: TokenScope) -> Observable<Token> {
     return configuration.provider.request(.refreshToken(expiredToken: token.accessToken, refreshToken: token.refreshToken))
       .filterSuccessfulStatusCodes()
       .toToken()

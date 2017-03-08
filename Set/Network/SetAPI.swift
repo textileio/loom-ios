@@ -114,12 +114,6 @@ extension SetAPI: TargetType {
 
 extension SetAPI {
   
-  enum TokenScope {
-    case none
-    case client
-    case user
-  }
-  
   var tokenScope: TokenScope {
     switch self {
     case .registerClient:

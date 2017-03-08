@@ -37,7 +37,7 @@ public struct SetConfiguration {
     self.provider = provider
   }
   
-  internal func subjectId(forTokenScope tokenScope: SetAPI.TokenScope) -> String? {
+  internal func subjectId(forTokenScope tokenScope: TokenScope) -> String? {
     switch tokenScope {
     case .client:
       return clientId
@@ -161,7 +161,16 @@ public class SetSDK {
     
     // TODO: Validate user id format?
     
-    let clientToken = TokenData.instance.tokenForScope(tokenScope: .client)
+    do {
+      try createRealm(userId: configuration.userId)
+    } catch {
+      completion(.internalError)
+      return
+    }
+    
+    TokenData.initialize(realm: realm.value!)
+    
+    let clientToken = TokenData.instance.tokenForScope(.client)
     let clientRegistration: Observable<Token>
     if clientToken?.isValidForSubjectId(configuration.clientId) == true {
       clientRegistration = Observable.just(clientToken!)
@@ -169,7 +178,7 @@ public class SetSDK {
       clientRegistration = apiClient.registerClient()
     }
     
-    let userToken = TokenData.instance.tokenForScope(tokenScope: .user)
+    let userToken = TokenData.instance.tokenForScope(.user)
     let userRegistration: Observable<Token>
     if userToken?.isValidForSubjectId(configuration.userId) == true {
       userRegistration = Observable.just(userToken!)
@@ -187,12 +196,6 @@ public class SetSDK {
     
     registration
       .subscribe(onNext: { [weak self] _ in
-        do {
-          try self?.createRealm(userId: configuration.userId)
-        } catch {
-          completion(.internalError)
-          return
-        }
         self?.startModel(withLocationService: configuration.locationService, userId: configuration.userId, usingPersistence: configuration.usingPersistence)
         completion(nil)
       }, onError: { error in

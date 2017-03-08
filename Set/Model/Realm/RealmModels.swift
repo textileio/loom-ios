@@ -1,12 +1,18 @@
 import Foundation
 import RealmSwift
+import Realm
 
-class Token {
-  let accessToken: String
-  let accessTokenExpiration: Date
-  let refreshToken: String
-  let refreshTokenExpiration: Date
-  let subjectId: String
+class Token: Object {
+  dynamic var accessToken: String = ""
+  dynamic var accessTokenExpiration: Date = Date()
+  dynamic var refreshToken: String = ""
+  dynamic var refreshTokenExpiration: Date = Date()
+  dynamic var subjectId: String = ""
+  dynamic var scope: String = TokenScope.none.rawValue
+  
+  override static func primaryKey() -> String? {
+    return "scope"
+  }
   
   func isValidForSubjectId(_ subjectId: String) -> Bool {
     return subjectId == self.subjectId && accessTokenExpiration.compare(Date()) == .orderedDescending
@@ -18,46 +24,57 @@ class Token {
     self.refreshToken = refreshToken
     self.refreshTokenExpiration = refreshTokenExpiration
     self.subjectId = subjectId
+    super.init()
   }
+  
+  required init() {
+    fatalError("init() has not been implemented")
+  }
+  
+  required init(realm: RLMRealm, schema: RLMObjectSchema) {
+    fatalError("init(realm:schema:) has not been implemented")
+  }
+  
+  required init(value: Any, schema: RLMSchema) {
+    fatalError("init(value:schema:) has not been implemented")
+  }
+}
+
+enum TokenScope: String {
+  case none = "none"
+  case client = "client"
+  case user = "user"
 }
 
 class TokenData {
   
-  static let instance = TokenData()
+  static private(set) var instance: TokenData!
   
   private var clientToken: Token?
   private var userToken: Token?
   
-  func tokenForScope(tokenScope: SetAPI.TokenScope) -> Token? {
-    switch tokenScope {
-    case .client:
-      return clientToken
-    case .user:
-      return userToken
-    case .none:
-      return nil
+  private let realm: Realm
+  
+  static func initialize(realm: Realm) {
+    instance = TokenData(realm: realm)
+  }
+  
+  func tokenForScope(_ tokenScope: TokenScope) -> Token? {
+    return realm.object(ofType: Token.self, forPrimaryKey: tokenScope.rawValue)
+  }
+  
+  func set(token: Token, forScope scope: TokenScope) {
+    token.scope = scope.rawValue
+    try! realm.write {
+      realm.add(token, update: true)
     }
   }
   
-  func set(token: Token, forScope scope: SetAPI.TokenScope) {
-    switch scope {
-    case .client:
-      clientToken = token
-    case .user:
-      userToken = token
-    default:
-      break
-    }
-  }
-  
-  func clearTokenForScope(_ scope: SetAPI.TokenScope) {
-    switch scope {
-    case .client:
-      clientToken = nil
-    case .user:
-      userToken = nil
-    default:
-      break
+  func clearTokenForScope(_ scope: TokenScope) {
+    if let token = tokenForScope(scope) {
+      try! realm.write {
+        realm.delete(token)
+      }
     }
   }
   
@@ -66,8 +83,8 @@ class TokenData {
     clearTokenForScope(.user)
   }
   
-  private init() {
-    
+  private init(realm: Realm) {
+    self.realm = realm
   }
 }
 
