@@ -4,11 +4,11 @@ import CoreLocation
 import Sketches
 
 class PlaceLogger {
-  var statelog:  Array<(String, Int, Int, Int, String, Int, String, String)>
+  var statelog:  Array<(String, Date, Date, Int, String, Date, String?, Date?)>
   weak var parent: SetSDK! = nil
   
   init() {
-    self.statelog =  [(String, Int, Int, Int, String, Int, String, String)]()
+    self.statelog =  [(String, Date, Date, Int, String, Date, String?, Date?)]()
   }
 
   public func update(outS: SetTransitionState, inS: SetTransitionState) {
@@ -17,28 +17,28 @@ class PlaceLogger {
 
     let duration = outS.end.timeIntervalSince(outS.start)
     let prediction = parent.nextFromMarkov(leftId: left, duration: duration, time: outS.end, knownEndTime: true)
-    var pid = ""
-    var pst = ""
+    var pid: String? = nil
+    var pst: Date? = nil
     if let p = prediction {
       if p.count > 0 {
         pid = p[0].rightId
-        pst = String(Int((p[0].leftEnd + p[0].transitionDuration).timeIntervalSince1970))
+        pst = p[0].leftEnd + p[0].transitionDuration
       }
     } else {
       let unknown = parent.allNextFromUnknown(leftId: left, time: outS.end, knownEndTime: true)
       if let p = unknown, p.count > 0 {
         pid = p[0].rightId
-        pst = String(Int(p[0].arrival.date.timeIntervalSince1970))
+        pst = p[0].arrival.date
       }
     }
     
     self.statelog.append((
       left,
-      Int(outS.start.timeIntervalSince1970),
-      Int(outS.end.timeIntervalSince1970),
+      outS.start,
+      outS.end,
       Int(outS.duration),
       right,
-      Int(inS.start.timeIntervalSince1970),
+      inS.start,
       pid,
       pst
     ))
@@ -60,18 +60,18 @@ class PlaceLogger {
       if self.statelog[i].0 == self.statelog[i].4 {
         if i - 1 >= 0
         && self.statelog[i - 1].0 == self.statelog[i].0
-        && self.statelog[i].1 - self.statelog[i - 1].2 < 900 {
+        && self.statelog[i].1.timeIntervalSince(self.statelog[i - 1].2) < 900 {
           self.statelog[i].1 = self.statelog[i - 1].1
-          self.statelog[i].3 = self.statelog[i].2 - self.statelog[i].1
+          self.statelog[i].3 = Int(self.statelog[i].2.timeIntervalSince(self.statelog[i].1))
           if removes.count == 0 || removes[removes.count - 1] < i - 1 {
             removes.append(i - 1)
           }
         }
         if i + 1 <  self.statelog.count
         && self.statelog[i + 1].0 == self.statelog[i].0
-        && self.statelog[i + 1].1 - self.statelog[i].2 < 900 {
+        && self.statelog[i + 1].1.timeIntervalSince(self.statelog[i].2) < 900 {
           self.statelog[i + 1].1 = self.statelog[i].1
-          self.statelog[i + 1].3 = self.statelog[i + 1].2 - self.statelog[i + 1].1
+          self.statelog[i + 1].3 = Int(self.statelog[i + 1].2.timeIntervalSince(self.statelog[i + 1].1))
           if removes.count == 0 || removes[removes.count - 1] < i {
             removes.append(i)
           }
@@ -86,6 +86,19 @@ class PlaceLogger {
     }
   }
 
+
+  public func clear() {
+    // Output tuple:
+    // state_id, known_state, start, end, duration, target_id, target_start, known_target, predicted_target, predicted_start
+  }
+
+
+  public func dump() {
+    // Output tuple:
+    // state_id, known_state, start, end, duration, target_id, target_start, known_target, predicted_target, predicted_start
+//    var row  = (String, Bool, Int, Int, duration, target_id, target_start, known_target, predicted_target, predicted_start)
+  }
+
   public func printLog() {
     print("state_id, known_state, start, end, duration, target_id, target_start, known_target, predicted_target, predicted_start")
     var i = 0
@@ -97,8 +110,8 @@ class PlaceLogger {
       right = right[right.startIndex..<right.index(right.startIndex, offsetBy: 8)]
 
       var predicted = statelog[i].6
-      if predicted != "" {
-        predicted = predicted[predicted.startIndex..<predicted.index(predicted.startIndex, offsetBy: 8)]
+      if let p = predicted {
+        predicted = p[p.startIndex..<p.index(p.startIndex, offsetBy: 8)]
       }
 
       var known_state = false
