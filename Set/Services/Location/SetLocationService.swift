@@ -74,9 +74,9 @@ class SetLocationService: NSObject, LocationService {
           self.isManagerRunning,
           locations.count > 0 else { return }
         self.lastLocations = locations
-          if self.waitTimer == nil {
-            self.startWaitTimer()
-          }
+        if self.waitTimer == nil {
+          self.startWaitTimer()
+        }
       })
       .addDisposableTo(disposeBag)
 
