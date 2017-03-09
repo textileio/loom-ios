@@ -18,7 +18,7 @@ public class SetSDK {
   internal var checkOutSketch: Occurrences!
   internal var checkInSketch: Occurrences!
 
-  internal var placeLogger: PlaceLogger!
+  internal var stateLogger: StateLogger!
 
   private var disposeBag = DisposeBag()
   private var realm: Variable<Realm?> = Variable(nil)
@@ -271,11 +271,11 @@ public class SetSDK {
 //      .updateSketch(logger: placeLogger)
 
     checkOutIn.stateChanges
-      .subscribe(placeLogger.checkinObserver)
+      .subscribe(stateLogger.checkinObserver)
       .addDisposableTo(disposeBag)
 
     placesUpdates
-      .subscribe(placeLogger.placesObserver)
+      .subscribe(stateLogger.placesObserver)
       .addDisposableTo(disposeBag)
 
     if let realm = realm.value, usingPersistence {
@@ -326,8 +326,8 @@ public class SetSDK {
     durationsSketch = Durations()
     checkOutSketch = Occurrences(basis: .day)
     checkInSketch = Occurrences(basis: .day)
-    placeLogger = PlaceLogger()
-    placeLogger.parent = self
+    stateLogger = StateLogger()
+    stateLogger.parent = self
   }
 
   private func createModelComponentsFromRealm() {

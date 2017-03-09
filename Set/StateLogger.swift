@@ -1,17 +1,55 @@
-import Foundation
 import RxSwift
 import CoreLocation
 import Sketches
+import RealmSwift
+import RxRealm
 
-class PlaceLogger {
+
+/// An object representing a change to a sketch
+//public struct SketchUpdate<T where T : Sketchable> {
+//
+//  /// Added centroid
+//  public var added: Set<T>
+//
+//  /// Changed centroids
+//  public var changed: Set<T>
+//
+//  /// Removed centroids
+//  public var removed: Set<T>
+//
+//  /// Merged centroids (0: kept, 1: removed)
+//  public var merged: [(T, T)]
+//
+//  /**
+//   Initializes a new update.
+//
+//   - Returns: An empty update.
+//   */
+//  public init()
+//
+//  /**
+//   Removes duplicates from the update.
+//
+//   - Returns: The update.
+//   */
+//  public mutating func distinct() -> Sketches.SketchUpdate<T>
+//
+//  public static func merge(_ updates: [Sketches.SketchUpdate<T>]) -> Sketches.SketchUpdate<T>
+//}
+
+
+class StateLogger {
   var statelog:  Array<(String, Date, Date, Int, String, Date, String?, Date?)>
   weak var parent: SetSDK! = nil
   
-  init() {
+  init(states: [(String, Date, Date, Int, String, Date, String?, Date?)]? = nil) {
     self.statelog =  [(String, Date, Date, Int, String, Date, String?, Date?)]()
+    if let s = states {
+      self.statelog = s
+    }
   }
 
-  public func update(outS: SetTransitionState, inS: SetTransitionState) {
+  public func add(outS: SetTransitionState, inS: SetTransitionState) {
     let left = outS.id ?? ""
     let right = inS.id ?? ""
 
@@ -162,9 +200,38 @@ class PlaceLogger {
   lazy private(set) var checkinObserver: AnyObserver<(SetTransitionState, SetTransitionState)> = AnyObserver { event in
     if case .next(let stateChangeUpdate) = event {
       if let _ = stateChangeUpdate.0.id, let _ = stateChangeUpdate.1.id {
-        self.update(outS: stateChangeUpdate.0, inS: stateChangeUpdate.1)
+        self.add(outS: stateChangeUpdate.0, inS: stateChangeUpdate.1)
       }
     }
+  }
+}
+
+
+class LogPersistor {
+
+  let rawLocationData: Observable<(CLLocation, SetActivityType)>
+  let realm: Realm
+  let disposeBag = DisposeBag()
+
+  func setup() {
+    rawLocationData
+      .map { location, activityType -> RealmPoint in
+        let point = RealmPoint()
+        point.datetime = location.timestamp
+        point.latitude = location.coordinate.latitude
+        point.longitude = location.coordinate.longitude
+        point.activityType = activityType.rawValue
+        point.timestamp = location.timestamp.iso8601
+        return point
+      }
+      .subscribe(realm.rx.add())
+      .addDisposableTo(disposeBag)
+  }
+
+  init(rawLocationData: Observable<(CLLocation, SetActivityType)>, realm: Realm) {
+    self.rawLocationData = rawLocationData
+    self.realm = realm
+    setup()
   }
 }
 
