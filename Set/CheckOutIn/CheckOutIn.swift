@@ -21,7 +21,7 @@ class SetCheckOutIn {
   lazy private(set) var stateChanges: Observable<(SetTransitionState, SetTransitionState)> = self.stateChange
     .asObservable()
     .filter { $0 != nil }
-    .map { $0!}
+    .map { $0! }
   
   lazy private(set) var placesObserver: AnyObserver<SketchUpdate<Place>> = AnyObserver { event in
     if case .next(let placesSketchUpdate) = event {
@@ -46,12 +46,14 @@ class SetCheckOutIn {
    Initializes a new CheckOutIn manager.
    
    - Parameters:
-   - state: the currently stored SetState in realm, or none
+   - lastKnownState: the currently stored known SetTransitionState in realm, or none
+   - uncertainState: the currently stored uncertain SetTransitionState in realm, or none
    
    */
-  init(state: SetTransitionState? = nil) {
-    self.lastKnownState.value = state
-    self.lastState.value = state
+  init(lastKnownState: SetTransitionState? = nil, uncertainState: SetTransitionState? = nil) {
+    self.lastKnownState.value = lastKnownState
+    self.lastState.value = lastKnownState
+    self.uncertainState.value = uncertainState
   }
 
   func latestUpdate() -> Date {
@@ -190,8 +192,8 @@ class SetCheckOutIn {
     }
   }
   
-  func getCurrent() -> SetTransitionState? {
-    return uncertainState.value ?? lastKnownState.value ?? nil
+  func getCurrent() -> (uncertain: SetTransitionState?, lastKnown: SetTransitionState?) {
+    return (uncertainState.value, lastKnownState.value)
   }
 
 }
