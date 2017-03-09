@@ -270,13 +270,6 @@ public class SetSDK {
 //    checkOutIn.stateChanges
 //      .updateSketch(logger: placeLogger)
 
-    checkOutIn.stateChanges
-      .subscribe(stateLogger.checkinObserver)
-      .addDisposableTo(disposeBag)
-
-    placesUpdates
-      .subscribe(stateLogger.placesObserver)
-      .addDisposableTo(disposeBag)
 
     if let realm = realm.value, usingPersistence {
       // Subscribe database writers to the components we are interested in persisting
@@ -290,6 +283,16 @@ public class SetSDK {
           .addDisposableTo(disposeBag)
         syncPoints = SyncPoints(realm: realm, userId: userId)
       }
+
+      // Handle logging state changes
+      stateLogger = StateLogger(realm: realm)
+      stateLogger.parent = self
+      checkOutIn.stateChanges
+        .subscribe(stateLogger.checkinObserver)
+        .addDisposableTo(disposeBag)
+      placesUpdates
+        .subscribe(stateLogger.placesObserver)
+        .addDisposableTo(disposeBag)
 
       placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutIn.stateChanges.map { $0.1 }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -326,8 +329,6 @@ public class SetSDK {
     durationsSketch = Durations()
     checkOutSketch = Occurrences(basis: .day)
     checkInSketch = Occurrences(basis: .day)
-    stateLogger = StateLogger()
-    stateLogger.parent = self
   }
 
   private func createModelComponentsFromRealm() {
@@ -514,7 +515,7 @@ public extension SetSDK {
 
 
   public static func printLogger() {
-    self.instance.placeLogger.printLog()
+    self.instance.stateLogger.printLog()
   }
 
 
