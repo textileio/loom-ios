@@ -150,6 +150,28 @@ extension SetTransitionState: Persistable {
   }
 }
 
+extension TransitionLog: Persistable {
+
+  internal convenience init(persisted: RealmTransitionLog) {
+    self.init(leftId: persisted.leftId, leftStart: persisted.leftStart, leftEnd: persisted.leftEnd, leftDuration: persisted.leftDuration, rightId: persisted.rightId, rightStart: persisted.rightStart, predictedId: persisted.predictedId, predictedStart: persisted.predictedStart)
+  }
+
+  var persistableRepresentation: RealmTransitionLog {
+    let model = RealmTransitionLog()
+    model.id = id
+    model.leftId = leftId
+    model.leftStart = leftStart
+    model.leftEnd = leftEnd
+    model.leftDuration = leftDuration
+    model.rightId = rightId
+    model.rightStart = rightStart
+    model.predictedId = predictedId
+    model.predictedStart = predictedStart
+    return model
+  }
+}
+
+
 struct RealmMapper {
   var realm: Realm
 

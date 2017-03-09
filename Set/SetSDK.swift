@@ -17,8 +17,7 @@ public class SetSDK {
   internal var durationsSketch: Durations!
   internal var checkOutSketch: Occurrences!
   internal var checkInSketch: Occurrences!
-
-  internal var stateLogger: StateLogger!
+  internal var transitionLogsSketch: TransitionLogs!
 
   private var disposeBag = DisposeBag()
   private var realm: Variable<Realm?> = Variable(nil)
@@ -142,29 +141,29 @@ public class SetSDK {
 
     guard validatingAppToken == true else { return }
     
-    SetAPIClient.instance.verify(withAppToken: appToken, userId: userId)
-      .timeout(10, scheduler: MainScheduler.asyncInstance)
-      .subscribe(onNext: { [weak self] _ in
-        
+//    SetAPIClient.instance.verify(withAppToken: appToken, userId: userId)
+//      .timeout(10, scheduler: MainScheduler.asyncInstance)
+//      .subscribe(onNext: { [weak self] _ in
+
         // Update the stored state of last time the app token was validated
-        let appData = self?.getPersistedAppData()
-        try! self?.realm.value?.write {
-          appData?.lastAppTokenVerification = Date()
-        }
-      }, onError: { [weak self] error in
-        guard let `self` = self else { return }
-        // Shut down the SDK if we get an unauthorized from the server.
-        // For any other error, only shut it down if more than a week
-        // has passed since our last validation.
         let appData = self.getPersistedAppData()
-        if case Moya.Error.statusCode(let response) = error, response.statusCode == 401 ||
-          appData.lastAppTokenVerification == nil ||
-          appData.lastAppTokenVerification?.compare(Date(timeIntervalSinceNow: -604800)) == .orderedAscending {
-          self.shutDown()
-          self.errorHandler?(SetError.invalidAppToken)
+        try! self.realm.value?.write {
+          appData.lastAppTokenVerification = Date()
         }
-      })
-      .addDisposableTo(disposeBag)
+//      }, onError: { [weak self] error in
+//        guard let `self` = self else { return }
+//        // Shut down the SDK if we get an unauthorized from the server.
+//        // For any other error, only shut it down if more than a week
+//        // has passed since our last validation.
+//        let appData = self.getPersistedAppData()
+//        if case Moya.Error.statusCode(let response) = error, response.statusCode == 401 ||
+//          appData.lastAppTokenVerification == nil ||
+//          appData.lastAppTokenVerification?.compare(Date(timeIntervalSinceNow: -604800)) == .orderedAscending {
+//          self.shutDown()
+//          self.errorHandler?(SetError.invalidAppToken)
+//        }
+//      })
+//      .addDisposableTo(disposeBag)
   }
 
   fileprivate func shutDown() {
@@ -224,7 +223,6 @@ public class SetSDK {
       })
       .addDisposableTo(disposeBag)
 
-    
     // Subscribe CheckOutIn to placeUpdates
     placesUpdates
       .subscribe(checkOutIn.placesObserver)
@@ -266,16 +264,13 @@ public class SetSDK {
     let durationsUpdates = transitionsUpdates
       .updateSketch(durations: durationsSketch)
 
-    if let realm = realm.value {
-      // Handle logging state changes
-      stateLogger = StateLogger(realm: realm, parent: self)
-      checkOutIn.stateChanges
-        .subscribe(stateLogger.checkinObserver)
-        .addDisposableTo(disposeBag)
-      placesUpdates
-        .subscribe(stateLogger.placesObserver)
-        .addDisposableTo(disposeBag)
-    }
+    // Maintain the transition logs sketch
+//    checkOutIn.stateChanges
+//      .subscribe(logger.checkinObserver)
+//      .addDisposableTo(disposeBag)
+//    placesUpdates
+//      .subscribe(logger.placesObserver)
+//      .addDisposableTo(disposeBag)
 
     if let realm = realm.value, usingPersistence {
       // Subscribe database writers to the components we are interested in persisting
@@ -287,7 +282,7 @@ public class SetSDK {
         rawLocationData
           .subscribe(mapper.writer())
           .addDisposableTo(disposeBag)
-        syncPoints = SyncPoints(realm: realm, userId: userId)
+//        syncPoints = SyncPoints(realm: realm, userId: userId)
       }
 
       placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -325,10 +320,12 @@ public class SetSDK {
     durationsSketch = Durations()
     checkOutSketch = Occurrences(basis: .day)
     checkInSketch = Occurrences(basis: .day)
+    transitionLogsSketch = TransitionLogs()
   }
 
   private func createModelComponentsFromRealm() {
-    let latestRealmSetState = realm.value?.objects(RealmSetTransitionState.self).sorted(byKeyPath: "start", ascending: false).first
+    let latestRealmSetState = realm.value?.objects(RealmSetTransitionState.self)
+      .sorted(byKeyPath: "start", ascending: false).first
     let latestSetState: SetTransitionState
     if let realmSetState = latestRealmSetState {
       latestSetState = SetTransitionState(persisted: realmSetState)
@@ -367,6 +364,11 @@ public class SetSDK {
       .filter("type == %@", Histogram.ContainerType.checkins.rawValue)
       .map { Histogram(persisted: $0) } ?? []
     checkInSketch = Occurrences(histograms: Set(checkInHistograms), basis: .day)
+
+    let transitionLogs: [TransitionLog] = realm.value?.objects(RealmTransitionLog.self)
+      .sorted(by: {$0.leftStart < $1.leftStart})
+      .map { TransitionLog(persisted: $0) } ?? []
+    transitionLogsSketch = TransitionLogs(logs: transitionLogs)
   }
 
   private func createRealm(userId: String) {
@@ -381,15 +383,6 @@ public class SetSDK {
     }
   }
 
-  public func printLogger(clear: Bool) {
-    if let realm = realm.value {
-      stateLogger = StateLogger(realm: realm, parent: self)
-      stateLogger.printLog()
-      if clear {
-        stateLogger.clear()
-      }
-    }
-  }
 }
 
 // MARK: Static
@@ -472,6 +465,22 @@ public extension SetSDK {
     return instance.getLatestTrips(withDepth: depth)
   }
 
+  public static func syncPointsFromServer() -> Observable<Void> {
+    return instance.syncPointsFromServer()
+  }
+
+  public static func testSync(begin: Date, end: Date) {
+    return instance.testSync(begin: begin, end: end)
+  }
+
+  public static func getPlaces() -> Variable<(Set<Place>, SketchUpdate<Place>)?> {
+    return places
+  }
+
+  public static func getLocation() -> Variable<SetPoint?> {
+    return location
+  }
+
   // MARK: Internal test helper methods
 
   internal static func getStateInstance() -> (current: SetTransitionState?, last: SetTransitionState?) {
@@ -500,27 +509,9 @@ public extension SetSDK {
     return instance.nextFromUnknown(leftId: lastKnownPlace.id,
                                                                  time: lastKnownState.end)
   }
-  
-  public static func syncPointsFromServer() -> Observable<Void> {
-    return instance.syncPointsFromServer()
-  }
-  
-  public static func testSync(begin: Date, end: Date) {
-    return instance.testSync(begin: begin, end: end)
-  }
 
-  public static func getPlaces() -> Variable<(Set<Place>, SketchUpdate<Place>)?> {
-    return places
+  internal static func printTransitionLogs() {
+    instance.transitionLogsSketch.printAll()
   }
-
-  public static func getLocation() -> Variable<SetPoint?> {
-    return location
-  }
-
-
-  public static func printLogger(clear: Bool = false) {
-    self.instance.printLogger(clear: clear)
-  }
-
 
 }

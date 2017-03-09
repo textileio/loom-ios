@@ -3,14 +3,14 @@ import RxSwift
 import CoreLocation
 
 extension ObservableType where Self.E == SetPoint {
-  
+
   private var MIN_NON_STATIONARY_DIST: Double { return 50.0 }
-  
+
   func filterForPlaceness() -> Observable<CLLocation> {
     let lastStationaryLocation = self
       .filter { $0.activityType == .stationary }
       .map { $0.location }
-    
+
     return Observable.combineLatest(self, lastStationaryLocation) { $0 }
       .filter { newData, lastStationaryLocation in
         switch newData.activityType {
