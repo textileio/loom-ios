@@ -117,7 +117,13 @@ extension ObservableType where Self.E == Moya.Response {
           else {
             throw SetError.jsonDecodingError
         }
-        return Token(accessToken: accessToken, accessTokenExpiration: Date(timeIntervalSince1970: expiresAt), refreshToken: refreshToken, refreshTokenExpiration: Date(timeIntervalSince1970: refreshExpiresAt), subjectId: subjectId)
+        let token = Token()
+        token.accessToken = accessToken
+        token.accessTokenExpiration = Date(timeIntervalSince1970: expiresAt)
+        token.refreshToken = refreshToken
+        token.refreshTokenExpiration = Date(timeIntervalSince1970: refreshExpiresAt)
+        token.subjectId = subjectId
+        return token
       }
   }
 }

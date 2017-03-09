@@ -17,27 +17,6 @@ class Token: Object {
   func isValidForSubjectId(_ subjectId: String) -> Bool {
     return subjectId == self.subjectId && accessTokenExpiration.compare(Date()) == .orderedDescending
   }
-  
-  init(accessToken: String, accessTokenExpiration: Date, refreshToken: String, refreshTokenExpiration: Date, subjectId: String) {
-    self.accessToken = accessToken
-    self.accessTokenExpiration = accessTokenExpiration
-    self.refreshToken = refreshToken
-    self.refreshTokenExpiration = refreshTokenExpiration
-    self.subjectId = subjectId
-    super.init()
-  }
-  
-  required init() {
-    fatalError("init() has not been implemented")
-  }
-  
-  required init(realm: RLMRealm, schema: RLMObjectSchema) {
-    fatalError("init(realm:schema:) has not been implemented")
-  }
-  
-  required init(value: Any, schema: RLMSchema) {
-    fatalError("init(value:schema:) has not been implemented")
-  }
 }
 
 enum TokenScope: String {
@@ -56,7 +35,11 @@ class TokenData {
   private let realm: Realm
   
   static func initialize(realm: Realm) {
-    instance = TokenData(realm: realm)
+    if instance == nil {
+      instance = TokenData(realm: realm)
+    } else {
+      fatalError("TokenData already initialized.")
+    }
   }
   
   func tokenForScope(_ tokenScope: TokenScope) -> Token? {
@@ -64,6 +47,7 @@ class TokenData {
   }
   
   func set(token: Token, forScope scope: TokenScope) {
+    guard scope != .none else { return }
     token.scope = scope.rawValue
     try! realm.write {
       realm.add(token, update: true)
