@@ -266,10 +266,16 @@ public class SetSDK {
     let durationsUpdates = transitionsUpdates
       .updateSketch(durations: durationsSketch)
 
-
-//    checkOutIn.stateChanges
-//      .updateSketch(logger: placeLogger)
-
+    if let realm = realm.value {
+      // Handle logging state changes
+      stateLogger = StateLogger(realm: realm, parent: self)
+      checkOutIn.stateChanges
+        .subscribe(stateLogger.checkinObserver)
+        .addDisposableTo(disposeBag)
+      placesUpdates
+        .subscribe(stateLogger.placesObserver)
+        .addDisposableTo(disposeBag)
+    }
 
     if let realm = realm.value, usingPersistence {
       // Subscribe database writers to the components we are interested in persisting
@@ -283,16 +289,6 @@ public class SetSDK {
           .addDisposableTo(disposeBag)
         syncPoints = SyncPoints(realm: realm, userId: userId)
       }
-
-      // Handle logging state changes
-      stateLogger = StateLogger(realm: realm)
-      stateLogger.parent = self
-      checkOutIn.stateChanges
-        .subscribe(stateLogger.checkinObserver)
-        .addDisposableTo(disposeBag)
-      placesUpdates
-        .subscribe(stateLogger.placesObserver)
-        .addDisposableTo(disposeBag)
 
       placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutIn.stateChanges.map { $0.1 }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -383,8 +379,16 @@ public class SetSDK {
     } else {
       errorHandler?(.internalError)
     }
-    
-    
+  }
+
+  public func printLogger(clear: Bool) {
+    if let realm = realm.value {
+      stateLogger = StateLogger(realm: realm, parent: self)
+      stateLogger.printLog()
+      if clear {
+        stateLogger.clear()
+      }
+    }
   }
 }
 
@@ -514,8 +518,8 @@ public extension SetSDK {
   }
 
 
-  public static func printLogger() {
-    self.instance.stateLogger.printLog()
+  public static func printLogger(clear: Bool = false) {
+    self.instance.printLogger(clear: clear)
   }
 
 

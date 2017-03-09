@@ -7,21 +7,23 @@ import RxRealm
 class StateLogger {
   let realm: Realm
   var statelog:  Array<StateLoggerRow>
-  weak var parent: SetSDK! = nil
+  weak var parent: SetSDK?
   
-  init(realm: Realm) {
+  init(realm: Realm, parent: SetSDK) {
     self.realm = realm
-    self.statelog = self.realm.objects(StateLoggerRow.self).toArray()
+    self.statelog = self.realm.objects(StateLoggerRow.self).toArray().sorted(by: {$0.leftStart < $1.leftStart})
+    self.parent = parent
   }
 
   public func add(_ input: StateLoggerInput) {
     let outS = input.outS
     let inS = input.inS
+
     let left = outS.id ?? ""
     let right = inS.id ?? ""
-
+    
     let duration = outS.end.timeIntervalSince(outS.start)
-    let prediction = parent.nextFromMarkov(leftId: left, duration: duration, time: outS.end, knownEndTime: true)
+    let prediction = parent?.nextFromMarkov(leftId: left, duration: duration, time: outS.end, knownEndTime: true)
     var pid: String? = nil
     var pst: Date? = nil
     if let p = prediction {
@@ -30,7 +32,7 @@ class StateLogger {
         pst = p[0].leftEnd + p[0].transitionDuration
       }
     } else {
-      let unknown = parent.allNextFromUnknown(leftId: left, time: outS.end, knownEndTime: true)
+      let unknown = parent?.allNextFromUnknown(leftId: left, time: outS.end, knownEndTime: true)
       if let p = unknown, p.count > 0 {
         pid = p[0].rightId
         pst = p[0].arrival.date
@@ -97,13 +99,14 @@ class StateLogger {
       }
       i += 1
     }
-    
-    while removes.count > 0 {
-      if let i = removes.popLast() {
-        try! realm.write {
-          realm.delete(statelog[i])
+
+    try! self.realm.write {
+      while removes.count > 0 {
+        if let i = removes.popLast() {
+          let tmpObj = self.statelog[i]
+          self.statelog.remove(at: i)
+          self.realm.delete(tmpObj)
         }
-        statelog.remove(at: i)
       }
     }
   }
@@ -129,15 +132,25 @@ class StateLogger {
       var right = statelog[i].rightId
       right = right[right.startIndex..<right.index(right.startIndex, offsetBy: 8)]
 
-      var predicted = statelog[i].predictedId
-      if let p = predicted {
+      var predicted: String? = nil
+      if let p = statelog[i].predictedId {
         predicted = p[p.startIndex..<p.index(p.startIndex, offsetBy: 8)]
       }
+      var predictedStart: Date? = nil
+      if let ps = statelog[i].predictedStart {
+        predictedStart = ps
+      }
 
-      let knownState = self.parent.transitionsSketch.visitationCountFrom(leftId: statelog[i].leftId)
-      let knownTarget = self.parent.transitionsSketch.visitationCountFrom(leftId: statelog[i].rightId)
+      var knownState = false
+      if let ks = self.parent?.transitionsSketch.visitationCountFrom(leftId: statelog[i].leftId), ks > 0 {
+        knownState = true
+      }
+      var knownTarget = false
+      if let kt = self.parent?.transitionsSketch.visitationCountFrom(leftId: statelog[i].rightId), kt > 0 {
+        knownTarget = true
+      }
 
-      print("\(left), \(knownState), \(statelog[i].leftStart), \(statelog[i].leftEnd), \(statelog[i].leftDuration), \(right), \(statelog[i].rightStart), \(knownTarget), \(predicted), \(statelog[i].predictedStart)")
+      print("\(left), \(knownState), \(statelog[i].leftStart), \(statelog[i].leftEnd), \(statelog[i].leftDuration), \(right), \(statelog[i].rightStart), \(knownTarget), \(predicted), \(predictedStart)")
       i += 1
     }
   }
