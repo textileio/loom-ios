@@ -10,9 +10,9 @@ class SyncPoints {
   
   let disposeBag = DisposeBag()
   
-  private let MIN_BATCH_SIZE = 10
-  private let MIN_BATCH_SIZE_NO_WIFI = 10
-  private let MAX_BATCH_SIZE = 10000
+  private let MinBatchSize = 48
+  private let MinBatchSizeNoWifi = 48
+  private let MaxBatchSize = 10000
   
   private let reachabilityService: ReachabilityService
   private let apiClient = SetAPIClient.instance
@@ -45,14 +45,14 @@ class SyncPoints {
         case .unreachable:
           return Observable.empty() // This could throw an error?
         case .reachable(let viaWiFi):
-          if !viaWiFi && points.count < self.MIN_BATCH_SIZE_NO_WIFI {
+          if !viaWiFi && points.count < self.MinBatchSizeNoWifi {
             return Observable.empty()
-          } else if viaWiFi && points.count < self.MIN_BATCH_SIZE {
+          } else if viaWiFi && points.count < self.MinBatchSize {
             return Observable.empty()
           } else {
             // Get up to max point and sync, calling recursively when done
             guard points.count > 0 else { return Observable.empty() }
-            let endCount = min(self.MAX_BATCH_SIZE, points.count)
+            let endCount = min(self.MaxBatchSize, points.count)
             let pointsToUpload = points[0..<endCount]
             let pointsArray = Array(pointsToUpload)
             return self.apiClient.uploadPoints(pointsArray, forUserId: self.userId)

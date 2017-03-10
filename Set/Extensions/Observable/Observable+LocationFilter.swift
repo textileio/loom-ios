@@ -3,17 +3,25 @@ import RxSwift
 import CoreLocation
 
 extension ObservableType where Self.E == SetPoint {
+
+  private var MinNonStationaryDistance: Double { return 50.0 }
+
   func filterForPlaceness() -> Observable<CLLocation> {
-    return self
-      .filter { point in
-        switch point.activityType {
-        case .automotive, .cycling:
+    let lastStationaryLocation = self
+      .filter { $0.activityType == .stationary }
+      .map { $0.location }
+
+    return Observable.combineLatest(self, lastStationaryLocation) { $0 }
+      .filter { newData, lastStationaryLocation in
+        switch newData.activityType {
+        case .cycling, .automotive:
           return false
-        case .stationary, .walking, .running:
+        case .walking, .running:
+          return newData.location.distance(from: lastStationaryLocation) < self.MinNonStationaryDistance
+        case .stationary:
           return true
         }
       }
-      .map { $0.location }
-      .shareReplay(0)
+      .map { $0.0.location }
   }
 }
