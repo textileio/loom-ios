@@ -7,7 +7,8 @@ public extension SetSDK {
     var state: SetState = .unknown
     guard checkOutIn != nil else { return (state, Date()) }
 
-    if let lastKnownTransitionState = checkOutIn.getCurrent(),
+    let currentStates = checkOutIn.getCurrent()
+    if let lastKnownTransitionState = currentStates.uncertain ?? currentStates.lastKnown,
       let lastKnownTransitionStateId = lastKnownTransitionState.id,
       let lastKnownPlace = placesSketch.find(byId: lastKnownTransitionStateId) {
 

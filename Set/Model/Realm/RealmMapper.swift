@@ -24,7 +24,7 @@ extension SetPoint: Persistable {
       speed: 0,
       timestamp: persisted.datetime
     )
-    let activityType = SetActivityType(rawValue: persisted.activityType) ?? .unknown
+    let activityType = SetActivityType(rawValue: persisted.activityType) ?? .stationary
     self.init(location: location, activityType: activityType)
   }
 

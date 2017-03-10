@@ -53,7 +53,7 @@ public class SetSDK {
           let `self` = self,
           let state = state,
           let stateId = state.id,
-          let place = (self.placesSketch.places.filter { $0.id == stateId }.first)
+          let place = self.placesSketch.find(byId: stateId)
           else { return nil }
         return (state, place)
     }
@@ -64,8 +64,10 @@ public class SetSDK {
       .asObservable()
       .map { beginningState, endState -> ((SetTransitionState, Place), (SetTransitionState, Place))? in
         guard
-          let beginningPlace = (self.placesSketch.places.filter { $0.id == beginningState.id }.first),
-          let endPlace = (self.placesSketch.places.filter { $0.id == endState.id }.first)
+          let beginningStateId = beginningState.id,
+          let endStateId = endState.id,
+          let beginningPlace = self.placesSketch.find(byId: beginningStateId),
+          let endPlace = self.placesSketch.find(byId: endStateId)
           else { return nil }
         return ((beginningState, beginningPlace), (endState, endPlace))
       }
@@ -285,7 +287,8 @@ public class SetSDK {
       }
 
       placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      checkOutIn.stateChanges.map { $0.1 }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      checkOutIn.lastKnownState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      checkOutIn.uncertainState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       occurrencesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       weekDayUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       transitionsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -325,15 +328,21 @@ public class SetSDK {
   }
 
   private func createModelComponentsFromRealm() {
-    let latestRealmSetState = realm.value?.objects(RealmSetTransitionState.self)
-      .sorted(byKeyPath: "start", ascending: false).first
-    let latestSetState: SetTransitionState
-    if let realmSetState = latestRealmSetState {
-      latestSetState = SetTransitionState(persisted: realmSetState)
-    } else {
-      latestSetState = SetTransitionState()
+    let lastKnownRealmState = realm.value?.objects(RealmSetTransitionState.self)
+      .filter("type == %@", 0)
+      .sorted(byKeyPath: "end", ascending: false).first
+    var lastKnownState: SetTransitionState? = nil
+    if let lastKnownRealmState = lastKnownRealmState {
+      lastKnownState = SetTransitionState(persisted: lastKnownRealmState)
     }
-    checkOutIn = SetCheckOutIn(state: latestSetState)
+    let uncertainRealmState = realm.value?.objects(RealmSetTransitionState.self)
+      .filter("type == %@", 2)
+      .sorted(byKeyPath: "end", ascending: false).first
+    var uncertainState: SetTransitionState? = nil
+    if let uncertainRealmState = uncertainRealmState {
+      uncertainState = SetTransitionState(persisted: uncertainRealmState)
+    }
+    checkOutIn = SetCheckOutIn(lastKnownState: lastKnownState, uncertainState: uncertainState)
 
     let places: [Place] = realm.value?.objects(RealmPlace.self).map { Place(persisted: $0) } ?? []
     placesSketch = Places(kmax: 2, places: Set(places))
@@ -485,7 +494,8 @@ public extension SetSDK {
   // MARK: Internal test helper methods
 
   internal static func getStateInstance() -> (current: SetTransitionState?, last: SetTransitionState?) {
-    let lastKnownState = instance.checkOutIn.getCurrent()
+    let currentStates = instance.checkOutIn.getCurrent()
+    let lastKnownState = currentStates.uncertain ?? currentStates.lastKnown
     let lastState = instance.checkOutIn.lastState.value
     return (current: lastKnownState, last: lastState)
   }
