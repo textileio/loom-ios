@@ -44,6 +44,9 @@ extension SetSDK {
       if let daily = weekDaySketch.find(byAssociation: byAssociation) {
         // Setting withWindow = 0 should just give us plain old PDF
         weekProb = daily.probWindow(X, withWindow: 0, isCentered: true)
+        if weekProb == 0.0 {
+          return 0.0
+        }
       }
       occProb *= weekProb
     }
@@ -96,9 +99,9 @@ extension SetSDK {
 
     // Exit to signal that this is an unknown state
     if allTransitionsCount < 1 { return nil }
-//    else if allTransitionsCount > 2 {
-//      useWeekday = true
-//    }
+    else if allTransitionsCount > 5 {
+      useWeekday = true
+    }
 
     // Else, let's find some results...
     var results = [(id: String, rawProb: Double, timeProb: Double,

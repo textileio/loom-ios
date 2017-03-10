@@ -31,6 +31,9 @@ extension SetSDK {
       if let daily = weekDaySketch.find(byAssociation: byAssociation) {
         // Setting withWindow = 0 should just give us plain old PDF
         weekProb = daily.probWindow(X, withWindow: 1, isCentered: true)
+        if weekProb == 0.0 {
+          return 0.0
+        }
       }
       occProb *= weekProb
     }
@@ -88,8 +91,13 @@ extension SetSDK {
           }
         }
       }
+      var useWeekday = false
+      
       // remove all places with less than 3 previously observed transtions
       targets = targets.filter{ $0.1 > 1 }
+      if allTransitionsCount > 5 {
+        useWeekday = true
+      }
       // each step forward
       let interval: TimeInterval = 15.0 * 60.0 // 15 minutes
       // we'll search forward in time to find the right exit time from the known location
@@ -119,7 +127,7 @@ extension SetSDK {
           let transProb = target.1 / Double(allTransitionsCount)
 
           // this is tempor probability of the target at time X
-          let checkinProb = checkinProbabilityFromUnknown(byAssociation: target.0, atTime: X)
+          let checkinProb = checkinProbabilityFromUnknown(byAssociation: target.0, atTime: X, useWeekday: useWeekday)
 
           // get our mass ratio
           var massRatio = 0.0
