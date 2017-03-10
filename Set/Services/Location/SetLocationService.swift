@@ -9,12 +9,12 @@ class SetLocationService: NSObject, LocationService {
 
   private enum SetLocationAccuracy: CLLocationAccuracy {
     case low = 100.0
-    case high = 30.0
+    case high = 10.0
   }
 
   private enum SetLocationBackgroundInterval: TimeInterval {
-    case long = 170.0
-    case short = 30.0
+    case long = 150.0
+    case short = 60.0
   }
 
   lazy private(set) var authorized: Observable<Bool> = Observable.deferred { _ -> Observable<CLAuthorizationStatus> in
@@ -108,11 +108,11 @@ class SetLocationService: NSObject, LocationService {
           type = .stationary // Should be after auto since both may be true, e.g., at a stop light
         }
         if let type = type, type != self.currentActivityType {
-          let lastActivityType = self.currentActivityType
+//          let lastActivityType = self.currentActivityType
           self.currentActivityType = type
-          if lastActivityType == .stationary {
-            self.resetUpdatingLocation() // Transitioning from stationary, let's get a new point asap
-          }
+//          if lastActivityType == .stationary {
+//            self.resetUpdatingLocation() // Transitioning from stationary, let's get a new point asap
+//          }
         }
       })
       .addDisposableTo(disposeBag)
@@ -252,15 +252,16 @@ class SetLocationService: NSObject, LocationService {
   }
 
   private func getAcceptableLocationAccuracy() -> SetLocationAccuracy {
-    let currentStates = SetSDK.instance.checkOutIn.getCurrent()
-    guard
-      let lastKnown = currentStates.lastKnown,
-      currentStates.uncertain == nil,
-      let lastKnownId = lastKnown.id,
-      let lastKnownPlace = SetSDK.instance.placesSketch.find(byId: lastKnownId),
-      round(lastKnownPlace.mass) > LowAccuracyMassThreshold
-      else { return .high }
-    return .low
+    return .high
+//    let currentStates = SetSDK.instance.checkOutIn.getCurrent()
+//    guard
+//      let lastKnown = currentStates.lastKnown,
+//      currentStates.uncertain == nil,
+//      let lastKnownId = lastKnown.id,
+//      let lastKnownPlace = SetSDK.instance.placesSketch.find(byId: lastKnownId),
+//      round(lastKnownPlace.mass) > LowAccuracyMassThreshold
+//      else { return .high }
+//    return .low
   }
 
   private func acceptableLocationAccuracyRetrieved(_ accuracy: SetLocationAccuracy) -> Bool {
