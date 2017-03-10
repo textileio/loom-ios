@@ -7,7 +7,6 @@ extension ObservableType where Self.E == SketchUpdate<Place> {
     var checkOutSketch = sketch
     return self
       .flatMap { placesSketchUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
-        // Note: A place update will never have more than one merge
         let mergeCheckOutUpdates = placesSketchUpdate.merged.map { merge in
           return checkOutSketch.merge(merge.0.id, withId: merge.1.id)
         }
@@ -39,7 +38,6 @@ extension ObservableType where Self.E == SketchUpdate<Place> {
     var checkInSketch = sketch
     return self
       .flatMap { placesSketchUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
-        // Note: A place update will never have more than one merge
         let mergeCheckOutUpdates = placesSketchUpdate.merged.map { merge in
           return checkInSketch.merge(merge.0.id, withId: merge.1.id)
         }

@@ -22,7 +22,8 @@ class SetCheckOutIn {
     .asObservable()
     .filter { $0 != nil }
     .map { $0! }
-  
+    .shareReplay(0)
+
   lazy private(set) var placesObserver: AnyObserver<SketchUpdate<Place>> = AnyObserver { event in
     if case .next(let placesSketchUpdate) = event {
       if let added = placesSketchUpdate.added.first {

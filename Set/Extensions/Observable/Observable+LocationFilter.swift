@@ -14,5 +14,6 @@ extension ObservableType where Self.E == SetPoint {
         }
       }
       .map { $0.location }
+      .shareReplay(0)
   }
 }
