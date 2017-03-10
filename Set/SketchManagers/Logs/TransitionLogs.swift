@@ -6,11 +6,11 @@ import RealmSwift
 import RxRealm
 
 struct TransitionLogsInput {
-  let outState: SetTransitionState
-  let inState: SetTransitionState
-  init(outState: SetTransitionState, inState: SetTransitionState) {
-    self.outState = outState
-    self.inState = inState
+  let left: SetTransitionState
+  let right: SetTransitionState
+  init(left: SetTransitionState, right: SetTransitionState) {
+    self.left = left
+    self.right = right
   }
 }
 
@@ -32,42 +32,44 @@ class TransitionLogs: Sketch {
   public func add(_ input: TransitionLogsInput) -> SketchUpdate<TransitionLog> {
     var update = SketchUpdate<TransitionLog>()
 
-    let outState = input.outState
-    let inState = input.inState
-    let leftId = outState.id ?? ""
-    let rightId = inState.id ?? ""
+    guard
+      let leftId = input.left.id,
+      let rightId = input.right.id
+      else { return update }
+
     var predictedId: String?
     var predictedStart: Date?
 
     if let prediction = SetSDK.instance.nextFromMarkov(leftId: leftId,
-                                                       duration: outState.duration,
-                                                       time: outState.end,
+                                                       duration: input.left.duration,
+                                                       time: input.left.end,
                                                        knownEndTime: true) {
       if prediction.count > 0 {
         predictedId = prediction[0].rightId
         predictedStart = prediction[0].leftEnd + prediction[0].transitionDuration
       }
     } else if let prediction = SetSDK.instance.allNextFromUnknown(leftId: leftId,
-                                                                  time: outState.end,
+                                                                  time: input.left.end,
                                                                   knownEndTime: true), prediction.count > 0 {
       predictedId = prediction[0].rightId
       predictedStart = prediction[0].arrival.date
     }
 
     let log = TransitionLog(leftId: leftId,
-                            leftStart: outState.start,
-                            leftEnd: outState.end,
-                            leftDuration: Int(outState.duration),
+                            leftStart: input.left.start,
+                            leftEnd: input.left.end,
+                            leftDuration: Int(input.left.duration),
                             rightId: rightId,
-                            rightStart: inState.start,
+                            rightStart: input.right.start,
                             predictedId: predictedId,
                             predictedStart: predictedStart)
     logs.append(log)
     update.added.insert(log)
+
     return update.distinct()
   }
 
-  public func merge(stateA: String, with stateB: String) -> SketchUpdate<TransitionLog> {
+  public func merge(_ stateA: String, with stateB: String) -> SketchUpdate<TransitionLog> {
     var update = SketchUpdate<TransitionLog>()
     var removals = [Int]()
 
@@ -125,6 +127,10 @@ class TransitionLogs: Sketch {
     }
 
     return update.distinct()
+  }
+
+  func merge(_ stateA: String, with stateB: String) -> Observable<SketchUpdate<TransitionLog>> {
+    return Observable.just(merge(stateA, with: stateB))
   }
 
   public func clear() -> SketchUpdate<TransitionLog> {

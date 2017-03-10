@@ -23,13 +23,8 @@ extension ObservableType where Self.E == (SetTransitionState, SetTransitionState
   func updateSketch(transitionLogs transitionLogsSketch: TransitionLogs) -> Observable<SketchUpdate<TransitionLog>> {
     return self
       .flatMap { stateChangeUpdate -> Observable<SketchUpdate<TransitionLog>> in
-        let stateChangeTransitionLog: Observable<SketchUpdate<TransitionLog>>
-        if let leftId = stateChangeUpdate.0.id, let rightId = stateChangeUpdate.1.id {
-          let input = TransitionLogsInput(leftId: leftId, rightId: rightId)
-          stateChangeTransitionLog = transitionLogsSketch.add(input)
-        } else {
-          stateChangeTransitionLog = Observable.empty()
-        }
+        let input = TransitionLogsInput(left: stateChangeUpdate.0, right: stateChangeUpdate.1)
+        let stateChangeTransitionLog: Observable<SketchUpdate<TransitionLog>> = transitionLogsSketch.add(input)
         return stateChangeTransitionLog
       }
       .shareReplay(0)
