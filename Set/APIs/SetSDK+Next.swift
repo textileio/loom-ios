@@ -22,7 +22,7 @@ public extension SetSDK {
     }
     
     // let's go live with no predictions coming out!
-//    return (.unknown, Date())
+    //return (.unknown, Date())
 
     let prediction = nextFromMarkov(leftId: fromState.id, duration: fromState.bounds.duration, time: fromState.bounds.rawBounds.end, knownEndTime: knownEndTime)
 

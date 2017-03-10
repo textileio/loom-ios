@@ -2,6 +2,43 @@ import Foundation
 import Sketches
 
 extension SetSDK {
+  
+  /* Predict the Prob of checking into a Place atTime  */
+  func checkinProbabilityFromUnknown(byAssociation: String, atTime: Date, useWeekday: Bool = false) -> Double {
+    var occProb = 0.0
+    var X = occurrencesSketch.valueOf(atTime)
+    // First find Prob of just being there *at all*
+    if let occ = occurrencesSketch.find(byAssociation: byAssociation) {
+      if X < occ.domainMin || X > occ.domainMax {
+        return 0.0
+      }
+      occProb = occ.probWindow(X, withWindow: 60.0 * 15, isCentered: true)
+    }
+
+    if let cin = checkInSketch.find(byAssociation: byAssociation) {
+      // check that we have ever seen evidence of a checkin near this time.
+      // if only 1 checkin ever, it will create a 30min window at least
+      let window = max(60.0 * 30, cin.domainMax - cin.domainMin)
+      X = checkInSketch.valueOf(atTime)
+      if X > cin.domainMax + window {
+        return 0.0
+      }
+    }
+
+    if useWeekday {
+      var weekProb = 0.0
+      X = weekDaySketch.valueOf(atTime)
+      if let daily = weekDaySketch.find(byAssociation: byAssociation) {
+        // Setting withWindow = 0 should just give us plain old PDF
+        weekProb = daily.probWindow(X, withWindow: 1, isCentered: true)
+        if weekProb == 0.0 {
+          return 0.0
+        }
+      }
+      occProb *= weekProb
+    }
+    return occProb
+  }
 
   func roundTimeUpToWhole(_ time: Date, minutes: Int = 15) -> Date {
     // This section just makes the api always give back whole 5 minute dates
@@ -31,11 +68,9 @@ extension SetSDK {
       }
 
       // Grab the neighborhood of the current location
-      let neighborhood = placesSketch.getKNN(10, toPoint: place.median, limitBy: 10000).filter{$0.id != leftId && $0.count > 10 }
+      let neighborhood = placesSketch.getKNN(30, toPoint: place.median, limitBy: 20000).filter{$0.id != leftId && $0.count > 10 }
       // make sure we are assessing enough information
-      if neighborhood.count < 4 {
-        return nil
-      }
+      if neighborhood.count < 1 { return nil }
       // count all observed transitions
       var allTransitionsCount = 0
       // collect each distinct inbound probability
@@ -56,9 +91,13 @@ extension SetSDK {
           }
         }
       }
+      var useWeekday = false
+      
       // remove all places with less than 3 previously observed transtions
-      targets = targets.filter{ $0.1 > 2 }
-
+      targets = targets.filter{ $0.1 > 1 }
+      if allTransitionsCount > 5 {
+        useWeekday = true
+      }
       // each step forward
       let interval: TimeInterval = 15.0 * 60.0 // 15 minutes
       // we'll search forward in time to find the right exit time from the known location
@@ -82,33 +121,26 @@ extension SetSDK {
       var results = [(id: String, rawProb: Double, timeProb: Double, finalTime: Date, between: TimeInterval, sortProb: Double)]()
       // start looping forward in time. if we know the end-time, this will only fire once
       while X <= top {
-        // this is the temporal probability of staying at the current place at time X
-        var stayProbability = stayingProbability(byAssociation: leftId, atTime: X)
         // now loop through each possible target, and find its probability at time X
         for target in targets {
           // transition probability is this-observed / total-observed
           let transProb = target.1 / Double(allTransitionsCount)
 
           // this is tempor probability of the target at time X
-          let checkinProb = checkinProbability(byAssociation: target.0, atTime: X)
+          let checkinProb = checkinProbabilityFromUnknown(byAssociation: target.0, atTime: X, useWeekday: useWeekday)
 
           // get our mass ratio
           var massRatio = 0.0
           if let place = placesSketch.find(byId: target.0) {
             massRatio = place.mass / totalMass
           }
-
-          // hack to ensure that when at home, you never leave in the a.m.
-          let hour = Calendar.current.component(.hour, from: X)
-          if massRatio > 0.25 && hour < 4 {
-            stayProbability = 1
-          }
+          
           // if mass isn't teeny and temporal probabilyt of new place is higher than staying
-          if massRatio > 0.01 && checkinProb > stayProbability {
+          if massRatio > 0.01 {
             // our raw probability will just be transitions weighted by mass
             let prob = ((transProb + massRatio) / 2.0)
             // our time probability is the diff between going and staying
-            let timeProb = checkinProb - stayProbability
+            let timeProb = checkinProb
             // we create a time penalty, since we don't want encourage long times
             var timePenalty = 1.0 - (X.timeIntervalSince(time) / (3600.0 * 24))
             // we have a hard cap of 12 hours, and then the penalty is 100%
@@ -131,7 +163,6 @@ extension SetSDK {
               }
             } else {
               results.append(newResult)
-              totalProb += stayProbability
             }
           }
         }
@@ -158,21 +189,6 @@ extension SetSDK {
                                       probability: informationRatio * maxTarget.sortProb / totalProb,
                                       leftEnd: maxTarget.finalTime)
       }
-      /*
-      print("")
-      var label = "* |"
-      print("c | left | label | rawP | timeP | totalP | finalDur | UKNOWN")
-      results.forEach {
-        let range = $0.id.startIndex..<$0.id.index($0.id.startIndex, offsetBy: 5)
-        let subtring = $0.id[range]
-
-        let range2 = leftId.startIndex..<leftId.index(leftId.startIndex, offsetBy: 5)
-        let subtring2 = leftId[range2]
-
-        print(label, subtring2, subtring, $0.rawProb, $0.timeProb, totalProb, $0.finalTime.easyPrint())
-        label = "  |"
-      }
-      */
       return finalResults
     }
 
