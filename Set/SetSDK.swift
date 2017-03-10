@@ -265,12 +265,11 @@ public class SetSDK {
       .updateSketch(durations: durationsSketch)
 
     // Maintain the transition logs sketch
-//    checkOutIn.stateChanges
-//      .subscribe(logger.checkinObserver)
-//      .addDisposableTo(disposeBag)
-//    placesUpdates
-//      .subscribe(logger.placesObserver)
-//      .addDisposableTo(disposeBag)
+    let transitionLogsAdditions = checkOutIn.stateChanges
+      .updateSketch(transitionLogs: transitionLogsSketch)
+    let transitionLogsMerges = placesUpdates
+      .updateSketch(transitionLogs: transitionLogsSketch)
+    let transitionLogsUpdates = Observable.of(transitionLogsAdditions, transitionLogsMerges).merge()
 
     if let realm = realm.value, usingPersistence {
       // Subscribe database writers to the components we are interested in persisting
@@ -282,7 +281,7 @@ public class SetSDK {
         rawLocationData
           .subscribe(mapper.writer())
           .addDisposableTo(disposeBag)
-//        syncPoints = SyncPoints(realm: realm, userId: userId)
+        syncPoints = SyncPoints(realm: realm, userId: userId)
       }
 
       placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -293,12 +292,14 @@ public class SetSDK {
       durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkInUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      transitionLogsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
     } else {
       occurrencesUpdates.subscribe {}.addDisposableTo(disposeBag)
       weekDayUpdates.subscribe {}.addDisposableTo(disposeBag)
       durationsUpdates.subscribe {}.addDisposableTo(disposeBag)
       checkInUpdates.subscribe {}.addDisposableTo(disposeBag)
       checkOutUpdates.subscribe {}.addDisposableTo(disposeBag)
+      transitionLogsUpdates.subscribe {}.addDisposableTo(disposeBag)
     }
 
     // Make raw location data public

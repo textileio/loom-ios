@@ -24,23 +24,6 @@ class TransitionLogs: Sketch {
     return id.hashValue
   }
 
-//  lazy private(set) var placesObserver: AnyObserver<SketchUpdate<Place>> = AnyObserver { event in
-//    if case .next(let placesSketchUpdate) = event {
-//      for merge in placesSketchUpdate.merged {
-//        self.merge(stateA: merge.0.id, with: merge.1.id)
-//      }
-//    }
-//  }
-//
-//  lazy private(set) var checkinObserver: AnyObserver<(SetTransitionState, SetTransitionState)> = AnyObserver { event in
-//    if case .next(let stateChangeUpdate) = event {
-//      if let _ = stateChangeUpdate.0.id, let _ = stateChangeUpdate.1.id {
-//        let input = TransitionLogsInput(outState: stateChangeUpdate.0, inState: stateChangeUpdate.1)
-//        self.add(input)
-//      }
-//    }
-//  }
-
   init(logs: [TransitionLog] = []) {
     self.id = UUID().uuidString
     self.logs = logs
