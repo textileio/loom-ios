@@ -7,14 +7,9 @@ import UserNotifications
 
 class SetLocationService: NSObject, LocationService {
 
-  private enum SetLocationAccuracy: CLLocationAccuracy {
-    case low = 100.0
-    case high = 30.0
-  }
-
   private enum SetLocationBackgroundInterval: TimeInterval {
-    case long = 170.0
-    case short = 30.0
+    case long = 150.0
+    case short = 60.0
   }
 
   lazy private(set) var authorized: Observable<Bool> = Observable.deferred { _ -> Observable<CLAuthorizationStatus> in
@@ -43,8 +38,7 @@ class SetLocationService: NSObject, LocationService {
     }
     .shareReplay(0)
 
-  private let LowAccuracyMassThreshold: Double = 254.0 // ~12 stationary hours
-  private let WaitForLocationsTime: TimeInterval = 3
+  private let WaitForLocationsTime: TimeInterval = 10
 
   private let locationManager = CLLocationManager()
   private let significantLocationManager = CLLocationManager()
@@ -85,7 +79,7 @@ class SetLocationService: NSObject, LocationService {
         guard
           let `self` = self,
           !self.isRunning else { return }
-        self.notify("Rebooted location")
+        self.notify("Set was rebooted")
         self.startUpdatingLocation() // hack to restart task cycle from a sig. change update
       })
       .addDisposableTo(disposeBag)
@@ -102,17 +96,13 @@ class SetLocationService: NSObject, LocationService {
           type = .running
         } else if activity.cycling {
           type = .cycling
-        } else if activity.automotive {
-          type = .automotive
         } else if activity.stationary {
-          type = .stationary // Should be after auto since both may be true, e.g., at a stop light
+          type = .stationary
+        } else if activity.automotive {
+          type = .automotive // Should be after stationary since both may be true, i.e., let's get drive thrus
         }
         if let type = type, type != self.currentActivityType {
-          let lastActivityType = self.currentActivityType
           self.currentActivityType = type
-          if lastActivityType == .stationary {
-            self.resetUpdatingLocation() // Transitioning from stationary, let's get a new point asap
-          }
         }
       })
       .addDisposableTo(disposeBag)
@@ -145,16 +135,6 @@ class SetLocationService: NSObject, LocationService {
     stopCheckLocationTimer()
     stopWaitTimer()
     removeNotifications()
-  }
-
-  private func resetUpdatingLocation() {
-    isRunning = false
-    stopLocationManager()
-    stopBackgroundTask()
-    stopCheckLocationTimer()
-    stopWaitTimer()
-    isRunning = true
-    startLocationManager()
   }
 
   private func addNotifications() {
@@ -208,9 +188,9 @@ class SetLocationService: NSObject, LocationService {
 
   private func getNextCheckLocationInterval() -> SetLocationBackgroundInterval {
     switch currentActivityType {
-    case .stationary:
+    case .stationary, .walking:
       return .long
-    case .walking, .running, .automotive, .cycling:
+    case .running, .cycling, .automotive:
       return .short
     }
   }
@@ -240,8 +220,7 @@ class SetLocationService: NSObject, LocationService {
 
   @objc private func waitTimerEvent() {
     stopWaitTimer()
-    let accuracy = getAcceptableLocationAccuracy()
-    if acceptableLocationAccuracyRetrieved(accuracy) {
+    if acceptableLocationAccuracyRetrieved() {
       startBackgroundTask()
       startCheckLocationTimer()
       stopLocationManager()
@@ -251,22 +230,9 @@ class SetLocationService: NSObject, LocationService {
     }
   }
 
-  private func getAcceptableLocationAccuracy() -> SetLocationAccuracy {
-    let currentStates = SetSDK.instance.checkOutIn.getCurrent()
-    guard
-      let lastKnown = currentStates.lastKnown,
-      currentStates.uncertain == nil,
-      let lastKnownId = lastKnown.id,
-      let lastKnownPlace = SetSDK.instance.placesSketch.find(byId: lastKnownId),
-      round(lastKnownPlace.mass) > LowAccuracyMassThreshold
-      else { return .high }
-    return .low
-  }
-
-  private func acceptableLocationAccuracyRetrieved(_ accuracy: SetLocationAccuracy) -> Bool {
+  private func acceptableLocationAccuracyRetrieved() -> Bool {
     guard let location = lastLocations.last else { return false }
-    return location.verticalAccuracy >= 0 &&
-      location.horizontalAccuracy <= accuracy.rawValue
+    return location.horizontalAccuracy >= 0
   }
 
   @objc private func stopAndResetBgTaskIfNeeded()  {
