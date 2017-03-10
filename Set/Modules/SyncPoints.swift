@@ -9,7 +9,7 @@ class SyncPoints {
   let userId: String
   
   let disposeBag = DisposeBag()
-  
+
   private let MinBatchSize = 48
   private let MinBatchSizeNoWifi = 48
   private let MaxBatchSize = 10000
@@ -60,7 +60,7 @@ class SyncPoints {
         }
       }
       .flatMap { points in
-        return  self.deleteObjects(points)
+        return self.deleteObjects(points)
       }
       .flatMap { _ in
         return self.syncPoints()

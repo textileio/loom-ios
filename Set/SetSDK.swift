@@ -23,6 +23,7 @@ public class SetSDK {
   private var disposeBag = DisposeBag()
   private var rawLocationPersistor: RawLocationPersistor!
   private var syncPoints: SyncPoints!
+  private var syncTransitionLogs: SyncTransitionLogs!
   
   private let queue = DispatchQueue(label: "set")
   private lazy var scheduler: SchedulerType = ConcurrentDispatchQueueScheduler(queue: self.queue)
@@ -143,29 +144,29 @@ public class SetSDK {
 
     guard validatingAppToken == true else { return }
 
-    SetAPIClient.instance.verify(withAppToken: appToken, userId: userId)
-      .timeout(10, scheduler: MainScheduler.asyncInstance)
-      .subscribe(onNext: { [weak self] _ in
+//    SetAPIClient.instance.verify(withAppToken: appToken, userId: userId)
+//      .timeout(10, scheduler: MainScheduler.asyncInstance)
+//      .subscribe(onNext: { [weak self] _ in
 
         // Update the stored state of last time the app token was validated
-        let appData = self?.getPersistedAppData()
-        try! self?.realm.value?.write {
-          appData?.lastAppTokenVerification = Date()
-        }
-      }, onError: { [weak self] error in
-        guard let `self` = self else { return }
-        // Shut down the SDK if we get an unauthorized from the server.
-        // For any other error, only shut it down if more than a week
-        // has passed since our last validation.
         let appData = self.getPersistedAppData()
-        if case Moya.Error.statusCode(let response) = error, response.statusCode == 401 ||
-          appData.lastAppTokenVerification == nil ||
-          appData.lastAppTokenVerification?.compare(Date(timeIntervalSinceNow: -604800)) == .orderedAscending {
-          self.shutDown()
-          self.errorHandler?(SetError.invalidAppToken)
+        try! self.realm.value?.write {
+          appData.lastAppTokenVerification = Date()
         }
-      })
-      .addDisposableTo(disposeBag)
+//      }, onError: { [weak self] error in
+//        guard let `self` = self else { return }
+//        // Shut down the SDK if we get an unauthorized from the server.
+//        // For any other error, only shut it down if more than a week
+//        // has passed since our last validation.
+//        let appData = self.getPersistedAppData()
+//        if case Moya.Error.statusCode(let response) = error, response.statusCode == 401 ||
+//          appData.lastAppTokenVerification == nil ||
+//          appData.lastAppTokenVerification?.compare(Date(timeIntervalSinceNow: -604800)) == .orderedAscending {
+//          self.shutDown()
+//          self.errorHandler?(SetError.invalidAppToken)
+//        }
+//      })
+//      .addDisposableTo(disposeBag)
   }
 
   fileprivate func shutDown() {
@@ -271,13 +272,14 @@ public class SetSDK {
       .updateSketch(transitionLogs: transitionLogsSketch)
     let transitionLogsMerges = placesUpdates
       .updateSketch(transitionLogs: transitionLogsSketch)
-    let transitionLogsUpdates = Observable.of(transitionLogsAdditions, transitionLogsMerges).merge()
+    let transitionLogsUpdates = Observable.of(transitionLogsAdditions, transitionLogsMerges).merge().shareReplay(0)
 
     if let realm = realm.value, usingPersistence {
       // Subscribe database writers to the components we are interested in persisting
       //--------------------------------------------------------------------------------------
       let mapper = RealmMapper(realm: realm)
-      
+      let syncer = RealmSyncer(realm: realm)
+
       // Only write points to Realm for syncing if we're using the real location service
       if locationService is SetLocationService {
         rawLocationData
@@ -286,23 +288,32 @@ public class SetSDK {
         syncPoints = SyncPoints(realm: realm, userId: userId)
       }
 
-      placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      checkOutIn.lastKnownState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      checkOutIn.uncertainState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      occurrencesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      weekDayUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      transitionsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      checkOutUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      checkInUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      transitionLogsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      // Sync logs to remote server
+      syncTransitionLogs = SyncTransitionLogs(realm: realm, userId: userId)
+
+      occurrencesUpdates.subscribe {}.addDisposableTo(disposeBag)
+      weekDayUpdates.subscribe {}.addDisposableTo(disposeBag)
+      durationsUpdates.subscribe {}.addDisposableTo(disposeBag)
+      checkInUpdates.subscribe {}.addDisposableTo(disposeBag)
+      checkOutUpdates.subscribe {}.addDisposableTo(disposeBag)
+
+//      placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      checkOutIn.lastKnownState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      checkOutIn.uncertainState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      occurrencesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      weekDayUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      transitionsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      checkOutUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      checkInUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      transitionLogsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
     } else {
       occurrencesUpdates.subscribe {}.addDisposableTo(disposeBag)
       weekDayUpdates.subscribe {}.addDisposableTo(disposeBag)
       durationsUpdates.subscribe {}.addDisposableTo(disposeBag)
       checkInUpdates.subscribe {}.addDisposableTo(disposeBag)
       checkOutUpdates.subscribe {}.addDisposableTo(disposeBag)
-      transitionLogsUpdates.subscribe {}.addDisposableTo(disposeBag)
     }
 
     // Make raw location data public
@@ -354,16 +365,11 @@ public class SetSDK {
       .filter("type == %@", Histogram.ContainerType.occurrences.rawValue)
       .map { Histogram(persisted: $0) } ?? []
 
-    let occKeys = Set(occurrenceHistograms.filter{ $0.association != nil }.map{ $0.association! })
-
-    print("counts", occKeys.count, occurrenceHistograms.count)
-
-    var additions = [OccurrencesInput]()
+    // Temp: Wipe out corrupted histograms
     if let realm = realm.value {
-      // find all the unique Histogram keys, by Association value
+      // Find all the unique Histogram keys, by Association value
       let occKeys = Set(occurrenceHistograms.filter{ $0.association != nil }.map{ $0.association! })
-      // if we have less Association ids than we do for Histograms, 
-      // then we know we have the mix up
+      // If we have less Association ids than we do for Histograms, then we know we have the mix up
       if occKeys.count < occurrenceHistograms.count {
         try! realm.write {
           for id in occurrenceHistograms.map ({ $0.id }) {
@@ -376,9 +382,7 @@ public class SetSDK {
             realm.objects(RealmHistogram.self)
               .filter("type == %@", Histogram.ContainerType.occurrences.rawValue)
           )
-
           occurrenceHistograms = [Histogram]()
-
         }
       }
     }
@@ -415,7 +419,7 @@ public class SetSDK {
     var config = Realm.Configuration()
     config.fileURL = config.fileURL!.deletingLastPathComponent().appendingPathComponent("\(userId).realm")
     config.deleteRealmIfMigrationNeeded = true
-    
+
     if let realm = try? Realm(configuration: config) {
       self.realm.value = realm
     } else {

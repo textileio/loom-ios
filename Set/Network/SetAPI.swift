@@ -6,8 +6,7 @@ enum SetAPI {
   case verify(userId: String, token: String)
   case uploadPoints(userId: String, pointsJSON: [[String: Any]])
   case getPoints(userId: String, start: Date, stop: Date)
-  case uploadClusters(userId: String, clustersJSON: [[String: Any]])
-  case geocodeVenues(userId: String, longitude: Double, latitude: Double)
+  case syncTransitionLogs(userId: String, actionsJSON: [[String: Any]])
 }
 
 extension SetAPI: TargetType {
@@ -42,18 +41,16 @@ extension SetAPI: TargetType {
       return "/users/\(userId)/points"
     case .getPoints(let userId, _, _):
       return "/users/\(userId)/points"
-    case .uploadClusters(let userId, _):
-      return "/users/\(userId)/clusters"
-    case .geocodeVenues(let userId, _, _):
-      return "/users/\(userId)/geocoder/venues"
+    case .syncTransitionLogs(let userId, _):
+      return "/users/\(userId)/logs/transitions"
     }
   }
 
   var method: Moya.Method {
     switch self {
-    case .signUp, .login, .verify, .uploadPoints, .uploadClusters:
+    case .signUp, .login, .verify, .uploadPoints, .syncTransitionLogs:
       return .post
-    case .getPoints, .geocodeVenues:
+    case .getPoints:
       return .get
     }
   }
@@ -78,15 +75,9 @@ extension SetAPI: TargetType {
         "start": start.iso8601,
         "stop": stop.iso8601
       ]
-    case .uploadClusters(_, let clustersJSON):
+    case .syncTransitionLogs(_, let actionsJSON):
       return [
-        "features": clustersJSON,
-        "type": "FeatureCollection"
-      ]
-    case .geocodeVenues(_, let longitude, let latitude):
-      return [
-        "latitude": latitude,
-        "longitude": longitude
+        "actions": actionsJSON
       ]
     }
   }
@@ -95,21 +86,21 @@ extension SetAPI: TargetType {
     switch self {
     case .signUp, .login, .verify:
       return "".utf8Encoded
-    case .uploadPoints, .uploadClusters, .getPoints, .geocodeVenues:
+    case .uploadPoints, .getPoints, .syncTransitionLogs:
       return "".utf8Encoded
     }
   }
 
   var task: Task {
     switch self {
-    case .signUp, .login, .verify, .uploadPoints, .getPoints, .geocodeVenues, .uploadClusters:
+    case .signUp, .login, .verify, .uploadPoints, .getPoints, .syncTransitionLogs:
       return .request
     }
   }
 
   var parameterEncoding: Moya.ParameterEncoding {
     switch self {
-    case .signUp, .login, .verify, .uploadPoints, .uploadClusters, .geocodeVenues:
+    case .signUp, .login, .verify, .uploadPoints, .syncTransitionLogs:
       return JSONEncoding.default
     case .getPoints:
       return URLEncoding.queryString
