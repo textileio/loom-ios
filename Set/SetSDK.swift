@@ -9,7 +9,6 @@ import Moya
 public class SetSDK {
 
   internal var checkOutIn: SetCheckOutIn!
-
   internal var placesSketch: Places!
   internal var transitionsSketch: Transitions!
   internal var occurrencesSketch: Occurrences!
@@ -19,8 +18,9 @@ public class SetSDK {
   internal var checkInSketch: Occurrences!
   internal var transitionLogsSketch: TransitionLogs!
 
+  internal var realm: Variable<Realm?> = Variable(nil)
+
   private var disposeBag = DisposeBag()
-  private var realm: Variable<Realm?> = Variable(nil)
   private var rawLocationPersistor: RawLocationPersistor!
   private var syncPoints: SyncPoints!
   
@@ -181,7 +181,7 @@ public class SetSDK {
     launch(errorHandler: errorHandler ?? { _ in })
   }
   
-  private func resetRealm() {
+  internal func resetRealm() {
     try! realm.value?.write {
       realm.value?.deleteAll()
     }
@@ -256,7 +256,7 @@ public class SetSDK {
       .updateSketch(transitions: transitionsSketch)
     let transitionsMerges = placesUpdates
       .updateSketch(transitions: transitionsSketch)
-    let transitionsUpdates = Observable.of(transitionsAdditions, transitionsMerges).merge()
+    let transitionsUpdates = Observable.of(transitionsAdditions, transitionsMerges).merge().shareReplay(0)
 
     // Maintain the occurrences sketch
     let occurrencesUpdates = placesUpdates
@@ -408,7 +408,7 @@ public extension SetSDK {
   fileprivate static var location: Variable<SetPoint?> = Variable(nil)
   fileprivate static var places: Variable<(Set<Place>, SketchUpdate<Place>)?> = Variable(nil)
 
-  internal static func initialize(appToken: String, userId: String, usingPersistence: Bool = true, locationService: LocationService = SetLocationService() ) {
+  internal static func initialize(appToken: String, userId: String, usingPersistence: Bool = true, locationService: LocationService = SetLocationService()) {
     self.appToken = appToken
     self.userId = userId
     self.usingPersistence = usingPersistence

@@ -7,7 +7,6 @@ extension ObservableType where Self.E == SketchUpdate<Place> {
     var weekDaySketch = sketch
     return self
       .flatMap { placesSketchUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
-        // Note: A place update will never have more than one merge
         let mergeWeekDayUpdates = placesSketchUpdate.merged.map { merge in
           return weekDaySketch.merge(merge.0.id, withId: merge.1.id)
         }
