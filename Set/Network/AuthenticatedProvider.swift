@@ -12,7 +12,7 @@ class AuthenticatedProvider: RxMoyaProvider<SetAPI> {
       return self.authenticateEndpoint(endpoint)
         .flatMap { _ in
           return actualRequest
-      }
+        }
     }
   }
   
