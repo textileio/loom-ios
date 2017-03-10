@@ -15,6 +15,16 @@ extension SetSDK {
       occProb = occ.probWindow(X, withWindow: 60.0 * 15, isCentered: true)
     }
 
+    if let cin = checkInSketch.find(byAssociation: byAssociation) {
+      // check that we have ever seen evidence of a checkin near this time.
+      // if only 1 checkin ever, it will create a 30min window at least
+      let window = max(60.0 * 30, cin.domainMax - cin.domainMin)
+      X = checkInSketch.valueOf(atTime)
+      if X > cin.domainMax + window {
+        return 0.0
+      }
+    }
+
     if useWeekday {
       var weekProb = 0.0
       X = weekDaySketch.valueOf(atTime)
