@@ -15,25 +15,37 @@ extension SetSDK {
     var X = occurrencesSketch.valueOf(atTime)
     // First find Prob of just being there *at all*
     if let occ = occurrencesSketch.find(byAssociation: byAssociation) {
+      if X < occ.domainMin || X > occ.domainMax {
+        return 0.0
+      }
       occProb = occ.probWindow(X, withWindow: 60.0 * 15, isCentered: true)
     }
-    // Adjust for checkin probability within 15 minutes of current time...
+    var cinProb = 0.1
+
     if let cin = checkInSketch.find(byAssociation: byAssociation) {
+      // check that we have ever seen evidence of a checkin near this time.
+      // if only 1 checkin ever, it will create a 30min window at least
+      let window = max(60.0 * 30, cin.domainMax - cin.domainMin)
       X = checkInSketch.valueOf(atTime)
-      let cinProb = cin.probWindow(X, withWindow: 60.0 * 15, isCentered: true)
+      if X > cin.domainMax + window {
+        return 0.0
+      }
+      cinProb = max(cin.probWindow(X, withWindow: 60.0 * 45, isCentered: true), 0.1)
       // Adjust cinProb 'up' if we have a high probability of checkin within
       // a ~15 minut window. This is different from our staying probability
       // calculation below, where we adjust 'down' using 1 - coutProb
       // probability...
-      occProb *= cinProb
     }
+    occProb *= cinProb
 
     if useWeekday {
+      var weekProb = 0.0
       X = weekDaySketch.valueOf(atTime)
       if let daily = weekDaySketch.find(byAssociation: byAssociation) {
         // Setting withWindow = 0 should just give us plain old PDF
-        occProb *= daily.probWindow(X, withWindow: 0, isCentered: true)
+        weekProb = daily.probWindow(X, withWindow: 1, isCentered: true)
       }
+      occProb *= weekProb
     }
     return occProb
   }
@@ -41,29 +53,27 @@ extension SetSDK {
   /* Calculate Prob that you'll stay at a Place at atTime */
   func stayingProbability(byAssociation: String, atTime: Date, useWeekday: Bool = false) -> Double {
     var occProb = 0.0
-    var X = occurrencesSketch.valueOf(atTime)
-    // First find Prob of just being there *at all*
-    if let occ = occurrencesSketch.find(byAssociation: byAssociation) {
-      occProb = occ.probWindow(X, withWindow: 60.0 * 15, isCentered: true)
-    }
+    var coutProb = 0.1
     // Adjust for checkout probability within 15 minutes of current time...
     if let cout = checkOutSketch.find(byAssociation: byAssociation) {
-      X = checkOutSketch.valueOf(atTime)
-      let coutProb = cout.probWindow(X, withWindow: 60.0 * 15, isCentered: true)
+      let X = checkOutSketch.valueOf(atTime)
+      coutProb = max(cout.probWindow(X, withWindow: 60.0 * 15, isCentered: true), 0.1)
       // Adjust occProb 'down' if we have a high probability of checkout within
       // a ~15 minut window, otherwise 1 - coutProb will 'take care of itself'
       // by usually being (1 - 0.0). i.e., we basically leave occProb alone :)
       // This is different from our checkin probability calculation above, where
       // we adjust 'up' using the cinProb probability...
-      occProb *= (1 - coutProb)
     }
+    occProb = (1 - coutProb)
 
     if useWeekday {
-      X = weekDaySketch.valueOf(atTime)
+      var weekProb = 0.0
+      let X = weekDaySketch.valueOf(atTime)
       if let daily = weekDaySketch.find(byAssociation: byAssociation) {
         // Setting withWindow = 0 should just give us plain old PDF
-        occProb *= daily.probWindow(X, withWindow: 0, isCentered: true)
+        weekProb = daily.probWindow(X, withWindow: 1, isCentered: true)
       }
+      occProb *= weekProb
     }
     return occProb
   }
@@ -114,18 +124,24 @@ extension SetSDK {
           let curDur = duration + X.timeIntervalSince(time)
           // We use CDF here because we want prob of being there for *any*
           // amount of time from 0 to curDur minutes
-          durProb = dur.cdf(curDur)
+          durProb = dur.probWindow(curDur, withWindow: 60.0 * 15, isCentered: true)
         }
         let transProb = Double(target.count) / Double(allTransitionsCount)
         //let semiProb = transProb * durProb  // Overall semi-Markov Prob
 
         let checkinTime = X.addingTimeInterval(target.between)
         let checkinProb = checkinProbability(byAssociation: target.rightId, atTime: checkinTime, useWeekday: useWeekday)
-        let rawProb = transProb * checkinProb * max((1 - stayProb), durProb)
+
+        if checkinProb < 0.001 {
+          continue
+        }
+
+        let rawProb = transProb * durProb //transProb * checkinProb * max((1 - stayProb), durProb)
+
         let sortProb = rawProb  // For now we treat these as the same...
         let newResult = (id: target.rightId,
                          rawProb: rawProb,
-                         timeProb: checkinProb,
+                         timeProb: durProb,
                          finalTime: X,
                          between: target.between,
                          stayProb: stayProb,
@@ -150,6 +166,7 @@ extension SetSDK {
     let totalProb = results.reduce(0) { $0.0 + $0.1.sortProb }
     // A mechanism to stop over-reporting Probs at the start of the app
     let informationRatio = min(Double(allTransitionsCount) / 40.0, 1.0)
+    
     let finalResults = results.map {
       MarkovPrediction(leftId: leftId,
                        rightId: $0.id,
