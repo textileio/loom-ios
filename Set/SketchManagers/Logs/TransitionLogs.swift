@@ -74,7 +74,6 @@ class TransitionLogs: Sketch {
     var removals = [Int]()
 
     for (i, log) in logs.enumerated() {
-
       if log.leftId == stateB {
         log.leftId = stateA
         update.changed.insert(log)
@@ -103,8 +102,8 @@ class TransitionLogs: Sketch {
             removals.append(i - 1)
             update.removed.insert(logs[i - 1])
           }
-
         }
+
         if i + 1 <  logs.count &&
           logs[i + 1].leftId == log.leftId &&
           logs[i + 1].leftStart.timeIntervalSince(log.leftEnd) < 900 {
@@ -117,7 +116,6 @@ class TransitionLogs: Sketch {
             removals.append(i)
             update.removed.insert(logs[i - 1])
           }
-
         }
       }
     }
