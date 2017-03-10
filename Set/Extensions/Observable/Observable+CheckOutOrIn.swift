@@ -34,7 +34,6 @@ extension ObservableType where Self.E == (SetTransitionState, SetTransitionState
   }
 }
 
-
 extension ObservableType where Self.E == SketchUpdate<Place> {
   func updateSketch(checkIns sketch: Occurrences) ->  Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
     var checkInSketch = sketch

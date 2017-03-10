@@ -17,6 +17,7 @@ public class SetSDK {
   internal var durationsSketch: Durations!
   internal var checkOutSketch: Occurrences!
   internal var checkInSketch: Occurrences!
+  internal var transitionLogsSketch: TransitionLogs!
 
   private var disposeBag = DisposeBag()
   private var realm: Variable<Realm?> = Variable(nil)
@@ -141,7 +142,7 @@ public class SetSDK {
     startModel(withLocationService: locationService, userId: userId, usingPersistence: usingPersistence)
 
     guard validatingAppToken == true else { return }
-    
+
     SetAPIClient.instance.verify(withAppToken: appToken, userId: userId)
       .timeout(10, scheduler: MainScheduler.asyncInstance)
       .subscribe(onNext: { [weak self] _ in
@@ -224,7 +225,6 @@ public class SetSDK {
       })
       .addDisposableTo(disposeBag)
 
-    
     // Subscribe CheckOutIn to placeUpdates
     placesUpdates
       .subscribe(checkOutIn.placesObserver)
@@ -266,6 +266,13 @@ public class SetSDK {
     let durationsUpdates = transitionsUpdates
       .updateSketch(durations: durationsSketch)
 
+    // Maintain the transition logs sketch
+    let transitionLogsAdditions = checkOutIn.stateChanges
+      .updateSketch(transitionLogs: transitionLogsSketch)
+    let transitionLogsMerges = placesUpdates
+      .updateSketch(transitionLogs: transitionLogsSketch)
+    let transitionLogsUpdates = Observable.of(transitionLogsAdditions, transitionLogsMerges).merge()
+
     if let realm = realm.value, usingPersistence {
       // Subscribe database writers to the components we are interested in persisting
       //--------------------------------------------------------------------------------------
@@ -288,12 +295,14 @@ public class SetSDK {
       durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkInUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      transitionLogsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
     } else {
       occurrencesUpdates.subscribe {}.addDisposableTo(disposeBag)
       weekDayUpdates.subscribe {}.addDisposableTo(disposeBag)
       durationsUpdates.subscribe {}.addDisposableTo(disposeBag)
       checkInUpdates.subscribe {}.addDisposableTo(disposeBag)
       checkOutUpdates.subscribe {}.addDisposableTo(disposeBag)
+      transitionLogsUpdates.subscribe {}.addDisposableTo(disposeBag)
     }
 
     // Make raw location data public
@@ -315,6 +324,7 @@ public class SetSDK {
     durationsSketch = Durations()
     checkOutSketch = Occurrences(basis: .day)
     checkInSketch = Occurrences(basis: .day)
+    transitionLogsSketch = TransitionLogs()
   }
 
   private func createModelComponentsFromRealm() {
@@ -364,6 +374,11 @@ public class SetSDK {
       .filter("type == %@", Histogram.ContainerType.checkins.rawValue)
       .map { Histogram(persisted: $0) } ?? []
     checkInSketch = Occurrences(histograms: Set(checkInHistograms), basis: .day)
+
+    let transitionLogs: [TransitionLog] = realm.value?.objects(RealmTransitionLog.self)
+      .sorted(by: {$0.leftStart < $1.leftStart})
+      .map { TransitionLog(persisted: $0) } ?? []
+    transitionLogsSketch = TransitionLogs(logs: transitionLogs)
   }
 
   private func createRealm(userId: String) {
@@ -377,6 +392,7 @@ public class SetSDK {
       errorHandler?(.internalError)
     }
   }
+
 }
 
 // MARK: Static
@@ -459,6 +475,22 @@ public extension SetSDK {
     return instance.getLatestTrips(withDepth: depth)
   }
 
+  public static func syncPointsFromServer() -> Observable<Void> {
+    return instance.syncPointsFromServer()
+  }
+
+  public static func testSync(begin: Date, end: Date) {
+    return instance.testSync(begin: begin, end: end)
+  }
+
+  public static func getPlaces() -> Variable<(Set<Place>, SketchUpdate<Place>)?> {
+    return places
+  }
+
+  public static func getLocation() -> Variable<SetPoint?> {
+    return location
+  }
+
   // MARK: Internal test helper methods
 
   internal static func getStateInstance() -> (current: SetTransitionState?, last: SetTransitionState?) {
@@ -488,21 +520,9 @@ public extension SetSDK {
     return instance.nextFromUnknown(leftId: lastKnownPlace.id,
                                                                  time: lastKnownState.end)
   }
-  
-  public static func syncPointsFromServer() -> Observable<Void> {
-    return instance.syncPointsFromServer()
-  }
-  
-  public static func testSync(begin: Date, end: Date) {
-    return instance.testSync(begin: begin, end: end)
-  }
 
-  public static func getPlaces() -> Variable<(Set<Place>, SketchUpdate<Place>)?> {
-    return places
-  }
-
-  public static func getLocation() -> Variable<SetPoint?> {
-    return location
+  internal static func printTransitionLogs() {
+    instance.transitionLogsSketch.printAll()
   }
 
 }

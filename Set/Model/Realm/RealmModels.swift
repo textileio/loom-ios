@@ -111,3 +111,19 @@ class RealmSetTransitionState: Object {
     return "id"
   }
 }
+
+class RealmTransitionLog: Object {
+  dynamic var id: String = ""
+  dynamic var leftId: String = ""
+  dynamic var leftStart: Date = Date()
+  dynamic var leftEnd: Date = Date()
+  dynamic var leftDuration: Int = 0
+  dynamic var rightId: String = ""
+  dynamic var rightStart: Date = Date()
+  dynamic var predictedId: String? = nil
+  dynamic var predictedStart: Date? = nil
+
+  override static func primaryKey() -> String? {
+    return "id"
+  }
+}

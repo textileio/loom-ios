@@ -3,7 +3,6 @@ import RxSwift
 import CoreLocation
 
 extension ObservableType where Self.E == SetPoint {
-
   func filterForPlaceness() -> Observable<CLLocation> {
     return self
       .filter { point in
