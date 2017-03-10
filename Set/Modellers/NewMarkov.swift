@@ -43,7 +43,7 @@ extension SetSDK {
       X = weekDaySketch.valueOf(atTime)
       if let daily = weekDaySketch.find(byAssociation: byAssociation) {
         // Setting withWindow = 0 should just give us plain old PDF
-        weekProb = daily.probWindow(X, withWindow: 1, isCentered: true)
+        weekProb = daily.probWindow(X, withWindow: 0, isCentered: true)
       }
       occProb *= weekProb
     }
@@ -65,7 +65,7 @@ extension SetSDK {
       // we adjust 'up' using the cinProb probability...
     }
     occProb = (1 - coutProb)
-
+    
     if useWeekday {
       var weekProb = 0.0
       let X = weekDaySketch.valueOf(atTime)
@@ -92,10 +92,13 @@ extension SetSDK {
     let allTransitionsCount = targets.reduce(0) { $0.0 + $0.1.count }
 
     // We aren't going to worry about the day of week right now
-    let useWeekday = false
+    var useWeekday = false
 
     // Exit to signal that this is an unknown state
     if allTransitionsCount < 1 { return nil }
+//    else if allTransitionsCount > 2 {
+//      useWeekday = true
+//    }
 
     // Else, let's find some results...
     var results = [(id: String, rawProb: Double, timeProb: Double,
