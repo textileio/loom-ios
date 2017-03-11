@@ -355,8 +355,10 @@ public class SetSDK {
       .map { Histogram(persisted: $0) } ?? []
 
     let occKeys = Set(occurrenceHistograms.filter{ $0.association != nil }.map{ $0.association! })
+
     print("counts", occKeys.count, occurrenceHistograms.count)
 
+    var additions = [OccurrencesInput]()
     if let realm = realm.value {
       // find all the unique Histogram keys, by Association value
       let occKeys = Set(occurrenceHistograms.filter{ $0.association != nil }.map{ $0.association! })
@@ -374,10 +376,13 @@ public class SetSDK {
             realm.objects(RealmHistogram.self)
               .filter("type == %@", Histogram.ContainerType.occurrences.rawValue)
           )
+
+          occurrenceHistograms = [Histogram]()
+
         }
       }
     }
-
+    
     occurrencesSketch = Occurrences(histograms: Set(occurrenceHistograms), basis: .day)
 
     let weekdayHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)

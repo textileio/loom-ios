@@ -17,7 +17,9 @@ extension ObservableType where Self.E == SketchUpdate<Place> {
         } else {
           addOccurrenceUpdates = nil
         }
-
+        for merge in placesSketchUpdate.merged {
+          print("Merge", merge.0.id, merge.1.id)
+        }
         let mergeOccurrenceUpdates = placesSketchUpdate.merged.map { merge in
           return occurrencesSketch.merge(merge.0.id, withId: merge.1.id)
         }
