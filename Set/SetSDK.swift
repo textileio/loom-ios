@@ -350,9 +350,39 @@ public class SetSDK {
     let transitions: [Transition] = realm.value?.objects(RealmTransition.self).map { Transition(persisted: $0) } ?? []
     transitionsSketch = Transitions(transitions: Set(transitions))
 
-    let occurrenceHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
+    var occurrenceHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
       .filter("type == %@", Histogram.ContainerType.occurrences.rawValue)
       .map { Histogram(persisted: $0) } ?? []
+
+    let occKeys = Set(occurrenceHistograms.filter{ $0.association != nil }.map{ $0.association! })
+
+    print("counts", occKeys.count, occurrenceHistograms.count)
+
+    var additions = [OccurrencesInput]()
+    if let realm = realm.value {
+      // find all the unique Histogram keys, by Association value
+      let occKeys = Set(occurrenceHistograms.filter{ $0.association != nil }.map{ $0.association! })
+      // if we have less Association ids than we do for Histograms, 
+      // then we know we have the mix up
+      if occKeys.count < occurrenceHistograms.count {
+        try! realm.write {
+          for id in occurrenceHistograms.map ({ $0.id }) {
+            realm.delete (
+              realm.objects(RealmBin.self)
+                .filter("parentId == %@", id)
+            )
+          }
+          realm.delete (
+            realm.objects(RealmHistogram.self)
+              .filter("type == %@", Histogram.ContainerType.occurrences.rawValue)
+          )
+
+          occurrenceHistograms = [Histogram]()
+
+        }
+      }
+    }
+    
     occurrencesSketch = Occurrences(histograms: Set(occurrenceHistograms), basis: .day)
 
     let weekdayHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)

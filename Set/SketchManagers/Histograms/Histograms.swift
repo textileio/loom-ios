@@ -20,18 +20,37 @@ extension Histograms {
    */
   mutating func merge(_ primaryId: String, withId: String, kmax: Int? = nil) -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) {
     var update = SketchUpdate<Histogram>()
-    guard let primary = find(byAssociation: primaryId), let with = find(byAssociation: withId) else {
+    guard let with = find(byAssociation: withId) else {
       return (update, SketchUpdate<Bin>())
     }
-    
+
+    // This gets split out from the first guard
+    // the reason is that sometimes a merge of two places 
+    // can happen, when the primary histogram didn't exist yet
+    // example, no checkout was ever recorded in the primary place
+    // so no checkout histogram had been created yet
+    var target = find(byAssociation: primaryId)
+    if target == nil {
+      let newHist = Histogram(association: primaryId, type: with.type)
+      histograms.insert(newHist)
+      update.added.insert(newHist)
+      target = newHist
+    }
+    guard let primary = target else {
+      return (update, SketchUpdate<Bin>())
+    }
+
     if with.count == 0 { // Probably using sum here
       histograms.remove(with)
       update.removed.insert(with)
       return (update, SketchUpdate<Bin>())
     }
+
+    var changedKeys = [Bin]()
     for bin in with.bins {
       bin.parentId = primary.id
       primary.sortedInsert(bin)
+      changedKeys.append(bin)
     }
     primary.addCount(with.count)
 
@@ -40,18 +59,11 @@ extension Histograms {
     } else if with.kmax > primary.kmax {
       primary.kmax = with.kmax
     }
+    primary.domainMin = min(with.domainMin, primary.domainMin)
+    primary.domainMax = max(with.domainMax, primary.domainMax)
 
-    if primary.domainMin == DBL_MAX && with.domainMin != DBL_MAX {
-      primary.domainMin = with.domainMin
-    } else if with.domainMin != DBL_MAX {
-      primary.domainMin = Double(min(primary.domainMin, with.domainMin))
-    }
-    if primary.domainMax == DBL_MIN && with.domainMax != DBL_MIN {
-      primary.domainMax = with.domainMax
-    } else if with.domainMax != DBL_MIN {
-      primary.domainMax = Double(max(primary.domainMax, with.domainMax))
-    }
     var binUpdates = primary.trim()
+    changedKeys.forEach { binUpdates.changed.insert($0) }
 
     update.merged.append((primary, with))
     update.changed.insert(primary)
