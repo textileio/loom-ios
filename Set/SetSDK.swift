@@ -356,78 +356,28 @@ public class SetSDK {
 
     let occKeys = Set(occurrenceHistograms.filter{ $0.association != nil }.map{ $0.association! })
     print("counts", occKeys.count, occurrenceHistograms.count)
-    if false {
+
     if let realm = realm.value {
       // find all the unique Histogram keys, by Association value
       let occKeys = Set(occurrenceHistograms.filter{ $0.association != nil }.map{ $0.association! })
-      // if we have less Association ids than we do for Histograms, then we know we have the mix up
+      // if we have less Association ids than we do for Histograms, 
+      // then we know we have the mix up
       if occKeys.count < occurrenceHistograms.count {
-        var cleanedOccurrenceHistograms = [Histogram]()
-        for occKey in occKeys {
-          // sorted by count, so we move bins to the largest histogram
-          let group = occurrenceHistograms.filter { $0.association == occKey }.sorted(by: {$0.count > $1.count})
-          if group.count > 0 {
-            // Select the one we'll keep
-            let primary = group[0]
-            for i in 1..<group.count {
-              // Go through each of the next ones and merge their data into the primary
-              let dropper = group[i]
-              // if the dropper has data
-              if dropper.count > 0 {
-                // sort insert each bin into our primary histogram
-                for bin in dropper.bins {
-                  if bin.center > 7 { // do our best to filter out the weekday bins
-                    bin.parentId = primary.id
-                    primary.sortedInsert(bin)
-                  }
-                }
-                primary.addCount(dropper.count)
-                // update our kmax if needed
-                if primary.kmax < dropper.kmax {
-                  primary.kmax = dropper.kmax
-                }
-                // update our domains
-                primary.domainMin = min(primary.domainMin, dropper.domainMin)
-                primary.domainMax = max(primary.domainMax, dropper.domainMax)
-              }
-              // update all the dropped histo bins to have the new id of the parent
-              // then drop the dropper
-              try! realm.write {
-                for bin in realm.objects(RealmBin.self)
-                  .filter("parentId == %@", dropper.id) {
-                    bin.parentId = primary.id
-                }
-                realm.delete(
-                  realm.objects(RealmHistogram.self)
-                    .filter("id == %@", dropper.id)
-                )
-              }
-            }
-
-            let binUpdates = primary.trim()
-            try! realm.write {
-              binUpdates.added.forEach { view in
-                realm.add(view.persistableRepresentation)
-              }
-              binUpdates.changed.forEach { view in
-                realm.add(view.persistableRepresentation, update: true)
-              }
-              binUpdates.removed.forEach { view in
-                let predicate = NSPredicate(format: "id = %@", view.id)
-                realm.objects(RealmBin.self).filter(predicate).forEach {
-                  realm.delete($0)
-                }
-              }
-            }
-
-            cleanedOccurrenceHistograms.append(primary)
+        try! realm.write {
+          for id in occurrenceHistograms.map ({ $0.id }) {
+            realm.delete (
+              realm.objects(RealmBin.self)
+                .filter("parentId == %@", id)
+            )
+            realm.delete (
+              realm.objects(RealmHistogram.self)
+                .filter("type == %@", Histogram.ContainerType.occurrences.rawValue)
+            )
           }
         }
-        // update with our cleaned list
-        occurrenceHistograms = cleanedOccurrenceHistograms
       }
     }
-    }
+
     occurrencesSketch = Occurrences(histograms: Set(occurrenceHistograms), basis: .day)
 
     let weekdayHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
