@@ -369,11 +369,11 @@ public class SetSDK {
               realm.objects(RealmBin.self)
                 .filter("parentId == %@", id)
             )
-            realm.delete (
-              realm.objects(RealmHistogram.self)
-                .filter("type == %@", Histogram.ContainerType.occurrences.rawValue)
-            )
           }
+          realm.delete (
+            realm.objects(RealmHistogram.self)
+              .filter("type == %@", Histogram.ContainerType.occurrences.rawValue)
+          )
         }
       }
     }
