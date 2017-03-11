@@ -369,25 +369,24 @@ public class SetSDK {
             for i in 1..<group.count {
               // Go through each of the next ones and merge their data into the primary
               let dropper = group[i]
-              if dropper.count == 0 {
-                // straight drop the histogram, no bins to care about
-              }
-              // sort insert each bin into our primary histogram
-              for bin in dropper.bins {
-                if bin.center > 7 { // do our best to filter out the weekday bins
-                  bin.parentId = primary.id
-                  primary.sortedInsert(bin)
+              // if the dropper has data
+              if dropper.count > 0 {
+                // sort insert each bin into our primary histogram
+                for bin in dropper.bins {
+                  if bin.center > 7 { // do our best to filter out the weekday bins
+                    bin.parentId = primary.id
+                    primary.sortedInsert(bin)
+                  }
                 }
+                primary.addCount(dropper.count)
+                // update our kmax if needed
+                if primary.kmax < dropper.kmax {
+                  primary.kmax = dropper.kmax
+                }
+                // update our domains
+                primary.domainMin = min(primary.domainMin, dropper.domainMin)
+                primary.domainMax = max(primary.domainMax, dropper.domainMax)
               }
-              primary.addCount(dropper.count)
-              // update our kmax if needed
-              if primary.kmax < dropper.kmax {
-                primary.kmax = dropper.kmax
-              }
-              // update our domains
-              primary.domainMin = min(primary.domainMin, dropper.domainMin)
-              primary.domainMax = max(primary.domainMax, dropper.domainMax)
-
               // drop all the bins of the dropper from realm
               // then drop the dropper
               try! realm.write {
