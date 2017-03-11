@@ -362,7 +362,8 @@ public class SetSDK {
       if occKeys.count < occurrenceHistograms.count {
         var cleanedOccurrenceHistograms = [Histogram]()
         for occKey in occKeys {
-          let group = occurrenceHistograms.filter { $0.association == occKey }
+          // sorted by count, so we move bins to the largest histogram
+          let group = occurrenceHistograms.filter { $0.association == occKey }.sorted(by: {$0.count > $1.count})
           if group.count > 0 {
             // Select the one we'll keep
             let primary = group[0]
