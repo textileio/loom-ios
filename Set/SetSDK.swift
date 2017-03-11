@@ -354,7 +354,9 @@ public class SetSDK {
       .filter("type == %@", Histogram.ContainerType.occurrences.rawValue)
       .map { Histogram(persisted: $0) } ?? []
 
-
+    let occKeys = Set(occurrenceHistograms.filter{ $0.association != nil }.map{ $0.association! })
+    print("counts", occKeys.count, occurrenceHistograms.count)
+    if false {
     if let realm = realm.value {
       // find all the unique Histogram keys, by Association value
       let occKeys = Set(occurrenceHistograms.filter{ $0.association != nil }.map{ $0.association! })
@@ -388,21 +390,36 @@ public class SetSDK {
                 primary.domainMin = min(primary.domainMin, dropper.domainMin)
                 primary.domainMax = max(primary.domainMax, dropper.domainMax)
               }
-              // drop all the bins of the dropper from realm
+              // update all the dropped histo bins to have the new id of the parent
               // then drop the dropper
               try! realm.write {
-                realm.delete(
-                  realm.objects(RealmBin.self)
-                  .filter("parentId == %@", dropper.id)
-                )
+                for bin in realm.objects(RealmBin.self)
+                  .filter("parentId == %@", dropper.id) {
+                    bin.parentId = primary.id
+                }
                 realm.delete(
                   realm.objects(RealmHistogram.self)
                     .filter("id == %@", dropper.id)
                 )
               }
             }
-            // HOW TO HANDLE THE UPDATEs
-            var binUpdates = primary.trim()
+
+            let binUpdates = primary.trim()
+            try! realm.write {
+              binUpdates.added.forEach { view in
+                realm.add(view.persistableRepresentation)
+              }
+              binUpdates.changed.forEach { view in
+                realm.add(view.persistableRepresentation, update: true)
+              }
+              binUpdates.removed.forEach { view in
+                let predicate = NSPredicate(format: "id = %@", view.id)
+                realm.objects(RealmBin.self).filter(predicate).forEach {
+                  realm.delete($0)
+                }
+              }
+            }
+
             cleanedOccurrenceHistograms.append(primary)
           }
         }
@@ -410,7 +427,7 @@ public class SetSDK {
         occurrenceHistograms = cleanedOccurrenceHistograms
       }
     }
-
+    }
     occurrencesSketch = Occurrences(histograms: Set(occurrenceHistograms), basis: .day)
 
     let weekdayHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
