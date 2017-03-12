@@ -98,7 +98,7 @@ class TransitionLogs: Sketch {
           log.leftDuration = Int(log.leftEnd.timeIntervalSince(log.leftStart))
           update.changed.insert(log)
 
-          if removals.count == 0 || removals[removals.count - 1] < i - 1 {
+          if !removals.contains(i - 1) {
             removals.append(i - 1)
             update.removed.insert(logs[i - 1])
           }
@@ -112,15 +112,15 @@ class TransitionLogs: Sketch {
           logs[i + 1].leftDuration = Int(logs[i + 1].leftEnd.timeIntervalSince(logs[i + 1].leftStart))
           update.changed.insert(logs[i + 1])
 
-          if removals.count == 0 || removals[removals.count - 1] < i {
+          if !removals.contains(i) {
             removals.append(i)
-            update.removed.insert(logs[i - 1])
+            update.removed.insert(logs[i])
           }
         }
       }
     }
 
-    for removal in removals {
+    for removal in removals.reversed() {
       logs.remove(at: removal)
     }
 
