@@ -6,16 +6,6 @@ class AuthenticatedProvider: RxMoyaProvider<SetAPI> {
   
   weak var apiClient: SetAPIClient!
   
-  override func request(_ endpoint: SetAPI) -> Observable<Response> {
-    return Observable.deferred {
-      let actualRequest = super.request(endpoint)
-      return self.authenticateEndpoint(endpoint)
-        .flatMap { _ in
-          return actualRequest
-        }
-    }
-  }
-  
   public override init(
     endpointClosure: @escaping MoyaProvider<SetAPI>.EndpointClosure = MoyaProvider.defaultEndpointMapping,
     requestClosure: @escaping MoyaProvider<SetAPI>.RequestClosure = MoyaProvider.defaultRequestMapping,
@@ -25,6 +15,40 @@ class AuthenticatedProvider: RxMoyaProvider<SetAPI> {
     trackInflights: Bool = false
   ) {
     super.init(endpointClosure: endpointClosure, requestClosure: requestClosure, stubClosure: stubClosure, manager: manager, plugins: plugins, trackInflights: trackInflights)
+  }
+  
+  override func request(_ endpoint: SetAPI) -> Observable<Response> {
+    return _request(endpoint)
+  }
+  
+  private func _request(_ endpoint: SetAPI, isRetry: Bool = false) -> Observable<Response> {
+    return Observable.deferred {
+      let actualRequest = super.request(endpoint)
+      return self.authenticateEndpoint(endpoint)
+        .flatMap { _ in
+          return actualRequest
+        }
+        .flatMap { [weak self] response -> Observable<Response> in
+          guard let `self` = self else { throw SetError.internalError }
+          if response.statusCode == 401 {
+            if isRetry {
+              return Observable.just(response)
+            }
+            if endpoint.tokenScope == .client {
+              return self.apiClient.registerClient()
+                .flatMap { _ in
+                  return self._request(endpoint, isRetry: true)
+                }
+            } else if endpoint.tokenScope == .user {
+              return self.apiClient.registerUser()
+                .flatMap { _ in
+                  return self._request(endpoint, isRetry: true)
+                }
+            }
+          }
+          return Observable.just(response)
+        }
+    }
   }
   
   private func authenticateEndpoint(_ endpoint: SetAPI) -> Observable<Void> {
