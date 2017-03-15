@@ -257,6 +257,13 @@ public class SetSDK {
       .subscribe(checkOutIn.placesObserver)
       .addDisposableTo(disposeBag)
 
+    // Maintain the transition logs sketch
+    let transitionLogsAdditions = checkOutIn.stateChanges
+      .updateSketch(transitionLogs: transitionLogsSketch)
+    let transitionLogsMerges = placesUpdates
+      .updateSketch(transitionLogs: transitionLogsSketch)
+    let transitionLogsUpdates = Observable.of(transitionLogsAdditions, transitionLogsMerges).merge().shareReplay(0)
+
     // Maintain checkouts sketch
     let checkOutAdditions = checkOutIn.stateChanges
       .updateSketch(checkOuts: checkOutSketch)
@@ -292,13 +299,6 @@ public class SetSDK {
     // Maintain the durations sketch
     let durationsUpdates = transitionsUpdates
       .updateSketch(durations: durationsSketch)
-
-    // Maintain the transition logs sketch
-    let transitionLogsAdditions = checkOutIn.stateChanges
-      .updateSketch(transitionLogs: transitionLogsSketch)
-    let transitionLogsMerges = placesUpdates
-      .updateSketch(transitionLogs: transitionLogsSketch)
-    let transitionLogsUpdates = Observable.of(transitionLogsAdditions, transitionLogsMerges).merge().shareReplay(0)
 
     if let realm = realm.value, usingPersistence {
       // Subscribe database writers to the components we are interested in persisting
