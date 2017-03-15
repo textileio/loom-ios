@@ -1,8 +1,102 @@
 import Foundation
 import RealmSwift
+import Realm
+
+class Token: Object {
+  dynamic var accessToken: String = ""
+  dynamic var accessTokenExpiration: Date = Date()
+  dynamic var refreshToken: String = ""
+  dynamic var refreshTokenExpiration: Date = Date()
+  dynamic var subjectId: String = ""
+  dynamic var scope: String = TokenScope.none.rawValue
+  
+  override static func primaryKey() -> String? {
+    return "scope"
+  }
+  
+  func isValidForSubjectId(_ subjectId: String) -> Bool {
+    return subjectId == self.subjectId && accessTokenExpiration.compare(Date()) == .orderedDescending
+  }
+}
+
+enum TokenScope: String {
+  case none = "none"
+  case client = "client"
+  case user = "user"
+}
+
+class TokenData {
+  
+  static private(set) var instance: TokenData!
+  
+  private var clientToken: Token?
+  private var userToken: Token?
+  
+  private let realm: Realm
+  
+  static func initialize(realm: Realm) {
+    instance = TokenData(realm: realm)
+  }
+  
+  func tokenForScope(_ tokenScope: TokenScope) -> Token? {
+    return realm.object(ofType: Token.self, forPrimaryKey: tokenScope.rawValue)
+  }
+  
+  func set(token: Token, forScope scope: TokenScope) {
+    guard scope != .none else { return }
+    token.scope = scope.rawValue
+    try! realm.write {
+      realm.add(token, update: true)
+    }
+  }
+  
+  func clearTokenForScope(_ scope: TokenScope) {
+    if let token = tokenForScope(scope) {
+      try! realm.write {
+        realm.delete(token)
+      }
+    }
+  }
+  
+  func clearAllTokens() {
+    clearTokenForScope(.client)
+    clearTokenForScope(.user)
+  }
+  
+  private init(realm: Realm) {
+    self.realm = realm
+  }
+}
 
 class RealmAppData: Object {
-  dynamic var lastAppTokenVerification: Date?
+  dynamic var lastAppTokenVerification: Date? // TODO: Remove this i think
+  dynamic var clientToken: String?
+  dynamic var clientTokenExpiration: Date?
+  dynamic var clientRefreshToken: String?
+  dynamic var userToken: String?
+  dynamic var userTokenExpiration: Date?
+  dynamic var userRefreshToken: String?
+  
+  func invalidateClientToken() throws {
+    try self.realm?.write {
+      self.clientToken = nil
+      self.clientTokenExpiration = nil
+      self.clientRefreshToken = nil
+    }
+  }
+  
+  func invalidateUserToken() throws {
+    try self.realm?.write {
+      self.userToken = nil
+      self.userTokenExpiration = nil
+      self.userRefreshToken = nil
+    }
+  }
+  
+  func invalidateAllTokens() throws {
+    try invalidateClientToken()
+    try invalidateUserToken()
+  }
 }
 
 public class RealmPoint: Object {

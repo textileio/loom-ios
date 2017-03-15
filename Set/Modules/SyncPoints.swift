@@ -5,17 +5,15 @@ import Action
 
 class SyncPoints {
   
-  let realm: Realm
-  let userId: String
+  private let realm: Realm
+  private let apiClient: SetAPIClient
+  private let reachabilityService: ReachabilityService
   
-  let disposeBag = DisposeBag()
+  private let disposeBag = DisposeBag()
   
   private let MinBatchSize = 48
   private let MinBatchSizeNoWifi = 48
   private let MaxBatchSize = 10000
-  
-  private let reachabilityService: ReachabilityService
-  private let apiClient = SetAPIClient.instance
   
   private lazy var syncPointsAction: Action<Void, Void> = Action(
     enabledIf: self.reachabilityService.reachability.map { $0.reachable },
@@ -24,9 +22,9 @@ class SyncPoints {
     }
   )
   
-  init(realm: Realm, userId: String) {
+  init(realm: Realm, apiClient: SetAPIClient) {
     self.realm = realm
-    self.userId = userId
+    self.apiClient = apiClient
     reachabilityService = try! DefaultReachabilityService()
     
     let points = realm.objects(RealmPoint.self)
@@ -55,7 +53,7 @@ class SyncPoints {
             let endCount = min(self.MaxBatchSize, points.count)
             let pointsToUpload = points[0..<endCount]
             let pointsArray = Array(pointsToUpload)
-            return self.apiClient.uploadPoints(pointsArray, forUserId: self.userId)
+            return self.apiClient.uploadPoints(pointsArray)
           }
         }
       }
