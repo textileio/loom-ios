@@ -4,7 +4,6 @@ import RealmSwift
 import RxSwift
 import RxRealm
 import Sketches
-import SwiftyJSON
 
 protocol Persistable {
   associatedtype PersistableType: Object

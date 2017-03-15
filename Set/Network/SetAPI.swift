@@ -1,24 +1,17 @@
 import Moya
+import SwiftyJSON
 
 enum SetAPI {
-  case signUp(displayName: String, authorization: String)
-  case login(authorization: String)
-  case verify(userId: String, token: String)
-  case uploadPoints(userId: String, pointsJSON: [[String: Any]])
-  case getPoints(userId: String, start: Date, stop: Date)
-  case syncTransitionLogs(userId: String, actionsJSON: [[String: Any]])
+  case registerClient(clientId: String, clientSecret: String)
+  case registerUser(clientId: String, userId: String)
+  case createUser(clientId: String)
+  case refreshToken(expiredToken: String, refreshToken: String)
+  case uploadPoints(clientId: String, userId: String, pointsJSON: [[String: Any]])
+  case getPoints(clientId: String, userId: String, start: Date, stop: Date)
+  case syncTransitionLogs(clientId: String, userId: String, actionsJSON: [[String: Any]])
 }
 
 extension SetAPI: TargetType {
-
-  static let endpointClosure: MoyaProvider<SetAPI>.EndpointClosure = { (target: SetAPI) -> Endpoint<SetAPI> in
-    let defaultEndpoint = MoyaProvider.defaultEndpointMapping(for: target)
-    let withEncoding = defaultEndpoint.adding(newParameterEncoding: target.parameterEncoding)
-    if let headers = target.additionalHeaders {
-      return withEncoding.adding(newHTTPHeaderFields: headers)
-    }
-    return withEncoding
-  }
 
   var baseURL: URL {
     for bundle in Bundle.allFrameworks {
@@ -31,24 +24,24 @@ extension SetAPI: TargetType {
 
   var path: String {
     switch self {
-    case .signUp:
-      return "/users"
-    case .login:
-      return "/users/login"
-    case .verify(let userId, _):
-      return "/users/\(userId)/verify"
-    case .uploadPoints(let userId, _):
-      return "/users/\(userId)/points"
-    case .getPoints(let userId, _, _):
-      return "/users/\(userId)/points"
-    case .syncTransitionLogs(let userId, _):
-      return "/users/\(userId)/logs/transitions"
+    case .registerClient:
+      return "/applications/register"
+    case .registerUser(let clientId, _), .createUser(let clientId):
+      return "/applications/\(clientId)/users/register"
+    case .refreshToken:
+      return "/auth/token"
+    case .uploadPoints(let clientId, let userId, _), .getPoints(let clientId, let userId, _, _):
+      return "/applications/\(clientId)/users/\(userId)/points"
+    case .syncTransitionLogs(let clientId, let userId, _):
+      return "/applications/\(clientId)/users/\(userId)/logs/transitions"
     }
   }
 
   var method: Moya.Method {
     switch self {
-    case .signUp, .login, .verify, .uploadPoints, .syncTransitionLogs:
+    case .registerUser, .uploadPoints:
+      return .put
+    case .registerClient, .createUser, .refreshToken, .syncTransitionLogs:
       return .post
     case .getPoints:
       return .get
@@ -57,25 +50,33 @@ extension SetAPI: TargetType {
 
   var parameters: [String : Any]? {
     switch self {
-    case .signUp(let displayName, _):
+    case .registerClient(let clientId, let clientSecret):
       return [
-        "display_name": displayName
+        "client_id": clientId,
+        "client_secret": clientSecret
       ]
-    case .login(let authorization):
-      return ["x-set-authorization": authorization]
-    case .verify(_, _):
-      return [:]
-    case .uploadPoints(_, let pointsJSON):
+    case .registerUser(_, let userId):
+      return [
+        "id": userId
+      ]
+    case .createUser:
+      return nil
+    case .refreshToken(let expiredToken, let refreshToken):
+      return [
+        "access_token" : expiredToken,
+        "refresh_token": refreshToken
+      ]
+    case .uploadPoints(_, _, let pointsJSON):
       return [
         "features": pointsJSON,
         "type": "FeatureCollection"
       ]
-    case .getPoints(_, let start, let stop):
+    case .getPoints(_, _, let start, let stop):
       return [
         "start": start.iso8601,
         "stop": stop.iso8601
       ]
-    case .syncTransitionLogs(_, let actionsJSON):
+    case .syncTransitionLogs(_, _, let actionsJSON):
       return [
         "actions": actionsJSON
       ]
@@ -84,38 +85,59 @@ extension SetAPI: TargetType {
 
   var sampleData: Data {
     switch self {
-    case .signUp, .login, .verify:
-      return "".utf8Encoded
-    case .uploadPoints, .getPoints, .syncTransitionLogs:
+    case .registerClient, .registerUser, .createUser, .refreshToken:
+      return futureExpiringTokenFromData(stubbedResponse("Token"))
+    default:
       return "".utf8Encoded
     }
   }
 
   var task: Task {
     switch self {
-    case .signUp, .login, .verify, .uploadPoints, .getPoints, .syncTransitionLogs:
+    case .registerClient, .registerUser, .createUser, .refreshToken, .uploadPoints, .getPoints, .syncTransitionLogs:
       return .request
     }
   }
 
   var parameterEncoding: Moya.ParameterEncoding {
     switch self {
-    case .signUp, .login, .verify, .uploadPoints, .syncTransitionLogs:
+    case .registerClient, .registerUser, .createUser, .refreshToken, .uploadPoints, .syncTransitionLogs:
       return JSONEncoding.default
     case .getPoints:
       return URLEncoding.queryString
     }
   }
+}
 
-  var additionalHeaders: [String: String]? {
+// MARK - Custom stuff
+
+extension SetAPI {
+  
+  var tokenScope: TokenScope {
     switch self {
-    case .signUp(_, let authorization):
-      return ["x-set-authorization": authorization]
-    case .verify(_, let token):
-      return ["Authorization": "Bearer \(token)"]
+    case .registerClient:
+      return .none
+    case .registerUser, .createUser:
+        return .client
+    case .uploadPoints, .getPoints:
+      return .user
     default:
-      return nil
+      return .none
     }
   }
+  
+  fileprivate func futureExpiringTokenFromData(_ data: Data) -> Data {
+    var json = JSON(data)
+    json["expires_at"] = JSON(Date(timeIntervalSinceNow: 60*60*24*7).timeIntervalSince1970)
+    json["refresh_expires_at"] = JSON(Date(timeIntervalSinceNow: 60*60*24*7).timeIntervalSince1970)
+    return try! json.rawData()
+  }
+}
 
+func stubbedResponse(_ filename: String) -> Data! {
+  @objc class TestClass: NSObject { }
+  
+  let bundle = Bundle(for: TestClass.self)
+  let path = bundle.path(forResource: filename, ofType: "json")
+  return (try? Data(contentsOf: URL(fileURLWithPath: path!)))
 }
