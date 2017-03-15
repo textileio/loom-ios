@@ -35,11 +35,7 @@ class TokenData {
   private let realm: Realm
   
   static func initialize(realm: Realm) {
-    if instance == nil {
-      instance = TokenData(realm: realm)
-    } else {
-      fatalError("TokenData already initialized.")
-    }
+    instance = TokenData(realm: realm)
   }
   
   func tokenForScope(_ tokenScope: TokenScope) -> Token? {
@@ -204,6 +200,22 @@ class RealmSetTransitionState: Object {
   dynamic var type: Int = -1
   dynamic var start: Date = Date()
   dynamic var end: Date = Date()
+
+  override static func primaryKey() -> String? {
+    return "id"
+  }
+}
+
+class RealmTransitionLog: Object {
+  dynamic var id: String = ""
+  dynamic var leftId: String = ""
+  dynamic var leftStart: Date = Date()
+  dynamic var leftEnd: Date = Date()
+  dynamic var leftDuration: Int = 0
+  dynamic var rightId: String = ""
+  dynamic var rightStart: Date = Date()
+  dynamic var predictedId: String? = nil
+  dynamic var predictedStart: Date? = nil
 
   override static func primaryKey() -> String? {
     return "id"

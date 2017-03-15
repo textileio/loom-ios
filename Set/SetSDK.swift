@@ -18,9 +18,7 @@ public struct SetConfiguration {
     
     let provider = AuthenticatedProvider(
       endpointClosure: { (target: SetAPI) -> Endpoint<SetAPI> in
-        let defaultEndpoint = MoyaProvider.defaultEndpointMapping(for: target)
-        let withEncoding = defaultEndpoint.adding(newParameterEncoding: target.parameterEncoding)
-        return withEncoding
+        return MoyaProvider.defaultEndpointMapping(for: target)
       },
       plugins: [AuthenticationHeaderPlugin(), NetworkLoggerPlugin(verbose: true)]
     )
@@ -55,7 +53,6 @@ public class SetSDK {
   internal var apiClient: SetAPIClient!
 
   internal var checkOutIn: SetCheckOutIn!
-
   internal var placesSketch: Places!
   internal var transitionsSketch: Transitions!
   internal var occurrencesSketch: Occurrences!
@@ -63,9 +60,11 @@ public class SetSDK {
   internal var durationsSketch: Durations!
   internal var checkOutSketch: Occurrences!
   internal var checkInSketch: Occurrences!
+  internal var transitionLogsSketch: TransitionLogs!
+
+  internal var realm: Variable<Realm?> = Variable(nil)
 
   private var disposeBag = DisposeBag()
-  private var realm: Variable<Realm?> = Variable(nil)
   private var rawLocationPersistor: RawLocationPersistor!
   private var syncPoints: SyncPoints!
 
@@ -93,7 +92,7 @@ public class SetSDK {
           let `self` = self,
           let state = state,
           let stateId = state.id,
-          let place = (self.placesSketch.places.filter { $0.id == stateId }.first)
+          let place = self.placesSketch.find(byId: stateId)
           else { return nil }
         return (state, place)
     }
@@ -104,8 +103,10 @@ public class SetSDK {
       .asObservable()
       .map { beginningState, endState -> ((SetTransitionState, Place), (SetTransitionState, Place))? in
         guard
-          let beginningPlace = (self.placesSketch.places.filter { $0.id == beginningState.id }.first),
-          let endPlace = (self.placesSketch.places.filter { $0.id == endState.id }.first)
+          let beginningStateId = beginningState.id,
+          let endStateId = endState.id,
+          let beginningPlace = self.placesSketch.find(byId: beginningStateId),
+          let endPlace = self.placesSketch.find(byId: endStateId)
           else { return nil }
         return ((beginningState, beginningPlace), (endState, endPlace))
       }
@@ -113,16 +114,6 @@ public class SetSDK {
       .map { $0! }
     
     return (lastKnownState: lastKnown, lastState: last, stateChanges: changes)
-  }
-
-  fileprivate func getCurrentKnownPlace() -> Place? {
-    guard let currentState = checkOutIn.getCurrent() else {
-      return nil
-    }
-    guard currentState.id == checkOutIn.lastKnownState.value?.id else {
-      return nil
-    }
-    return placesSketch.places.filter { $0.id == checkOutIn.lastKnownState.value?.id }.first
   }
   
   fileprivate func testSync(begin: Date, end: Date) {
@@ -199,7 +190,7 @@ public class SetSDK {
         self?.startModel(withLocationService: configuration.locationService, userId: configuration.userId, usingPersistence: configuration.usingPersistence)
         completion(nil)
       }, onError: { error in
-        if case Moya.Error.statusCode(let response) = error, response.statusCode == 401 {
+        if case Moya.Error.statusCode(let response) = error, response.statusCode == 401 || response.statusCode == 403 {
           completion(.invalidAppToken)
         } else {
           completion(.internalError)
@@ -213,7 +204,7 @@ public class SetSDK {
     disposeBag = DisposeBag()
   }
   
-  private func resetRealm() {
+  internal func resetRealm() {
     try! realm.value?.write {
       realm.value?.deleteAll()
     }
@@ -257,7 +248,6 @@ public class SetSDK {
       })
       .addDisposableTo(disposeBag)
 
-    
     // Subscribe CheckOutIn to placeUpdates
     placesUpdates
       .subscribe(checkOutIn.placesObserver)
@@ -289,7 +279,7 @@ public class SetSDK {
       .updateSketch(transitions: transitionsSketch)
     let transitionsMerges = placesUpdates
       .updateSketch(transitions: transitionsSketch)
-    let transitionsUpdates = Observable.of(transitionsAdditions, transitionsMerges).merge()
+    let transitionsUpdates = Observable.of(transitionsAdditions, transitionsMerges).merge().shareReplay(0)
 
     // Maintain the occurrences sketch
     let occurrencesUpdates = placesUpdates
@@ -298,6 +288,13 @@ public class SetSDK {
     // Maintain the durations sketch
     let durationsUpdates = transitionsUpdates
       .updateSketch(durations: durationsSketch)
+
+    // Maintain the transition logs sketch
+    let transitionLogsAdditions = checkOutIn.stateChanges
+      .updateSketch(transitionLogs: transitionLogsSketch)
+    let transitionLogsMerges = placesUpdates
+      .updateSketch(transitionLogs: transitionLogsSketch)
+    let transitionLogsUpdates = Observable.of(transitionLogsAdditions, transitionLogsMerges).merge()
 
     if let realm = realm.value, usingPersistence {
       // Subscribe database writers to the components we are interested in persisting
@@ -313,19 +310,22 @@ public class SetSDK {
       }
 
       placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      checkOutIn.stateChanges.map { $0.1 }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      checkOutIn.lastKnownState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      checkOutIn.uncertainState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       occurrencesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       weekDayUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       transitionsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkInUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      transitionLogsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
     } else {
       occurrencesUpdates.subscribe {}.addDisposableTo(disposeBag)
       weekDayUpdates.subscribe {}.addDisposableTo(disposeBag)
       durationsUpdates.subscribe {}.addDisposableTo(disposeBag)
       checkInUpdates.subscribe {}.addDisposableTo(disposeBag)
       checkOutUpdates.subscribe {}.addDisposableTo(disposeBag)
+      transitionLogsUpdates.subscribe {}.addDisposableTo(disposeBag)
     }
 
     // Make raw location data public
@@ -347,17 +347,25 @@ public class SetSDK {
     durationsSketch = Durations()
     checkOutSketch = Occurrences(basis: .day)
     checkInSketch = Occurrences(basis: .day)
+    transitionLogsSketch = TransitionLogs()
   }
 
   private func createModelComponentsFromRealm() {
-    let latestRealmSetState = realm.value?.objects(RealmSetTransitionState.self).sorted(byKeyPath: "start", ascending: false).first
-    let latestSetState: SetTransitionState
-    if let realmSetState = latestRealmSetState {
-      latestSetState = SetTransitionState(persisted: realmSetState)
-    } else {
-      latestSetState = SetTransitionState()
+    let lastKnownRealmState = realm.value?.objects(RealmSetTransitionState.self)
+      .filter("type == %@", 0)
+      .sorted(byKeyPath: "end", ascending: false).first
+    var lastKnownState: SetTransitionState? = nil
+    if let lastKnownRealmState = lastKnownRealmState {
+      lastKnownState = SetTransitionState(persisted: lastKnownRealmState)
     }
-    checkOutIn = SetCheckOutIn(state: latestSetState)
+    let uncertainRealmState = realm.value?.objects(RealmSetTransitionState.self)
+      .filter("type == %@", 2)
+      .sorted(byKeyPath: "end", ascending: false).first
+    var uncertainState: SetTransitionState? = nil
+    if let uncertainRealmState = uncertainRealmState {
+      uncertainState = SetTransitionState(persisted: uncertainRealmState)
+    }
+    checkOutIn = SetCheckOutIn(lastKnownState: lastKnownState, uncertainState: uncertainState)
 
     let places: [Place] = realm.value?.objects(RealmPlace.self).map { Place(persisted: $0) } ?? []
     placesSketch = Places(kmax: 2, places: Set(places))
@@ -365,9 +373,39 @@ public class SetSDK {
     let transitions: [Transition] = realm.value?.objects(RealmTransition.self).map { Transition(persisted: $0) } ?? []
     transitionsSketch = Transitions(transitions: Set(transitions))
 
-    let occurrenceHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
+    var occurrenceHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
       .filter("type == %@", Histogram.ContainerType.occurrences.rawValue)
       .map { Histogram(persisted: $0) } ?? []
+
+    let occKeys = Set(occurrenceHistograms.filter{ $0.association != nil }.map{ $0.association! })
+
+    print("counts", occKeys.count, occurrenceHistograms.count)
+
+    var additions = [OccurrencesInput]()
+    if let realm = realm.value {
+      // find all the unique Histogram keys, by Association value
+      let occKeys = Set(occurrenceHistograms.filter{ $0.association != nil }.map{ $0.association! })
+      // if we have less Association ids than we do for Histograms, 
+      // then we know we have the mix up
+      if occKeys.count < occurrenceHistograms.count {
+        try! realm.write {
+          for id in occurrenceHistograms.map ({ $0.id }) {
+            realm.delete (
+              realm.objects(RealmBin.self)
+                .filter("parentId == %@", id)
+            )
+          }
+          realm.delete (
+            realm.objects(RealmHistogram.self)
+              .filter("type == %@", Histogram.ContainerType.occurrences.rawValue)
+          )
+
+          occurrenceHistograms = [Histogram]()
+
+        }
+      }
+    }
+    
     occurrencesSketch = Occurrences(histograms: Set(occurrenceHistograms), basis: .day)
 
     let weekdayHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
@@ -389,6 +427,11 @@ public class SetSDK {
       .filter("type == %@", Histogram.ContainerType.checkins.rawValue)
       .map { Histogram(persisted: $0) } ?? []
     checkInSketch = Occurrences(histograms: Set(checkInHistograms), basis: .day)
+
+    let transitionLogs: [TransitionLog] = realm.value?.objects(RealmTransitionLog.self)
+      .sorted(by: {$0.leftStart < $1.leftStart})
+      .map { TransitionLog(persisted: $0) } ?? []
+    transitionLogsSketch = TransitionLogs(logs: transitionLogs)
   }
 
   private func createRealm(userId: String) throws {
@@ -397,6 +440,7 @@ public class SetSDK {
     config.deleteRealmIfMigrationNeeded = true
     realm.value = try Realm(configuration: config)
   }
+
 }
 
 // MARK: Static
@@ -407,7 +451,7 @@ public extension SetSDK {
 
   fileprivate static var location: Variable<SetPoint?> = Variable(nil)
   fileprivate static var places: Variable<(Set<Place>, SketchUpdate<Place>)?> = Variable(nil)
-
+  
   public static func shutDown() {
     instance.shutDown()
   }
@@ -418,10 +462,6 @@ public extension SetSDK {
 
   public static func getCheckOutInData() -> (lastKnownState: Observable<(SetTransitionState, Place)?>, lastState: Observable<SetTransitionState?>, stateChanges: Observable<((SetTransitionState, Place), (SetTransitionState, Place))>) {
     return instance.getCheckOutInData()
-  }
-
-  public static func getCurrentKnownPlace() -> Place? {
-    return instance.getCurrentKnownPlace()
   }
 
   public static func getNow() -> (state: SetState, timestamp: Date) {
@@ -460,10 +500,19 @@ public extension SetSDK {
     return instance.getLatestTrips(withDepth: depth)
   }
 
+  public static func getPlaces() -> Variable<(Set<Place>, SketchUpdate<Place>)?> {
+    return places
+  }
+
+  public static func getLocation() -> Variable<SetPoint?> {
+    return location
+  }
+
   // MARK: Internal test helper methods
 
   internal static func getStateInstance() -> (current: SetTransitionState?, last: SetTransitionState?) {
-    let lastKnownState = instance.checkOutIn.getCurrent()
+    let currentStates = instance.checkOutIn.getCurrent()
+    let lastKnownState = currentStates.uncertain ?? currentStates.lastKnown
     let lastState = instance.checkOutIn.lastState.value
     return (current: lastKnownState, last: lastState)
   }
@@ -493,12 +542,8 @@ public extension SetSDK {
     return instance.testSync(begin: begin, end: end)
   }
 
-  public static func getPlaces() -> Variable<(Set<Place>, SketchUpdate<Place>)?> {
-    return places
-  }
-
-  public static func getLocation() -> Variable<SetPoint?> {
-    return location
+  internal static func printTransitionLogs() {
+    instance.transitionLogsSketch.printAll()
   }
 
 }

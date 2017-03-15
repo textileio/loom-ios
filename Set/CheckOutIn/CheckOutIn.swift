@@ -5,9 +5,9 @@ import Sketches
 class SetCheckOutIn {
   private let calendar = Calendar.current
   // how long it takes to be certain of a new state
-  private let certaintyThreshold = 60 * 15.0
+  private let certaintyThreshold = 60 * 15.0 // 15 minutes
   /// Minimum minutes allowed out of a current state without checkout
-  private let maximumStateGapThreshold: Int = 60 // one hour
+  private let maximumStateGapThreshold: Int = 60 * 1 // one hour
   /// Maximum minutes allowed in a transition
   private let maximumStateChangeThreshold: Int = 60*4 // four hours
   /// Track the last observed state
@@ -21,8 +21,9 @@ class SetCheckOutIn {
   lazy private(set) var stateChanges: Observable<(SetTransitionState, SetTransitionState)> = self.stateChange
     .asObservable()
     .filter { $0 != nil }
-    .map { $0!}
-  
+    .map { $0! }
+    .shareReplay(0)
+
   lazy private(set) var placesObserver: AnyObserver<SketchUpdate<Place>> = AnyObserver { event in
     if case .next(let placesSketchUpdate) = event {
       if let added = placesSketchUpdate.added.first {
@@ -46,12 +47,14 @@ class SetCheckOutIn {
    Initializes a new CheckOutIn manager.
    
    - Parameters:
-   - state: the currently stored SetState in realm, or none
+   - lastKnownState: the currently stored known SetTransitionState in realm, or none
+   - uncertainState: the currently stored uncertain SetTransitionState in realm, or none
    
    */
-  init(state: SetTransitionState? = nil) {
-    self.lastKnownState.value = state
-    self.lastState.value = state
+  init(lastKnownState: SetTransitionState? = nil, uncertainState: SetTransitionState? = nil) {
+    self.lastKnownState.value = lastKnownState
+    self.lastState.value = lastKnownState
+    self.uncertainState.value = uncertainState
   }
 
   func latestUpdate() -> Date {
@@ -82,10 +85,21 @@ class SetCheckOutIn {
       }
       return
     }
-    
+
     switch (lastState.type, newState.type) {
-    
-    case (.known, .known) where lastState.id == newState.id:
+
+    case (.known, .known) where lastKnownState.id == newState.id:
+      // Calculate the time passed since we left the last known place and returned to there
+      let timeGap = calendar.dateComponents([.minute], from: lastKnownState.end, to: newState.start).minute!
+      // this check would go away if checkout was getting true between points
+      if timeGap < maximumStateGapThreshold {
+        self.lastKnownState.value = lastKnownState.extend(end: newState.end)
+      } else {
+        self.lastKnownState.value = newState
+      }
+      self.uncertainState.value = nil
+
+    case (.known, .known):
       // extend our uncertain location if that's where we are, otherwise fall back to our lastKnown
       if let uncertain = self.uncertainState.value, let unid = uncertain.id, unid == newState.id {
         self.uncertainState.value = uncertain.extend(end: newState.end)
@@ -95,21 +109,17 @@ class SetCheckOutIn {
           self.lastKnownState.value = self.uncertainState.value
           self.uncertainState.value = nil
         }
-      } else if lastKnownState.id == newState.id {
-        // Calculate the time passed since we left the last known place and returned to there
-        let timeGap = calendar.dateComponents([.minute], from: lastKnownState.end, to: newState.start).minute!
-        // this check would go away if checkout was getting true between points
+      } else if lastState.id == newState.id {
+        let timeGap = calendar.dateComponents([.minute], from: lastState.end, to: newState.start).minute!
         if timeGap < maximumStateGapThreshold {
-          self.lastKnownState.value = lastKnownState.extend(end: newState.end)
+          self.lastState.value = lastState.extend(end: newState.end)
+          self.uncertainState.value = lastState
         } else {
-          self.lastKnownState.value = newState
+          self.uncertainState.value = newState
         }
-        self.uncertainState.value = nil
-      } else {
-        self.uncertainState.value = newState
       }
       self.lastState.value = newState
-    
+
     case (.known, .between), (.between, .between):
       //print("Moving from known to between")
       self.lastState.value = newState
@@ -158,22 +168,9 @@ class SetCheckOutIn {
         self.lastState.value = newState
       }
       
-    case (.between, .known) where lastKnownState.id != newState.id,
-         (.known, .known) where lastKnownState.id != newState.id:
+    case (.between, .known):
       // this case can only happen in the (.known, .known)
-      if let uncertain = self.uncertainState.value, uncertain.id == newState.id {
-        self.uncertainState.value = uncertain.extend(end: newState.end)
-        if certaintyThreshold < uncertain.duration {
-          stateChange.value = (self.lastKnownState.value!, self.uncertainState.value!)
-          // our uncertain location just became certain
-          self.lastKnownState.value = self.uncertainState.value
-          self.uncertainState.value = nil
-        }
-      } else {
-        // otherwise we are at a new uncertain state
-        self.uncertainState.value = newState
-      }
-      // and always update our lastState
+      self.uncertainState.value = newState
       self.lastState.value = newState
     default: // case (.known, .unknown):
       self.lastKnownState.value = nil
@@ -182,16 +179,43 @@ class SetCheckOutIn {
   }
   
   func handleMerge(_ merged: (Place, Place)) {
-    if lastKnownState.value?.id == merged.1.id {
-      lastKnownState.value = lastKnownState.value?.update(id: merged.0.id)
+    if let lastKnown = lastKnownState.value, lastKnown.id == merged.1.id {
+      lastKnownState.value = lastKnown.update(id: merged.0.id)
+      // make sure we weren't tracking two of the same state
+      if let uncertain = uncertainState.value, lastKnownState.value?.id == uncertain.id {
+        // Calculate the time passed since we left the last known place and returned to there
+        let timeGap = calendar.dateComponents([.minute], from: lastKnown.end, to: uncertain.start).minute!
+        if timeGap < maximumStateGapThreshold {
+          // We weren't gone for long, so just extend the dutation of our last known place
+          self.lastKnownState.value = lastKnownState.value?.extend(end: uncertain.end)
+        } else {
+          self.lastKnownState.value = uncertainState.value
+        }
+        uncertainState.value = nil
+      }
     }
+
+    if let uncertain = uncertainState.value, uncertain.id == merged.1.id {
+      uncertainState.value = uncertain.update(id: merged.0.id)
+      if let lastKnown = lastKnownState.value, uncertainState.value?.id == lastKnown.id {
+        let timeGap = calendar.dateComponents([.minute], from: lastKnown.end, to: uncertain.start).minute!
+        if timeGap < maximumStateGapThreshold {
+          // We weren't gone for long, so just extend the dutation of our last known place
+          self.lastKnownState.value = lastKnown.extend(end: uncertain.end)
+        } else {
+          self.lastKnownState.value = uncertainState.value
+        }
+        uncertainState.value = nil
+      }
+    }
+
     if lastState.value?.id == merged.1.id {
       lastState.value = lastState.value?.update(id: merged.0.id)
     }
   }
   
-  func getCurrent() -> SetTransitionState? {
-    return uncertainState.value ?? lastKnownState.value ?? nil
+  func getCurrent() -> (uncertain: SetTransitionState?, lastKnown: SetTransitionState?) {
+    return (uncertainState.value, lastKnownState.value)
   }
 
 }

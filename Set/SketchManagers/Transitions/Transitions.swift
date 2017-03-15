@@ -239,6 +239,7 @@ class Transitions: Sketch {
       + transition2.between * Double(transition2.count))
       / totalCount
   }
+
   /**
    Adds a transition
 
@@ -251,6 +252,7 @@ class Transitions: Sketch {
   func merge(_ stateA: String, with stateB: String) -> Observable<SketchUpdate<Transition>> {
     return Observable.just(merge(stateA, with: stateB))
   }
+
   /**
    Get latest transitions by timestamp
 

@@ -34,10 +34,11 @@ public extension SetSDK {
   internal func getDepartureFromUnknown(fromKnownStateId stateId: String, withEnd end: Date, withWindow window: TimeInterval = 300.0) -> SetTimePrediction {
     let calendar = Calendar.current
     // This section just makes the api always give back whole 5 minute dates
-    // I needed to do this, or the minor variations between a prediction now and another one 10 seconds from now, may make the predicted exit data move around a bit
-    // find nearest whole 15 minutes
+    // I needed to do this, or the minor variations between a prediction now
+    // and another one 10 seconds from now, may make the predicted exit data
+    // move around a bit (find nearest whole 15 minutes)
     var finalDate = roundTimeUpToWhole(end, minutes: 15)
-    // how far forward to look for an optimal checkout, 15 hours
+    // How far forward to look for an optimal checkout, 15 hours
     let maxForwardWindow = 60*60*5.0
     // Get the CheckOut Histogram for the state
     let checkout = checkOutSketch.find(byAssociation: stateId)
@@ -48,7 +49,8 @@ public extension SetSDK {
       if checkoutX < checkout.domainMin && checkout.domainMin - checkoutX < maxForwardWindow {
         // The minCheckout we've seen before is less then our scan, take it!
         let bestCheckout = checkout.bins.first?.center
-        confidence = checkout.pdf(bestCheckout!.nextUp) // use PDF because CDF will be <>0
+        // Use probWindow because we want PDF over window with 'edge' wrapping
+        confidence = checkout.probWindow(bestCheckout!.nextUp, withWindow: 60.0 * 15)
         finalDate = calendar.date(byAdding: .second, value: Int(bestCheckout! - checkoutX), to: finalDate)!
       } else if checkoutX > checkout.domainMax {
         // We've never stayed this late before, so let's check our Duration data for our best guess
