@@ -34,12 +34,12 @@ class SetAPIClient {
       }
   }
 
-  func syncTransitionLogs(_ actions: [RealmSyncAction], forUserId userId: String) -> Observable<[RealmSyncAction]> {
+  func syncTransitionLogs(_ actions: [SyncAction], forUserId userId: String) -> Observable<[SyncAction]> {
     let actionsJSON = actions.map { $0.toJSON() }
     return provider.request(.syncTransitionLogs(userId: userId, actionsJSON: actionsJSON))
       .filterSuccessfulStatusCodes()
       .map { _ in return actions }
-      .catchError { error -> Observable<[RealmSyncAction]> in
+      .catchError { error -> Observable<[SyncAction]> in
         throw error
       }
   }

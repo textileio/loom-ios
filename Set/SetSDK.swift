@@ -85,6 +85,7 @@ public class SetSDK {
     let locationService = SyncedPointsLocationService(userId: userId, start: begin, stop: end)
     SetSDK.locationService = locationService
     SetSDK.usingPersistence = false
+    SetSDK.usingLogging = false
     
     launch(validatingAppToken: false) { _ in }
     
@@ -117,7 +118,7 @@ public class SetSDK {
         else {
           fatalError("Unititialized SetSDK. Call SetSDK.initialize() before launching!")
         }
-      self?.startModel(withLocationService: locationService, userId: userId, usingPersistence: true)
+      self?.startModel(withLocationService: locationService, userId: userId, usingPersistence: true, usingLogging: false)
     })
     .flatMap { locationService in
       return locationService.locationData
@@ -132,6 +133,7 @@ public class SetSDK {
     guard let appToken = SetSDK.appToken,
       let userId = SetSDK.userId,
       let usingPersistence = SetSDK.usingPersistence,
+      let usingLogging = SetSDK.usingLogging,
       let locationService = SetSDK.locationService
       else {
         errorHandler(SetError.sdkNotInitialized)
@@ -140,33 +142,33 @@ public class SetSDK {
     
     createRealm(userId: userId)
     
-    startModel(withLocationService: locationService, userId: userId, usingPersistence: usingPersistence)
+    startModel(withLocationService: locationService, userId: userId, usingPersistence: usingPersistence, usingLogging: usingLogging)
 
     guard validatingAppToken == true else { return }
 
-//    SetAPIClient.instance.verify(withAppToken: appToken, userId: userId)
-//      .timeout(10, scheduler: MainScheduler.asyncInstance)
-//      .subscribe(onNext: { [weak self] _ in
+    SetAPIClient.instance.verify(withAppToken: appToken, userId: userId)
+      .timeout(10, scheduler: MainScheduler.asyncInstance)
+      .subscribe(onNext: { [weak self] _ in
 
         // Update the stored state of last time the app token was validated
-        let appData = self.getPersistedAppData()
-        try! self.realm.value?.write {
-          appData.lastAppTokenVerification = Date()
+        let appData = self?.getPersistedAppData()
+        try! self?.realm.value?.write {
+          appData?.lastAppTokenVerification = Date()
         }
-//      }, onError: { [weak self] error in
-//        guard let `self` = self else { return }
-//        // Shut down the SDK if we get an unauthorized from the server.
-//        // For any other error, only shut it down if more than a week
-//        // has passed since our last validation.
-//        let appData = self.getPersistedAppData()
-//        if case Moya.Error.statusCode(let response) = error, response.statusCode == 401 ||
-//          appData.lastAppTokenVerification == nil ||
-//          appData.lastAppTokenVerification?.compare(Date(timeIntervalSinceNow: -604800)) == .orderedAscending {
-//          self.shutDown()
-//          self.errorHandler?(SetError.invalidAppToken)
-//        }
-//      })
-//      .addDisposableTo(disposeBag)
+      }, onError: { [weak self] error in
+        guard let `self` = self else { return }
+        // Shut down the SDK if we get an unauthorized from the server.
+        // For any other error, only shut it down if more than a week
+        // has passed since our last validation.
+        let appData = self.getPersistedAppData()
+        if case Moya.Error.statusCode(let response) = error, response.statusCode == 401 ||
+          appData.lastAppTokenVerification == nil ||
+          appData.lastAppTokenVerification?.compare(Date(timeIntervalSinceNow: -604800)) == .orderedAscending {
+          self.shutDown()
+          self.errorHandler?(SetError.invalidAppToken)
+        }
+      })
+      .addDisposableTo(disposeBag)
   }
 
   fileprivate func shutDown() {
@@ -200,7 +202,7 @@ public class SetSDK {
     }
   }
 
-  private func startModel(withLocationService locationService: LocationService, userId: String, usingPersistence: Bool) {
+  private func startModel(withLocationService locationService: LocationService, userId: String, usingPersistence: Bool, usingLogging: Bool) {
     if usingPersistence {
       // Initialize all the components with state already stored in Realm
       createModelComponentsFromRealm()
@@ -278,7 +280,6 @@ public class SetSDK {
       // Subscribe database writers to the components we are interested in persisting
       //--------------------------------------------------------------------------------------
       let mapper = RealmMapper(realm: realm)
-      let syncer = RealmSyncer(realm: realm)
 
       // Only write points to Realm for syncing if we're using the real location service
       if locationService is SetLocationService {
@@ -287,9 +288,6 @@ public class SetSDK {
           .addDisposableTo(disposeBag)
         syncPoints = SyncPoints(realm: realm, userId: userId)
       }
-
-      // Persist logs to remote storage
-      syncTransitionLogs = SyncTransitionLogs(realm: realm, userId: userId)
 
       // Persist state to local storage
       placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -301,9 +299,6 @@ public class SetSDK {
       durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkInUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-
-      // Persist log sync actions to local storage
-      transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
     } else {
 
       // Create empty subscribers to drive the system
@@ -312,6 +307,18 @@ public class SetSDK {
       durationsUpdates.subscribe {}.addDisposableTo(disposeBag)
       checkInUpdates.subscribe {}.addDisposableTo(disposeBag)
       checkOutUpdates.subscribe {}.addDisposableTo(disposeBag)
+    }
+
+    if let realm = realm.value, usingLogging {
+      // Subscribe sync writers to the logs we are interested in persisting
+      //--------------------------------------------------------------------------------------
+      let syncer = RealmSyncer(realm: realm)
+
+      // Persist logs to remote storage
+      syncTransitionLogs = SyncTransitionLogs(realm: realm, userId: userId)
+
+      // Persist log sync actions to local storage
+      transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
     }
 
     // Make raw location data public
@@ -433,19 +440,21 @@ public extension SetSDK {
   public static var appToken: String?
   public static var userId: String?
   fileprivate static var usingPersistence: Bool?
+  fileprivate static var usingLogging: Bool?
   fileprivate static var locationService: LocationService?
   fileprivate static var location: Variable<SetPoint?> = Variable(nil)
   fileprivate static var places: Variable<(Set<Place>, SketchUpdate<Place>)?> = Variable(nil)
 
-  internal static func initialize(appToken: String, userId: String, usingPersistence: Bool = true, locationService: LocationService = SetLocationService()) {
+  internal static func initialize(appToken: String, userId: String, usingPersistence: Bool = true, usingLogging: Bool = true, locationService: LocationService = SetLocationService()) {
     self.appToken = appToken
     self.userId = userId
     self.usingPersistence = usingPersistence
+    self.usingLogging = usingLogging
     self.locationService = locationService
   }
 
   public static func initialize(appToken: String, userId: String) {
-    self.initialize(appToken: appToken, userId: userId, usingPersistence: true, locationService: SetLocationService())
+    self.initialize(appToken: appToken, userId: userId, usingPersistence: true, usingLogging: true, locationService: SetLocationService())
   }
 
   public static func launch(errorHandler: @escaping (SetError) -> ()) {
