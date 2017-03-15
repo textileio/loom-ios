@@ -160,8 +160,10 @@ struct RealmMapper {
     return AnyObserver<C> { event in
       switch event {
       case .next(let value):
-        try! self.realm.write {
-          self.realm.add(value.persistableRepresentation, update: true)
+        DispatchQueue.main.async {
+          try! self.realm.write {
+            self.realm.add(value.persistableRepresentation, update: true)
+          }
         }
       default:
         break
@@ -173,17 +175,19 @@ struct RealmMapper {
     return AnyObserver<SketchUpdate<C>> { event in
       switch event {
       case .next(let update):
-        try! self.realm.write {
-          update.added.forEach { view in
-            self.realm.add(view.persistableRepresentation)
-          }
-          update.changed.forEach { view in
-            self.realm.add(view.persistableRepresentation, update: true)
-          }
-          update.removed.forEach { view in
-            let predicate = NSPredicate(format: "id = %@", view.id)
-            self.realm.objects(C.PersistableType.self).filter(predicate).forEach {
-              self.realm.delete($0)
+        DispatchQueue.main.async {
+          try! self.realm.write {
+            update.added.forEach { view in
+              self.realm.add(view.persistableRepresentation)
+            }
+            update.changed.forEach { view in
+              self.realm.add(view.persistableRepresentation, update: true)
+            }
+            update.removed.forEach { view in
+              let predicate = NSPredicate(format: "id = %@", view.id)
+              self.realm.objects(C.PersistableType.self).filter(predicate).forEach {
+                self.realm.delete($0)
+              }
             }
           }
         }
@@ -197,29 +201,31 @@ struct RealmMapper {
     return AnyObserver<(SketchUpdate<C>, SketchUpdate<D>)> { event in
       switch event {
       case .next(let update):
-        try! self.realm.write {
-          update.0.added.forEach { view in
-            self.realm.add(view.persistableRepresentation)
-          }
-          update.1.added.forEach { view in
-            self.realm.add(view.persistableRepresentation)
-          }
-          update.0.changed.forEach { view in
-            self.realm.add(view.persistableRepresentation, update: true)
-          }
-          update.1.changed.forEach { view in
-            self.realm.add(view.persistableRepresentation, update: true)
-          }
-          update.0.removed.forEach { view in
-            let predicate = NSPredicate(format: "id = %@", view.id)
-            self.realm.objects(C.PersistableType.self).filter(predicate).forEach {
-              self.realm.delete($0)
+        DispatchQueue.main.async {
+          try! self.realm.write {
+            update.0.added.forEach { view in
+              self.realm.add(view.persistableRepresentation)
             }
-          }
-          update.1.removed.forEach { view in
-            let predicate = NSPredicate(format: "id = %@", view.id)
-            self.realm.objects(C.PersistableType.self).filter(predicate).forEach {
-              self.realm.delete($0)
+            update.1.added.forEach { view in
+              self.realm.add(view.persistableRepresentation)
+            }
+            update.0.changed.forEach { view in
+              self.realm.add(view.persistableRepresentation, update: true)
+            }
+            update.1.changed.forEach { view in
+              self.realm.add(view.persistableRepresentation, update: true)
+            }
+            update.0.removed.forEach { view in
+              let predicate = NSPredicate(format: "id = %@", view.id)
+              self.realm.objects(C.PersistableType.self).filter(predicate).forEach {
+                self.realm.delete($0)
+              }
+            }
+            update.1.removed.forEach { view in
+              let predicate = NSPredicate(format: "id = %@", view.id)
+              self.realm.objects(C.PersistableType.self).filter(predicate).forEach {
+                self.realm.delete($0)
+              }
             }
           }
         }

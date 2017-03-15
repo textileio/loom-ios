@@ -93,15 +93,17 @@ struct RealmSyncer {
     return AnyObserver<SketchUpdate<C>> { event in
       switch event {
       case .next(let update):
-        try! self.realm.write {
-          update.added.forEach { view in
-            self.realm.add(RealmSyncer.getAction(.create, view))
-          }
-          update.changed.forEach { view in
-            self.realm.add(RealmSyncer.getAction(.update, view))
-          }
-          update.removed.forEach { view in
-            self.realm.add(RealmSyncer.getAction(.delete, view))
+        DispatchQueue.main.async {
+          try! self.realm.write {
+            update.added.forEach { view in
+              self.realm.add(RealmSyncer.getAction(.create, view))
+            }
+            update.changed.forEach { view in
+              self.realm.add(RealmSyncer.getAction(.update, view))
+            }
+            update.removed.forEach { view in
+              self.realm.add(RealmSyncer.getAction(.delete, view))
+            }
           }
         }
       default:

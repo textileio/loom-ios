@@ -69,14 +69,16 @@ class SyncTransitionLogs {
 
   private func deleteObjects(_ objects: [Object]) -> Observable<Void> {
     return Observable.create { [weak self] observer in
-      do {
-        try self?.realm.write {
-          self?.realm.delete(objects)
-          observer.onNext()
-          observer.onCompleted()
+      DispatchQueue.main.async {
+        do {
+          try self?.realm.write {
+            self?.realm.delete(objects)
+            observer.onNext()
+            observer.onCompleted()
+          }
+        } catch {
+          observer.onError(error)
         }
-      } catch {
-        observer.onError(error)
       }
       return Disposables.create()
     }

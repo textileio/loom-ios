@@ -321,8 +321,8 @@ public class SetSDK {
       weekDayUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       transitionsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      checkOutUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkInUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      checkOutUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
     } else {
 
       // Create empty subscribers to drive the system
