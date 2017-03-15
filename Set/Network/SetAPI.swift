@@ -39,9 +39,9 @@ extension SetAPI: TargetType {
 
   var method: Moya.Method {
     switch self {
-    case .registerUser:
+    case .registerUser, .uploadPoints:
       return .put
-    case .registerClient, .createUser, .refreshToken, .uploadPoints:
+    case .registerClient, .createUser, .refreshToken:
       return .post
     case .getPoints, .geocodeVenues:
       return .get
