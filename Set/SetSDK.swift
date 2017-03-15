@@ -288,27 +288,25 @@ public class SetSDK {
         syncPoints = SyncPoints(realm: realm, userId: userId)
       }
 
-      // Sync logs to remote server
+      // Persist logs to remote storage
       syncTransitionLogs = SyncTransitionLogs(realm: realm, userId: userId)
 
-      occurrencesUpdates.subscribe {}.addDisposableTo(disposeBag)
-      weekDayUpdates.subscribe {}.addDisposableTo(disposeBag)
-      durationsUpdates.subscribe {}.addDisposableTo(disposeBag)
-      checkInUpdates.subscribe {}.addDisposableTo(disposeBag)
-      checkOutUpdates.subscribe {}.addDisposableTo(disposeBag)
+      // Persist state to local storage
+      placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      checkOutIn.lastKnownState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      checkOutIn.uncertainState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      occurrencesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      weekDayUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      transitionsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      checkOutUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      checkInUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
-//      placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-//      checkOutIn.lastKnownState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-//      checkOutIn.uncertainState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-//      occurrencesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-//      weekDayUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-//      transitionsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-//      durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-//      checkOutUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-//      checkInUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-//      transitionLogsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      // Persist log sync actions to local storage
       transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
     } else {
+
+      // Create empty subscribers to drive the system
       occurrencesUpdates.subscribe {}.addDisposableTo(disposeBag)
       weekDayUpdates.subscribe {}.addDisposableTo(disposeBag)
       durationsUpdates.subscribe {}.addDisposableTo(disposeBag)
@@ -409,10 +407,7 @@ public class SetSDK {
       .map { Histogram(persisted: $0) } ?? []
     checkInSketch = Occurrences(histograms: Set(checkInHistograms), basis: .day)
 
-    let transitionLogs: [TransitionLog] = realm.value?.objects(RealmTransitionLog.self)
-      .sorted(by: {$0.leftStart < $1.leftStart})
-      .map { TransitionLog(persisted: $0) } ?? []
-    transitionLogsSketch = TransitionLogs(logs: transitionLogs)
+    transitionLogsSketch = TransitionLogs()
   }
 
   private func createRealm(userId: String) {
