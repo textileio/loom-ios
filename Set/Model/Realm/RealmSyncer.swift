@@ -26,7 +26,6 @@ class SyncAction: Object {
   dynamic var association: String = ""
   dynamic var type: String = ""
   dynamic var action: String = ""
-  dynamic var created: Date = Date()
   dynamic var data: String?
 
   override static func primaryKey() -> String? {
