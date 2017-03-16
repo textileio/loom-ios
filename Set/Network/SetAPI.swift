@@ -29,7 +29,7 @@ extension SetAPI: TargetType {
     case .registerUser(let clientId, _), .createUser(let clientId):
       return "/applications/\(clientId)/users/register"
     case .refreshToken:
-      return "/auth/token"
+      return "/auth/access_token"
     case .uploadPoints(let clientId, let userId, _), .getPoints(let clientId, let userId, _, _):
       return "/applications/\(clientId)/users/\(userId)/points"
     case .syncTransitionLogs(let clientId, let userId, _):
