@@ -68,7 +68,7 @@ class SyncPoints {
   private func deleteObjects(_ objects: [Object]) -> Observable<Void> {
     return Observable.create { [weak self] observer in
       do {
-        try self?.realm.safeWrite {
+        try self?.realm.write {
           self?.realm.delete(objects)
           observer.onNext()
           observer.onCompleted()

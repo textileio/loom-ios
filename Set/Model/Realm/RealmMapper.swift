@@ -230,18 +230,3 @@ struct RealmMapper {
   }
 
 }
-
-// Used to avoid the "Realm already in a write transaction" Exception
-// e.g., a SyncAction is created, the change notification fires off
-// before (!) the write transaction completes, and as a result we delete
-// it. Only seen during a test where the stubbed sync request return immediately.
-// https://github.com/realm/realm-cocoa/issues/4511#issuecomment-270962198
-extension Realm {
-  public func safeWrite(_ block: (() throws -> Void)) throws {
-    if isInWriteTransaction {
-      try block()
-    } else {
-      try write(block)
-    }
-  }
-}
