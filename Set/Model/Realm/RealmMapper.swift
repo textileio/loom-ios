@@ -1,9 +1,9 @@
 import Foundation
+import CoreLocation
 import RealmSwift
 import RxSwift
 import RxRealm
 import Sketches
-import CoreLocation
 
 protocol Persistable {
   associatedtype PersistableType: Object
@@ -12,9 +12,8 @@ protocol Persistable {
 }
 
 extension SetPoint: Persistable {
-  
-  internal convenience init(persisted: RealmPoint) {
 
+  internal convenience init(persisted: RealmPoint) {
     let location = CLLocation(
       coordinate: CLLocationCoordinate2D(latitude: persisted.latitude, longitude: persisted.longitude),
       altitude: 0,
@@ -40,7 +39,7 @@ extension SetPoint: Persistable {
 }
 
 extension Place: Persistable {
-  
+
   internal convenience init(persisted: RealmPlace) {
     self.init(center: [persisted.medianX, persisted.medianY],
               date: persisted.lastUpdate,
@@ -70,7 +69,7 @@ extension Place: Persistable {
 }
 
 extension Transition: Persistable {
-  
+
   internal convenience init(persisted: RealmTransition) {
     self.init(leftId: persisted.leftId, rightId: persisted.rightId, between: persisted.between, lastObserved: persisted.lastObserved, parentId: persisted.parentId, id: persisted.id)
     count = persisted.count
@@ -84,13 +83,13 @@ extension Transition: Persistable {
     model.count = count
     model.lastObserved = lastObserved
     model.parentId = parentId
-    model.between = between 
+    model.between = between
     return model
   }
 }
 
 extension Histogram: Persistable {
-  
+
   internal convenience init(persisted: RealmHistogram) {
     let bins = persisted.realm?.objects(RealmBin.self)
       .filter("parentId == %@", persisted.id)
@@ -116,7 +115,7 @@ extension Histogram: Persistable {
 }
 
 extension Bin: Persistable {
-  
+
   internal convenience init(persisted: RealmBin) {
     self.init(center: persisted.center, count: persisted.count, parentId: persisted.parentId, id: persisted.id)
     bucketId = persisted.bucketId
@@ -134,7 +133,7 @@ extension Bin: Persistable {
 }
 
 extension SetTransitionState: Persistable {
-  
+
   internal init(persisted: RealmSetTransitionState) {
     let stateType = SetTransitionState.StateType(rawValue: persisted.type) ?? .unknown
     self.init(type: stateType, id: persisted.id, start: persisted.start, end: persisted.end)
@@ -150,35 +149,13 @@ extension SetTransitionState: Persistable {
   }
 }
 
-extension TransitionLog: Persistable {
-
-  internal convenience init(persisted: RealmTransitionLog) {
-    self.init(leftId: persisted.leftId, leftStart: persisted.leftStart, leftEnd: persisted.leftEnd, leftDuration: persisted.leftDuration, rightId: persisted.rightId, rightStart: persisted.rightStart, predictedId: persisted.predictedId, predictedStart: persisted.predictedStart)
-  }
-
-  var persistableRepresentation: RealmTransitionLog {
-    let model = RealmTransitionLog()
-    model.id = id
-    model.leftId = leftId
-    model.leftStart = leftStart
-    model.leftEnd = leftEnd
-    model.leftDuration = leftDuration
-    model.rightId = rightId
-    model.rightStart = rightStart
-    model.predictedId = predictedId
-    model.predictedStart = predictedStart
-    return model
-  }
-}
-
-
 struct RealmMapper {
   var realm: Realm
 
   init(realm: Realm) {
     self.realm = realm
   }
-  
+
   func writer<C>() -> AnyObserver<C> where C: Persistable {
     return AnyObserver<C> { event in
       switch event {
@@ -191,7 +168,7 @@ struct RealmMapper {
       }
     }
   }
-  
+
   func writer<C>() -> AnyObserver<SketchUpdate<C>> where C: Persistable {
     return AnyObserver<SketchUpdate<C>> { event in
       switch event {
@@ -215,7 +192,7 @@ struct RealmMapper {
       }
     }
   }
-  
+
   func writer<C, D>() -> AnyObserver<(SketchUpdate<C>, SketchUpdate<D>)> where C: Persistable, D: Persistable {
     return AnyObserver<(SketchUpdate<C>, SketchUpdate<D>)> { event in
       switch event {
@@ -251,5 +228,20 @@ struct RealmMapper {
       }
     }
   }
-  
+
+}
+
+// Used to avoid the "Realm already in a write transaction" Exception
+// e.g., a SyncAction is created, the change notification fires off
+// before (!) the write transaction completes, and as a result we delete
+// it. Only seen during a test where the stubbed sync request return immediately.
+// https://github.com/realm/realm-cocoa/issues/4511#issuecomment-270962198
+extension Realm {
+  public func safeWrite(_ block: (() throws -> Void)) throws {
+    if isInWriteTransaction {
+      try block()
+    } else {
+      try write(block)
+    }
+  }
 }

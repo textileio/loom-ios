@@ -17,8 +17,8 @@ final class TransitionLog: Sketchable {
     return id.hashValue
   }
 
-  init(leftId: String, leftStart: Date, leftEnd: Date, leftDuration: Int, rightId: String, rightStart: Date, predictedId: String?, predictedStart: Date?) {
-    self.id = UUID().uuidString
+  init(id: String = UUID().uuidString, leftId: String, leftStart: Date, leftEnd: Date, leftDuration: Int, rightId: String, rightStart: Date, predictedId: String?, predictedStart: Date?) {
+    self.id = id
     self.leftId = leftId
     self.leftStart = leftStart
     self.leftEnd = leftEnd

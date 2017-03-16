@@ -58,7 +58,17 @@ class SetAPIClient {
         }
       }
   }
-  
+
+  func syncTransitionLogs(_ actions: [SyncAction]) -> Observable<[SyncAction]> {
+    let actionsJSON = actions.map { $0.toJSON() }
+    return configuration.provider.request(.syncTransitionLogs(clientId: configuration.clientId, userId: configuration.userId, actionsJSON: actionsJSON))
+      .filterSuccessfulStatusCodes()
+      .map { _ in return actions }
+      .catchError { error -> Observable<[SyncAction]> in
+        throw error
+    }
+  }
+
   func getSyncedPoints(start: Date, stop: Date) -> Observable<[SetPoint]> {
     return configuration.provider.request(.getPoints(clientId: configuration.clientId, userId: configuration.userId, start: start, stop: stop))
       .filterSuccessfulStatusCodes()
@@ -78,23 +88,18 @@ class SetAPIClient {
               let activityType = SetActivityType(rawValue: activityTypeRawValue),
               let date = Date.Formatter.iso8601.date(from: timestamp)
               else { return nil }
-            
+
             let coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
             let location = CLLocation(coordinate: coordinate, altitude: 0, horizontalAccuracy: 0, verticalAccuracy: 0, course: 0, speed: 0, timestamp: date)
-            
+
             return SetPoint(location: location, activityType: activityType)
           }
           .flatMap { $0 }
-        
+
         return points ?? []
       }
   }
 
-  func geocodeVenues(withLongitude longitude: Double, withLatitude latitude: Double) -> Observable<Response> {
-    return configuration.provider.request(.geocodeVenues(userId: configuration.userId, longitude: longitude, latitude: latitude))
-      .filterSuccessfulStatusCodes()
-  }
-  
   init(configuration: SetConfiguration) {
     self.configuration = configuration
     self.configuration.provider.apiClient = self

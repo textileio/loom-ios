@@ -11,9 +11,10 @@ public struct SetConfiguration {
   public let clientSecret: String
   public let userId: String
   internal let usingPersistence: Bool
+  internal let usingLogging: Bool
   internal let locationService: LocationService
   internal let provider: AuthenticatedProvider
-  
+
   public init(clientId: String, clientSecret: String, userId: String) {
     
     let provider = AuthenticatedProvider(
@@ -23,14 +24,15 @@ public struct SetConfiguration {
       plugins: [AuthenticationHeaderPlugin(), NetworkLoggerPlugin(verbose: true)]
     )
     
-    self.init(clientId: clientId, clientSecret: clientSecret, userId: userId, usingPersistence: true, locationService: SetLocationService(), provider: provider)
+    self.init(clientId: clientId, clientSecret: clientSecret, userId: userId, usingPersistence: true, usingLogging: true, locationService: SetLocationService(), provider: provider)
   }
   
-  internal init(clientId: String, clientSecret: String, userId: String, usingPersistence: Bool = true, locationService: LocationService = SetLocationService(), provider: AuthenticatedProvider) {
+  internal init(clientId: String, clientSecret: String, userId: String, usingPersistence: Bool = false, usingLogging: Bool = false, locationService: LocationService = SetLocationService(), provider: AuthenticatedProvider) {
     self.clientId = clientId
     self.clientSecret = clientSecret
     self.userId = userId
     self.usingPersistence = usingPersistence
+    self.usingLogging = usingLogging
     self.locationService = locationService
     self.provider = provider
   }
@@ -67,6 +69,7 @@ public class SetSDK {
   private var disposeBag = DisposeBag()
   private var rawLocationPersistor: RawLocationPersistor!
   private var syncPoints: SyncPoints!
+  private var syncTransitionLogs: SyncTransitionLogs!
 
   fileprivate init() {}
   
@@ -119,48 +122,49 @@ public class SetSDK {
   fileprivate func testSync(begin: Date, end: Date) {
     guard let configuration = configuration else { return }
     self.shutDown()
-    
+
     let locationService = SyncedPointsLocationService(apiClient: apiClient, start: begin, stop: end)
-    
+
     let newConfiguration = SetConfiguration(
       clientId: configuration.clientId,
       clientSecret: configuration.clientSecret,
       userId: configuration.userId,
       usingPersistence: false,
+      usingLogging: false,
       locationService: locationService,
       provider: configuration.provider
     )
-    
+
     launch(withConfiguration: newConfiguration, validatingAppToken: false) { _ in }
-    
+
     self.resetRealm()
-    
+
     locationService.locationData.subscribe(onCompleted: {
       print("DONE")
     })
     .addDisposableTo(disposeBag)
   }
-  
+
   public func launch(withConfiguration configuration: SetConfiguration, completion: @escaping (SetError?) -> ()) {
     launch(withConfiguration: configuration, validatingAppToken: true, completion: completion)
   }
 
   private func launch(withConfiguration configuration: SetConfiguration, validatingAppToken: Bool = true, completion: @escaping (SetError?) -> ()) {
-    
+
     self.configuration = configuration
     self.apiClient = SetAPIClient(configuration: configuration)
-    
+
     // TODO: Validate user id format?
-    
+
     do {
       try createRealm(userId: configuration.userId)
     } catch {
       completion(.internalError)
       return
     }
-    
+
     TokenData.initialize(realm: realm.value!)
-    
+
     let clientToken = TokenData.instance.tokenForScope(.client)
     let clientRegistration: Observable<Token>
     if clientToken?.isValidForSubjectId(configuration.clientId) == true {
@@ -168,7 +172,7 @@ public class SetSDK {
     } else {
       clientRegistration = apiClient.registerClient()
     }
-    
+
     let userToken = TokenData.instance.tokenForScope(.user)
     let userRegistration: Observable<Token>
     if userToken?.isValidForSubjectId(configuration.userId) == true {
@@ -176,19 +180,21 @@ public class SetSDK {
     } else {
       userRegistration = apiClient.registerUser()
     }
-    
+
     let serverRegistration = clientRegistration
       .flatMap { _ in
         return userRegistration
       }
       .map { _ in () }
-    
+
     let registration = validatingAppToken ? serverRegistration : Observable.just(())
-    
+
     registration
       .subscribe(onNext: { [weak self] _ in
-        self?.startModel(withLocationService: configuration.locationService, userId: configuration.userId, usingPersistence: configuration.usingPersistence)
-        completion(nil)
+        self?.startModel(withLocationService: configuration.locationService, userId: configuration.userId, usingPersistence: configuration.usingPersistence, usingLogging: configuration.usingLogging)
+        DispatchQueue.main.async {
+          completion(nil)
+        }
       }, onError: { error in
         if case Moya.Error.statusCode(let response) = error, response.statusCode == 401 || response.statusCode == 403 {
           completion(.invalidAppToken)
@@ -203,13 +209,13 @@ public class SetSDK {
     configuration?.locationService.stop()
     disposeBag = DisposeBag()
   }
-  
+
   internal func resetRealm() {
     try! realm.value?.write {
       realm.value?.deleteAll()
     }
   }
-  
+
   private func getPersistedAppData() -> RealmAppData {
     if let existingAppData = realm.value?.objects(RealmAppData.self).first {
       return existingAppData
@@ -222,7 +228,7 @@ public class SetSDK {
     }
   }
 
-  private func startModel(withLocationService locationService: LocationService, userId: String, usingPersistence: Bool) {
+  private func startModel(withLocationService locationService: LocationService, userId: String, usingPersistence: Bool, usingLogging: Bool) {
     if usingPersistence {
       // Initialize all the components with state already stored in Realm
       createModelComponentsFromRealm()
@@ -252,6 +258,13 @@ public class SetSDK {
     placesUpdates
       .subscribe(checkOutIn.placesObserver)
       .addDisposableTo(disposeBag)
+
+    // Maintain the transition logs sketch
+    let transitionLogsAdditions = checkOutIn.stateChanges
+      .updateSketch(transitionLogs: transitionLogsSketch)
+    let transitionLogsMerges = placesUpdates
+      .updateSketch(transitionLogs: transitionLogsSketch)
+    let transitionLogsUpdates = Observable.of(transitionLogsAdditions, transitionLogsMerges).merge().shareReplay(0)
 
     // Maintain checkouts sketch
     let checkOutAdditions = checkOutIn.stateChanges
@@ -289,18 +302,11 @@ public class SetSDK {
     let durationsUpdates = transitionsUpdates
       .updateSketch(durations: durationsSketch)
 
-    // Maintain the transition logs sketch
-    let transitionLogsAdditions = checkOutIn.stateChanges
-      .updateSketch(transitionLogs: transitionLogsSketch)
-    let transitionLogsMerges = placesUpdates
-      .updateSketch(transitionLogs: transitionLogsSketch)
-    let transitionLogsUpdates = Observable.of(transitionLogsAdditions, transitionLogsMerges).merge()
-
     if let realm = realm.value, usingPersistence {
       // Subscribe database writers to the components we are interested in persisting
       //--------------------------------------------------------------------------------------
       let mapper = RealmMapper(realm: realm)
-      
+
       // Only write points to Realm for syncing if we're using the real location service
       if locationService is SetLocationService {
         rawLocationData
@@ -309,6 +315,7 @@ public class SetSDK {
         syncPoints = SyncPoints(realm: realm, apiClient: apiClient)
       }
 
+      // Persist state to local storage
       placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutIn.lastKnownState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutIn.uncertainState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -316,15 +323,31 @@ public class SetSDK {
       weekDayUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       transitionsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      checkOutUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkInUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      transitionLogsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      checkOutUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
     } else {
+
+      // Create empty subscribers to drive the system
       occurrencesUpdates.subscribe {}.addDisposableTo(disposeBag)
       weekDayUpdates.subscribe {}.addDisposableTo(disposeBag)
       durationsUpdates.subscribe {}.addDisposableTo(disposeBag)
       checkInUpdates.subscribe {}.addDisposableTo(disposeBag)
       checkOutUpdates.subscribe {}.addDisposableTo(disposeBag)
+    }
+
+    if let realm = realm.value, usingLogging {
+      // Subscribe sync writers to the logs we are interested in persisting
+      //--------------------------------------------------------------------------------------
+      let syncer = RealmSyncer(realm: realm)
+
+      // Persist logs to remote storage
+      syncTransitionLogs = SyncTransitionLogs(realm: realm, apiClient: apiClient)
+
+      // Persist log sync actions to local storage
+      transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+    } else {
+
+      // Create empty subscriber to drive the logs
       transitionLogsUpdates.subscribe {}.addDisposableTo(disposeBag)
     }
 
@@ -377,16 +400,11 @@ public class SetSDK {
       .filter("type == %@", Histogram.ContainerType.occurrences.rawValue)
       .map { Histogram(persisted: $0) } ?? []
 
-    let occKeys = Set(occurrenceHistograms.filter{ $0.association != nil }.map{ $0.association! })
-
-    print("counts", occKeys.count, occurrenceHistograms.count)
-
-    var additions = [OccurrencesInput]()
+    // Temp: Wipe out corrupted histograms
     if let realm = realm.value {
-      // find all the unique Histogram keys, by Association value
+      // Find all the unique Histogram keys, by Association value
       let occKeys = Set(occurrenceHistograms.filter{ $0.association != nil }.map{ $0.association! })
-      // if we have less Association ids than we do for Histograms, 
-      // then we know we have the mix up
+      // If we have less Association ids than we do for Histograms, then we know we have the mix up
       if occKeys.count < occurrenceHistograms.count {
         try! realm.write {
           for id in occurrenceHistograms.map ({ $0.id }) {
@@ -399,9 +417,7 @@ public class SetSDK {
             realm.objects(RealmHistogram.self)
               .filter("type == %@", Histogram.ContainerType.occurrences.rawValue)
           )
-
           occurrenceHistograms = [Histogram]()
-
         }
       }
     }
@@ -428,10 +444,7 @@ public class SetSDK {
       .map { Histogram(persisted: $0) } ?? []
     checkInSketch = Occurrences(histograms: Set(checkInHistograms), basis: .day)
 
-    let transitionLogs: [TransitionLog] = realm.value?.objects(RealmTransitionLog.self)
-      .sorted(by: {$0.leftStart < $1.leftStart})
-      .map { TransitionLog(persisted: $0) } ?? []
-    transitionLogsSketch = TransitionLogs(logs: transitionLogs)
+    transitionLogsSketch = TransitionLogs()
   }
 
   private func createRealm(userId: String) throws {
@@ -450,7 +463,7 @@ public extension SetSDK {
 
   fileprivate static var location: Variable<SetPoint?> = Variable(nil)
   fileprivate static var places: Variable<(Set<Place>, SketchUpdate<Place>)?> = Variable(nil)
-  
+
   public static func shutDown() {
     instance.shutDown()
   }

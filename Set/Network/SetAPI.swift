@@ -8,7 +8,7 @@ enum SetAPI {
   case refreshToken(expiredToken: String, refreshToken: String)
   case uploadPoints(clientId: String, userId: String, pointsJSON: [[String: Any]])
   case getPoints(clientId: String, userId: String, start: Date, stop: Date)
-  case geocodeVenues(userId: String, longitude: Double, latitude: Double)
+  case syncTransitionLogs(clientId: String, userId: String, actionsJSON: [[String: Any]])
 }
 
 extension SetAPI: TargetType {
@@ -32,8 +32,8 @@ extension SetAPI: TargetType {
       return "/auth/token"
     case .uploadPoints(let clientId, let userId, _), .getPoints(let clientId, let userId, _, _):
       return "/applications/\(clientId)/users/\(userId)/points"
-    case .geocodeVenues(let userId, _, _):
-      return "/users/\(userId)/geocoder/venues"
+    case .syncTransitionLogs(let clientId, let userId, _):
+      return "/applications/\(clientId)/users/\(userId)/logs/transitions"
     }
   }
 
@@ -41,9 +41,9 @@ extension SetAPI: TargetType {
     switch self {
     case .registerUser, .uploadPoints:
       return .put
-    case .registerClient, .createUser, .refreshToken:
+    case .registerClient, .createUser, .refreshToken, .syncTransitionLogs:
       return .post
-    case .getPoints, .geocodeVenues:
+    case .getPoints:
       return .get
     }
   }
@@ -76,10 +76,9 @@ extension SetAPI: TargetType {
         "start": start.iso8601,
         "stop": stop.iso8601
       ]
-    case .geocodeVenues(_, let longitude, let latitude):
+    case .syncTransitionLogs(_, _, let actionsJSON):
       return [
-        "latitude": latitude,
-        "longitude": longitude
+        "actions": actionsJSON
       ]
     }
   }
@@ -95,14 +94,14 @@ extension SetAPI: TargetType {
 
   var task: Task {
     switch self {
-    case .registerClient, .registerUser, .createUser, .refreshToken, .uploadPoints, .getPoints, .geocodeVenues:
+    case .registerClient, .registerUser, .createUser, .refreshToken, .uploadPoints, .getPoints, .syncTransitionLogs:
       return .request
     }
   }
 
   var parameterEncoding: Moya.ParameterEncoding {
     switch self {
-    case .registerClient, .registerUser, .createUser, .refreshToken, .uploadPoints, .geocodeVenues:
+    case .registerClient, .registerUser, .createUser, .refreshToken, .uploadPoints, .syncTransitionLogs:
       return JSONEncoding.default
     case .getPoints:
       return URLEncoding.queryString

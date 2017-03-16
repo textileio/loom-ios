@@ -8,9 +8,9 @@ class SyncPoints {
   private let realm: Realm
   private let apiClient: SetAPIClient
   private let reachabilityService: ReachabilityService
-  
+
   private let disposeBag = DisposeBag()
-  
+
   private let MinBatchSize = 48
   private let MinBatchSizeNoWifi = 48
   private let MaxBatchSize = 10000
@@ -58,7 +58,7 @@ class SyncPoints {
         }
       }
       .flatMap { points in
-        return  self.deleteObjects(points)
+        return self.deleteObjects(points)
       }
       .flatMap { _ in
         return self.syncPoints()
@@ -68,7 +68,7 @@ class SyncPoints {
   private func deleteObjects(_ objects: [Object]) -> Observable<Void> {
     return Observable.create { [weak self] observer in
       do {
-        try self?.realm.write {
+        try self?.realm.safeWrite {
           self?.realm.delete(objects)
           observer.onNext()
           observer.onCompleted()
