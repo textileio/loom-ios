@@ -345,6 +345,10 @@ public class SetSDK {
 
       // Persist log sync actions to local storage
       transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+    } else {
+
+      // Create empty subscriber to drive the logs
+      transitionLogsUpdates.subscribe {}.addDisposableTo(disposeBag)
     }
 
     // Make raw location data public
