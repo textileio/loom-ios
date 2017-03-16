@@ -196,12 +196,10 @@ public class SetSDK {
           completion(nil)
         }
       }, onError: { error in
-        DispatchQueue.main.async {
-          if case Moya.Error.statusCode(let response) = error, response.statusCode == 401 || response.statusCode == 403 {
-            completion(.invalidAppToken)
-          } else {
-            completion(.internalError)
-          }
+        if case Moya.Error.statusCode(let response) = error, response.statusCode == 401 || response.statusCode == 403 {
+          completion(.invalidAppToken)
+        } else {
+          completion(.internalError)
         }
       })
       .addDisposableTo(disposeBag)
