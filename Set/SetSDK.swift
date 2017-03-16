@@ -27,7 +27,7 @@ public struct SetConfiguration {
     self.init(clientId: clientId, clientSecret: clientSecret, userId: userId, usingPersistence: true, usingLogging: true, locationService: SetLocationService(), provider: provider)
   }
   
-  internal init(clientId: String, clientSecret: String, userId: String, usingPersistence: Bool = true, usingLogging: Bool = true, locationService: LocationService = SetLocationService(), provider: AuthenticatedProvider) {
+  internal init(clientId: String, clientSecret: String, userId: String, usingPersistence: Bool = false, usingLogging: Bool = false, locationService: LocationService = SetLocationService(), provider: AuthenticatedProvider) {
     self.clientId = clientId
     self.clientSecret = clientSecret
     self.userId = userId
