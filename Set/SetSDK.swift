@@ -192,12 +192,16 @@ public class SetSDK {
     registration
       .subscribe(onNext: { [weak self] _ in
         self?.startModel(withLocationService: configuration.locationService, userId: configuration.userId, usingPersistence: configuration.usingPersistence, usingLogging: configuration.usingLogging)
-        completion(nil)
+        DispatchQueue.main.async {
+          completion(nil)
+        }
       }, onError: { error in
-        if case Moya.Error.statusCode(let response) = error, response.statusCode == 401 || response.statusCode == 403 {
-          completion(.invalidAppToken)
-        } else {
-          completion(.internalError)
+        DispatchQueue.main.async {
+          if case Moya.Error.statusCode(let response) = error, response.statusCode == 401 || response.statusCode == 403 {
+            completion(.invalidAppToken)
+          } else {
+            completion(.internalError)
+          }
         }
       })
       .addDisposableTo(disposeBag)

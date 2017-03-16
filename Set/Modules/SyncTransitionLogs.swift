@@ -70,7 +70,7 @@ class SyncTransitionLogs {
   private func deleteObjects(_ objects: [Object]) -> Observable<Void> {
     return Observable.create { [weak self] observer in
       do {
-        try self?.realm.write {
+        try self?.realm.safeWrite {
           self?.realm.delete(objects)
           observer.onNext()
           observer.onCompleted()
