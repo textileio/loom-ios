@@ -76,7 +76,7 @@ struct RealmSyncer {
     self.realm = realm
   }
 
-  private static func getAction(_ actionType: SyncActionType, _ view: Syncable) -> SyncAction {
+  private static func action(_ actionType: SyncActionType, _ view: Syncable) -> SyncAction {
     let action = SyncAction()
     action.association = view.association
     action.type = view.type.rawValue
@@ -93,17 +93,15 @@ struct RealmSyncer {
     return AnyObserver<SketchUpdate<C>> { event in
       switch event {
       case .next(let update):
-        DispatchQueue.main.async {
-          try! self.realm.write {
-            update.added.forEach { view in
-              self.realm.add(RealmSyncer.getAction(.create, view))
-            }
-            update.changed.forEach { view in
-              self.realm.add(RealmSyncer.getAction(.update, view))
-            }
-            update.removed.forEach { view in
-              self.realm.add(RealmSyncer.getAction(.delete, view))
-            }
+        try! self.realm.write {
+          update.added.forEach { view in
+            self.realm.add(RealmSyncer.action(.create, view))
+          }
+          update.changed.forEach { view in
+            self.realm.add(RealmSyncer.action(.update, view))
+          }
+          update.removed.forEach { view in
+            self.realm.add(RealmSyncer.action(.delete, view))
           }
         }
       default:
