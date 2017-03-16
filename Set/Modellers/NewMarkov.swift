@@ -2,8 +2,8 @@ import Foundation
 import Sketches
 
 extension SetSDK {
-  func nextFromMarkov(leftId: String, duration: TimeInterval, time: Date, knownEndTime: Bool = false, forcePrediction: Bool = false) -> Array<MarkovPrediction>? {
-    if let results = allNextFromMarkov(leftId: leftId, duration: duration, time: time, knownEndTime: knownEndTime, forcePrediction: forcePrediction), results.count > 0 {
+  func nextFromMarkov(leftId: String, duration: TimeInterval? = nil, time: Date, knownEndTime: Bool = false, forcePrediction: Bool = false, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = nil) -> Array<MarkovPrediction>? {
+    if let results = allNextFromMarkov(leftId: leftId, duration: duration, time: time, knownEndTime: knownEndTime, forcePrediction: forcePrediction, minDistanceInMeters: minDistanceInMeters, maxDistanceInMeters: maxDistanceInMeters), results.count > 0 {
       return [results[0]]
     }
     return nil
@@ -81,7 +81,7 @@ extension SetSDK {
     return occProb
   }
 
-  func allNextFromMarkov(leftId: String, duration: TimeInterval, time: Date, knownEndTime: Bool = false, forcePrediction: Bool = false) -> Array<MarkovPrediction>? {
+  func allNextFromMarkov(leftId: String, duration: TimeInterval? = nil, time: Date, knownEndTime: Bool = false, forcePrediction: Bool = false, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = nil) -> Array<MarkovPrediction>? {
     // This method is (kind of) equivalent to a Viterbi Forward Algorithm!
     // That means there should be some ways to make this more efficient in the future...
     var time = time
@@ -89,7 +89,24 @@ extension SetSDK {
       time = roundTimeUpToWhole(time)
     }
     // Grab up all the data
-    let targets = transitionsSketch.queryFrom(leftId: leftId)
+    var targets = transitionsSketch.queryFrom(leftId: leftId)
+
+    // Filter our possible transitions by any Distance limits included
+    if maxDistanceInMeters != nil || minDistanceInMeters != nil {
+      let maxD = maxDistanceInMeters ?? DBL_MAX
+      let minD = minDistanceInMeters ?? DBL_MIN
+      if let leftPoint = placesSketch.find(byId: leftId) {
+        targets = targets.filter { target in
+          if let rightPoint = placesSketch.find(byId: target.rightId) {
+            let transitionDistance = haversineDistance(pointA: leftPoint.median, pointB: rightPoint.median)
+            if minD < transitionDistance && transitionDistance < maxD {
+              return true
+            }
+          }
+          return false 
+        }
+      }
+    }
 
     // Count up all the transitions out of this Place
     let allTransitionsCount = targets.reduce(0) { $0.0 + $0.1.count }
@@ -98,8 +115,7 @@ extension SetSDK {
     var useWeekday = false
 
     // Exit to signal that this is an unknown state
-    if allTransitionsCount < 1 { return nil }
-
+    if allTransitionsCount < 2 { return nil }
     // check if we have enough information to start using Day of Week
     if allTransitionsCount > 5 {
       useWeekday = true
@@ -127,29 +143,34 @@ extension SetSDK {
       let stayProb = (knownEndTime ? 0.0 : stayingProbability(byAssociation: leftId, atTime: X))
       for target in targets {
         // Compute semi-Markov Probs
-        var durProb = 0.0
-        if let dur = durationsSketch.find(byAssociation: target.id) {
-          let curDur = duration + X.timeIntervalSince(time)
-          // We use CDF here because we want prob of being there for *any*
-          // amount of time from 0 to curDur minutes
-          durProb = dur.probWindow(curDur, withWindow: 60.0 * 15, isCentered: true)
-        }
         let transProb = Double(target.count) / Double(allTransitionsCount)
         //let semiProb = transProb * durProb  // Overall semi-Markov Prob
 
         let checkinTime = X.addingTimeInterval(target.between)
         let checkinProb = checkinProbability(byAssociation: target.rightId, atTime: checkinTime, useWeekday: useWeekday)
-
+        
         if checkinProb < 0.001 && forcePrediction == false {
           continue
         }
+        
+        var rawProb = transProb // * durProb //transProb * checkinProb * max((1 - stayProb), durProb)
 
-        let rawProb = transProb * durProb //transProb * checkinProb * max((1 - stayProb), durProb)
+        // if accounting for Duration, add it to the equation
+        if let givenDuration = duration {
+          var durProb = 0.0
+          if let dur = durationsSketch.find(byAssociation: target.id) {
+            let curDur = givenDuration + X.timeIntervalSince(time)
+            // We use CDF here because we want prob of being there for *any*
+            // amount of time from 0 to curDur minutes
+            durProb = dur.probWindow(curDur, withWindow: 60.0 * 15, isCentered: true)
+          }
+          rawProb *= durProb
+        }
 
         let sortProb = rawProb  // For now we treat these as the same...
         let newResult = (id: target.rightId,
                          rawProb: rawProb,
-                         timeProb: durProb,
+                         timeProb: checkinProb,
                          finalTime: X,
                          between: target.between,
                          stayProb: stayProb,
@@ -174,11 +195,12 @@ extension SetSDK {
     let totalProb = results.reduce(0) { $0.0 + $0.1.sortProb }
     // A mechanism to stop over-reporting Probs at the start of the app
     let informationRatio = min(Double(allTransitionsCount) / 40.0, 1.0)
-    
+
+    let finalDur = duration ?? 0.0
     let finalResults = results.map {
       MarkovPrediction(leftId: leftId,
                        rightId: $0.id,
-                       duration: $0.finalTime.timeIntervalSince(time)-duration,
+                       duration: $0.finalTime.timeIntervalSince(time) + finalDur,
                        transitionDuration: $0.between,
                        probability: informationRatio*($0.rawProb/totalProb),
                        normalization: 1.0,

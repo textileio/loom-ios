@@ -13,7 +13,7 @@ extension SetSDK {
       if X < occ.domainMin || X > occ.domainMax {
         return 0.0
       }
-      occProb = occ.probWindow(X, withWindow: 60.0 * 15, isCentered: true)
+      occProb = occ.probWindow(X, withWindow: 60.0 * 15 , isCentered: true)
     }
 
     if let cin = checkInSketch.find(byAssociation: byAssociation) {
@@ -76,10 +76,7 @@ extension SetSDK {
 
     // Grab the neighborhood of the current location
     let center = [point.longitude, point.latitude]
-    let neighborhood = placesSketch.getKNN(30, toPoint: center, minDistanceInMeters: minDistanceInMeters, maxDistanceInMeters: maxDistanceInMeters).filter{ $0.count > 10 }
-//    if let id = leftId {
-//      neighborhood = neighborhood.filter { $0.id != id }
-//    }
+    let neighborhood = placesSketch.getKNN(10, toPoint: center, minDistanceInMeters: minDistanceInMeters, maxDistanceInMeters: maxDistanceInMeters).filter{ $0.count > 10 }
 
     // make sure we are assessing enough information
     if neighborhood.count < 1 { return nil }
@@ -93,7 +90,6 @@ extension SetSDK {
       for transition in transitionsSketch.queryFrom(leftId: neighbor.id) {
         if let rightPoint = placesSketch.find(byId: transition.rightId) {
           let transitionDistance = haversineDistance(pointA: [point.longitude, point.latitude], pointB: rightPoint.median)
-          print(transitionDistance)
           // apply the distance filter to our transitions, ensure we aren't looking at coast to coast flights
           // this is also how we would change the prediction scope when a user is detected at an airport outbound
           let minD = minDistanceInMeters ?? DBL_MIN
@@ -122,9 +118,6 @@ extension SetSDK {
       targets = filteredTargets
     }
 
-    for target in targets {
-      print (target.0, target.1, target.2)
-    }
     if allTransitionsCount > 5 {
       useWeekday = true
     }
@@ -158,7 +151,6 @@ extension SetSDK {
 
         // this is tempor probability of the target at time X
         let checkinProb = checkinProbabilityFromUnknown(byAssociation: target.0, atTime: X, useWeekday: useWeekday)
-        print(target.0, checkinProb)
         // get our mass ratio
         var massRatio = 0.0
         if let place = placesSketch.find(byId: target.0) {
