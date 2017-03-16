@@ -216,18 +216,6 @@ public class SetSDK {
     }
   }
 
-  private func getPersistedAppData() -> RealmAppData {
-    if let existingAppData = realm.value?.objects(RealmAppData.self).first {
-      return existingAppData
-    } else {
-      let newAppData = RealmAppData()
-      try! realm.value?.write {
-        realm.value?.add(newAppData)
-      }
-      return newAppData
-    }
-  }
-
   private func startModel(withLocationService locationService: LocationService, userId: String, usingPersistence: Bool, usingLogging: Bool) {
     if usingPersistence {
       // Initialize all the components with state already stored in Realm
