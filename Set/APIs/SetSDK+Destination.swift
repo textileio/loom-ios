@@ -12,7 +12,6 @@ public extension SetSDK {
     var startId = "unknown"
     // first, let's see if we are at a known Place
     if let parent = placesSketch.getPlaceForPoint(toPoint: [location.longitude, location.latitude], toleranceInMeters: 100) {
-      print("ParentFound", parent.id)
       leftIdFilter = parent.id
       startId = parent.id
       var duration: Double?
@@ -35,7 +34,6 @@ public extension SetSDK {
       let predictions = allNextFromMarkov(leftId: parent.id, duration: duration, time: timeOverride, knownEndTime: true, forcePrediction: true, maxDistanceInMeters: maxDistanceInMeters)
 
       if let best = predictions?.first, let existingSketchPlace = placesSketch.find(byId: best.rightId) {
-        print(existingSketchPlace.id)
 
         var startLabel: String? = nil
         var nextLabel: String? = nil
