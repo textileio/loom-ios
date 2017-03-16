@@ -9,7 +9,7 @@ class SetCheckOutIn {
   /// Minimum minutes allowed out of a current state without checkout
   private let maximumStateGapThreshold: Int = 60 * 1 // one hour
   /// Maximum minutes allowed in a transition
-  private let maximumStateChangeThreshold: Int = 60*4 // four hours
+  private let maximumStateChangeThreshold: Int = 60*3 // four hours
   /// Track the last observed state
   var lastState: Variable<SetTransitionState?> = Variable(nil)
   /// Object that tracks the latest known state

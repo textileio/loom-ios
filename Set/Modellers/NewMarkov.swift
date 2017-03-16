@@ -2,8 +2,8 @@ import Foundation
 import Sketches
 
 extension SetSDK {
-  func nextFromMarkov(leftId: String, duration: TimeInterval, time: Date, knownEndTime: Bool = false) -> Array<MarkovPrediction>? {
-    if let results = allNextFromMarkov(leftId: leftId, duration: duration, time: time, knownEndTime: knownEndTime), results.count > 0 {
+  func nextFromMarkov(leftId: String, duration: TimeInterval, time: Date, knownEndTime: Bool = false, forcePrediction: Bool = false) -> Array<MarkovPrediction>? {
+    if let results = allNextFromMarkov(leftId: leftId, duration: duration, time: time, knownEndTime: knownEndTime, forcePrediction: forcePrediction), results.count > 0 {
       return [results[0]]
     }
     return nil
@@ -81,7 +81,7 @@ extension SetSDK {
     return occProb
   }
 
-  func allNextFromMarkov(leftId: String, duration: TimeInterval, time: Date, knownEndTime: Bool = false) -> Array<MarkovPrediction>? {
+  func allNextFromMarkov(leftId: String, duration: TimeInterval, time: Date, knownEndTime: Bool = false, forcePrediction: Bool = false) -> Array<MarkovPrediction>? {
     // This method is (kind of) equivalent to a Viterbi Forward Algorithm!
     // That means there should be some ways to make this more efficient in the future...
     var time = time
@@ -99,7 +99,9 @@ extension SetSDK {
 
     // Exit to signal that this is an unknown state
     if allTransitionsCount < 1 { return nil }
-    else if allTransitionsCount > 5 {
+
+    // check if we have enough information to start using Day of Week
+    if allTransitionsCount > 5 {
       useWeekday = true
     }
 
@@ -138,7 +140,7 @@ extension SetSDK {
         let checkinTime = X.addingTimeInterval(target.between)
         let checkinProb = checkinProbability(byAssociation: target.rightId, atTime: checkinTime, useWeekday: useWeekday)
 
-        if checkinProb < 0.001 {
+        if checkinProb < 0.001 && forcePrediction == false {
           continue
         }
 
