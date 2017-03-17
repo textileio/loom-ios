@@ -27,7 +27,7 @@ public struct SetConfiguration {
     self.init(clientId: clientId, clientSecret: clientSecret, userId: userId, usingPersistence: true, usingLogging: true, locationService: SetLocationService(), provider: provider)
   }
   
-  internal init(clientId: String, clientSecret: String, userId: String, usingPersistence: Bool = true, usingLogging: Bool = true, locationService: LocationService = SetLocationService(), provider: AuthenticatedProvider) {
+  internal init(clientId: String, clientSecret: String, userId: String, usingPersistence: Bool = false, usingLogging: Bool = false, locationService: LocationService = SetLocationService(), provider: AuthenticatedProvider) {
     self.clientId = clientId
     self.clientSecret = clientSecret
     self.userId = userId
@@ -216,18 +216,6 @@ public class SetSDK {
     }
   }
 
-  private func getPersistedAppData() -> RealmAppData {
-    if let existingAppData = realm.value?.objects(RealmAppData.self).first {
-      return existingAppData
-    } else {
-      let newAppData = RealmAppData()
-      try! realm.value?.write {
-        realm.value?.add(newAppData)
-      }
-      return newAppData
-    }
-  }
-
   private func startModel(withLocationService locationService: LocationService, userId: String, usingPersistence: Bool, usingLogging: Bool) {
     if usingPersistence {
       // Initialize all the components with state already stored in Realm
@@ -345,6 +333,10 @@ public class SetSDK {
 
       // Persist log sync actions to local storage
       transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+    } else {
+
+      // Create empty subscriber to drive the logs
+      transitionLogsUpdates.subscribe {}.addDisposableTo(disposeBag)
     }
 
     // Make raw location data public

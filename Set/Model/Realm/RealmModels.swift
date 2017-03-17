@@ -68,37 +68,6 @@ class TokenData {
   }
 }
 
-class RealmAppData: Object {
-  dynamic var lastAppTokenVerification: Date? // TODO: Remove this i think
-  dynamic var clientToken: String?
-  dynamic var clientTokenExpiration: Date?
-  dynamic var clientRefreshToken: String?
-  dynamic var userToken: String?
-  dynamic var userTokenExpiration: Date?
-  dynamic var userRefreshToken: String?
-  
-  func invalidateClientToken() throws {
-    try self.realm?.write {
-      self.clientToken = nil
-      self.clientTokenExpiration = nil
-      self.clientRefreshToken = nil
-    }
-  }
-  
-  func invalidateUserToken() throws {
-    try self.realm?.write {
-      self.userToken = nil
-      self.userTokenExpiration = nil
-      self.userRefreshToken = nil
-    }
-  }
-  
-  func invalidateAllTokens() throws {
-    try invalidateClientToken()
-    try invalidateUserToken()
-  }
-}
-
 public class RealmPoint: Object {
   dynamic public var id: String = UUID().uuidString
   dynamic public var longitude: Double = 0
