@@ -495,11 +495,7 @@ public extension SetSDK {
   public static func getHome() -> SetPlace? {
     return instance.getHome()
   }
-
-  public static func getLatestTrips(withDepth depth: Int = 1) -> [SetTrip] {
-    return instance.getLatestTrips(withDepth: depth)
-  }
-
+  
   public static func getPlaces() -> Variable<(Set<Place>, SketchUpdate<Place>)?> {
     return places
   }
