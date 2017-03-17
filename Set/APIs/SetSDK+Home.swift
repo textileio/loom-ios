@@ -8,12 +8,15 @@ public extension SetSDK {
     if SetSDK.instance.placesSketch.places.count <= 6 { return nil }
     let places = SetSDK.instance.placesSketch.trim(byMassRatio: 0.0).sorted(by: { $0.mass > $1.mass })
     let home = places
+      .filter{ $0.mass > 1000 }
       .flatMap{ place -> (Place, Double)? in
         guard let varience = SetSDK.instance.occurrencesSketch.find(byAssociation: place.id)?.variance else { return nil }
-        let transitions = SetSDK.instance.transitionsSketch.visitationCountTo(rightId: place.id)
-        return (place, varience * Double(transitions))
+        let t = Calendar.current.dateComponents([.day], from: place.lastUpdate, to: Date()).day!
+        let decay = 1.0 - 0.005 * Double(t) // in 200 days home will have decayed
+        let transitions = SetSDK.instance.transitionsSketch.visitationCountTo(rightId: place.id) +
+                          SetSDK.instance.transitionsSketch.visitationCountFrom(leftId: place.id)
+        return (place, varience * Double(transitions) * decay)
       }
-      .filter{$0.1 > 10000000}
       .sorted(by: { $0.1 > $1.1 })
       .first
     if let home = home {
