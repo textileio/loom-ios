@@ -199,16 +199,6 @@ extension SetSDK {
 
     let finalDur = duration ?? 0.0
     let finalResults = results.map { maxTarget in
-//      MarkovPrediction(leftId: leftId,
-//                       rightId: $0.id,
-//                       duration: $0.finalTime.timeIntervalSince(time) + finalDur,
-//                       transitionDuration: $0.between,
-//                       probability: informationRatio *( $0.rawProb/totalProb),
-//                       normalization: 1.0,
-//                       leftEnd: $0.finalTime
-//
-//      )
-
       MarkovPrediction(leftId: leftId,
                         rightId: maxTarget.id,
                         arrival: SetTimePrediction(
