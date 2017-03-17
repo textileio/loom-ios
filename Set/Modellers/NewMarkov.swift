@@ -2,6 +2,7 @@ import Foundation
 import Sketches
 
 extension SetSDK {
+  
   func nextFromMarkov(leftId: String, duration: TimeInterval? = nil, time: Date, knownEndTime: Bool = false, forcePrediction: Bool = false, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = nil) -> Array<MarkovPrediction>? {
     if let results = allNextFromMarkov(leftId: leftId, duration: duration, time: time, knownEndTime: knownEndTime, forcePrediction: forcePrediction, minDistanceInMeters: minDistanceInMeters, maxDistanceInMeters: maxDistanceInMeters), results.count > 0 {
       return [results[0]]
@@ -197,15 +198,24 @@ extension SetSDK {
     let informationRatio = min(Double(allTransitionsCount) / 40.0, 1.0)
 
     let finalDur = duration ?? 0.0
-    let finalResults = results.map {
+    let finalResults = results.map { maxTarget in
+//      MarkovPrediction(leftId: leftId,
+//                       rightId: $0.id,
+//                       duration: $0.finalTime.timeIntervalSince(time) + finalDur,
+//                       transitionDuration: $0.between,
+//                       probability: informationRatio *( $0.rawProb/totalProb),
+//                       normalization: 1.0,
+//                       leftEnd: $0.finalTime
+//
+//      )
+
       MarkovPrediction(leftId: leftId,
-                       rightId: $0.id,
-                       duration: $0.finalTime.timeIntervalSince(time) + finalDur,
-                       transitionDuration: $0.between,
-                       probability: informationRatio*($0.rawProb/totalProb),
-                       normalization: 1.0,
-                       leftEnd: $0.finalTime
-      )
+                        rightId: maxTarget.id,
+                        arrival: SetTimePrediction(
+                          maxTarget.finalTime.addingTimeInterval(maxTarget.between),
+                          confidence: informationRatio * maxTarget.timeProb),
+                        probability: informationRatio * maxTarget.rawProb / totalProb,
+                        leftEnd: maxTarget.finalTime)
     }
     return finalResults
   }

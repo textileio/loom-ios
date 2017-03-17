@@ -57,9 +57,10 @@ public extension SetSDK {
 
         let tripId = transitionsSketch.getId(leftId: parent.id, rightId: existingSketchPlace.id)
 
-        let trip = SetTrip(id: tripId, start: startPlace, startTime: time, end: nextPlace, endTime: time.addingTimeInterval(best.transitionDuration), mode: .unknown)
-        let arrival = SetTimePrediction(time.addingTimeInterval(best.transitionDuration), window: best.transitionDuration, confidence: best.probability)
-        return .trip(trip: trip, bounds: .current(start: time, end: arrival), confidence: best.probability)
+
+        let trip = SetTrip(id: tripId, start: startPlace, startTime: time, end: nextPlace, endTime: best.arrival.date, mode: .unknown)
+
+        return .trip(trip: trip, bounds: .current(start: time, end: best.arrival), confidence: best.probability)
 
       }
 
@@ -69,9 +70,7 @@ public extension SetSDK {
 
     let predictions = allNextFromPoint(point: location, time: time, knownEndTime: true, maxDistanceInMeters: maxDistanceInMeters, leftId: leftIdFilter)
 
-    if let prediction = predictions, prediction.count > 0, let existingSketchPlace = placesSketch.find(byId: prediction[0].rightId) {
-
-      let best = prediction[0]
+    if let best = predictions?.first, let existingSketchPlace = placesSketch.find(byId: best.rightId) {
 
       let start = SetPlace(id: startId,
                            location: location,

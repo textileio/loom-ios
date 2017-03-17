@@ -52,14 +52,14 @@ extension SetSDK {
     return calendar.date(byAdding: .minute, value: round2fifteen, to: finalDate)!
   }
 
-  func nextFromUnknown(leftId: String, time: Date, knownEndTime: Bool = false) -> FromUnknownPrediction? {
+  func nextFromUnknown(leftId: String, time: Date, knownEndTime: Bool = false) -> MarkovPrediction? {
     if let next = allNextFromUnknown(leftId: leftId, time: time, knownEndTime: knownEndTime), next.count > 0 {
       return next[0]
     }
     return nil
   }
 
-  func allNextFromUnknown(leftId: String, time: Date, knownEndTime: Bool = false) -> [FromUnknownPrediction]? {
+  func allNextFromUnknown(leftId: String, time: Date, knownEndTime: Bool = false) -> [MarkovPrediction]? {
     // Make sure we are talking about a known place
     if let place = placesSketch.find(byId: leftId) {
       return allNextFromPoint(point: CLLocationCoordinate2D(latitude: place.median[1], longitude: place.median[0]), time: time, knownEndTime: knownEndTime, leftId: leftId)
@@ -67,7 +67,7 @@ extension SetSDK {
     return nil
   }
 
-  func allNextFromPoint(point: CLLocationCoordinate2D, time: Date, knownEndTime: Bool = false, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = 20000,  leftId: String? = nil) -> [FromUnknownPrediction]? {
+  func allNextFromPoint(point: CLLocationCoordinate2D, time: Date, knownEndTime: Bool = false, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = 20000,  leftId: String? = nil) -> [MarkovPrediction]? {
     // if we are certain about the end-time, just use it as such
     var time = time
     if knownEndTime == false {
@@ -203,7 +203,7 @@ extension SetSDK {
     let informationRatio = min(Double(allTransitionsCount) / 1000.0, 1.0)
 
     let finalResults = results.map { maxTarget in
-      FromUnknownPrediction(leftId: leftId,
+      MarkovPrediction(leftId: leftId,
                             rightId: maxTarget.id,
                             arrival: SetTimePrediction(
                             maxTarget.finalTime.addingTimeInterval(maxTarget.between),
