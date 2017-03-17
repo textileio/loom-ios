@@ -446,7 +446,6 @@ public class SetSDK {
   private func createRealm(userId: String) throws {
     var config = Realm.Configuration()
     config.fileURL = config.fileURL!.deletingLastPathComponent().appendingPathComponent("\(userId).realm")
-    config.deleteRealmIfMigrationNeeded = true
     realm.value = try Realm(configuration: config)
   }
 
