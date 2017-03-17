@@ -528,14 +528,14 @@ public extension SetSDK {
     return instance.getDeparture(fromKnownState: state, withWindow: window)
   }
 
-  internal static func getNextFromUnknown() -> FromUnknownPrediction? {
+  internal static func getNextFromUnknown() -> MarkovPrediction? {
     guard let lastKnownState = instance.checkOutIn.lastKnownState.value,
       let lastKnownStateId = lastKnownState.id,
       let lastKnownPlace = instance.placesSketch.find(byId: lastKnownStateId) else {
         return nil
     }
     return instance.nextFromUnknown(leftId: lastKnownPlace.id,
-                                                                 time: lastKnownState.end)
+                                    time: lastKnownState.end)
   }
   
   public static func testSync(begin: Date, end: Date) {

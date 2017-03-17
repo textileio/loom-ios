@@ -46,7 +46,7 @@ class TransitionLogs: Sketch {
                                                        knownEndTime: true) {
       if prediction.count > 0 {
         predictedId = prediction[0].rightId
-        predictedStart = prediction[0].leftEnd + prediction[0].transitionDuration
+        predictedStart = prediction[0].arrival.date
       }
     } else if let prediction = SetSDK.instance.allNextFromUnknown(leftId: leftId,
                                                                   time: input.left.end,

@@ -6,14 +6,18 @@ public extension SetSDK {
   public func getHome() -> SetPlace? {
     // check if it is too soon to start guessing
     if SetSDK.instance.placesSketch.places.count <= 6 { return nil }
+    let calendar = Calendar.current
+    let today = Date()
     let places = SetSDK.instance.placesSketch.trim(byMassRatio: 0.0).sorted(by: { $0.mass > $1.mass })
     let home = places
+      .filter{ $0.mass > 1000 }
       .flatMap{ place -> (Place, Double)? in
         guard let varience = SetSDK.instance.occurrencesSketch.find(byAssociation: place.id)?.variance else { return nil }
+        let t = calendar.dateComponents([.day], from: place.lastUpdate, to: today).day!
+        let decay = 1.0 - 0.03 * Double(t) // in 30 days home will have decayed
         let transitions = SetSDK.instance.transitionsSketch.visitationCountTo(rightId: place.id)
-        return (place, varience * Double(transitions))
+        return (place, varience * Double(transitions) * decay)
       }
-      .filter{$0.1 > 10000000}
       .sorted(by: { $0.1 > $1.1 })
       .first
     if let home = home {
