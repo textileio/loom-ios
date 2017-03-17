@@ -12,7 +12,7 @@ public extension SetSDK {
       .flatMap{ place -> (Place, Double)? in
         guard let varience = SetSDK.instance.occurrencesSketch.find(byAssociation: place.id)?.variance else { return nil }
         let t = Calendar.current.dateComponents([.day], from: place.lastUpdate, to: Date()).day!
-        let decay = 1.0 - 0.005 * Double(t) // in 200 days home will have decayed
+        let decay = 1.0 - 0.03 * Double(t) // in 30 days home will have decayed
         let transitions = SetSDK.instance.transitionsSketch.visitationCountTo(rightId: place.id) +
                           SetSDK.instance.transitionsSketch.visitationCountFrom(leftId: place.id)
         return (place, varience * Double(transitions) * decay)
