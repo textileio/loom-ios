@@ -94,48 +94,5 @@ public extension SetSDK {
                   bounds: nextStateBounds,
                   confidence: fromState.confidence * prediction.probability)
   }
-
-//  func getNext(fromState: SetState, withPrediction prediction: MarkovPrediction) -> SetState {
-//
-//    // Look up the predicted next place from our existing places
-//    guard let existingSketchPlace = placesSketch.find(byId: prediction.rightId) else {
-//      return .unknown
-//    }
-//
-//    var label: String? = nil
-//    if let home = getHome(), existingSketchPlace.id == home.id {
-//      label = home.label
-//    }
-//    // Make the next place for the next state
-//    let nextPlace = SetPlace(id: existingSketchPlace.id,
-//                             location: CLLocationCoordinate2D(
-//                                latitude: existingSketchPlace.median[1],
-//                                longitude: existingSketchPlace.median[0]),
-//                             label: label)
-//
-//    // Get a prediction for the end of the next state bounds
-//    var nextStateBoundsEndPrediction = getDeparture(fromKnownStateId: nextPlace.id,
-//                                                    withEnd: prediction.arrival.date,
-//                                                    withDuration: 0.0
-//    )
-//    // Make the next state bounds
-//    var nextStateBounds: SetBounds = .unknown
-//    switch fromState.bounds {
-//    case .unknown: break // case is gaurded above, will never be called
-//    case let .past(_, end):
-//      nextStateBounds = .future(start: prediction.arrival, end: nextStateBoundsEndPrediction)
-//    case let .current(_, end), let .future(_, end):
-//      nextStateBoundsEndPrediction.confidence *= end.confidence
-//      let nextStateBoundsStartPrediction = SetTimePrediction(prediction.arrival.date,
-//                                                             window: prediction.arrival.window,
-//                                                             confidence: prediction.arrival.confidence)
-//      nextStateBounds = .future(start: nextStateBoundsStartPrediction, end: nextStateBoundsEndPrediction)
-//    }
-//
-//    // Finally, make the next state
-//    return .place(place: nextPlace,
-//                  bounds: nextStateBounds,
-//                  confidence: fromState.confidence * prediction.probability / prediction.normalization)
-//  }
   
 }
