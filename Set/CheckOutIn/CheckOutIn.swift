@@ -5,7 +5,7 @@ import Sketches
 class SetCheckOutIn {
   private let calendar = Calendar.current
   // how long it takes to be certain of a new state
-  private let certaintyThreshold = 60 * 15.0 // 15 minutes
+  private let certaintyThreshold = 60 * 12.0 // 12 minutes
   /// Minimum minutes allowed out of a current state without checkout
   private let maximumStateGapThreshold: Int = 60 * 1 // one hour
   /// Maximum minutes allowed in a transition
@@ -80,7 +80,7 @@ class SetCheckOutIn {
     // To start tracking check out/in we need a last known state, and implicitly a last state
     guard let lastKnownState = lastKnownState.value, let lastState = lastState.value else {
       if case .known = newState.type {
-        self.lastKnownState.value = newState
+        self.lastKnownState.value = newState.update(type: .known)
         self.lastState.value = newState
       }
       return
@@ -95,7 +95,7 @@ class SetCheckOutIn {
       if timeGap < maximumStateGapThreshold {
         self.lastKnownState.value = lastKnownState.extend(end: newState.end)
       } else {
-        self.lastKnownState.value = newState
+        self.lastKnownState.value = newState.update(type: .known)
       }
       self.uncertainState.value = nil
 
@@ -106,22 +106,30 @@ class SetCheckOutIn {
         if let u = self.uncertainState.value, certaintyThreshold < u.duration {
           // our uncertain location just became certain
           stateChange.value = (self.lastKnownState.value!, self.uncertainState.value!)
-          self.lastKnownState.value = self.uncertainState.value
+          self.lastKnownState.value = self.uncertainState.value?.update(type: .known)
           self.uncertainState.value = nil
         }
       } else if lastState.id == newState.id {
         let timeGap = calendar.dateComponents([.minute], from: lastState.end, to: newState.start).minute!
         if timeGap < maximumStateGapThreshold {
           self.lastState.value = lastState.extend(end: newState.end)
-          self.uncertainState.value = lastState
+          self.uncertainState.value = lastState.update(type: .uncertain)
         } else {
-          self.uncertainState.value = newState
+          self.uncertainState.value = newState.update(type: .uncertain)
         }
       }
       self.lastState.value = newState
 
-    case (.known, .between), (.between, .between):
-      //print("Moving from known to between")
+    case (.known, .between):
+      // we just moved into a known place
+      self.lastState.value = newState
+
+    case (.between, .between) where lastState.id == newState.id:
+      // this _could_ indicate that we are at a still insignificant place
+      self.lastState.value = lastState.extend(end: newState.end)
+
+    case (.between, .between):
+      // we are probably moving between non-sig clusters
       self.lastState.value = newState
       
     case (.between, .known) where lastKnownState.id == newState.id:
@@ -137,7 +145,7 @@ class SetCheckOutIn {
         self.uncertainState.value = nil
       } else {
         // We were gone for a while, so throw out our old record of the known place and start tracking it again from scratch
-        self.lastKnownState.value = newState
+        self.lastKnownState.value = newState.update(type: .known)
         self.uncertainState.value = nil
       }
       self.lastState.value = newState
@@ -158,20 +166,27 @@ class SetCheckOutIn {
           if certaintyThreshold < uncertain.duration {
             stateChange.value = (self.lastKnownState.value!, self.uncertainState.value!)
             // our uncertain location just became certain
-            self.lastKnownState.value = self.uncertainState.value
+            self.lastKnownState.value = self.uncertainState.value?.update(type: .known)
             self.uncertainState.value = nil
           }
         } else {
           // We were gone for a while, so throw out our old record of the known place and start tracking it again from scratch
-          self.uncertainState.value = newState
+          self.uncertainState.value = newState.update(type: .uncertain)
         }
         self.lastState.value = newState
       }
-      
+
+    case (.between, .known) where lastState.id == newState.id:
+      // this case happens if we are at a new place that just became signficant enough to be .known
+      let updateState = lastState.extend(end: newState.end)
+      self.uncertainState.value = updateState.update(type: .uncertain)
+      self.lastState.value = updateState
+
     case (.between, .known):
       // this case can only happen in the (.known, .known)
-      self.uncertainState.value = newState
+      self.uncertainState.value = newState.update(type: .uncertain)
       self.lastState.value = newState
+
     default: // case (.known, .unknown):
       self.lastKnownState.value = nil
       self.lastState.value = nil
@@ -189,7 +204,7 @@ class SetCheckOutIn {
           // We weren't gone for long, so just extend the dutation of our last known place
           self.lastKnownState.value = lastKnownState.value?.extend(end: uncertain.end)
         } else {
-          self.lastKnownState.value = uncertainState.value
+          self.lastKnownState.value = uncertainState.value?.update(type: .known)
         }
         uncertainState.value = nil
       }
@@ -203,7 +218,7 @@ class SetCheckOutIn {
           // We weren't gone for long, so just extend the dutation of our last known place
           self.lastKnownState.value = lastKnown.extend(end: uncertain.end)
         } else {
-          self.lastKnownState.value = uncertainState.value
+          self.lastKnownState.value = uncertainState.value?.update(type: .known)
         }
         uncertainState.value = nil
       }
