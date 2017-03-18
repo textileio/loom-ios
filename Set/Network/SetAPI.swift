@@ -119,7 +119,7 @@ extension SetAPI {
       return .none
     case .registerUser, .createUser:
         return .client
-    case .uploadPoints, .getPoints:
+    case .uploadPoints, .getPoints, .syncTransitionLogs:
       return .user
     default:
       return .none
