@@ -283,6 +283,14 @@ public class SetSDK {
       .updateSketch(transitions: transitionsSketch)
     let transitionsUpdates = Observable.of(transitionsAdditions, transitionsMerges).merge().shareReplay(0)
 
+    // Expose latest transition
+    transitionsUpdates
+      .getLatest(current: SetSDK.latestTransition.value, places: placesSketch)
+      .subscribe(onNext: { latest in
+        SetSDK.latestTransition.value = latest
+      })
+      .addDisposableTo(disposeBag)
+
     // Maintain the occurrences sketch
     let occurrencesUpdates = placesUpdates
       .updateSketch(occurrences: occurrencesSketch)
@@ -401,9 +409,15 @@ public class SetSDK {
 
     let places: [Place] = realm.value?.objects(RealmPlace.self).map { Place(persisted: $0) } ?? []
     placesSketch = Places(kmax: 2, places: Set(places))
+    SetSDK.places.value = (placesSketch.places, SketchUpdate<Place>())
 
     let transitions: [Transition] = realm.value?.objects(RealmTransition.self).map { Transition(persisted: $0) } ?? []
     transitionsSketch = Transitions(transitions: Set(transitions))
+    if let latestTransition = transitionsSketch.transitions.sorted(by: { $0.lastObserved > $1.lastObserved }).first,
+      let leftPlace = self.placesSketch.find(byId: latestTransition.leftId),
+      let rightPlace = self.placesSketch.find(byId: latestTransition.rightId) {
+      SetSDK.latestTransition.value = (latestTransition, (leftPlace, rightPlace))
+    }
 
     var occurrenceHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
       .filter("type == %@", Histogram.ContainerType.occurrences.rawValue)
@@ -472,6 +486,7 @@ public extension SetSDK {
 
   fileprivate static var location: Variable<SetPoint?> = Variable(nil)
   fileprivate static var places: Variable<(Set<Place>, SketchUpdate<Place>)?> = Variable(nil)
+  fileprivate static var latestTransition: Variable<(Transition, (Place, Place))?> = Variable(nil)
 
   public static func shutDown() {
     instance.shutDown()
@@ -523,6 +538,10 @@ public extension SetSDK {
 
   public static func getLocation() -> Variable<SetPoint?> {
     return location
+  }
+
+  internal static func getLatestTransition() -> Variable<(Transition, (Place, Place))?> {
+    return latestTransition
   }
 
   // MARK: Internal test helper methods

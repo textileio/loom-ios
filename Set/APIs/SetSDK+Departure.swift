@@ -3,7 +3,6 @@ import Sketches
 
 public extension SetSDK {
 
-
   public func getDeparture(fromKnownState state: SetTransitionState, withWindow window: TimeInterval) -> SetTimePrediction? {
     guard let id = state.id else {
       return nil

@@ -1,0 +1,27 @@
+import Foundation
+import RxSwift
+import Sketches
+
+extension ObservableType where Self.E == SketchUpdate<Transition> {
+  func getLatest(current currentLatest: (Transition, (Place, Place))?, places placesSketch: Places) -> Observable<(Transition, (Place, Place))?> {
+    return self
+      .flatMap { update -> Observable<(Transition, (Place, Place))?> in
+        var transition: Transition? = nil
+        if let added = update.added.first {
+          transition = added
+        } else if let merged = update.merged.first,
+          let currentLatest = currentLatest,
+          (currentLatest.0.id == merged.0.id || currentLatest.0.id == merged.1.id) {
+          transition = merged.0
+        }
+
+        guard
+          let latest = transition,
+          let leftPlace = placesSketch.find(byId: latest.leftId),
+          let rightPlace = placesSketch.find(byId: latest.rightId)
+          else { return Observable.empty() }
+
+        return Observable.of((latest, (leftPlace, rightPlace)))
+      }
+  }
+}

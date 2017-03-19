@@ -72,7 +72,6 @@ extension Histograms {
     return (update.distinct(), binUpdates.distinct())
   }
 
-  
   /**
    Removes an instance of a sketch.
    

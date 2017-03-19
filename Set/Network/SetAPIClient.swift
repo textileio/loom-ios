@@ -42,8 +42,7 @@ class SetAPIClient {
         TokenData.instance.set(token: token, forScope: scope)
       })
   }
-  
-  
+
   func uploadPoints(_ points: [RealmPoint]) -> Observable<[RealmPoint]> {
     let pointsJSON = points.map { $0.toJSON() }
     return configuration.provider.request(.uploadPoints(clientId: configuration.clientId, userId: configuration.userId, pointsJSON: pointsJSON))
