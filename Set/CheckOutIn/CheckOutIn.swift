@@ -6,7 +6,7 @@ class SetCheckOutIn {
   private let calendar = Calendar.current
   // how long it takes to be certain of a new state
   private let certaintyThreshold = 60 * 12.0 // 12 minutes
-  private let arrivalThreshold = 60 * 2.0 // 2 minutes
+  private let arrivalThreshold = 60 * 3.0 // 3 minutes
   /// Minimum minutes allowed out of a current state without checkout
   private let maximumStateGapThreshold: Int = 60 * 1 // one hour
   /// Maximum minutes allowed in a transition
@@ -17,6 +17,8 @@ class SetCheckOutIn {
   var lastKnownState: Variable<SetTransitionState?> = Variable(nil)
   /// Uncertain state
   var uncertainState: Variable<SetTransitionState?> = Variable(nil)
+  /// Tracks if our arrivals were missed due to app closing
+  var hasTrackedArrivals: Bool = false
   
   private let stateChange = Variable<(SetTransitionState, SetTransitionState)?>(nil)
   lazy private(set) var stateChanges: Observable<(SetTransitionState, SetTransitionState)> = self.stateChange
@@ -73,13 +75,7 @@ class SetCheckOutIn {
     self.lastKnownState.value = lastKnownState
     self.lastState.value = lastKnownState
     self.uncertainState.value = uncertainState
-
-    // TODO, just store arrival state in realm also?
-    if let uncertain = uncertainState, arrivalThreshold < uncertain.duration {
-      self.arrival.value = uncertainState
-    } else if let lastKnown = lastKnownState {
-      self.arrival.value = lastKnown
-    }
+    self.hasTrackedArrivals = false
   }
 
   func latestUpdate() -> Date {
@@ -213,8 +209,61 @@ class SetCheckOutIn {
       self.lastState.value = newState
 
     default: // case (.known, .unknown):
-      self.lastKnownState.value = nil
-      self.lastState.value = nil
+      break
+    }
+
+    // Just figure out what state we are in and which we just updated
+    switch(newState.type, self.hasTrackedArrivals, self.lastKnownState.value?.end == newState.end, self.uncertainState.value?.end == newState.end) {
+
+    case (.known, true, true, _):
+      // we have been recording arrivals alread, and it appears we are at lastKnownState (again)
+      // we never want to do this one right out of backgrounded (it will do repeat notifications)
+      if let known = self.lastKnownState.value, known.id != arrival.value?.id {
+        // Register a new arrival
+        arrival.value = known
+        self.hasTrackedArrivals = true
+      }
+
+    case (.known, _, _, true):
+      // we have been recording arrivals, and our uncertain state looks like a new arrival
+      // okay out of background, very very rare repeat notifications
+      if let uncertain = self.uncertainState.value, uncertain.id != arrival.value?.id && arrivalThreshold < uncertain.duration {
+        // register a new arrival
+        arrival.value = uncertain
+        self.hasTrackedArrivals = true
+      }
+
+    case (.known, false, false, false):
+      // vary rare case where we reloaded at the earliest moment of being someplace, okay to trigger
+      arrival.value = self.lastState.value
+      self.hasTrackedArrivals = true
+
+    case (.between, true, _, _), (.unknown, true, _, _):
+      if let depart = arrival.value {
+        departure.value = depart
+        arrival.value = nil
+      }
+
+    case (.between, false , _, _), (.unknown, false , _, _):
+      if departure.value == nil {
+        // we don't have  a record of arrival, so figure out where we were most recently
+        if let uncertain = self.uncertainState.value {
+          if let known = self.lastKnownState.value, known.end < uncertain.end {
+            departure.value = uncertain
+          } else if let known = self.lastKnownState.value, known.end > uncertain.end {
+            departure.value = known
+          } else {
+            departure.value = uncertain
+          }
+          self.hasTrackedArrivals = true
+        } else if let known = self.lastKnownState.value {
+          departure.value = known
+          self.hasTrackedArrivals = true
+        }
+      }
+
+    default:
+      break
     }
 
     // Handle arrivals and departures for subscription APIs

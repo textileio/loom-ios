@@ -294,7 +294,8 @@ public class SetSDK {
     onArrival(to: .home) { newState in
       print(newState)
       let content = UNMutableNotificationContent()
-      content.body = "Welcome to \(newState.id)"
+      let time = abs(newState.start.timeIntervalSinceNow) / 60
+      content.body = "Welcome to \(newState.id), \(time) min ago"
       UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString,
                                                                    content: content,
                                                                    trigger: nil))
@@ -303,7 +304,8 @@ public class SetSDK {
     onDeparture(from: .home) { newState in
       print(newState)
       let content = UNMutableNotificationContent()
-      content.body = "Say goodbye to \(newState.id)"
+      let time = abs(newState.start.timeIntervalSinceNow) / 60
+      content.body = "Said goodbye to \(newState.id), \(time) min ago"
       UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString,
                                                                    content: content,
                                                                    trigger: nil))
