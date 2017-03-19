@@ -359,6 +359,14 @@ public class SetSDK {
       placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutIn.lastKnownState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutIn.uncertainState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      checkOutIn.uncertainState.asObservable().filter { $0 == nil }.subscribe(onNext: { _ in
+        try! self.realm.value?.write {
+          self.realm.value?.objects(RealmSetTransitionState.self).filter("type == %@", SetTransitionState.StateType.uncertain.rawValue).forEach {
+            self.realm.value?.delete($0)
+          }
+        }
+      })
+      .addDisposableTo(disposeBag)
       occurrencesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       weekDayUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       transitionsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -414,17 +422,14 @@ public class SetSDK {
   }
 
   private func createModelComponentsFromRealm() {
-
-    let lastKnownRealmState = realm.value?.objects(RealmSetTransitionState.self)
-      .filter("type == %@", 0)
-      .sorted(byKeyPath: "end", ascending: false).first
+    let lastKnownRealmState = realm.value?.object(ofType: RealmSetTransitionState.self,
+                                                  forPrimaryKey: SetTransitionState.StateType.known.rawValue)
     var lastKnownState: SetTransitionState? = nil
     if let lastKnownRealmState = lastKnownRealmState {
       lastKnownState = SetTransitionState(persisted: lastKnownRealmState)
     }
-    let uncertainRealmState = realm.value?.objects(RealmSetTransitionState.self)
-      .filter("type == %@", 2)
-      .sorted(byKeyPath: "end", ascending: false).first
+    let uncertainRealmState = realm.value?.object(ofType: RealmSetTransitionState.self,
+                                                  forPrimaryKey: SetTransitionState.StateType.uncertain.rawValue)
     var uncertainState: SetTransitionState? = nil
     if let uncertainRealmState = uncertainRealmState {
       uncertainState = SetTransitionState(persisted: uncertainRealmState)
@@ -495,7 +500,13 @@ public class SetSDK {
   }
 
   private func createRealm(userId: String) throws {
-    var config = Realm.Configuration()
+    var config = Realm.Configuration(
+      schemaVersion: 1,
+      migrationBlock: { migration, oldSchemaVersion in
+        if (oldSchemaVersion < 1) {
+          migration.deleteData(forType: RealmSetTransitionState.className())
+        }
+    })
     config.fileURL = config.fileURL!.deletingLastPathComponent().appendingPathComponent("\(userId).realm")
     realm.value = try Realm(configuration: config)
   }

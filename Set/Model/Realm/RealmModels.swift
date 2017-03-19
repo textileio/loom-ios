@@ -171,6 +171,6 @@ class RealmSetTransitionState: Object {
   dynamic var end: Date = Date()
 
   override static func primaryKey() -> String? {
-    return "id"
+    return "type"
   }
 }
