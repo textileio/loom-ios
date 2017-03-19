@@ -5,20 +5,33 @@ public extension SetSDK {
 
   public enum PlaceType {
     case home
+    case any
 //    case work
   }
 
   public func onArrival(to: PlaceType, completionHandler: @escaping (SetTransitionState) -> Void) {
     self.checkOutIn.arrivals.subscribe(onNext: { [weak self] arrival in
-//      print("arrival", arrival.start)
-      completionHandler(arrival)
+      switch(to) {
+      case(.any):
+        completionHandler(arrival)
+      case(.home):
+        if let home = self?.getHome(), home.id == arrival.id {
+          completionHandler(arrival)
+        }
+      }
     })
   }
 
   public func onDeparture(from: PlaceType, completionHandler: @escaping (SetTransitionState) -> Void) {
     self.checkOutIn.departures.subscribe(onNext: { [weak self] departure in
-//      print("departure", departure.end)
-      completionHandler(departure)
+      switch(from) {
+      case(.any):
+        completionHandler(departure)
+      case(.home):
+        if let home = self?.getHome(), home.id == departure.id {
+          completionHandler(departure)
+        }
+      }
     })
   }
 }

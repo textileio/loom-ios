@@ -8,15 +8,16 @@ public extension SetSDK {
     if SetSDK.instance.placesSketch.places.count <= 6 { return nil }
     let calendar = Calendar.current
     let today = Date()
-    let places = SetSDK.instance.placesSketch.trim(byMassRatio: 0.0).sorted(by: { $0.mass > $1.mass })
+    let places = SetSDK.instance.placesSketch.trim(byMassRatio: 0.25).sorted(by: { $0.mass > $1.mass })
+    let maxMass = places.first?.mass ?? 0.0
     let home = places
-      .filter{ $0.mass > 1000 }
       .flatMap{ place -> (Place, Double)? in
         guard let varience = SetSDK.instance.occurrencesSketch.find(byAssociation: place.id)?.variance else { return nil }
-        let t = calendar.dateComponents([.day], from: place.lastUpdate, to: today).day!
-        let decay = 1.0 - 0.03 * Double(t) // in 30 days home will have decayed
+        let massRatio = place.mass / maxMass
+        let days = calendar.dateComponents([.day], from: place.lastUpdate, to: today).day!
+        let decay = 1.0 - 0.03 * Double(days) // in 30 days home will have decayed
         let transitions = SetSDK.instance.transitionsSketch.visitationCountTo(rightId: place.id)
-        return (place, varience * Double(transitions) * decay)
+        return (place, massRatio * varience * Double(transitions) * decay)
       }
       .sorted(by: { $0.1 > $1.1 })
       .first
@@ -25,6 +26,8 @@ public extension SetSDK {
                       location: CLLocationCoordinate2D(latitude: home.0.median[1],
                                                        longitude: home.0.median[0]),
                       label: "Home")
+    } else {
+      print("no home")
     }
     return nil
   }

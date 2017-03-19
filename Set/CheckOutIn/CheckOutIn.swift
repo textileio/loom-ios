@@ -6,7 +6,7 @@ class SetCheckOutIn {
   private let calendar = Calendar.current
   // how long it takes to be certain of a new state
   private let certaintyThreshold = 60 * 12.0 // 12 minutes
-  private let arrivalThreshold = 60 * 3.0 // 3 minutes
+  private let arrivalThreshold = 60.0 // 1 minutes
   /// Minimum minutes allowed out of a current state without checkout
   private let maximumStateGapThreshold: Int = 60 * 1 // one hour
   /// Maximum minutes allowed in a transition
@@ -139,11 +139,12 @@ class SetCheckOutIn {
           self.uncertainState.value = newState.update(type: .uncertain)
         }
       }
-      self.lastState.value = newState
 
-    case (.known, .between):
-      // we just moved into a known place
-      self.lastState.value = newState
+      if self.lastState.value?.id == newState.id {
+        self.lastState.value = self.lastState.value?.extend(end: newState.end)
+      } else {
+        self.lastState.value = newState
+      }
 
     case (.between, .between) where lastState.id == newState.id:
       // this _could_ indicate that we are at a still insignificant place
@@ -212,6 +213,11 @@ class SetCheckOutIn {
       break
     }
 
+    if let idd = newState.id {
+      var id = idd
+      id = id[id.startIndex..<id.index(id.startIndex, offsetBy: 8)]
+      print(newState.type, newState.end, id)
+    }
     // Just figure out what state we are in and which we just updated
     switch(newState.type, self.hasTrackedArrivals, self.lastKnownState.value?.end == newState.end, self.uncertainState.value?.end == newState.end) {
 
@@ -220,7 +226,7 @@ class SetCheckOutIn {
       // we never want to do this one right out of backgrounded (it will do repeat notifications)
       if let known = self.lastKnownState.value, known.id != arrival.value?.id {
         // Register a new arrival
-        arrival.value = known
+        arrival.value = self.lastState.value //known
         self.hasTrackedArrivals = true
       }
 
@@ -229,7 +235,7 @@ class SetCheckOutIn {
       // okay out of background, very very rare repeat notifications
       if let uncertain = self.uncertainState.value, uncertain.id != arrival.value?.id && arrivalThreshold < uncertain.duration {
         // register a new arrival
-        arrival.value = uncertain
+        arrival.value = self.lastState.value //uncertain
         self.hasTrackedArrivals = true
       }
 
@@ -239,58 +245,58 @@ class SetCheckOutIn {
       self.hasTrackedArrivals = true
 
     case (.between, true, _, _), (.unknown, true, _, _):
-      if let depart = arrival.value {
-        departure.value = depart
+      if let _ = arrival.value {
+        departure.value = newState //depart
         arrival.value = nil
       }
 
-    case (.between, false , _, _), (.unknown, false , _, _):
-      if departure.value == nil {
-        // we don't have  a record of arrival, so figure out where we were most recently
-        if let uncertain = self.uncertainState.value {
-          if let known = self.lastKnownState.value, known.end < uncertain.end {
-            departure.value = uncertain
-          } else if let known = self.lastKnownState.value, known.end > uncertain.end {
-            departure.value = known
-          } else {
-            departure.value = uncertain
-          }
-          self.hasTrackedArrivals = true
-        } else if let known = self.lastKnownState.value {
-          departure.value = known
-          self.hasTrackedArrivals = true
-        }
-      }
-
-    default:
-      break
-    }
-
-    // Handle arrivals and departures for subscription APIs
-    // this happens faster, without any time delay and notifying on uncertain stop overs
-    switch (newState.type, uncertainState.value?.id == arrival.value?.id) {
-    case (.known, false):
-      if let uncertain = uncertainState.value, arrivalThreshold < uncertain.duration  {
-        arrival.value = uncertain.update(type: .known)
-        departure.value = nil
-      } else if let lastKnown = self.lastKnownState.value, arrival.value?.id != lastKnown.id && uncertainState.value == nil {
-        // This case, you left a place possibly briefly (~15 minutes) but have come back, so lastKnown is being extended but we haven't fired the re-arrival
-//        // skip it if we never departed
-//        if let arrive = arrival.value, arrive.id == lastKnown.id {
-//          break
+//    case (.between, false , _, _), (.unknown, false , _, _):
+//      if departure.value == nil {
+//        // we don't have  a record of arrival, so figure out where we were most recently
+//        if let uncertain = self.uncertainState.value {
+//          if let known = self.lastKnownState.value, known.end < uncertain.end {
+//            departure.value = uncertain
+//          } else if let known = self.lastKnownState.value, known.end > uncertain.end {
+//            departure.value = known
+//          } else {
+//            departure.value = uncertain
+//          }
+//          self.hasTrackedArrivals = true
+//        } else if let known = self.lastKnownState.value {
+//          departure.value = known
+//          self.hasTrackedArrivals = true
 //        }
-        arrival.value = lastKnown
-        departure.value = nil
-      }
-    case (.between, _):
-      // only carry the old arrival forward if it existed
-      if let depart = arrival.value {
-        departure.value = depart
-        arrival.value = nil
-      }
+//      }
+
     default:
       break
     }
+
+//    // Handle arrivals and departures for subscription APIs
+//    // this happens faster, without any time delay and notifying on uncertain stop overs
+//    switch (newState.type, uncertainState.value?.id == arrival.value?.id) {
+//    case (.known, false):
+//      if let uncertain = uncertainState.value, arrivalThreshold < uncertain.duration  {
+//        arrival.value = uncertain.update(type: .known)
+//        departure.value = nil
+//      } else if let lastKnown = self.lastKnownState.value, arrival.value?.id != lastKnown.id && uncertainState.value == nil {
+//        // This case, you left a place possibly briefly (~15 minutes) but have come back, so lastKnown is being extended but we haven't fired the re-arrival
+////        // skip it if we never departed
+////        if let arrive = arrival.value, arrive.id == lastKnown.id {
+////          break
+////        }
+//        arrival.value = lastKnown
+//        departure.value = nil
+//      }
+//    case (.between, _):
+//      // only carry the old arrival forward if it existed
+//      if let depart = arrival.value {
+//        departure.value = depart
+//        arrival.value = nil
+//      }
+//    default:
+//      break
+//    }
   }
   
   func handleMerge(_ merged: (Place, Place)) {

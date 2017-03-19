@@ -299,7 +299,7 @@ public class SetSDK {
     let durationsUpdates = transitionsUpdates
       .updateSketch(durations: durationsSketch)
 
-    onArrival(to: .home) { newState in
+    onArrival(to: .any) { newState in
       print(newState)
       let content = UNMutableNotificationContent()
       let time = abs(newState.start.timeIntervalSinceNow) / 60
@@ -309,7 +309,7 @@ public class SetSDK {
                                                                    trigger: nil))
     }
 
-    onDeparture(from: .home) { newState in
+    onDeparture(from: .any) { newState in
       print(newState)
       let content = UNMutableNotificationContent()
       let time = abs(newState.start.timeIntervalSinceNow) / 60
