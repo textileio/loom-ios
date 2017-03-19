@@ -6,6 +6,7 @@ class SetCheckOutIn {
   private let calendar = Calendar.current
   // how long it takes to be certain of a new state
   private let certaintyThreshold = 60 * 12.0 // 12 minutes
+  private let arrivalThreshold = 60 * 2.0 // 2 minutes
   /// Minimum minutes allowed out of a current state without checkout
   private let maximumStateGapThreshold: Int = 60 * 1 // one hour
   /// Maximum minutes allowed in a transition
@@ -19,6 +20,23 @@ class SetCheckOutIn {
   
   private let stateChange = Variable<(SetTransitionState, SetTransitionState)?>(nil)
   lazy private(set) var stateChanges: Observable<(SetTransitionState, SetTransitionState)> = self.stateChange
+    .asObservable()
+    .filter { $0 != nil }
+    .map { $0! }
+    .shareReplay(0)
+
+  // The following, arrivals and departures are managed independant of transitions
+  // Transitions are for internal models and can handle delays for greater centainty
+  // arrivals and departures happen closer to real-time
+  private let arrival = Variable<SetTransitionState?>(nil)
+  lazy private(set) var arrivals: Observable<(SetTransitionState)> = self.arrival
+    .asObservable()
+    .filter { $0 != nil }
+    .map { $0! }
+    .shareReplay(0)
+
+  private let departure = Variable<SetTransitionState?>(nil)
+  lazy private(set) var departures: Observable<(SetTransitionState)> = self.departure
     .asObservable()
     .filter { $0 != nil }
     .map { $0! }
@@ -55,6 +73,13 @@ class SetCheckOutIn {
     self.lastKnownState.value = lastKnownState
     self.lastState.value = lastKnownState
     self.uncertainState.value = uncertainState
+
+    // TODO, just store arrival state in realm also?
+    if let uncertain = uncertainState, arrivalThreshold < uncertain.duration {
+      self.arrival.value = uncertainState
+    } else if let lastKnown = lastKnownState {
+      self.arrival.value = lastKnown
+    }
   }
 
   func latestUpdate() -> Date {
@@ -190,6 +215,32 @@ class SetCheckOutIn {
     default: // case (.known, .unknown):
       self.lastKnownState.value = nil
       self.lastState.value = nil
+    }
+
+    // Handle arrivals and departures for subscription APIs
+    // this happens faster, without any time delay and notifying on uncertain stop overs
+    switch (newState.type, uncertainState.value?.id == arrival.value?.id) {
+    case (.known, false):
+      if let uncertain = uncertainState.value, arrivalThreshold < uncertain.duration  {
+        arrival.value = uncertain.update(type: .known)
+        departure.value = nil
+      } else if let lastKnown = self.lastKnownState.value, arrival.value?.id != lastKnown.id && uncertainState.value == nil {
+        // This case, you left a place possibly briefly (~15 minutes) but have come back, so lastKnown is being extended but we haven't fired the re-arrival
+//        // skip it if we never departed
+//        if let arrive = arrival.value, arrive.id == lastKnown.id {
+//          break
+//        }
+        arrival.value = lastKnown
+        departure.value = nil
+      }
+    case (.between, _):
+      // only carry the old arrival forward if it existed
+      if let depart = arrival.value {
+        departure.value = depart
+        arrival.value = nil
+      }
+    default:
+      break
     }
   }
   

@@ -5,6 +5,7 @@ import RxRealm
 import RealmSwift
 import Sketches
 import Moya
+import UserNotifications
 
 public struct SetConfiguration {
   public let clientId: String
@@ -289,6 +290,24 @@ public class SetSDK {
     // Maintain the durations sketch
     let durationsUpdates = transitionsUpdates
       .updateSketch(durations: durationsSketch)
+
+    onArrival(to: .home) { newState in
+      print(newState)
+      let content = UNMutableNotificationContent()
+      content.body = "Welcome to \(newState.id)"
+      UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString,
+                                                                   content: content,
+                                                                   trigger: nil))
+    }
+
+    onDeparture(from: .home) { newState in
+      print(newState)
+      let content = UNMutableNotificationContent()
+      content.body = "Say goodbye to \(newState.id)"
+      UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString,
+                                                                   content: content,
+                                                                   trigger: nil))
+    }
 
     if let realm = realm.value, usingPersistence {
       // Subscribe database writers to the components we are interested in persisting
