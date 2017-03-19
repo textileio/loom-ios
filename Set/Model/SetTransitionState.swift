@@ -27,7 +27,6 @@ public struct SetTransitionState {
   public let start: Date
   public let end: Date
 
-  
   public var duration: Double {
     get {
       return end.timeIntervalSince(start)
@@ -35,6 +34,10 @@ public struct SetTransitionState {
   }
   
   public func update(id: String?) -> SetTransitionState {
+    return SetTransitionState(type: type, id: id, start: start, end: end)
+  }
+
+  public func update(type: StateType) -> SetTransitionState {
     return SetTransitionState(type: type, id: id, start: start, end: end)
   }
   

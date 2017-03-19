@@ -197,7 +197,6 @@ extension SetSDK {
     // A mechanism to stop over-reporting Probs at the start of the app
     let informationRatio = min(Double(allTransitionsCount) / 40.0, 1.0)
 
-    let finalDur = duration ?? 0.0
     let finalResults = results.map { maxTarget in
       MarkovPrediction(leftId: leftId,
                         rightId: maxTarget.id,
@@ -210,7 +209,6 @@ extension SetSDK {
     return finalResults
   }
 }
-
 
 extension Date {
   func easyPrint() -> String {

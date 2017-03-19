@@ -31,7 +31,6 @@ public extension SetSDK {
                      bounds: stateBounds,
                      confidence: 1.0)
 
-      
       // Check for recent data to see if we are still here
       if lastKnownTransitionState.end.timeIntervalSinceNow < 60 * 5.0 {
         // if we are not here, use the predicted next to guess when we leave
