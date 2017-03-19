@@ -15,7 +15,7 @@ public extension SetSDK {
       case(.any):
         completionHandler(arrival)
       case(.home):
-        if let home = self?.getHome(), home.id == arrival.id {
+        if let home = self?.getNamedPlace(.home), home.id == arrival.id {
           completionHandler(arrival)
         }
       }
@@ -28,7 +28,7 @@ public extension SetSDK {
       case(.any):
         completionHandler(departure)
       case(.home):
-        if let home = self?.getHome(), home.id == departure.id {
+        if let home = self?.getNamedPlace(.home), home.id == departure.id {
           completionHandler(departure)
         }
       }

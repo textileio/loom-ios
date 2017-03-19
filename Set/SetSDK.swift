@@ -300,20 +300,43 @@ public class SetSDK {
       .updateSketch(durations: durationsSketch)
 
     onArrival(to: .any) { newState in
-      print(newState)
+//      print(newState)
       let content = UNMutableNotificationContent()
       let time = abs(newState.start.timeIntervalSinceNow) / 60
       content.body = "Welcome to \(newState.id), \(time) min ago"
+//      print(content.body)
       UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString,
                                                                    content: content,
                                                                    trigger: nil))
     }
 
     onDeparture(from: .any) { newState in
-      print(newState)
+//      print(newState)
       let content = UNMutableNotificationContent()
       let time = abs(newState.start.timeIntervalSinceNow) / 60
-      content.body = "Said goodbye to \(newState.id), \(time) min ago"
+      content.body = "Say goodbye to \(newState.id), \(time) min ago"
+//      print(content.body)
+      UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString,
+                                                                   content: content,
+                                                                   trigger: nil))
+    }
+
+
+    onArrival(to: .home) { newState in
+      let content = UNMutableNotificationContent()
+      let time = abs(newState.start.timeIntervalSinceNow) / 60
+      content.body = "Welcome Home! \(time) min ago"
+//      print(content.body)
+      UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString,
+                                                                   content: content,
+                                                                   trigger: nil))
+    }
+
+    onDeparture(from: .home) { newState in
+      let content = UNMutableNotificationContent()
+      let time = abs(newState.start.timeIntervalSinceNow) / 60
+      content.body = "Bye Home! \(time) min ago"
+//      print(content.body)
       UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString,
                                                                    content: content,
                                                                    trigger: nil))
@@ -391,6 +414,7 @@ public class SetSDK {
   }
 
   private func createModelComponentsFromRealm() {
+
     let lastKnownRealmState = realm.value?.objects(RealmSetTransitionState.self)
       .filter("type == %@", 0)
       .sorted(byKeyPath: "end", ascending: false).first
@@ -528,8 +552,8 @@ public extension SetSDK {
     return instance.getAllNext(fromState: fromState, withDepth: depth)
   }
 
-  public static func getHome() -> SetPlace? {
-    return instance.getHome()
+  public static func getNamedPlace(_ placeType: PlaceType = .home) -> SetPlace? {
+    return instance.getNamedPlace(placeType)
   }
   
   public static func getPlaces() -> Variable<(Set<Place>, SketchUpdate<Place>)?> {

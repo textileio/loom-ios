@@ -37,7 +37,7 @@ public extension SetSDK {
 
         var startLabel: String? = nil
         var nextLabel: String? = nil
-        if let home = getHome() {
+        if let home = getNamedPlace(.home) {
           if parent.id == home.id {
             startLabel = home.label
           } else if best.rightId == home.id {
@@ -76,7 +76,7 @@ public extension SetSDK {
                            label: nil)
 
       var nextLabel: String? = nil
-      if let home = getHome(), best.rightId == home.id {
+      if let home = getNamedPlace(.home), best.rightId == home.id {
         nextLabel = home.label
       }
 
