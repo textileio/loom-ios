@@ -57,7 +57,6 @@ public extension SetSDK {
 
         let tripId = transitionsSketch.getId(leftId: parent.id, rightId: existingSketchPlace.id)
 
-
         let trip = SetTrip(id: tripId, start: startPlace, startTime: time, end: nextPlace, endTime: best.arrival.date, mode: .unknown)
 
         return .trip(trip: trip, bounds: .current(start: time, end: best.arrival), confidence: best.probability)
@@ -86,7 +85,6 @@ public extension SetSDK {
                             latitude: existingSketchPlace.median[1],
                             longitude: existingSketchPlace.median[0]),
                           label: nextLabel)
-
 
       let tripId = transitionsSketch.getId(leftId: startId, rightId: existingSketchPlace.id)
       let trip = SetTrip(id: tripId, start: start, startTime: time, end: next, endTime: best.arrival.date, mode: .unknown)

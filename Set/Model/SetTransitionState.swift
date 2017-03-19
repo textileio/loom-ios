@@ -27,7 +27,6 @@ public struct SetTransitionState {
   public let start: Date
   public let end: Date
 
-  
   public var duration: Double {
     get {
       return end.timeIntervalSince(start)
