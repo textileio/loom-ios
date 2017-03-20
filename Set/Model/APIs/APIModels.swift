@@ -142,3 +142,29 @@ public enum SetState {
 public enum SetNextDepth: Int {
   case one = 1, two, three, four, five
 }
+
+public enum PlaceType {
+  case home
+  case any
+}
+
+public enum SetEventType {
+  case arrive
+  case depart
+}
+
+public struct SetStateEvent {
+  public let id: String
+  public let location: CLLocationCoordinate2D
+  public let date: Date
+  public let eventType: SetEventType
+  public let label: String?
+
+  init(id: String, location: CLLocationCoordinate2D, date: Date, eventType: SetEventType, label: String? = nil) {
+    self.id = id
+    self.location = location
+    self.date = date
+    self.eventType = eventType
+    self.label = label
+  }
+}

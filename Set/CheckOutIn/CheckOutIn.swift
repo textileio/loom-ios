@@ -33,7 +33,7 @@ class SetCheckOutIn {
   private let arrival = Variable<SetTransitionState?>(nil)
   lazy private(set) var arrivals: Observable<(SetTransitionState)> = self.arrival
     .asObservable()
-//    .skip(1) // ensures we don't re-emit an arrival on reboot
+    .skip(1) // ensures we don't re-emit an arrival on reboot
     .filter { $0 != nil }
     .map { $0! }
     .shareReplay(0)
@@ -41,13 +41,15 @@ class SetCheckOutIn {
   private let departure = Variable<SetTransitionState?>(nil)
   lazy private(set) var departures: Observable<(SetTransitionState)> = self.departure
     .asObservable()
-//    .skip(1)
     .filter { $0 != nil }
     .map { $0! }
     .shareReplay(0)
 
   lazy private(set) var placesObserver: AnyObserver<SketchUpdate<Place>> = AnyObserver { event in
     if case .next(let placesSketchUpdate) = event {
+      if let merged = placesSketchUpdate.merged.first {
+        self.handleMerge(merged)
+      }
       if let added = placesSketchUpdate.added.first {
         let stateType: SetTransitionState.StateType = added.predictedParent != nil ? .known : .between
         let state = SetTransitionState(
@@ -57,10 +59,6 @@ class SetCheckOutIn {
           end: added.lastUpdate
         )
         self.add(state)
-      }
-      
-      if let merged = placesSketchUpdate.merged.first {
-        self.handleMerge(merged)
       }
     }
   }
@@ -75,8 +73,23 @@ class SetCheckOutIn {
    */
   init(lastKnownState: SetTransitionState? = nil, uncertainState: SetTransitionState? = nil) {
     self.lastKnownState.value = lastKnownState
-    self.lastState.value = lastKnownState
     self.uncertainState.value = uncertainState
+    if let uncertain = uncertainState {
+      if let known = lastKnownState, known.end > uncertain.end {
+        self.lastState.value = known
+        self.arrival.value = known
+      } else if uncertain.duration > arrivalThreshold {
+        self.lastState.value = uncertain
+        self.arrival.value = uncertain
+      } else {
+        arrival.value = nil
+      }
+    } else if let known = lastKnownState {
+      self.lastState.value = known
+      self.arrival.value = known
+    } else {
+      self.arrival.value = nil
+    }
     self.hasTrackedArrivals = false
   }
 
@@ -100,7 +113,7 @@ class SetCheckOutIn {
    
    */
   func add(_ newState: SetTransitionState) {
-    /* 
+    /*
     lastKnownState: Tracks the last .known place that we have definitely checked into. If we leave but haven't for sure checked out, it will remain
     uncertainState: Tracks the last .known place that we might have checked into. Upon reaching threshold, it will become the lastKnownPlace 
     lastState: Tracks whatever the latest value was. It will extend itself (end time) if it was a repeat occurrence of the same place. 
@@ -247,20 +260,10 @@ class SetCheckOutIn {
       break
     }
 
-//    if let idd = newState.id {
-//      var id = idd
-//      id = id[id.startIndex..<id.index(id.startIndex, offsetBy: 8)]
-//
-//      print(newState.type, newState.end, id, self.hasTrackedArrivals, self.lastKnownState.value?.end == newState.end, self.uncertainState.value?.end == newState.end)
-//    } else {
-//      print(newState.type, "no id")
-//    }
-
-
     // Just figure out what state we are in and which we just updated
-    switch(newState.type, self.hasTrackedArrivals, self.lastKnownState.value?.end == newState.end, self.uncertainState.value?.end == newState.end) {
+    switch(newState.type, self.lastKnownState.value?.end == newState.end, self.uncertainState.value?.end == newState.end) {
 
-    case (.known, true, true, _):
+    case (.known, true, _):
       // we have been recording arrivals alread, and it appears we are at lastKnownState (again)
       // we never want to do this one right out of backgrounded (it will do repeat notifications)
       if let known = self.lastKnownState.value, known.id != arrival.value?.id {
@@ -268,7 +271,7 @@ class SetCheckOutIn {
         arrival.value = self.lastState.value //known
       }
 
-    case (.known, _, _, true):
+    case (.known, _, true):
       // we have been recording arrivals, and our uncertain state looks like a new arrival
       // okay out of background, very very rare repeat notifications
       if let uncertain = self.uncertainState.value, uncertain.id != arrival.value?.id && arrivalThreshold < uncertain.duration {
@@ -277,12 +280,12 @@ class SetCheckOutIn {
         self.hasTrackedArrivals = true
       }
 
-    case (.known, false, false, false):
-      // vary rare case where we reloaded at the earliest moment of being someplace, okay to trigger
-      arrival.value = self.lastState.value
-      self.hasTrackedArrivals = true
+//    case (.known, false, false, false):
+//      // vary rare case where we reloaded at the earliest moment of being someplace, okay to trigger
+//      arrival.value = self.lastState.value
+//      self.hasTrackedArrivals = true
 
-    case (.known, true, false, false):
+    case (.known, false, false):
       if let arrive = arrival.value, let laststate = self.lastState.value, arrive.id != laststate.id {
         // case where we missed some travel in between two known places...
         if let uncertain = uncertainState.value, uncertain.end > lastKnownState.end {
@@ -296,8 +299,8 @@ class SetCheckOutIn {
         }
       }
 
-    case (.between, true, _, _),
-         (.unknown, true, _, _):
+    case (.between, _, _),
+         (.unknown, _, _):
       if let _ = arrival.value {
         // Need to figure out the last known place that you just left
         var departureState: SetTransitionState?
@@ -315,22 +318,40 @@ class SetCheckOutIn {
         arrival.value = nil
       }
 
-    case (.between, false, _, _),
-         (.unknown, false, _, _):
-      // be pretty cautious about triggering a departure
-      // but if clearly just left, grab it
-      if previousState.type == .known {
-        departure.value = previousState
-      }
-
-      // simply let it know to grab the next arrival
-      hasTrackedArrivals = true
+//    case (.between, false, _, _),
+//         (.unknown, false, _, _):
+//      // be pretty cautious about triggering a departure
+//      // but if clearly just left, grab it
+//      if previousState.type == .known {
+//        departure.value = previousState
+//      }
+//
+//      // simply let it know to grab the next arrival
+//      hasTrackedArrivals = true
 
     default:
       break
     }
+    hasTrackedArrivals = true
   }
-  
+
+  func triggerDeparture() {
+    if let _ = arrival.value, hasTrackedArrivals {
+      if let laststate = lastState.value, laststate.type == .known, laststate.duration > arrivalThreshold {
+        departure.value = laststate //depart
+      } else if let uncertain = uncertainState.value, let known = lastKnownState.value, uncertain.end > known.end, uncertain.duration > arrivalThreshold {
+        departure.value = uncertain
+      } else if let uncertain = uncertainState.value, uncertain.duration > arrivalThreshold {
+        departure.value = uncertain
+      } else if let known = lastKnownState.value {
+        departure.value = known
+      } else {
+        departure.value = arrival.value
+      }
+      arrival.value = nil
+    }
+  }
+
   func handleMerge(_ merged: (Place, Place)) {
 
     if let lastKnown = lastKnownState.value, lastKnown.id == merged.1.id {

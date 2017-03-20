@@ -28,9 +28,7 @@ public extension SetSDK {
                         location: CLLocationCoordinate2D(latitude: home.0.median[1],
                                                          longitude: home.0.median[0]),
                         label: "Home")
-      } else {
-        print("no home")
-      }
+      } 
       return nil
     default:
       return nil

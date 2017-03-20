@@ -248,6 +248,13 @@ public class SetSDK {
       .subscribe(checkOutIn.placesObserver)
       .addDisposableTo(disposeBag)
 
+    rawLocationData
+      .triggerForNonPlaceness()
+      .subscribe(onNext: { _ in
+         self.checkOutIn.triggerDeparture()
+      })
+      .addDisposableTo(disposeBag)
+
     // Maintain the transition logs sketch
     let transitionLogsAdditions = checkOutIn.stateChanges
       .updateSketch(transitionLogs: transitionLogsSketch)
@@ -298,49 +305,6 @@ public class SetSDK {
     // Maintain the durations sketch
     let durationsUpdates = transitionsUpdates
       .updateSketch(durations: durationsSketch)
-
-    onArrival(to: .any) { newState in
-//      print(newState)
-      let content = UNMutableNotificationContent()
-      let time = abs(newState.start.timeIntervalSinceNow) / 60
-      content.body = "Welcome to \(newState.id), \(time) min ago"
-//      print(content.body)
-      UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString,
-                                                                   content: content,
-                                                                   trigger: nil))
-    }
-
-    onDeparture(from: .any) { newState in
-//      print(newState)
-      let content = UNMutableNotificationContent()
-      let time = abs(newState.start.timeIntervalSinceNow) / 60
-      content.body = "Say goodbye to \(newState.id), \(time) min ago"
-//      print(content.body)
-      UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString,
-                                                                   content: content,
-                                                                   trigger: nil))
-    }
-
-
-    onArrival(to: .home) { newState in
-      let content = UNMutableNotificationContent()
-      let time = abs(newState.start.timeIntervalSinceNow) / 60
-      content.body = "Welcome Home! \(time) min ago"
-//      print(content.body)
-      UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString,
-                                                                   content: content,
-                                                                   trigger: nil))
-    }
-
-    onDeparture(from: .home) { newState in
-      let content = UNMutableNotificationContent()
-      let time = abs(newState.start.timeIntervalSinceNow) / 60
-      content.body = "Bye Home! \(time) min ago"
-//      print(content.body)
-      UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString,
-                                                                   content: content,
-                                                                   trigger: nil))
-    }
 
     if let realm = realm.value, usingPersistence {
       // Subscribe database writers to the components we are interested in persisting

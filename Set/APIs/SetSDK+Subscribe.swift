@@ -2,34 +2,59 @@ import Foundation
 import CoreLocation
 
 public extension SetSDK {
-
-  public enum PlaceType {
-    case home
-    case any
-//    case work
-  }
-
-  public func onArrival(to: PlaceType, completionHandler: @escaping (SetTransitionState) -> Void) {
-    self.checkOutIn.arrivals.subscribe(onNext: { [weak self] arrival in
-      switch(to) {
-      case(.any):
-        completionHandler(arrival)
-      case(.home):
-        if let home = self?.getNamedPlace(.home), home.id == arrival.id {
-          completionHandler(arrival)
+  public func onArrival(to: PlaceType, completionHandler: @escaping (SetStateEvent) -> Void) {
+    _ = self.checkOutIn.arrivals.subscribe(onNext: { [weak self] arrival in
+      if let arriveId = arrival.id, let place = self?.placesSketch.find(byId: arriveId) {
+        switch(to) {
+        case(.any):
+          let stateEvent = SetStateEvent(id: place.id,
+                               location: CLLocationCoordinate2D(
+                                latitude: place.median[1],
+                                longitude: place.median[0]),
+                               date: arrival.start,
+                               eventType: .arrive,
+                               label: nil)
+          completionHandler(stateEvent)
+        case(.home):
+          if let home = self?.getNamedPlace(.home), home.id == arriveId {
+            let stateEvent = SetStateEvent(id: place.id,
+                                           location: CLLocationCoordinate2D(
+                                            latitude: place.median[1],
+                                            longitude: place.median[0]),
+                                           date: arrival.start,
+                                           eventType: .arrive,
+                                           label: home.label)
+            completionHandler(stateEvent)
+          }
         }
       }
     })
   }
 
-  public func onDeparture(from: PlaceType, completionHandler: @escaping (SetTransitionState) -> Void) {
-    self.checkOutIn.departures.subscribe(onNext: { [weak self] departure in
-      switch(from) {
-      case(.any):
-        completionHandler(departure)
-      case(.home):
-        if let home = self?.getNamedPlace(.home), home.id == departure.id {
-          completionHandler(departure)
+  public func onDeparture(from: PlaceType, completionHandler: @escaping (SetStateEvent) -> Void) {
+    _ = self.checkOutIn.departures.subscribe(onNext: { [weak self] departure in
+      if let departId = departure.id, let place = self?.placesSketch.find(byId: departId) {
+        switch(from) {
+        case(.any):
+          let stateEvent = SetStateEvent(id: place.id,
+                                         location: CLLocationCoordinate2D(
+                                          latitude: place.median[1],
+                                          longitude: place.median[0]),
+                                         date: departure.end,
+                                         eventType: .depart,
+                                         label: nil)
+          completionHandler(stateEvent)
+        case(.home):
+          if let home = self?.getNamedPlace(.home), home.id == departId {
+            let stateEvent = SetStateEvent(id: place.id,
+                                           location: CLLocationCoordinate2D(
+                                            latitude: place.median[1],
+                                            longitude: place.median[0]),
+                                           date: departure.end,
+                                           eventType: .depart,
+                                           label: home.label)
+            completionHandler(stateEvent)
+          }
         }
       }
     })
