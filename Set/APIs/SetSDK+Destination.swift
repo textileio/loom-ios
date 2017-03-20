@@ -3,7 +3,7 @@ import CoreLocation
 
 public extension SetSDK {
 
-  public func getDestination(fromLocation location: CLLocationCoordinate2D, fromTimestamp timestamp: Date? = Date(), minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = 50000) -> SetState? {
+  public func getDestination(fromLocation location: CLLocationCoordinate2D, fromTimestamp timestamp: Date? = Date(), minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = 50000, withDepth: Int = 3) -> [SetState]? {
 
     guard let time = timestamp else {
       return nil
@@ -31,68 +31,95 @@ public extension SetSDK {
 
       // indicates we found we are at a place we've been observing
       // if duration is nil, allNext will not use it in the evaluation
-      let predictions = allNextFromMarkov(leftId: parent.id, duration: duration, time: timeOverride, knownEndTime: true, forcePrediction: true, maxDistanceInMeters: maxDistanceInMeters)
+      if let predictions = allNextFromMarkov(leftId: parent.id, duration: duration, time: timeOverride, knownEndTime: true, forcePrediction: true, maxDistanceInMeters: maxDistanceInMeters) {
+        // container for results
+        var results = [SetState]()
 
-      if let best = predictions?.first, let existingSketchPlace = placesSketch.find(byId: best.rightId) {
+        for i in 0..<predictions.count {
+          let best = predictions[i]
+          if let existingSketchPlace = placesSketch.find(byId: best.rightId) {
 
-        var startLabel: String? = nil
-        var nextLabel: String? = nil
-        if let home = getNamedPlace(.home) {
-          if parent.id == home.id {
-            startLabel = home.label
-          } else if best.rightId == home.id {
-            nextLabel = home.label
+            var startLabel: String? = nil
+            var nextLabel: String? = nil
+            if let home = getNamedPlace(.home) {
+              if parent.id == home.id {
+                startLabel = home.label
+              } else if best.rightId == home.id {
+                nextLabel = home.label
+              }
+            }
+
+            let startPlace = SetPlace(id: startId,
+                                     location: location,
+                                     label: startLabel)
+
+            let nextPlace = SetPlace(id: existingSketchPlace.id,
+                                     location: CLLocationCoordinate2D(
+                                      latitude: existingSketchPlace.median[1],
+                                      longitude: existingSketchPlace.median[0]),
+                                     label: nextLabel)
+
+            let tripId = transitionsSketch.getId(leftId: parent.id, rightId: existingSketchPlace.id)
+
+            let trip = SetTrip(id: tripId, start: startPlace, startTime: time, end: nextPlace, endTime: best.arrival.date, mode: .unknown)
+
+            results.append( .trip(trip: trip, bounds: .current(start: time, end: best.arrival), confidence: best.probability) )
+            // limits the options we send back
+            if results.count == withDepth {
+              return results
+            }
+          }
+          // if there are any from here, send them
+          if results.count > 0 {
+            return results
           }
         }
-
-        let startPlace = SetPlace(id: startId,
-                                 location: location,
-                                 label: startLabel)
-
-        let nextPlace = SetPlace(id: existingSketchPlace.id,
-                                 location: CLLocationCoordinate2D(
-                                  latitude: existingSketchPlace.median[1],
-                                  longitude: existingSketchPlace.median[0]),
-                                 label: nextLabel)
-
-        let tripId = transitionsSketch.getId(leftId: parent.id, rightId: existingSketchPlace.id)
-
-        let trip = SetTrip(id: tripId, start: startPlace, startTime: time, end: nextPlace, endTime: best.arrival.date, mode: .unknown)
-
-        return .trip(trip: trip, bounds: .current(start: time, end: best.arrival), confidence: best.probability)
-
       }
 
       // otherwise, keep going and we'll just run it as a fromUnknown
 
     }
 
-    let predictions = allNextFromPoint(point: location, time: time, knownEndTime: true, maxDistanceInMeters: maxDistanceInMeters, leftId: leftIdFilter)
+    if let predictions = allNextFromPoint(point: location, time: time, knownEndTime: true, maxDistanceInMeters: maxDistanceInMeters, leftId: leftIdFilter) {
 
-    if let best = predictions?.first, let existingSketchPlace = placesSketch.find(byId: best.rightId) {
+      var results = [SetState]()
 
-      let start = SetPlace(id: startId,
-                           location: location,
-                           label: nil)
+      for i in 0..<predictions.count {
+        let best = predictions[i]
+        if let existingSketchPlace = placesSketch.find(byId: best.rightId) {
 
-      var nextLabel: String? = nil
-      if let home = getNamedPlace(.home), best.rightId == home.id {
-        nextLabel = home.label
+          let start = SetPlace(id: startId,
+                               location: location,
+                               label: nil)
+
+          var nextLabel: String? = nil
+          if let home = getNamedPlace(.home), best.rightId == home.id {
+            nextLabel = home.label
+          }
+
+          let next = SetPlace(id: existingSketchPlace.id,
+                              location: CLLocationCoordinate2D(
+                                latitude: existingSketchPlace.median[1],
+                                longitude: existingSketchPlace.median[0]),
+                              label: nextLabel)
+
+          let tripId = transitionsSketch.getId(leftId: startId, rightId: existingSketchPlace.id)
+          let trip = SetTrip(id: tripId, start: start, startTime: time, end: next, endTime: best.arrival.date, mode: .unknown)
+
+          results.append( .trip(trip: trip, bounds: .current(start: time, end: best.arrival), confidence: best.probability) )
+
+          // limits the options we send back
+          if results.count == withDepth {
+            return results
+          }
+        }
       }
 
-      let next = SetPlace(id: existingSketchPlace.id,
-                          location: CLLocationCoordinate2D(
-                            latitude: existingSketchPlace.median[1],
-                            longitude: existingSketchPlace.median[0]),
-                          label: nextLabel)
-
-      let tripId = transitionsSketch.getId(leftId: startId, rightId: existingSketchPlace.id)
-      let trip = SetTrip(id: tripId, start: start, startTime: time, end: next, endTime: best.arrival.date, mode: .unknown)
-
-      return .trip(trip: trip, bounds: .current(start: time, end: best.arrival), confidence: best.probability)
-
+      if results.count > 0 {
+        return results
+      }
     }
-
+    
     return nil
   }
 
