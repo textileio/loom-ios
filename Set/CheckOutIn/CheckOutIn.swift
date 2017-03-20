@@ -5,7 +5,7 @@ import Sketches
 class SetCheckOutIn {
   private let calendar = Calendar.current
   // how long it takes to be certain of a new state
-  private let certaintyThreshold = 60 * 12.0 // 12 minutes
+  private let certaintyThreshold = 60 * 9.0 // 9 minutes
   private let arrivalThreshold = 60.0 * 2 // 2 minutes
   /// Minimum minutes allowed out of a current state without checkout
   private let maximumStateGapThreshold: Int = 60 * 1 // one hour
@@ -33,6 +33,7 @@ class SetCheckOutIn {
   private let arrival = Variable<SetTransitionState?>(nil)
   lazy private(set) var arrivals: Observable<(SetTransitionState)> = self.arrival
     .asObservable()
+//    .skip(1) // ensures we don't re-emit an arrival on reboot
     .filter { $0 != nil }
     .map { $0! }
     .shareReplay(0)
@@ -40,6 +41,7 @@ class SetCheckOutIn {
   private let departure = Variable<SetTransitionState?>(nil)
   lazy private(set) var departures: Observable<(SetTransitionState)> = self.departure
     .asObservable()
+//    .skip(1)
     .filter { $0 != nil }
     .map { $0! }
     .shareReplay(0)
@@ -114,7 +116,7 @@ class SetCheckOutIn {
                   5. You leave the cafe (10 min since home). lastKnownState=home, uncertatinState=cafe, newState=.unknown, lastState=.unknown
                      Departure triggered for Cafe. While cafe was never checked into, we captured a departure with a 10 minute window
                      by sending the old lastState value (cafe with 10 min) as the departure state
-                  6. You arrive back to home (13 min since home). lastKnownState=home (duration now 1hr 13min), uncertainState=nil, newState=home, lastState=home
+                  6. You arrive back to home (11 min since home). lastKnownState=home (duration now 1hr 11min), uncertainState=nil, newState=home, lastState=home
                      Arrival triggered for home with new Start time, but the lastKnownState captures the full extended period
      
     You could imagine in this scenario we might have wanted to capture the Cafe transitions, currently we skip the small ones, so this is just an
@@ -253,6 +255,8 @@ class SetCheckOutIn {
 //    } else {
 //      print(newState.type, "no id")
 //    }
+
+
     // Just figure out what state we are in and which we just updated
     switch(newState.type, self.hasTrackedArrivals, self.lastKnownState.value?.end == newState.end, self.uncertainState.value?.end == newState.end) {
 
@@ -262,7 +266,6 @@ class SetCheckOutIn {
       if let known = self.lastKnownState.value, known.id != arrival.value?.id {
         // Register a new arrival
         arrival.value = self.lastState.value //known
-        self.hasTrackedArrivals = true
       }
 
     case (.known, _, _, true):
@@ -283,18 +286,15 @@ class SetCheckOutIn {
       if let arrive = arrival.value, let laststate = self.lastState.value, arrive.id != laststate.id {
         // case where we missed some travel in between two known places...
         if let uncertain = uncertainState.value, uncertain.end > lastKnownState.end {
-          if laststate.end.timeIntervalSince(uncertain.end) > arrivalThreshold { // be reeeeally certain
+          if laststate.end.timeIntervalSince(uncertain.end) > arrivalThreshold {
             departure.value = uncertain
             arrival.value = nil
-            self.hasTrackedArrivals = true
           }
         } else if laststate.end.timeIntervalSince(lastKnownState.end) > arrivalThreshold {
           departure.value = lastKnownState
           arrival.value = nil
-          self.hasTrackedArrivals = true
         }
       }
-
 
     case (.between, true, _, _),
          (.unknown, true, _, _):
@@ -312,9 +312,18 @@ class SetCheckOutIn {
         if let depart = departureState, depart.duration > arrivalThreshold {
           departure.value = depart
         }
-
         arrival.value = nil
       }
+
+    case (.between, false, _, _),
+         (.unknown, false, _, _):
+      // be pretty cautious about triggering a departure
+      // but if clearly just left, grab it
+      if previousState.type == .known {
+        departure.value = previousState
+      }
+
+      // simply let it know to grab the next arrival
       hasTrackedArrivals = true
 
     default:
