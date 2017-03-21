@@ -19,7 +19,7 @@ extension SetAPI: TargetType {
         return URL(string: url)!
       }
     }
-    return URL(string: "http://localhost:8000")!
+    return URL(string: "https://api.set.gl")!
   }
 
   var path: String {
