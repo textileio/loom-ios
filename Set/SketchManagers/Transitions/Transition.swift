@@ -1,5 +1,4 @@
 import Foundation
-import Sketches
 
 /// A Transition of any two object's by unique ID
 final class Transition: Sketchable {

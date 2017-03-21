@@ -1,5 +1,4 @@
 import Foundation
-import Sketches
 
 final class TransitionLog: Sketchable {
   var id: String

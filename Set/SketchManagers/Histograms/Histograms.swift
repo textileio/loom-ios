@@ -1,6 +1,5 @@
 import Foundation
 import RxSwift
-import Sketches
 
 protocol Histograms: SketchSketch {
   /// Collection of occurence histograms

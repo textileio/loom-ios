@@ -2,7 +2,6 @@ import Foundation
 import CoreLocation
 import CoreMotion
 import RxSwift
-import Sketches
 import UserNotifications
 
 class SetLocationService: NSObject, LocationService {

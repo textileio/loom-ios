@@ -1,4 +1,3 @@
-import Sketches
 import RxSwift
 
 extension Sketch {

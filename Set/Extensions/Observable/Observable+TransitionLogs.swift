@@ -1,6 +1,5 @@
 import Foundation
 import RxSwift
-import Sketches
 
 extension ObservableType where Self.E == SketchUpdate<Place> {
   func updateSketch(transitionLogs transitionLogsSketch: TransitionLogs) -> Observable<SketchUpdate<TransitionLog>> {

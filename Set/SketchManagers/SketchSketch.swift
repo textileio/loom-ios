@@ -1,6 +1,5 @@
 import Foundation
 import RxSwift
-import Sketches
 
 protocol SketchSketch {
   // swiftlint:disable type_name

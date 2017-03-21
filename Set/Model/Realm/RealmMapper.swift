@@ -3,7 +3,6 @@ import CoreLocation
 import RealmSwift
 import RxSwift
 import RxRealm
-import Sketches
 
 protocol Persistable {
   associatedtype PersistableType: Object
@@ -94,7 +93,7 @@ extension Histogram: Persistable {
     let bins = persisted.realm?.objects(RealmBin.self)
       .filter("parentId == %@", persisted.id)
       .map { Bin(persisted: $0) } ?? [Bin]()
-    let type = Histogram.ContainerType.init(rawValue: persisted.type) ?? .occurrences
+    let type = Histogram.ContainerType(rawValue: persisted.type) ?? .occurrences
     self.init(id: persisted.id, association: persisted.association, kmax: persisted.kmax, isWeighted: persisted.isWeighted, isGrowable: persisted.isGrowable, bins: bins, type: type)
     domainMin = persisted.domainMin
     domainMax = persisted.domainMax

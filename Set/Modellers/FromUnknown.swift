@@ -1,6 +1,5 @@
 import Foundation
 import CoreLocation
-import Sketches
 
 extension SetSDK {
   

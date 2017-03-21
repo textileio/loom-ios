@@ -3,7 +3,6 @@ import RxSwift
 import RxCocoa
 import RxRealm
 import RealmSwift
-import Sketches
 import Moya
 
 public struct SetConfiguration {
