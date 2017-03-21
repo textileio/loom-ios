@@ -1,7 +1,6 @@
 import Foundation
 import RxSwift
 import CoreLocation
-import Sketches
 
 extension ObservableType where Self.E == CLLocation {
   func updateSketch(places placesSketch: Places) -> Observable<SketchUpdate<Place>> {

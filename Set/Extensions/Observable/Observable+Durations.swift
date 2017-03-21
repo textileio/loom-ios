@@ -1,5 +1,4 @@
 import RxSwift
-import Sketches
 
 extension ObservableType where Self.E == SketchUpdate<Transition> {
   func updateSketch(durations sketch: Durations) -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {

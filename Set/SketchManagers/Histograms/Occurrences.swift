@@ -1,6 +1,5 @@
 import Foundation
 import RxSwift
-import Sketches
 
 /// Used for the argument type of Occurrences.add()
 struct OccurrencesInput {

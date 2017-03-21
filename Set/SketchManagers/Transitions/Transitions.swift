@@ -1,6 +1,5 @@
 import Foundation
 import RxSwift
-import Sketches
 
 /// Used for the argument type of Transitions.add()
 struct TransitionsInput {

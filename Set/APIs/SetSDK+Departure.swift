@@ -1,5 +1,4 @@
 import Foundation
-import Sketches
 
 public extension SetSDK {
 
