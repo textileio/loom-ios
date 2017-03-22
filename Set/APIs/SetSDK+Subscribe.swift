@@ -2,7 +2,7 @@ import Foundation
 import CoreLocation
 
 public extension SetSDK {
-  public func onArrival(to: PlaceType, completionHandler: @escaping (SetStateEvent) -> Void) {
+  public func onArrival(to: SetPlaceType, completionHandler: @escaping (SetStateEvent) -> Void) {
     self.checkOutIn.arrivals.subscribe(onNext: { [weak self] arrival in
       if let arriveId = arrival.id, let place = self?.placesSketch.find(byId: arriveId) {
         switch(to) {
@@ -32,7 +32,7 @@ public extension SetSDK {
     .addDisposableTo(disposeBag)
   }
 
-  public func onDeparture(from: PlaceType, completionHandler: @escaping (SetStateEvent) -> Void) {
+  public func onDeparture(from: SetPlaceType, completionHandler: @escaping (SetStateEvent) -> Void) {
     self.checkOutIn.departures.subscribe(onNext: { [weak self] departure in
       if let departId = departure.id, let place = self?.placesSketch.find(byId: departId) {
         switch(from) {

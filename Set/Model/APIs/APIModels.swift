@@ -143,7 +143,7 @@ public enum SetNextDepth: Int {
   case one = 1, two, three, four, five
 }
 
-public enum PlaceType {
+public enum SetPlaceType {
   case home
   case any
 }

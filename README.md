@@ -23,12 +23,14 @@ pod 'SetSDK'
 
 ## Ways to use the SetSDK now
 
+Here are a few examples how you can make use of the API today,
+
 1. Allow SDK to handle persistent locations without battery drain
 2. Automated geofencing of user locations (no manual entry)
 3. Subscribe to notifications of a user arriving and departing locations (no manual entry)
 4. When the user is about to depart on a trip, predict where the destination will be (see getDestination)
 
-### Beta applications
+For beta testers, you can start making use of a few more of the predictive methods right away,
 
 1. Learn named locations (e.g. Home) without user needing to manually enter information (see getNamedPlace)
 2. At any moment in time, learn the users next most likely place or behavior (see getNext)
@@ -45,12 +47,37 @@ SetSDK.onDeparture(.home) { departure in
 }
 ```
 
+### launch
+
+The launch method allows you to start the SetSDK at any time within your app. We recommend you start it as part of the initialization sequence of your application, this will allow the SDK to do persistent behavior learning, allowing the APIs and notifications improve all of the time.
+
+You will need to provide the launch method with a ```SetConfiguration``` which will include your clientId and clientSecret. If you don't have your id/secret pair yet, email <sander@set.gl> for an invite. userId is a unique identifier for the user instance, this can the user's phone number, email address, or another ID you manage.
+
+```swift
+let configuration = SetConfiguration(clientId: clientId, clientSecret: clientSecret, userId: userId)
+SetSDK.launch(withConfiguration: configuration, completion: { error in
+  if let error = error {
+    // Oops, error
+  } else {
+    // The SetSDK is on!
+  }
+})
+```
+
+### shutDown
+
+To stop the SetSDK from learning, use the ```shutDown``` method.
+
+```swift
+SetSDK.shutDown()
+```
+
 ### onArrival
 
 Automatically registers listeners to arrivals at any significant place for the user. You do not need to pre-define geofences, as Set will build them from observation.
 
 ```swift
-SetSDK.onArrival(to: PlaceType) { /* do onEvent */}
+SetSDK.onArrival(to: SetPlaceType) { /* do onEvent */}
 ```
 
 To send the user a welcome message every time they arrive Home, you would
@@ -71,7 +98,7 @@ SetSDK.onArrival(to: .home) {
 Automatically registers listeners to departures from any significant place for the user. You do not need to pre-define geofences, as Set will build them from observation.
 
 ```swift
-SetSDK.onDeparture(from: PlaceType) { /* do onEvent */}
+SetSDK.onDeparture(from: SetPlaceType) { /* do onEvent */}
 ```
 
 ### getDestination
@@ -82,27 +109,82 @@ Given a CLLocation, predictions where the user is most likely to go next if the 
 let destinations: [SetState] = SetSDK.getDestination(fromLocation: lastPlace, fromTimestamp: lastTime)
 ```
 
-### API Models
+### API Data Types
+
+#### SetState
+
+```swift
+public enum SetState {
+  case unknown
+  case place(place: SetPlace, bounds: SetBounds, confidence: Double)
+  case trip(trip: SetTrip, bounds: SetBounds, confidence: Double)
+}
+```
+
+#### SetState
+
+```swift
+public enum SetState {
+  case unknown
+  case place(place: SetPlace, bounds: SetBounds, confidence: Double)
+  case trip(trip: SetTrip, bounds: SetBounds, confidence: Double)
+}
+```
+
+#### SetPlace
+
+```swift
+struct SetPlace {
+  let id: String
+  let location: CLLocationCoordinate2D
+  let label: String?
+}
+```
+
+#### SetTrip
+
+```swift
+struct SetTrip {
+  let id: String
+  let start: SetPlace
+  let startTime: Date
+  let end: SetPlace
+  let endTime: Date
+  let mode: SetTripMode
+}
+```
 
 #### SetStateEvent
 
 ```swift
 struct SetStateEvent {
-  public let id: String
-  public let location: CLLocationCoordinate2D
-  public let date: Date
-  public let eventType: SetEventType
-  public let label: String?
+  let id: String
+  let location: CLLocationCoordinate2D
+  let date: Date
+  let eventType: SetEventType
+  let label: String?
 }
 ```
 
-#### PlaceType
+#### SetPlaceType
 
 ```swift
-enum PlaceType {
+enum SetPlaceType {
   case home
   case any
 }
+```
+
+#### SetTripMode
+
+```swift
+  enum SetTripMode {
+    case unknown
+    case walking
+    case running
+    case biking
+    case automotive
+  }
 ```
 
 #### SetEventType
