@@ -4,6 +4,7 @@ import RxCocoa
 import RxRealm
 import RealmSwift
 import Moya
+import UserNotifications
 
 public struct SetConfiguration {
   public let clientId: String
@@ -65,7 +66,8 @@ public class SetSDK {
 
   internal var realm: Variable<Realm?> = Variable(nil)
 
-  private var disposeBag = DisposeBag()
+  internal var disposeBag = DisposeBag()
+
   private var rawLocationPersistor: RawLocationPersistor!
   private var syncPoints: SyncPoints!
   private var syncTransitionLogs: SyncTransitionLogs!
@@ -244,6 +246,13 @@ public class SetSDK {
     // Subscribe CheckOutIn to placeUpdates
     placesUpdates
       .subscribe(checkOutIn.placesObserver)
+      .addDisposableTo(disposeBag)
+
+    rawLocationData
+      .triggerForNonPlaceness()
+      .subscribe(onNext: { _ in
+         self.checkOutIn.triggerDeparture()
+      })
       .addDisposableTo(disposeBag)
 
     // Maintain the transition logs sketch
@@ -518,8 +527,8 @@ public extension SetSDK {
     return instance.getAllNext(fromState: fromState, withDepth: depth)
   }
 
-  public static func getHome() -> SetPlace? {
-    return instance.getHome()
+  public static func getNamedPlace(_ placeType: PlaceType = .home) -> SetPlace? {
+    return instance.getNamedPlace(placeType)
   }
   
   public static func getPlaces() -> Variable<(Set<Place>, SketchUpdate<Place>)?> {

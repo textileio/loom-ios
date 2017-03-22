@@ -17,7 +17,7 @@ public extension SetSDK {
                                          end: lastKnownTransitionState.end)
 
       var label: String? = nil
-      if let home = getHome(), lastKnownPlace.id == home.id {
+      if let home = getNamedPlace(.home), lastKnownPlace.id == home.id {
         label = home.label
       }
 

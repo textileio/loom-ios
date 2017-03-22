@@ -1,0 +1,64 @@
+import Foundation
+import CoreLocation
+
+public extension SetSDK {
+  public func onArrival(to: PlaceType, completionHandler: @escaping (SetStateEvent) -> Void) {
+    self.checkOutIn.arrivals.subscribe(onNext: { [weak self] arrival in
+      if let arriveId = arrival.id, let place = self?.placesSketch.find(byId: arriveId) {
+        switch(to) {
+        case(.any):
+          let stateEvent = SetStateEvent(id: place.id,
+                               location: CLLocationCoordinate2D(
+                                latitude: place.median[1],
+                                longitude: place.median[0]),
+                               date: arrival.start,
+                               eventType: .arrive,
+                               label: nil)
+          completionHandler(stateEvent)
+        case(.home):
+          if let home = self?.getNamedPlace(.home), home.id == arriveId {
+            let stateEvent = SetStateEvent(id: place.id,
+                                           location: CLLocationCoordinate2D(
+                                            latitude: place.median[1],
+                                            longitude: place.median[0]),
+                                           date: arrival.start,
+                                           eventType: .arrive,
+                                           label: home.label)
+            completionHandler(stateEvent)
+          }
+        }
+      }
+    })
+    .addDisposableTo(disposeBag)
+  }
+
+  public func onDeparture(from: PlaceType, completionHandler: @escaping (SetStateEvent) -> Void) {
+    self.checkOutIn.departures.subscribe(onNext: { [weak self] departure in
+      if let departId = departure.id, let place = self?.placesSketch.find(byId: departId) {
+        switch(from) {
+        case(.any):
+          let stateEvent = SetStateEvent(id: place.id,
+                                         location: CLLocationCoordinate2D(
+                                          latitude: place.median[1],
+                                          longitude: place.median[0]),
+                                         date: departure.end,
+                                         eventType: .depart,
+                                         label: nil)
+          completionHandler(stateEvent)
+        case(.home):
+          if let home = self?.getNamedPlace(.home), home.id == departId {
+            let stateEvent = SetStateEvent(id: place.id,
+                                           location: CLLocationCoordinate2D(
+                                            latitude: place.median[1],
+                                            longitude: place.median[0]),
+                                           date: departure.end,
+                                           eventType: .depart,
+                                           label: home.label)
+            completionHandler(stateEvent)
+          }
+        }
+      }
+    })
+    .addDisposableTo(disposeBag)
+  }
+}
