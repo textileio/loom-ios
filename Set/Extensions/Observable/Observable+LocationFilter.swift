@@ -7,8 +7,9 @@ extension ObservableType where Self.E == SetPoint {
   private var MinNonStationaryDistance: Double { return 50.0 }
 
   func filterForPlaceness() -> Observable<CLLocation> {
+
     let lastStationaryLocation = self
-      .filter { $0.activityType == .stationary }
+      .filter { $0.activityType == .stationary && $0.location.horizontalAccuracy < self.MinNonStationaryDistance }
       .map { $0.location }
 
     return Observable.combineLatest(self, lastStationaryLocation) { $0 }
@@ -26,6 +27,8 @@ extension ObservableType where Self.E == SetPoint {
   }
 
   func triggerForNonPlaceness() -> Observable<CLLocation> {
+    /*
+    // Experiment with Moving Window of locations to ensure no sudden stationary point jumps
     let lastStationaryLocation = self
       .scan(Array<SetPoint>()) { seed, newValue in
         if let lastSeed = seed.last {
@@ -38,13 +41,13 @@ extension ObservableType where Self.E == SetPoint {
         guard let current = setPoints.last else {
           return false
         }
-        return current.activityType == .stationary
+        return current.activityType == .stationary && current.location.horizontalAccuracy < self.MinNonStationaryDistance
       }
       .map { setPoints -> CLLocation in
         let previous = setPoints.first!
         let current = setPoints.last!
         if previous.activityType == .stationary,
-           current.location.timestamp.timeIntervalSince(previous.location.timestamp) < 60.0 * 6 {
+           current.location.timestamp.timeIntervalSince(previous.location.timestamp) < 60.0 * 5 {
           let newLat = (current.location.coordinate.latitude + previous.location.coordinate.latitude) / 2.0
           let newLon =  (current.location.coordinate.longitude + previous.location.coordinate.longitude) / 2.0
           return CLLocation(
@@ -59,10 +62,11 @@ extension ObservableType where Self.E == SetPoint {
         }
         return current.location
       }
+    */
 
-//    let lastStationaryLocation = self
-//      .filter { $0.activityType == .stationary }
-//      .map { $0.location }
+    let lastStationaryLocation = self
+      .filter { $0.activityType == .stationary && $0.location.horizontalAccuracy < self.MinNonStationaryDistance }
+      .map { $0.location }
 
     return Observable.combineLatest(self, lastStationaryLocation) { $0 }
       .filter { newData, lastStationaryLocation in
