@@ -2,7 +2,7 @@ import Foundation
 import CoreLocation
 
 public extension SetSDK {
-  public func getNamedPlace(_ placeType: PlaceType) -> SetPlace? {
+  internal func getNamedPlace(_ placeType: PlaceType) -> SetPlace? {
     switch(placeType){
     case(.home):
       // check if it is too soon to start guessing

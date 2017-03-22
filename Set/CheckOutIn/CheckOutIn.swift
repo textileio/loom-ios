@@ -279,11 +279,6 @@ class SetCheckOutIn {
         self.hasTrackedArrivals = true
       }
 
-//    case (.known, false, false, false):
-//      // vary rare case where we reloaded at the earliest moment of being someplace, okay to trigger
-//      arrival.value = self.lastState.value
-//      self.hasTrackedArrivals = true
-
     case (.known, false, false):
       if let arrive = arrival.value, let laststate = self.lastState.value, arrive.id != laststate.id {
         // case where we missed some travel in between two known places...
@@ -317,17 +312,6 @@ class SetCheckOutIn {
         }
       }
 
-//    case (.between, false, _, _),
-//         (.unknown, false, _, _):
-//      // be pretty cautious about triggering a departure
-//      // but if clearly just left, grab it
-//      if previousState.type == .known {
-//        departure.value = previousState
-//      }
-//
-//      // simply let it know to grab the next arrival
-//      hasTrackedArrivals = true
-
     default:
       break
     }
@@ -342,7 +326,7 @@ class SetCheckOutIn {
         departure.value = uncertain
       } else if let uncertain = uncertainState.value, uncertain.duration > arrivalThreshold {
         departure.value = uncertain
-      } else if let known = lastKnownState.value {
+      } else if let known = lastKnownState.value, known.duration > arrivalThreshold {
         departure.value = known
       } else {
         departure.value = arrival.value

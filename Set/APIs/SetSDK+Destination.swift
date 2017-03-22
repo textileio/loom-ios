@@ -34,11 +34,9 @@ public extension SetSDK {
       if let predictions = allNextFromMarkov(leftId: parent.id, duration: duration, time: timeOverride, knownEndTime: true, forcePrediction: true, maxDistanceInMeters: maxDistanceInMeters) {
         // container for results
         var results = [SetState]()
-
         for i in 0..<predictions.count {
           let best = predictions[i]
           if let existingSketchPlace = placesSketch.find(byId: best.rightId) {
-
             var startLabel: String? = nil
             var nextLabel: String? = nil
             if let home = getNamedPlace(.home) {
@@ -81,13 +79,11 @@ public extension SetSDK {
     }
 
     if let predictions = allNextFromPoint(point: location, time: time, knownEndTime: true, maxDistanceInMeters: maxDistanceInMeters, leftId: leftIdFilter) {
-
       var results = [SetState]()
 
       for i in 0..<predictions.count {
         let best = predictions[i]
         if let existingSketchPlace = placesSketch.find(byId: best.rightId) {
-
           let start = SetPlace(id: startId,
                                location: location,
                                label: nil)
@@ -113,13 +109,12 @@ public extension SetSDK {
             return results
           }
         }
-      }
-
-      if results.count > 0 {
-        return results
+        if results.count > 0 {
+          return results
+        }
       }
     }
-    
+
     return nil
   }
 

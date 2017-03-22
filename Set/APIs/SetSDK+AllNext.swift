@@ -3,7 +3,7 @@ import CoreLocation
 
 public extension SetSDK {
 
-  public func getAllNext(fromState: SetState) -> (states: [SetState], timestamp: Date) {
+  internal func getAllNext(fromState: SetState) -> (states: [SetState], timestamp: Date) {
     switch fromState {
     case .unknown:
       return ([], Date())
@@ -36,11 +36,11 @@ public extension SetSDK {
                                                      time: fromState.bounds.rawBounds.end))], Date())
   }
 
-  public func getAllNext(withDepth depth: SetNextDepth) -> (states: [[SetState]], timestamp: Date) {
+  internal func getAllNext(withDepth depth: SetNextDepth) -> (states: [[SetState]], timestamp: Date) {
     return getAllNext(fromState: getNow().state, withDepth: depth)
   }
 
-  public func getAllNext(fromState: SetState, withDepth depth: SetNextDepth) -> (states: [[SetState]], timestamp: Date) {
+  internal func getAllNext(fromState: SetState, withDepth depth: SetNextDepth) -> (states: [[SetState]], timestamp: Date) {
     var allNextStates: [[SetState]] = getAllNext(fromState: fromState).states.map { [$0] }
     for i in 0..<allNextStates.count {
       for j in 1...depth.rawValue-1 {
