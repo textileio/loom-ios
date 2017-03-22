@@ -3,7 +3,7 @@ import CoreLocation
 
 public extension SetSDK {
   public func onArrival(to: PlaceType, completionHandler: @escaping (SetStateEvent) -> Void) {
-    _ = self.checkOutIn.arrivals.subscribe(onNext: { [weak self] arrival in
+    self.checkOutIn.arrivals.subscribe(onNext: { [weak self] arrival in
       if let arriveId = arrival.id, let place = self?.placesSketch.find(byId: arriveId) {
         switch(to) {
         case(.any):
@@ -29,10 +29,11 @@ public extension SetSDK {
         }
       }
     })
+    .addDisposableTo(disposeBag)
   }
 
   public func onDeparture(from: PlaceType, completionHandler: @escaping (SetStateEvent) -> Void) {
-    _ = self.checkOutIn.departures.subscribe(onNext: { [weak self] departure in
+    self.checkOutIn.departures.subscribe(onNext: { [weak self] departure in
       if let departId = departure.id, let place = self?.placesSketch.find(byId: departId) {
         switch(from) {
         case(.any):
@@ -58,5 +59,6 @@ public extension SetSDK {
         }
       }
     })
+    .addDisposableTo(disposeBag)
   }
 }

@@ -67,7 +67,8 @@ public class SetSDK {
 
   internal var realm: Variable<Realm?> = Variable(nil)
 
-  private var disposeBag = DisposeBag()
+  internal var disposeBag = DisposeBag()
+
   private var rawLocationPersistor: RawLocationPersistor!
   private var syncPoints: SyncPoints!
   private var syncTransitionLogs: SyncTransitionLogs!
