@@ -76,8 +76,8 @@ extension SetSDK {
 
     // Grab the neighborhood of the current location
     let center = [point.longitude, point.latitude]
-    let neighborhood = placesSketch.getKNN(10, toPoint: center, minDistanceInMeters: minDistanceInMeters, maxDistanceInMeters: maxDistanceInMeters).filter{ $0.count > 10 }
-
+    let neighborhood = placesSketch.getKNN(20, toPoint: center, minDistanceInMeters: minDistanceInMeters, maxDistanceInMeters: maxDistanceInMeters).filter{ $0.count > 10 }
+    
     // make sure we are assessing enough information
     if neighborhood.count < 1 { return nil }
     // count all observed transitions
@@ -94,7 +94,7 @@ extension SetSDK {
           // this is also how we would change the prediction scope when a user is detected at an airport outbound
           let minD = minDistanceInMeters ?? DBL_MIN
           let maxD = maxDistanceInMeters ?? DBL_MAX
-          if minD < transitionDistance && transitionDistance < maxD {
+          if minD <= transitionDistance && transitionDistance <= maxD {
             if leftId == nil || leftId != transition.rightId {
               allTransitionsCount += transition.count
               let result = (transition.rightId, Double(transition.count), transition.between)
@@ -117,7 +117,6 @@ extension SetSDK {
       // only use the filter if it leaves us with some information
       targets = filteredTargets
     }
-
     if allTransitionsCount > 5 {
       useWeekday = true
     }
