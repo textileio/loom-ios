@@ -266,7 +266,7 @@ class SetCheckOutIn {
     case (.known, true, _):
       // we have been recording arrivals alread, and it appears we are at lastKnownState (again)
       // we never want to do this one right out of backgrounded (it will do repeat notifications)
-      if let known = self.lastKnownState.value, known.id != arrival.value?.id {
+      if let known = self.lastKnownState.value, known.id != arrival.value?.id, arrivalThreshold < lastState.duration {
         // Register a new arrival
         arrival.value = self.lastState.value //known
       }
@@ -314,8 +314,8 @@ class SetCheckOutIn {
         // ensure that an arrival was even triggered
         if let depart = departureState, depart.duration > arrivalThreshold {
           departure.value = depart
+          arrival.value = nil
         }
-        arrival.value = nil
       }
 
 //    case (.between, false, _, _),
@@ -348,6 +348,7 @@ class SetCheckOutIn {
       } else {
         departure.value = arrival.value
       }
+      lastState.value = nil
       arrival.value = nil
     }
   }
