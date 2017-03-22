@@ -50,13 +50,13 @@ SetSDK.onDeparture(.home) { departure in
 Automatically registers listeners to arrivals at any significant place for the user. You do not need to pre-define geofences, as Set will build them from observation.
 
 ```swift
-onArrival(to: PlaceType) { /* do onEvent */}
+SetSDK.onArrival(to: PlaceType) { /* do onEvent */}
 ```
 
 To send the user a welcome message every time they arrive Home, you would
 
 ```swift
-onArrival(to: .home) {
+SetSDK.onArrival(to: .home) {
     let content = UNMutableNotificationContent()
     content.body = "Welcome home!"
     let request = UNNotificationRequest(identifier: UUID().uuidString,
@@ -71,7 +71,7 @@ onArrival(to: .home) {
 Automatically registers listeners to departures from any significant place for the user. You do not need to pre-define geofences, as Set will build them from observation.
 
 ```swift
-onDeparture(from: PlaceType) { /* do onEvent */}
+SetSDK.onDeparture(from: PlaceType) { /* do onEvent */}
 ```
 
 ### getDestination
@@ -79,7 +79,7 @@ onDeparture(from: PlaceType) { /* do onEvent */}
 Given a CLLocation, predictions where the user is most likely to go next if the trip is starting right now. This is useful for any interface where the user is prompted to enter their next destination. When available, labels will be returned with the destination. Based on established, or previously observed, places.
 
 ```swift
-let destinations: [SetState] = getDestination(fromLocation: lastPlace, fromTimestamp: lastTime)
+let destinations: [SetState] = SetSDK.getDestination(fromLocation: lastPlace, fromTimestamp: lastTime)
 ```
 
 ### API Models
@@ -125,7 +125,7 @@ enum SetEventType {
 Get the details about the user's current State, including where they are and how long they have left in that place.
 
 ```swift
-let currentState: (state: SetState, timestamp: Date) = getNow()
+let currentState: (state: SetState, timestamp: Date) = SetSDK.getNow()
 ```
 
 Within the SetState object will be the forecasted end time for the current state.
@@ -135,7 +135,7 @@ Within the SetState object will be the forecasted end time for the current state
 Get the forecast for the user's next most likely state. This takes into account the forecasted end time for the current state (as made available in getNow).
 
 ```swift
-let nextState: (state: SetState, timestamp: Date) = getNext()
+let nextState: (state: SetState, timestamp: Date) = SetSDK.getNext()
 ```
 
 ### getAllNext
@@ -143,7 +143,7 @@ let nextState: (state: SetState, timestamp: Date) = getNext()
 Will return the next most likely states for the user as a ranked list, with the first being the most likely (and matching getNext).
 
 ```swift
-let allNextState: (states: [SetState], timestamp: Date) = getAllNext()
+let allNextState: (states: [SetState], timestamp: Date) = SetSDK.getAllNext()
 ```
 
 ### getNamedPlace
@@ -151,5 +151,5 @@ let allNextState: (states: [SetState], timestamp: Date) = getAllNext()
 Learn the location and SetID of named places (e.g. Home). Combining this information with getNext will allow you to easily label predicted destinations in your user interface.
 
 ```swift
-let home: SetPlace = getNamedPlace(.home)
+let home: SetPlace = SetSDK.getNamedPlace(.home)
 ```
