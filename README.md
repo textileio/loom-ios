@@ -40,10 +40,10 @@ For beta testers, you can start making use of a few more of the predictive metho
 
 ```swift
 SetSDK.onDeparture(.home) { departure in
-       if let destinations = SetSDK.getDestination(fromLocation: departure.location, fromTimestamp: departure.date), let destination = destinations.first {
-           let label = destination.label ?? "your destination"
-           let tripMinutes = Int(destination.bounds.duration / 60)
-
+  if let destinations = SetSDK.getDestination(fromLocation: departure.location, fromTimestamp: departure.date), let destination = destinations.first {
+    let label = destination.label ?? "your destination"
+    let arrivalTime = destination.bounds.rawBounds.end
+    let minutesUntilArrival = Int(Date().timeIntervalSince(arrivalTime) / 60)
 }
 ```
 
