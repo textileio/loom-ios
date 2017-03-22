@@ -30,6 +30,9 @@ extension ObservableType where Self.E == SetPoint {
           if self.MinNonStationaryDistance < current.location.horizontalAccuracy {
             return false
           }
+          if self.MinNonStationaryDistance < previous.location.horizontalAccuracy {
+            return true
+          }
           if current.location.timestamp.timeIntervalSince(previous.location.timestamp) > 60.0 * 4 {
             // previous is too old to believe anymore, accept current
             return true
@@ -85,6 +88,9 @@ extension ObservableType where Self.E == SetPoint {
         case(true, true): // both are stationary, ensure good quality in current
           if self.MinNonStationaryDistance < current.location.horizontalAccuracy {
             return false
+          }
+          if self.MinNonStationaryDistance < previous.location.horizontalAccuracy {
+            return true
           }
           if current.location.timestamp.timeIntervalSince(previous.location.timestamp) > 60.0 * 4 {
             // previous is too old to believe anymore, accept current
