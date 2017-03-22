@@ -80,7 +80,7 @@ public class SetSDK {
 
   fileprivate init() {}
   
-  fileprivate func getPoints() -> Observable<([SetPoint], RealmChangeset?)> {
+  internal func getPoints() -> Observable<([SetPoint], RealmChangeset?)> {
     return realm.asObservable()
       .filter { $0 != nil }
       .map { $0! }
@@ -92,7 +92,7 @@ public class SetSDK {
       }
   }
 
-  fileprivate func getCheckOutInData() -> (lastKnownState: Observable<(SetTransitionState, Place)?>, lastState: Observable<SetTransitionState?>, stateChanges: Observable<((SetTransitionState, Place), (SetTransitionState, Place))>) {
+  internal func getCheckOutInData() -> (lastKnownState: Observable<(SetTransitionState, Place)?>, lastState: Observable<SetTransitionState?>, stateChanges: Observable<((SetTransitionState, Place), (SetTransitionState, Place))>) {
     let uncertainState = checkOutIn.uncertainState.asObservable()
     let lastKnownState = checkOutIn.lastKnownState.asObservable()
     
