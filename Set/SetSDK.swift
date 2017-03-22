@@ -50,6 +50,8 @@ public struct SetConfiguration {
 }
 
 public class SetSDK {
+
+  public static let instance: SetSDK = SetSDK()
   
   internal var configuration: SetConfiguration!
   internal var apiClient: SetAPIClient!
@@ -64,6 +66,10 @@ public class SetSDK {
   internal var checkInSketch: Occurrences!
   internal var transitionLogsSketch: TransitionLogs!
 
+  internal var location: Variable<SetPoint?> = Variable(nil)
+  internal var places: Variable<(Set<Place>, SketchUpdate<Place>)?> = Variable(nil)
+  internal var latestTransition: Variable<(Transition, (Place, Place))?> = Variable(nil)
+
   internal var realm: Variable<Realm?> = Variable(nil)
 
   internal var disposeBag = DisposeBag()
@@ -74,7 +80,7 @@ public class SetSDK {
 
   fileprivate init() {}
   
-  fileprivate func getPoints() -> Observable<([SetPoint], RealmChangeset?)> {
+  internal func getPoints() -> Observable<([SetPoint], RealmChangeset?)> {
     return realm.asObservable()
       .filter { $0 != nil }
       .map { $0! }
@@ -86,7 +92,7 @@ public class SetSDK {
       }
   }
 
-  fileprivate func getCheckOutInData() -> (lastKnownState: Observable<(SetTransitionState, Place)?>, lastState: Observable<SetTransitionState?>, stateChanges: Observable<((SetTransitionState, Place), (SetTransitionState, Place))>) {
+  internal func getCheckOutInData() -> (lastKnownState: Observable<(SetTransitionState, Place)?>, lastState: Observable<SetTransitionState?>, stateChanges: Observable<((SetTransitionState, Place), (SetTransitionState, Place))>) {
     let uncertainState = checkOutIn.uncertainState.asObservable()
     let lastKnownState = checkOutIn.lastKnownState.asObservable()
     
@@ -206,7 +212,7 @@ public class SetSDK {
       .addDisposableTo(disposeBag)
   }
 
-  fileprivate func shutDown() {
+  public func shutDown() {
     configuration?.locationService.stop()
     disposeBag = DisposeBag()
   }
@@ -238,8 +244,9 @@ public class SetSDK {
 
     // Make places public
     placesUpdates
-      .subscribe(onNext: { update in
-        SetSDK.places.value = (self.placesSketch.places, update)
+      .subscribe(onNext: { [weak self] update in
+        guard let `self` = self else { return }
+        self.places.value = (self.placesSketch.places, update)
       })
       .addDisposableTo(disposeBag)
 
@@ -292,9 +299,9 @@ public class SetSDK {
 
     // Expose latest transition
     transitionsUpdates
-      .getLatest(current: SetSDK.latestTransition.value, places: placesSketch)
-      .subscribe(onNext: { latest in
-        SetSDK.latestTransition.value = latest
+      .getLatest(current: latestTransition.value, places: placesSketch)
+      .subscribe(onNext: { [weak self] latest in
+        self?.latestTransition.value = latest
       })
       .addDisposableTo(disposeBag)
 
@@ -365,8 +372,8 @@ public class SetSDK {
 
     // Make raw location data public
     rawLocationData
-      .subscribe(onNext: { point in
-        SetSDK.location.value = point
+      .subscribe(onNext: { [weak self] point in
+        self?.location.value = point
       })
       .addDisposableTo(disposeBag)
 
@@ -402,14 +409,14 @@ public class SetSDK {
 
     let places: [Place] = realm.value?.objects(RealmPlace.self).map { Place(persisted: $0) } ?? []
     placesSketch = Places(kmax: 2, places: Set(places))
-    SetSDK.places.value = (placesSketch.places, SketchUpdate<Place>())
+    self.places.value = (placesSketch.places, SketchUpdate<Place>())
 
     let transitions: [Transition] = realm.value?.objects(RealmTransition.self).map { Transition(persisted: $0) } ?? []
     transitionsSketch = Transitions(transitions: Set(transitions))
     if let latestTransition = transitionsSketch.transitions.sorted(by: { $0.lastObserved > $1.lastObserved }).first,
       let leftPlace = self.placesSketch.find(byId: latestTransition.leftId),
       let rightPlace = self.placesSketch.find(byId: latestTransition.rightId) {
-      SetSDK.latestTransition.value = (latestTransition, (leftPlace, rightPlace))
+      self.latestTransition.value = (latestTransition, (leftPlace, rightPlace))
     }
 
     var occurrenceHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
@@ -473,112 +480,6 @@ public class SetSDK {
     })
     config.fileURL = config.fileURL!.deletingLastPathComponent().appendingPathComponent("\(userId).realm")
     realm.value = try Realm(configuration: config)
-  }
-
-}
-
-// MARK: Static
-
-public extension SetSDK {
-
-  public static let instance: SetSDK = SetSDK()
-
-  fileprivate static var location: Variable<SetPoint?> = Variable(nil)
-  fileprivate static var places: Variable<(Set<Place>, SketchUpdate<Place>)?> = Variable(nil)
-  fileprivate static var latestTransition: Variable<(Transition, (Place, Place))?> = Variable(nil)
-
-  public static func shutDown() {
-    instance.shutDown()
-  }
-
-  public static func getPoints() -> Observable<([SetPoint], RealmChangeset?)> {
-    return instance.getPoints()
-  }
-
-  public static func getCheckOutInData() -> (lastKnownState: Observable<(SetTransitionState, Place)?>, lastState: Observable<SetTransitionState?>, stateChanges: Observable<((SetTransitionState, Place), (SetTransitionState, Place))>) {
-    return instance.getCheckOutInData()
-  }
-
-  public static func getNow() -> (state: SetState, timestamp: Date) {
-    return instance.getNow()
-  }
-
-  public static func getNext(fromState: SetState = getNow().state) -> (state: SetState, timestamp: Date) {
-    return instance.getNext(fromState: fromState)
-  }
-
-  public static func getNext(withDepth depth: SetNextDepth) -> (states: [SetState], timestamp: Date) {
-    return instance.getNext(withDepth: depth)
-  }
-
-  public static func getNext(fromState: SetState, withDepth depth: SetNextDepth) -> (states: [SetState], timestamp: Date) {
-    return instance.getNext(fromState: fromState, withDepth: depth)
-  }
-
-  public static func getAllNext(fromState: SetState = getNow().state) -> (states: [SetState], timestamp: Date) {
-    return instance.getAllNext(fromState: fromState)
-  }
-
-  public static func getAllNext(withDepth depth: SetNextDepth) -> (states: [[SetState]], timestamp: Date) {
-    return instance.getAllNext(withDepth: depth)
-  }
-
-  public static func getAllNext(fromState: SetState, withDepth depth: SetNextDepth) -> (states: [[SetState]], timestamp: Date) {
-    return instance.getAllNext(fromState: fromState, withDepth: depth)
-  }
-
-  public static func getNamedPlace(_ placeType: PlaceType = .home) -> SetPlace? {
-    return instance.getNamedPlace(placeType)
-  }
-  
-  public static func getPlaces() -> Variable<(Set<Place>, SketchUpdate<Place>)?> {
-    return places
-  }
-
-  public static func getLocation() -> Variable<SetPoint?> {
-    return location
-  }
-
-  internal static func getLatestTransition() -> Variable<(Transition, (Place, Place))?> {
-    return latestTransition
-  }
-
-  // MARK: Internal test helper methods
-
-  internal static func getStateInstance() -> (current: SetTransitionState?, last: SetTransitionState?) {
-    let currentStates = instance.checkOutIn.getCurrent()
-    let lastKnownState = currentStates.uncertain ?? currentStates.lastKnown
-    let lastState = instance.checkOutIn.lastState.value
-    return (current: lastKnownState, last: lastState)
-  }
-
-  internal static func getStateInstanceFull() -> (uncertain: SetTransitionState?, known: SetTransitionState?, last: SetTransitionState?) {
-    let lastKnownState = instance.checkOutIn.lastKnownState.value
-    let uncertainState = instance.checkOutIn.uncertainState.value
-    let lastState = instance.checkOutIn.lastState.value
-    return (uncertain: uncertainState, known: lastKnownState, last: lastState)
-  }
-
-  internal static func getDeparture(fromKnownState state: SetTransitionState, withWindow window: TimeInterval) -> SetTimePrediction? {
-    return instance.getDeparture(fromKnownState: state, withWindow: window)
-  }
-
-  internal static func getNextFromUnknown() -> MarkovPrediction? {
-    guard let lastKnownState = instance.checkOutIn.lastKnownState.value,
-      let lastKnownStateId = lastKnownState.id,
-      let lastKnownPlace = instance.placesSketch.find(byId: lastKnownStateId) else {
-        return nil
-    }
-    return instance.nextFromUnknown(leftId: lastKnownPlace.id,
-                                    time: lastKnownState.end)
-  }
-  
-  public static func testSync(begin: Date, end: Date) {
-    return instance.testSync(begin: begin, end: end)
-  }
-
-  internal static func printTransitionLogs() {
-    instance.transitionLogsSketch.printAll()
   }
 
 }

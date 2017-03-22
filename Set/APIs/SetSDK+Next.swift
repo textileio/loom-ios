@@ -3,7 +3,7 @@ import CoreLocation
 
 public extension SetSDK {
   
-  public func getNext(fromState: SetState) -> (state: SetState, timestamp: Date) {
+  internal func getNext(fromState: SetState) -> (state: SetState, timestamp: Date) {
     switch fromState {
     case .unknown:
       return (.unknown, Date())
@@ -43,7 +43,7 @@ public extension SetSDK {
                                                     time: fromState.bounds.rawBounds.end, knownEndTime: knownEndTime)), Date())
   }
 
-  public func getNext(withDepth depth: SetNextDepth) -> (states: [SetState], timestamp: Date) {
+  internal func getNext(withDepth depth: SetNextDepth) -> (states: [SetState], timestamp: Date) {
     return getNext(fromState: getNow().state, withDepth: depth)
   }
 
@@ -56,7 +56,7 @@ public extension SetSDK {
     return (nextStates, Date())
   }
 
-  func getNext(fromState: SetState, withPrediction prediction: MarkovPrediction?) -> SetState {
+  internal func getNext(fromState: SetState, withPrediction prediction: MarkovPrediction?) -> SetState {
     guard let prediction = prediction else {
       return .unknown
     }

@@ -3,7 +3,7 @@ import CoreLocation
 
 public extension SetSDK {
 
-  public func getNow() -> (state: SetState, timestamp: Date) {
+  internal func getNow() -> (state: SetState, timestamp: Date) {
     var state: SetState = .unknown
     guard checkOutIn != nil else { return (state, Date()) }
 
