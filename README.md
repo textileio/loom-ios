@@ -49,12 +49,12 @@ Here are a few examples how you can make use of the API today:
 1. Use Set to handle always-on location updates without battery drain
 2. Automated geofencing of user locations (no manual entry)
 3. Subscribe to notifications of a user arriving and departing locations (no manual entry)
-4. When the user is about to depart on a trip, predict where the destination will be (see [getDestination](#SetSDK.getDestination(fromLocation:fromTimestamp:)))
+4. When the user is about to depart on a trip, predict where the destination will be (see [getDestination](#setsdkgetdestinationfromlocationfromtimestamp))
 
 For beta testers, you can start making use of a few more of the predictive methods right away:
 
-1. Learn named locations (e.g. Home) without user needing to manually enter information (see [getNamedPlace](#SetSDK.getNamedPlace(_:)))
-2. At any moment in time, learn the users next most likely place or behavior (see [getNext](#SetSDK.getNext()))
+1. Learn named locations (e.g. Home) without user needing to manually enter information (see [getNamedPlace](#setsdkgetnamedplace))
+2. At any moment in time, learn the users next most likely place or behavior (see [getNext](#setsdkgetnext))
 
 
 ## Usage Example
@@ -68,9 +68,7 @@ SetSDK.onDeparture(.home) { departure in
 }
 ```
 
-## API
-
-### Methods
+## API Methods
 
 #### SetSDK.launch(withConfiguration:completion:)
 
@@ -134,7 +132,7 @@ Given a ```CLLocation```, predicts where the user is most likely to go next if t
 let destinations: [SetState] = SetSDK.getDestination(fromLocation: lastPlace, fromTimestamp: lastTime)
 ```
 
-### Types
+## API Types
 
 #### SetState
 
@@ -239,7 +237,7 @@ let currentState: (state: SetState, timestamp: Date) = SetSDK.getNow()
 
 #### SetSDK.getNext()
 
-Get the forecast for the user's next most likely state. This takes into account the forecasted end time for the current state (as made available in [getNow](#setsdk.getnow())).
+Get the forecast for the user's next most likely state. This takes into account the forecasted end time for the current state (as made available in [getNow](#setsdkgetnow)).
 
 ```swift
 let nextState: (state: SetState, timestamp: Date) = SetSDK.getNext()
@@ -247,7 +245,7 @@ let nextState: (state: SetState, timestamp: Date) = SetSDK.getNext()
 
 #### SetSDK.getAllNext()
 
-Will return the next most likely states for the user as a ranked list, with the first being the most likely (and matching [getNext](#SetSDK.getNext())).
+Will return the next most likely states for the user as a ranked list, with the first being the most likely (and matching [getNext](#setsdkgetnext).
 
 ```swift
 let allNextState: (states: [SetState], timestamp: Date) = SetSDK.getAllNext()
@@ -255,7 +253,7 @@ let allNextState: (states: [SetState], timestamp: Date) = SetSDK.getAllNext()
 
 #### SetSDK.getNamedPlace(_:)
 
-Learn the location and SetID of named places (e.g. Home). Combining this information with [getNext](#SetSDK.getNext()) will allow you to easily label predicted destinations in your user interface.
+Learn the location and SetID of named places (e.g. Home). Combining this information with [getNext](#setsdkgetnext) will allow you to easily label predicted destinations in your user interface.
 
 ```swift
 let home: SetPlace = SetSDK.getNamedPlace(.home)
