@@ -1,7 +1,5 @@
 ![Logo](https://s3.amazonaws.com/set-static-assets/logos/readme.png)
 
-# SetSDK
-
 SetSDK is a mobile extension which allows on-device learning and forecasting of user behaviors in the physical world. Models are trained and stored directly on the user's device, making them real-time and available when offline. The first release of the SDK is all about locations, where the user is and where they are going next.
 
 # Communication
