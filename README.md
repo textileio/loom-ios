@@ -2,11 +2,11 @@
 
 An extension which allows on-device learning and forecasting of user behaviors in the physical world. Models are trained and stored directly on the user's device, making them real-time and available when offline. The first release of the SDK is all about locations, where the user is and where they are going next.
 
-## Communication
+# Communication
 
 - If you **need help**,  **found a bug**, or **have a feature request**, shoot us a message at support@set.gl.
 
-## Getting Started
+# Getting Started
 
 ### Requirements
 
@@ -42,7 +42,7 @@ SetSDK.launch(withConfiguration: configuration, completion: { error in
 })
 ```
 
-## Ways to use the SetSDK now
+# Ways to use the SetSDK now
 
 Here are a few examples how you can make use of the API today:
 
@@ -68,9 +68,9 @@ SetSDK.onDeparture(.home) { departure in
 }
 ```
 
-## API Methods
+# API Methods
 
-#### SetSDK.launch(withConfiguration:completion:)
+### SetSDK.launch(withConfiguration:completion:)
 
 The launch method allows you to start the SetSDK at any time within your app. We recommend you start it as part of the initialization sequence of your application, this will allow the SDK to do persistent behavior learning, allowing the APIs and notifications to continuously improve.
 
@@ -87,7 +87,7 @@ SetSDK.launch(withConfiguration: configuration, completion: { error in
 })
 ```
 
-#### SetSDK.shutDown()
+### SetSDK.shutDown()
 
 To stop the SetSDK from learning, use the ```shutDown``` method.
 
@@ -95,7 +95,7 @@ To stop the SetSDK from learning, use the ```shutDown``` method.
 SetSDK.shutDown()
 ```
 
-#### SetSDK.onArrival(to:)
+### SetSDK.onArrival(to:)
 
 Automatically registers listeners to arrivals at any significant place for the user. You do not need to pre-define geofences, as Set will build them from observation.
 
@@ -116,7 +116,7 @@ SetSDK.onArrival(to: .home) {
 }
 ```
 
-#### SetSDK.onDeparture(fromPlace:)
+### SetSDK.onDeparture(fromPlace:)
 
 Automatically registers listeners to departures from any significant place for the user. You do not need to pre-define geofences, as Set will build them from observation.
 
@@ -124,7 +124,7 @@ Automatically registers listeners to departures from any significant place for t
 SetSDK.onDeparture(from: SetPlaceType) { /* do onEvent */}
 ```
 
-#### SetSDK.getDestination(fromLocation:fromTimestamp:)
+### SetSDK.getDestination(fromLocation:fromTimestamp:)
 
 Given a ```CLLocation```, predicts where the user is most likely to go next if the trip is starting right now. This is useful for any interface where the user is prompted to enter their next destination. When available, labels will be returned with the destination. Based on established, or previously observed, places.
 
@@ -132,19 +132,9 @@ Given a ```CLLocation```, predicts where the user is most likely to go next if t
 let destinations: [SetState] = SetSDK.getDestination(fromLocation: lastPlace, fromTimestamp: lastTime)
 ```
 
-## API Types
+# API Types
 
-#### SetState
-
-```swift
-public enum SetState {
-  case unknown
-  case place(place: SetPlace, bounds: SetBounds, confidence: Double)
-  case trip(trip: SetTrip, bounds: SetBounds, confidence: Double)
-}
-```
-
-#### SetState
+### SetState
 
 ```swift
 public enum SetState {
@@ -154,7 +144,17 @@ public enum SetState {
 }
 ```
 
-#### SetPlace
+### SetState
+
+```swift
+public enum SetState {
+  case unknown
+  case place(place: SetPlace, bounds: SetBounds, confidence: Double)
+  case trip(trip: SetTrip, bounds: SetBounds, confidence: Double)
+}
+```
+
+### SetPlace
 
 ```swift
 struct SetPlace {
@@ -164,7 +164,7 @@ struct SetPlace {
 }
 ```
 
-#### SetTrip
+### SetTrip
 
 ```swift
 struct SetTrip {
@@ -177,7 +177,7 @@ struct SetTrip {
 }
 ```
 
-#### SetStateEvent
+### SetStateEvent
 
 ```swift
 struct SetStateEvent {
@@ -189,7 +189,7 @@ struct SetStateEvent {
 }
 ```
 
-#### SetPlaceType
+### SetPlaceType
 
 ```swift
 enum SetPlaceType {
@@ -198,7 +198,7 @@ enum SetPlaceType {
 }
 ```
 
-#### SetTripMode
+### SetTripMode
 
 ```swift
   enum SetTripMode {
@@ -210,7 +210,7 @@ enum SetPlaceType {
   }
 ```
 
-#### SetEventType
+### SetEventType
 
 ```swift
 enum SetEventType {
@@ -219,13 +219,13 @@ enum SetEventType {
 }
 ```
 
-## Beta API
+# Beta API
 
 We are interested in any app developer who wants to try out the API methods in our beta version. If you would like to test the beta, get in touch with us for the download. Let us know a bit about the app you are building and what your timeline is so that we can help get you the best info possible.
 
 <andrew@set.gl>
 
-#### SetSDK.getNow()
+### SetSDK.getNow()
 
 Get the details about the user's current state, including where they are and how long they have left in that place.
 
@@ -235,7 +235,7 @@ let currentState: (state: SetState, timestamp: Date) = SetSDK.getNow()
 
 ```SetState``` will contain the forecasted end time for the current state.
 
-#### SetSDK.getNext()
+### SetSDK.getNext()
 
 Get the forecast for the user's next most likely state. This takes into account the forecasted end time for the current state (as made available in [getNow](#setsdkgetnow)).
 
@@ -243,7 +243,7 @@ Get the forecast for the user's next most likely state. This takes into account 
 let nextState: (state: SetState, timestamp: Date) = SetSDK.getNext()
 ```
 
-#### SetSDK.getAllNext()
+### SetSDK.getAllNext()
 
 Will return the next most likely states for the user as a ranked list, with the first being the most likely (and matching [getNext](#setsdkgetnext).
 
@@ -251,7 +251,7 @@ Will return the next most likely states for the user as a ranked list, with the 
 let allNextState: (states: [SetState], timestamp: Date) = SetSDK.getAllNext()
 ```
 
-#### SetSDK.getNamedPlace(_:)
+### SetSDK.getNamedPlace(_:)
 
 Learn the location and SetID of named places (e.g. Home). Combining this information with [getNext](#setsdkgetnext) will allow you to easily label predicted destinations in your user interface.
 
