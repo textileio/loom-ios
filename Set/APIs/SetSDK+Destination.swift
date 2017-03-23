@@ -2,17 +2,22 @@ import Foundation
 import CoreLocation
 
 public extension SetSDK {
+  
+  /**
+   Predict the immediate destination of the user when they embark on a new trip.
 
-  /// Predict the immediate destination of the user when they embark on a new trip
-  ///
-  /// @param fromLocation a CLLocationCoordinate2D for the starting location
-  /// @param fromTimestamp a Date for the starting time of the trip
-  ///
-  /// @return [SetState] a ranked list of possible destinations
-  ///
-  /// @code
-  /// let nextDestinations = SetSDK.getDestination(fromLocation: currentLocation, fromTimestamp: Date())
-  /// @endcode
+   - parameter fromLocation: a CLLocationCoordinate2D for the starting location.
+   - parameter fromTimestamp: a Date for the starting time of the trip
+   - parameter minDistanceInMeters: (Optional) meters to closest possible destination in response
+   - parameter maxDistanceInMeters: (Optional) meters to most distant possible destination in response
+   - parameter withDepth: (Optional) number of possible destinations to return (default: 3)
+
+   - returns: Array<SetState> orderd by their a ranked likelihood
+
+   Example:
+
+       let nextDestinations = SetSDK.getDestination(fromLocation: currentLocation, fromTimestamp: Date())
+   */
   public func getDestination(fromLocation location: CLLocationCoordinate2D, fromTimestamp timestamp: Date? = Date(), minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = 50000, withDepth: Int = 3) -> [SetState]? {
 
     guard let time = timestamp else {

@@ -2,15 +2,19 @@ import Foundation
 import CoreLocation
 
 public extension SetSDK {
-  /// Subscription method for user arrival to known locations and stopovers
-  /// 
-  /// @param to the target SetPlaceType to add subscription
-  /// 
-  /// @return SetStateEvent at the moment of arrival to known location or stopover
-  ///
-  /// @code
-  /// SetSDK.onArrival(to: SetPlaceType) { event in print("New arrival") }
-  /// @endcode
+
+  /**
+   Subscription method for user arrival to known locations and stopovers.
+
+   - parameter to: the target SetPlaceType to add subscription.
+   - parameter completionHandler: a SetStateEvent
+
+   - returns: SetStateEvent at the moment of arrival to a known location or stopover.
+
+   Example:
+   
+       SetSDK.onArrival(to: SetPlaceType) { event in print("New arrival") }
+   */
   public func onArrival(to: SetPlaceType, completionHandler: @escaping (SetStateEvent) -> Void) {
     self.checkOutIn.arrivals.subscribe(onNext: { [weak self] arrival in
       if let arriveId = arrival.id, let place = self?.placesSketch.find(byId: arriveId) {
@@ -41,15 +45,19 @@ public extension SetSDK {
     .addDisposableTo(disposeBag)
   }
 
-  /// Subscription method for user departure to known locations and stopovers
-  ///
-  /// @param from the target SetPlaceType to add subscription
-  ///
-  /// @return SetStateEvent at the moment of departure to known location or stopover
-  ///
-  /// @code
-  /// SetSDK.onDeparture(from: SetPlaceType) { event in print("New departure") }
-  /// @endcode
+  
+  /**
+   Subscription method for user departure to known locations and stopovers.
+
+   - parameter from: the target SetPlaceType to add subscription.
+   - parameter completionHandler: a SetStateEvent
+   
+   - returns: SetStateEvent at the moment of departure from a known location or stopover.
+   
+   Example:
+  
+       SetSDK.onDeparture(from: SetPlaceType) { event in print("New departure") }
+  */
   public func onDeparture(from: SetPlaceType, completionHandler: @escaping (SetStateEvent) -> Void) {
     self.checkOutIn.departures.subscribe(onNext: { [weak self] departure in
       if let departId = departure.id, let place = self?.placesSketch.find(byId: departId) {
