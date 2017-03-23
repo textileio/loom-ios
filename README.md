@@ -34,7 +34,7 @@ Email <sander@set.gl> and we'll send you an invite with a client id/secret pair.
 
 ```swift
 let configuration = SetConfiguration(clientId: clientId, clientSecret: clientSecret, userId: userId)
-SetSDK.launch(withConfiguration: configuration, completion: { error in
+SetSDK.instance.launch(withConfiguration: configuration, completion: { error in
   if let error = error {
     // Oops, error
   } else {
@@ -63,8 +63,8 @@ For beta testers, you can start making use of a few more of the predictive metho
 ## Usage Example
 
 ```swift
-SetSDK.onDeparture(.home) { departure in
-  if let destinations = SetSDK.getDestination(fromLocation: departure.location, fromTimestamp: departure.date), let destination = destinations.first {
+SetSDK.instance.onDeparture(.home) { departure in
+  if let destinations = SetSDK.instance.getDestination(fromLocation: departure.location, fromTimestamp: departure.date), let destination = destinations.first {
     let label = destination.label ?? "your destination"
     let arrivalTime = destination.bounds.rawBounds.end
     let minutesUntilArrival = Int(Date().timeIntervalSince(arrivalTime) / 60)
@@ -81,7 +81,7 @@ You will need to provide the launch method with a ```SetConfiguration``` which w
 
 ```swift
 let configuration = SetConfiguration(clientId: clientId, clientSecret: clientSecret, userId: userId)
-SetSDK.launch(withConfiguration: configuration, completion: { error in
+SetSDK.instance.launch(withConfiguration: configuration, completion: { error in
   if let error = error {
     // Oops, error
   } else {
@@ -95,7 +95,7 @@ SetSDK.launch(withConfiguration: configuration, completion: { error in
 To stop the SetSDK from learning, use the ```shutDown``` method.
 
 ```swift
-SetSDK.shutDown()
+SetSDK.instance.shutDown()
 ```
 
 ### SetSDK.onArrival(to:)
@@ -103,13 +103,13 @@ SetSDK.shutDown()
 Automatically registers listeners to arrivals at any significant place for the user. You do not need to pre-define geofences, as Set will build them from observation.
 
 ```swift
-SetSDK.onArrival(to: SetPlaceType) { /* do onEvent */}
+SetSDK.instance.onArrival(to: SetPlaceType) { /* do onEvent */}
 ```
 
 To send the user a welcome message every time they arrive Home, you would,
 
 ```swift
-SetSDK.onArrival(to: .home) {
+SetSDK.instance.onArrival(to: .home) {
     let content = UNMutableNotificationContent()
     content.body = "Welcome home!"
     let request = UNNotificationRequest(identifier: UUID().uuidString,
@@ -124,7 +124,7 @@ SetSDK.onArrival(to: .home) {
 Automatically registers listeners to departures from any significant place for the user. You do not need to pre-define geofences, as Set will build them from observation.
 
 ```swift
-SetSDK.onDeparture(from: SetPlaceType) { /* do onEvent */}
+SetSDK.instance.onDeparture(from: SetPlaceType) { /* do onEvent */}
 ```
 
 ### SetSDK.getDestination(fromLocation:fromTimestamp:)
@@ -132,7 +132,7 @@ SetSDK.onDeparture(from: SetPlaceType) { /* do onEvent */}
 Given a ```CLLocation```, predicts where the user is most likely to go next if the trip is starting right now. This is useful for any interface where the user is prompted to enter their next destination. When available, labels will be returned with the destination. Based on established, or previously observed, places.
 
 ```swift
-let destinations: [SetState] = SetSDK.getDestination(fromLocation: lastPlace, fromTimestamp: lastTime)
+let destinations: [SetState] = SetSDK.instance.getDestination(fromLocation: lastPlace, fromTimestamp: lastTime)
 ```
 
 # API Types
@@ -223,7 +223,7 @@ We are interested in any app developer who wants to try out the API methods in o
 Get the details about the user's current state, including where they are and how long they have left in that place.
 
 ```swift
-let currentState: (state: SetState, timestamp: Date) = SetSDK.getNow()
+let currentState: (state: SetState, timestamp: Date) = SetSDK.instance.getNow()
 ```
 
 ```SetState``` will contain the forecasted end time for the current state.
@@ -233,7 +233,7 @@ let currentState: (state: SetState, timestamp: Date) = SetSDK.getNow()
 Get the forecast for the user's next most likely state. This takes into account the forecasted end time for the current state (as made available in [getNow](#setsdkgetnow)).
 
 ```swift
-let nextState: (state: SetState, timestamp: Date) = SetSDK.getNext()
+let nextState: (state: SetState, timestamp: Date) = SetSDK.instance.getNext()
 ```
 
 ### SetSDK.getAllNext()
@@ -241,7 +241,7 @@ let nextState: (state: SetState, timestamp: Date) = SetSDK.getNext()
 Will return the next most likely states for the user as a ranked list, with the first being the most likely (and matching [getNext](#setsdkgetnext).
 
 ```swift
-let allNextState: (states: [SetState], timestamp: Date) = SetSDK.getAllNext()
+let allNextState: (states: [SetState], timestamp: Date) = SetSDK.instance.getAllNext()
 ```
 
 ### SetSDK.getNamedPlace(_:)
@@ -249,7 +249,7 @@ let allNextState: (states: [SetState], timestamp: Date) = SetSDK.getAllNext()
 Learn the location and SetID of named places (e.g. Home). Combining this information with [getNext](#setsdkgetnext) will allow you to easily label predicted destinations in your user interface.
 
 ```swift
-let home: SetPlace = SetSDK.getNamedPlace(.home)
+let home: SetPlace = SetSDK.instance.getNamedPlace(.home)
 ```
 
 # Resources
