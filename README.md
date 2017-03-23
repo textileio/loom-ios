@@ -4,7 +4,8 @@ SetSDK is a mobile extension which allows on-device learning and forecasting of 
 
 # Communication
 
-- If you **need help**,  **found a bug**, or **have a feature request**, shoot us a message at support@set.gl.
+- If you **need help**, shoot us a message at support@set.gl.
+- If **found a bug**, or **have a feature request**, add an Issue on the [SetSDK Repo](https://gitlab.com/weareset/SetSDK/issues)
 
 # Getting Started
 
@@ -250,3 +251,11 @@ Learn the location and SetID of named places (e.g. Home). Combining this informa
 ```swift
 let home: SetPlace = SetSDK.getNamedPlace(.home)
 ```
+
+# Resources
+
+[Documentation](https://gitlab.com/weareset/SetSDK)
+[Website](https://www.set.gl/)
+[Blog](https://blog.set.gl/)
+Follow us on Twitter: [@everyset](https://twitter.com/everyset)
+
