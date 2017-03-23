@@ -11,6 +11,9 @@ public extension SetSDK {
 
    - returns: SetStateEvent at the moment of arrival to a known location or stopover.
 
+   - .home: For subscribing to only departures from user's home location
+   - .any: For subscribing to all departures
+   
    Example:
    
        SetSDK.onArrival(to: SetPlaceType) { event in print("New arrival") }
@@ -53,6 +56,9 @@ public extension SetSDK {
    - parameter completionHandler: a SetStateEvent
    
    - returns: SetStateEvent at the moment of departure from a known location or stopover.
+
+   - .home: For subscribing to only departures from user's home location
+   - .any: For subscribing to all departures 
    
    Example:
   
