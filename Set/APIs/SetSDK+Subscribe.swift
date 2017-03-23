@@ -2,6 +2,15 @@ import Foundation
 import CoreLocation
 
 public extension SetSDK {
+  /// Subscription method for user arrival to known locations and stopovers
+  /// 
+  /// @param to the target SetPlaceType to add subscription
+  /// 
+  /// @return SetStateEvent at the moment of arrival to known location or stopover
+  ///
+  /// @code
+  /// SetSDK.onArrival(to: SetPlaceType) { event in print("New arrival") }
+  /// @endcode
   public func onArrival(to: SetPlaceType, completionHandler: @escaping (SetStateEvent) -> Void) {
     self.checkOutIn.arrivals.subscribe(onNext: { [weak self] arrival in
       if let arriveId = arrival.id, let place = self?.placesSketch.find(byId: arriveId) {
@@ -32,6 +41,15 @@ public extension SetSDK {
     .addDisposableTo(disposeBag)
   }
 
+  /// Subscription method for user departure to known locations and stopovers
+  ///
+  /// @param from the target SetPlaceType to add subscription
+  ///
+  /// @return SetStateEvent at the moment of departure to known location or stopover
+  ///
+  /// @code
+  /// SetSDK.onDeparture(from: SetPlaceType) { event in print("New departure") }
+  /// @endcode
   public func onDeparture(from: SetPlaceType, completionHandler: @escaping (SetStateEvent) -> Void) {
     self.checkOutIn.departures.subscribe(onNext: { [weak self] departure in
       if let departId = departure.id, let place = self?.placesSketch.find(byId: departId) {

@@ -3,6 +3,16 @@ import CoreLocation
 
 public extension SetSDK {
 
+  /// Predict the immediate destination of the user when they embark on a new trip
+  ///
+  /// @param fromLocation a CLLocationCoordinate2D for the starting location
+  /// @param fromTimestamp a Date for the starting time of the trip
+  ///
+  /// @return [SetState] a ranked list of possible destinations
+  ///
+  /// @code
+  /// let nextDestinations = SetSDK.getDestination(fromLocation: currentLocation, fromTimestamp: Date())
+  /// @endcode
   public func getDestination(fromLocation location: CLLocationCoordinate2D, fromTimestamp timestamp: Date? = Date(), minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = 50000, withDepth: Int = 3) -> [SetState]? {
 
     guard let time = timestamp else {

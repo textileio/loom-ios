@@ -152,6 +152,13 @@ public class SetSDK {
     .addDisposableTo(disposeBag)
   }
 
+  /// Start the SetSDK
+  ///
+  /// @param configuration a SetConfiguration settings object
+  ///
+  /// @code
+  /// SetSDK.launch(configuration: configuration, completion: completionHandler)
+  /// @endcode
   public func launch(withConfiguration configuration: SetConfiguration, completion: @escaping (SetError?) -> ()) {
     launch(withConfiguration: configuration, validatingAppToken: true, completion: completion)
   }
@@ -212,6 +219,11 @@ public class SetSDK {
       .addDisposableTo(disposeBag)
   }
 
+  /// Shutdown the SetSDK
+  ///
+  /// @code
+  /// SetSDK.shutDown()
+  /// @endcode
   public func shutDown() {
     configuration?.locationService.stop()
     disposeBag = DisposeBag()
