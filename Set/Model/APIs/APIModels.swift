@@ -143,6 +143,9 @@ public enum SetNextDepth: Int {
   case one = 1, two, three, four, five
 }
 
+/// Subscription method for user departure to known locations and stopovers
+///
+/// .home, .any 
 public enum SetPlaceType {
   case home
   case any
