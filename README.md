@@ -121,16 +121,6 @@ public enum SetState {
 }
 ```
 
-#### SetState
-
-```swift
-public enum SetState {
-  case unknown
-  case place(place: SetPlace, bounds: SetBounds, confidence: Double)
-  case trip(trip: SetTrip, bounds: SetBounds, confidence: Double)
-}
-```
-
 #### SetPlace
 
 ```swift
