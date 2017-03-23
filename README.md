@@ -42,6 +42,8 @@ SetSDK.launch(withConfiguration: configuration, completion: { error in
 })
 ```
 
+See [SetSDK.launch(withConfiguration:completion:)](#setsdklaunchwithconfigurationcompletion) for more.
+
 # Ways to use the SetSDK now
 
 Here are a few examples how you can make use of the API today:
