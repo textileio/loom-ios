@@ -254,8 +254,8 @@ let home: SetPlace = SetSDK.getNamedPlace(.home)
 
 # Resources
 
-[Documentation](https://gitlab.com/weareset/SetSDK)
-[Website](https://www.set.gl/)
-[Blog](https://blog.set.gl/)
-Follow us on Twitter: [@everyset](https://twitter.com/everyset)
+* [Documentation](https://gitlab.com/weareset/SetSDK)
+* [Website](https://www.set.gl/)
+* [Blog](https://blog.set.gl/)
+* Follow us on Twitter: [@everyset](https://twitter.com/everyset)
 
