@@ -73,7 +73,7 @@ SetSDK.instance.onDeparture(.home) { departure in
 
 # API Methods
 
-### SetSDK.launch(withConfiguration:completion:)
+### SetSDK.launch(withConfiguration: completion)
 
 The launch method allows you to start the SetSDK at any time within your app. We recommend you start it as part of the initialization sequence of your application, this will allow the SDK to do persistent behavior learning, allowing the APIs and notifications to continuously improve.
 
@@ -98,12 +98,12 @@ To stop the SetSDK from learning, use the ```shutDown``` method.
 SetSDK.instance.shutDown()
 ```
 
-### SetSDK.onArrival(to:)
+### SetSDK.onArrival(to: SetPlaceType)
 
 Automatically registers listeners to arrivals at any significant place for the user. You do not need to pre-define geofences, as Set will build them from observation.
 
 ```swift
-SetSDK.instance.onArrival(to: SetPlaceType) { /* do onEvent */}
+SetSDK.instance.onArrival(to: .any) { /* do onEvent */}
 ```
 
 To send the user a welcome message every time they arrive Home, you would,
@@ -119,15 +119,15 @@ SetSDK.instance.onArrival(to: .home) {
 }
 ```
 
-### SetSDK.onDeparture(fromPlace:)
+### SetSDK.onDeparture(from: SetPlaceType)
 
 Automatically registers listeners to departures from any significant place for the user. You do not need to pre-define geofences, as Set will build them from observation.
 
 ```swift
-SetSDK.instance.onDeparture(from: SetPlaceType) { /* do onEvent */}
+SetSDK.instance.onDeparture(from: .any) { /* do onEvent */}
 ```
 
-### SetSDK.getDestination(fromLocation:fromTimestamp:)
+### SetSDK.getDestination(fromLocation: CLLocationCoordinate2D, fromTimestamp: Date)
 
 Given a ```CLLocation```, predicts where the user is most likely to go next if the trip is starting right now. This is useful for any interface where the user is prompted to enter their next destination. When available, labels will be returned with the destination. Based on established, or previously observed, places.
 
