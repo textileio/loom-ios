@@ -15,7 +15,7 @@ public extension SetSDK {
    */
   internal func getDeparture(fromKnownStateId stateId: String, withEnd end: Date, withDuration duration: TimeInterval) -> SetTimePrediction {
     let prediction = nextFromMarkov(leftId: stateId, duration: duration, time: end)
-    if let prediction = prediction, prediction.count > 0 {
+    if prediction.count > 0 {
       let leftEnd = prediction[0].leftEnd
       let maxWindow = prediction.map { abs($0.leftEnd.timeIntervalSince(leftEnd)) }.sorted(by: { $0 > $1})
       let window = maxWindow[0] * 0.95

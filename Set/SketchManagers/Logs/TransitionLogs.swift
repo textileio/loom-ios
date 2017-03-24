@@ -39,20 +39,14 @@ class TransitionLogs: Sketch {
     var predictedId: String?
     var predictedStart: Date?
 
-    if let prediction = SetSDK.instance.nextFromMarkov(leftId: leftId,
+    let prediction = SetSDK.instance.nextFromMarkov(leftId: leftId,
                                                        duration: input.left.duration,
                                                        time: input.left.end,
-                                                       knownEndTime: true) {
+                                                       knownEndTime: true)
       if prediction.count > 0 {
         predictedId = prediction[0].rightId
         predictedStart = prediction[0].arrival.date
       }
-    } else if let prediction = SetSDK.instance.allNextFromUnknown(leftId: leftId,
-                                                                  time: input.left.end,
-                                                                  knownEndTime: true), prediction.count > 0 {
-      predictedId = prediction[0].rightId
-      predictedStart = prediction[0].arrival.date
-    }
 
     let log = TransitionLog(leftId: leftId,
                             leftStart: input.left.start,

@@ -8,6 +8,51 @@ public extension SetSDK {
     guard let time = timestamp else {
       return nil
     }
+
+    var predictions = allNextFromMarkovPoint(location: location, time: time, knownEndTime: true, forcePrediction: false, minDistanceInMeters: minDistanceInMeters, maxDistanceInMeters: maxDistanceInMeters)
+
+    var results = [SetState]()
+    for i in 0..<predictions.count {
+      print("pred")
+      let best = predictions[i]
+      if let existingSketchPlace = placesSketch.find(byId: best.rightId) {
+        var startLabel: String? = nil
+        var nextLabel: String? = nil
+        if let home = getNamedPlace(.home) {
+          if best.leftId == home.id {
+            startLabel = home.label
+          } else if best.rightId == home.id {
+            nextLabel = home.label
+          }
+        }
+
+        let startPlace = SetPlace(id: best.leftId!,
+                                  location: location,
+                                  label: startLabel)
+
+        let nextPlace = SetPlace(id: existingSketchPlace.id,
+                                 location: CLLocationCoordinate2D(
+                                  latitude: existingSketchPlace.median[1],
+                                  longitude: existingSketchPlace.median[0]),
+                                 label: nextLabel)
+
+        let tripId = transitionsSketch.getId(leftId: best.leftId!, rightId: existingSketchPlace.id)
+
+        let trip = SetTrip(id: tripId, start: startPlace, startTime: time, end: nextPlace, endTime: best.arrival.date, mode: .unknown)
+
+        results.append( .trip(trip: trip, bounds: .current(start: time, end: best.arrival), confidence: best.probability) )
+        // limits the options we send back
+        if results.count == withDepth {
+          return results
+        }
+      }
+      // if there are any from here, send them
+      if results.count > 0 {
+        return results
+      }
+    }
+    return nil
+    /*
     var leftIdFilter: String? = nil
     var startId = "unknown"
     // first, let's see if we are at a known Place
@@ -116,6 +161,7 @@ public extension SetSDK {
     }
 
     return nil
+ */
   }
 
 }

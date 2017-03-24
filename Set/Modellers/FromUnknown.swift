@@ -1,6 +1,7 @@
 import Foundation
 import CoreLocation
 
+/*
 extension SetSDK {
   
   /* Predict the Prob of checking into a Place atTime  */
@@ -212,3 +213,4 @@ extension SetSDK {
     return finalResults
   }
 }
+*/

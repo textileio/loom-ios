@@ -36,7 +36,7 @@ public extension SetSDK {
         // if we are not here, use the predicted next to guess when we leave
         let prediction = nextFromMarkov(leftId: state.id, duration: state.bounds.duration, time: state.bounds.rawBounds.end, knownEndTime: false)
         // if it is not nil, we are at a known place
-        if let prediction = prediction {
+//        if let prediction = prediction {
           // if it has values in the array, we have a prediction
           if prediction.count > 0 {
             let endPrediction = SetTimePrediction(
@@ -48,19 +48,7 @@ public extension SetSDK {
             state = .place(place: place,
                            bounds: stateBounds,
                            confidence: 1.0)
-          }
-        } else if let fromUknown = nextFromUnknown(leftId: state.id,
-                                           time: state.bounds.rawBounds.end,
-                                           knownEndTime: false) {
-            let endPrediction = SetTimePrediction(
-              fromUknown.leftEnd,
-              window: 3600,
-              confidence: fromUknown.probability
-            )
-            stateBounds = .current(start: lastKnownTransitionState.start, end: endPrediction)
-            state = .place(place: place,
-                           bounds: stateBounds,
-                           confidence: 1.0)
+//          }
         }
       }
     }

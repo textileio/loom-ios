@@ -13,16 +13,7 @@ internal extension SetSDK {
     let lastState = checkOutIn.lastState.value
     return (uncertain: uncertainState, known: lastKnownState, last: lastState)
   }
-
-  internal func getNextFromUnknown() -> MarkovPrediction? {
-    guard let lastKnownState = checkOutIn.lastKnownState.value,
-      let lastKnownStateId = lastKnownState.id,
-      let lastKnownPlace = placesSketch.find(byId: lastKnownStateId) else {
-        return nil
-    }
-    return nextFromUnknown(leftId: lastKnownPlace.id, time: lastKnownState.end)
-  }
-
+  
   internal func printTransitionLogs() {
     transitionLogsSketch.printAll()
   }
