@@ -331,7 +331,6 @@ class SetCheckOutIn {
       } else {
         departure.value = arrival.value
       }
-      lastState.value = nil
       arrival.value = nil
     }
   }
