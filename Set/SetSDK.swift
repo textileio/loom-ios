@@ -78,6 +78,8 @@ public class SetSDK {
   private var syncPoints: SyncPoints!
   private var syncTransitionLogs: SyncTransitionLogs!
 
+  internal var namedPlaces = [(place: SetPlace, lastUpdate: Date)]()
+
   fileprivate init() {}
   
   internal func getPoints() -> Observable<([SetPoint], RealmChangeset?)> {

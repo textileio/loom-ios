@@ -111,6 +111,7 @@ extension SetSDK {
   }
   
   func allNextFromMarkov(leftId: String, duration: TimeInterval? = nil, time: Date, knownEndTime: Bool = false, forcePrediction: Bool = false, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = nil) -> Array<MarkovPrediction> {
+    print("function \(#function)")
 
     let connectionThreshold = 3
     var searchTargets = getTargets(leftId: leftId, minDistanceInMeters: minDistanceInMeters, maxDistanceInMeters: maxDistanceInMeters)
@@ -181,7 +182,7 @@ extension SetSDK {
 
     // Else, let's find some results...
     let useableDuration = duration ?? 0.0
-    let resultMatrix = computeMatrix(leftId: leftId, targets: targets, transitionCount: allTransitionsCount, times: searchTimes, duration: useableDuration)
+    let resultMatrix = computeMatrix(leftId: leftId, targets: targets, transitionCount: allTransitionsCount, times: searchTimes, duration: useableDuration, useWeekday: useWeekday)
     return calculateRankedProbabilities(targets: targets, matrix: resultMatrix, useWeekday: useWeekday, searchSpace: searchSpace, startTime: time, duration: duration)
   }
 
@@ -198,25 +199,28 @@ extension SetSDK {
       var likelihoodOfArriving = (row.rightCheckinP + row.rightOccurrenceP - row.rightCheckoutP)
       var rightDenom = 2.0
       if useWeekday {
-        likelihoodOfArriving *= min(row.rightWeekdayP, 1.0)
-        rightDenom += 1
+        // add at double strength
+        likelihoodOfArriving += min(2 * row.rightWeekdayP, 1.0)
+        rightDenom += 2
       }
       likelihoodOfArriving /= rightDenom
       let markov = (row.transitionRatio * row.durationP) // 2.0
       let cP = min((likelihoodOfArriving * row.timePenalty) * markov / max(likelihoodOfStaying, 0.1), 1.0)
-//      if cP > 1.0 {
-//        print("great")
-//        print(likelihoodOfArriving, row.timePenalty, markov, likelihoodOfStaying)
-//        print(row.leftCheckoutP, row.leftOccurrenceP, row.rightCheckinP, row.rightOccurrenceP, row.rightCheckoutP)
-//        print(row.transitionRatio, row.durationP)
-//      }
+      if cP > 0.0 {
+        print("great")
+        print(likelihoodOfArriving, row.timePenalty, markov, likelihoodOfStaying)
+        print(row.leftCheckoutP, row.leftOccurrenceP, row.rightCheckinP, row.rightOccurrenceP, row.rightCheckoutP)
+        print(row.transitionRatio, row.durationP)
+        print(row.rightWeekdayP)
+        print(cP)
+      }
       results[i].computedP = cP //pRL * penalty
     }
 
     return results.sorted(by: {$0.computedP! > $1.computedP! })
   }
 
-  func computeMatrix(leftId: String, targets: [Transition], transitionCount totalTransitions: Int, times: [Date], duration: TimeInterval, knownEndTime: Bool = false, forcePrediction: Bool = false, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = nil) -> [ModelMatrixRow] {
+  func computeMatrix(leftId: String, targets: [Transition], transitionCount totalTransitions: Int, times: [Date], duration: TimeInterval, useWeekday: Bool, knownEndTime: Bool = false, forcePrediction: Bool = false, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = nil) -> [ModelMatrixRow] {
     // ensure we have any times to evaluate
     guard let firstTime = times.first else {
       return []
@@ -241,6 +245,10 @@ extension SetSDK {
 
         // break right now if no good information
         if rightPs.occurrenceP == 0.0 {
+          continue
+        }
+        // no evidence today
+        if useWeekday && rightPs.weekdayP == 0.0 {
           continue
         }
 

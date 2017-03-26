@@ -7,6 +7,8 @@ public extension SetSDK {
     var state: SetState = .unknown
     guard checkOutIn != nil else { return (state, Date()) }
 
+    print("function \(#function)")
+    
     let currentStates = checkOutIn.getCurrent()
     if let lastKnownTransitionState = currentStates.uncertain ?? currentStates.lastKnown,
       let lastKnownTransitionStateId = lastKnownTransitionState.id,

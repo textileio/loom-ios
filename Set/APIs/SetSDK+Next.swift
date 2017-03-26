@@ -20,7 +20,8 @@ public extension SetSDK {
       knownEndTime = false
     default: break
     }
-    
+
+    print("function \(#function)")
     // let's go live with no predictions coming out!
     //return (.unknown, Date())
 
