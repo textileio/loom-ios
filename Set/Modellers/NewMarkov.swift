@@ -111,7 +111,6 @@ extension SetSDK {
   }
   
   func allNextFromMarkov(leftId: String, duration: TimeInterval? = nil, time: Date, knownEndTime: Bool = false, forcePrediction: Bool = false, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = nil) -> Array<MarkovPrediction> {
-    print("function \(#function)")
 
     let connectionThreshold = 3
     var searchTargets = getTargets(leftId: leftId, minDistanceInMeters: minDistanceInMeters, maxDistanceInMeters: maxDistanceInMeters)
@@ -182,7 +181,7 @@ extension SetSDK {
 
     // Else, let's find some results...
     let useableDuration = duration ?? 0.0
-    let resultMatrix = computeMatrix(leftId: leftId, targets: targets, transitionCount: allTransitionsCount, times: searchTimes, duration: useableDuration, useWeekday: useWeekday)
+    let resultMatrix = computeMatrix(leftId: leftId, targets: targets, transitionCount: allTransitionsCount, times: searchTimes, duration: useableDuration)
     return calculateRankedProbabilities(targets: targets, matrix: resultMatrix, useWeekday: useWeekday, searchSpace: searchSpace, startTime: time, duration: duration)
   }
 
@@ -200,8 +199,8 @@ extension SetSDK {
       var rightDenom = 2.0
       if useWeekday {
         // add at double strength
-        likelihoodOfArriving += min(2 * row.rightWeekdayP, 1.0)
-        rightDenom += 2
+        likelihoodOfArriving *= min(row.rightWeekdayP, 1.0)
+        rightDenom += 0
       }
       likelihoodOfArriving /= rightDenom
       let markov = (row.transitionRatio * row.durationP) // 2.0
@@ -220,7 +219,7 @@ extension SetSDK {
     return results.sorted(by: {$0.computedP! > $1.computedP! })
   }
 
-  func computeMatrix(leftId: String, targets: [Transition], transitionCount totalTransitions: Int, times: [Date], duration: TimeInterval, useWeekday: Bool, knownEndTime: Bool = false, forcePrediction: Bool = false, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = nil) -> [ModelMatrixRow] {
+  func computeMatrix(leftId: String, targets: [Transition], transitionCount totalTransitions: Int, times: [Date], duration: TimeInterval, knownEndTime: Bool = false, forcePrediction: Bool = false, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = nil) -> [ModelMatrixRow] {
     // ensure we have any times to evaluate
     guard let firstTime = times.first else {
       return []
@@ -245,10 +244,6 @@ extension SetSDK {
 
         // break right now if no good information
         if rightPs.occurrenceP == 0.0 {
-          continue
-        }
-        // no evidence today
-        if useWeekday && rightPs.weekdayP == 0.0 {
           continue
         }
 
@@ -424,14 +419,14 @@ extension SetSDK {
       // probability...
     }
 
-    var weekDayProb = 0.0
+    var weekDayProb = 0.1
     if let daily = weekDaySketch.find(byAssociation: byAssociation) {
       let dayOfWeek = weekDaySketch.valueOf(atTime)
       if dayOfWeek < daily.domainMin || dayOfWeek > daily.domainMax {
-        weekDayProb = 0.0
+        weekDayProb = 0.1
       } else {
         // Setting withWindow = 0 should just give us plain old PDF
-        weekDayProb = daily.probWindow(dayOfWeek, withWindow: 0, isCentered: true)
+        weekDayProb = max(daily.probWindow(dayOfWeek, withWindow: 1.0, isCentered: true), 0.1)
       }
     }
 

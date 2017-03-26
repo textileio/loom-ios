@@ -3,13 +3,10 @@ import CoreLocation
 
 public extension SetSDK {
   internal func getNamedPlace(_ placeType: SetPlaceType) -> SetPlace? {
-
-    print("function \(#function)")
-
     switch(placeType){
     case(.home):
       if let home = self.namedPlaces.filter({ $0.place.label == "Home" }).first {
-        if Date().timeIntervalSince(home.lastUpdate ) < 24.0 * 60 * 60 {
+        if Date().timeIntervalSince(home.lastUpdate ) < 48.0 * 60 * 60 {
           return home.place
         } else {
           self.namedPlaces = self.namedPlaces.filter{ $0.place.label != "Home" }
@@ -20,10 +17,8 @@ public extension SetSDK {
       let calendar = Calendar.current
       let today = Date()
       var places = SetSDK.instance.placesSketch.places.sorted(by: { $0.mass > $1.mass })
-      print("places \(#function)")
       let maxMass = places.first?.mass ?? 0.0
       places = places.filter{ $0.mass >= maxMass / 5.0 }
-      print("filter \(#function)")
       let home = places
         .flatMap{ place -> (Place, Double)? in
           guard let occ = SetSDK.instance.occurrencesSketch.find(byAssociation: place.id) else { return nil }
