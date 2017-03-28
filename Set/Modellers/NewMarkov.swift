@@ -210,7 +210,7 @@ extension SetSDK {
         rightDenom += 0
       }
       likelihoodOfArriving /= rightDenom
-      let markov = (row.transitionRatio + row.durationP) / 2.0
+      let markov = (row.transitionRatio * max(row.durationP, 0.1))
       let cP = min((likelihoodOfArriving * row.timePenalty) * markov / max(likelihoodOfStaying, 0.1), 1.0)
       results[i].computedP = cP //pRL * penalty
     }
