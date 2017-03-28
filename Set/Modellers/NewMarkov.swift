@@ -72,7 +72,6 @@ extension SetSDK {
     return calendar.date(byAdding: .minute, value: round2fifteen, to: finalDate)!
   }
 
-
   func allNextFromMarkovPoint(location: CLLocationCoordinate2D, duration: TimeInterval? = nil, time: Date, knownEndTime: Bool = false, forcePrediction: Bool = false, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = nil) -> Array<MarkovPrediction> {
 
     // First, see if the point should actually be considered a known Place
@@ -112,11 +111,16 @@ extension SetSDK {
   
   func allNextFromMarkov(leftId: String, duration: TimeInterval? = nil, time: Date, knownEndTime: Bool = false, forcePrediction: Bool = false, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = nil) -> Array<MarkovPrediction> {
 
-    let connectionThreshold = 3
+    let connectionThreshold = 3 // could be increased in the future
     var searchTargets = getTargets(leftId: leftId, minDistanceInMeters: minDistanceInMeters, maxDistanceInMeters: maxDistanceInMeters)
-    if searchTargets.reduce(0, { $0.0 + $0.1.count }) < connectionThreshold {
-      var newTargets = getTargetsFromUnknown(leftId: leftId, minDistanceInMeters: minDistanceInMeters, maxDistanceInMeters: maxDistanceInMeters)
-      if newTargets.reduce(0, { $0.0 + $0.1.count }) > searchTargets.reduce(0, { $0.0 + $0.1.count }) {
+
+    let totalTargetData = searchTargets.reduce(0, { $0.0 + $0.1.count })
+
+    if totalTargetData < connectionThreshold {
+      var maxD = 25000.0 // 25km search default for fromUnknown
+      if let md = maxDistanceInMeters { maxD = md }
+      let newTargets = getTargetsFromUnknown(leftId: leftId, minDistanceInMeters: minDistanceInMeters, maxDistanceInMeters: maxDistanceInMeters, maxNeighborInMeters: maxD)
+      if newTargets.reduce(0, { $0.0 + $0.1.count }) > totalTargetData {
         searchTargets = newTargets
       }
     }
@@ -178,13 +182,14 @@ extension SetSDK {
     // We aren't going to worry about the day of week right now
     var useWeekday = false
     // check if we have enough information to start using Day of Week
-    if allTransitionsCount > 5 {
+    if allTransitionsCount > 8 {
       useWeekday = true
     }
 
     // Else, let's find some results...
     let useableDuration = duration ?? 0.0
     let resultMatrix = computeMatrix(leftId: leftId, targets: targets, transitionCount: allTransitionsCount, times: searchTimes, duration: useableDuration)
+
     return calculateRankedProbabilities(targets: targets, matrix: resultMatrix, useWeekday: useWeekday, searchSpace: searchSpace, startTime: time, duration: duration)
   }
 
@@ -194,18 +199,18 @@ extension SetSDK {
 
     for i in 0..<results.count {
       let row = results[i]
-//
-//      // p(R|L) = p(L|R) * p(R) / p(L)
+
+      // p(R|L) = p(L|R) * p(R) / p(L)
 
       let likelihoodOfStaying = ((1 - row.leftCheckoutP) + row.leftOccurrenceP) / 2.0
       var likelihoodOfArriving = (row.rightCheckinP + row.rightOccurrenceP - row.rightCheckoutP)
       var rightDenom = 2.0
       if useWeekday {
-        likelihoodOfArriving *= min(row.rightWeekdayP, 1.0)
+        likelihoodOfArriving *= max(min(row.rightWeekdayP, 1.0), 0.1)
         rightDenom += 0
       }
       likelihoodOfArriving /= rightDenom
-      let markov = (row.transitionRatio * row.durationP) // 2.0
+      let markov = (row.transitionRatio + row.durationP) 2.0
       let cP = min((likelihoodOfArriving * row.timePenalty) * markov / max(likelihoodOfStaying, 0.1), 1.0)
       results[i].computedP = cP //pRL * penalty
     }
@@ -291,7 +296,6 @@ extension SetSDK {
     return [time]
   }
 
-
   func getTargets(leftId: String, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = nil) -> [Transition] {
     // Grab up all the data
     var targets = transitionsSketch.queryFrom(leftId: leftId)
@@ -314,18 +318,18 @@ extension SetSDK {
     return targets
   }
 
-  func getTargetsFromUnknown(leftId: String, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = nil) -> [Transition] {
+  func getTargetsFromUnknown(leftId: String, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = nil, maxNeighborInMeters: Double? = nil) -> [Transition] {
     if let place = placesSketch.find(byId: leftId) {
       let location = CLLocationCoordinate2DMake(place.median[1], place.median[0])
-      return getTargetsFromPoint(leftId: leftId, location: location, minDistanceInMeters: minDistanceInMeters, maxDistanceInMeters: maxDistanceInMeters)
+      return getTargetsFromPoint(leftId: leftId, location: location, minDistanceInMeters: minDistanceInMeters, maxDistanceInMeters: maxDistanceInMeters, maxNeighborInMeters: maxNeighborInMeters)
     }
     return [Transition]()
   }
 
-  func getTargetsFromPoint(leftId: String, location: CLLocationCoordinate2D, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = nil) -> [Transition] {
+  func getTargetsFromPoint(leftId: String, location: CLLocationCoordinate2D, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = nil, maxNeighborInMeters: Double? = 25000) -> [Transition] {
     var results = [Transition]()
     let point = [ location.longitude, location.latitude ]
-    let neighborhood = placesSketch.getKNN(20, toPoint: point, minDistanceInMeters: minDistanceInMeters, maxDistanceInMeters: maxDistanceInMeters).filter{ $0.count > 10 }
+    let neighborhood = placesSketch.getKNN(20, toPoint: point, maxDistanceInMeters: maxNeighborInMeters).filter{ $0.count > 10 }
 
     // make sure we are assessing enough information
     if neighborhood.count == 0 { return results }
