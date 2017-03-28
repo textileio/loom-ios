@@ -88,6 +88,7 @@ extension SetSDK {
           duration = time.timeIntervalSince(uncertain.start)
         }
       }
+
       // run the prediction from the known location
       return allNextFromMarkov(leftId: leftId, duration: duration, time: time, knownEndTime: knownEndTime, forcePrediction: forcePrediction, minDistanceInMeters: minDistanceInMeters, maxDistanceInMeters: maxDistanceInMeters)
     }
