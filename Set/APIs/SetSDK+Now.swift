@@ -32,12 +32,9 @@ public extension SetSDK {
                      confidence: 1.0)
 
       // Check for recent data to see if we are still here
-      if lastKnownTransitionState.end.timeIntervalSinceNow < 60 * 5.0 {
+      if lastKnownTransitionState.end.timeIntervalSinceNow < 60 * 10.0 {
         // if we are not here, use the predicted next to guess when we leave
         let prediction = nextFromMarkov(leftId: state.id, duration: state.bounds.duration, time: state.bounds.rawBounds.end, knownEndTime: false)
-        // if it is not nil, we are at a known place
-//        if let prediction = prediction {
-          // if it has values in the array, we have a prediction
           if prediction.count > 0 {
             let endPrediction = SetTimePrediction(
               prediction[0].leftEnd,
@@ -48,7 +45,6 @@ public extension SetSDK {
             state = .place(place: place,
                            bounds: stateBounds,
                            confidence: 1.0)
-//          }
         }
       }
     }

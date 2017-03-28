@@ -2,13 +2,14 @@ import Foundation
 import CoreLocation
 
 public extension SetSDK {
-  internal func getNamedPlace(_ placeType: SetPlaceType) -> SetPlace? {
+  internal func getNamedPlace(_ placeType: SetPlaceType, force: Bool = false) -> SetPlace? {
     switch(placeType){
     case(.home):
-      if let home = self.namedPlaces.filter({ $0.place.label == "Home" }).first {
+      if let home = self.namedPlaces.filter({ $0.place.label == "Home" }).first, force == false {
         if Date().timeIntervalSince(home.lastUpdate ) < 48.0 * 60 * 60 {
           return home.place
         } else {
+          // purge the old label
           self.namedPlaces = self.namedPlaces.filter{ $0.place.label != "Home" }
         }
       }

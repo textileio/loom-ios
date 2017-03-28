@@ -3,7 +3,7 @@ import CoreLocation
 
 public extension SetSDK {
 
-  public func getDestination(fromLocation location: CLLocationCoordinate2D, fromTimestamp timestamp: Date? = Date(), minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = 50000, withDepth: Int = 3) -> [SetState]? {
+  public func getDestination(fromLocation location: CLLocationCoordinate2D, fromTimestamp timestamp: Date? = Date(), duration: Double? = nil, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = 50000, withDepth: Int = 3) -> [SetState]? {
 
     guard let time = timestamp else {
       return nil
@@ -13,7 +13,6 @@ public extension SetSDK {
 
     var results = [SetState]()
     for i in 0..<predictions.count {
-      print("pred")
       let best = predictions[i]
       if let existingSketchPlace = placesSketch.find(byId: best.rightId) {
         var startLabel: String? = nil
