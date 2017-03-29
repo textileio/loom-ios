@@ -22,18 +22,18 @@ public extension SetSDK {
 
     let predictions = allNextFromMarkov(leftId: fromState.id, duration: fromState.bounds.duration, time: fromState.bounds.rawBounds.end)
 
-    if let predictions = predictions {
+//    if predictions.count > 0 {
       for prediction in predictions {
         nextStates.append(getNext(fromState: fromState, withPrediction: prediction))
       }
       return (nextStates, Date())
-    }
+//    }
 
     // We don't have any prior knowledge about this from state
     // So, we'll use FromUnkown to estimate next arrive at a known state
-    return ([getNext(fromState: fromState,
-                     withPrediction: nextFromUnknown(leftId: fromState.id,
-                                                     time: fromState.bounds.rawBounds.end))], Date())
+//    return ([getNext(fromState: fromState,
+//                     withPrediction: nextFromUnknown(leftId: fromState.id,
+//                                                     time: fromState.bounds.rawBounds.end))], Date())
   }
 
   internal func getAllNext(withDepth depth: SetNextDepth) -> (states: [[SetState]], timestamp: Date) {

@@ -37,7 +37,7 @@ extension ObservableType where Self.E == SetPoint {
             // previous is too old to believe anymore, accept current
             return true
           }
-          if current.location.distance(from: previous.location) < self.MinNonStationaryDistance {
+          if current.location.distance(from: previous.location) < self.MinNonStationaryDistance / 2 {
             // current is close enough to old to believe, accept
             return true
           }
@@ -96,7 +96,7 @@ extension ObservableType where Self.E == SetPoint {
             // previous is too old to believe anymore, accept current
             return true
           }
-          if current.location.distance(from: previous.location) < self.MinNonStationaryDistance {
+          if current.location.distance(from: previous.location) < self.MinNonStationaryDistance / 2 {
             // current is close enough to old to believe, accept
             return true
           }
