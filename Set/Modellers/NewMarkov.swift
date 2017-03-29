@@ -190,7 +190,6 @@ extension SetSDK {
     // Else, let's find some results...
     let useableDuration = duration ?? 0.0
     let resultMatrix = computeMatrix(leftId: leftId, targets: targets, transitionCount: allTransitionsCount, times: searchTimes, duration: useableDuration)
-
     return calculateRankedProbabilities(targets: targets, matrix: resultMatrix, useWeekday: useWeekday, searchSpace: searchSpace, startTime: time, duration: duration)
   }
 
