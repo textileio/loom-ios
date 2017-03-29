@@ -5,12 +5,16 @@ public extension SetSDK {
   internal func getNamedPlace(_ placeType: SetPlaceType, force: Bool = false) -> SetPlace? {
     switch(placeType){
     case(.home):
-      if let home = self.namedPlaces.filter({ $0.place.label == "Home" }).first, force == false {
+      let homeText = "Home"
+      if force == true {
+        // purge home if force
+        self.namedPlaces = self.namedPlaces.filter{ $0.place.label != homeText }
+      } else if let home = self.namedPlaces.filter({ $0.place.label == homeText }).first {
         if Date().timeIntervalSince(home.lastUpdate ) < 48.0 * 60 * 60 {
           return home.place
         } else {
           // purge the old label
-          self.namedPlaces = self.namedPlaces.filter{ $0.place.label != "Home" }
+          self.namedPlaces = self.namedPlaces.filter{ $0.place.label != homeText }
         }
       }
       // check if it is too soon to start guessing
@@ -36,7 +40,7 @@ public extension SetSDK {
         let homePlace = SetPlace(id: home.0.id,
                         location: CLLocationCoordinate2D(latitude: home.0.median[1],
                                                          longitude: home.0.median[0]),
-                        label: "Home")
+                        label: homeText)
         self.namedPlaces.append((place: homePlace, lastUpdate: Date()))
         return homePlace
       } 
