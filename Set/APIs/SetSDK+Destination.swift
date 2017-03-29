@@ -2,6 +2,9 @@ import Foundation
 import CoreLocation
 
 public extension SetSDK {
+  
+  /**
+   Predict the immediate destination of the user when they embark on a new trip.
 
   public func getDestination(fromLocation location: CLLocationCoordinate2D, fromTimestamp timestamp: Date? = Date(), duration: Double? = nil, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = 50000, withDepth: Int = 3) -> [SetState]? {
 
