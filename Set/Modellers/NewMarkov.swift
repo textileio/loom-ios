@@ -301,8 +301,8 @@ extension SetSDK {
     var targets = transitionsSketch.queryFrom(leftId: leftId)
     // Filter our possible transitions by any Distance limits included
     if maxDistanceInMeters != nil || minDistanceInMeters != nil {
-      let maxD = maxDistanceInMeters ?? DBL_MAX
-      let minD = minDistanceInMeters ?? DBL_MIN
+      let maxD = maxDistanceInMeters ?? Double.greatestFiniteMagnitude
+      let minD = minDistanceInMeters ?? Double.leastNormalMagnitude
       if let leftPoint = placesSketch.find(byId: leftId) {
         targets = targets.filter { target in
           if let rightPoint = placesSketch.find(byId: target.rightId) {
@@ -344,8 +344,8 @@ extension SetSDK {
           let transitionDistance = haversineDistance(pointA: point, pointB: rightPoint.median)
           // apply the distance filter to our transitions, ensure we aren't looking at coast to coast flights
           // this is also how we would change the prediction scope when a user is detected at an airport outbound
-          let minD = minDistanceInMeters ?? DBL_MIN
-          let maxD = maxDistanceInMeters ?? DBL_MAX
+          let minD = minDistanceInMeters ?? Double.leastNormalMagnitude
+          let maxD = maxDistanceInMeters ?? Double.greatestFiniteMagnitude
           if minD <= transitionDistance && transitionDistance <= maxD {
             if leftId != transition.rightId {
               let result = (transition.rightId, Double(transition.count), transition.between)

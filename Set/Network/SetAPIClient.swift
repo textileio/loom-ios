@@ -49,7 +49,7 @@ class SetAPIClient {
       .filterSuccessfulStatusCodes()
       .map { _ in return points }
       .catchError { error -> Observable<[RealmPoint]> in
-        if case Moya.Error.statusCode(let response) = error, response.statusCode == 409 {
+        if case Moya.MoyaError.statusCode(let response) = error, response.statusCode == 409 {
           // The data already exists on the server
           return Observable.just(points)
         } else {
