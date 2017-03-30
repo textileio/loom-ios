@@ -48,7 +48,6 @@ public extension SetSDK {
     .addDisposableTo(disposeBag)
   }
 
-  
   /**
    Subscription method for user departure to known locations and stopovers.
 

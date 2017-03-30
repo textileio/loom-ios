@@ -64,7 +64,7 @@ extension UIColor {
 extension UIView {
 
   func rotate(by angle: CGFloat) {
-    let radians = angle / 180.0 * CGFloat(M_PI)
+    let radians = angle / 180.0 * CGFloat(Double.pi)
     let rotation = self.transform.rotated(by: radians)
     self.transform = rotation
   }

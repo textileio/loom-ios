@@ -138,8 +138,8 @@ class RealmHistogram: Object {
   dynamic var id: String = ""
   dynamic var association: String?
   dynamic var kmax: Int = 48
-  dynamic var domainMin: Double = DBL_MAX
-  dynamic var domainMax: Double = DBL_MIN
+  dynamic var domainMin: Double = Double.greatestFiniteMagnitude
+  dynamic var domainMax: Double = Double.leastNormalMagnitude
   dynamic var isWeighted: Bool = false
   dynamic var isGrowable: Bool = true
   dynamic var type: Int = 0

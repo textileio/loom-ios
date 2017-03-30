@@ -3,7 +3,7 @@ import CoreLocation
 
 public extension SetSDK {
   
-  internal func getNext(fromState: SetState) -> (state: SetState, timestamp: Date) {
+  internal func getNext(fromState: SetState, knownEndTime: Bool? = nil) -> (state: SetState, timestamp: Date) {
     switch fromState {
     case .unknown:
       return (.unknown, Date())
@@ -12,19 +12,25 @@ public extension SetSDK {
     // knownEndTime restricts the predictive methods from looking into the future. 
     // in the case that we know you DID just leave (.past), this will try to find the
     // best target given that known.
-    var knownEndTime = true
+    var knownEnd = true
+    if let ke = knownEndTime {
+      knownEnd = ke
+    }
+
     switch fromState.bounds {
     case .unknown:
       return (.unknown, Date())
     case .future:
-      knownEndTime = false
+      if knownEndTime == nil {
+        knownEnd = false
+      }
     default: break
     }
-    
+
     // let's go live with no predictions coming out!
     //return (.unknown, Date())
 
-    let prediction = nextFromMarkov(leftId: fromState.id, duration: fromState.bounds.duration, time: fromState.bounds.rawBounds.end, knownEndTime: knownEndTime)
+    let prediction = nextFromMarkov(leftId: fromState.id, duration: fromState.bounds.duration, time: fromState.bounds.rawBounds.end, knownEndTime: knownEnd)
 
     // if it is not nil, we are at a known place
 //    if prediction.count > 0 {
@@ -50,7 +56,8 @@ public extension SetSDK {
   public func getNext(fromState: SetState, withDepth depth: SetNextDepth) -> (states: [SetState], timestamp: Date) {
     var nextStates: [SetState] = [getNext(fromState: fromState).state]
     for i in 1...depth.rawValue-1 {
-      nextStates.append(getNext(fromState: nextStates[i-1]).state)
+      let knownEndTime: Bool = i > 1
+      nextStates.append(getNext(fromState: nextStates[i-1], knownEndTime: knownEndTime).state)
     }
 
     return (nextStates, Date())

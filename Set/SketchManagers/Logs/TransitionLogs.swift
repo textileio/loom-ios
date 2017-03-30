@@ -165,7 +165,7 @@ class TransitionLogs: Sketch {
         knownTarget = true
       }
 
-      print("\(left), \(knownState), \(logs[i].leftStart), \(logs[i].leftEnd), \(logs[i].leftDuration), \(right), \(logs[i].rightStart), \(knownTarget), \(predicted), \(predictedStart)")
+      print("\(left), \(knownState), \(logs[i].leftStart), \(logs[i].leftEnd), \(logs[i].leftDuration), \(right), \(logs[i].rightStart), \(knownTarget), \(String(describing: predicted)), \(String(describing: predictedStart))")
 
       i += 1
     }

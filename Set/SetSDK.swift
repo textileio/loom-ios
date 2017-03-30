@@ -215,7 +215,7 @@ public class SetSDK {
           completion(nil)
         }
       }, onError: { error in
-        if case Moya.Error.statusCode(let response) = error, response.statusCode == 401 || response.statusCode == 403 {
+        if case Moya.MoyaError.statusCode(let response) = error, response.statusCode == 401 || response.statusCode == 403 {
           completion(.invalidAppToken)
         } else {
           completion(.internalError)
