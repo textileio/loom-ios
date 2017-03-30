@@ -491,10 +491,13 @@ public class SetSDK {
 
   private func createRealm(userId: String) throws {
     var config = Realm.Configuration(
-      schemaVersion: 1,
+      schemaVersion: 2,
       migrationBlock: { migration, oldSchemaVersion in
         if (oldSchemaVersion < 1) {
           migration.deleteData(forType: RealmSetTransitionState.className())
+        }
+        if (oldSchemaVersion < 2) {
+          migration.deleteData(forType: Token.className())
         }
     })
     config.fileURL = config.fileURL!.deletingLastPathComponent().appendingPathComponent("\(userId).realm")
