@@ -5,11 +5,13 @@ import RxSwift
 struct OccurrencesInput {
   let id: String
   let date: Date
+  let offset: Int
   let type: Histogram.ContainerType
 
-  init(id: String, date: Date, type: Histogram.ContainerType) {
+  init(id: String, date: Date, offset: Int, type: Histogram.ContainerType) {
     self.id = id
     self.date = date
+    self.offset = offset
     self.type = type
   }
 }

@@ -21,7 +21,7 @@ extension ObservableType where Self.E == (SetTransitionState, SetTransitionState
       .flatMap { stateChangeUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
         let weekdayAddition: Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)>
         if let id = stateChangeUpdate.1.id {
-          let input = OccurrencesInput(id: id, date: stateChangeUpdate.1.start, type: .weekdays)
+          let input = OccurrencesInput(id: id, date: stateChangeUpdate.1.start, offset: stateChangeUpdate.1.offset, type: .weekdays)
           weekdayAddition = weekDaySketch.add(input)
         } else {
           weekdayAddition = Observable.empty()

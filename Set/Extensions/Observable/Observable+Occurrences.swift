@@ -11,7 +11,8 @@ extension ObservableType where Self.E == SketchUpdate<Place> {
 
         let addOccurrenceUpdates: (SketchUpdate<Histogram>, SketchUpdate<Bin>)?
         if let added = placesSketchUpdate.added.first {
-          let input = OccurrencesInput(id: added.id, date: added.lastUpdate, type: .occurrences)
+          let offset = TimeZone.current.secondsFromGMT()
+          let input = OccurrencesInput(id: added.id, date: added.lastUpdate, offset: offset, type: .occurrences)
           addOccurrenceUpdates = occurrencesSketch.add(input)
         } else {
           addOccurrenceUpdates = nil

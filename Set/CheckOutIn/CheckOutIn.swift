@@ -55,7 +55,8 @@ class SetCheckOutIn {
           type: stateType,
           id: added.predictedParent,
           start: added.lastUpdate,
-          end: added.lastUpdate
+          end: added.lastUpdate,
+          offset: TimeZone.current.secondsFromGMT()
         )
         self.add(state)
       }
