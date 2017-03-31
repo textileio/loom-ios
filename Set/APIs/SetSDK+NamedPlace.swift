@@ -2,6 +2,14 @@ import Foundation
 import CoreLocation
 
 public extension SetSDK {
+  internal func getPlaceLabel(fromPlaceId: String) -> String? {
+    // currently only evaluates .home 
+    if let home = getNamedPlace(.home), home.id == fromPlaceId {
+      return home.label
+    }
+    return nil
+  }
+
   internal func getNamedPlace(_ placeType: SetPlaceType, force: Bool = false) -> SetPlace? {
     switch(placeType){
     case(.home):
@@ -23,11 +31,11 @@ public extension SetSDK {
       let today = Date()
       var places = SetSDK.instance.placesSketch.places.sorted(by: { $0.mass > $1.mass })
       let maxMass = places.first?.mass ?? 0.0
-      places = places.filter{ $0.mass >= maxMass / 5.0 }
+      places = places.filter{ $0.mass >= maxMass / 2.0 }
       let home = places
         .flatMap{ place -> (Place, Double)? in
           guard let occ = SetSDK.instance.occurrencesSketch.find(byAssociation: place.id) else { return nil }
-          let varience = occ.variance ?? 0.0
+          let varience = 0.0
           let massRatio = place.mass / maxMass
           let days = calendar.dateComponents([.day], from: place.lastUpdate, to: today).day!
           let decay = 1.0 - 0.03 * Double(days) // in 30 days home will have decayed
