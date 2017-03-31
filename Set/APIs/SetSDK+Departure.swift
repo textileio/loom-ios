@@ -40,10 +40,10 @@ public extension SetSDK {
     let maxForwardWindow = 60*60*5.0
     // Get the CheckOut Histogram for the state
     let checkout = checkOutSketch.find(byAssociation: stateId)
-    let checkoutX = checkOutSketch.valueOf(finalDate)
     var confidence = 0.0
     // cases where we have seen checkouts from this place before
     if let checkout = checkout {
+      let checkoutX = checkOutSketch.valueOf(finalDate, withOffset: checkout.offset)
       if checkoutX < checkout.domainMin && checkout.domainMin - checkoutX < maxForwardWindow {
         // The minCheckout we've seen before is less then our scan, take it!
         let bestCheckout = checkout.bins.first?.center

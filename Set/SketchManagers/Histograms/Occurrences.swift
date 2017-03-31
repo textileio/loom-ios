@@ -5,6 +5,7 @@ import RxSwift
 struct OccurrencesInput {
   let id: String
   let date: Date
+  // The Seconds offset from GMT, used for converting to and from the X axis based on Place localtime
   let offset: Int
   let type: Histogram.ContainerType
 
@@ -22,7 +23,9 @@ enum OccurrencesBasis {
   case weekday
 }
 
-private func getSecondOfWeek(_ date: Date) -> Double {
+
+private func getSecondOfWeek(_ date: Date, withOffset offset: Int) -> Double {
+  let date = date.addingTimeInterval(TimeInterval(offset))
   let interval = date.timeIntervalSince1970
   let calendar = Calendar.current
   let startOfWeek = calendar.date(from: calendar.dateComponents([.yearForWeekOfYear,
@@ -39,7 +42,8 @@ private func getDateFromSecondOfWeek(_ seconds: Double, forWeekOfDate date: Date
   return calendar.date(byAdding: .second, value: Int(seconds), to: start)!
 }
 
-private func getSecondOfDay(_ date: Date) -> Double {
+private func getSecondOfDay(_ date: Date, withOffset offset: Int) -> Double {
+  let date = date.addingTimeInterval(TimeInterval(offset))
   let calendar = Calendar.current
   let start = calendar.startOfDay(for: date)
   return date.timeIntervalSince(start)
@@ -51,7 +55,8 @@ private func getDateFromSecondOfDay(_ seconds: Double, forDayOfDate date: Date) 
   return calendar.date(byAdding: .second, value: Int(seconds), to: start)!
 }
 
-private func getWeekday(_ date: Date) -> Double {
+private func getWeekday(_ date: Date, withOffset offset: Int) -> Double {
+  let date = date.addingTimeInterval(TimeInterval(offset))
   let weekday = Calendar.current.component(.weekday, from: date)
   return Double(weekday)
 }
@@ -97,36 +102,38 @@ class Occurrences: Histograms {
 
     if let histogram = find(byAssociation: input.id) {
       update.changed.insert(histogram)
-      binUpdates = histogram.add(valueOf(input.date))
+      histogram.offset = input.offset
+      binUpdates = histogram.add(valueOf(input.date, withOffset: input.offset))
     } else {
       let histogram = Histogram(association: input.id, type: input.type)
       histograms.insert(histogram)
       update.added.insert(histogram)
-      binUpdates = histogram.add(valueOf(input.date))
+      histogram.offset = input.offset
+      binUpdates = histogram.add(valueOf(input.date, withOffset: input.offset))
     }
 
     return (update.distinct(), binUpdates.distinct())
   }
 
-  func valueOf(_ date: Date) -> Double {
+  func valueOf(_ date: Date, withOffset offset: Int) -> Double {
     switch basis {
     case .day:
-      return getSecondOfDay(date)
+      return getSecondOfDay(date, withOffset: offset)
     case .weekday:
-      return getWeekday(date)
+      return getWeekday(date, withOffset: offset)
     default:
-      return getSecondOfWeek(date)
+      return getSecondOfWeek(date, withOffset: offset)
     }
   }
   
-  func valueTo(_ value: Double, date: Date) -> Date {
-    switch basis {
-    case .day:
-      return getDateFromSecondOfDay(value, forDayOfDate: date)
-    case .weekday:
-      return getDateFromWeekday(value, forDayOfDate: date)
-    default:
-      return getDateFromSecondOfWeek(value, forWeekOfDate: date)
-    }
-  }
+//  func valueTo(_ value: Double, date: Date) -> Date {
+//    switch basis {
+//    case .day:
+//      return getDateFromSecondOfDay(value, forDayOfDate: date)
+//    case .weekday:
+//      return getDateFromWeekday(value, forDayOfDate: date)
+//    default:
+//      return getDateFromSecondOfWeek(value, forWeekOfDate: date)
+//    }
+//  }
 }
