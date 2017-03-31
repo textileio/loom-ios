@@ -165,7 +165,8 @@ class SetCheckOutIn {
         self.lastState.value = newState
       }
 
-    case (.known, .known):
+    case (.known, .known),
+         (.uncertain, .known):
       // extend our uncertain location if that's where we are, otherwise fall back to our lastKnown
       if let uncertain = self.uncertainState.value, let unid = uncertain.id, unid == newState.id {
         self.uncertainState.value = uncertain.extend(end: newState.end)
@@ -183,10 +184,6 @@ class SetCheckOutIn {
         } else {
           self.uncertainState.value = newState.update(type: .uncertain)
         }
-      }
-
-      if self.lastState.value?.id == newState.id {
-        self.lastState.value = self.lastState.value?.extend(end: newState.end)
       } else {
         self.lastState.value = newState
       }
@@ -195,7 +192,7 @@ class SetCheckOutIn {
       // this _could_ indicate that we are at a still insignificant place
       self.lastState.value = lastState.extend(end: newState.end)
 
-    case (.between, .between):
+    case (.between, .between), (.uncertain, .between):
       // we are probably moving between non-sig clusters
       self.lastState.value = newState
       

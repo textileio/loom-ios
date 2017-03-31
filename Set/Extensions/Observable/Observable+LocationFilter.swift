@@ -27,23 +27,19 @@ extension ObservableType where Self.E == SetPoint {
         case(true, false): // previous isn't stationary, accept current
           return true
         case(true, true): // both are stationary, ensure good quality in current
-          if self.MinNonStationaryDistance < current.location.horizontalAccuracy {
-            return false
-          }
-          if self.MinNonStationaryDistance < previous.location.horizontalAccuracy {
-            return true
-          }
-          if current.location.timestamp.timeIntervalSince(previous.location.timestamp) > 60.0 * 4 {
-            // previous is too old to believe anymore, accept current
-            return true
-          }
           if current.location.distance(from: previous.location) < self.MinNonStationaryDistance / 2 {
             // current is close enough to old to believe, accept
             return true
           }
+          if current.location.distance(from: previous.location) > self.MinNonStationaryDistance  {
+            // current is close enough to old to believe, accept
+            return false
+          }
+          if self.MinNonStationaryDistance / 2 < current.location.horizontalAccuracy {
+            return false
+          }
+          return true
         }
-        // all else, ignore
-        return false
       }
       .map { $0.last!.location }
 
@@ -86,23 +82,19 @@ extension ObservableType where Self.E == SetPoint {
         case(true, false): // previous isn't stationary, accept current
           return true
         case(true, true): // both are stationary, ensure good quality in current
-          if self.MinNonStationaryDistance < current.location.horizontalAccuracy {
-            return false
-          }
-          if self.MinNonStationaryDistance < previous.location.horizontalAccuracy {
-            return true
-          }
-          if current.location.timestamp.timeIntervalSince(previous.location.timestamp) > 60.0 * 4 {
-            // previous is too old to believe anymore, accept current
-            return true
-          }
           if current.location.distance(from: previous.location) < self.MinNonStationaryDistance / 2 {
             // current is close enough to old to believe, accept
             return true
           }
+          if current.location.distance(from: previous.location) > self.MinNonStationaryDistance  {
+            // current is close enough to old to believe, accept
+            return false
+          }
+          if self.MinNonStationaryDistance / 2 < current.location.horizontalAccuracy {
+            return false
+          }
+          return true
         }
-        // all else, ignore
-        return false
       }
       .map { $0.last!.location }
 
