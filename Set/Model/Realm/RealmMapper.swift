@@ -95,6 +95,7 @@ extension Histogram: Persistable {
       .map { Bin(persisted: $0) } ?? [Bin]()
     let type = Histogram.ContainerType(rawValue: persisted.type) ?? .occurrences
     self.init(id: persisted.id, association: persisted.association, kmax: persisted.kmax, isWeighted: persisted.isWeighted, isGrowable: persisted.isGrowable, bins: bins, type: type)
+    offset = persisted.offset
     domainMin = persisted.domainMin
     domainMax = persisted.domainMax
   }
@@ -109,6 +110,7 @@ extension Histogram: Persistable {
     model.isWeighted = isWeighted
     model.isGrowable = isGrowable
     model.type = type.rawValue
+    model.offset = offset
     return model
   }
 }

@@ -23,50 +23,28 @@ enum OccurrencesBasis {
   case weekday
 }
 
-
-private func getSecondOfWeek(_ date: Date, withOffset offset: Int) -> Double {
-  let date = date.addingTimeInterval(TimeInterval(offset))
-  let interval = date.timeIntervalSince1970
-  let calendar = Calendar.current
+private func getSecondOfWeek(_ withDate: Date, withOffset offset: Int) -> Double {
+  let interval = withDate.timeIntervalSince1970
+  var calendar = Calendar.current
+  calendar.timeZone = TimeZone(secondsFromGMT: offset)!
   let startOfWeek = calendar.date(from: calendar.dateComponents([.yearForWeekOfYear,
                                                                  .weekOfYear],
-                                                                from: date))?.timeIntervalSince1970
+                                                                from: withDate))?.timeIntervalSince1970
   return interval - (startOfWeek ?? 0)
 }
 
-private func getDateFromSecondOfWeek(_ seconds: Double, forWeekOfDate date: Date) -> Date {
-  let calendar = Calendar.current
-  let start = calendar.date(from: calendar.dateComponents([.yearForWeekOfYear,
-                                                           .weekOfYear],
-                                                          from: date))!
-  return calendar.date(byAdding: .second, value: Int(seconds), to: start)!
-}
-
-private func getSecondOfDay(_ date: Date, withOffset offset: Int) -> Double {
-  let date = date.addingTimeInterval(TimeInterval(offset))
-  let calendar = Calendar.current
-  let start = calendar.startOfDay(for: date)
-  return date.timeIntervalSince(start)
-}
-
-private func getDateFromSecondOfDay(_ seconds: Double, forDayOfDate date: Date) -> Date {
-  let calendar = Calendar.current
-  let start = calendar.startOfDay(for: date)
-  return calendar.date(byAdding: .second, value: Int(seconds), to: start)!
+private func getSecondOfDay(_ withDate: Date, withOffset offset: Int) -> Double {
+  var calendar = Calendar.current
+  calendar.timeZone = TimeZone(secondsFromGMT: offset)!
+  let start = calendar.startOfDay(for: withDate)
+  return withDate.timeIntervalSince(start)
 }
 
 private func getWeekday(_ date: Date, withOffset offset: Int) -> Double {
-  let date = date.addingTimeInterval(TimeInterval(offset))
-  let weekday = Calendar.current.component(.weekday, from: date)
+  var calendar = Calendar.current
+  calendar.timeZone = TimeZone(secondsFromGMT: offset)!
+  let weekday = calendar.component(.weekday, from: date)
   return Double(weekday)
-}
-
-private func getDateFromWeekday(_ weekday: Double, forDayOfDate date: Date) -> Date {
-  let calendar = Calendar.current
-  let start = calendar.startOfDay(for: date)
-  let basis = Calendar.current.component(.weekday, from: date)
-  let diff = Int(weekday) - basis
-  return calendar.date(byAdding: .day, value: diff, to: start)!
 }
 
 /// Sketch of occurence histograms for each places
@@ -125,15 +103,4 @@ class Occurrences: Histograms {
       return getSecondOfWeek(date, withOffset: offset)
     }
   }
-  
-//  func valueTo(_ value: Double, date: Date) -> Date {
-//    switch basis {
-//    case .day:
-//      return getDateFromSecondOfDay(value, forDayOfDate: date)
-//    case .weekday:
-//      return getDateFromWeekday(value, forDayOfDate: date)
-//    default:
-//      return getDateFromSecondOfWeek(value, forWeekOfDate: date)
-//    }
-//  }
 }

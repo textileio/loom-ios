@@ -143,6 +143,7 @@ class RealmHistogram: Object {
   dynamic var isWeighted: Bool = false
   dynamic var isGrowable: Bool = true
   dynamic var type: Int = 0
+  dynamic var offset: Int = 0
 
   override static func primaryKey() -> String? {
     return "id"
