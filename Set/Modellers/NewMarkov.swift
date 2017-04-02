@@ -329,7 +329,7 @@ extension SetSDK {
   func getTargetsFromPoint(leftId: String, location: CLLocationCoordinate2D, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = nil, maxNeighborInMeters: Double? = 25000) -> [Transition] {
     var results = [Transition]()
     let point = [ location.longitude, location.latitude ]
-    let neighborhood = placesSketch.getKNN(20, toPoint: point, maxDistanceInMeters: maxNeighborInMeters).filter{ $0.count > 10 }
+    let neighborhood = placesSketch.getKNN(5, toPoint: point, maxDistanceInMeters: maxNeighborInMeters, minMass: 50)
 
     // make sure we are assessing enough information
     if neighborhood.count == 0 { return results }

@@ -61,6 +61,12 @@ extension ObservableType where Self.E == SetPoint {
       .map { $0.0.location }
   }
 
+  /* The objective of this filter is to conservatively send points 
+     whenever it is certain that the point could be a good example of 
+     a user moving out of a known place, but the point isn't a random wander etc.
+     It is used to trigger onDeparture even when a point isn't processed through
+     Places sketch
+  */
   func triggerForNonPlaceness() -> Observable<CLLocation> {
     // Experiment with Moving Window of locations to ensure no sudden stationary point jumps
     let lastStationaryLocation = self
@@ -82,19 +88,22 @@ extension ObservableType where Self.E == SetPoint {
         case(true, false): // previous isn't stationary, accept current
           return true
         case(true, true): // both are stationary, ensure good quality in current
-          if current.location.distance(from: previous.location) < self.MinNonStationaryDistance / 2 {
-            // current is close enough to old to believe, accept
-            return true
-          }
-          if current.location.distance(from: previous.location) > self.MinNonStationaryDistance  {
-            // current is close enough to old to believe, accept
-            return false
-          }
           if self.MinNonStationaryDistance / 2 < current.location.horizontalAccuracy {
             return false
           }
-          return true
+          if self.MinNonStationaryDistance / 2 < previous.location.horizontalAccuracy {
+            return false
+          }
+          if current.location.timestamp.timeIntervalSince(previous.location.timestamp) > 60.0 * 4 {
+            // previous is too old to believe anymore, accept current
+            return true
+          }
+          if current.location.distance(from: previous.location) < self.MinNonStationaryDistance / 4 {
+            // current is close enough to old to believe, accept
+            return true
+          }
         }
+        return false
       }
       .map { $0.last!.location }
 
