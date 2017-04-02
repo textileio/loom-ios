@@ -491,7 +491,7 @@ public class SetSDK {
 
   private func createRealm(userId: String) throws {
     var config = Realm.Configuration(
-      schemaVersion: 9,
+      schemaVersion: 3,
       migrationBlock: { migration, oldSchemaVersion in
         if (oldSchemaVersion < 1) {
           migration.deleteData(forType: RealmSetTransitionState.className())
@@ -499,8 +499,7 @@ public class SetSDK {
         if (oldSchemaVersion < 2) {
           migration.deleteData(forType: Token.className())
         }
-        /* schemas 3-7 never went to production */
-        if (oldSchemaVersion < 9) {
+        if (oldSchemaVersion < 3) {
           migration.deleteData(forType: RealmHistogram.className())
         }
     })
