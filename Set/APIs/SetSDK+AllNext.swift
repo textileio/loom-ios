@@ -3,7 +3,7 @@ import CoreLocation
 
 public extension SetSDK {
 
-  internal func getAllNext(fromState: SetState) -> (states: [SetState], timestamp: Date) {
+  internal func getAllNext(fromState: SetState, limit: Int? = 3) -> (states: [SetState], timestamp: Date) {
     switch fromState {
     case .unknown:
       return ([], Date())
@@ -22,18 +22,12 @@ public extension SetSDK {
 
     let predictions = allNextFromMarkov(leftId: fromState.id, duration: fromState.bounds.duration, time: fromState.bounds.rawBounds.end)
 
-//    if predictions.count > 0 {
-      for prediction in predictions {
-        nextStates.append(getNext(fromState: fromState, withPrediction: prediction))
-      }
-      return (nextStates, Date())
-//    }
-
-    // We don't have any prior knowledge about this from state
-    // So, we'll use FromUnkown to estimate next arrive at a known state
-//    return ([getNext(fromState: fromState,
-//                     withPrediction: nextFromUnknown(leftId: fromState.id,
-//                                                     time: fromState.bounds.rawBounds.end))], Date())
+    let predictionLimit = limit ?? Int.max
+    for i in 0..<min(predictions.count, predictionLimit) {
+      let prediction = predictions[i]
+      nextStates.append(getNext(fromState: fromState, withPrediction: prediction))
+    }
+    return (nextStates, Date())
   }
 
   internal func getAllNext(withDepth depth: SetNextDepth) -> (states: [[SetState]], timestamp: Date) {

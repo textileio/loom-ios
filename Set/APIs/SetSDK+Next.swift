@@ -27,7 +27,6 @@ public extension SetSDK {
     default: break
     }
 
-
     let prediction = nextFromMarkov(leftId: fromState.id, duration: fromState.bounds.duration, time: fromState.bounds.rawBounds.end, knownEndTime: knownEnd)
 
     // if it has values in the array, we have a prediction

@@ -35,7 +35,7 @@ public extension SetSDK {
       let home = places
         .flatMap{ place -> (Place, Double)? in
           guard let occ = SetSDK.instance.occurrencesSketch.find(byAssociation: place.id) else { return nil }
-          let varience = 0.0
+          let varience = 1.0
           let massRatio = place.mass / maxMass
           let days = calendar.dateComponents([.day], from: place.lastUpdate, to: today).day!
           let decay = 1.0 - 0.03 * Double(days) // in 30 days home will have decayed

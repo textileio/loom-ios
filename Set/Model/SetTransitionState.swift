@@ -26,6 +26,7 @@ public struct SetTransitionState {
   public let id: String?
   public let start: Date
   public let end: Date
+  public let offset: Int
 
   public var duration: Double {
     get {
@@ -45,10 +46,11 @@ public struct SetTransitionState {
     return SetTransitionState(type: type, id: id, start: start, end: newEnd)
   }
   
-  init(type: StateType = .unknown, id: String? = nil, start: Date = Date(), end: Date = Date()) {
+  init(type: StateType = .unknown, id: String? = nil, start: Date = Date(), end: Date = Date(), offset: Int = 0) {
     self.type = type
     self.id = id
     self.start = start
     self.end = end
+    self.offset = offset
   }
 }

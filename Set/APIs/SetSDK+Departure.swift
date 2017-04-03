@@ -40,10 +40,10 @@ public extension SetSDK {
     let maxForwardWindow = 60*60*5.0
     // Get the CheckOut Histogram for the state
     let checkout = checkOutSketch.find(byAssociation: stateId)
-    let checkoutX = checkOutSketch.valueOf(finalDate)
     var confidence = 0.0
     // cases where we have seen checkouts from this place before
     if let checkout = checkout {
+      let checkoutX = checkOutSketch.valueOf(finalDate, withOffset: checkout.offset)
       if checkoutX < checkout.domainMin && checkout.domainMin - checkoutX < maxForwardWindow {
         // The minCheckout we've seen before is less then our scan, take it!
         let bestCheckout = checkout.bins.first?.center
@@ -53,7 +53,7 @@ public extension SetSDK {
       } else if checkoutX > checkout.domainMax {
         // We've never stayed this late before, so let's check our Duration data for our best guess
         if let place = placesSketch.find(byId: stateId) {
-          var neighborhood = placesSketch.getKNN(10, toPoint: place.median, maxDistanceInMeters: 50000).flatMap{
+          var neighborhood = placesSketch.getKNN(5, toPoint: place.median, maxDistanceInMeters: 50000, minMass: 50).flatMap{
             checkInSketch.find(byAssociation: $0.id)?.bins
             }
             .flatMap{
