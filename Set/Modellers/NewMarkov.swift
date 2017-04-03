@@ -377,7 +377,7 @@ extension SetSDK {
       if X < occ.domainMin || X > occ.domainMax {
         occProb = 0.0
       } else {
-        occProb = occ.probWindow(X, withWindow: 60.0 * 45, isCentered: true)
+        occProb = occ.probWindow(X, withWindow: 60.0 * 45, isCentered: true, withWrap: false)
       }
     }
 
@@ -389,7 +389,7 @@ extension SetSDK {
       if X < cin.domainMin || X > cin.domainMax {
         cinProb = 0.0
       } else {
-        cinProb = cin.probWindow(X, withWindow: 60.0 * 45, isCentered: true)
+        cinProb = cin.probWindow(X, withWindow: 60.0 * 45, isCentered: true, withWrap: false)
       }
       // Adjust cinProb 'up' if we have a high probability of checkin within
       // a ~15 minut window. This is different from our staying probability
@@ -405,7 +405,7 @@ extension SetSDK {
       if X < cot.domainMin || X > cot.domainMax {
         cotProb = 0.0
       } else {
-        cotProb = cot.probWindow(X, withWindow: 60.0 * 45, isCentered: true)
+        cotProb = cot.probWindow(X, withWindow: 60.0 * 45, isCentered: true, withWrap: false)
       }
       // Adjust cinProb 'up' if we have a high probability of checkin within
       // a ~15 minut window. This is different from our staying probability
@@ -420,7 +420,7 @@ extension SetSDK {
         weekDayProb = 0.1
       } else {
         // Setting withWindow = 0 should just give us plain old PDF
-        weekDayProb = max(daily.probWindow(dayOfWeek, withWindow: 1.0, isCentered: true), 0.1)
+        weekDayProb = max(daily.probWindow(dayOfWeek, withWindow: 1.0, isCentered: true, withWrap: false), 0.1)
       }
     }
     return (occurrenceP: occProb, checkinP: cinProb, checkoutP: cotProb, weekdayP: weekDayProb)

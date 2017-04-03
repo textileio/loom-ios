@@ -53,7 +53,7 @@ public extension SetSDK {
       } else if checkoutX > checkout.domainMax {
         // We've never stayed this late before, so let's check our Duration data for our best guess
         if let place = placesSketch.find(byId: stateId) {
-          var neighborhood = placesSketch.getKNN(10, toPoint: place.median, maxDistanceInMeters: 50000).flatMap{
+          var neighborhood = placesSketch.getKNN(5, toPoint: place.median, maxDistanceInMeters: 50000, minMass: 50).flatMap{
             checkInSketch.find(byAssociation: $0.id)?.bins
             }
             .flatMap{
