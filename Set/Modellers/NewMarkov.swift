@@ -203,8 +203,8 @@ extension SetSDK {
       // p(R|L) = p(L|R) * p(R) / p(L)
 
       let likelihoodOfStaying = ((1 - row.leftCheckoutP) + row.leftOccurrenceP) / 2.0
-      var likelihoodOfArriving = (row.rightCheckinP + row.rightOccurrenceP - row.rightCheckoutP)
-      var rightDenom = 2.0
+      var likelihoodOfArriving = (row.rightCheckinP + row.rightOccurrenceP + (1 - row.rightCheckoutP))
+      var rightDenom = 3.0
       if useWeekday {
         likelihoodOfArriving *= max(min(row.rightWeekdayP, 1.0), 0.1)
         rightDenom += 0
@@ -389,7 +389,7 @@ extension SetSDK {
       if X < cin.domainMin || X > cin.domainMax {
         cinProb = 0.0
       } else {
-        cinProb = cin.probWindow(X, withWindow: 60.0 * 45, isCentered: true, withWrap: false)
+        cinProb = cin.probWindow(X, withWindow: 60.0 * 15, isCentered: true, withWrap: false)
       }
       // Adjust cinProb 'up' if we have a high probability of checkin within
       // a ~15 minut window. This is different from our staying probability
@@ -405,7 +405,7 @@ extension SetSDK {
       if X < cot.domainMin || X > cot.domainMax {
         cotProb = 0.0
       } else {
-        cotProb = cot.probWindow(X, withWindow: 60.0 * 45, isCentered: true, withWrap: false)
+        cotProb = cot.probWindow(X, withWindow: 60.0 * 15, isCentered: true, withWrap: false)
       }
       // Adjust cinProb 'up' if we have a high probability of checkin within
       // a ~15 minut window. This is different from our staying probability
