@@ -26,7 +26,7 @@ public extension SetSDK {
         }
       }
       // check if it is too soon to start guessing
-      if SetSDK.instance.placesSketch.places.count <= 6 { return nil }
+      if SetSDK.instance.placesSketch.places.count <= 4 { return nil }
       let calendar = Calendar.current
       let today = Date()
       var places = SetSDK.instance.placesSketch.places.sorted(by: { $0.mass > $1.mass })
@@ -34,12 +34,13 @@ public extension SetSDK {
       places = places.filter{ $0.mass >= maxMass / 2.0 }
       let home = places
         .flatMap{ place -> (Place, Double)? in
-          guard let occ = SetSDK.instance.occurrencesSketch.find(byAssociation: place.id) else { return nil }
+//          guard let occ = SetSDK.instance.occurrencesSketch.find(byAssociation: place.id) else { return nil }
           let varience = 1.0
           let massRatio = place.mass / maxMass
           let days = calendar.dateComponents([.day], from: place.lastUpdate, to: today).day!
           let decay = 1.0 - 0.03 * Double(days) // in 30 days home will have decayed
           let transitions = SetSDK.instance.transitionsSketch.visitationCountTo(rightId: place.id)
+                          + SetSDK.instance.transitionsSketch.visitationCountFrom(leftId: place.id)
           return (place, massRatio * varience * Double(transitions) * decay)
         }
         .sorted(by: { $0.1 > $1.1 })
