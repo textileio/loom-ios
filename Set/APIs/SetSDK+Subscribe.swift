@@ -7,9 +7,9 @@ public extension SetSDK {
    Subscription method for user arrival to known locations and stopovers.
 
    - parameter to: the target SetPlaceType to add subscription.
-   - parameter completionHandler: a SetStateEvent
+   - parameter eventHandler: a closure that will receive a SetStateEvent at the moment of arrival to a known location or stopover.
 
-   - returns: SetStateEvent at the moment of arrival to a known location or stopover.
+   - returns: Void
 
    - .home: For subscribing to only departures from user's home location
    - .any: For subscribing to all departures
@@ -18,7 +18,7 @@ public extension SetSDK {
    
        SetSDK.onArrival(to: SetPlaceType) { event in print("New arrival") }
    */
-  public func onArrival(to: SetPlaceType, completionHandler: @escaping (SetStateEvent) -> Void) {
+  public func onArrival(to: SetPlaceType, eventHandler: @escaping (SetStateEvent) -> Void) {
     self.checkOutIn.arrivals.subscribe(onNext: { [weak self] arrival in
       if let arriveId = arrival.id, let place = self?.placesSketch.find(byId: arriveId) {
         switch(to) {
@@ -30,7 +30,7 @@ public extension SetSDK {
                                date: arrival.start,
                                eventType: .arrive,
                                label: nil)
-          completionHandler(stateEvent)
+          eventHandler(stateEvent)
         case(.home):
           if let home = self?.getNamedPlace(.home), home.id == arriveId {
             let stateEvent = SetStateEvent(id: place.id,
@@ -40,7 +40,7 @@ public extension SetSDK {
                                            date: arrival.start,
                                            eventType: .arrive,
                                            label: home.label)
-            completionHandler(stateEvent)
+            eventHandler(stateEvent)
           }
         }
       }
@@ -52,9 +52,9 @@ public extension SetSDK {
    Subscription method for user departure to known locations and stopovers.
 
    - parameter from: the target SetPlaceType to add subscription.
-   - parameter completionHandler: a SetStateEvent
+   - parameter eventHandler: a closure that will receive a SetStateEvent at the moment of departure from a known location or stopover.
    
-   - returns: SetStateEvent at the moment of departure from a known location or stopover.
+   - returns: Void
 
    - .home: For subscribing to only departures from user's home location
    - .any: For subscribing to all departures 
@@ -63,7 +63,7 @@ public extension SetSDK {
   
        SetSDK.onDeparture(from: SetPlaceType) { event in print("New departure") }
   */
-  public func onDeparture(from: SetPlaceType, completionHandler: @escaping (SetStateEvent) -> Void) {
+  public func onDeparture(from: SetPlaceType, eventHandler: @escaping (SetStateEvent) -> Void) {
     self.checkOutIn.departures.subscribe(onNext: { [weak self] departure in
       if let departId = departure.id, let place = self?.placesSketch.find(byId: departId) {
         switch(from) {
@@ -75,7 +75,7 @@ public extension SetSDK {
                                          date: departure.end,
                                          eventType: .depart,
                                          label: nil)
-          completionHandler(stateEvent)
+          eventHandler(stateEvent)
         case(.home):
           if let home = self?.getNamedPlace(.home), home.id == departId {
             let stateEvent = SetStateEvent(id: place.id,
@@ -85,7 +85,7 @@ public extension SetSDK {
                                            date: departure.end,
                                            eventType: .depart,
                                            label: home.label)
-            completionHandler(stateEvent)
+            eventHandler(stateEvent)
           }
         }
       }
