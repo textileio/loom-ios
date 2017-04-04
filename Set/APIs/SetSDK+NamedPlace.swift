@@ -18,7 +18,7 @@ public extension SetSDK {
         // purge home if force
         self.namedPlaces = self.namedPlaces.filter{ $0.place.label != homeText }
       } else if let home = self.namedPlaces.filter({ $0.place.label == homeText }).first {
-        if Date().timeIntervalSince(home.lastUpdate ) < 48.0 * 60 * 60 {
+        if Date().timeIntervalSince(home.lastUpdate ) < 18.0 * 60 * 60 {
           return home.place
         } else {
           // purge the old label
