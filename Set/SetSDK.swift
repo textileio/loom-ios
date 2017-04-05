@@ -438,31 +438,9 @@ public class SetSDK {
       self.latestTransition.value = (latestTransition, (leftPlace, rightPlace))
     }
 
-    var occurrenceHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
+    let occurrenceHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
       .filter("type == %@", Histogram.ContainerType.occurrences.rawValue)
       .map { Histogram(persisted: $0) } ?? []
-
-    // Temp: Wipe out corrupted histograms
-    if let realm = realm.value {
-      // Find all the unique Histogram keys, by Association value
-      let occKeys = Set(occurrenceHistograms.filter{ $0.association != nil }.map{ $0.association! })
-      // If we have less Association ids than we do for Histograms, then we know we have the mix up
-      if occKeys.count < occurrenceHistograms.count {
-        try! realm.write {
-          for id in occurrenceHistograms.map ({ $0.id }) {
-            realm.delete (
-              realm.objects(RealmBin.self)
-                .filter("parentId == %@", id)
-            )
-          }
-          realm.delete (
-            realm.objects(RealmHistogram.self)
-              .filter("type == %@", Histogram.ContainerType.occurrences.rawValue)
-          )
-          occurrenceHistograms = [Histogram]()
-        }
-      }
-    }
     
     occurrencesSketch = Occurrences(histograms: Set(occurrenceHistograms), basis: .day)
 
