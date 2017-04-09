@@ -412,6 +412,23 @@ public class SetSDK {
   }
 
   private func createModelComponentsFromRealm() {
+
+
+//    if let realm = realm.value {
+//      print("write")
+//      try! realm.write {
+//        for hist in realm.objects(RealmHistogram.self) {
+//          print("hist")
+//          hist.offset = TimeZone.current.secondsFromGMT()
+//        }
+////        for trans in realm.objects(RealmSetTransitionState.self) {
+////          print("trans")
+//////          trans.
+//////          trans.offset = TimeZone.current.secondsFromGMT()
+////        }
+//      }
+//    }
+
     let lastKnownRealmState = realm.value?.object(ofType: RealmSetTransitionState.self,
                                                   forPrimaryKey: SetTransitionState.StateType.known.rawValue)
     var lastKnownState: SetTransitionState? = nil
@@ -469,7 +486,7 @@ public class SetSDK {
 
   private func createRealm(userId: String) throws {
     var config = Realm.Configuration(
-      schemaVersion: 3,
+      schemaVersion: 4,
       migrationBlock: { migration, oldSchemaVersion in
         if (oldSchemaVersion < 1) {
           migration.deleteData(forType: RealmSetTransitionState.className())
@@ -478,6 +495,13 @@ public class SetSDK {
           migration.deleteData(forType: Token.className())
         }
         if (oldSchemaVersion < 3) {
+          migration.deleteData(forType: RealmHistogram.className())
+        }
+        if (oldSchemaVersion < 4) {
+          migration.enumerateObjects(ofType: RealmSetTransitionState.className()) { oldObject, newObject in
+            newObject?["offset"] = TimeZone.current.secondsFromGMT()
+          }
+          migration.deleteData(forType: RealmBin.className())
           migration.deleteData(forType: RealmHistogram.className())
         }
     })

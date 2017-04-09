@@ -35,18 +35,18 @@ public struct SetTransitionState {
   }
   
   public func update(id: String?) -> SetTransitionState {
-    return SetTransitionState(type: type, id: id, start: start, end: end)
+    return SetTransitionState(type: type, id: id, start: start, end: end, offset: offset)
   }
 
   public func update(type: StateType) -> SetTransitionState {
-    return SetTransitionState(type: type, id: id, start: start, end: end)
+    return SetTransitionState(type: type, id: id, start: start, end: end, offset: offset)
   }
   
   public func extend(end newEnd: Date) -> SetTransitionState {
-    return SetTransitionState(type: type, id: id, start: start, end: newEnd)
+    return SetTransitionState(type: type, id: id, start: start, end: newEnd, offset: offset)
   }
   
-  init(type: StateType = .unknown, id: String? = nil, start: Date = Date(), end: Date = Date(), offset: Int = 0) {
+  init(type: StateType = .unknown, id: String? = nil, start: Date = Date(), end: Date = Date(), offset: Int = TimeZone.current.secondsFromGMT()) {
     self.type = type
     self.id = id
     self.start = start

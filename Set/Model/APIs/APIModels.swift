@@ -137,6 +137,16 @@ public enum SetState {
     }
   }
 
+  public func update(bounds newBounds: SetBounds) -> SetState {
+    switch self {
+    case .unknown:
+      return SetState.unknown
+    case let .place(place, _, confidence):
+      return SetState.place(place: place, bounds: newBounds, confidence: confidence)
+    case let .trip(trip, _, confidence):
+      return SetState.trip(trip: trip, bounds: newBounds, confidence: confidence)
+    }
+  }
 }
 
 public enum SetNextDepth: Int {
