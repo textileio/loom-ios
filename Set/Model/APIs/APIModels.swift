@@ -99,10 +99,10 @@ public enum SetBounds {
   }
 }
 
-public enum SetState {
+public typealias PlaceData = (place: SetPlace, bounds: SetBounds, confidence: Double)
+public typealias TripData = (trip: SetTrip, bounds: SetBounds, confidence: Double)
 
-  public typealias PlaceData = (place: SetPlace, bounds: SetBounds, confidence: Double)
-  public typealias TripData = (trip: SetTrip, bounds: SetBounds, confidence: Double)
+public enum SetState {
 
   case unknown
   case place(data: PlaceData)
