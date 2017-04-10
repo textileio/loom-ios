@@ -5,6 +5,8 @@ import RxRealm
 import RealmSwift
 import Moya
 import UserNotifications
+import CoreLocation
+import CoreMotion
 
 public struct SetConfiguration {
   public let clientId: String
@@ -80,6 +82,9 @@ public class SetSDK {
 
   internal var namedPlaces = [(place: SetPlace, lastUpdate: Date)]()
 
+  // Need to hang onto a reference so that the permissions dialog remains on the screen
+  private let dummyLocationManager = CLLocationManager()
+
   fileprivate init() {}
   
   internal func getPoints() -> Observable<([SetPoint], RealmChangeset?)> {
@@ -152,6 +157,19 @@ public class SetSDK {
       print("DONE")
     })
     .addDisposableTo(disposeBag)
+  }
+
+  /// Trigger the promt for the user to allow location data access
+  public func promtForLocationAccess() {
+    dummyLocationManager.requestAlwaysAuthorization()
+  }
+
+  /// Trigger the promt for the user to allow motion data access
+  public func promptForMotionAccess() {
+    let motionActivityManager = CMMotionActivityManager()
+    motionActivityManager.startActivityUpdates(to: OperationQueue.main) { _ in
+    }
+    motionActivityManager.stopActivityUpdates()
   }
 
   /**
