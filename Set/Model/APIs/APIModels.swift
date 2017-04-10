@@ -100,18 +100,22 @@ public enum SetBounds {
 }
 
 public enum SetState {
+
+  public typealias PlaceData = (place: SetPlace, bounds: SetBounds, confidence: Double)
+  public typealias TripData = (trip: SetTrip, bounds: SetBounds, confidence: Double)
+
   case unknown
-  case place(place: SetPlace, bounds: SetBounds, confidence: Double)
-  case trip(trip: SetTrip, bounds: SetBounds, confidence: Double)
+  case place(data: PlaceData)
+  case trip(data: TripData)
 
   public var id: String {
     switch self {
     case .unknown:
       return ""
-    case let .place(place, _, _):
-      return place.id
-    case let .trip(trip, _, _):
-      return trip.id
+    case let .place(data):
+      return data.place.id
+    case let .trip(data):
+      return data.trip.id
     }
   }
 
@@ -119,10 +123,10 @@ public enum SetState {
     switch self {
     case .unknown:
       return .unknown
-    case let .place(_, bounds, _):
-      return bounds
-    case let .trip(_, bounds, _):
-      return bounds
+    case let .place(data):
+      return data.bounds
+    case let .trip(data):
+      return data.bounds
     }
   }
 
@@ -130,10 +134,10 @@ public enum SetState {
     switch self {
     case .unknown:
       return 0
-    case let .place(_, _, confidence):
-      return confidence
-    case let .trip(_, _, confidence):
-      return confidence
+    case let .place(data):
+      return data.confidence
+    case let .trip(data):
+      return data.confidence
     }
   }
 

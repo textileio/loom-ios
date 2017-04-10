@@ -27,9 +27,9 @@ public extension SetSDK {
                   longitude: lastKnownPlace.median[0]),
              label: label)
 
-      state = .place(place: place,
+      state = .place(data: (place: place,
                      bounds: stateBounds,
-                     confidence: 1.0)
+                     confidence: 1.0))
 
       // Check for recent data to see if we are still here
       if lastKnownTransitionState.end.timeIntervalSinceNow < 60 * 10.0 {
@@ -42,9 +42,9 @@ public extension SetSDK {
               confidence: prediction[0].probability
             )
             stateBounds = .current(start: lastKnownTransitionState.start, end: endPrediction)
-            state = .place(place: place,
+            state = .place(data: (place: place,
                            bounds: stateBounds,
-                           confidence: 1.0)
+                           confidence: 1.0))
         }
       }
     }

@@ -84,9 +84,9 @@ public extension SetSDK {
                                              end: nextStateBoundsEndPrediction)
 
     // Finally, make the next state
-    return .place(place: nextPlace,
+    return .place(data: (place: nextPlace,
                   bounds: nextStateBounds,
-                  confidence: fromState.confidence * prediction.probability)
+                  confidence: fromState.confidence * prediction.probability))
   }
   
 }

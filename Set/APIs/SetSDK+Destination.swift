@@ -52,7 +52,7 @@ public extension SetSDK {
 
         let trip = SetTrip(id: tripId, start: startPlace, startTime: time, end: nextPlace, endTime: best.arrival.date, mode: .unknown)
 
-        results.append( .trip(trip: trip, bounds: .current(start: time, end: best.arrival), confidence: best.probability) )
+        results.append(.trip(data: (trip: trip, bounds: .current(start: time, end: best.arrival), confidence: best.probability)))
         // limits the options we send back
         if results.count == withDepth {
           return results
