@@ -16,7 +16,7 @@ public extension SetSDK {
    let nextDestinations = SetSDK.getDestination(fromLocation: currentLocation, fromTimestamp: Date())
    */
 
-  public func getDestination(fromLocation location: CLLocationCoordinate2D, fromTimestamp timestamp: Date? = Date(), duration: Double? = nil, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = 50000, withDepth: Int = 3) -> [SetState]? {
+  public func getDestination(fromLocation location: CLLocationCoordinate2D, fromTimestamp timestamp: Date? = Date(), duration: Double? = nil, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = 50000, withDepth: Int = 3) -> [TripData]? {
 
     guard let time = timestamp else {
       return nil
@@ -24,7 +24,7 @@ public extension SetSDK {
 
     var predictions = allNextFromMarkovPoint(location: location, time: time, knownEndTime: true, forcePrediction: false, minDistanceInMeters: minDistanceInMeters, maxDistanceInMeters: maxDistanceInMeters)
 
-    var results = [SetState]()
+    var results = [TripData]()
     for i in 0..<predictions.count {
       let best = predictions[i]
       if let existingSketchPlace = placesSketch.find(byId: best.rightId) {
@@ -52,7 +52,7 @@ public extension SetSDK {
 
         let trip = SetTrip(id: tripId, start: startPlace, startTime: time, end: nextPlace, endTime: best.arrival.date, mode: .unknown)
 
-        results.append( .trip(trip: trip, bounds: .current(start: time, end: best.arrival), confidence: best.probability) )
+        results.append((trip: trip, bounds: .current(start: time, end: best.arrival), confidence: best.probability))
         // limits the options we send back
         if results.count == withDepth {
           return results
