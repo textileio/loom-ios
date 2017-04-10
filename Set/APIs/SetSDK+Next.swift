@@ -81,7 +81,6 @@ public extension SetSDK {
         knownEndTime = false
       } else {
         nextStates.append(lastState) // if we don't want current state, remove this line
-//        nextStates.append(.unknown)
         break outerLoop
       }
     }
