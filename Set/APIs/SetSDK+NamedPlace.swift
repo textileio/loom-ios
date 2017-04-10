@@ -46,12 +46,12 @@ public extension SetSDK {
         .sorted(by: { $0.1 > $1.1 })
         .first
       if let home = home {
-//        print(home.0.id)
+//        print(home.0.id, "occ")
 //        if let occ = occurrencesSketch.find(byAssociation: home.0.id) {
 //          var x = 0.0
 //          print(occ.offset)
 //          while x < 3600 * 24.0 {
-//            print(x, occ.pdf(x), occ.probWindow(x, withWindow: 60.0 * 10, isCentered: true, withWrap: false))
+//            print(x, occ.pdf(x), occ.probWindow(x, withWindow: 60.0 * 45, isCentered: true, withWrap: false))
 //            x += 60.0 * 10
 //          }
 //        }

@@ -57,16 +57,20 @@ public extension SetSDK {
     var lastState = fromState
     outerLoop: for _ in 0...depth.rawValue {
       // create our next prediction
-      if let prediction = nextFromMarkov(leftId: lastState.id, duration: lastState.bounds.duration, time: fromState.bounds.rawBounds.end, knownEndTime: false).first {
+      print(lastState.id, lastState.bounds.duration, lastState.bounds.rawBounds.end)
+      if let prediction = nextFromMarkov(leftId: lastState.id, duration: lastState.bounds.duration, time: lastState.bounds.rawBounds.end, knownEndTime: knownEndTime).first {
         // update our current state with the likely end
-        
+
         switch(lastState.bounds){
         case let .current(start, _):
           let timePrediction = SetTimePrediction(prediction.leftEnd, window: 15 * 60.0, confidence: prediction.probability)
           lastState = lastState.update(bounds: .current(start: start, end: timePrediction))
         case let .future(start, _):
-          let timePrediction = SetTimePrediction(prediction.leftEnd, window: 15 * 60.0, confidence: prediction.probability)
-          lastState = lastState.update(bounds: .future(start: start, end: timePrediction))
+          if knownEndTime == false {
+            // only update it if we didn't already know the last end time (case with getNow input)
+            let timePrediction = SetTimePrediction(prediction.leftEnd, window: 15 * 60.0, confidence: prediction.probability)
+            lastState = lastState.update(bounds: .future(start: start, end: timePrediction))
+          }
         case let .past(start, _):
           lastState = lastState.update(bounds: .past(start: start, end: prediction.leftEnd))
         case .unknown:
