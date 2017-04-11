@@ -132,9 +132,30 @@ extension SetSDK {
   }
 
   func bestByUniqueTarget( matrix rankedResults: [ModelMatrixRow], filter: Double? = nil) -> Array<MarkovPrediction> {
-
     var rankedResults = rankedResults
     var uniqueTargets = Set(rankedResults.map { $0.rightId })
+    // handy statement for manual debugs...
+    //print("==== ")
+    //for result in rankedResults {
+    //  print(
+    //    result.rightId,
+    //    result.knownTransitions,
+    //    result.transitionRatio,
+    //    result.departureTime,
+    //    result.arrivalTime,
+    //    result.leftCheckinP,
+    //    result.leftCheckoutP,
+    //    result.leftOccurrenceP,
+    //    result.leftWeekdayP,
+    //    result.rightCheckinP,
+    //    result.rightCheckoutP,
+    //    result.rightOccurrenceP,
+    //    result.rightWeekdayP,
+    //    result.durationP,
+    //    result.timePenalty,
+    //    result.computedP)
+    //}
+    //print(" ====")
     var finalResults = [MarkovPrediction]()
     while uniqueTargets.count > 0 && rankedResults.count > 0 {
       // find the highest ranked result for a target we haven't recorded yet
@@ -329,7 +350,7 @@ extension SetSDK {
   func getTargetsFromPoint(leftId: String, location: CLLocationCoordinate2D, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = nil, maxNeighborInMeters: Double? = 25000) -> [Transition] {
     var results = [Transition]()
     let point = [ location.longitude, location.latitude ]
-    let neighborhood = placesSketch.getKNN(5, toPoint: point, maxDistanceInMeters: maxNeighborInMeters, minMass: 50)
+    let neighborhood = placesSketch.getKNN(10, toPoint: point, maxDistanceInMeters: maxNeighborInMeters, minMass: 3)
 
     // make sure we are assessing enough information
     if neighborhood.count == 0 { return results }
@@ -363,6 +384,7 @@ extension SetSDK {
     for target in targets { // convert target to Transition
       let id = transitionsSketch.getId(leftId: leftId, rightId: target.0)
       let v = Transition(leftId: leftId, rightId: target.0, value: 1.0, between: target.2, lastObserved: Date(), parentId: leftId, id: id)
+      v.count = Int(target.1)
       results.append(v)
     }
     return results

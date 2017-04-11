@@ -3,7 +3,7 @@ import CoreLocation
 
 public extension SetSDK {
   
-  internal func getNext(fromState: SetState, knownEndTime: Bool? = nil) -> (state: SetState, prediction: MarkovPrediction)? {
+  internal func getNext(fromState: SetState, knownEndTime knownEnd: Bool? = nil) -> (state: SetState, prediction: MarkovPrediction)? {
     switch fromState {
     case .unknown:
       return nil //(.unknown, Date())
@@ -12,22 +12,21 @@ public extension SetSDK {
     // knownEndTime restricts the predictive methods from looking into the future. 
     // in the case that we know you DID just leave (.past), this will try to find the
     // best target given that known.
-    var knownEnd = true
-    if let ke = knownEndTime {
-      knownEnd = ke
-    }
+    var knownEndTime = false
 
     switch fromState.bounds {
     case .unknown:
-      return nil //(.unknown, Date())
-    case .future:
-      if knownEndTime == nil {
-        knownEnd = false
-      }
+      return nil
+    case .past:
+      knownEndTime = true
     default: break
     }
-
-    let prediction = nextFromMarkov(leftId: fromState.id, duration: fromState.bounds.duration, time: fromState.bounds.rawBounds.end, knownEndTime: knownEnd)
+    
+    if let k = knownEnd {
+      knownEndTime = k
+    }
+    
+    let prediction = nextFromMarkov(leftId: fromState.id, duration: fromState.bounds.duration, time: fromState.bounds.rawBounds.end, knownEndTime: knownEndTime)
 
     // if it has values in the array, we have a prediction
     if prediction.count > 0 {
@@ -38,26 +37,30 @@ public extension SetSDK {
   }
 
   internal func getNext(withDepth depth: SetNextDepth) -> (states: [SetState], timestamp: Date) {
-    return getNext(fromState: getNow().state, withDepth: depth)
+    return getNext(fromState: getNow().state, withDepth: depth, knownEndTime: true)
   }
 
-  public func getNext(fromState: SetState, withDepth depth: SetNextDepth) -> (states: [SetState], timestamp: Date) {
+  public func getNext(fromState: SetState, withDepth depth: SetNextDepth, knownEndTime knownEnd: Bool? = nil) -> (states: [SetState], timestamp: Date) {
     // to store our results
     var nextStates = [SetState]()
     // figure out what we know of our starting state
-    var knownEndTime = true
+    var knownEndTime = false
+
     switch fromState.bounds {
     case .unknown:
       return ([.unknown], Date())
-    case .future:
-      knownEndTime = false
+    case .past:
+      knownEndTime = true
     default: break
+    }
+
+    if let k = knownEnd {
+      knownEndTime = k
     }
 
     var lastState = fromState
     outerLoop: for _ in 0...depth.rawValue {
       // create our next prediction
-      print(lastState.id, lastState.bounds.duration, lastState.bounds.rawBounds.end)
       if let prediction = nextFromMarkov(leftId: lastState.id, duration: lastState.bounds.duration, time: lastState.bounds.rawBounds.end, knownEndTime: knownEndTime).first {
         // update our current state with the likely end
 
