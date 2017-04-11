@@ -516,11 +516,17 @@ public class SetSDK {
           migration.deleteData(forType: RealmHistogram.className())
         }
         if (oldSchemaVersion < 4) {
-          migration.enumerateObjects(ofType: RealmSetTransitionState.className()) { oldObject, newObject in
-            newObject?["offset"] = TimeZone.current.secondsFromGMT()
-          }
+          migration.deleteData(forType: RealmSetTransitionState.className())
           migration.deleteData(forType: RealmBin.className())
           migration.deleteData(forType: RealmHistogram.className())
+          migration.deleteData(forType: RealmPlace.className())
+          migration.deleteData(forType: RealmTransition.className())
+
+          let content = UNMutableNotificationContent()
+          content.body = "Our models just went through a big overhaul that requires a refresh of your app's data. Don't worry, we learn faster now."
+          UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString,
+                                                                       content: content,
+                                                                       trigger: nil))
         }
     })
     config.fileURL = config.fileURL!.deletingLastPathComponent().appendingPathComponent("\(userId).realm")
