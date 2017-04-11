@@ -48,14 +48,14 @@ public extension SetSDK {
   
   internal func getNextEnd(fromState: SetState, withPrediction prediction: MarkovPrediction?) -> SetState {
     guard let prediction = prediction else {
-      return .unknown
+      return SetState.unknown
     }
     // We have an idea when they'll be at a known state next
     // We just say with no confidence that the next state will start at that time
 
     // Look up the predicted next place from our existing places
     guard let existingSketchPlace = placesSketch.find(byId: prediction.rightId) else {
-      return .unknown
+      return SetState.unknown
     }
 
     var label: String? = nil
@@ -74,22 +74,17 @@ public extension SetSDK {
       nextBounds = SetTimePrediction(p.leftEnd, window: 15 * 60.0, confidence: p.probability)
     }
     // went with using an extrat nextFromMarkov over using getDeparture anymore
-    // this whole allNext loop struction should be consolidated with getNext 
-    
-//    // Because it's known, we can get a prediction for the end of the next state bounds
-//    let nextStateBoundsEndPrediction = getDeparture(fromKnownStateId: prediction.rightId,
-//                                                    withEnd: prediction.arrival.date,
-//                                                    withDuration: 0.0
-//    )
+    // this whole allNext loop struction should be consolidated with getNext
 
     // Make the next state bounds
     let nextStateBounds: SetBounds = .future(start: prediction.arrival,
                                              end: nextBounds)
 
     // Finally, make the next state
-    return .place(place: nextPlace,
-                  bounds: nextStateBounds,
-                  confidence: fromState.confidence * prediction.probability)
+    return .place(data: (
+                    place: nextPlace,
+                    bounds: nextStateBounds,
+                    confidence: fromState.confidence * prediction.probability))
   }
 
 }

@@ -107,40 +107,9 @@ public extension SetSDK {
     let nextStateBounds: SetBounds = .future(start: prediction.arrival, end: prediction.arrival)
 
     // Finally, make the next state
-    return .place(place: nextPlace,
+    return .place(data: (place: nextPlace,
                   bounds: nextStateBounds,
-                  confidence: confidence * prediction.probability)
+                  confidence: confidence * prediction.probability))
   }
 }
-//  internal func getNext(fromState: SetState, withPrediction prediction: MarkovPrediction?) -> SetState {
-//    guard let prediction = prediction else {
-//      return .unknown
-//    }
-//    // We have an idea when they'll be at a known state next
-//    // We just say with no confidence that the next state will start at that time
-//
-//    // Look up the predicted next place from our existing places
-//    guard let existingSketchPlace = placesSketch.find(byId: prediction.rightId) else {
-//      return .unknown
-//    }
-//
-//    var label: String? = nil
-//    if let home = getNamedPlace(.home), existingSketchPlace.id == home.id {
-//      label = home.label
-//    }
-//    // Make the next place for the next state
-//    let nextPlace = SetPlace(id: existingSketchPlace.id,
-//                             location: CLLocationCoordinate2D(
-//                                latitude: existingSketchPlace.median[1],
-//                                longitude: existingSketchPlace.median[0]),
-//                             label: label)
-//
-////    let nextStateBounds: SetBounds = .future(start: prediction.arrival, end: prediction.arrival)
-//
-//    // Finally, make the next state
-//    return .place(place: nextPlace,
-//                  bounds: nextStateBounds,
-//                  confidence: fromState.confidence * prediction.probability)
-//  }
 
-//}
