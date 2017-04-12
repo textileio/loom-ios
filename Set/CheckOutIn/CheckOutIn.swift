@@ -18,7 +18,13 @@ class SetCheckOutIn {
   var uncertainState: Variable<SetTransitionState?> = Variable(nil)
   /// Tracks if our arrivals were missed due to app closing
   var hasTrackedArrivals: Bool = false
-  
+
+  // for storing current state so we can reinit with last state
+  private let arrivalStatus = Variable<(Bool)>(false)
+  lazy private(set) var arrivalStatusUpdates: Observable<(Bool)> = self.arrivalStatus
+    .asObservable()
+    .shareReplay(0)
+
   private let stateChange = Variable<(SetTransitionState, SetTransitionState)?>(nil)
   lazy private(set) var stateChanges: Observable<(SetTransitionState, SetTransitionState)> = self.stateChange
     .asObservable()
@@ -71,26 +77,32 @@ class SetCheckOutIn {
    - uncertainState: the currently stored uncertain SetTransitionState in realm, or none
    
    */
-  init(lastKnownState: SetTransitionState? = nil, uncertainState: SetTransitionState? = nil) {
+  init(lastKnownState: SetTransitionState? = nil, uncertainState: SetTransitionState? = nil, arrivalStatus: Bool? = false) {
     self.lastKnownState.value = lastKnownState
     self.uncertainState.value = uncertainState
+    self.arrivalStatus.value = arrivalStatus ?? false
     if let uncertain = uncertainState {
-      if let known = lastKnownState, known.end > uncertain.end {
+      if let known = lastKnownState, known.end >= uncertain.end {
         self.lastState.value = known
-        self.arrival.value = known
+        if self.arrivalStatus.value {
+          self.arrival.value = known
+        }
       } else if uncertain.duration > arrivalThreshold {
         self.lastState.value = uncertain
-        self.arrival.value = uncertain
+        if self.arrivalStatus.value {
+          self.arrival.value = uncertain
+        }
       } else {
         arrival.value = nil
       }
     } else if let known = lastKnownState {
       self.lastState.value = known
-      self.arrival.value = known
+      if self.arrivalStatus.value {
+        self.arrival.value = known
+      }
     } else {
       self.arrival.value = nil
     }
-    self.hasTrackedArrivals = false
   }
 
   func latestUpdate() -> Date {
@@ -266,6 +278,7 @@ class SetCheckOutIn {
       if let known = self.lastKnownState.value, known.id != arrival.value?.id, arrivalThreshold < lastState.duration {
         // Register a new arrival
         arrival.value = self.lastState.value //known
+        arrivalStatus.value = true
       }
 
     case (.known, _, true):
@@ -274,6 +287,7 @@ class SetCheckOutIn {
       if let uncertain = self.uncertainState.value, uncertain.id != arrival.value?.id && arrivalThreshold < uncertain.duration {
         // register a new arrival
         arrival.value = self.lastState.value //uncertain
+        arrivalStatus.value = true
         self.hasTrackedArrivals = true
       }
 
@@ -284,10 +298,12 @@ class SetCheckOutIn {
           if laststate.end.timeIntervalSince(uncertain.end) > arrivalThreshold {
             departure.value = uncertain
             arrival.value = nil
+            arrivalStatus.value = false
           }
         } else if laststate.end.timeIntervalSince(lastKnownState.end) > arrivalThreshold {
           departure.value = lastKnownState
           arrival.value = nil
+          arrivalStatus.value = false
         }
       }
 
@@ -306,6 +322,7 @@ class SetCheckOutIn {
         // ensure that an arrival was even triggered
         if let depart = departureState, depart.duration > arrivalThreshold {
           departure.value = depart
+          arrivalStatus.value = false
           arrival.value = nil
         }
       }
@@ -330,6 +347,7 @@ class SetCheckOutIn {
         departure.value = arrival.value
       }
       arrival.value = nil
+      arrivalStatus.value = false
     }
   }
 

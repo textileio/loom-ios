@@ -21,7 +21,7 @@ public struct SetTransitionState {
       }
     }
   }
-  
+
   public let type: StateType
   public let id: String?
   public let start: Date
@@ -30,7 +30,7 @@ public struct SetTransitionState {
 
   public var duration: Double {
     get {
-      return end.timeIntervalSince(start)
+      return round(end.timeIntervalSince(start))
     }
   }
   
