@@ -83,7 +83,14 @@ class Occurrences: Histograms {
       histogram.offset = input.offset
       binUpdates = histogram.add(valueOf(input.date, withOffset: input.offset))
     } else {
-      let histogram = Histogram(association: input.id, type: input.type)
+      var isGrowable = true
+      var kmax = 48
+      if basis == .weekday {
+        // for our day of the week histogram, we force it to just be a histogram
+        kmax = 7
+        isGrowable = false
+      }
+      let histogram = Histogram(association: input.id, kmax: kmax, isGrowable: isGrowable, type: input.type)
       histograms.insert(histogram)
       update.added.insert(histogram)
       histogram.offset = input.offset

@@ -95,7 +95,7 @@ extension Histogram: Persistable {
       .map { Bin(persisted: $0) } ?? [Bin]()
     let type = Histogram.ContainerType(rawValue: persisted.type) ?? .occurrences
     self.init(id: persisted.id, association: persisted.association, kmax: persisted.kmax, isWeighted: persisted.isWeighted, isGrowable: persisted.isGrowable, bins: bins, type: type)
-    offset = persisted.offset
+    self.offset = persisted.offset
     domainMin = persisted.domainMin
     domainMax = persisted.domainMax
   }
@@ -137,7 +137,7 @@ extension SetTransitionState: Persistable {
 
   internal init(persisted: RealmSetTransitionState) {
     let stateType = SetTransitionState.StateType(rawValue: persisted.type) ?? .unknown
-    self.init(type: stateType, id: persisted.id, start: persisted.start, end: persisted.end)
+    self.init(type: stateType, id: persisted.id, start: persisted.start, end: persisted.end, offset: persisted.offset)
   }
 
   var persistableRepresentation: RealmSetTransitionState {
@@ -146,6 +146,7 @@ extension SetTransitionState: Persistable {
     model.type = type.rawValue
     model.start = start
     model.end = end
+    model.offset = offset
     return model
   }
 }

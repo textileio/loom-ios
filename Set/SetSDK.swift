@@ -430,6 +430,23 @@ public class SetSDK {
   }
 
   private func createModelComponentsFromRealm() {
+
+
+//    if let realm = realm.value {
+//      print("write")
+//      try! realm.write {
+//        for hist in realm.objects(RealmHistogram.self) {
+//          print("hist")
+//          hist.offset = TimeZone.current.secondsFromGMT()
+//        }
+////        for trans in realm.objects(RealmSetTransitionState.self) {
+////          print("trans")
+//////          trans.
+//////          trans.offset = TimeZone.current.secondsFromGMT()
+////        }
+//      }
+//    }
+
     let lastKnownRealmState = realm.value?.object(ofType: RealmSetTransitionState.self,
                                                   forPrimaryKey: SetTransitionState.StateType.known.rawValue)
     var lastKnownState: SetTransitionState? = nil
@@ -487,7 +504,7 @@ public class SetSDK {
 
   private func createRealm(userId: String) throws {
     var config = Realm.Configuration(
-      schemaVersion: 3,
+      schemaVersion: 4,
       migrationBlock: { migration, oldSchemaVersion in
         if (oldSchemaVersion < 1) {
           migration.deleteData(forType: RealmSetTransitionState.className())
@@ -497,6 +514,19 @@ public class SetSDK {
         }
         if (oldSchemaVersion < 3) {
           migration.deleteData(forType: RealmHistogram.className())
+        }
+        if (oldSchemaVersion < 4) {
+          migration.deleteData(forType: RealmSetTransitionState.className())
+          migration.deleteData(forType: RealmBin.className())
+          migration.deleteData(forType: RealmHistogram.className())
+          migration.deleteData(forType: RealmPlace.className())
+          migration.deleteData(forType: RealmTransition.className())
+
+          let content = UNMutableNotificationContent()
+          content.body = "Our models just went through a big overhaul that requires a refresh of your app's data. Don't worry, we learn faster now."
+          UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString,
+                                                                       content: content,
+                                                                       trigger: nil))
         }
     })
     config.fileURL = config.fileURL!.deletingLastPathComponent().appendingPathComponent("\(userId).realm")

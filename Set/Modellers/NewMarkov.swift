@@ -132,9 +132,30 @@ extension SetSDK {
   }
 
   func bestByUniqueTarget( matrix rankedResults: [ModelMatrixRow], filter: Double? = nil) -> Array<MarkovPrediction> {
-
     var rankedResults = rankedResults
     var uniqueTargets = Set(rankedResults.map { $0.rightId })
+    // handy statement for manual debugs...
+    //print("==== ")
+    //for result in rankedResults {
+    //  print(
+    //    result.rightId,
+    //    result.knownTransitions,
+    //    result.transitionRatio,
+    //    result.departureTime,
+    //    result.arrivalTime,
+    //    result.leftCheckinP,
+    //    result.leftCheckoutP,
+    //    result.leftOccurrenceP,
+    //    result.leftWeekdayP,
+    //    result.rightCheckinP,
+    //    result.rightCheckoutP,
+    //    result.rightOccurrenceP,
+    //    result.rightWeekdayP,
+    //    result.durationP,
+    //    result.timePenalty,
+    //    result.computedP)
+    //}
+    //print(" ====")
     var finalResults = [MarkovPrediction]()
     while uniqueTargets.count > 0 && rankedResults.count > 0 {
       // find the highest ranked result for a target we haven't recorded yet
@@ -329,7 +350,7 @@ extension SetSDK {
   func getTargetsFromPoint(leftId: String, location: CLLocationCoordinate2D, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = nil, maxNeighborInMeters: Double? = 25000) -> [Transition] {
     var results = [Transition]()
     let point = [ location.longitude, location.latitude ]
-    let neighborhood = placesSketch.getKNN(5, toPoint: point, maxDistanceInMeters: maxNeighborInMeters, minMass: 50)
+    let neighborhood = placesSketch.getKNN(10, toPoint: point, maxDistanceInMeters: maxNeighborInMeters, minMass: 3)
 
     // make sure we are assessing enough information
     if neighborhood.count == 0 { return results }
@@ -363,6 +384,7 @@ extension SetSDK {
     for target in targets { // convert target to Transition
       let id = transitionsSketch.getId(leftId: leftId, rightId: target.0)
       let v = Transition(leftId: leftId, rightId: target.0, value: 1.0, between: target.2, lastObserved: Date(), parentId: leftId, id: id)
+      v.count = Int(target.1)
       results.append(v)
     }
     return results
@@ -374,10 +396,13 @@ extension SetSDK {
     // First find Prob of just being there *at all*
     if let occ = occurrencesSketch.find(byAssociation: byAssociation) {
       let X = occurrencesSketch.valueOf(atTime, withOffset: occ.offset)
-      if X < occ.domainMin || X > occ.domainMax {
+      if occ.domainMin < 15.0 * 60 && 85500.0 < occ.domainMax {
+        // histogram has enough data to do withWrap
+        occProb = occ.probWindow(X, withWindow: 60.0 * 48, isCentered: true, withWrap: true)
+      } else if X < occ.domainMin || X > occ.domainMax {
         occProb = 0.0
       } else {
-        occProb = occ.probWindow(X, withWindow: 60.0 * 45, isCentered: true, withWrap: false)
+        occProb = occ.probWindow(X, withWindow: 60.0 * 48, isCentered: true, withWrap: false)
       }
     }
 
@@ -389,7 +414,7 @@ extension SetSDK {
       if X < cin.domainMin || X > cin.domainMax {
         cinProb = 0.0
       } else {
-        cinProb = cin.probWindow(X, withWindow: 60.0 * 15, isCentered: true, withWrap: false)
+        cinProb = cin.probWindow(X, withWindow: 60.0 * 20, isCentered: true, withWrap: false)
       }
       // Adjust cinProb 'up' if we have a high probability of checkin within
       // a ~15 minut window. This is different from our staying probability
@@ -405,7 +430,7 @@ extension SetSDK {
       if X < cot.domainMin || X > cot.domainMax {
         cotProb = 0.0
       } else {
-        cotProb = cot.probWindow(X, withWindow: 60.0 * 15, isCentered: true, withWrap: false)
+        cotProb = cot.probWindow(X, withWindow: 60.0 * 20, isCentered: true, withWrap: false)
       }
       // Adjust cinProb 'up' if we have a high probability of checkin within
       // a ~15 minut window. This is different from our staying probability
@@ -420,7 +445,7 @@ extension SetSDK {
         weekDayProb = 0.1
       } else {
         // Setting withWindow = 0 should just give us plain old PDF
-        weekDayProb = max(daily.probWindow(dayOfWeek, withWindow: 1.0, isCentered: true, withWrap: false), 0.1)
+        weekDayProb = max(daily.probWindow(dayOfWeek, withWindow: 1.0, isCentered: true, withWrap: false), 0.05)
       }
     }
     return (occurrenceP: occProb, checkinP: cinProb, checkoutP: cotProb, weekdayP: weekDayProb)
