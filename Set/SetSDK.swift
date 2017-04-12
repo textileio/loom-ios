@@ -523,7 +523,7 @@ public class SetSDK {
           migration.deleteData(forType: RealmTransition.className())
 
           let content = UNMutableNotificationContent()
-          content.body = "Our models just went through a big overhaul that requires a refresh of your app's data. Don't worry, we learn faster now."
+          content.body = "Totally new models mean we need to refresh. Don't worry, we learn faster now!"
           UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString,
                                                                        content: content,
                                                                        trigger: nil))
