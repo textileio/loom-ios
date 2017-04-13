@@ -463,12 +463,6 @@ public class SetSDK {
     let lastArrivalStatus = realm.value?.object(ofType: RealmSetBooleanStatus.self,
                                                    forPrimaryKey: "SetArrivalStatus")
 
-    let content = UNMutableNotificationContent()
-    content.body = "Last value \(lastArrivalStatus?.status)"
-    UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString,
-                                                                 content: content,
-                                                                 trigger: nil))
-
     checkOutIn = SetCheckOutIn(lastKnownState: lastKnownState, uncertainState: uncertainState, arrivalStatus: lastArrivalStatus?.status)
 
     let places: [Place] = realm.value?.objects(RealmPlace.self).map { Place(persisted: $0) } ?? []
@@ -531,12 +525,6 @@ public class SetSDK {
           migration.deleteData(forType: RealmHistogram.className())
           migration.deleteData(forType: RealmPlace.className())
           migration.deleteData(forType: RealmTransition.className())
-
-          let content = UNMutableNotificationContent()
-          content.body = "Totally new models mean we need to refresh. Don't worry, we learn faster now!"
-          UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString,
-                                                                       content: content,
-                                                                       trigger: nil))
         }
     })
     config.fileURL = config.fileURL!.deletingLastPathComponent().appendingPathComponent("\(userId).realm")
