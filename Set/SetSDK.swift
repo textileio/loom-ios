@@ -365,6 +365,7 @@ public class SetSDK {
 
       // Persist state to local storage
       placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      checkOutIn.arrivalStatuses.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutIn.lastKnownState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutIn.uncertainState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutIn.uncertainState.asObservable().filter { $0 == nil }.subscribe(onNext: { _ in
@@ -459,7 +460,16 @@ public class SetSDK {
     if let uncertainRealmState = uncertainRealmState {
       uncertainState = SetTransitionState(persisted: uncertainRealmState)
     }
-    checkOutIn = SetCheckOutIn(lastKnownState: lastKnownState, uncertainState: uncertainState)
+    let lastArrivalStatus = realm.value?.object(ofType: RealmSetBooleanStatus.self,
+                                                   forPrimaryKey: "SetArrivalStatus")
+
+    let content = UNMutableNotificationContent()
+    content.body = "Last value \(lastArrivalStatus?.status)"
+    UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString,
+                                                                 content: content,
+                                                                 trigger: nil))
+
+    checkOutIn = SetCheckOutIn(lastKnownState: lastKnownState, uncertainState: uncertainState, arrivalStatus: lastArrivalStatus?.status)
 
     let places: [Place] = realm.value?.objects(RealmPlace.self).map { Place(persisted: $0) } ?? []
     placesSketch = Places(kmax: 2, places: Set(places))
