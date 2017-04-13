@@ -4,7 +4,7 @@ import RxSwift
 class SetCheckOutIn {
   private let calendar = Calendar.current
   // how long it takes to be certain of a new state
-  private let certaintyThreshold = 60 * 9.0 // 9 minutes
+  let certaintyThreshold = 60 * 9.0 // 9 minutes
   private let arrivalThreshold = 60.0 * 2 // 2 minutes
   /// Minimum minutes allowed out of a current state without checkout
   private let maximumStateGapThreshold: Int = 60 * 1 // one hour
@@ -88,7 +88,7 @@ class SetCheckOutIn {
           self.arrival.value = known
         }
       } else if uncertain.duration > arrivalThreshold {
-        self.lastState.value = uncertain
+        self.lastState.value = uncertain.update(type: .known)
         if self.arrivalStatus.value {
           self.arrival.value = uncertain
         }
