@@ -460,9 +460,9 @@ public class SetSDK {
       uncertainState = SetTransitionState(persisted: uncertainRealmState)
     }
     let lastArrivalStatus = realm.value?.object(ofType: RealmSetBooleanStatus.self,
-                                                forPrimaryKey: "SetArrivalStatus")
+                                                forPrimaryKey: "SetArrivalStatus")?.status ?? false
 
-    checkOutIn = SetCheckOutIn(lastKnownState: lastKnownState, uncertainState: uncertainState, arrivalStatus: lastArrivalStatus?.status)
+    checkOutIn = SetCheckOutIn(lastKnownState: lastKnownState, uncertainState: uncertainState, arrivalStatus: lastArrivalStatus)
 
     let places: [Place] = realm.value?.objects(RealmPlace.self).map { Place(persisted: $0) } ?? []
     placesSketch = Places(kmax: 2, places: Set(places))

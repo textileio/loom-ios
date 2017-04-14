@@ -77,9 +77,7 @@ class SetCheckOutIn {
    - uncertainState: the currently stored uncertain SetTransitionState in realm, or none
    
    */
-  init(lastKnownState: SetTransitionState? = nil, uncertainState: SetTransitionState? = nil, arrivalStatus arrivalStatusOptional: Bool? = nil) {
-
-    let arrivalStatus = arrivalStatusOptional ?? false
+  init(lastKnownState: SetTransitionState? = nil, uncertainState: SetTransitionState? = nil, arrivalStatus: Bool = false) {
     
     self.lastKnownState.value = lastKnownState
     self.uncertainState.value = uncertainState
