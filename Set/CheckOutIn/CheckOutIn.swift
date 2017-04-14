@@ -1,6 +1,6 @@
 import Foundation
 import RxSwift
-import UserNotifications
+//import UserNotifications
 
 class SetCheckOutIn {
   private let calendar = Calendar.current
@@ -379,25 +379,24 @@ class SetCheckOutIn {
   }
   func log(_ code: Int, msg: String? = "") {
     /* Little helper for me because debugging this stuff is getting really hard all in my head */
-    if true && code >= 10 {
+    if false && code >= 10 {
       let dtf = DateFormatter()
       dtf.timeZone = TimeZone.current
       dtf.dateFormat = "HH:mm:ss"
       let now = dtf.string(from: Date())
-
-      let content = UNMutableNotificationContent()
-      var messg = String(code) + " " + now
-      if let msg = msg { messg += " " + msg }
-      content.body = messg
-      UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString,
-                                                                   content: content,
-                                                                   trigger: nil))
+      print(code, msg)
+//      let content = UNMutableNotificationContent()
+//      var messg = String(code) + " " + now
+//      if let msg = msg { messg += " " + msg }
+//      content.body = messg
+//      UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString,
+//                                                                   content: content,
+//                                                                   trigger: nil))
     }
   }
   
   func triggerDeparture() {
     log(888)
-
     if let _ = arrival.value, arrivalStatus.value {
       if let laststate = lastState.value, laststate.type == .known, arrivalThreshold <= laststate.duration {
         log(61)

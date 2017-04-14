@@ -27,18 +27,18 @@ extension ObservableType where Self.E == SetPoint {
         case(true, false): // previous isn't stationary, accept current
           return true
         case(true, true): // both are stationary, ensure good quality in current
-          if current.location.distance(from: previous.location) < self.MinNonStationaryDistance / 2 {
-            // current is close enough to old to believe, accept
-            return true
+          if self.MinNonStationaryDistance / 2 < current.location.horizontalAccuracy {
+            return false
+          }
+          if self.MinNonStationaryDistance / 2 < previous.location.horizontalAccuracy {
+            return false
           }
           if current.location.distance(from: previous.location) > self.MinNonStationaryDistance  {
             // current is close enough to old to believe, accept
             return false
           }
-          if self.MinNonStationaryDistance / 2 < current.location.horizontalAccuracy {
-            return false
-          }
-          return true
+          
+          return true // not sure i love the default true.
         }
       }
       .map { $0.last!.location }
@@ -116,7 +116,9 @@ extension ObservableType where Self.E == SetPoint {
         switch newData.activityType {
         case .cycling, .automotive:
           return true
-        case .walking, .running:
+        case .running:
+          return newData.location.distance(from: lastStationaryLocation) >= 2 * self.MinNonStationaryDistance
+        case .walking:
           return newData.location.distance(from: lastStationaryLocation) >= self.MinNonStationaryDistance
         case .stationary:
           return false

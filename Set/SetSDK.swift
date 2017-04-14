@@ -4,7 +4,6 @@ import RxCocoa
 import RxRealm
 import RealmSwift
 import Moya
-import UserNotifications
 import CoreLocation
 import CoreMotion
 
@@ -462,18 +461,6 @@ public class SetSDK {
     }
     let lastArrivalStatus = realm.value?.object(ofType: RealmSetBooleanStatus.self,
                                                 forPrimaryKey: "SetArrivalStatus")
-
-    let shortenId = { (id: String?) -> String in
-      guard let id = id else { return "" }
-      return id.substring(to: id.index(id.startIndex, offsetBy: 4))
-    }
-    let known = shortenId(lastKnownState?.id)
-    let uncertain = shortenId(uncertainState?.id)
-    let content = UNMutableNotificationContent()
-    content.body = "Stored status \(lastArrivalStatus?.status)\n \(known): \(uncertain)"
-    UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString,
-                                                                 content: content,
-                                                                 trigger: nil))
 
     checkOutIn = SetCheckOutIn(lastKnownState: lastKnownState, uncertainState: uncertainState, arrivalStatus: lastArrivalStatus?.status)
 
