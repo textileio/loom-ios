@@ -515,6 +515,7 @@ public class SetSDK {
       RealmHistogram.self,
       RealmTransition.self,
       RealmSetTransitionState.self,
+      RealmSetBooleanStatus.self,
       SyncAction.self
     ]
 

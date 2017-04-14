@@ -213,4 +213,8 @@ class RealmSetBooleanStatus: Object {
   override static func primaryKey() -> String? {
     return "id"
   }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
 }
