@@ -93,7 +93,7 @@ class SetCheckOutIn {
           self.arrival.value = known
         }
       } else {
-        self.lastState.value = uncertain
+        self.lastState.value = uncertain.update(type: .known)
         if arrivalStatus && arrivalThreshold <= uncertain.duration {
           self.arrival.value = uncertain
         }
@@ -104,7 +104,7 @@ class SetCheckOutIn {
         self.arrival.value = known
       }
     case (_, let uncertain?):
-      self.lastState.value = uncertain
+      self.lastState.value = uncertain.update(type: .known)
       if arrivalStatus && arrivalThreshold <= uncertain.duration {
         self.arrival.value = uncertain
       }
@@ -301,7 +301,7 @@ class SetCheckOutIn {
       }
 
     default: // case (.known, .unknown):
-      log(999)
+      log(999, msg: "\(lastState.type) \( newState.type)")
       break
     }
     
@@ -377,25 +377,27 @@ class SetCheckOutIn {
       break
     }
   }
-  func log(_ code: Int) {
+  func log(_ code: Int, msg: String? = "") {
     /* Little helper for me because debugging this stuff is getting really hard all in my head */
-    if false {
+    if true && code >= 10 {
       let dtf = DateFormatter()
       dtf.timeZone = TimeZone.current
       dtf.dateFormat = "HH:mm:ss"
       let now = dtf.string(from: Date())
 
       let content = UNMutableNotificationContent()
-      content.body = String(code) + " " + now
+      var messg = String(code) + " " + now
+      if let msg = msg { messg += " " + msg }
+      content.body = messg
       UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString,
                                                                    content: content,
                                                                    trigger: nil))
-    } else {
-//      print(code)
     }
   }
   
   func triggerDeparture() {
+    log(888)
+
     if let _ = arrival.value, arrivalStatus.value {
       if let laststate = lastState.value, laststate.type == .known, arrivalThreshold <= laststate.duration {
         log(61)
