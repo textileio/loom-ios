@@ -11,7 +11,7 @@ SetSDK is a mobile extension which allows on-device learning and forecasting of 
 
 ### Requirements
 
-- iOS 8.0+
+- iOS 10.2+
 - Xcode 8.0
 
 ### Installation with CocoaPods
@@ -258,4 +258,3 @@ let home: SetPlace = SetSDK.instance.getNamedPlace(.home)
 * [Website](https://www.set.gl/)
 * [Blog](https://blog.set.gl/)
 * Follow us on Twitter: [@everyset](https://twitter.com/everyset)
-
