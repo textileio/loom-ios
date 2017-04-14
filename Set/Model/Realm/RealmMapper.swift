@@ -151,6 +151,21 @@ extension SetTransitionState: Persistable {
   }
 }
 
+extension SetBooleanStatus: Persistable {
+
+  internal init(persisted: RealmSetBooleanStatus) {
+    self.init(id: persisted.id, status: persisted.status)
+  }
+
+  var persistableRepresentation: RealmSetBooleanStatus {
+    let model = RealmSetBooleanStatus()
+    model.id = id
+    model.status = status
+    return model
+  }
+}
+
+
 struct RealmMapper {
   var realm: Realm
 

@@ -1,11 +1,12 @@
 import Foundation
 import RxSwift
+//import UserNotifications
 
 class SetCheckOutIn {
   private let calendar = Calendar.current
   // how long it takes to be certain of a new state
-  private let certaintyThreshold = 60 * 9.0 // 9 minutes
-  private let arrivalThreshold = 60.0 * 2 // 2 minutes
+  let certaintyThreshold = 60 * 9.0 // 9 minutes
+  let arrivalThreshold = 60.0 * 2 // 2 minutes
   /// Minimum minutes allowed out of a current state without checkout
   private let maximumStateGapThreshold: Int = 60 * 1 // one hour
   /// Maximum minutes allowed in a transition
@@ -16,9 +17,14 @@ class SetCheckOutIn {
   var lastKnownState: Variable<SetTransitionState?> = Variable(nil)
   /// Uncertain state
   var uncertainState: Variable<SetTransitionState?> = Variable(nil)
-  /// Tracks if our arrivals were missed due to app closing
-  var hasTrackedArrivals: Bool = false
-  
+
+  // for storing current state so we can reinit with last state
+  private let arrivalStatus = Variable<(Bool)>(false)
+  lazy private(set) var arrivalStatuses: Observable<(SetBooleanStatus)> = self.arrivalStatus
+    .asObservable()
+    .map { return SetBooleanStatus(id: "SetArrivalStatus", status: $0) }
+    .shareReplay(0)
+
   private let stateChange = Variable<(SetTransitionState, SetTransitionState)?>(nil)
   lazy private(set) var stateChanges: Observable<(SetTransitionState, SetTransitionState)> = self.stateChange
     .asObservable()
@@ -71,26 +77,42 @@ class SetCheckOutIn {
    - uncertainState: the currently stored uncertain SetTransitionState in realm, or none
    
    */
-  init(lastKnownState: SetTransitionState? = nil, uncertainState: SetTransitionState? = nil) {
+  init(lastKnownState: SetTransitionState? = nil, uncertainState: SetTransitionState? = nil, arrivalStatus: Bool = false) {
+    
     self.lastKnownState.value = lastKnownState
     self.uncertainState.value = uncertainState
-    if let uncertain = uncertainState {
-      if let known = lastKnownState, known.end > uncertain.end {
+    self.arrivalStatus.value = arrivalStatus
+
+    switch (lastKnownState, uncertainState) {
+    case (let known?, let uncertain?):
+      if known.end >= uncertain.end {
         self.lastState.value = known
-        self.arrival.value = known
-      } else if uncertain.duration > arrivalThreshold {
-        self.lastState.value = uncertain
-        self.arrival.value = uncertain
+        if arrivalStatus && arrivalThreshold <= known.duration {
+          self.arrival.value = known
+        }
       } else {
-        arrival.value = nil
+        self.lastState.value = uncertain.update(type: .known)
+        if arrivalStatus && arrivalThreshold <= uncertain.duration {
+          self.arrival.value = uncertain
+        }
       }
-    } else if let known = lastKnownState {
+    case (let known?, _):
       self.lastState.value = known
-      self.arrival.value = known
-    } else {
-      self.arrival.value = nil
+      if arrivalStatus && arrivalThreshold <= known.duration {
+        self.arrival.value = known
+      }
+    case (_, let uncertain?):
+      self.lastState.value = uncertain.update(type: .known)
+      if arrivalStatus && arrivalThreshold <= uncertain.duration {
+        self.arrival.value = uncertain
+      }
+    case (_, _):
+      break
     }
-    self.hasTrackedArrivals = false
+    
+    if self.arrival.value == nil {
+      self.arrival.value = nil // trigger first dummy observable fire
+    }
   }
 
   func latestUpdate() -> Date {
@@ -144,67 +166,68 @@ class SetCheckOutIn {
       }
       return
     }
-    // grab this value in case we need it to trigger Departure
-    let previousState = lastState
 
+    // grab this value in case we need it to trigger Departure
     switch (lastState.type, newState.type) {
 
     case (.known, .known) where lastKnownState.id == newState.id:
       // Calculate the time passed since we left the last known place and returned to there
-      let timeGap = calendar.dateComponents([.minute], from: lastKnownState.end, to: newState.start).minute!
+      var betweenStateGap = calendar.dateComponents([.minute], from: lastKnownState.end, to: newState.start).minute!
       // this check would go away if checkout was getting true between points
-      if timeGap < maximumStateGapThreshold {
+      if betweenStateGap < maximumStateGapThreshold {
         self.lastKnownState.value = lastKnownState.extend(end: newState.end)
       } else {
         self.lastKnownState.value = newState.update(type: .known)
       }
-      self.uncertainState.value = nil
 
-      if self.lastState.value?.id == newState.id {
+      betweenStateGap = calendar.dateComponents([.minute], from: lastState.end, to: newState.start).minute!
+      if self.lastState.value?.id == newState.id && betweenStateGap < maximumStateGapThreshold {
         self.lastState.value = self.lastState.value?.extend(end: newState.end)
       } else {
         self.lastState.value = newState
       }
 
-    case (.known, .known),
-         (.uncertain, .known):
-      // extend our uncertain location if that's where we are, otherwise fall back to our lastKnown
-      if let uncertain = self.uncertainState.value, let unid = uncertain.id, unid == newState.id {
-        self.uncertainState.value = uncertain.extend(end: newState.end)
-        if let u = self.uncertainState.value, certaintyThreshold < u.duration {
-          // our uncertain location just became certain
-          stateChange.value = (self.lastKnownState.value!, self.uncertainState.value!)
-          self.lastKnownState.value = self.uncertainState.value?.update(type: .known)
-          self.uncertainState.value = nil
-        }
-      } else if lastState.id == newState.id {
-        let timeGap = calendar.dateComponents([.minute], from: lastState.end, to: newState.start).minute!
-        if timeGap < maximumStateGapThreshold {
+      self.uncertainState.value = nil
+
+    case (.known, .known):
+      if lastState.id == newState.id {
+        let betweenStateGap = calendar.dateComponents([.minute], from: lastState.end, to: newState.start).minute!
+        if betweenStateGap < maximumStateGapThreshold {
           self.lastState.value = lastState.extend(end: newState.end)
-          self.uncertainState.value = lastState.update(type: .uncertain)
+          if lastState.id != self.uncertainState.value?.id {
+            self.uncertainState.value = lastState.update(type: .uncertain)
+          }
         } else {
+          self.lastState.value = newState
           self.uncertainState.value = newState.update(type: .uncertain)
         }
       } else {
         self.lastState.value = newState
       }
 
-    case (.between, .between) where lastState.id == newState.id:
-      // this _could_ indicate that we are at a still insignificant place
-      self.lastState.value = lastState.extend(end: newState.end)
+      // lastState can swing back and forth between a few states
+      // uncertainState should pin to the the most relevant and keep tracking until signaled to flush (maximumStateGapThreshold)
+      if let uncertain = self.uncertainState.value, let unid = uncertain.id, unid == newState.id {
+        let betweenStateGap = calendar.dateComponents([.minute], from: lastState.end, to: newState.start).minute!
+        if betweenStateGap < maximumStateGapThreshold {
+          self.uncertainState.value = uncertain.extend(end: newState.end)
+          if certaintyThreshold < uncertainState.value!.duration {
+            // our uncertain location just became certain
+            stateChange.value = (self.lastKnownState.value!, self.uncertainState.value!)
+            self.lastKnownState.value = self.uncertainState.value?.update(type: .known)
+            self.uncertainState.value = nil
+          }
+        }
+      }
 
-    case (.between, .between), (.uncertain, .between):
-      // we are probably moving between non-sig clusters
-      self.lastState.value = newState
-      
     case (.between, .known) where lastKnownState.id == newState.id:
       // Calculate the time passed since we left the last known place and returned to there
-      let timeGap = calendar.dateComponents([.minute], from: lastKnownState.end, to: newState.start).minute!
+      let betweenStateGap = calendar.dateComponents([.minute], from: lastKnownState.end, to: newState.start).minute!
       /*
        this probably doesn't happen in the current system, but indicates that we are getting points that
        are not at a known location.
        */
-      if timeGap < maximumStateGapThreshold {
+      if betweenStateGap < maximumStateGapThreshold {
         // We weren't gone for long, so just extend the dutation of our last known place
         self.lastKnownState.value = lastKnownState.extend(end: newState.end)
         self.uncertainState.value = nil
@@ -239,97 +262,158 @@ class SetCheckOutIn {
           // We were gone for a while, so throw out our old record of the known place and start tracking it again from scratch
           self.uncertainState.value = newState.update(type: .uncertain)
         }
+        // arrive
       }
       self.lastState.value = newState
-
-    case (.between, .known) where lastState.id == newState.id:
-      // this case happens if we are at a new place that just became signficant enough to be .known
-      let updateState = lastState.extend(end: newState.end)
-      self.uncertainState.value = updateState.update(type: .uncertain)
-      self.lastState.value = updateState
 
     case (.between, .known):
-      // this case can only happen in the (.known, .known)
-      self.uncertainState.value = newState.update(type: .uncertain)
       self.lastState.value = newState
 
-    default: // case (.known, .unknown):
-      break
-    }
-
-    // Just figure out what state we are in and which we just updated
-    switch(newState.type, self.lastKnownState.value?.end == newState.end, self.uncertainState.value?.end == newState.end) {
-
-    case (.known, true, _):
-      // we have been recording arrivals alread, and it appears we are at lastKnownState (again)
-      // we never want to do this one right out of backgrounded (it will do repeat notifications)
-      if let known = self.lastKnownState.value, known.id != arrival.value?.id, arrivalThreshold < lastState.duration {
-        // Register a new arrival
-        arrival.value = self.lastState.value //known
-      }
-
-    case (.known, _, true):
-      // we have been recording arrivals, and our uncertain state looks like a new arrival
-      // okay out of background, very very rare repeat notifications
-      if let uncertain = self.uncertainState.value, uncertain.id != arrival.value?.id && arrivalThreshold < uncertain.duration {
-        // register a new arrival
-        arrival.value = self.lastState.value //uncertain
-        self.hasTrackedArrivals = true
-      }
-
-    case (.known, false, false):
-      if let arrive = arrival.value, let laststate = self.lastState.value, arrive.id != laststate.id {
-        // case where we missed some travel in between two known places...
-        if let uncertain = uncertainState.value, uncertain.end > lastKnownState.end {
-          if laststate.end.timeIntervalSince(uncertain.end) > arrivalThreshold {
-            departure.value = uncertain
+    case (_, .between):
+      if let arrive = arrival.value, arrivalStatus.value {
+        log(5)
+        if let lastState = self.lastState.value, arrive.id == lastState.id {
+          if arrivalThreshold <= newState.end.timeIntervalSince(lastState.end) {
+            log(51)
+            departure.value = lastState
+            arrivalStatus.value = false
             arrival.value = nil
           }
-        } else if laststate.end.timeIntervalSince(lastKnownState.end) > arrivalThreshold {
-          departure.value = lastKnownState
-          arrival.value = nil
+        }
+        else if let uncertain = self.uncertainState.value, arrive.id == uncertain.id {
+          if arrivalThreshold <= newState.end.timeIntervalSince(uncertain.end) {
+            log(52)
+            departure.value = lastState
+            arrivalStatus.value = false
+            arrival.value = nil
+          }
+        }
+        else if let known = self.lastKnownState.value, arrive.id == known.id {
+          if arrivalThreshold <= newState.end.timeIntervalSince(known.end) {
+            log(52)
+            departure.value = known
+            arrivalStatus.value = false
+            arrival.value = nil
+          }
         }
       }
 
-    case (.between, _, _),
-         (.unknown, _, _):
-      if let _ = arrival.value {
-        // Need to figure out the last known place that you just left
-        var departureState: SetTransitionState?
-        if previousState.type == .known {
-          departureState = previousState //depart
-        } else if let uncertain = uncertainState.value, uncertain.end > lastKnownState.end {
-          departureState = uncertain
-        } else {
-          departureState = lastKnownState
-        }
-        // ensure that an arrival was even triggered
-        if let depart = departureState, depart.duration > arrivalThreshold {
-          departure.value = depart
-          arrival.value = nil
-        }
-      }
-
-    default:
+    default: // case (.known, .unknown):
+      log(999, msg: "\(lastState.type) \( newState.type)")
       break
     }
-    hasTrackedArrivals = true
-  }
+    
+    /*
+      Just figure out what state we are in and which we just updated
+    */
 
+    switch(newState.type, self.lastKnownState.value?.end == newState.end, self.uncertainState.value?.end == newState.end, arrivalStatus.value) {
+
+    case (.known, true, _, true):
+      // we have been recording arrivals alread, and it appears we are at lastKnownState (again)
+      // we never want to do this one right out of backgrounded (it will do repeat notifications)
+      log(7)
+      if let known = self.lastState.value, arrival.value?.id != known.id, arrivalThreshold <= known.duration {
+        log(71)
+        arrival.value = self.lastState.value //known but contains the latest arrival start
+        arrivalStatus.value = true
+      }
+
+    case (.known, true, _, false):
+      log(1)
+      if let lastState = self.lastState.value, arrivalThreshold <= lastState.duration {
+        log(12)
+        arrival.value = lastState //known
+        arrivalStatus.value = true
+      }
+
+    case (.known, false, true, _):
+      // we have been recording arrivals, and our uncertain state looks like a new arrival
+      log(2)
+      if let uncertain = self.uncertainState.value, uncertain.id != arrival.value?.id && arrivalThreshold <= uncertain.duration {
+        // register a new arrival
+        log(21)
+        arrival.value = self.lastState.value //uncertain
+        arrivalStatus.value = true
+      }
+
+    case (.known, false, false, true):
+      log(3)
+      if let lastState = self.lastState.value, arrivalThreshold <= lastState.duration {
+        log(31)
+        if arrival.value?.id != lastState.id {
+          log(311)
+          // case where we missed some travel in between two known places...
+          if let known = self.lastKnownState.value, arrival.value?.id == known.id {
+            log(3111)
+            /* If we wanted to trigger a missed departure after the fact, we'd do it here */
+            arrival.value = lastState
+            arrivalStatus.value = true
+          } else if let uncertain = self.uncertainState.value, arrival.value?.id == uncertain.id {
+            log(3112)
+            /* If we wanted to trigger a missed departure after the fact, we'd do it here */
+            arrival.value = lastState
+            arrivalStatus.value = true
+          } else {
+            log(3113)
+            // fall back to at least trigger Arrival
+            arrival.value = lastState
+            arrivalStatus.value = true
+          }
+        }
+      }
+
+    case (.known, false, false, false):
+      log(4)
+      if let lastState = self.lastState.value, arrivalThreshold <= lastState.duration {
+        log(41)
+        arrival.value = lastState //known
+        arrivalStatus.value = true
+      }
+    default:
+      log(9)
+      break
+    }
+  }
+  func log(_ code: Int, msg: String? = "") {
+    /* Little helper for me because debugging this stuff is getting really hard all in my head */
+    if false && code >= 10 {
+      let dtf = DateFormatter()
+      dtf.timeZone = TimeZone.current
+      dtf.dateFormat = "HH:mm:ss"
+      let now = dtf.string(from: Date())
+      print(code, msg)
+//      let content = UNMutableNotificationContent()
+//      var messg = String(code) + " " + now
+//      if let msg = msg { messg += " " + msg }
+//      content.body = messg
+//      UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString,
+//                                                                   content: content,
+//                                                                   trigger: nil))
+    }
+  }
+  
   func triggerDeparture() {
-    if let _ = arrival.value, hasTrackedArrivals {
-      if let laststate = lastState.value, laststate.type == .known, laststate.duration > arrivalThreshold {
+    log(888)
+    if let _ = arrival.value, arrivalStatus.value {
+      if let laststate = lastState.value, laststate.type == .known, arrivalThreshold <= laststate.duration {
+        log(61)
         departure.value = laststate //depart
-      } else if let uncertain = uncertainState.value, let known = lastKnownState.value, uncertain.end > known.end, uncertain.duration > arrivalThreshold {
+      } else if let uncertain = uncertainState.value, let known = lastKnownState.value, uncertain.end > known.end, arrivalThreshold <= uncertain.duration {
+        log(62)
         departure.value = uncertain
-      } else if let uncertain = uncertainState.value, uncertain.duration > arrivalThreshold {
+      } else if let uncertain = uncertainState.value, arrivalThreshold <= uncertain.duration {
+        log(63)
         departure.value = uncertain
-      } else if let known = lastKnownState.value, known.duration > arrivalThreshold {
+      } else if let known = lastKnownState.value, arrivalThreshold <= known.duration {
+        log(64)
         departure.value = known
       } else {
+        log(65)
         departure.value = arrival.value
       }
       arrival.value = nil
+      arrivalStatus.value = false
     }
   }
 
