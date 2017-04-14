@@ -31,6 +31,10 @@ class SyncAction: Object {
     return "id"
   }
 
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+
   func toJSON() -> [String: Any] {
     var json: [String: Any] = [
       "association": association,

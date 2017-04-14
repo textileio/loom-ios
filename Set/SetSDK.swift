@@ -503,6 +503,18 @@ public class SetSDK {
   }
 
   private func createRealm(userId: String) throws {
+
+    let objectTypes = [
+      Token.self,
+      RealmPoint.self,
+      RealmPlace.self,
+      RealmBin.self,
+      RealmHistogram.self,
+      RealmTransition.self,
+      RealmSetTransitionState.self,
+      SyncAction.self
+    ]
+
     var config = Realm.Configuration(
       schemaVersion: 4,
       migrationBlock: { migration, oldSchemaVersion in
@@ -528,7 +540,8 @@ public class SetSDK {
                                                                        content: content,
                                                                        trigger: nil))
         }
-    })
+      },
+      objectTypes: objectTypes)
     config.fileURL = config.fileURL!.deletingLastPathComponent().appendingPathComponent("\(userId).realm")
     realm.value = try Realm(configuration: config)
   }
