@@ -27,10 +27,10 @@ extension ObservableType where Self.E == SetPoint {
         case(true, false): // previous isn't stationary, accept current
           return true
         case(true, true): // both are stationary, ensure good quality in current
-          if self.MinNonStationaryDistance / 2 < current.location.horizontalAccuracy {
+          if self.MinNonStationaryDistance < current.location.horizontalAccuracy {
             return false
           }
-          if self.MinNonStationaryDistance / 2 < previous.location.horizontalAccuracy {
+          if self.MinNonStationaryDistance < previous.location.horizontalAccuracy {
             return false
           }
           if current.location.distance(from: previous.location) > self.MinNonStationaryDistance  {
