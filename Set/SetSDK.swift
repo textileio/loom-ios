@@ -4,7 +4,6 @@ import RxCocoa
 import RxRealm
 import RealmSwift
 import Moya
-import UserNotifications
 import CoreLocation
 import CoreMotion
 
@@ -365,6 +364,7 @@ public class SetSDK {
 
       // Persist state to local storage
       placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      checkOutIn.arrivalStatuses.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutIn.lastKnownState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutIn.uncertainState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutIn.uncertainState.asObservable().filter { $0 == nil }.subscribe(onNext: { _ in
@@ -459,7 +459,10 @@ public class SetSDK {
     if let uncertainRealmState = uncertainRealmState {
       uncertainState = SetTransitionState(persisted: uncertainRealmState)
     }
-    checkOutIn = SetCheckOutIn(lastKnownState: lastKnownState, uncertainState: uncertainState)
+    let lastArrivalStatus = realm.value?.object(ofType: RealmSetBooleanStatus.self,
+                                                forPrimaryKey: "SetArrivalStatus")?.status ?? false
+
+    checkOutIn = SetCheckOutIn(lastKnownState: lastKnownState, uncertainState: uncertainState, arrivalStatus: lastArrivalStatus)
 
     let places: [Place] = realm.value?.objects(RealmPlace.self).map { Place(persisted: $0) } ?? []
     placesSketch = Places(kmax: 2, places: Set(places))
@@ -533,12 +536,6 @@ public class SetSDK {
           migration.deleteData(forType: RealmHistogram.className())
           migration.deleteData(forType: RealmPlace.className())
           migration.deleteData(forType: RealmTransition.className())
-
-          let content = UNMutableNotificationContent()
-          content.body = "Totally new models mean we need to refresh. Don't worry, we learn faster now!"
-          UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString,
-                                                                       content: content,
-                                                                       trigger: nil))
         }
       },
       objectTypes: objectTypes)

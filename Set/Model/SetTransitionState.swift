@@ -21,16 +21,16 @@ public struct SetTransitionState {
       }
     }
   }
-  
+
   public let type: StateType
   public let id: String?
   public let start: Date
-  public let end: Date
+  public var end: Date
   public let offset: Int
 
   public var duration: Double {
     get {
-      return end.timeIntervalSince(start)
+      return round(end.timeIntervalSince(start))
     }
   }
   
@@ -52,5 +52,14 @@ public struct SetTransitionState {
     self.start = start
     self.end = end
     self.offset = offset
+  }
+}
+
+public struct SetBooleanStatus {
+  public let id: String
+  public var status: Bool
+  init(id: String, status: Bool) {
+    self.id = id
+    self.status = status
   }
 }

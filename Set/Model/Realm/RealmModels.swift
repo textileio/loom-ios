@@ -188,6 +188,7 @@ class RealmTransition: Object {
   }
 }
 
+
 class RealmSetTransitionState: Object {
   dynamic var id: String? = nil
   /// -1 == unknown, 0 == at known state, 1 == between known state
@@ -202,5 +203,14 @@ class RealmSetTransitionState: Object {
 
   override class func shouldIncludeInDefaultSchema() -> Bool {
     return false
+  }
+}
+
+class RealmSetBooleanStatus: Object {
+  dynamic var id: String = ""
+  dynamic var status: Bool = false
+
+  override static func primaryKey() -> String? {
+    return "id"
   }
 }
