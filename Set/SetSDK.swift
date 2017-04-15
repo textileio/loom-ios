@@ -507,7 +507,7 @@ public class SetSDK {
 
   private func createRealm(userId: String) throws {
 
-    let objectTypes = [
+    let objectTypes: [Object.Type] = [
       Token.self,
       RealmPoint.self,
       RealmPlace.self,
