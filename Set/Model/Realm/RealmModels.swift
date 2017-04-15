@@ -13,7 +13,11 @@ class Token: Object {
   override static func primaryKey() -> String? {
     return "scope"
   }
-  
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+
   func isValidForSubjectId(_ subjectId: String) -> Bool {
     return subjectId == self.subjectId && accessTokenExpiration.compare(Date()) == .orderedDescending
   }
@@ -68,7 +72,7 @@ class TokenData {
   }
 }
 
-public class RealmPoint: Object {
+class RealmPoint: Object {
   dynamic public var id: String = UUID().uuidString
   dynamic public var longitude: Double = 0
   dynamic public var latitude: Double = 0
@@ -76,11 +80,15 @@ public class RealmPoint: Object {
   dynamic public var datetime: Date = Date()
   dynamic public var timestamp: String = ""
   
-  override public static func primaryKey() -> String? {
+  override static func primaryKey() -> String? {
     return "id"
   }
 
-  convenience public init(longitude: Double, latitude: Double, activityType: Int, datetime: Date) {
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+
+  convenience init(longitude: Double, latitude: Double, activityType: Int, datetime: Date) {
     self.init()
     self.longitude = longitude
     self.latitude = latitude
@@ -104,7 +112,7 @@ public class RealmPoint: Object {
   }
 }
 
-public class RealmPlace: Object {
+class RealmPlace: Object {
   dynamic public var id: String = ""
   dynamic public var count: Int = 1
   dynamic public var mass: Double = 0.0
@@ -117,8 +125,12 @@ public class RealmPlace: Object {
   dynamic public var lastUpdate: Date = Date()
   dynamic public var predictedParent: String? = nil
   
-  override public static func primaryKey() -> String? {
+  override static func primaryKey() -> String? {
     return "id"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
   }
 }
 
@@ -131,6 +143,10 @@ class RealmBin: Object {
 
   override static func primaryKey() -> String? {
     return "id"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
   }
 }
 
@@ -148,6 +164,10 @@ class RealmHistogram: Object {
   override static func primaryKey() -> String? {
     return "id"
   }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
 }
 
 class RealmTransition: Object {
@@ -161,6 +181,10 @@ class RealmTransition: Object {
 
   override static func primaryKey() -> String? {
     return "id"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
   }
 }
 
@@ -176,6 +200,10 @@ class RealmSetTransitionState: Object {
   override static func primaryKey() -> String? {
     return "type"
   }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
 }
 
 class RealmSetBooleanStatus: Object {
@@ -184,5 +212,9 @@ class RealmSetBooleanStatus: Object {
 
   override static func primaryKey() -> String? {
     return "id"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
   }
 }
