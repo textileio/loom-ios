@@ -280,7 +280,6 @@ class SetCheckOutIn {
       self.lastState.value = newState
 
     case (_, .between):
-      log(55)
       if let arrive = arrival.value, arrivalStatus.value {
         log(5)
         if let lastState = self.lastState.value, arrive.id == lastState.id {
@@ -393,7 +392,7 @@ class SetCheckOutIn {
       dtf.timeZone = TimeZone.current
       dtf.dateFormat = "HH:mm:ss"
       let now = dtf.string(from: Date())
-      print(code, msg)
+//      print(code, msg)
 //      let content = UNMutableNotificationContent()
 //      var messg = String(code) + " " + now
 //      if let msg = msg { messg += " " + msg }
