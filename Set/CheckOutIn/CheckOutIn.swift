@@ -35,7 +35,7 @@ class SetCheckOutIn {
   // The following, arrivals and departures are managed independant of transitions
   // Transitions are for internal models and can handle delays for greater centainty
   // arrivals and departures happen closer to real-time
-  private let arrival = Variable<SetTransitionState?>(nil)
+  let arrival = Variable<SetTransitionState?>(nil)
   lazy private(set) var arrivals: Observable<(SetTransitionState)> = self.arrival
     .asObservable()
     .skip(1) // ensures we don't re-emit an arrival on reboot
@@ -78,9 +78,14 @@ class SetCheckOutIn {
    
    */
   init(lastKnownState: SetTransitionState? = nil, uncertainState: SetTransitionState? = nil, arrivalStatus: Bool = false) {
-    
-    self.lastKnownState.value = lastKnownState.update(type: .known)
-    self.uncertainState.value = uncertainState.update(type: .uncertain)
+
+    if let lastKnown = lastKnownState {
+      self.lastKnownState.value = lastKnown.update(type: .known)
+    }
+    if let lastUncertain = uncertainState {
+      self.uncertainState.value = lastUncertain.update(type: .uncertain)
+    }
+
     self.arrivalStatus.value = arrivalStatus
 
     switch (lastKnownState, uncertainState) {
@@ -89,11 +94,15 @@ class SetCheckOutIn {
         self.lastState.value = known
         if arrivalStatus && arrivalThreshold <= known.duration {
           self.arrival.value = known
+        } else if arrivalStatus && arrivalThreshold <= uncertain.duration {
+          self.arrival.value = uncertain
         }
       } else {
         self.lastState.value = uncertain.update(type: .known)
         if arrivalStatus && arrivalThreshold <= uncertain.duration {
           self.arrival.value = uncertain
+        } else if arrivalStatus && arrivalThreshold <= known.duration {
+          self.arrival.value = known
         }
       }
     case (let known?, _):
@@ -104,7 +113,7 @@ class SetCheckOutIn {
     case (_, let uncertain?):
       self.lastState.value = uncertain.update(type: .known)
       if arrivalStatus && arrivalThreshold <= uncertain.duration {
-        self.arrival.value = uncertain
+        self.arrival.value = uncertain.update(type: .known)
       }
     case (_, _):
       break
@@ -377,7 +386,7 @@ class SetCheckOutIn {
   }
   func log(_ code: Int, msg: String? = "") {
     /* Little helper for me because debugging this stuff is getting really hard all in my head */
-    if false && code >= 10 {
+    if true {
       let dtf = DateFormatter()
       dtf.timeZone = TimeZone.current
       dtf.dateFormat = "HH:mm:ss"
