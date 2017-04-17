@@ -35,6 +35,7 @@ class SetCheckOutIn {
   // The following, arrivals and departures are managed independant of transitions
   // Transitions are for internal models and can handle delays for greater centainty
   // arrivals and departures happen closer to real-time
+  // public for unit tests only
   let arrival = Variable<SetTransitionState?>(nil)
   lazy private(set) var arrivals: Observable<(SetTransitionState)> = self.arrival
     .asObservable()
@@ -279,6 +280,7 @@ class SetCheckOutIn {
       self.lastState.value = newState
 
     case (_, .between):
+      log(55)
       if let arrive = arrival.value, arrivalStatus.value {
         log(5)
         if let lastState = self.lastState.value, arrive.id == lastState.id {
@@ -386,7 +388,7 @@ class SetCheckOutIn {
   }
   func log(_ code: Int, msg: String? = "") {
     /* Little helper for me because debugging this stuff is getting really hard all in my head */
-    if true {
+    if false && code > 10 {
       let dtf = DateFormatter()
       dtf.timeZone = TimeZone.current
       dtf.dateFormat = "HH:mm:ss"
