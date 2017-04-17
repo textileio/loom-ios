@@ -79,8 +79,8 @@ class SetCheckOutIn {
    */
   init(lastKnownState: SetTransitionState? = nil, uncertainState: SetTransitionState? = nil, arrivalStatus: Bool = false) {
     
-    self.lastKnownState.value = lastKnownState
-    self.uncertainState.value = uncertainState
+    self.lastKnownState.value = lastKnownState.update(type: .known)
+    self.uncertainState.value = uncertainState.update(type: .uncertain)
     self.arrivalStatus.value = arrivalStatus
 
     switch (lastKnownState, uncertainState) {
