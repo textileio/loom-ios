@@ -44,6 +44,9 @@ class SetAPIClient {
   }
 
   func uploadPoints(_ points: [RealmPoint]) -> Observable<[RealmPoint]> {
+    guard Locale.current.regionCode == "US" else {
+      return Observable.just(points)
+    }
     let pointsJSON = points.map { $0.toJSON() }
     return configuration.provider.request(.uploadPoints(clientId: configuration.clientId, userId: configuration.userId, pointsJSON: pointsJSON))
       .filterSuccessfulStatusCodes()
@@ -59,6 +62,9 @@ class SetAPIClient {
   }
 
   func syncTransitionLogs(_ actions: [SyncAction]) -> Observable<[SyncAction]> {
+    guard Locale.current.regionCode == "US" else {
+      return Observable.just(actions)
+    }
     let actionsJSON = actions.map { $0.toJSON() }
     return configuration.provider.request(.syncTransitionLogs(clientId: configuration.clientId, userId: configuration.userId, actionsJSON: actionsJSON))
       .filterSuccessfulStatusCodes()
