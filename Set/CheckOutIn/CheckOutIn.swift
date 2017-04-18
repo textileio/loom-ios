@@ -221,7 +221,7 @@ class SetCheckOutIn {
         let betweenStateGap = calendar.dateComponents([.minute], from: lastState.end, to: newState.start).minute!
         if betweenStateGap < maximumStateGapThreshold {
           self.uncertainState.value = uncertain.extend(end: newState.end)
-          if certaintyThreshold < uncertainState.value!.duration {
+          if certaintyThreshold <= uncertainState.value!.duration {
             // our uncertain location just became certain
             stateChange.value = (self.lastKnownState.value!, self.uncertainState.value!)
             self.lastKnownState.value = self.uncertainState.value?.update(type: .known)
@@ -262,7 +262,7 @@ class SetCheckOutIn {
         if timeGap < maximumStateGapThreshold {
           // We weren't gone for long, so just extend the dutation of our last known place
           self.uncertainState.value = uncertain.extend(end: newState.end)
-          if certaintyThreshold < uncertain.duration {
+          if certaintyThreshold <= uncertain.duration {
             stateChange.value = (self.lastKnownState.value!, self.uncertainState.value!)
             // our uncertain location just became certain
             self.lastKnownState.value = self.uncertainState.value?.update(type: .known)
