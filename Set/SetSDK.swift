@@ -13,6 +13,7 @@ public struct SetConfiguration {
   public let userId: String
   public let shareUserData: Bool
   internal let bundleId: String?
+  internal let countryCode: String?
   internal let usingPersistence: Bool
   internal let usingLogging: Bool
   internal let locationService: LocationService
@@ -22,6 +23,8 @@ public struct SetConfiguration {
 
     let bundleId = Bundle.main.bundleIdentifier
 
+    let countryCode = Locale.current.regionCode
+
     let provider = AuthenticatedProvider(
       endpointClosure: { (target: SetAPI) -> Endpoint<SetAPI> in
         return MoyaProvider.defaultEndpointMapping(for: target)
@@ -29,15 +32,16 @@ public struct SetConfiguration {
       plugins: [AuthenticationHeaderPlugin(), NetworkLoggerPlugin(verbose: true)]
     )
     
-    self.init(clientId: clientId, clientSecret: clientSecret, userId: userId, shareUserData: shareUserData, bundleId: bundleId, usingPersistence: true, usingLogging: true, locationService: SetLocationService(), provider: provider)
+    self.init(clientId: clientId, clientSecret: clientSecret, userId: userId, shareUserData: shareUserData, bundleId: bundleId, countryCode: countryCode, usingPersistence: true, usingLogging: true, locationService: SetLocationService(), provider: provider)
   }
   
-  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, usingPersistence: Bool = false, usingLogging: Bool = false, locationService: LocationService = SetLocationService(), provider: AuthenticatedProvider) {
+  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, usingPersistence: Bool = false, usingLogging: Bool = false, locationService: LocationService = SetLocationService(), provider: AuthenticatedProvider) {
     self.clientId = clientId
     self.clientSecret = clientSecret
     self.userId = userId
     self.shareUserData = shareUserData
     self.bundleId = bundleId
+    self.countryCode = countryCode
     self.usingPersistence = usingPersistence
     self.usingLogging = usingLogging
     self.locationService = locationService
@@ -149,6 +153,7 @@ public class SetSDK {
       clientSecret: configuration.clientSecret,
       userId: configuration.userId,
       bundleId: configuration.bundleId,
+      countryCode: configuration.countryCode,
       usingPersistence: false,
       usingLogging: false,
       locationService: locationService,
@@ -363,7 +368,7 @@ public class SetSDK {
 
       // Only write points to Realm for syncing if we're using the real location service
       // and our SetConfiguration is set to share user data
-      if configuration.shareUserData && configuration.locationService is SetLocationService {
+      if configuration.shareUserData && configuration.countryCode == "US" && configuration.locationService is SetLocationService {
         rawLocationData
           .subscribe(mapper.writer())
           .addDisposableTo(disposeBag)
@@ -399,7 +404,7 @@ public class SetSDK {
       checkOutUpdates.subscribe {}.addDisposableTo(disposeBag)
     }
 
-    if let realm = realm.value, configuration.usingLogging && configuration.shareUserData {
+    if let realm = realm.value, configuration.usingLogging && configuration.shareUserData && configuration.countryCode == "US" {
       // Subscribe sync writers to the logs we are interested in persisting
       //--------------------------------------------------------------------------------------
       let syncer = RealmSyncer(realm: realm)
