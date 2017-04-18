@@ -8,7 +8,8 @@ class SetAPIClient {
   let configuration: SetConfiguration
   
   func registerClient() -> Observable<Token> {
-    return configuration.provider.request(.registerClient(clientId: configuration.clientId, clientSecret: configuration.clientSecret))
+    guard let bundleId = Bundle.main.bundleIdentifier else { return Observable.error(SetError.missingBundleId) }
+    return configuration.provider.request(.registerClient(clientId: configuration.clientId, clientSecret: configuration.clientSecret, bundleId: bundleId))
       .filterSuccessfulStatusCodes()
       .toToken()
       .do(onNext: { token in
