@@ -11,13 +11,16 @@ public struct SetConfiguration {
   public let clientId: String
   public let clientSecret: String
   public let userId: String
+  internal let bundleId: String?
   internal let usingPersistence: Bool
   internal let usingLogging: Bool
   internal let locationService: LocationService
   internal let provider: AuthenticatedProvider
 
   public init(clientId: String, clientSecret: String, userId: String) {
-    
+
+    let bundleId = Bundle.main.bundleIdentifier
+
     let provider = AuthenticatedProvider(
       endpointClosure: { (target: SetAPI) -> Endpoint<SetAPI> in
         return MoyaProvider.defaultEndpointMapping(for: target)
@@ -25,13 +28,14 @@ public struct SetConfiguration {
       plugins: [AuthenticationHeaderPlugin(), NetworkLoggerPlugin(verbose: true)]
     )
     
-    self.init(clientId: clientId, clientSecret: clientSecret, userId: userId, usingPersistence: true, usingLogging: true, locationService: SetLocationService(), provider: provider)
+    self.init(clientId: clientId, clientSecret: clientSecret, userId: userId, bundleId: bundleId, usingPersistence: true, usingLogging: true, locationService: SetLocationService(), provider: provider)
   }
   
-  internal init(clientId: String, clientSecret: String, userId: String, usingPersistence: Bool = false, usingLogging: Bool = false, locationService: LocationService = SetLocationService(), provider: AuthenticatedProvider) {
+  internal init(clientId: String, clientSecret: String, userId: String, bundleId: String?, usingPersistence: Bool = false, usingLogging: Bool = false, locationService: LocationService = SetLocationService(), provider: AuthenticatedProvider) {
     self.clientId = clientId
     self.clientSecret = clientSecret
     self.userId = userId
+    self.bundleId = bundleId
     self.usingPersistence = usingPersistence
     self.usingLogging = usingLogging
     self.locationService = locationService
@@ -142,6 +146,7 @@ public class SetSDK {
       clientId: configuration.clientId,
       clientSecret: configuration.clientSecret,
       userId: configuration.userId,
+      bundleId: configuration.bundleId,
       usingPersistence: false,
       usingLogging: false,
       locationService: locationService,
