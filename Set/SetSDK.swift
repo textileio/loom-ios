@@ -11,13 +11,14 @@ public struct SetConfiguration {
   public let clientId: String
   public let clientSecret: String
   public let userId: String
+  public let shareUserData: Bool
   internal let bundleId: String?
   internal let usingPersistence: Bool
   internal let usingLogging: Bool
   internal let locationService: LocationService
   internal let provider: AuthenticatedProvider
 
-  public init(clientId: String, clientSecret: String, userId: String) {
+  public init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false) {
 
     let bundleId = Bundle.main.bundleIdentifier
 
@@ -28,13 +29,14 @@ public struct SetConfiguration {
       plugins: [AuthenticationHeaderPlugin(), NetworkLoggerPlugin(verbose: true)]
     )
     
-    self.init(clientId: clientId, clientSecret: clientSecret, userId: userId, bundleId: bundleId, usingPersistence: true, usingLogging: true, locationService: SetLocationService(), provider: provider)
+    self.init(clientId: clientId, clientSecret: clientSecret, userId: userId, shareUserData: shareUserData, bundleId: bundleId, usingPersistence: true, usingLogging: true, locationService: SetLocationService(), provider: provider)
   }
   
-  internal init(clientId: String, clientSecret: String, userId: String, bundleId: String?, usingPersistence: Bool = false, usingLogging: Bool = false, locationService: LocationService = SetLocationService(), provider: AuthenticatedProvider) {
+  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, usingPersistence: Bool = false, usingLogging: Bool = false, locationService: LocationService = SetLocationService(), provider: AuthenticatedProvider) {
     self.clientId = clientId
     self.clientSecret = clientSecret
     self.userId = userId
+    self.shareUserData = shareUserData
     self.bundleId = bundleId
     self.usingPersistence = usingPersistence
     self.usingLogging = usingLogging
