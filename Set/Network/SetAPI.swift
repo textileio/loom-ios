@@ -2,7 +2,7 @@ import Moya
 import SwiftyJSON
 
 enum SetAPI {
-  case registerClient(clientId: String, clientSecret: String)
+  case registerClient(clientId: String, clientSecret: String, bundleId: String)
   case registerUser(clientId: String, userId: String)
   case createUser(clientId: String)
   case refreshToken(expiredToken: String, refreshToken: String)
@@ -50,10 +50,11 @@ extension SetAPI: TargetType {
 
   var parameters: [String : Any]? {
     switch self {
-    case .registerClient(let clientId, let clientSecret):
+    case .registerClient(let clientId, let clientSecret, let bundleId):
       return [
         "client_id": clientId,
-        "client_secret": clientSecret
+        "client_secret": clientSecret,
+        "bundle": bundleId
       ]
     case .registerUser(_, let userId):
       return [
