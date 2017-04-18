@@ -234,7 +234,7 @@ public class SetSDK {
 
     registration
       .subscribe(onNext: { [weak self] _ in
-        self?.startModel(withLocationService: configuration.locationService, userId: configuration.userId, usingPersistence: configuration.usingPersistence, usingLogging: configuration.usingLogging)
+        self?.startModel(withConfiguration: configuration)
         DispatchQueue.main.async {
           completion(nil)
         }
@@ -266,8 +266,8 @@ public class SetSDK {
     }
   }
 
-  private func startModel(withLocationService locationService: LocationService, userId: String, usingPersistence: Bool, usingLogging: Bool) {
-    if usingPersistence {
+  private func startModel(withConfiguration configuration: SetConfiguration) {
+    if configuration.usingPersistence {
       // Initialize all the components with state already stored in Realm
       createModelComponentsFromRealm()
     } else {
@@ -278,7 +278,7 @@ public class SetSDK {
     //---------------------------------------------------------------------------------------
 
     // This is our shared Observable of raw location data
-    let rawLocationData = locationService.locationData
+    let rawLocationData = configuration.locationService.locationData
 
     // Maintain the places sketch
     let placesUpdates = rawLocationData
@@ -356,13 +356,14 @@ public class SetSDK {
     let durationsUpdates = transitionsUpdates
       .updateSketch(durations: durationsSketch)
 
-    if let realm = realm.value, usingPersistence {
+    if let realm = realm.value, configuration.usingPersistence {
       // Subscribe database writers to the components we are interested in persisting
       //--------------------------------------------------------------------------------------
       let mapper = RealmMapper(realm: realm)
 
       // Only write points to Realm for syncing if we're using the real location service
-      if locationService is SetLocationService {
+      // and our SetConfiguration is set to share user data
+      if configuration.shareUserData && configuration.locationService is SetLocationService {
         rawLocationData
           .subscribe(mapper.writer())
           .addDisposableTo(disposeBag)
@@ -398,18 +399,17 @@ public class SetSDK {
       checkOutUpdates.subscribe {}.addDisposableTo(disposeBag)
     }
 
-    if let realm = realm.value, usingLogging {
+    if let realm = realm.value, configuration.usingLogging && configuration.shareUserData {
       // Subscribe sync writers to the logs we are interested in persisting
       //--------------------------------------------------------------------------------------
       let syncer = RealmSyncer(realm: realm)
+      
+      // Persist log sync actions to local storage
+      transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
 
       // Persist logs to remote storage
       syncTransitionLogs = SyncTransitionLogs(realm: realm, apiClient: apiClient)
-
-      // Persist log sync actions to local storage
-      transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
     } else {
-
       // Create empty subscriber to drive the logs
       transitionLogsUpdates.subscribe {}.addDisposableTo(disposeBag)
     }
@@ -421,7 +421,7 @@ public class SetSDK {
       })
       .addDisposableTo(disposeBag)
 
-    locationService.start()
+    configuration.locationService.start()
   }
 
   private func createEmptyModelComponents() {
