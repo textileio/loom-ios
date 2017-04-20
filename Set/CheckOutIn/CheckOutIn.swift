@@ -1,6 +1,6 @@
 import Foundation
 import RxSwift
-//import UserNotifications
+import UserNotifications
 
 class SetCheckOutIn {
   private let calendar = Calendar.current
@@ -8,7 +8,7 @@ class SetCheckOutIn {
   let certaintyThreshold = 60 * 9.0 // 9 minutes
   let arrivalThreshold = 60.0 * 2 // 2 minutes
   /// Minimum minutes allowed out of a current state without checkout
-  private let maximumStateGapThreshold: Int = 60 * 3 // three hours
+  private let maximumStateGapThreshold: Int = 60 * 5 // three hours
   /// Maximum minutes allowed in a transition
   private let maximumStateChangeThreshold: Int = 60 * 3 // three hours
   /// Track the last observed state
@@ -170,7 +170,6 @@ class SetCheckOutIn {
     // To start tracking check out/in we need a last known state, and implicitly a last state
     guard let lastKnownState = lastKnownState.value, let lastState = lastState.value else {
       if case .known = newState.type {
-        log(4444)
         self.lastKnownState.value = newState.update(type: .known)
         self.lastState.value = newState
       }
@@ -222,7 +221,6 @@ class SetCheckOutIn {
         if betweenStateGap < maximumStateGapThreshold {
           self.uncertainState.value = uncertain.extend(end: newState.end)
           if certaintyThreshold <= uncertainState.value!.duration {
-            log(230)
             // our uncertain location just became certain
             stateChange.value = (self.lastKnownState.value!, self.uncertainState.value!)
             self.lastKnownState.value = self.uncertainState.value?.update(type: .known)
@@ -283,7 +281,6 @@ class SetCheckOutIn {
 
     case (_, .between):
       if let arrive = arrival.value, arrivalStatus.value {
-        log(5)
         if let lastState = self.lastState.value, arrive.id == lastState.id {
           if arrivalThreshold <= newState.end.timeIntervalSince(lastState.end) {
             log(512)
@@ -324,7 +321,6 @@ class SetCheckOutIn {
     case (.known, true, _, true):
       // we have been recording arrivals alread, and it appears we are at lastKnownState (again)
       // we never want to do this one right out of backgrounded (it will do repeat notifications)
-      log(7)
       if let known = self.lastState.value, arrival.value?.id != known.id, arrivalThreshold <= known.duration {
         log(711)
         arrival.value = self.lastState.value //known but contains the latest arrival start
@@ -341,7 +337,6 @@ class SetCheckOutIn {
 
     case (.known, false, true, _):
       // we have been recording arrivals, and our uncertain state looks like a new arrival
-      log(2)
       if let uncertain = self.uncertainState.value, uncertain.id != arrival.value?.id && arrivalThreshold <= uncertain.duration {
         // register a new arrival
         log(211)
@@ -350,9 +345,7 @@ class SetCheckOutIn {
       }
 
     case (.known, false, false, true):
-      log(3)
       if let lastState = self.lastState.value, arrivalThreshold <= lastState.duration {
-        log(31)
         if arrival.value?.id != lastState.id {
           // case where we missed some travel in between two known places...
           if let known = self.lastKnownState.value, arrival.value?.id == known.id {
@@ -375,20 +368,18 @@ class SetCheckOutIn {
       }
 
     case (.known, false, false, false):
-      log(4)
       if let lastState = self.lastState.value, arrivalThreshold <= lastState.duration {
         log(41)
         arrival.value = lastState //known
         arrivalStatus.value = true
       }
     default:
-      log(9)
       break
     }
   }
   func log(_ code: Int, msg: String? = "") {
     /* Little helper for me because debugging this stuff is getting really hard all in my head */
-    if true && code > 10 {
+    if true && code > -10 {
       let dtf = DateFormatter()
       dtf.timeZone = TimeZone.current
       dtf.dateFormat = "HH:mm:ss"
@@ -405,7 +396,6 @@ class SetCheckOutIn {
   }
   
   func triggerDeparture() {
-    log(6)
     if let _ = arrival.value, arrivalStatus.value {
       if let laststate = lastState.value, laststate.type == .known, arrivalThreshold <= laststate.duration {
         log(61)
