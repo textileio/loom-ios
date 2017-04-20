@@ -2,6 +2,45 @@ import Foundation
 import RealmSwift
 import Realm
 
+let baseRealmConfig = Realm.Configuration(
+  schemaVersion: 5,
+  migrationBlock: { migration, oldSchemaVersion in
+    if oldSchemaVersion < 1 {
+      migration.deleteData(forType: RealmSetTransitionState.className())
+    }
+    if oldSchemaVersion < 2 {
+      migration.deleteData(forType: Token.className())
+    }
+    if oldSchemaVersion < 3 {
+      migration.deleteData(forType: RealmHistogram.className())
+    }
+    if oldSchemaVersion < 4 {
+      migration.deleteData(forType: RealmSetTransitionState.className())
+      migration.deleteData(forType: RealmBin.className())
+      migration.deleteData(forType: RealmHistogram.className())
+      migration.deleteData(forType: RealmPlace.className())
+      migration.deleteData(forType: RealmTransition.className())
+    }
+    if oldSchemaVersion < 5 {
+      migration.enumerateObjects(ofType: RealmPlace.className(), { old, new in
+        let lastUpdate = old!["lastUpdate"] as! Date
+        new!["createdAt"] = lastUpdate
+      })
+    }
+  },
+  objectTypes: [
+    Token.self,
+    RealmPoint.self,
+    RealmPlace.self,
+    RealmBin.self,
+    RealmHistogram.self,
+    RealmTransition.self,
+    RealmSetTransitionState.self,
+    RealmSetBooleanStatus.self,
+    SyncAction.self
+  ]
+)
+
 class Token: Object {
   dynamic var accessToken: String = ""
   dynamic var accessTokenExpiration: Date = Date()
