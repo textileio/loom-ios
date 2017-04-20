@@ -73,12 +73,12 @@ class TokenData {
 }
 
 class RealmPoint: Object {
-  dynamic public var id: String = UUID().uuidString
-  dynamic public var longitude: Double = 0
-  dynamic public var latitude: Double = 0
-  dynamic public var activityType: Int = 0
-  dynamic public var datetime: Date = Date()
-  dynamic public var timestamp: String = ""
+  dynamic var id: String = UUID().uuidString
+  dynamic var longitude: Double = 0
+  dynamic var latitude: Double = 0
+  dynamic var activityType: Int = 0
+  dynamic var datetime: Date = Date()
+  dynamic var timestamp: String = ""
   
   override static func primaryKey() -> String? {
     return "id"
@@ -113,17 +113,18 @@ class RealmPoint: Object {
 }
 
 class RealmPlace: Object {
-  dynamic public var id: String = ""
-  dynamic public var count: Int = 1
-  dynamic public var mass: Double = 0.0
-  dynamic public var medianX: Double = 0.0
-  dynamic public var medianY: Double = 0.0
-  dynamic public var rawMedianX: Double = 0.0
-  dynamic public var rawMedianY: Double = 0.0
-  dynamic public var neighborId: String = ""
-  dynamic public var distToNeighbor: Double = 0.0
-  dynamic public var lastUpdate: Date = Date()
-  dynamic public var predictedParent: String? = nil
+  dynamic var id: String = ""
+  dynamic var count: Int = 1
+  dynamic var mass: Double = 0.0
+  dynamic var medianX: Double = 0.0
+  dynamic var medianY: Double = 0.0
+  dynamic var rawMedianX: Double = 0.0
+  dynamic var rawMedianY: Double = 0.0
+  dynamic var neighborId: String = ""
+  dynamic var distToNeighbor: Double = 0.0
+  dynamic var createdAt = Date()
+  dynamic var lastUpdate = Date()
+  dynamic var predictedParent: String? = nil
   
   override static func primaryKey() -> String? {
     return "id"

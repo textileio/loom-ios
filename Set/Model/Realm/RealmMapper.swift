@@ -41,7 +41,8 @@ extension Place: Persistable {
 
   internal convenience init(persisted: RealmPlace) {
     self.init(center: [persisted.medianX, persisted.medianY],
-              date: persisted.lastUpdate,
+              createdAt: persisted.createdAt,
+              lastUpdate: persisted.lastUpdate,
               id: persisted.id)
     count = persisted.count
     mass = persisted.mass
@@ -61,6 +62,7 @@ extension Place: Persistable {
     model.rawMedianY = rawMedian[1]
     model.neighborId = neighborId ?? ""
     model.distToNeighbor = distToNeighbor
+    model.createdAt = createdAt
     model.lastUpdate = lastUpdate
     model.predictedParent = predictedParent
     return model
