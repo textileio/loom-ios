@@ -532,23 +532,29 @@ public class SetSDK {
     ]
 
     var config = Realm.Configuration(
-      schemaVersion: 4,
+      schemaVersion: 5,
       migrationBlock: { migration, oldSchemaVersion in
-        if (oldSchemaVersion < 1) {
+        if oldSchemaVersion < 1 {
           migration.deleteData(forType: RealmSetTransitionState.className())
         }
-        if (oldSchemaVersion < 2) {
+        if oldSchemaVersion < 2 {
           migration.deleteData(forType: Token.className())
         }
-        if (oldSchemaVersion < 3) {
+        if oldSchemaVersion < 3 {
           migration.deleteData(forType: RealmHistogram.className())
         }
-        if (oldSchemaVersion < 4) {
+        if oldSchemaVersion < 4 {
           migration.deleteData(forType: RealmSetTransitionState.className())
           migration.deleteData(forType: RealmBin.className())
           migration.deleteData(forType: RealmHistogram.className())
           migration.deleteData(forType: RealmPlace.className())
           migration.deleteData(forType: RealmTransition.className())
+        }
+        if oldSchemaVersion < 5 {
+          migration.enumerateObjects(ofType: RealmPlace.className(), { old, new in
+            let lastUpdate = old!["lastUpdate"] as! Date
+            new!["createdAt"] = lastUpdate
+          })
         }
       },
       objectTypes: objectTypes)
