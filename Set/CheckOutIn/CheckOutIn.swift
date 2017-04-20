@@ -1,6 +1,6 @@
 import Foundation
 import RxSwift
-import UserNotifications
+//import UserNotifications
 
 class SetCheckOutIn {
   private let calendar = Calendar.current
@@ -379,7 +379,7 @@ class SetCheckOutIn {
   }
   func log(_ code: Int, msg: String? = "") {
     /* Little helper for me because debugging this stuff is getting really hard all in my head */
-    if true && code > -10 {
+    if false && code > -10 {
       let dtf = DateFormatter()
       dtf.timeZone = TimeZone.current
       dtf.dateFormat = "HH:mm:ss"
