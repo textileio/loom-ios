@@ -172,7 +172,6 @@ extension SetBooleanStatus: Persistable {
   }
 }
 
-
 struct RealmMapper {
   var realm: Realm
 

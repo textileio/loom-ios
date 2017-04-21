@@ -4,9 +4,7 @@ import RxSwift
 class MockLocationService: LocationService {
   private var subject: PublishSubject<SetPoint> = PublishSubject()
   var locationData: Observable<SetPoint> {
-    get {
-      return subject.asObservable()
-    }
+    return subject.asObservable()
   }
 
   init() {}

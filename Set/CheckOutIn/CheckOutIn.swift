@@ -391,7 +391,7 @@ class SetCheckOutIn {
       let dtf = DateFormatter()
       dtf.timeZone = TimeZone.current
       dtf.dateFormat = "HH:mm:ss"
-      let now = dtf.string(from: Date())
+      _ = dtf.string(from: Date())
 //      print(code, msg)
 //      let content = UNMutableNotificationContent()
 //      var messg = String(code) + " " + now
