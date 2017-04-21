@@ -163,6 +163,7 @@ public enum SetNextDepth: Int {
 public enum SetPlaceType {
   case home
   case any
+  case location(coordinate: CLLocationCoordinate2D)
 }
 
 public enum SetEventType {
