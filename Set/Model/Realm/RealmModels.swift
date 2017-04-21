@@ -151,8 +151,8 @@ class RealmPoint: Object {
         "activity_type": activityType,
         "timestamp": timestamp,
         "altitude": altitude,
-        "horizontalAccuracy": horizontalAccuracy,
-        "verticalAccuracy": verticalAccuracy,
+        "horizontal_accuracy": horizontalAccuracy,
+        "vertical_accuracy": verticalAccuracy,
         "course": course,
         "speed": speed
       ],

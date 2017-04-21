@@ -85,7 +85,6 @@ public class SetSDK {
 
   internal var disposeBag = DisposeBag()
 
-  private var rawLocationPersistor: RawLocationPersistor!
   private var syncPoints: SyncPoints!
   private var syncTransitionLogs: SyncTransitionLogs!
 
@@ -442,7 +441,6 @@ public class SetSDK {
   }
 
   private func createModelComponentsFromRealm() {
-
 
 //    if let realm = realm.value {
 //      print("write")
