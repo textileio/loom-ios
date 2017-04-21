@@ -2,6 +2,45 @@ import Foundation
 import RealmSwift
 import Realm
 
+let baseRealmConfig = Realm.Configuration(
+  schemaVersion: 5,
+  migrationBlock: { migration, oldSchemaVersion in
+    if oldSchemaVersion < 1 {
+      migration.deleteData(forType: RealmSetTransitionState.className())
+    }
+    if oldSchemaVersion < 2 {
+      migration.deleteData(forType: Token.className())
+    }
+    if oldSchemaVersion < 3 {
+      migration.deleteData(forType: RealmHistogram.className())
+    }
+    if oldSchemaVersion < 4 {
+      migration.deleteData(forType: RealmSetTransitionState.className())
+      migration.deleteData(forType: RealmBin.className())
+      migration.deleteData(forType: RealmHistogram.className())
+      migration.deleteData(forType: RealmPlace.className())
+      migration.deleteData(forType: RealmTransition.className())
+    }
+    if oldSchemaVersion < 5 {
+      migration.enumerateObjects(ofType: RealmPlace.className(), { old, new in
+        let lastUpdate = old!["lastUpdate"] as! Date
+        new!["createdAt"] = lastUpdate
+      })
+    }
+  },
+  objectTypes: [
+    Token.self,
+    RealmPoint.self,
+    RealmPlace.self,
+    RealmBin.self,
+    RealmHistogram.self,
+    RealmTransition.self,
+    RealmSetTransitionState.self,
+    RealmSetBooleanStatus.self,
+    SyncAction.self
+  ]
+)
+
 class Token: Object {
   dynamic var accessToken: String = ""
   dynamic var accessTokenExpiration: Date = Date()
@@ -73,12 +112,12 @@ class TokenData {
 }
 
 class RealmPoint: Object {
-  dynamic public var id: String = UUID().uuidString
-  dynamic public var longitude: Double = 0
-  dynamic public var latitude: Double = 0
-  dynamic public var activityType: Int = 0
-  dynamic public var datetime: Date = Date()
-  dynamic public var timestamp: String = ""
+  dynamic var id: String = UUID().uuidString
+  dynamic var longitude: Double = 0
+  dynamic var latitude: Double = 0
+  dynamic var activityType: Int = 0
+  dynamic var datetime: Date = Date()
+  dynamic var timestamp: String = ""
   
   override static func primaryKey() -> String? {
     return "id"
@@ -113,17 +152,18 @@ class RealmPoint: Object {
 }
 
 class RealmPlace: Object {
-  dynamic public var id: String = ""
-  dynamic public var count: Int = 1
-  dynamic public var mass: Double = 0.0
-  dynamic public var medianX: Double = 0.0
-  dynamic public var medianY: Double = 0.0
-  dynamic public var rawMedianX: Double = 0.0
-  dynamic public var rawMedianY: Double = 0.0
-  dynamic public var neighborId: String = ""
-  dynamic public var distToNeighbor: Double = 0.0
-  dynamic public var lastUpdate: Date = Date()
-  dynamic public var predictedParent: String? = nil
+  dynamic var id: String = ""
+  dynamic var count: Int = 1
+  dynamic var mass: Double = 0.0
+  dynamic var medianX: Double = 0.0
+  dynamic var medianY: Double = 0.0
+  dynamic var rawMedianX: Double = 0.0
+  dynamic var rawMedianY: Double = 0.0
+  dynamic var neighborId: String = ""
+  dynamic var distToNeighbor: Double = 0.0
+  dynamic var createdAt = Date()
+  dynamic var lastUpdate = Date()
+  dynamic var predictedParent: String? = nil
   
   override static func primaryKey() -> String? {
     return "id"
