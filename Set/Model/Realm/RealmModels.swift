@@ -238,7 +238,6 @@ class RealmTransition: Object {
   }
 }
 
-
 class RealmSetTransitionState: Object {
   dynamic var id: String? = nil
   /// -1 == unknown, 0 == at known state, 1 == between known state

@@ -9,7 +9,7 @@ extension ObservableType where Self.E == SetPoint {
   func filterForPlaceness() -> Observable<CLLocation> {
     // Experiment with Moving Window of locations to ensure no sudden stationary point jumps
     let lastStationaryLocation = self
-      .scan(Array<SetPoint>()) { seed, newValue in
+      .scan([SetPoint]()) { seed, newValue in
         // grab the current and the most recent previous to analyze together
         if let lastSeed = seed.last {
           return [lastSeed, newValue]
@@ -70,7 +70,7 @@ extension ObservableType where Self.E == SetPoint {
   func triggerForNonPlaceness() -> Observable<CLLocation> {
     // Experiment with Moving Window of locations to ensure no sudden stationary point jumps
     let lastStationaryLocation = self
-      .scan(Array<SetPoint>()) { seed, newValue in
+      .scan([SetPoint]()) { seed, newValue in
         // grab the current and the most recent previous to analyze together
         if let lastSeed = seed.last {
           return [lastSeed, newValue]

@@ -72,7 +72,7 @@ extension SetSDK {
     return calendar.date(byAdding: .minute, value: round2fifteen, to: finalDate)!
   }
 
-  func allNextFromMarkovPoint(location: CLLocationCoordinate2D, duration: TimeInterval? = nil, time: Date, knownEndTime: Bool = false, forcePrediction: Bool = false, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = nil) -> Array<MarkovPrediction> {
+  func allNextFromMarkovPoint(location: CLLocationCoordinate2D, duration: TimeInterval? = nil, time: Date, knownEndTime: Bool = false, forcePrediction: Bool = false, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = nil) -> [MarkovPrediction] {
 
     // First, see if the point should actually be considered a known Place
     var leftId = "location"
@@ -101,7 +101,7 @@ extension SetSDK {
     return bestByUniqueTarget(matrix: rankedResults, filter: 0.0)
   }
 
-  func nextFromMarkov(leftId: String, duration: TimeInterval? = nil, time: Date, knownEndTime: Bool = false, forcePrediction: Bool = false, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = nil) -> Array<MarkovPrediction> {
+  func nextFromMarkov(leftId: String, duration: TimeInterval? = nil, time: Date, knownEndTime: Bool = false, forcePrediction: Bool = false, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = nil) -> [MarkovPrediction] {
     
     let results = allNextFromMarkov(leftId: leftId, duration: duration, time: time, knownEndTime: knownEndTime, forcePrediction: forcePrediction, minDistanceInMeters: minDistanceInMeters, maxDistanceInMeters: maxDistanceInMeters)
     if results.count > 0 {
@@ -110,7 +110,7 @@ extension SetSDK {
     return results
   }
   
-  func allNextFromMarkov(leftId: String, duration: TimeInterval? = nil, time: Date, knownEndTime: Bool = false, forcePrediction: Bool = false, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = nil) -> Array<MarkovPrediction> {
+  func allNextFromMarkov(leftId: String, duration: TimeInterval? = nil, time: Date, knownEndTime: Bool = false, forcePrediction: Bool = false, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = nil) -> [MarkovPrediction] {
 
     let connectionThreshold = 3 // could be increased in the future
     var searchTargets = getTargets(leftId: leftId, minDistanceInMeters: minDistanceInMeters, maxDistanceInMeters: maxDistanceInMeters)
@@ -131,7 +131,7 @@ extension SetSDK {
     return bestByUniqueTarget(matrix: rankedResults, filter: 0.0)
   }
 
-  func bestByUniqueTarget( matrix rankedResults: [ModelMatrixRow], filter: Double? = nil) -> Array<MarkovPrediction> {
+  func bestByUniqueTarget( matrix rankedResults: [ModelMatrixRow], filter: Double? = nil) -> [MarkovPrediction] {
     var rankedResults = rankedResults
     var uniqueTargets = Set(rankedResults.map { $0.rightId })
     // handy statement for manual debugs...
