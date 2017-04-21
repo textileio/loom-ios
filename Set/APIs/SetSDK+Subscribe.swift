@@ -44,7 +44,7 @@ public extension SetSDK {
           }
         case(.location(let Location)):
           let arrivalLocation = CLLocation(latitude: place.median[1], longitude: place.median[0])
-          if arrivalLocation.distance(from: Location) < 100.0 {
+          if arrivalLocation.distance(from: CLLocation(latitude: Location.latitude, longitude: Location.longitude)) < 100.0 {
             var label: String? = nil
             if let home = self?.getNamedPlace(.home), home.id == arriveId {
               label = home.label
@@ -103,7 +103,7 @@ public extension SetSDK {
           }
         case(.location(let Location)):
           let departureLocation = CLLocation(latitude: place.median[1], longitude: place.median[0])
-          if departureLocation.distance(from: Location) < 100.0 {
+          if departureLocation.distance(from: CLLocation(latitude: Location.latitude, longitude: Location.longitude)) < 100.0 {
             var label: String? = nil
             if let home = self?.getNamedPlace(.home), home.id == departId {
               label = home.label
