@@ -2,7 +2,6 @@ import Foundation
 import CoreLocation
 import CoreMotion
 import RxSwift
-import UserNotifications
 
 class SetLocationService: NSObject, LocationService {
 
@@ -78,7 +77,6 @@ class SetLocationService: NSObject, LocationService {
         guard
           let `self` = self,
           !self.isRunning else { return }
-        self.notify("Set was rebooted")
         self.startUpdatingLocation() // hack to restart task cycle from a sig. change update
       })
       .addDisposableTo(disposeBag)
@@ -256,14 +254,6 @@ class SetLocationService: NSObject, LocationService {
     guard task != UIBackgroundTaskInvalid else { return }
     UIApplication.shared.endBackgroundTask(task)
     task = UIBackgroundTaskInvalid
-  }
-
-  private func notify(_ message: String) {
-    let content = UNMutableNotificationContent()
-    content.body = message
-    UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString,
-                                                                 content: content,
-                                                                 trigger: nil))
   }
 
 }

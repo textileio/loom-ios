@@ -3,7 +3,7 @@ import RealmSwift
 import Realm
 
 let baseRealmConfig = Realm.Configuration(
-  schemaVersion: 5,
+  schemaVersion: 6,
   migrationBlock: { migration, oldSchemaVersion in
     if oldSchemaVersion < 1 {
       migration.deleteData(forType: RealmSetTransitionState.className())
@@ -25,6 +25,15 @@ let baseRealmConfig = Realm.Configuration(
       migration.enumerateObjects(ofType: RealmPlace.className(), { old, new in
         let lastUpdate = old!["lastUpdate"] as! Date
         new!["createdAt"] = lastUpdate
+      })
+    }
+    if oldSchemaVersion < 6 {
+      migration.enumerateObjects(ofType: RealmPoint.className(), { old, new in
+        new!["altitude"] = 0.0
+        new!["horizontalAccuracy"] = 0.0
+        new!["verticalAccuracy"] = 0.0
+        new!["course"] = 0.0
+        new!["speed"] = 0.0
       })
     }
   },
@@ -115,6 +124,11 @@ class RealmPoint: Object {
   dynamic var id: String = UUID().uuidString
   dynamic var longitude: Double = 0
   dynamic var latitude: Double = 0
+  dynamic var altitude: Double = 0
+  dynamic var horizontalAccuracy: Double = 0
+  dynamic var verticalAccuracy: Double = 0
+  dynamic var course: Double = 0
+  dynamic var speed: Double = 0
   dynamic var activityType: Int = 0
   dynamic var datetime: Date = Date()
   dynamic var timestamp: String = ""
@@ -127,15 +141,6 @@ class RealmPoint: Object {
     return false
   }
 
-  convenience init(longitude: Double, latitude: Double, activityType: Int, datetime: Date) {
-    self.init()
-    self.longitude = longitude
-    self.latitude = latitude
-    self.activityType = activityType
-    self.datetime = datetime
-    self.timestamp = datetime.iso8601
-  }
-
   func toJSON() -> [String: Any] {
     return [
       "geometry": [
@@ -144,7 +149,12 @@ class RealmPoint: Object {
       ],
       "properties": [
         "activity_type": activityType,
-        "timestamp": timestamp
+        "timestamp": timestamp,
+        "altitude": altitude,
+        "horizontalAccuracy": horizontalAccuracy,
+        "verticalAccuracy": verticalAccuracy,
+        "course": course,
+        "speed": speed
       ],
       "type": "Feature"
     ]
