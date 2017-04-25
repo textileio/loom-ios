@@ -282,7 +282,7 @@ extension SetSDK {
       */
       let changeProbability = (row.leftCheckoutP + row.rightCheckinP) / (2.0 * maxChangeP)
       let occurrentProbability = (row.rightOccurrenceP - row.leftOccurrenceP) / maxOccurrenceP
-      let markov = row.transitionRatio * (0.8 + (0.2 * row.durationP))
+      let markov = row.transitionRatio * (0.8 + (0.2 * row.durationP)) * row.timePenalty
       var cP = max(changeProbability * occurrentProbability * markov, 0.0)
       if useWeekday {
         cP *= max(min(row.rightWeekdayP, 1.0), 0.1)
