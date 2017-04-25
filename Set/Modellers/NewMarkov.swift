@@ -211,18 +211,64 @@ extension SetSDK {
     // Else, let's find some results...
     let useableDuration = duration ?? 0.0
     let resultMatrix = computeMatrix(leftId: leftId, targets: targets, transitionCount: allTransitionsCount, times: searchTimes, duration: useableDuration)
-    return calculateRankedProbabilities(targets: targets, matrix: resultMatrix, useWeekday: useWeekday, searchSpace: searchSpace, startTime: time, duration: duration)
+    let topProbs = calculateRankedProbabilities(targets: targets, matrix: resultMatrix, useWeekday: useWeekday, searchSpace: searchSpace, startTime: time, duration: duration)
+
+//    print(
+//      "leftId,",
+//      "rightId,",
+//      "departureTime,",
+//      "arrivalTime,",
+//      "timePenalty,",
+//      "leftCheckoutP,",
+//      "leftOccurrenceP,",
+//      "leftP,",
+//      "rightCheckinP,",
+//      "rightOccurrenceP,",
+//      "rightCheckoutP,",
+//      "rightP,",
+//      "useWeekday,",
+//      "rightWeekdayP,",
+//      "transitionRatio,",
+//      "durationP,",
+//      "transP,",
+//      "computedP"
+//    )
+//    for row in topProbs {
+//      print(
+//        row.leftId, ",",
+//        row.rightId, ",",
+//        row.departureTime, ",",
+//        row.arrivalTime, ",",
+//        row.timePenalty, ",",
+//        row.leftCheckoutP, ",",
+//        row.leftOccurrenceP, ",",
+//        ((1 - row.leftCheckoutP) + row.leftOccurrenceP) / 2.0, ",",
+//        row.rightCheckinP, ",",
+//        row.rightOccurrenceP, ",",
+//        row.rightCheckoutP, ",",
+//        (row.rightCheckinP + row.rightOccurrenceP + (1 - row.rightCheckoutP)), ",",
+//        useWeekday, ",",
+//        row.rightWeekdayP, ",",
+//        row.transitionRatio, ",",
+//        row.durationP, ",",
+//        row.transitionRatio * (0.8 + (0.2 * row.durationP)), ",",
+//        row.computedP
+//      )
+//    }
+    return topProbs
   }
 
   func calculateRankedProbabilities(targets: [Transition], matrix: [ModelMatrixRow], useWeekday: Bool, searchSpace: TimeInterval, startTime: Date, duration: TimeInterval?) -> [ModelMatrixRow] {
 
     var results = matrix
 
+    let maxChangeP = results.map{ max($0.leftCheckoutP, $0.rightCheckinP) }.max() ?? 1.0
+    let maxOccurrenceP = results.map{ max($0.leftOccurrenceP, $0.rightOccurrenceP) }.max() ?? 1.0
     for i in 0..<results.count {
       let row = results[i]
 
       // p(R|L) = p(L|R) * p(R) / p(L)
-
+      /*
       let likelihoodOfStaying = ((1 - row.leftCheckoutP) + row.leftOccurrenceP) / 2.0
       var likelihoodOfArriving = (row.rightCheckinP + row.rightOccurrenceP + (1 - row.rightCheckoutP))
       var rightDenom = 3.0
@@ -231,8 +277,17 @@ extension SetSDK {
         rightDenom += 0
       }
       likelihoodOfArriving /= rightDenom
-      let markov = (row.transitionRatio * max(row.durationP, 0.1))
+      let markov = row.transitionRatio * (0.8 + (0.2 * row.durationP))
       let cP = min((likelihoodOfArriving * row.timePenalty) * markov / max(likelihoodOfStaying, 0.1), 1.0)
+      */
+      let changeProbability = (row.leftCheckoutP + row.rightCheckinP) / (2.0 * maxChangeP)
+      let occurrentProbability = (row.rightOccurrenceP - row.leftOccurrenceP) / maxOccurrenceP
+      let markov = row.transitionRatio * (0.8 + (0.2 * row.durationP))
+      var cP = max(changeProbability * occurrentProbability * markov, 0.0)
+      if useWeekday {
+        cP *= max(min(row.rightWeekdayP, 1.0), 0.1)
+      }
+
       results[i].computedP = cP //pRL * penalty
     }
 
@@ -270,7 +325,7 @@ extension SetSDK {
           let curDur = duration + X.timeIntervalSince(firstTime)
           // We use CDF here because we want prob of being there for *any*
           // amount of time from 0 to curDur minutes
-          durProb = dur.probWindow(curDur, withWindow: 60.0 * 15, isCentered: true)
+          durProb = dur.probWindow(curDur, withWindow: 60.0 * 15, isCentered: false)
         }
 
         results.append(ModelMatrixRow(
