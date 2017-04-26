@@ -29,9 +29,7 @@ public struct SetTransitionState {
   public let offset: Int
 
   public var duration: Double {
-    get {
-      return round(end.timeIntervalSince(start))
-    }
+    return round(end.timeIntervalSince(start))
   }
   
   public func update(id newId: String?) -> SetTransitionState {

@@ -85,7 +85,6 @@ public class SetSDK {
 
   internal var disposeBag = DisposeBag()
 
-  private var rawLocationPersistor: RawLocationPersistor!
   private var syncPoints: SyncPoints!
   private var syncTransitionLogs: SyncTransitionLogs!
 
@@ -443,7 +442,6 @@ public class SetSDK {
 
   private func createModelComponentsFromRealm() {
 
-
 //    if let realm = realm.value {
 //      print("write")
 //      try! realm.write {
@@ -518,40 +516,7 @@ public class SetSDK {
   }
 
   private func createRealm(userId: String) throws {
-
-    let objectTypes: [Object.Type] = [
-      Token.self,
-      RealmPoint.self,
-      RealmPlace.self,
-      RealmBin.self,
-      RealmHistogram.self,
-      RealmTransition.self,
-      RealmSetTransitionState.self,
-      RealmSetBooleanStatus.self,
-      SyncAction.self
-    ]
-
-    var config = Realm.Configuration(
-      schemaVersion: 4,
-      migrationBlock: { migration, oldSchemaVersion in
-        if (oldSchemaVersion < 1) {
-          migration.deleteData(forType: RealmSetTransitionState.className())
-        }
-        if (oldSchemaVersion < 2) {
-          migration.deleteData(forType: Token.className())
-        }
-        if (oldSchemaVersion < 3) {
-          migration.deleteData(forType: RealmHistogram.className())
-        }
-        if (oldSchemaVersion < 4) {
-          migration.deleteData(forType: RealmSetTransitionState.className())
-          migration.deleteData(forType: RealmBin.className())
-          migration.deleteData(forType: RealmHistogram.className())
-          migration.deleteData(forType: RealmPlace.className())
-          migration.deleteData(forType: RealmTransition.className())
-        }
-      },
-      objectTypes: objectTypes)
+    var config = baseRealmConfig
     config.fileURL = config.fileURL!.deletingLastPathComponent().appendingPathComponent("\(userId).realm")
     realm.value = try Realm(configuration: config)
   }

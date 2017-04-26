@@ -42,6 +42,20 @@ public extension SetSDK {
                                            label: home.label)
             eventHandler(stateEvent)
           }
+        case(.location(let Location)):
+          let arrivalLocation = CLLocation(latitude: place.median[1], longitude: place.median[0])
+          if arrivalLocation.distance(from: CLLocation(latitude: Location.latitude, longitude: Location.longitude)) < 100.0 {
+            var label: String? = nil
+            if let home = self?.getNamedPlace(.home), home.id == arriveId {
+              label = home.label
+            }
+            let stateEvent = SetStateEvent(id: place.id,
+                                           location: arrivalLocation.coordinate,
+                                           date: arrival.start,
+                                           eventType: .arrive,
+                                           label: label)
+            eventHandler(stateEvent)
+          }
         }
       }
     })
@@ -85,6 +99,20 @@ public extension SetSDK {
                                            date: departure.end,
                                            eventType: .depart,
                                            label: home.label)
+            eventHandler(stateEvent)
+          }
+        case(.location(let Location)):
+          let departureLocation = CLLocation(latitude: place.median[1], longitude: place.median[0])
+          if departureLocation.distance(from: CLLocation(latitude: Location.latitude, longitude: Location.longitude)) < 100.0 {
+            var label: String? = nil
+            if let home = self?.getNamedPlace(.home), home.id == departId {
+              label = home.label
+            }
+            let stateEvent = SetStateEvent(id: place.id,
+                                           location: departureLocation.coordinate,
+                                           date: departure.end,
+                                           eventType: .depart,
+                                           label: label)
             eventHandler(stateEvent)
           }
         }

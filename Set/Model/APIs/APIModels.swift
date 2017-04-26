@@ -48,15 +48,11 @@ public struct SetTimePrediction {
   public let window: TimeInterval
 
   public var windowStart: Date {
-    get {
-      return date - window / 2.0
-    }
+    return date - window / 2.0
   }
   
   public var windowEnd: Date {
-    get {
-      return date + window / 2.0
-    }
+    return date + window / 2.0
   }
 
   init(_ date: Date, window: TimeInterval = 0.0, confidence: Double = 1.0) {
@@ -163,6 +159,7 @@ public enum SetNextDepth: Int {
 public enum SetPlaceType {
   case home
   case any
+  case location(coordinate: CLLocationCoordinate2D)
 }
 
 public enum SetEventType {

@@ -15,11 +15,11 @@ extension SetPoint: Persistable {
   internal convenience init(persisted: RealmPoint) {
     let location = CLLocation(
       coordinate: CLLocationCoordinate2D(latitude: persisted.latitude, longitude: persisted.longitude),
-      altitude: 0,
-      horizontalAccuracy: 0,
-      verticalAccuracy: 0,
-      course: 0,
-      speed: 0,
+      altitude: persisted.altitude,
+      horizontalAccuracy: persisted.horizontalAccuracy,
+      verticalAccuracy: persisted.verticalAccuracy,
+      course: persisted.course,
+      speed: persisted.speed,
       timestamp: persisted.datetime
     )
     let activityType = SetActivityType(rawValue: persisted.activityType) ?? .stationary
@@ -28,11 +28,16 @@ extension SetPoint: Persistable {
 
   var persistableRepresentation: RealmPoint {
     let point = RealmPoint()
-    point.datetime = location.timestamp
     point.latitude = location.coordinate.latitude
     point.longitude = location.coordinate.longitude
-    point.activityType = activityType.rawValue
+    point.altitude = location.altitude
+    point.horizontalAccuracy = location.horizontalAccuracy
+    point.verticalAccuracy = location.verticalAccuracy
+    point.course = location.course
+    point.speed = location.speed
+    point.datetime = location.timestamp
     point.timestamp = location.timestamp.iso8601
+    point.activityType = activityType.rawValue
     return point
   }
 }
@@ -41,7 +46,8 @@ extension Place: Persistable {
 
   internal convenience init(persisted: RealmPlace) {
     self.init(center: [persisted.medianX, persisted.medianY],
-              date: persisted.lastUpdate,
+              createdAt: persisted.createdAt,
+              lastUpdate: persisted.lastUpdate,
               id: persisted.id)
     count = persisted.count
     mass = persisted.mass
@@ -61,6 +67,7 @@ extension Place: Persistable {
     model.rawMedianY = rawMedian[1]
     model.neighborId = neighborId ?? ""
     model.distToNeighbor = distToNeighbor
+    model.createdAt = createdAt
     model.lastUpdate = lastUpdate
     model.predictedParent = predictedParent
     return model
@@ -164,7 +171,6 @@ extension SetBooleanStatus: Persistable {
     return model
   }
 }
-
 
 struct RealmMapper {
   var realm: Realm
