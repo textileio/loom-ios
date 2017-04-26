@@ -27,18 +27,19 @@ extension ObservableType where Self.E == SetPoint {
         case(true, false): // previous isn't stationary, accept current
           return true
         case(true, true): // both are stationary, ensure good quality in current
+          if 5000 < current.location.distance(from: previous.location)  {
+            return true
+          }
+          if current.location.horizontalAccuracy < self.MinNonStationaryDistance  / 2 {
+            return true
+          }
           if self.MinNonStationaryDistance < current.location.horizontalAccuracy {
             return false
           }
-          if self.MinNonStationaryDistance < previous.location.horizontalAccuracy {
-            return false
+          if self.MinNonStationaryDistance / 2 < current.location.distance(from: previous.location) {
+            return true
           }
-          if current.location.distance(from: previous.location) > self.MinNonStationaryDistance  {
-            // current is close enough to old to believe, accept
-            return false
-          }
-          
-          return true // not sure i love the default true.
+          return false
         }
       }
       .map { $0.last!.location }
@@ -48,14 +49,24 @@ extension ObservableType where Self.E == SetPoint {
 //      .map { $0.location }
 
     return Observable.combineLatest(self, lastStationaryLocation) { $0 }
-      .filter { newData, lastStationaryLocation in
+      .filter { newData, lastStationary in
         switch newData.activityType {
         case .cycling, .automotive:
           return false
         case .walking, .running:
-          return newData.location.distance(from: lastStationaryLocation) < self.MinNonStationaryDistance
+          return newData.location.distance(from: lastStationary) < self.MinNonStationaryDistance
         case .stationary:
-          return true
+          //          return newData.location.distance(from: lastStationary) < self.MinNonStationaryDistance / 2
+          if 5000 < newData.location.distance(from: lastStationary)  {
+            return true
+          }
+          if newData.location.horizontalAccuracy < self.MinNonStationaryDistance {
+            return true
+          }
+          if newData.location.distance(from: lastStationary) < self.MinNonStationaryDistance / 2 {
+            return true
+          }
+          return false
         }
       }
       .map { $0.0.location }
@@ -69,8 +80,8 @@ extension ObservableType where Self.E == SetPoint {
   */
   func triggerForNonPlaceness() -> Observable<CLLocation> {
     // Experiment with Moving Window of locations to ensure no sudden stationary point jumps
-    let lastStationaryLocation = self
-      .scan([SetPoint]()) { seed, newValue in
+    let lastConsideredLocation = self
+      .scan(Array<SetPoint>()) { seed, newValue in
         // grab the current and the most recent previous to analyze together
         if let lastSeed = seed.last {
           return [lastSeed, newValue]
@@ -98,7 +109,7 @@ extension ObservableType where Self.E == SetPoint {
             // previous is too old to believe anymore, accept current
             return true
           }
-          if current.location.distance(from: previous.location) < self.MinNonStationaryDistance / 4 {
+          if current.location.distance(from: previous.location) < self.MinNonStationaryDistance / 2 {
             // current is close enough to old to believe, accept
             return true
           }
@@ -111,15 +122,15 @@ extension ObservableType where Self.E == SetPoint {
 //      .filter { $0.activityType == .stationary && $0.location.horizontalAccuracy < self.MinNonStationaryDistance }
 //      .map { $0.location }
 
-    return Observable.combineLatest(self, lastStationaryLocation) { $0 }
-      .filter { newData, lastStationaryLocation in
+    return Observable.combineLatest(self, lastConsideredLocation) { $0 }
+      .filter { newData, lastConsideredLocation in
         switch newData.activityType {
         case .cycling, .automotive:
           return true
         case .running:
-          return newData.location.distance(from: lastStationaryLocation) >= 2 * self.MinNonStationaryDistance
+          return newData.location.distance(from: lastConsideredLocation) >= 2 * self.MinNonStationaryDistance
         case .walking:
-          return newData.location.distance(from: lastStationaryLocation) >= self.MinNonStationaryDistance
+          return newData.location.distance(from: lastConsideredLocation) >= 2 * self.MinNonStationaryDistance
         case .stationary:
           return false
         }

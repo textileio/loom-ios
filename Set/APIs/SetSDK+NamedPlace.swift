@@ -10,7 +10,7 @@ public extension SetSDK {
     return nil
   }
 
-  internal func getNamedPlace(_ placeType: SetPlaceType, force: Bool = false) -> SetPlace? {
+  internal func getNamedPlace(_ placeType: SetPlaceType, force: Bool = false, now: Date = Date()) -> SetPlace? {
     switch(placeType){
     case(.home):
       let homeText = "Home"
@@ -28,35 +28,21 @@ public extension SetSDK {
       // check if it is too soon to start guessing
       if SetSDK.instance.placesSketch.places.count <= 4 { return nil }
       let calendar = Calendar.current
-      let today = Date()
       var places = SetSDK.instance.placesSketch.places.sorted(by: { $0.mass > $1.mass })
       let maxMass = places.first?.mass ?? 0.0
       places = places.filter{ $0.mass >= maxMass / 2.0 }
       let home = places
         .flatMap{ place -> (Place, Double)? in
-//          guard let occ = SetSDK.instance.occurrencesSketch.find(byAssociation: place.id) else { return nil }
           let varience = 1.0
           let massRatio = place.mass / maxMass
-          let days = calendar.dateComponents([.day], from: place.lastUpdate, to: today).day!
+          let days = calendar.dateComponents([.day], from: place.lastUpdate, to: now).day!
           let decay = 1.0 - 0.03 * Double(days) // in 30 days home will have decayed
           let transitions = SetSDK.instance.transitionsSketch.visitationCountTo(rightId: place.id)
                           + SetSDK.instance.transitionsSketch.visitationCountFrom(leftId: place.id)
           return (place, massRatio * varience * Double(transitions) * decay)
         }
-        .sorted(by: { $0.1 > $1.1 })
-        .first
+        .sorted(by: { $0.1 > $1.1 }).first
       if let home = home {
-        
-        //print(home.0.id, "occ")
-        //if let occ = occurrencesSketch.find(byAssociation: home.0.id) {
-        //  var x = 0.0
-        //  print(occ.offset)
-        //  while x < 3600 * 24.0 {
-        //    print(x, occ.pdf(x), occ.probWindow(x, withWindow: 60.0 * 45, isCentered: true, withWrap: false))
-        //    x += 60.0 * 10
-        //  }
-        //}
-
         let homePlace = SetPlace(id: home.0.id,
                         location: CLLocationCoordinate2D(latitude: home.0.median[1],
                                                          longitude: home.0.median[0]),
