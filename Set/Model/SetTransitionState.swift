@@ -32,12 +32,12 @@ public struct SetTransitionState {
     return round(end.timeIntervalSince(start))
   }
   
-  public func update(id: String?) -> SetTransitionState {
-    return SetTransitionState(type: type, id: id, start: start, end: end, offset: offset)
+  public func update(id newId: String?) -> SetTransitionState {
+    return SetTransitionState(type: type, id: newId, start: start, end: end, offset: offset)
   }
 
-  public func update(type: StateType) -> SetTransitionState {
-    return SetTransitionState(type: type, id: id, start: start, end: end, offset: offset)
+  public func update(type newType: StateType) -> SetTransitionState {
+    return SetTransitionState(type: newType, id: id, start: start, end: end, offset: offset)
   }
   
   public func extend(end newEnd: Date) -> SetTransitionState {
