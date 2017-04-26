@@ -263,7 +263,7 @@ extension SetSDK {
     var results = matrix
 
     let maxChangeP = results.map{ max($0.leftCheckoutP, $0.rightCheckinP) }.max() ?? 1.0
-    let maxOccurrenceP = results.map{ max($0.leftOccurrenceP, $0.rightOccurrenceP) }.max() ?? 1.0
+    let maxOccurrenceP = results.map{ max((1 - $0.leftOccurrenceP), $0.rightOccurrenceP) }.max() ?? 1.0
     for i in 0..<results.count {
       let row = results[i]
 
@@ -281,7 +281,7 @@ extension SetSDK {
       let cP = min((likelihoodOfArriving * row.timePenalty) * markov / max(likelihoodOfStaying, 0.1), 1.0)
       */
       let changeProbability = (row.leftCheckoutP + row.rightCheckinP) / (2.0 * maxChangeP)
-      let occurrentProbability = (row.rightOccurrenceP - row.leftOccurrenceP) / maxOccurrenceP
+      let occurrentProbability = (row.rightOccurrenceP * (1 - row.leftOccurrenceP)) / maxOccurrenceP
       let markov = row.transitionRatio * (0.8 + (0.2 * row.durationP)) * row.timePenalty
       var cP = max(changeProbability * occurrentProbability * markov, 0.0)
       if useWeekday {
