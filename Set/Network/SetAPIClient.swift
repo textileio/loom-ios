@@ -59,9 +59,9 @@ class SetAPIClient {
       }
   }
 
-  func syncTransitionLogs(_ actions: [SyncAction]) -> Observable<[SyncAction]> {
+  func syncSketches(_ actions: [SyncAction]) -> Observable<[SyncAction]> {
     let actionsJSON = actions.map { $0.toJSON() }
-    return configuration.provider.request(.syncTransitionLogs(clientId: configuration.clientId, userId: configuration.userId, actionsJSON: actionsJSON))
+    return configuration.provider.request(.syncSketches(clientId: configuration.clientId, userId: configuration.userId, actionsJSON: actionsJSON))
       .filterSuccessfulStatusCodes()
       .map { _ in return actions }
       .catchError { error -> Observable<[SyncAction]> in

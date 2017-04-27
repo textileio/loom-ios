@@ -86,7 +86,7 @@ public class SetSDK {
   internal var disposeBag = DisposeBag()
 
   private var syncPoints: SyncPoints!
-  private var syncTransitionLogs: SyncTransitionLogs!
+  private var syncSketches: SyncSketches!
 
   internal var namedPlaces = [(place: SetPlace, lastUpdate: Date)]()
 
@@ -404,17 +404,21 @@ public class SetSDK {
     }
 
     if let realm = realm.value, configuration.usingLogging && configuration.shareUserData && configuration.countryCode == "US" {
-      // Subscribe sync writers to the logs we are interested in persisting
+      // Subscribe sync writers to the sketches we are interested in persisting
       //--------------------------------------------------------------------------------------
       let syncer = RealmSyncer(realm: realm)
-      
-      // Persist log sync actions to local storage
-      transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
 
-      // Persist logs to remote storage
-      syncTransitionLogs = SyncTransitionLogs(realm: realm, apiClient: apiClient)
+      // Refresh sketches that have a Persistable representation
+      syncer.refresh(actionsFor: Place.self)
+
+      // Persist sync actions to local storage
+      transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+      placesUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+
+      // Persist sketches to remote storage
+      syncSketches = SyncSketches(realm: realm, apiClient: apiClient)
     } else {
-      // Create empty subscriber to drive the logs
+      // Create empty subscriber to drive logs
       transitionLogsUpdates.subscribe {}.addDisposableTo(disposeBag)
     }
 
