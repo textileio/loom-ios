@@ -3,7 +3,7 @@ import RealmSwift
 import Realm
 
 let baseRealmConfig = Realm.Configuration(
-  schemaVersion: 6,
+  schemaVersion: 7,
   migrationBlock: { migration, oldSchemaVersion in
     if oldSchemaVersion < 1 {
       migration.deleteData(forType: RealmSetTransitionState.className())
@@ -34,6 +34,11 @@ let baseRealmConfig = Realm.Configuration(
         new!["verticalAccuracy"] = 0.0
         new!["course"] = 0.0
         new!["speed"] = 0.0
+      })
+    }
+    if oldSchemaVersion < 7 {
+      migration.enumerateObjects(ofType: SyncAction.className(), { old, new in
+        new!["created"] = Date()
       })
     }
   },

@@ -8,7 +8,7 @@ enum SetAPI {
   case refreshToken(expiredToken: String, refreshToken: String)
   case uploadPoints(clientId: String, userId: String, pointsJSON: [[String: Any]])
   case getPoints(clientId: String, userId: String, start: Date, stop: Date)
-  case syncTransitionLogs(clientId: String, userId: String, actionsJSON: [[String: Any]])
+  case syncSketches(clientId: String, userId: String, actionsJSON: [[String: Any]])
 }
 
 extension SetAPI: TargetType {
@@ -32,8 +32,8 @@ extension SetAPI: TargetType {
       return "/auth/access_token"
     case .uploadPoints(let clientId, let userId, _), .getPoints(let clientId, let userId, _, _):
       return "/applications/\(clientId)/users/\(userId)/points"
-    case .syncTransitionLogs(let clientId, let userId, _):
-      return "/applications/\(clientId)/users/\(userId)/logs/transitions"
+    case .syncSketches(let clientId, let userId, _):
+      return "/applications/\(clientId)/users/\(userId)/sketches"
     }
   }
 
@@ -41,7 +41,7 @@ extension SetAPI: TargetType {
     switch self {
     case .registerUser, .uploadPoints:
       return .put
-    case .registerClient, .createUser, .refreshToken, .syncTransitionLogs:
+    case .registerClient, .createUser, .refreshToken, .syncSketches:
       return .post
     case .getPoints:
       return .get
@@ -77,7 +77,7 @@ extension SetAPI: TargetType {
         "start": start.iso8601,
         "stop": stop.iso8601
       ]
-    case .syncTransitionLogs(_, _, let actionsJSON):
+    case .syncSketches(_, _, let actionsJSON):
       return [
         "actions": actionsJSON
       ]
@@ -95,14 +95,14 @@ extension SetAPI: TargetType {
 
   var task: Task {
     switch self {
-    case .registerClient, .registerUser, .createUser, .refreshToken, .uploadPoints, .getPoints, .syncTransitionLogs:
+    case .registerClient, .registerUser, .createUser, .refreshToken, .uploadPoints, .getPoints, .syncSketches:
       return .request
     }
   }
 
   var parameterEncoding: Moya.ParameterEncoding {
     switch self {
-    case .registerClient, .registerUser, .createUser, .refreshToken, .uploadPoints, .syncTransitionLogs:
+    case .registerClient, .registerUser, .createUser, .refreshToken, .uploadPoints, .syncSketches:
       return JSONEncoding.default
     case .getPoints:
       return URLEncoding.queryString
@@ -120,7 +120,7 @@ extension SetAPI {
       return .none
     case .registerUser, .createUser:
         return .client
-    case .uploadPoints, .getPoints, .syncTransitionLogs:
+    case .uploadPoints, .getPoints, .syncSketches:
       return .user
     default:
       return .none

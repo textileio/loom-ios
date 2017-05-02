@@ -3,7 +3,7 @@ import RxSwift
 import RxRealm
 import Action
 
-class SyncTransitionLogs {
+class SyncSketches {
 
   private let realm: Realm
   private let apiClient: SetAPIClient
@@ -11,14 +11,14 @@ class SyncTransitionLogs {
 
   private let disposeBag = DisposeBag()
 
-  private let MinBatchSize = 1
-  private let MinBatchSizeNoWifi = 1
+  private let MinBatchSize = 12
+  private let MinBatchSizeNoWifi = 12
   private let MaxBatchSize = 10000
 
-  private lazy var syncTransitionLogsAction: Action<Void, Void> = Action(
+  private lazy var syncSketchesAction: Action<Void, Void> = Action(
     enabledIf: self.reachabilityService.reachability.map { $0.reachable },
     workFactory: { _ -> Observable<Void> in
-      return self.syncTransitionLogs()
+      return self.syncSketches()
   }
   )
 
@@ -27,18 +27,16 @@ class SyncTransitionLogs {
     self.apiClient = apiClient
     reachabilityService = try! DefaultReachabilityService()
 
-    let transitionLogActions = realm.objects(SyncAction.self)
-      .filter("type == %@", SyncableType.transitionLog.rawValue)
-    Observable.collection(from: transitionLogActions)
+    let actions = realm.objects(SyncAction.self)
+    Observable.collection(from: actions)
       .subscribe(onNext: { [weak self]  _ in
-        self?.syncTransitionLogsAction.execute()
+        self?.syncSketchesAction.execute()
       })
       .addDisposableTo(disposeBag)
   }
 
-  private func syncTransitionLogs() -> Observable<Void> {
-    return Observable.just(realm.objects(SyncAction.self)
-      .filter("type == %@", SyncableType.transitionLog.rawValue))
+  private func syncSketches() -> Observable<Void> {
+    return Observable.just(realm.objects(SyncAction.self).sorted(byKeyPath: "created", ascending: true))
       .withLatestFrom(reachabilityService.reachability) { $0 }
       .flatMap { actions, reachabilityStatus -> Observable<[SyncAction]> in
         switch reachabilityStatus {
@@ -50,12 +48,12 @@ class SyncTransitionLogs {
           } else if viaWiFi && actions.count < self.MinBatchSize {
             return Observable.empty()
           } else {
-            // Get up to max point and sync, calling recursively when done
+            // Get up to max and sync, calling recursively when done
             guard actions.count > 0 else { return Observable.empty() }
             let endCount = min(self.MaxBatchSize, actions.count)
             let actionsToUpload = actions[0..<endCount]
             let actionsArray = Array(actionsToUpload)
-            return self.apiClient.syncTransitionLogs(actionsArray)
+            return self.apiClient.syncSketches(actionsArray)
           }
         }
       }
@@ -63,7 +61,7 @@ class SyncTransitionLogs {
         return self.deleteObjects(actions)
       }
       .flatMap { _ in
-        return self.syncTransitionLogs()
+        return self.syncSketches()
       }
   }
 
