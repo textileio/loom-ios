@@ -140,34 +140,6 @@ public class SetSDK {
     
     return (lastKnownState: lastKnown, lastState: last, stateChanges: changes)
   }
-  
-  fileprivate func testSync(begin: Date, end: Date) {
-    guard let configuration = configuration else { return }
-    self.shutDown()
-
-    let locationService = SyncedPointsLocationService(apiClient: apiClient, start: begin, stop: end)
-
-    let newConfiguration = SetConfiguration(
-      clientId: configuration.clientId,
-      clientSecret: configuration.clientSecret,
-      userId: configuration.userId,
-      bundleId: configuration.bundleId,
-      countryCode: configuration.countryCode,
-      usingPersistence: false,
-      usingLogging: false,
-      locationService: locationService,
-      provider: configuration.provider
-    )
-
-    launch(withConfiguration: newConfiguration, validatingAppToken: false) { _ in }
-
-    self.resetRealm()
-
-    locationService.locationData.subscribe(onCompleted: {
-      print("DONE")
-    })
-    .addDisposableTo(disposeBag)
-  }
 
   /// Trigger the promt for the user to allow location data access
   public func promtForLocationAccess() {

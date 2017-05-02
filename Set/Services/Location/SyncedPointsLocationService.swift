@@ -1,11 +1,12 @@
 import RxSwift
 
 class SyncedPointsLocationService: LocationService {
-  
+
+  var apiClient: SetAPIClient!
+
   lazy var locationData: Observable<SetPoint> = self.locationsSubject.asObservable()
   private let locationsSubject = PublishSubject<SetPoint>()
-  
-  private let apiClient: SetAPIClient
+
   private let begin: Date
   private let end: Date
   
@@ -49,8 +50,7 @@ class SyncedPointsLocationService: LocationService {
     disposeBag = DisposeBag()
   }
   
-  init(apiClient: SetAPIClient, start: Date, stop: Date) {
-    self.apiClient = apiClient
+  init(start: Date, stop: Date) {
     self.begin = start
     self.end = stop
   }
