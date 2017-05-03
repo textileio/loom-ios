@@ -164,10 +164,6 @@ public class SetSDK {
        SetSDK.launch(configuration: configuration, completion: completionHandler)
    */
   public func launch(withConfiguration configuration: SetConfiguration, completion: @escaping (SetError?) -> ()) {
-    launch(withConfiguration: configuration, validatingAppToken: true, completion: completion)
-  }
-
-  private func launch(withConfiguration configuration: SetConfiguration, validatingAppToken: Bool = true, completion: @escaping (SetError?) -> ()) {
 
     self.configuration = configuration
     self.apiClient = SetAPIClient(configuration: configuration)
@@ -205,9 +201,7 @@ public class SetSDK {
       }
       .map { _ in () }
 
-    let registration = validatingAppToken ? serverRegistration : Observable.just(())
-
-    registration
+    serverRegistration
       .subscribe(onNext: { [weak self] _ in
         self?.startModel(withConfiguration: configuration)
         DispatchQueue.main.async {
