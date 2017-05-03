@@ -17,6 +17,7 @@ public struct SetConfiguration {
   internal let locationService: LocationService
   internal let provider: AuthenticatedProvider
   internal let inMemoryRealm: Bool
+  internal let resetRealm: Bool
   internal var syncToServer: Bool {
     return shareUserData && countryCode == "US" && (locationService is SetLocationService || locationService is MockLocationService)
   }
@@ -43,10 +44,10 @@ public struct SetConfiguration {
       plugins: [AuthenticationHeaderPlugin(), NetworkLoggerPlugin(verbose: true)]
     )
     
-    self.init(clientId: clientId, clientSecret: clientSecret, userId: userId, shareUserData: shareUserData, bundleId: bundleId, countryCode: countryCode, locationService: SetLocationService(), provider: provider, inMemoryRealm: false)
+    self.init(clientId: clientId, clientSecret: clientSecret, userId: userId, shareUserData: shareUserData, bundleId: bundleId, countryCode: countryCode, locationService: SetLocationService(), provider: provider, inMemoryRealm: false, resetRealm: false)
   }
   
-  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, locationService: LocationService = SetLocationService(), provider: AuthenticatedProvider, inMemoryRealm: Bool = false) {
+  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, locationService: LocationService = SetLocationService(), provider: AuthenticatedProvider, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
     self.clientId = clientId
     self.clientSecret = clientSecret
     self.userId = userId
@@ -56,6 +57,7 @@ public struct SetConfiguration {
     self.locationService = locationService
     self.provider = provider
     self.inMemoryRealm = inMemoryRealm
+    self.resetRealm = resetRealm
   }
   
   internal func subjectId(forTokenScope tokenScope: TokenScope) -> String? {
@@ -188,6 +190,12 @@ public class SetSDK {
       return
     }
 
+    if configuration.resetRealm {
+      try! realm.value?.write {
+        realm.value?.deleteAll()
+      }
+    }
+
     TokenData.initialize(realm: realm.value!)
 
     let clientToken = TokenData.instance.tokenForScope(.client)
@@ -237,13 +245,10 @@ public class SetSDK {
    */
   public func shutDown() {
     configuration?.locationService.stop()
+    realm.value = nil
+    configuration = nil
+    apiClient = nil
     disposeBag = DisposeBag()
-  }
-
-  internal func resetRealm() {
-    try! realm.value?.write {
-      realm.value?.deleteAll()
-    }
   }
 
   private func startModel(withConfiguration configuration: SetConfiguration) {
