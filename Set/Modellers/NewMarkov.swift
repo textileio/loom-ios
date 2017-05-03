@@ -19,13 +19,14 @@ struct ModelMatrixRow {
   var rightCheckoutP: Double
   var rightOccurrenceP: Double
   var rightWeekdayP: Double
+  var rightObservations: Int
 
   var durationP: Double
   var timePenalty: Double
 
   var computedP: Double?
 
-  init(leftId: String, rightId: String, knownTransitions: Int, transitionRatio: Double, departureTime: Date, arrivalTime: Date, leftCheckinP: Double, leftCheckoutP: Double, leftOccurrenceP: Double, leftWeekdayP: Double, rightCheckinP: Double, rightCheckoutP: Double, rightOccurrenceP: Double, rightWeekdayP: Double, durationP: Double, timePenalty: Double, computedP: Double?) {
+  init(leftId: String, rightId: String, knownTransitions: Int, transitionRatio: Double, departureTime: Date, arrivalTime: Date, leftCheckinP: Double, leftCheckoutP: Double, leftOccurrenceP: Double, leftWeekdayP: Double, rightCheckinP: Double, rightCheckoutP: Double, rightOccurrenceP: Double, rightWeekdayP: Double, rightObservations:Int, durationP: Double, timePenalty: Double, computedP: Double?) {
     self.leftId = leftId
     self.rightId = rightId
     self.knownTransitions = knownTransitions
@@ -42,6 +43,7 @@ struct ModelMatrixRow {
     self.rightCheckoutP = rightCheckoutP
     self.rightOccurrenceP = rightOccurrenceP
     self.rightWeekdayP = rightWeekdayP
+    self.rightObservations = rightObservations
 
     self.durationP = durationP
     self.timePenalty = timePenalty
@@ -215,48 +217,50 @@ extension SetSDK {
     let resultMatrix = computeMatrix(leftId: leftId, targets: targets, transitionCount: allTransitionsCount, times: searchTimes, duration: useableDuration)
     let topProbs = calculateRankedProbabilities(targets: targets, matrix: resultMatrix, useWeekday: useWeekday, fromUnknown: fromUnknown, searchSpace: searchSpace, startTime: time, duration: duration)
 
-//    print(
-//      "leftId,",
-//      "rightId,",
-//      "departureTime,",
-//      "arrivalTime,",
-//      "timePenalty,",
-//      "leftCheckoutP,",
-//      "leftOccurrenceP,",
-//      "leftP,",
-//      "rightCheckinP,",
-//      "rightOccurrenceP,",
-//      "rightCheckoutP,",
-//      "rightP,",
-//      "useWeekday,",
-//      "rightWeekdayP,",
-//      "transitionRatio,",
-//      "durationP,",
-//      "transP,",
-//      "computedP"
-//    )
-//    for row in topProbs {
-//      print(
-//        row.leftId, ",",
-//        row.rightId, ",",
-//        row.departureTime, ",",
-//        row.arrivalTime, ",",
-//        row.timePenalty, ",",
-//        row.leftCheckoutP, ",",
-//        row.leftOccurrenceP, ",",
-//        ((1 - row.leftCheckoutP) + row.leftOccurrenceP) / 2.0, ",",
-//        row.rightCheckinP, ",",
-//        row.rightOccurrenceP, ",",
-//        row.rightCheckoutP, ",",
-//        (row.rightCheckinP + row.rightOccurrenceP + (1 - row.rightCheckoutP)), ",",
-//        useWeekday, ",",
-//        row.rightWeekdayP, ",",
-//        row.transitionRatio, ",",
-//        row.durationP, ",",
-//        row.transitionRatio * (0.8 + (0.2 * row.durationP)), ",",
-//        row.computedP
-//      )
-//    }
+    print(
+      "leftId,",
+      "rightId,",
+      "departureTime,",
+      "arrivalTime,",
+      "timePenalty,",
+      "leftCheckoutP,",
+      "leftOccurrenceP,",
+      "leftP,",
+      "rightCheckinP,",
+      "rightOccurrenceP,",
+      "rightCheckoutP,",
+      "rightP,",
+      "rightWeekdayP,",
+      "rightObservations,",
+      "useWeekday,",
+      "transitionRatio,",
+      "durationP,",
+      "transP,",
+      "computedP"
+    )
+    for row in topProbs {
+      print(
+        row.leftId, ",",
+        row.rightId, ",",
+        row.departureTime, ",",
+        row.arrivalTime, ",",
+        row.timePenalty, ",",
+        row.leftCheckoutP, ",",
+        row.leftOccurrenceP, ",",
+        ((1 - row.leftCheckoutP) + row.leftOccurrenceP) / 2.0, ",",
+        row.rightCheckinP, ",",
+        row.rightOccurrenceP, ",",
+        row.rightCheckoutP, ",",
+        (row.rightCheckinP + row.rightOccurrenceP + (1 - row.rightCheckoutP)), ",",
+        row.rightWeekdayP, ",",
+        row.rightObservations, ",",
+        useWeekday, ",",
+        row.transitionRatio, ",",
+        row.durationP, ",",
+        row.transitionRatio * (0.8 + (0.2 * row.durationP)), ",",
+        row.computedP
+      )
+    }
     return topProbs
   }
 
@@ -280,15 +284,18 @@ extension SetSDK {
           rightDenom += 0
         }
         likelihoodOfArriving /= rightDenom
-        cP = min((likelihoodOfArriving * row.timePenalty) * row.transitionRatio / max(likelihoodOfStaying, 0.01), 1.0)
+        let weight = Double(min(row.rightObservations, 7)) / 7.0
+        cP = weight * min((likelihoodOfArriving) * row.transitionRatio / max(likelihoodOfStaying, 0.01), 1.0)
       } else { // calculate likelihood from a known
-        let changeProbability = (row.leftCheckoutP + row.rightCheckinP) / (2.0 * maxChangeP)
-        let occurrentProbability = (row.rightOccurrenceP * (1 - row.leftOccurrenceP)) / maxOccurrenceP
-        let markov = row.transitionRatio * (0.8 + (0.2 * row.durationP)) * row.timePenalty
+        let changeProbability = (row.leftCheckoutP * row.rightCheckinP) / pow(maxChangeP, 2)
+        let occurrentProbability = (row.rightOccurrenceP * (1 - row.leftOccurrenceP)) / pow(maxOccurrenceP, 2)
+        let markov = row.transitionRatio * (0.4 + (0.4 * row.durationP)) //* row.timePenalty
         cP = max(changeProbability * occurrentProbability * markov, 0.0)
         if useWeekday {
           cP *= max(min(row.rightWeekdayP, 1.0), 0.1)
         }
+        let weight = Double(min(row.rightObservations, 7)) / 7.0
+        cP *= weight
       }
       results[i].computedP = cP //pRL * penalty
     }
@@ -347,9 +354,9 @@ extension SetSDK {
           rightCheckoutP: rightPs.checkoutP,
           rightOccurrenceP: rightPs.occurrenceP,
           rightWeekdayP: rightPs.weekdayP,
+          rightObservations: rightPs.observations,
 
           durationP: durProb,
-
           timePenalty: 1.0 - (X.timeIntervalSince(firstTime) / (24.0 * 60.0 * 60)),
           computedP: nil))
       }
@@ -448,7 +455,7 @@ extension SetSDK {
   }
 
   /* Predict the Prob of checking into a Place atTime  */
-  func placeProbabilities(byAssociation: String, atTime: Date) -> (occurrenceP: Double, checkinP: Double, checkoutP: Double, weekdayP: Double) {
+  func placeProbabilities(byAssociation: String, atTime: Date) -> (observations: Int, occurrenceP: Double, checkinP: Double, checkoutP: Double, weekdayP: Double) {
     var occProb = 0.0
     // First find Prob of just being there *at all*
     if let occ = occurrencesSketch.find(byAssociation: byAssociation) {
@@ -464,7 +471,9 @@ extension SetSDK {
     }
 
     var cinProb = 0.0
+    var seen = 0
     if let cin = checkInSketch.find(byAssociation: byAssociation) {
+      seen = cin.count
       // check that we have ever seen evidence of a checkin near this time.
       // if only 1 checkin ever, it will create a 30min window at least
       let X = checkInSketch.valueOf(atTime, withOffset: cin.offset)
@@ -499,13 +508,13 @@ extension SetSDK {
     if let daily = weekDaySketch.find(byAssociation: byAssociation) {
       let dayOfWeek = weekDaySketch.valueOf(atTime, withOffset: daily.offset)
       if dayOfWeek < daily.domainMin || dayOfWeek > daily.domainMax {
-        weekDayProb = 0.1
+        weekDayProb = 0.05
       } else {
         // Setting withWindow = 0 should just give us plain old PDF
         weekDayProb = max(daily.probWindow(dayOfWeek, withWindow: 1.0, isCentered: true, withWrap: false), 0.05)
       }
     }
-    return (occurrenceP: occProb, checkinP: cinProb, checkoutP: cotProb, weekdayP: weekDayProb)
+    return (observations: seen, occurrenceP: occProb, checkinP: cinProb, checkoutP: cotProb, weekdayP: weekDayProb)
   }
 }
 
