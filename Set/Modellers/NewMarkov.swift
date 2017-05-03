@@ -217,50 +217,50 @@ extension SetSDK {
     let resultMatrix = computeMatrix(leftId: leftId, targets: targets, transitionCount: allTransitionsCount, times: searchTimes, duration: useableDuration)
     let topProbs = calculateRankedProbabilities(targets: targets, matrix: resultMatrix, useWeekday: useWeekday, fromUnknown: fromUnknown, searchSpace: searchSpace, startTime: time, duration: duration)
 
-    print(
-      "leftId,",
-      "rightId,",
-      "departureTime,",
-      "arrivalTime,",
-      "timePenalty,",
-      "leftCheckoutP,",
-      "leftOccurrenceP,",
-      "leftP,",
-      "rightCheckinP,",
-      "rightOccurrenceP,",
-      "rightCheckoutP,",
-      "rightP,",
-      "rightWeekdayP,",
-      "rightObservations,",
-      "useWeekday,",
-      "transitionRatio,",
-      "durationP,",
-      "transP,",
-      "computedP"
-    )
-    for row in topProbs {
-      print(
-        row.leftId, ",",
-        row.rightId, ",",
-        row.departureTime, ",",
-        row.arrivalTime, ",",
-        row.timePenalty, ",",
-        row.leftCheckoutP, ",",
-        row.leftOccurrenceP, ",",
-        ((1 - row.leftCheckoutP) + row.leftOccurrenceP) / 2.0, ",",
-        row.rightCheckinP, ",",
-        row.rightOccurrenceP, ",",
-        row.rightCheckoutP, ",",
-        (row.rightCheckinP + row.rightOccurrenceP + (1 - row.rightCheckoutP)), ",",
-        row.rightWeekdayP, ",",
-        row.rightObservations, ",",
-        useWeekday, ",",
-        row.transitionRatio, ",",
-        row.durationP, ",",
-        row.transitionRatio * (0.8 + (0.2 * row.durationP)), ",",
-        row.computedP
-      )
-    }
+//    print(
+//      "leftId,",
+//      "rightId,",
+//      "departureTime,",
+//      "arrivalTime,",
+//      "timePenalty,",
+//      "leftCheckoutP,",
+//      "leftOccurrenceP,",
+//      "leftP,",
+//      "rightCheckinP,",
+//      "rightOccurrenceP,",
+//      "rightCheckoutP,",
+//      "rightP,",
+//      "rightWeekdayP,",
+//      "rightObservations,",
+//      "useWeekday,",
+//      "transitionRatio,",
+//      "durationP,",
+//      "transP,",
+//      "computedP"
+//    )
+//    for row in topProbs {
+//      print(
+//        row.leftId, ",",
+//        row.rightId, ",",
+//        row.departureTime, ",",
+//        row.arrivalTime, ",",
+//        row.timePenalty, ",",
+//        row.leftCheckoutP, ",",
+//        row.leftOccurrenceP, ",",
+//        ((1 - row.leftCheckoutP) + row.leftOccurrenceP) / 2.0, ",",
+//        row.rightCheckinP, ",",
+//        row.rightOccurrenceP, ",",
+//        row.rightCheckoutP, ",",
+//        (row.rightCheckinP + row.rightOccurrenceP + (1 - row.rightCheckoutP)), ",",
+//        row.rightWeekdayP, ",",
+//        row.rightObservations, ",",
+//        useWeekday, ",",
+//        row.transitionRatio, ",",
+//        row.durationP, ",",
+//        row.transitionRatio * (0.8 + (0.2 * row.durationP)), ",",
+//        row.computedP
+//      )
+//    }
     return topProbs
   }
 
@@ -276,7 +276,6 @@ extension SetSDK {
       // p(R|L) = p(L|R) * p(R) / p(L)
       var cP = 0.0
       if fromUnknown { // calculate destination likelihood given that this is an unknown
-        let likelihoodOfStaying = ((1 - row.leftCheckoutP) + row.leftOccurrenceP) / 2.0
         var likelihoodOfArriving = (row.rightCheckinP + row.rightOccurrenceP + (1 - row.rightCheckoutP))
         var rightDenom = 3.0
         if useWeekday {
@@ -285,7 +284,7 @@ extension SetSDK {
         }
         likelihoodOfArriving /= rightDenom
         let weight = Double(min(row.rightObservations, 7)) / 7.0
-        cP = weight * min((likelihoodOfArriving) * row.transitionRatio / max(likelihoodOfStaying, 0.01), 1.0)
+        cP = weight * likelihoodOfArriving * row.transitionRatio * row.timePenalty
       } else { // calculate likelihood from a known
         let changeProbability = (row.leftCheckoutP * row.rightCheckinP) / pow(maxChangeP, 2)
         let occurrentProbability = (row.rightOccurrenceP * (1 - row.leftOccurrenceP)) / pow(maxOccurrenceP, 2)

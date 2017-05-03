@@ -21,11 +21,16 @@ public extension SetSDK {
         label = home.label
       }
 
+//      let place = SetPlace(id: "C5DC37A3-FD14-40C8-A92B-B1ABD0E3727F",
+//                           location: CLLocationCoordinate2D(
+//                            latitude: 0.0,
+//                            longitude: 0.0),
+//                           label: nil)
       let place = SetPlace(id: lastKnownPlace.id,
-             location: CLLocationCoordinate2D(
-                  latitude: lastKnownPlace.median[1],
-                  longitude: lastKnownPlace.median[0]),
-             label: label)
+                           location: CLLocationCoordinate2D(
+                            latitude: lastKnownPlace.median[1],
+                            longitude: lastKnownPlace.median[0]),
+                           label: label)
 
       state = .place(data: (place: place,
                      bounds: stateBounds,
