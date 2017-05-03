@@ -10,21 +10,6 @@ class SetLocationService: NSObject, LocationService {
     case short = 60.0
   }
 
-  lazy private(set) var authorized: Observable<Bool> = Observable.deferred { _ -> Observable<CLAuthorizationStatus> in
-    let status = CLLocationManager.authorizationStatus()
-    return self.locationManager
-      .rx.didChangeAuthorizationStatus
-      .startWith(status)
-    }
-    .map {
-      switch $0 {
-      case .authorizedAlways:
-        return true
-      default:
-        return false
-      }
-    }
-
   private var lastLocations = [CLLocation]()
   private var lastGoodLocations: Variable<[CLLocation]> = Variable([])
   lazy private(set) var locationData: Observable<SetPoint> = self.lastGoodLocations.asObservable()
@@ -49,6 +34,12 @@ class SetLocationService: NSObject, LocationService {
   private var waitTimer: Timer?
   private var task: UIBackgroundTaskIdentifier = UIBackgroundTaskInvalid
   private var currentActivityType = SetActivityType.stationary
+
+  // Kalman filter params
+  private let KalmanMinAccuracy = 1.0
+  private var kalmanVariance: Double?
+  private var kalmanTime: Double?
+  private var kalmanLocation: CLLocation?
 
   override init() {
     super.init()
