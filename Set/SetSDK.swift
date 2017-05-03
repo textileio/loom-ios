@@ -15,7 +15,6 @@ public struct SetConfiguration {
   internal let bundleId: String?
   internal let countryCode: String?
   internal let usingPersistence: Bool
-  internal let usingLogging: Bool
   internal let locationService: LocationService
   internal let provider: AuthenticatedProvider
 
@@ -32,10 +31,10 @@ public struct SetConfiguration {
       plugins: [AuthenticationHeaderPlugin(), NetworkLoggerPlugin(verbose: true)]
     )
     
-    self.init(clientId: clientId, clientSecret: clientSecret, userId: userId, shareUserData: shareUserData, bundleId: bundleId, countryCode: countryCode, usingPersistence: true, usingLogging: true, locationService: SetLocationService(), provider: provider)
+    self.init(clientId: clientId, clientSecret: clientSecret, userId: userId, shareUserData: shareUserData, bundleId: bundleId, countryCode: countryCode, usingPersistence: true, locationService: SetLocationService(), provider: provider)
   }
   
-  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, usingPersistence: Bool = false, usingLogging: Bool = false, locationService: LocationService = SetLocationService(), provider: AuthenticatedProvider) {
+  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, usingPersistence: Bool = false, locationService: LocationService = SetLocationService(), provider: AuthenticatedProvider) {
     self.clientId = clientId
     self.clientSecret = clientSecret
     self.userId = userId
@@ -43,7 +42,6 @@ public struct SetConfiguration {
     self.bundleId = bundleId
     self.countryCode = countryCode
     self.usingPersistence = usingPersistence
-    self.usingLogging = usingLogging
     self.locationService = locationService
     self.provider = provider
   }
@@ -375,7 +373,7 @@ public class SetSDK {
       checkOutUpdates.subscribe {}.addDisposableTo(disposeBag)
     }
 
-    if let realm = realm.value, configuration.usingLogging && configuration.shareUserData && configuration.countryCode == "US" {
+    if let realm = realm.value, configuration.shareUserData && configuration.countryCode == "US" {
       // Subscribe sync writers to the sketches we are interested in persisting
       //--------------------------------------------------------------------------------------
       let syncer = RealmSyncer(realm: realm)
