@@ -16,8 +16,18 @@ public struct SetConfiguration {
   internal let countryCode: String?
   internal let locationService: LocationService
   internal let provider: AuthenticatedProvider
+  internal let inMemoryRealm: Bool
   internal var syncToServer: Bool {
     return shareUserData && countryCode == "US" && (locationService is SetLocationService || locationService is MockLocationService)
+  }
+  internal var realmConfig: Realm.Configuration {
+    var config = baseRealmConfig
+    if inMemoryRealm {
+      config.inMemoryIdentifier = userId
+    } else {
+      config.fileURL = config.fileURL!.deletingLastPathComponent().appendingPathComponent("\(userId).realm")
+    }
+    return config
   }
 
   public init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false) {
@@ -33,10 +43,10 @@ public struct SetConfiguration {
       plugins: [AuthenticationHeaderPlugin(), NetworkLoggerPlugin(verbose: true)]
     )
     
-    self.init(clientId: clientId, clientSecret: clientSecret, userId: userId, shareUserData: shareUserData, bundleId: bundleId, countryCode: countryCode, locationService: SetLocationService(), provider: provider)
+    self.init(clientId: clientId, clientSecret: clientSecret, userId: userId, shareUserData: shareUserData, bundleId: bundleId, countryCode: countryCode, locationService: SetLocationService(), provider: provider, inMemoryRealm: false)
   }
   
-  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, locationService: LocationService = SetLocationService(), provider: AuthenticatedProvider) {
+  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, locationService: LocationService = SetLocationService(), provider: AuthenticatedProvider, inMemoryRealm: Bool = false) {
     self.clientId = clientId
     self.clientSecret = clientSecret
     self.userId = userId
@@ -45,6 +55,7 @@ public struct SetConfiguration {
     self.countryCode = countryCode
     self.locationService = locationService
     self.provider = provider
+    self.inMemoryRealm = inMemoryRealm
   }
   
   internal func subjectId(forTokenScope tokenScope: TokenScope) -> String? {
@@ -171,7 +182,7 @@ public class SetSDK {
     // TODO: Validate user id format?
 
     do {
-      try createRealm(userId: configuration.userId)
+      realm.value = try Realm(configuration: configuration.realmConfig)
     } catch {
       completion(.internalError)
       return
@@ -441,11 +452,4 @@ public class SetSDK {
 
     transitionLogsSketch = TransitionLogs()
   }
-
-  private func createRealm(userId: String) throws {
-    var config = baseRealmConfig
-    config.fileURL = config.fileURL!.deletingLastPathComponent().appendingPathComponent("\(userId).realm")
-    realm.value = try Realm(configuration: config)
-  }
-
 }
