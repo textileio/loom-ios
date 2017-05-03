@@ -14,9 +14,11 @@ public struct SetConfiguration {
   public let shareUserData: Bool
   internal let bundleId: String?
   internal let countryCode: String?
-  internal let usingPersistence: Bool
   internal let locationService: LocationService
   internal let provider: AuthenticatedProvider
+  internal var syncToServer: Bool {
+    return shareUserData && countryCode == "US" && (locationService is SetLocationService || locationService is MockLocationService)
+  }
 
   public init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false) {
 
@@ -31,17 +33,16 @@ public struct SetConfiguration {
       plugins: [AuthenticationHeaderPlugin(), NetworkLoggerPlugin(verbose: true)]
     )
     
-    self.init(clientId: clientId, clientSecret: clientSecret, userId: userId, shareUserData: shareUserData, bundleId: bundleId, countryCode: countryCode, usingPersistence: true, locationService: SetLocationService(), provider: provider)
+    self.init(clientId: clientId, clientSecret: clientSecret, userId: userId, shareUserData: shareUserData, bundleId: bundleId, countryCode: countryCode, locationService: SetLocationService(), provider: provider)
   }
   
-  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, usingPersistence: Bool = false, locationService: LocationService = SetLocationService(), provider: AuthenticatedProvider) {
+  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, locationService: LocationService = SetLocationService(), provider: AuthenticatedProvider) {
     self.clientId = clientId
     self.clientSecret = clientSecret
     self.userId = userId
     self.shareUserData = shareUserData
     self.bundleId = bundleId
     self.countryCode = countryCode
-    self.usingPersistence = usingPersistence
     self.locationService = locationService
     self.provider = provider
   }
@@ -241,12 +242,7 @@ public class SetSDK {
   }
 
   private func startModel(withConfiguration configuration: SetConfiguration) {
-    if configuration.usingPersistence {
-      // Initialize all the components with state already stored in Realm
-      createModelComponentsFromRealm()
-    } else {
-      createEmptyModelComponents()
-    }
+    createModelComponents()
 
     // Wire together all the components via Observalbes
     //---------------------------------------------------------------------------------------
@@ -330,50 +326,40 @@ public class SetSDK {
     let durationsUpdates = transitionsUpdates
       .updateSketch(durations: durationsSketch)
 
-    if let realm = realm.value, configuration.usingPersistence {
-      // Subscribe database writers to the components we are interested in persisting
-      //--------------------------------------------------------------------------------------
-      let mapper = RealmMapper(realm: realm)
+    let realm = self.realm.value! // TODO: Remove this
 
-      // Only write points to Realm for syncing if we're using the real location service
-      // and our SetConfiguration is set to share user data
-      if configuration.shareUserData && configuration.countryCode == "US" && configuration.locationService is SetLocationService {
-        rawLocationData
-          .subscribe(mapper.writer())
-          .addDisposableTo(disposeBag)
-        syncPoints = SyncPoints(realm: realm, apiClient: apiClient)
-      }
+    // Subscribe database writers to the components we are interested in persisting
+    //--------------------------------------------------------------------------------------
+    let mapper = RealmMapper(realm: realm)
 
-      // Persist state to local storage
-      placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      checkOutIn.arrivalStatuses.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      checkOutIn.lastKnownState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      checkOutIn.uncertainState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      checkOutIn.uncertainState.asObservable().filter { $0 == nil }.subscribe(onNext: { _ in
-        try! self.realm.value?.write {
-          self.realm.value?.objects(RealmSetTransitionState.self).filter("type == %@", SetTransitionState.StateType.uncertain.rawValue).forEach {
-            self.realm.value?.delete($0)
-          }
+    // Persist state to local storage
+    placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+    checkOutIn.arrivalStatuses.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
+    checkOutIn.lastKnownState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+    checkOutIn.uncertainState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+    checkOutIn.uncertainState.asObservable().filter { $0 == nil }.subscribe(onNext: { _ in
+      try! self.realm.value?.write {
+        self.realm.value?.objects(RealmSetTransitionState.self).filter("type == %@", SetTransitionState.StateType.uncertain.rawValue).forEach {
+          self.realm.value?.delete($0)
         }
-      })
-      .addDisposableTo(disposeBag)
-      occurrencesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      weekDayUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      transitionsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      checkInUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      checkOutUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-    } else {
+      }
+    })
+    .addDisposableTo(disposeBag)
+    occurrencesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+    weekDayUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+    transitionsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+    durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+    checkInUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+    checkOutUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
-      // Create empty subscribers to drive the system
-      occurrencesUpdates.subscribe {}.addDisposableTo(disposeBag)
-      weekDayUpdates.subscribe {}.addDisposableTo(disposeBag)
-      durationsUpdates.subscribe {}.addDisposableTo(disposeBag)
-      checkInUpdates.subscribe {}.addDisposableTo(disposeBag)
-      checkOutUpdates.subscribe {}.addDisposableTo(disposeBag)
-    }
+    if configuration.syncToServer {
+      // Write points to Realm for syncing and create SyncPoints to do the syncing to server
+      //--------------------------------------------------------------------------------------
+      rawLocationData
+        .subscribe(mapper.writer())
+        .addDisposableTo(disposeBag)
+      syncPoints = SyncPoints(realm: realm, apiClient: apiClient)
 
-    if let realm = realm.value, configuration.shareUserData && configuration.countryCode == "US" {
       // Subscribe sync writers to the sketches we are interested in persisting
       //--------------------------------------------------------------------------------------
       let syncer = RealmSyncer(realm: realm)
@@ -389,7 +375,7 @@ public class SetSDK {
       syncSketches = SyncSketches(realm: realm, apiClient: apiClient)
     } else {
       // Create empty subscriber to drive logs
-      transitionLogsUpdates.subscribe {}.addDisposableTo(disposeBag)
+      transitionLogsUpdates.subscribe {}.addDisposableTo(disposeBag) // TODO: Does this need to happen?
     }
 
     // Make raw location data public
@@ -402,34 +388,7 @@ public class SetSDK {
     configuration.locationService.start()
   }
 
-  private func createEmptyModelComponents() {
-    checkOutIn = SetCheckOutIn()
-    placesSketch = Places(kmax: 2)
-    transitionsSketch = Transitions()
-    occurrencesSketch = Occurrences(basis: .day)
-    weekDaySketch = Occurrences(basis: .weekday)
-    durationsSketch = Durations()
-    checkOutSketch = Occurrences(basis: .day)
-    checkInSketch = Occurrences(basis: .day)
-    transitionLogsSketch = TransitionLogs()
-  }
-
-  private func createModelComponentsFromRealm() {
-
-//    if let realm = realm.value {
-//      print("write")
-//      try! realm.write {
-//        for hist in realm.objects(RealmHistogram.self) {
-//          print("hist")
-//          hist.offset = TimeZone.current.secondsFromGMT()
-//        }
-////        for trans in realm.objects(RealmSetTransitionState.self) {
-////          print("trans")
-//////          trans.
-//////          trans.offset = TimeZone.current.secondsFromGMT()
-////        }
-//      }
-//    }
+  private func createModelComponents() {
 
     let lastKnownRealmState = realm.value?.object(ofType: RealmSetTransitionState.self,
                                                   forPrimaryKey: SetTransitionState.StateType.known.rawValue)
