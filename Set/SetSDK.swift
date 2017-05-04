@@ -383,9 +383,6 @@ public class SetSDK {
 
       // Persist sketches to remote storage
       syncSketches = SyncSketches(realm: realm, apiClient: apiClient)
-    } else {
-      // Create empty subscriber to drive logs
-      transitionLogsUpdates.subscribe {}.addDisposableTo(disposeBag) // TODO: Does this need to happen?
     }
 
     // Make raw location data public
