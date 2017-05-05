@@ -1,7 +1,7 @@
 import CoreLocation
 
 public final class SetPoint {
-  public let location: CLLocation
+  public var location: CLLocation
   public let activityType: SetActivityType
   
   init(location: CLLocation, activityType: SetActivityType) {

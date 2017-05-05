@@ -5,6 +5,8 @@ import RxSwift
 
 class SetLocationService: NSObject, LocationService {
 
+  private let filter = SetPointFilter()
+
   private enum SetLocationBackgroundInterval: TimeInterval {
     case long = 150.0
     case short = 60.0
@@ -34,12 +36,6 @@ class SetLocationService: NSObject, LocationService {
   private var waitTimer: Timer?
   private var task: UIBackgroundTaskIdentifier = UIBackgroundTaskInvalid
   private var currentActivityType = SetActivityType.stationary
-
-  // Kalman filter params
-  private let KalmanMinAccuracy = 1.0
-  private var kalmanVariance: Double?
-  private var kalmanTime: Double?
-  private var kalmanLocation: CLLocation?
 
   override init() {
     super.init()
