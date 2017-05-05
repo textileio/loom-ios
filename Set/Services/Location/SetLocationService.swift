@@ -16,10 +16,15 @@ class SetLocationService: NSObject, LocationService {
   private var lastGoodLocations: Variable<[CLLocation]> = Variable([])
   lazy private(set) var locationData: Observable<SetPoint> = self.lastGoodLocations.asObservable()
     .flatMap {
-      return $0.last.map(Observable.just) ?? Observable.empty()
+      $0.last.map(Observable.just) ?? Observable.empty()
     }
     .map { [weak self] location in
-      return SetPoint(location: location, activityType: self?.currentActivityType ?? .stationary)
+      let point = SetPoint(location: location, activityType: self?.currentActivityType ?? .stationary)
+      let filtered = self?.filter.apply(point)
+//      guard let filtered = self?.filter.apply(point) else {
+//        return Observable.empty()
+//      }
+      return filtered!
     }
     .shareReplay(0)
 
