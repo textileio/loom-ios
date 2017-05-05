@@ -56,7 +56,7 @@ public extension SetSDK {
     }
   }
 
-  private func getAddress(withCoordinates coordinates: CLLocationCoordinate2D, completionHandler: @escaping ((CLPlacemark?, Error?)->())) {
+  private func getAddress(withCoordinates coordinates: CLLocationCoordinate2D, completionHandler: @escaping (CLPlacemark?, Error?) -> Void) {
     let lat: CLLocationDegrees = coordinates.latitude
     let lon: CLLocationDegrees = coordinates.longitude
     let rawLocation: CLLocation =  CLLocation(latitude: lat, longitude: lon)

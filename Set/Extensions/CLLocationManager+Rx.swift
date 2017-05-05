@@ -19,9 +19,8 @@ extension Reactive where Base: CLLocationManager {
 
     For more information take a look at `DelegateProxyType` protocol documentation.
     */
-    // swiftlint:disable weak_delegate
+    // swiftlint:disable:next weak_delegate
     public var delegate: DelegateProxy {
-    // swiftlint:enable weak_delegate
         return RxCLLocationManagerDelegateProxy.proxyForObject(base)
     }
 

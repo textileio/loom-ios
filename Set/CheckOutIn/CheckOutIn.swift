@@ -396,7 +396,7 @@ class SetCheckOutIn {
   }
   
   func triggerDeparture() {
-    if let _ = arrival.value, arrivalStatus.value {
+    if arrival.value != nil, arrivalStatus.value {
       if let laststate = lastState.value, laststate.type == .known, arrivalThreshold <= laststate.duration {
         log(61)
         departure.value = laststate //depart

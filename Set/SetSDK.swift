@@ -176,7 +176,7 @@ public class SetSDK {
    
        SetSDK.launch(configuration: configuration, completion: completionHandler)
    */
-  public func launch(withConfiguration configuration: SetConfiguration, completion: @escaping (SetError?) -> ()) {
+  public func launch(withConfiguration configuration: SetConfiguration, completion: @escaping (SetError?) -> Void) {
 
     self.configuration = configuration
     self.apiClient = SetAPIClient(configuration: configuration)

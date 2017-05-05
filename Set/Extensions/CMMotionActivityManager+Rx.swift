@@ -37,7 +37,7 @@ extension CMMotionActivityManager {
           observer.on(.next(activity))
         }
 
-        return Disposables.create() {
+        return Disposables.create {
           activityManager.stopActivityUpdates()
         }
       }

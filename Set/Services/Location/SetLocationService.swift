@@ -73,7 +73,7 @@ class SetLocationService: NSObject, LocationService {
       .addDisposableTo(disposeBag)
 
     significantLocationManager.rx.didUpdateLocations
-      .subscribe(onNext: { [weak self] location in
+      .subscribe(onNext: { [weak self] _ in
         guard
           let `self` = self,
           !self.isRunning else { return }
@@ -145,7 +145,7 @@ class SetLocationService: NSObject, LocationService {
   }
 
   private func removeNotifications() {
-    NotificationCenter.default.removeObserver(self)
+    NotificationCenter.default.removeObserver(self) // swiftlint:disable:this notification_center_detachment
   }
 
   private func startLocationManager() {
