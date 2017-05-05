@@ -5,6 +5,7 @@ import Action
 
 class SyncSketches {
 
+  private let configuration: SetConfiguration
   private let realm: Realm
   private let apiClient: SetAPIClient
   private let reachabilityService: ReachabilityService
@@ -22,9 +23,10 @@ class SyncSketches {
   }
   )
 
-  init(realm: Realm, apiClient: SetAPIClient) {
-    self.realm = realm
-    self.apiClient = apiClient
+  init(configuration: SetConfiguration) {
+    self.configuration = configuration
+    self.realm = try! Realm(configuration: configuration.realmConfig)
+    self.apiClient = configuration.provider.apiClient
     reachabilityService = try! DefaultReachabilityService()
 
     let actions = realm.objects(SyncAction.self)
@@ -38,7 +40,8 @@ class SyncSketches {
   private func syncSketches() -> Observable<Void> {
     return Observable.just(realm.objects(SyncAction.self).sorted(byKeyPath: "created", ascending: true))
       .withLatestFrom(reachabilityService.reachability) { $0 }
-      .flatMap { actions, reachabilityStatus -> Observable<[SyncAction]> in
+      .flatMap { [weak self] actions, reachabilityStatus -> Observable<[SyncAction]> in
+        guard let `self` = self else { return Observable.empty() }
         switch reachabilityStatus {
         case .unreachable:
           return Observable.empty() // This could throw an error?
@@ -53,7 +56,11 @@ class SyncSketches {
             let endCount = min(self.MaxBatchSize, actions.count)
             let actionsToUpload = actions[0..<endCount]
             let actionsArray = Array(actionsToUpload)
-            return self.apiClient.syncSketches(actionsArray)
+            if self.configuration.syncToServer {
+              return self.apiClient.syncSketches(actionsArray)
+            } else {
+              return Observable.just(actionsArray)
+            }
           }
         }
       }
