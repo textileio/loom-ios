@@ -19,13 +19,14 @@ struct ModelMatrixRow {
   var rightCheckoutP: Double
   var rightOccurrenceP: Double
   var rightWeekdayP: Double
+  var rightObservations: Int
 
   var durationP: Double
   var timePenalty: Double
 
   var computedP: Double?
 
-  init(leftId: String, rightId: String, knownTransitions: Int, transitionRatio: Double, departureTime: Date, arrivalTime: Date, leftCheckinP: Double, leftCheckoutP: Double, leftOccurrenceP: Double, leftWeekdayP: Double, rightCheckinP: Double, rightCheckoutP: Double, rightOccurrenceP: Double, rightWeekdayP: Double, durationP: Double, timePenalty: Double, computedP: Double?) {
+  init(leftId: String, rightId: String, knownTransitions: Int, transitionRatio: Double, departureTime: Date, arrivalTime: Date, leftCheckinP: Double, leftCheckoutP: Double, leftOccurrenceP: Double, leftWeekdayP: Double, rightCheckinP: Double, rightCheckoutP: Double, rightOccurrenceP: Double, rightWeekdayP: Double, rightObservations:Int, durationP: Double, timePenalty: Double, computedP: Double?) {
     self.leftId = leftId
     self.rightId = rightId
     self.knownTransitions = knownTransitions
@@ -42,6 +43,7 @@ struct ModelMatrixRow {
     self.rightCheckoutP = rightCheckoutP
     self.rightOccurrenceP = rightOccurrenceP
     self.rightWeekdayP = rightWeekdayP
+    self.rightObservations = rightObservations
 
     self.durationP = durationP
     self.timePenalty = timePenalty
@@ -96,7 +98,7 @@ extension SetSDK {
     // if no known location was found, run the prediction from the neighborhood of the pure coordinates
     let searchTargets = getTargetsFromPoint(leftId: leftId, location: location, minDistanceInMeters: minDistanceInMeters, maxDistanceInMeters: maxDistanceInMeters)
 
-    let rankedResults = probabilityForTargets(leftId: leftId, targets: searchTargets, duration: duration, time: time, knownEndTime: knownEndTime, forcePrediction: forcePrediction, minDistanceInMeters: minDistanceInMeters, maxDistanceInMeters: maxDistanceInMeters)
+    let rankedResults = probabilityForTargets(leftId: leftId, targets: searchTargets, duration: duration, time: time, fromUnknown: true, knownEndTime: knownEndTime, forcePrediction: forcePrediction, minDistanceInMeters: minDistanceInMeters, maxDistanceInMeters: maxDistanceInMeters)
 
     return bestByUniqueTarget(matrix: rankedResults, filter: 0.0)
   }
@@ -112,6 +114,7 @@ extension SetSDK {
   
   func allNextFromMarkov(leftId: String, duration: TimeInterval? = nil, time: Date, knownEndTime: Bool = false, forcePrediction: Bool = false, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = nil) -> [MarkovPrediction] {
 
+    var fromUnknown = false
     let connectionThreshold = 3 // could be increased in the future
     var searchTargets = getTargets(leftId: leftId, minDistanceInMeters: minDistanceInMeters, maxDistanceInMeters: maxDistanceInMeters)
 
@@ -123,10 +126,11 @@ extension SetSDK {
       let newTargets = getTargetsFromUnknown(leftId: leftId, minDistanceInMeters: minDistanceInMeters, maxDistanceInMeters: maxDistanceInMeters, maxNeighborInMeters: maxD)
       if newTargets.reduce(0, { $0.0 + $0.1.count }) > totalTargetData {
         searchTargets = newTargets
+        fromUnknown = true
       }
     }
 
-    let rankedResults = probabilityForTargets(leftId: leftId, targets: searchTargets, duration: duration, time: time, knownEndTime: knownEndTime, forcePrediction: forcePrediction, minDistanceInMeters: minDistanceInMeters, maxDistanceInMeters: maxDistanceInMeters)
+    let rankedResults = probabilityForTargets(leftId: leftId, targets: searchTargets, duration: duration, time: time, fromUnknown: fromUnknown, knownEndTime: knownEndTime, forcePrediction: forcePrediction, minDistanceInMeters: minDistanceInMeters, maxDistanceInMeters: maxDistanceInMeters)
 
     return bestByUniqueTarget(matrix: rankedResults, filter: 0.0)
   }
@@ -193,7 +197,7 @@ extension SetSDK {
     return finalResults
   }
 
-  func probabilityForTargets(leftId: String, targets: [Transition], duration: TimeInterval? = nil, time: Date, knownEndTime: Bool = false, forcePrediction: Bool = false, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = nil) -> [ModelMatrixRow] {
+  func probabilityForTargets(leftId: String, targets: [Transition], duration: TimeInterval? = nil, time: Date, fromUnknown: Bool, knownEndTime: Bool = false, forcePrediction: Bool = false, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = nil) -> [ModelMatrixRow] {
 
     let searchSpace = 3600 * 18.0
     let searchTimes = getSearchTimes(time: time, searchSpace: searchSpace, increment: 15.0 * 60, knownEndTime: knownEndTime)
@@ -211,28 +215,87 @@ extension SetSDK {
     // Else, let's find some results...
     let useableDuration = duration ?? 0.0
     let resultMatrix = computeMatrix(leftId: leftId, targets: targets, transitionCount: allTransitionsCount, times: searchTimes, duration: useableDuration)
-    return calculateRankedProbabilities(targets: targets, matrix: resultMatrix, useWeekday: useWeekday, searchSpace: searchSpace, startTime: time, duration: duration)
+    let topProbs = calculateRankedProbabilities(targets: targets, matrix: resultMatrix, useWeekday: useWeekday, fromUnknown: fromUnknown, searchSpace: searchSpace, startTime: time, duration: duration)
+
+//    print(
+//      "leftId,",
+//      "rightId,",
+//      "departureTime,",
+//      "arrivalTime,",
+//      "timePenalty,",
+//      "leftCheckoutP,",
+//      "leftOccurrenceP,",
+//      "leftP,",
+//      "rightCheckinP,",
+//      "rightOccurrenceP,",
+//      "rightCheckoutP,",
+//      "rightP,",
+//      "rightWeekdayP,",
+//      "rightObservations,",
+//      "useWeekday,",
+//      "transitionRatio,",
+//      "durationP,",
+//      "transP,",
+//      "computedP"
+//    )
+//    for row in topProbs {
+//      print(
+//        row.leftId, ",",
+//        row.rightId, ",",
+//        row.departureTime, ",",
+//        row.arrivalTime, ",",
+//        row.timePenalty, ",",
+//        row.leftCheckoutP, ",",
+//        row.leftOccurrenceP, ",",
+//        ((1 - row.leftCheckoutP) + row.leftOccurrenceP) / 2.0, ",",
+//        row.rightCheckinP, ",",
+//        row.rightOccurrenceP, ",",
+//        row.rightCheckoutP, ",",
+//        (row.rightCheckinP + row.rightOccurrenceP + (1 - row.rightCheckoutP)), ",",
+//        row.rightWeekdayP, ",",
+//        row.rightObservations, ",",
+//        useWeekday, ",",
+//        row.transitionRatio, ",",
+//        row.durationP, ",",
+//        row.transitionRatio * (0.8 + (0.2 * row.durationP)), ",",
+//        row.computedP
+//      )
+//    }
+    return topProbs
   }
 
-  func calculateRankedProbabilities(targets: [Transition], matrix: [ModelMatrixRow], useWeekday: Bool, searchSpace: TimeInterval, startTime: Date, duration: TimeInterval?) -> [ModelMatrixRow] {
+  func calculateRankedProbabilities(targets: [Transition], matrix: [ModelMatrixRow], useWeekday: Bool, fromUnknown: Bool, searchSpace: TimeInterval, startTime: Date, duration: TimeInterval?) -> [ModelMatrixRow] {
 
     var results = matrix
 
+    let maxChangeP = results.map{ max($0.leftCheckoutP, $0.rightCheckinP) }.max() ?? 1.0
+    let maxOccurrenceP = results.map{ max((1 - $0.leftOccurrenceP), $0.rightOccurrenceP) }.max() ?? 1.0
     for i in 0..<results.count {
       let row = results[i]
 
       // p(R|L) = p(L|R) * p(R) / p(L)
-
-      let likelihoodOfStaying = ((1 - row.leftCheckoutP) + row.leftOccurrenceP) / 2.0
-      var likelihoodOfArriving = (row.rightCheckinP + row.rightOccurrenceP + (1 - row.rightCheckoutP))
-      var rightDenom = 3.0
-      if useWeekday {
-        likelihoodOfArriving *= max(min(row.rightWeekdayP, 1.0), 0.1)
-        rightDenom += 0
+      var cP = 0.0
+      if fromUnknown { // calculate destination likelihood given that this is an unknown
+        var likelihoodOfArriving = (row.rightCheckinP + row.rightOccurrenceP + (1 - row.rightCheckoutP))
+        var rightDenom = 3.0
+        if useWeekday {
+          likelihoodOfArriving *= max(min(row.rightWeekdayP, 1.0), 0.1)
+          rightDenom += 0
+        }
+        likelihoodOfArriving /= rightDenom
+        let weight = Double(min(row.rightObservations, 7)) / 7.0
+        cP = weight * likelihoodOfArriving * row.transitionRatio * row.timePenalty
+      } else { // calculate likelihood from a known
+        let changeProbability = (row.leftCheckoutP * row.rightCheckinP) / pow(maxChangeP, 2)
+        let occurrentProbability = (row.rightOccurrenceP * (1 - row.leftOccurrenceP)) / pow(maxOccurrenceP, 2)
+        let markov = row.transitionRatio * (0.4 + (0.4 * row.durationP)) //* row.timePenalty
+        cP = max(changeProbability * occurrentProbability * markov, 0.0)
+        if useWeekday {
+          cP *= max(min(row.rightWeekdayP, 1.0), 0.1)
+        }
+        let weight = Double(min(row.rightObservations, 7)) / 7.0
+        cP *= weight
       }
-      likelihoodOfArriving /= rightDenom
-      let markov = (row.transitionRatio * max(row.durationP, 0.1))
-      let cP = min((likelihoodOfArriving * row.timePenalty) * markov / max(likelihoodOfStaying, 0.1), 1.0)
       results[i].computedP = cP //pRL * penalty
     }
 
@@ -270,7 +333,7 @@ extension SetSDK {
           let curDur = duration + X.timeIntervalSince(firstTime)
           // We use CDF here because we want prob of being there for *any*
           // amount of time from 0 to curDur minutes
-          durProb = dur.probWindow(curDur, withWindow: 60.0 * 15, isCentered: true)
+          durProb = dur.probWindow(curDur, withWindow: 60.0 * 15, isCentered: false)
         }
 
         results.append(ModelMatrixRow(
@@ -290,9 +353,9 @@ extension SetSDK {
           rightCheckoutP: rightPs.checkoutP,
           rightOccurrenceP: rightPs.occurrenceP,
           rightWeekdayP: rightPs.weekdayP,
+          rightObservations: rightPs.observations,
 
           durationP: durProb,
-
           timePenalty: 1.0 - (X.timeIntervalSince(firstTime) / (24.0 * 60.0 * 60)),
           computedP: nil))
       }
@@ -391,7 +454,7 @@ extension SetSDK {
   }
 
   /* Predict the Prob of checking into a Place atTime  */
-  func placeProbabilities(byAssociation: String, atTime: Date) -> (occurrenceP: Double, checkinP: Double, checkoutP: Double, weekdayP: Double) {
+  func placeProbabilities(byAssociation: String, atTime: Date) -> (observations: Int, occurrenceP: Double, checkinP: Double, checkoutP: Double, weekdayP: Double) {
     var occProb = 0.0
     // First find Prob of just being there *at all*
     if let occ = occurrencesSketch.find(byAssociation: byAssociation) {
@@ -407,7 +470,9 @@ extension SetSDK {
     }
 
     var cinProb = 0.0
+    var seen = 0
     if let cin = checkInSketch.find(byAssociation: byAssociation) {
+      seen = cin.count
       // check that we have ever seen evidence of a checkin near this time.
       // if only 1 checkin ever, it will create a 30min window at least
       let X = checkInSketch.valueOf(atTime, withOffset: cin.offset)
@@ -442,13 +507,13 @@ extension SetSDK {
     if let daily = weekDaySketch.find(byAssociation: byAssociation) {
       let dayOfWeek = weekDaySketch.valueOf(atTime, withOffset: daily.offset)
       if dayOfWeek < daily.domainMin || dayOfWeek > daily.domainMax {
-        weekDayProb = 0.1
+        weekDayProb = 0.05
       } else {
         // Setting withWindow = 0 should just give us plain old PDF
         weekDayProb = max(daily.probWindow(dayOfWeek, withWindow: 1.0, isCentered: true, withWrap: false), 0.05)
       }
     }
-    return (occurrenceP: occProb, checkinP: cinProb, checkoutP: cotProb, weekdayP: weekDayProb)
+    return (observations: seen, occurrenceP: occProb, checkinP: cinProb, checkoutP: cotProb, weekdayP: weekDayProb)
   }
 }
 
