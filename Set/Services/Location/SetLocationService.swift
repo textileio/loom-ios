@@ -5,8 +5,6 @@ import RxSwift
 
 class SetLocationService: NSObject, LocationService {
 
-  private let filter = SetPointFilter()
-
   private enum SetLocationBackgroundInterval: TimeInterval {
     case long = 150.0
     case short = 60.0
@@ -19,13 +17,17 @@ class SetLocationService: NSObject, LocationService {
       $0.last.map(Observable.just) ?? Observable.empty()
     }
     .map { [weak self] location in
-      let point = SetPoint(location: location, activityType: self?.currentActivityType ?? .stationary)
-      let filtered = self?.filter.apply(point)
-//      guard let filtered = self?.filter.apply(point) else {
-//        return Observable.empty()
-//      }
-      return filtered!
+      return SetPoint(location: location, activityType: self?.currentActivityType ?? .stationary)
     }
+    .shareReplay(0)
+  lazy private(set) var filteredLocationData: Observable<SetPoint> = self.lastGoodLocations.asObservable()
+    .flatMap {
+      $0.last.map(Observable.just) ?? Observable.empty()
+    }
+    .map { [weak self] location in
+      return SetPoint(location: location, activityType: self?.currentActivityType ?? .stationary)
+    }
+    .kalmanFilter()
     .shareReplay(0)
 
   private let WaitForLocationsTime: TimeInterval = 10
