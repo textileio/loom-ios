@@ -362,28 +362,27 @@ public class SetSDK {
     checkInUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
     checkOutUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
-    if configuration.syncToServer {
-      // Write points to Realm for syncing and create SyncPoints to do the syncing to server
-      //--------------------------------------------------------------------------------------
-      rawLocationData
-        .subscribe(mapper.writer())
-        .addDisposableTo(disposeBag)
-      syncPoints = SyncPoints(realm: realm, apiClient: apiClient)
+    // Write points to Realm for syncing and create SyncPoints to do the syncing to server,
+    // only synced remotely if config says to
+    //--------------------------------------------------------------------------------------
+    rawLocationData
+      .subscribe(mapper.writer())
+      .addDisposableTo(disposeBag)
+    syncPoints = SyncPoints(configuration: configuration)
 
-      // Subscribe sync writers to the sketches we are interested in persisting
-      //--------------------------------------------------------------------------------------
-      let syncer = RealmSyncer(realm: realm)
+    // Subscribe sync writers to the sketches we are interested in persisting
+    //--------------------------------------------------------------------------------------
+    let syncer = RealmSyncer(realm: realm)
 
-      // Refresh sketches that have a Persistable representation
-      syncer.refresh(actionsFor: Place.self)
+    // Refresh sketches that have a Persistable representation
+    syncer.refresh(actionsFor: Place.self)
 
-      // Persist sync actions to local storage
-      transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-      placesUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+    // Persist sync actions to local storage
+    transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+    placesUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
 
-      // Persist sketches to remote storage
-      syncSketches = SyncSketches(realm: realm, apiClient: apiClient)
-    }
+    // Persist sketches to remote storage, only synced remotely if config says to
+    syncSketches = SyncSketches(configuration: configuration)
 
     // Make raw location data public
     rawLocationData

@@ -5,6 +5,7 @@ import Action
 
 class SyncPoints {
   
+  private let configuration: SetConfiguration
   private let realm: Realm
   private let apiClient: SetAPIClient
   private let reachabilityService: ReachabilityService
@@ -22,9 +23,10 @@ class SyncPoints {
     }
   )
   
-  init(realm: Realm, apiClient: SetAPIClient) {
-    self.realm = realm
-    self.apiClient = apiClient
+  init(configuration: SetConfiguration) {
+    self.configuration = configuration
+    self.realm = try! Realm(configuration: configuration.realmConfig)
+    self.apiClient = configuration.provider.apiClient
     reachabilityService = try! DefaultReachabilityService()
     
     let points = realm.objects(RealmPoint.self)
@@ -38,7 +40,8 @@ class SyncPoints {
   private func syncPoints() -> Observable<Void> {
     return Observable.just(realm.objects(RealmPoint.self))
       .withLatestFrom(reachabilityService.reachability) { $0 }
-      .flatMap { points, reachabilityStatus -> Observable<[RealmPoint]> in
+      .flatMap { [weak self] points, reachabilityStatus -> Observable<[RealmPoint]> in
+        guard let `self` = self else { return Observable.empty() }
         switch reachabilityStatus {
         case .unreachable:
           return Observable.empty() // This could throw an error?
@@ -53,7 +56,11 @@ class SyncPoints {
             let endCount = min(self.MaxBatchSize, points.count)
             let pointsToUpload = points[0..<endCount]
             let pointsArray = Array(pointsToUpload)
-            return self.apiClient.uploadPoints(pointsArray)
+            if self.configuration.syncToServer {
+              return self.apiClient.uploadPoints(pointsArray)
+            } else {
+              return Observable.just(pointsArray)
+            }
           }
         }
       }
