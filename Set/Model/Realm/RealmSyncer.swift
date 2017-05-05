@@ -5,14 +5,14 @@ import RxRealm
 import SwiftyJSON
 
 enum SyncActionType: String {
-  case create = "create"
-  case update = "update"
-  case delete = "delete"
+  case create
+  case update
+  case delete
 }
 
 enum SyncableType: String {
-  case transitionLog = "transitionLog"
-  case place = "place"
+  case transitionLog
+  case place
 }
 
 protocol Syncable {

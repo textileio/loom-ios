@@ -28,7 +28,7 @@ let baseRealmConfig = Realm.Configuration(
       })
     }
     if oldSchemaVersion < 6 {
-      migration.enumerateObjects(ofType: RealmPoint.className(), { old, new in
+      migration.enumerateObjects(ofType: RealmPoint.className(), { _, new in
         new!["altitude"] = 0.0
         new!["horizontalAccuracy"] = 0.0
         new!["verticalAccuracy"] = 0.0
@@ -37,7 +37,7 @@ let baseRealmConfig = Realm.Configuration(
       })
     }
     if oldSchemaVersion < 7 {
-      migration.enumerateObjects(ofType: SyncAction.className(), { old, new in
+      migration.enumerateObjects(ofType: SyncAction.className(), { _, new in
         new!["created"] = Date()
       })
     }
@@ -77,9 +77,9 @@ class Token: Object {
 }
 
 enum TokenScope: String {
-  case none = "none"
-  case client = "client"
-  case user = "user"
+  case none
+  case client
+  case user
 }
 
 class TokenData {
@@ -178,7 +178,7 @@ class RealmPlace: Object {
   dynamic var distToNeighbor: Double = 0.0
   dynamic var createdAt = Date()
   dynamic var lastUpdate = Date()
-  dynamic var predictedParent: String? = nil
+  dynamic var predictedParent: String?
   
   override static func primaryKey() -> String? {
     return "id"
@@ -244,7 +244,7 @@ class RealmTransition: Object {
 }
 
 class RealmSetTransitionState: Object {
-  dynamic var id: String? = nil
+  dynamic var id: String?
   /// -1 == unknown, 0 == at known state, 1 == between known state
   dynamic var type: Int = -1
   dynamic var start: Date = Date()
