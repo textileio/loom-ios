@@ -24,6 +24,19 @@ extension SetPoint: Persistable {
     )
     let activityType = SetActivityType(rawValue: persisted.activityType) ?? .stationary
     self.init(location: location, activityType: activityType)
+    filteredLocation = CLLocation(
+      coordinate: CLLocationCoordinate2D(latitude: persisted.filteredLatitude, longitude: persisted.filteredLongitude),
+      altitude: persisted.altitude,
+      horizontalAccuracy: sqrt(persisted.covariance),
+      verticalAccuracy: persisted.verticalAccuracy,
+      course: persisted.course,
+      speed: persisted.speed,
+      timestamp: persisted.datetime
+    )
+    covariance = persisted.covariance
+    activityOrigin = CLLocationCoordinate2D(latitude: persisted.activityOriginLatitude, longitude: persisted.activityOriginLongitude)
+    activityLength = persisted.activityLength
+    suitability = SetPoint.Suitability(rawValue: persisted.suitability) ?? .nonplace
   }
 
   var persistableRepresentation: RealmPoint {
@@ -38,6 +51,13 @@ extension SetPoint: Persistable {
     point.datetime = location.timestamp
     point.timestamp = location.timestamp.iso8601
     point.activityType = activityType.rawValue
+    point.filteredLatitude = filteredLocation.coordinate.latitude
+    point.filteredLongitude = filteredLocation.coordinate.longitude
+    point.covariance = covariance
+    point.activityOriginLatitude = activityOrigin.latitude
+    point.activityOriginLongitude = activityOrigin.longitude
+    point.activityLength = activityLength
+    point.suitability = suitability.rawValue
     return point
   }
 }
@@ -51,9 +71,12 @@ extension Place: Persistable {
               id: persisted.id)
     count = persisted.count
     mass = persisted.mass
+    rawMedian = [persisted.rawMedianX, persisted.rawMedianY]
     neighborId = persisted.neighborId == "" ? nil : persisted.neighborId
     distToNeighbor = persisted.distToNeighbor
     predictedParent = persisted.predictedParent
+    variance = [persisted.varianceX, persisted.varianceY]
+    latestPointCovariance = persisted.latestPointCovariance
   }
 
   var persistableRepresentation: RealmPlace {
@@ -70,6 +93,9 @@ extension Place: Persistable {
     model.createdAt = createdAt
     model.lastUpdate = lastUpdate
     model.predictedParent = predictedParent
+    model.varianceX = variance[0]
+    model.varianceY = variance[1]
+    model.latestPointCovariance = latestPointCovariance
     return model
   }
 }

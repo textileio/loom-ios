@@ -6,7 +6,7 @@ import RxSwift
 class SetLocationService: NSObject, LocationService {
 
   private enum SetLocationBackgroundInterval: TimeInterval {
-    case long = 150.0
+    case long = 20.0
     case short = 60.0
   }
 
@@ -19,15 +19,6 @@ class SetLocationService: NSObject, LocationService {
     .map { [weak self] location in
       return SetPoint(location: location, activityType: self?.currentActivityType ?? .stationary)
     }
-    .shareReplay(0)
-  lazy private(set) var filteredLocationData: Observable<SetPoint> = self.lastGoodLocations.asObservable()
-    .flatMap {
-      $0.last.map(Observable.just) ?? Observable.empty()
-    }
-    .map { [weak self] location in
-      return SetPoint(location: location, activityType: self?.currentActivityType ?? .stationary)
-    }
-    .kalmanFilter()
     .shareReplay(0)
 
   private let WaitForLocationsTime: TimeInterval = 10
@@ -87,10 +78,10 @@ class SetLocationService: NSObject, LocationService {
           type = .running
         } else if activity.cycling {
           type = .cycling
+        } else if activity.automotive {
+          type = .automotive // Should be before stationary since both may be true, i.e., let's not get stop lights
         } else if activity.stationary {
           type = .stationary
-        } else if activity.automotive {
-          type = .automotive // Should be after stationary since both may be true, i.e., let's get drive thrus
         }
         if let type = type, type != self.currentActivityType {
           self.currentActivityType = type

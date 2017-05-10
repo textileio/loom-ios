@@ -90,7 +90,8 @@ extension Place: Syncable {
       "dist_to_neighbor": distToNeighbor,
       "created_at": createdAt.iso8601,
       "last_update": lastUpdate.iso8601,
-      "variance": variance
+      "variance": variance,
+      "latestPointCovariance": latestPointCovariance
     ]
     if let neighborId = neighborId {
       data["neighbor_id"] = neighborId

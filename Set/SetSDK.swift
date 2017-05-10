@@ -44,7 +44,7 @@ public struct SetConfiguration {
       plugins: [AuthenticationHeaderPlugin(), NetworkLoggerPlugin(verbose: true)]
     )
     
-    self.init(clientId: clientId, clientSecret: clientSecret, userId: userId, shareUserData: shareUserData, bundleId: bundleId, countryCode: countryCode, locationService: SetLocationService(), provider: provider, inMemoryRealm: false, resetRealm: false)
+    self.init(clientId: clientId, clientSecret: clientSecret, userId: userId, shareUserData: shareUserData, bundleId: bundleId, countryCode: countryCode, locationService: SetLocationService(), provider: provider, inMemoryRealm: true, resetRealm: false)
   }
   
   internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, locationService: LocationService = SetLocationService(), provider: AuthenticatedProvider, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
@@ -258,7 +258,7 @@ public class SetSDK {
     //---------------------------------------------------------------------------------------
 
     // This is our shared Observable of raw location data
-    let rawLocationData = configuration.locationService.locationData
+    let rawLocationData = configuration.locationService.locationData.kalmanFilter().shareReplay(0)
 
     // Maintain the places sketch
     let placesUpdates = rawLocationData

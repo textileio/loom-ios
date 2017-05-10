@@ -33,7 +33,7 @@ class SyncedPointsLocationService: LocationService {
           if i < points.count {
             let date = points[i].location.timestamp
             let seconds = date.timeIntervalSince(self.calendar.startOfDay(for: date))
-            let delay = seconds > 2 * 60 * 60 && seconds < 7 * 60 * 60 ? 0.001 : 0.01 // motor through 2-7am
+            let delay = seconds > 2 * 60 * 60 && seconds < 7 * 60 * 60 ? 0.01 : 0.05 // motor through 2-7am
             publish(points[i], delay: delay, completion: publishCompletion)
             i += 1
           } else {

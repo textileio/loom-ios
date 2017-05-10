@@ -3,7 +3,7 @@ import RealmSwift
 import Realm
 
 let baseRealmConfig = Realm.Configuration(
-  schemaVersion: 7,
+  schemaVersion: 8,
   migrationBlock: { migration, oldSchemaVersion in
     if oldSchemaVersion < 1 {
       migration.deleteData(forType: RealmSetTransitionState.className())
@@ -39,6 +39,22 @@ let baseRealmConfig = Realm.Configuration(
     if oldSchemaVersion < 7 {
       migration.enumerateObjects(ofType: SyncAction.className(), { _, new in
         new!["created"] = Date()
+      })
+    }
+    if oldSchemaVersion < 8 {
+      migration.enumerateObjects(ofType: RealmPlace.className(), { _, new in
+        new!["varianceX"] = 0.0
+        new!["varianceY"] = 0.0
+        new!["latestPointCovariance"] = 0.0
+      })
+      migration.enumerateObjects(ofType: RealmPoint.className(), { _, new in
+        new!["filteredLongitude"] = 0.0
+        new!["filteredLatitude"] = 0.0
+        new!["covariance"] = 0.0
+        new!["activityOriginLongitude"] = 0.0
+        new!["activityOriginLatitude"] = 0.0
+        new!["activityLength"] = 0.0
+        new!["suitability"] = 0
       })
     }
   },
@@ -137,7 +153,14 @@ class RealmPoint: Object {
   dynamic var activityType: Int = 0
   dynamic var datetime: Date = Date()
   dynamic var timestamp: String = ""
-  
+  dynamic var filteredLongitude: Double = 0
+  dynamic var filteredLatitude: Double = 0
+  dynamic var covariance: Double = 0
+  dynamic var activityOriginLongitude: Double = 0
+  dynamic var activityOriginLatitude: Double = 0
+  dynamic var activityLength: Double = 0
+  dynamic var suitability: Int = 0
+
   override static func primaryKey() -> String? {
     return "id"
   }
@@ -179,6 +202,9 @@ class RealmPlace: Object {
   dynamic var createdAt = Date()
   dynamic var lastUpdate = Date()
   dynamic var predictedParent: String?
+  dynamic var varianceX: Double = 0.0
+  dynamic var varianceY: Double = 0.0
+  dynamic var latestPointCovariance: Double = 0.0
   
   override static func primaryKey() -> String? {
     return "id"
