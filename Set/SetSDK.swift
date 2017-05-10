@@ -44,7 +44,7 @@ public struct SetConfiguration {
       plugins: [AuthenticationHeaderPlugin(), NetworkLoggerPlugin(verbose: true)]
     )
     
-    self.init(clientId: clientId, clientSecret: clientSecret, userId: userId, shareUserData: shareUserData, bundleId: bundleId, countryCode: countryCode, locationService: SetLocationService(), provider: provider, inMemoryRealm: true, resetRealm: false)
+    self.init(clientId: clientId, clientSecret: clientSecret, userId: userId, shareUserData: shareUserData, bundleId: bundleId, countryCode: countryCode, locationService: SetLocationService(), provider: provider, inMemoryRealm: false, resetRealm: false)
   }
   
   internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, locationService: LocationService = SetLocationService(), provider: AuthenticatedProvider, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
