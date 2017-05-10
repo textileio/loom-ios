@@ -18,6 +18,10 @@ class TransitionLogs: Sketch {
   var id: String
   var logs: [TransitionLog]
 
+  public var count: Int {
+    return logs.count
+  }
+
   /// For Hashable
   public var hashValue: Int {
     return id.hashValue
@@ -131,44 +135,6 @@ class TransitionLogs: Sketch {
     logs.removeAll()
 
     return update.distinct()
-  }
-
-  public func printAll() {
-    print("state_id, known_state, start, end, duration, target_id, target_start, known_target, predicted_target, predicted_start")
-
-    var i = 0
-    while i < logs.count {
-      var left = logs[i].leftId
-      left = left[left.startIndex..<left.index(left.startIndex, offsetBy: 8)]
-
-      var right = logs[i].rightId
-      right = right[right.startIndex..<right.index(right.startIndex, offsetBy: 8)]
-
-      var predicted: String? = nil
-      if let p = logs[i].predictedId {
-        predicted = p[p.startIndex..<p.index(p.startIndex, offsetBy: 8)]
-      }
-      var predictedStart: Date? = nil
-      if let ps = logs[i].predictedStart {
-        predictedStart = ps
-      }
-
-      var knownState = false
-      let countFromLeft = SetSDK.instance.transitionsSketch.visitationCountFrom(leftId: logs[i].leftId)
-      if countFromLeft > 0 {
-        knownState = true
-      }
-
-      var knownTarget = false
-      let countFromRight = SetSDK.instance.transitionsSketch.visitationCountFrom(leftId: logs[i].rightId)
-      if countFromRight > 0 {
-        knownTarget = true
-      }
-
-      print("\(left), \(knownState), \(logs[i].leftStart), \(logs[i].leftEnd), \(logs[i].leftDuration), \(right), \(logs[i].rightStart), \(knownTarget), \(String(describing: predicted)), \(String(describing: predictedStart))")
-
-      i += 1
-    }
   }
 
 }

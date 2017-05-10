@@ -13,8 +13,5 @@ internal extension SetSDK {
     let lastState = checkOutIn.lastState.value
     return (uncertain: uncertainState, known: lastKnownState, last: lastState)
   }
-  
-  internal func printTransitionLogs() {
-    transitionLogsSketch.printAll()
-  }
+
 }

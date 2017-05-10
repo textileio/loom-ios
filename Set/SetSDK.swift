@@ -279,7 +279,7 @@ public class SetSDK {
       .addDisposableTo(disposeBag)
 
     rawLocationData
-      .triggerForNonPlaceness()
+      .filterForDeparture()
       .subscribe(onNext: { _ in
          self.checkOutIn.triggerDeparture()
       })

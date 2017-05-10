@@ -6,7 +6,7 @@ import RxSwift
 class SetLocationService: NSObject, LocationService {
 
   private enum SetLocationBackgroundInterval: TimeInterval {
-    case long = 20.0
+    case long = 150.0
     case short = 60.0
   }
 
