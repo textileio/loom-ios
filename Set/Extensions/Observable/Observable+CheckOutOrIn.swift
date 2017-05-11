@@ -2,12 +2,12 @@ import Foundation
 import RxSwift
 
 extension ObservableType where Self.E == SketchUpdate<Place> {
-  func updateSketch(checkOuts sketch: Occurrences) ->  Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
-    var checkOutSketch = sketch
+  func update(occurrencesSketch: Occurrences) ->  Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
+    var occurrencesSketch = occurrencesSketch
     return self
       .flatMap { placesSketchUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
         let mergeCheckOutUpdates = placesSketchUpdate.merged.map { merge in
-          return checkOutSketch.merge(merge.0.id, withId: merge.1.id)
+          return occurrencesSketch.merge(merge.0.id, withId: merge.1.id)
         }
         return Observable.from(mergeCheckOutUpdates)
       }
@@ -16,13 +16,23 @@ extension ObservableType where Self.E == SketchUpdate<Place> {
 }
 
 extension ObservableType where Self.E == (SetTransitionState, SetTransitionState) {
-  func updateSketch(checkOuts checkOutSketch: Occurrences) ->  Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
+  func selectCheckOut() -> Observable<SetTransitionState> {
+    return self.map { $0.0 }
+  }
+
+  func selectCheckIn() -> Observable<SetTransitionState> {
+    return self.map { $0.1 }
+  }
+}
+
+extension ObservableType where Self.E == SetTransitionState {
+  func update(occurrencesSketch: Occurrences, forContainerType type: Histogram.ContainerType) ->  Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
     return self
-      .flatMap { stateChangeUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
+      .flatMap { state -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
         let stateChangeTransition: Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)>
-        if let id = stateChangeUpdate.0.id {
-          let input = OccurrencesInput(id: id, date: stateChangeUpdate.0.end, offset: stateChangeUpdate.0.offset, type: .checkouts)
-          stateChangeTransition = checkOutSketch.add(input)
+        if let id = state.id {
+          let input = OccurrencesInput(id: id, date: state.end, offset: state.offset, type: type)
+          stateChangeTransition = occurrencesSketch.add(input)
         } else {
           stateChangeTransition = Observable.empty()
         }
@@ -31,35 +41,3 @@ extension ObservableType where Self.E == (SetTransitionState, SetTransitionState
       .shareReplay(0)
   }
 }
-
-extension ObservableType where Self.E == SketchUpdate<Place> {
-  func updateSketch(checkIns sketch: Occurrences) ->  Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
-    var checkInSketch = sketch
-    return self
-      .flatMap { placesSketchUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
-        let mergeCheckOutUpdates = placesSketchUpdate.merged.map { merge in
-          return checkInSketch.merge(merge.0.id, withId: merge.1.id)
-        }
-        return Observable.from(mergeCheckOutUpdates)
-      }
-      .shareReplay(0)
-  }
-}
-
-extension ObservableType where Self.E == (SetTransitionState, SetTransitionState) {
-  func updateSketch(checkIns checkInSketch: Occurrences) ->  Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
-    return self
-      .flatMap { stateChangeUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
-        let stateChangeTransition: Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)>
-        if let id = stateChangeUpdate.1.id {
-          let input = OccurrencesInput(id: id, date: stateChangeUpdate.1.start, offset: stateChangeUpdate.1.offset, type: .checkins)
-          stateChangeTransition = checkInSketch.add(input)
-        } else {
-          stateChangeTransition = Observable.empty()
-        }
-        return stateChangeTransition
-      }
-      .shareReplay(0)
-  }
-}
-
