@@ -294,8 +294,7 @@ public class SetSDK {
 
     // Maintain checkouts sketch
     let checkOutAdditions = checkOutIn.stateChanges
-      .selectCheckOut()
-      .update(occurrencesSketch: checkOutSketch, forContainerType: .checkouts)
+      .updateSketch(checkOuts: checkOutSketch)
     let checkOutMerges = placesUpdates
       .update(occurrencesSketch: checkOutSketch)
     let checkOutUpdates = Observable.of(checkOutAdditions, checkOutMerges).merge()
@@ -309,8 +308,7 @@ public class SetSDK {
 
     // Maintain checkins sketch
     let checkInAdditions = checkOutIn.stateChanges
-      .selectCheckIn()
-      .update(occurrencesSketch: checkInSketch, forContainerType: .checkins)
+      .updateSketch(checkIns: checkInSketch)
     let checkInMerges = placesUpdates
       .update(occurrencesSketch: checkInSketch)
     let checkInUpdates = Observable.of(checkInAdditions, checkInMerges).merge()
