@@ -2,14 +2,15 @@ import Foundation
 import RxSwift
 import CoreLocation
 
-extension ObservableType where Self.E == CLLocation {
+extension ObservableType where Self.E == SetPoint {
   func updateSketch(places placesSketch: Places) -> Observable<SketchUpdate<Place>> {
     return self
-      .map { location in
+      .map { point in
         return PlacesInput(
-          x: location.coordinate.longitude,
-          y: location.coordinate.latitude,
-          date: location.timestamp
+          x: point.filteredLocation.coordinate.longitude,
+          y: point.filteredLocation.coordinate.latitude,
+          date: point.filteredLocation.timestamp,
+          errorCovariance: point.covariance
         )
       }
       .flatMap { placesInput in

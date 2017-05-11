@@ -6,135 +6,129 @@ extension ObservableType where Self.E == SetPoint {
 
   private var MinNonStationaryDistance: Double { return 50.0 }
 
-  func filterForPlaceness() -> Observable<CLLocation> {
-    // Experiment with Moving Window of locations to ensure no sudden stationary point jumps
-    let lastStationaryLocation = self
-      .scan([SetPoint]()) { seed, newValue in
-        // grab the current and the most recent previous to analyze together
-        if let lastSeed = seed.last {
-          return [lastSeed, newValue]
-        } else {
-          return [newValue, newValue]
-        }
-      }
-      .filter { setPoints -> Bool in
-        guard let current = setPoints.last, let previous = setPoints.first else {
-          return false
-        }
-        switch (current.activityType == .stationary, previous.activityType == .stationary) {
-        case(false, _): // current isn't stationary, ignore
-          return false
-        case(true, false): // previous isn't stationary, accept current
-          return true
-        case(true, true): // both are stationary, ensure good quality in current
-          if 5000 < current.location.distance(from: previous.location)  {
-            return true
-          }
-          if current.location.horizontalAccuracy < self.MinNonStationaryDistance  / 2 {
-            return true
-          }
-          if self.MinNonStationaryDistance < current.location.horizontalAccuracy {
-            return false
-          }
-          if self.MinNonStationaryDistance / 2 < current.location.distance(from: previous.location) {
-            return true
-          }
-          return false
-        }
-      }
-      .map { $0.last!.location }
-
-//    let lastStationaryLocation = self
-//      .filter { $0.activityType == .stationary && $0.location.horizontalAccuracy < self.MinNonStationaryDistance }
-//      .map { $0.location }
-
-    return Observable.combineLatest(self, lastStationaryLocation) { $0 }
-      .filter { newData, lastStationary in
-        switch newData.activityType {
-        case .cycling, .automotive:
-          return false
-        case .walking, .running:
-          return newData.location.distance(from: lastStationary) < self.MinNonStationaryDistance
-        case .stationary:
-          //          return newData.location.distance(from: lastStationary) < self.MinNonStationaryDistance / 2
-          if 5000 < newData.location.distance(from: lastStationary)  {
-            return true
-          }
-          if newData.location.horizontalAccuracy < self.MinNonStationaryDistance {
-            return true
-          }
-          if newData.location.distance(from: lastStationary) < self.MinNonStationaryDistance / 2 {
-            return true
-          }
-          return false
-        }
-      }
-      .map { $0.0.location }
+  private func getProcessNoise(_ activity: SetActivityType) -> Double {
+    switch activity {
+    case .stationary:
+      return 0.1
+    default:
+      return 8.8
+    }
   }
 
-  /* The objective of this filter is to conservatively send points 
-     whenever it is certain that the point could be a good example of 
-     a user moving out of a known place, but the point isn't a random wander etc.
-     It is used to trigger onDeparture even when a point isn't processed through
-     Places sketch
-  */
-  func triggerForNonPlaceness() -> Observable<CLLocation> {
-    // Experiment with Moving Window of locations to ensure no sudden stationary point jumps
-    let lastConsideredLocation = self
-      .scan([SetPoint]()) { seed, newValue in
-        // grab the current and the most recent previous to analyze together
-        if let lastSeed = seed.last {
-          return [lastSeed, newValue]
+  /// Simple Kalman Filter for SetPoints
+  func kalmanFilter() -> Observable<SetPoint> {
+
+    return self
+      .scan([SetPoint]()) { lasts, next in
+        if let last = lasts.last {
+          return [last, next]
         } else {
-          return [newValue, newValue]
+          return [next, next]
         }
       }
-      .filter { setPoints -> Bool in
-        guard let current = setPoints.last, let previous = setPoints.first else {
+      .filter { points in
+        guard let last = points.first, let next = points.last else {
           return false
         }
-        switch (current.activityType == .stationary, previous.activityType == .stationary) {
-        case(false, _): // current isn't stationary, ignore
-          return false
-        case(true, false): // previous isn't stationary, accept current
-          return true
-        case(true, true): // both are stationary, ensure good quality in current
-          if self.MinNonStationaryDistance / 2 < current.location.horizontalAccuracy {
-            return false
-          }
-          if self.MinNonStationaryDistance / 2 < previous.location.horizontalAccuracy {
-            return false
-          }
-          if current.location.timestamp.timeIntervalSince(previous.location.timestamp) > 60.0 * 4 {
-            // previous is too old to believe anymore, accept current
-            return true
-          }
-          if current.location.distance(from: previous.location) < self.MinNonStationaryDistance / 2 {
-            // current is close enough to old to believe, accept
-            return true
-          }
-        }
-        return false
-      }
-      .map { $0.last!.location }
 
-//    let lastStationaryLocation = self
-//      .filter { $0.activityType == .stationary && $0.location.horizontalAccuracy < self.MinNonStationaryDistance }
-//      .map { $0.location }
+        // Measurement noise
+        let accuracy = next.location.horizontalAccuracy
 
-    return Observable.combineLatest(self, lastConsideredLocation) { $0 }
-      .filter { newData, lastConsideredLocation in
-        switch newData.activityType {
-        case .cycling, .automotive:
-          return true
-        case .running:
-          return newData.location.distance(from: lastConsideredLocation) >= 2 * self.MinNonStationaryDistance
-        case .walking:
-          return newData.location.distance(from: lastConsideredLocation) >= 2 * self.MinNonStationaryDistance
-        case .stationary:
+        // Ignore invalid measurements
+        guard accuracy > 0 && next.location.verticalAccuracy >= 0 else { return false }
+
+        // Determine how much time has elapsed since last measurement
+        let timeDelta = next.location.milliseconds - last.location.milliseconds
+
+        // Ignore out-of-sequence points
+        guard timeDelta > 0 else { return false }
+
+        // First point initializes filter
+        guard last.covariance > 0 && timeDelta < 300 * 1000 else {
+          next.filteredLocation = next.location
+          next.covariance = accuracy * accuracy
+          next.activityLength = -1
           return false
         }
+
+        // Heuristically determine the amount of process noise based on activity
+        let processNoise = self.getProcessNoise(next.activityType)
+
+        // Predict the next covariance
+        let covariance = last.covariance + timeDelta * processNoise * processNoise / 1000
+
+        // Calculate the kalman gain
+        let gain = covariance / (covariance + accuracy * accuracy)
+
+        // Update the estimate based on the measurement
+        let estimate = CLLocationCoordinate2D(latitude: last.filteredLocation.coordinate.latitude + gain * (next.location.coordinate.latitude - last.filteredLocation.coordinate.latitude),
+                                              longitude: last.filteredLocation.coordinate.longitude + gain * (next.location.coordinate.longitude - last.filteredLocation.coordinate.longitude))
+
+        // Update covariance
+        next.covariance = (1.0 - gain) * covariance
+
+        // Update point with estimate
+        next.filteredLocation = CLLocation(coordinate: estimate,
+                                           altitude: next.location.altitude,
+                                           horizontalAccuracy: sqrt(covariance),
+                                           verticalAccuracy: next.location.verticalAccuracy,
+                                           timestamp: next.location.timestamp)
+
+        // Second point initializes activity handling
+        if last.activityLength < 0 {
+          next.activityOrigin = next.filteredLocation.coordinate
+          next.activityLength = 0
+          return false
+
+          // Update actvity origin when activity changes
+        } else if next.activityType != last.activityType {
+          next.activityOrigin = last.filteredLocation.coordinate
+          last.activityLength = 0
+
+          // Otherwise, maintain the same activity origin
+        } else {
+          next.activityOrigin = last.activityOrigin
+        }
+
+        // Calculate absolute distance from current origin
+        let distanceFromOrigin: CLLocationDistance = CLLocation(latitude: next.activityOrigin.latitude,
+                                                                longitude: next.activityOrigin.longitude).distance(from: next.filteredLocation)
+
+        // Calculate total distance traveled from current origin
+        let distanceTraveled: CLLocationDistance = next.filteredLocation.distance(from: last.filteredLocation)
+        next.activityLength = last.activityLength + distanceTraveled
+
+        // Not moving
+        if next.activityType == .stationary {
+          next.suitability = .place
+
+        // Moving slow
+        } else if (next.activityType == .walking || next.activityType == .running)
+
+          // Attempt to allow new places to form while walking/running
+          && (distanceFromOrigin / next.activityLength < 0.5
+
+          // Attempt to include walking/running within an existing place
+          || distanceFromOrigin < last.covariance) {
+          next.suitability = .place
+
+        // Moving fast
+        } else {
+          next.suitability = .nonplace
+        }
+
+        return true
       }
-      .map { $0.0.location }
+      .map { $0.last! }
+  }
+
+  /// Filter for points that can be used in Places
+  func filterForPlaceness() -> Observable<SetPoint> {
+    return self.filter { $0.suitability == .place }
+  }
+
+  /// Filter for points that may indicate a departure
+  func filterForDeparture() -> Observable<SetPoint> {
+    return self.filter { $0.suitability == .nonplace }
   }
 }

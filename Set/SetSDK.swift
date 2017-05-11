@@ -258,7 +258,7 @@ public class SetSDK {
     //---------------------------------------------------------------------------------------
 
     // This is our shared Observable of raw location data
-    let rawLocationData = configuration.locationService.locationData
+    let rawLocationData = configuration.locationService.locationData.kalmanFilter().shareReplay(0)
 
     // Maintain the places sketch
     let placesUpdates = rawLocationData
@@ -279,7 +279,7 @@ public class SetSDK {
       .addDisposableTo(disposeBag)
 
     rawLocationData
-      .triggerForNonPlaceness()
+      .filterForDeparture()
       .subscribe(onNext: { _ in
          self.checkOutIn.triggerDeparture()
       })

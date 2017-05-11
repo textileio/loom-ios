@@ -10,26 +10,11 @@ class SetLocationService: NSObject, LocationService {
     case short = 60.0
   }
 
-  lazy private(set) var authorized: Observable<Bool> = Observable.deferred { _ -> Observable<CLAuthorizationStatus> in
-    let status = CLLocationManager.authorizationStatus()
-    return self.locationManager
-      .rx.didChangeAuthorizationStatus
-      .startWith(status)
-    }
-    .map {
-      switch $0 {
-      case .authorizedAlways:
-        return true
-      default:
-        return false
-      }
-    }
-
   private var lastLocations = [CLLocation]()
   private var lastGoodLocations: Variable<[CLLocation]> = Variable([])
   lazy private(set) var locationData: Observable<SetPoint> = self.lastGoodLocations.asObservable()
     .flatMap {
-      return $0.last.map(Observable.just) ?? Observable.empty()
+      $0.last.map(Observable.just) ?? Observable.empty()
     }
     .map { [weak self] location in
       return SetPoint(location: location, activityType: self?.currentActivityType ?? .stationary)
@@ -93,10 +78,10 @@ class SetLocationService: NSObject, LocationService {
           type = .running
         } else if activity.cycling {
           type = .cycling
+        } else if activity.automotive {
+          type = .automotive // Should be before stationary since both may be true, i.e., let's not get stop lights
         } else if activity.stationary {
           type = .stationary
-        } else if activity.automotive {
-          type = .automotive // Should be after stationary since both may be true, i.e., let's get drive thrus
         }
         if let type = type, type != self.currentActivityType {
           self.currentActivityType = type

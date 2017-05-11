@@ -12,9 +12,9 @@ class SyncSketches {
 
   private let disposeBag = DisposeBag()
 
-  private let MinBatchSize = 12
-  private let MinBatchSizeNoWifi = 12
-  private let MaxBatchSize = 10000
+  private let MinBatchSize = 72
+  private let MinBatchSizeNoWifi = 72
+  private let MaxBatchSize = 1000
 
   private lazy var syncSketchesAction: Action<Void, Void> = Action(
     enabledIf: self.reachabilityService.reachability.map { $0.reachable },

@@ -86,11 +86,16 @@ class SetAPIClient {
               let timestamp = json["properties"]["timestamp"].string,
               let activityTypeRawValue = json["properties"]["activity_type"].int,
               let activityType = SetActivityType(rawValue: activityTypeRawValue),
+              let horizontalAccuracy = json["properties"]["horizontal_accuracy"].double,
+              let verticalAccuracy = json["properties"]["vertical_accuracy"].double,
+              let course = json["properties"]["course"].double,
+              let speed = json["properties"]["speed"].double,
+              let altitude = json["properties"]["altitude"].double,
               let date = Date.Formatter.iso8601.date(from: timestamp)
               else { return nil }
 
             let coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
-            let location = CLLocation(coordinate: coordinate, altitude: 0, horizontalAccuracy: 0, verticalAccuracy: 0, course: 0, speed: 0, timestamp: date)
+            let location = CLLocation(coordinate: coordinate, altitude: altitude, horizontalAccuracy: horizontalAccuracy, verticalAccuracy: verticalAccuracy, course: course, speed: speed, timestamp: date)
 
             return SetPoint(location: location, activityType: activityType)
           }

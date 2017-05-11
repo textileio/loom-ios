@@ -14,7 +14,7 @@ class SyncPoints {
 
   private let MinBatchSize = 48
   private let MinBatchSizeNoWifi = 48
-  private let MaxBatchSize = 10000
+  private let MaxBatchSize = 1000
   
   private lazy var syncPointsAction: Action<Void, Void> = Action(
     enabledIf: self.reachabilityService.reachability.map { $0.reachable },
