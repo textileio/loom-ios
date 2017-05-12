@@ -317,14 +317,6 @@ public class SetSDK {
       .updateSketch(transitions: transitionsSketch)
     let transitionsUpdates = Observable.of(transitionsAdditions, transitionsMerges).merge().share()
 
-    // Expose latest transition
-    transitionsUpdates
-      .getLatest(current: latestTransition.value, places: placesSketch)
-      .subscribe(onNext: { [weak self] latest in
-        self?.latestTransition.value = latest
-      })
-      .addDisposableTo(disposeBag)
-
     // Maintain the occurrences sketch
     let occurrencesAdditions = placesUpdates
       .syncAdditions(to: occurrencesSketch, forType: .occurrences)
@@ -387,6 +379,13 @@ public class SetSDK {
     // Feed some internal properties to expose data to the Dashboard app
     //--------------------------------------------------------------------------------------
 
+    // Make raw location data internally available
+    rawLocationData
+      .subscribe(onNext: { [weak self] point in
+        self?.location.value = point
+      })
+      .addDisposableTo(disposeBag)
+
     // Make places internally available
     placesUpdates
       .subscribe(onNext: { [weak self] update in
@@ -395,10 +394,11 @@ public class SetSDK {
       })
       .addDisposableTo(disposeBag)
 
-    // Make raw location data internally available
-    rawLocationData
-      .subscribe(onNext: { [weak self] point in
-        self?.location.value = point
+    // Expose latest transition
+    transitionsUpdates
+      .getLatest(current: latestTransition.value, places: placesSketch)
+      .subscribe(onNext: { [weak self] latest in
+        self?.latestTransition.value = latest
       })
       .addDisposableTo(disposeBag)
 
