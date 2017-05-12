@@ -57,14 +57,7 @@ class SetCheckOutIn {
         self.handleMerge(merged)
       }
       if let added = placesSketchUpdate.added.first {
-        let stateType: SetTransitionState.StateType = added.predictedParent != nil ? .known : .between
-        let state = SetTransitionState(
-          type: stateType,
-          id: added.predictedParent,
-          start: added.lastUpdate,
-          end: added.lastUpdate,
-          offset: TimeZone.current.secondsFromGMT()
-        )
+        let state = SetTransitionState(place: added)
         self.add(state)
       }
     }
