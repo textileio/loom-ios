@@ -16,6 +16,15 @@ extension ObservableType where Self.E == SketchUpdate<Place> {
   }
 }
 
+extension ObservableType where Self.E == SetPoint {
+  func triggerDeparture(in checkOutIn: SetCheckOutIn) -> Observable<Void> {
+    return self
+      .flatMap { _ in
+        return Observable.just(checkOutIn.triggerDeparture())
+      }
+  }
+}
+
 extension ObservableType where Self.E == (SetTransitionState, SetTransitionState) {
   func beginState() -> Observable<SetTransitionState> {
     return self.map { $0.0 }

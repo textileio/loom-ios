@@ -271,12 +271,10 @@ public class SetSDK {
     let checkOutInUpdates = placesUpdates
       .syncChanges(to: checkOutIn)
 
-    rawLocationData
+    // 🍁 Trigger departures in CheckOutIn with locations suitable for departures
+    let checkOutInDepartureTriggers = rawLocationData
       .filterForDeparture()
-      .subscribe(onNext: { _ in
-         self.checkOutIn.triggerDeparture()
-      })
-      .addDisposableTo(disposeBag)
+      .triggerDeparture(in: checkOutIn)
 
     // Maintain the transition logs sketch
     let transitionLogsAdditions = checkOutIn.stateChanges
@@ -323,16 +321,19 @@ public class SetSDK {
       .syncMerges(to: occurrencesSketch)
     let occurrencesUpdates = Observable.of(occurrencesAdditions, occurrencesMerges).merge()
 
-    // Subscribe to any leaf Observables
-    checkOutInUpdates
+    // Maintain the durations sketch
+    let durationsUpdates = transitionsUpdates
+      .updateSketch(durations: durationsSketch)
+
+    // 🍁 Subscribe to all leaf Observables 🍁
+    Observable.combineLatest(
+        checkOutInUpdates,
+        checkOutInDepartureTriggers
+      )
       .subscribe(onNext: { _ in }, onError: { error in
         print("Got and error \(error.localizedDescription) in the SDK Observable chain. Report to enclosing app?")
       })
       .disposed(by: disposeBag)
-
-    // Maintain the durations sketch
-    let durationsUpdates = transitionsUpdates
-      .updateSketch(durations: durationsSketch)
 
     let realm = self.realm.value! // TODO: Remove this
 
