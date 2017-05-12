@@ -52,7 +52,13 @@ extension ObservableType where Self.E == SetPoint {
         }
 
         // Heuristically determine the amount of process noise based on activity
-        let processNoise = self.getProcessNoise(next.activityType)
+        let processNoise: Double
+        if last.activityType != .stationary && next.activityType == .stationary {
+          // Avoid "dragging" points from last moving point to current stationary
+          processNoise = self.getProcessNoise(last.activityType)
+        } else {
+          processNoise = self.getProcessNoise(next.activityType)
+        }
 
         // Predict the next covariance
         let covariance = last.covariance + timeDelta * processNoise * processNoise / 1000
@@ -72,7 +78,12 @@ extension ObservableType where Self.E == SetPoint {
                                            altitude: next.location.altitude,
                                            horizontalAccuracy: sqrt(covariance),
                                            verticalAccuracy: next.location.verticalAccuracy,
+                                           course: next.location.course,
+                                           speed: next.location.speed,
                                            timestamp: next.location.timestamp)
+
+        // Hold on to this for comparison below since it may be reset by an activity change
+        let lastActivityLength = last.activityLength
 
         // Second point initializes activity handling
         if last.activityLength < 0 {
@@ -98,18 +109,24 @@ extension ObservableType where Self.E == SetPoint {
         let distanceTraveled: CLLocationDistance = next.filteredLocation.distance(from: last.filteredLocation)
         next.activityLength = last.activityLength + distanceTraveled
 
-        // Not moving
-        if next.activityType == .stationary {
+        // Calculate distance from last point
+        let distanceFromLast: CLLocationDistance = last.filteredLocation.distance(from: next.filteredLocation)
+
+        // Not moving or moving but not recognized by activity
+        if next.activityType == .stationary && next.filteredLocation.speed < 2 {
           next.suitability = .place
 
         // Moving slow
         } else if (next.activityType == .walking || next.activityType == .running)
 
+          // The first walking/running point after automotive it typically never suitable for places
+          && last.activityType != .automotive
+
           // Attempt to allow new places to form while walking/running
-          && (distanceFromOrigin / next.activityLength < 0.5
+          && ((distanceFromOrigin / next.activityLength < 0.5 && distanceFromLast < last.covariance)
 
           // Attempt to include walking/running within an existing place
-          || distanceFromOrigin < last.covariance) {
+          || (distanceFromOrigin < last.covariance && lastActivityLength > 0)) {
           next.suitability = .place
 
         // Moving fast
