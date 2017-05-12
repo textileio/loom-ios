@@ -26,3 +26,14 @@ extension ObservableType where Self.E == SketchUpdate<Place> {
       .shareReplay(0)
   }
 }
+
+extension ObservableType where Self.E == SetTransitionState {
+  func syncOccurrence(to sketch: Occurrences, forType type: Histogram.ContainerType, dateSelector: @escaping (SetTransitionState) -> Date) -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
+    return self
+      .flatMap { state -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
+        guard let id = state.id  else { return Observable.empty() }
+        return sketch.add(OccurrencesInput(id: id, date: dateSelector(state), offset: state.offset, type: type))
+      }
+      .share()
+  }
+}

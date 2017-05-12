@@ -294,21 +294,24 @@ public class SetSDK {
 
     // Maintain checkouts sketch
     let checkOutAdditions = checkOutIn.stateChanges
-      .updateSketch(checkOuts: checkOutSketch)
+      .beginState()
+      .syncOccurrence(to: checkOutSketch, forType: .checkouts, dateSelector: { $0.end })
     let checkOutMerges = placesUpdates
       .syncMerges(to: checkOutSketch)
     let checkOutUpdates = Observable.of(checkOutAdditions, checkOutMerges).merge()
 
     // Maintain the weekday sketch
     let weekDayAdditions = checkOutIn.stateChanges
-      .updateSketch(weekDays: weekDaySketch)
+      .endState()
+      .syncOccurrence(to: weekDaySketch, forType: .weekdays, dateSelector: { $0.end })
     let weekDayMerges = placesUpdates
       .syncMerges(to: weekDaySketch)
     let weekDayUpdates = Observable.of(weekDayAdditions, weekDayMerges).merge()
 
     // Maintain checkins sketch
     let checkInAdditions = checkOutIn.stateChanges
-      .updateSketch(checkIns: checkInSketch)
+      .endState()
+      .syncOccurrence(to: checkInSketch, forType: .checkins, dateSelector: { $0.start })
     let checkInMerges = placesUpdates
       .syncMerges(to: checkInSketch)
     let checkInUpdates = Observable.of(checkInAdditions, checkInMerges).merge()
