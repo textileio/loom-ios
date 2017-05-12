@@ -149,20 +149,20 @@ class SetCheckOutIn {
     uncertainState: Tracks the last .known place that we might have checked into. Upon reaching threshold, it will become the lastKnownPlace 
     lastState: Tracks whatever the latest value was. It will extend itself (end time) if it was a repeat occurrence of the same place. 
 
-               Unlike lastKnownPlace, as soon as a different parentId is seen, it will just move to the latest newState 
-               This is useful for tracking the internal arrival departure times. For example, 
-                  1. You are Home for 1 hour. lastKnownState=home, uncertainState=nil, newState=home, lastState=home
-                  2. You leave home (3 minute since home). lastKnownState=home, uncertatinState=nil, newState=.unknown, lastState=.unknown
-                     A departure from home was triggered though, with that first 1 hour window
-                  3. You go walk into the Cafe (5 minutes since home). lastKnownState=home, uncertainState=cafe, newState=cafe, lastState=cafe
-                  4. You wait for your coffee (8min since home, 3min in cafe). lastKnownState=home, uncertainState=cafe, newState=cafe, lastState=cafe
-                     Arrival threshold triggered, arrival = cafe
-                  5. You leave the cafe (10 min since home). lastKnownState=home, uncertatinState=cafe, newState=.unknown, lastState=.unknown
-                     Departure triggered for Cafe. While cafe was never checked into, we captured a departure with a 10 minute window
-                     by sending the old lastState value (cafe with 10 min) as the departure state
-                  6. You arrive back to home (11 min since home). lastKnownState=home (duration now 1hr 11min), uncertainState=nil, newState=home, lastState=home
-                     Arrival triggered for home with new Start time, but the lastKnownState captures the full extended period
-     
+    Unlike lastKnownPlace, as soon as a different parentId is seen, it will just move to the latest newState
+    This is useful for tracking the internal arrival departure times. For example, 
+      1. You are Home for 1 hour. lastKnownState=home, uncertainState=nil, newState=home, lastState=home
+      2. You leave home (3 minute since home). lastKnownState=home, uncertatinState=nil, newState=.unknown, lastState=.unknown
+         A departure from home was triggered though, with that first 1 hour window
+      3. You go walk into the Cafe (5 minutes since home). lastKnownState=home, uncertainState=cafe, newState=cafe, lastState=cafe
+      4. You wait for your coffee (8min since home, 3min in cafe). lastKnownState=home, uncertainState=cafe, newState=cafe, lastState=cafe
+         Arrival threshold triggered, arrival = cafe
+      5. You leave the cafe (10 min since home). lastKnownState=home, uncertatinState=cafe, newState=.unknown, lastState=.unknown
+         Departure triggered for Cafe. While cafe was never checked into, we captured a departure with a 10 minute window
+         by sending the old lastState value (cafe with 10 min) as the departure state
+      6. You arrive back to home (11 min since home). lastKnownState=home (duration now 1hr 11min), uncertainState=nil, newState=home, lastState=home
+         Arrival triggered for home with new Start time, but the lastKnownState captures the full extended period
+
     You could imagine in this scenario we might have wanted to capture the Cafe transitions, currently we skip the small ones, so this is just an
     example how this is working. Later we can probably tweak the window sizes a bit by taking more information about motion type etc.
     */
