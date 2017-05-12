@@ -258,59 +258,53 @@ public class SetSDK {
     //---------------------------------------------------------------------------------------
 
     // This is our shared Observable of raw location data
-    let rawLocationData = configuration.locationService.locationData.kalmanFilter().shareReplay(0)
+    let rawLocationData = configuration.locationService.locationData
+      .kalmanFilter()
+      .share()
 
     // Maintain the places sketch
     let placesUpdates = rawLocationData
       .filterForPlaceness()
       .updateSketch(places: placesSketch)
 
-    // Make places public
-    placesUpdates
-      .subscribe(onNext: { [weak self] update in
-        guard let `self` = self else { return }
-        self.places.value = (self.placesSketch.places, update)
-      })
-      .addDisposableTo(disposeBag)
+    // 🍁 Update CheckOutIn with placeUpdates
+    let checkOutInUpdates = placesUpdates
+      .syncChanges(to: checkOutIn)
 
-    // Subscribe CheckOutIn to placeUpdates
-    placesUpdates
-      .subscribe(checkOutIn.placesObserver)
-      .addDisposableTo(disposeBag)
-
-    rawLocationData
+    // 🍁 Trigger departures in CheckOutIn with locations suitable for departures
+    let checkOutInDepartureTriggers = rawLocationData
       .filterForDeparture()
-      .subscribe(onNext: { _ in
-         self.checkOutIn.triggerDeparture()
-      })
-      .addDisposableTo(disposeBag)
+      .triggerDeparture(in: checkOutIn)
 
     // Maintain the transition logs sketch
     let transitionLogsAdditions = checkOutIn.stateChanges
       .updateSketch(transitionLogs: transitionLogsSketch)
     let transitionLogsMerges = placesUpdates
       .updateSketch(transitionLogs: transitionLogsSketch)
-    let transitionLogsUpdates = Observable.of(transitionLogsAdditions, transitionLogsMerges).merge().shareReplay(0)
+    let transitionLogsUpdates = Observable.of(transitionLogsAdditions, transitionLogsMerges).merge().share()
 
     // Maintain checkouts sketch
     let checkOutAdditions = checkOutIn.stateChanges
-      .updateSketch(checkOuts: checkOutSketch)
+      .beginState()
+      .syncOccurrence(to: checkOutSketch, forType: .checkouts, dateSelector: { $0.end })
     let checkOutMerges = placesUpdates
-      .updateSketch(checkOuts: checkOutSketch)
+      .syncMerges(to: checkOutSketch)
     let checkOutUpdates = Observable.of(checkOutAdditions, checkOutMerges).merge()
 
     // Maintain the weekday sketch
     let weekDayAdditions = checkOutIn.stateChanges
-      .updateSketch(weekDays: weekDaySketch)
+      .endState()
+      .syncOccurrence(to: weekDaySketch, forType: .weekdays, dateSelector: { $0.end })
     let weekDayMerges = placesUpdates
-      .updateSketch(weekDays: weekDaySketch)
+      .syncMerges(to: weekDaySketch)
     let weekDayUpdates = Observable.of(weekDayAdditions, weekDayMerges).merge()
 
     // Maintain checkins sketch
     let checkInAdditions = checkOutIn.stateChanges
-      .updateSketch(checkIns: checkInSketch)
+      .endState()
+      .syncOccurrence(to: checkInSketch, forType: .checkins, dateSelector: { $0.start })
     let checkInMerges = placesUpdates
-      .updateSketch(checkIns: checkInSketch)
+      .syncMerges(to: checkInSketch)
     let checkInUpdates = Observable.of(checkInAdditions, checkInMerges).merge()
 
     // Maintain transitions sketch
@@ -318,23 +312,28 @@ public class SetSDK {
       .updateSketch(transitions: transitionsSketch)
     let transitionsMerges = placesUpdates
       .updateSketch(transitions: transitionsSketch)
-    let transitionsUpdates = Observable.of(transitionsAdditions, transitionsMerges).merge().shareReplay(0)
-
-    // Expose latest transition
-    transitionsUpdates
-      .getLatest(current: latestTransition.value, places: placesSketch)
-      .subscribe(onNext: { [weak self] latest in
-        self?.latestTransition.value = latest
-      })
-      .addDisposableTo(disposeBag)
+    let transitionsUpdates = Observable.of(transitionsAdditions, transitionsMerges).merge().share()
 
     // Maintain the occurrences sketch
-    let occurrencesUpdates = placesUpdates
-      .updateSketch(occurrences: occurrencesSketch)
+    let occurrencesAdditions = placesUpdates
+      .syncAdditions(to: occurrencesSketch, forType: .occurrences)
+    let occurrencesMerges = placesUpdates
+      .syncMerges(to: occurrencesSketch)
+    let occurrencesUpdates = Observable.of(occurrencesAdditions, occurrencesMerges).merge()
 
     // Maintain the durations sketch
     let durationsUpdates = transitionsUpdates
       .updateSketch(durations: durationsSketch)
+
+    // 🍁 Subscribe to all leaf Observables 🍁
+    Observable.combineLatest(
+        checkOutInUpdates,
+        checkOutInDepartureTriggers
+      )
+      .subscribe(onNext: { _ in }, onError: { error in
+        print("Got and error \(error.localizedDescription) in the SDK Observable chain. Report to enclosing app?")
+      })
+      .disposed(by: disposeBag)
 
     let realm = self.realm.value! // TODO: Remove this
 
@@ -384,13 +383,34 @@ public class SetSDK {
     // Persist sketches to remote storage, only synced remotely if config says to
     syncSketches = SyncSketches(configuration: configuration)
 
-    // Make raw location data public
+    // Feed some internal properties to expose data to the Dashboard app
+    //--------------------------------------------------------------------------------------
+
+    // Make raw location data internally available
     rawLocationData
       .subscribe(onNext: { [weak self] point in
         self?.location.value = point
       })
       .addDisposableTo(disposeBag)
 
+    // Make places internally available
+    placesUpdates
+      .subscribe(onNext: { [weak self] update in
+        guard let `self` = self else { return }
+        self.places.value = (self.placesSketch.places, update)
+      })
+      .addDisposableTo(disposeBag)
+
+    // Expose latest transition
+    transitionsUpdates
+      .getLatest(current: latestTransition.value, places: placesSketch)
+      .subscribe(onNext: { [weak self] latest in
+        self?.latestTransition.value = latest
+      })
+      .addDisposableTo(disposeBag)
+
+    // Start the location service which will feed the whole system
+    //--------------------------------------------------------------------------------------
     configuration.locationService.start()
   }
 

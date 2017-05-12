@@ -19,7 +19,7 @@ class SetLocationService: NSObject, LocationService {
     .map { [weak self] location in
       return SetPoint(location: location, activityType: self?.currentActivityType ?? .stationary)
     }
-    .shareReplay(0)
+    .share()
 
   private let WaitForLocationsTime: TimeInterval = 10
 

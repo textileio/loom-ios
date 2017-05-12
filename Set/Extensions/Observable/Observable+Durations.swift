@@ -29,6 +29,6 @@ extension ObservableType where Self.E == SketchUpdate<Transition> {
 
         return Observable.from(allUpdates)
       }
-      .shareReplay(0)
+      .share()
   }
 }

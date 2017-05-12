@@ -51,6 +51,15 @@ public struct SetTransitionState {
     self.end = end
     self.offset = offset
   }
+
+  init(place: Place) {
+    let stateType: StateType = place.predictedParent != nil ? .known : .between
+    type = stateType
+    id = place.predictedParent
+    start = place.lastUpdate
+    end = place.lastUpdate
+    offset = TimeZone.current.secondsFromGMT()
+  }
 }
 
 public struct SetBooleanStatus {
