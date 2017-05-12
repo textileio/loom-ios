@@ -296,21 +296,21 @@ public class SetSDK {
     let checkOutAdditions = checkOutIn.stateChanges
       .updateSketch(checkOuts: checkOutSketch)
     let checkOutMerges = placesUpdates
-      .update(occurrencesSketch: checkOutSketch)
+      .syncMerges(to: checkOutSketch)
     let checkOutUpdates = Observable.of(checkOutAdditions, checkOutMerges).merge()
 
     // Maintain the weekday sketch
     let weekDayAdditions = checkOutIn.stateChanges
       .updateSketch(weekDays: weekDaySketch)
     let weekDayMerges = placesUpdates
-      .updateSketch(weekDays: weekDaySketch)
+      .syncMerges(to: weekDaySketch)
     let weekDayUpdates = Observable.of(weekDayAdditions, weekDayMerges).merge()
 
     // Maintain checkins sketch
     let checkInAdditions = checkOutIn.stateChanges
       .updateSketch(checkIns: checkInSketch)
     let checkInMerges = placesUpdates
-      .update(occurrencesSketch: checkInSketch)
+      .syncMerges(to: checkInSketch)
     let checkInUpdates = Observable.of(checkInAdditions, checkInMerges).merge()
 
     // Maintain transitions sketch
@@ -329,8 +329,11 @@ public class SetSDK {
       .addDisposableTo(disposeBag)
 
     // Maintain the occurrences sketch
-    let occurrencesUpdates = placesUpdates
-      .updateSketch(occurrences: occurrencesSketch)
+    let occurrencesAdditions = placesUpdates
+      .syncAdditions(to: occurrencesSketch, forType: .occurrences)
+    let occurrencesMerges = placesUpdates
+      .syncMerges(to: occurrencesSketch)
+    let occurrencesUpdates = Observable.of(occurrencesAdditions, occurrencesMerges).merge()
 
     // Maintain the durations sketch
     let durationsUpdates = transitionsUpdates

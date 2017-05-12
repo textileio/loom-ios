@@ -1,20 +1,6 @@
 import Foundation
 import RxSwift
 
-extension ObservableType where Self.E == SketchUpdate<Place> {
-  func updateSketch(weekDays sketch: Occurrences) ->  Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
-    var weekDaySketch = sketch
-    return self
-      .flatMap { placesSketchUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
-        let mergeWeekDayUpdates = placesSketchUpdate.merged.map { merge in
-          return weekDaySketch.merge(merge.0.id, withId: merge.1.id)
-        }
-        return Observable.from(mergeWeekDayUpdates)
-      }
-      .shareReplay(0)
-  }
-}
-
 extension ObservableType where Self.E == (SetTransitionState, SetTransitionState) {
   func updateSketch(weekDays weekDaySketch: Occurrences) ->  Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
     return self

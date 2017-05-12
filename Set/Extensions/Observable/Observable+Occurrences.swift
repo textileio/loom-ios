@@ -2,29 +2,26 @@ import Foundation
 import RxSwift
 
 extension ObservableType where Self.E == SketchUpdate<Place> {
-  func updateSketch(occurrences sketch: Occurrences) -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
 
-    var occurrencesSketch = sketch
-
+  func syncAdditions(to occurrencesSketch: Occurrences, forType type: Histogram.ContainerType) -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
     return self
       .flatMap { placesSketchUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
+        guard let added = placesSketchUpdate.added.first else { return Observable.empty() }
+        let offset = TimeZone.current.secondsFromGMT()
+        let input = OccurrencesInput(id: added.id, date: added.lastUpdate, offset: offset, type: type)
+        return occurrencesSketch.add(input)
+      }
+      .shareReplay(0)
+  }
 
-        let addOccurrenceUpdates: (SketchUpdate<Histogram>, SketchUpdate<Bin>)?
-        if let added = placesSketchUpdate.added.first {
-          let offset = TimeZone.current.secondsFromGMT()
-          let input = OccurrencesInput(id: added.id, date: added.lastUpdate, offset: offset, type: .occurrences)
-          addOccurrenceUpdates = occurrencesSketch.add(input)
-        } else {
-          addOccurrenceUpdates = nil
+  func syncMerges(to occurrencesSketch: Occurrences) ->  Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
+    var sketch = occurrencesSketch
+    return self
+      .flatMap { placesSketchUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
+        let mergeCheckOutUpdates = placesSketchUpdate.merged.map { merge in
+          return sketch.merge(merge.0.id, withId: merge.1.id)
         }
-        let mergeOccurrenceUpdates = placesSketchUpdate.merged.map { merge in
-          return occurrencesSketch.merge(merge.0.id, withId: merge.1.id)
-        }
-
-        var allUpdates = addOccurrenceUpdates != nil ? [addOccurrenceUpdates!] : []
-        allUpdates.append(contentsOf: mergeOccurrenceUpdates)
-
-        return Observable.from(allUpdates)
+        return Observable.from(mergeCheckOutUpdates)
       }
       .shareReplay(0)
   }
