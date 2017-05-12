@@ -77,23 +77,21 @@ class SetAPIClient {
         return JSON(jsonData)
       }
       .map { json -> [SetPoint] in
-        let dateFormatter = DateFormatter()
-        dateFormatter.dateFormat =  "yyyy-MM-dd'T'HH:mm:ss.SSSX"
         let points = json["features"].array?
           .map { json -> SetPoint? in
             guard let longitude = json["geometry"]["coordinates"][0].double,
               let latitude = json["geometry"]["coordinates"][1].double,
-              let timestamp = json["properties"]["timestamp"].string,
+              let timestamp = json["properties"]["timestamp"].double,
               let activityTypeRawValue = json["properties"]["activity_type"].int,
               let activityType = SetActivityType(rawValue: activityTypeRawValue),
               let horizontalAccuracy = json["properties"]["horizontal_accuracy"].double,
               let verticalAccuracy = json["properties"]["vertical_accuracy"].double,
               let course = json["properties"]["course"].double,
               let speed = json["properties"]["speed"].double,
-              let altitude = json["properties"]["altitude"].double,
-              let date = Date.Formatter.iso8601.date(from: timestamp)
+              let altitude = json["properties"]["altitude"].double
               else { return nil }
 
+            let date = Date(timeIntervalSince1970: timestamp / 1000.0)
             let coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
             let location = CLLocation(coordinate: coordinate, altitude: altitude, horizontalAccuracy: horizontalAccuracy, verticalAccuracy: verticalAccuracy, course: course, speed: speed, timestamp: date)
 

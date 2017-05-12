@@ -74,8 +74,8 @@ extension SetAPI: TargetType {
       ]
     case .getPoints(_, _, let start, let stop):
       return [
-        "start": start.iso8601,
-        "stop": stop.iso8601
+        "start": Int(start.timeIntervalSince1970 * 1000),
+        "stop": Int(stop.timeIntervalSince1970 * 1000)
       ]
     case .syncSketches(_, _, let actionsJSON):
       return [
