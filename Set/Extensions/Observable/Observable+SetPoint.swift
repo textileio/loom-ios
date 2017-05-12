@@ -44,7 +44,7 @@ extension ObservableType where Self.E == SetPoint {
         guard timeDelta > 0 else { return false }
 
         // First point initializes filter
-        guard last.covariance > 0 && timeDelta < 500 * 1000 else {
+        guard last.covariance > 0 && timeDelta < 300 * 1000 else {
           next.filteredLocation = next.location
           next.covariance = accuracy * accuracy
           next.activityLength = -1
