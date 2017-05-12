@@ -267,10 +267,9 @@ public class SetSDK {
       .filterForPlaceness()
       .updateSketch(places: placesSketch)
 
-    // Subscribe CheckOutIn to placeUpdates
-    placesUpdates
-      .subscribe(checkOutIn.placesObserver)
-      .addDisposableTo(disposeBag)
+    // 🍁 Update CheckOutIn with placeUpdates
+    let checkOutInUpdates = placesUpdates
+      .syncChanges(to: checkOutIn)
 
     rawLocationData
       .filterForDeparture()
@@ -323,6 +322,13 @@ public class SetSDK {
     let occurrencesMerges = placesUpdates
       .syncMerges(to: occurrencesSketch)
     let occurrencesUpdates = Observable.of(occurrencesAdditions, occurrencesMerges).merge()
+
+    // Subscribe to any leaf Observables
+    checkOutInUpdates
+      .subscribe(onNext: { _ in }, onError: { error in
+        print("Got and error \(error.localizedDescription) in the SDK Observable chain. Report to enclosing app?")
+      })
+      .disposed(by: disposeBag)
 
     // Maintain the durations sketch
     let durationsUpdates = transitionsUpdates

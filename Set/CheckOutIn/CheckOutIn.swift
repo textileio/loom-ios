@@ -50,18 +50,6 @@ class SetCheckOutIn {
     .filter { $0 != nil }
     .map { $0! }
     .share()
-
-  lazy private(set) var placesObserver: AnyObserver<SketchUpdate<Place>> = AnyObserver { event in
-    if case .next(let placesSketchUpdate) = event {
-      if let merged = placesSketchUpdate.merged.first {
-        self.handleMerge(merged)
-      }
-      if let added = placesSketchUpdate.added.first {
-        let state = SetTransitionState(place: added)
-        self.add(state)
-      }
-    }
-  }
   
   /**
    Initializes a new CheckOutIn manager.
