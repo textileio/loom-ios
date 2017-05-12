@@ -13,7 +13,7 @@ extension ObservableType where Self.E == SketchUpdate<Place> {
         }
         return placesTransition
       }
-      .shareReplay(0)
+      .share()
   }
 }
 
@@ -31,6 +31,6 @@ extension ObservableType where Self.E == (SetTransitionState, SetTransitionState
         }
         return stateChangeTransition
       }
-      .shareReplay(0)
+      .share()
   }
 }

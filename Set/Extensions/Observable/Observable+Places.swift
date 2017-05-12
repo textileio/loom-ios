@@ -16,6 +16,6 @@ extension ObservableType where Self.E == SetPoint {
       .flatMap { placesInput in
         return placesSketch.add(placesInput)
       }
-      .shareReplay(0)
+      .share()
   }
 }

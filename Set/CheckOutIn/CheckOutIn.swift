@@ -23,14 +23,14 @@ class SetCheckOutIn {
   lazy private(set) var arrivalStatuses: Observable<(SetBooleanStatus)> = self.arrivalStatus
     .asObservable()
     .map { return SetBooleanStatus(id: "SetArrivalStatus", status: $0) }
-    .shareReplay(0)
+    .share()
 
   private let stateChange = Variable<(SetTransitionState, SetTransitionState)?>(nil)
   lazy private(set) var stateChanges: Observable<(SetTransitionState, SetTransitionState)> = self.stateChange
     .asObservable()
     .filter { $0 != nil }
     .map { $0! }
-    .shareReplay(0)
+    .share()
 
   // The following, arrivals and departures are managed independant of transitions
   // Transitions are for internal models and can handle delays for greater centainty
@@ -42,14 +42,14 @@ class SetCheckOutIn {
     .skip(1) // ensures we don't re-emit an arrival on reboot
     .filter { $0 != nil }
     .map { $0! }
-    .shareReplay(0)
+    .share()
 
   private let departure = Variable<SetTransitionState?>(nil)
   lazy private(set) var departures: Observable<(SetTransitionState)> = self.departure
     .asObservable()
     .filter { $0 != nil }
     .map { $0! }
-    .shareReplay(0)
+    .share()
 
   lazy private(set) var placesObserver: AnyObserver<SketchUpdate<Place>> = AnyObserver { event in
     if case .next(let placesSketchUpdate) = event {

@@ -258,20 +258,14 @@ public class SetSDK {
     //---------------------------------------------------------------------------------------
 
     // This is our shared Observable of raw location data
-    let rawLocationData = configuration.locationService.locationData.kalmanFilter().shareReplay(0)
+    let rawLocationData = configuration.locationService.locationData
+      .kalmanFilter()
+      .share()
 
     // Maintain the places sketch
     let placesUpdates = rawLocationData
       .filterForPlaceness()
       .updateSketch(places: placesSketch)
-
-    // Make places public
-    placesUpdates
-      .subscribe(onNext: { [weak self] update in
-        guard let `self` = self else { return }
-        self.places.value = (self.placesSketch.places, update)
-      })
-      .addDisposableTo(disposeBag)
 
     // Subscribe CheckOutIn to placeUpdates
     placesUpdates
@@ -290,7 +284,7 @@ public class SetSDK {
       .updateSketch(transitionLogs: transitionLogsSketch)
     let transitionLogsMerges = placesUpdates
       .updateSketch(transitionLogs: transitionLogsSketch)
-    let transitionLogsUpdates = Observable.of(transitionLogsAdditions, transitionLogsMerges).merge().shareReplay(0)
+    let transitionLogsUpdates = Observable.of(transitionLogsAdditions, transitionLogsMerges).merge().share()
 
     // Maintain checkouts sketch
     let checkOutAdditions = checkOutIn.stateChanges
@@ -321,7 +315,7 @@ public class SetSDK {
       .updateSketch(transitions: transitionsSketch)
     let transitionsMerges = placesUpdates
       .updateSketch(transitions: transitionsSketch)
-    let transitionsUpdates = Observable.of(transitionsAdditions, transitionsMerges).merge().shareReplay(0)
+    let transitionsUpdates = Observable.of(transitionsAdditions, transitionsMerges).merge().share()
 
     // Expose latest transition
     transitionsUpdates
@@ -390,13 +384,26 @@ public class SetSDK {
     // Persist sketches to remote storage, only synced remotely if config says to
     syncSketches = SyncSketches(configuration: configuration)
 
-    // Make raw location data public
+    // Feed some internal properties to expose data to the Dashboard app
+    //--------------------------------------------------------------------------------------
+
+    // Make places internally available
+    placesUpdates
+      .subscribe(onNext: { [weak self] update in
+        guard let `self` = self else { return }
+        self.places.value = (self.placesSketch.places, update)
+      })
+      .addDisposableTo(disposeBag)
+
+    // Make raw location data internally available
     rawLocationData
       .subscribe(onNext: { [weak self] point in
         self?.location.value = point
       })
       .addDisposableTo(disposeBag)
 
+    // Start the location service which will feed the whole system
+    //--------------------------------------------------------------------------------------
     configuration.locationService.start()
   }
 
