@@ -85,6 +85,7 @@ public class SetSDK {
   internal var occurrencesSketch: Occurrences!
   internal var weekDaySketch: Occurrences!
   internal var durationsSketch: Durations!
+  internal var dwellTimesSketch: Durations!
   internal var checkOutSketch: Occurrences!
   internal var checkInSketch: Occurrences!
   internal var transitionLogsSketch: TransitionLogs!
@@ -460,6 +461,11 @@ public class SetSDK {
       .filter("type == %@", Histogram.ContainerType.durations.rawValue)
       .map { Histogram(persisted: $0) } ?? []
     durationsSketch = Durations(histograms: Set(durationHistograms))
+
+    let dwellTimeHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
+      .filter("type == %@", Histogram.ContainerType.dwelltimes.rawValue)
+      .map { Histogram(persisted: $0) } ?? []
+    dwellTimesSketch = Durations(histograms: Set(dwellTimeHistograms))
 
     let checkOutHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
       .filter("type == %@", Histogram.ContainerType.checkouts.rawValue)
