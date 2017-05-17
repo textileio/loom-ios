@@ -32,3 +32,39 @@ extension ObservableType where Self.E == SketchUpdate<Transition> {
       .share()
   }
 }
+
+extension ObservableType where Self.E == SketchUpdate<Place> {
+
+  func syncAdditions(to durationsSketch: Durations, forType type: Histogram.ContainerType) -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
+    return self
+      .flatMap { placesSketchUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
+        guard let added = placesSketchUpdate.added.first else { return Observable.empty() }
+        let input = DurationsInput(id: added.id, duration: nil)
+        return durationsSketch.add(input)
+      }
+      .share()
+  }
+
+  func syncMerges(to durationsSketch: Durations) ->  Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
+    var sketch = durationsSketch
+    return self
+      .flatMap { placesSketchUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
+        let mergeDurationUpdates = placesSketchUpdate.merged.map { merge in
+          return sketch.merge(merge.0.id, withId: merge.1.id)
+        }
+        return Observable.from(mergeDurationUpdates)
+      }
+      .share()
+  }
+}
+
+extension ObservableType where Self.E == SetTransitionState {
+  func syncDuration(to sketch: Durations, forType type: Histogram.ContainerType) -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
+    return self
+      .flatMap { state -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
+        guard let id = state.id  else { return Observable.empty() }
+        return sketch.add(DurationsInput(id: id, duration: state.duration))
+      }
+      .share()
+  }
+}

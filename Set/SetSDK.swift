@@ -308,6 +308,13 @@ public class SetSDK {
       .syncMerges(to: checkInSketch)
     let checkInUpdates = Observable.of(checkInAdditions, checkInMerges).merge()
 
+    // Maintain dwelltimes sketch
+    let dwellTimeAdditions = checkOutIn.departures
+      .syncDuration(to: dwellTimesSketch, forType: .dwelltimes)
+    let dwellTimeMerges = placesUpdates
+      .syncMerges(to: dwellTimesSketch)
+    let dwellTimeUpdates = Observable.of(dwellTimeAdditions, dwellTimeMerges).merge()
+
     // Maintain transitions sketch
     let transitionsAdditions = checkOutIn.stateChanges
       .updateSketch(transitions: transitionsSketch)
@@ -329,6 +336,7 @@ public class SetSDK {
     // 🍁 Subscribe to all leaf Observables 🍁
     Observable.combineLatest(
         checkOutInUpdates,
+        dwellTimeUpdates,
         checkOutInDepartureTriggers
       )
       .subscribe(onNext: { _ in }, onError: { error in
@@ -361,6 +369,7 @@ public class SetSDK {
     durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
     checkInUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
     checkOutUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+    dwellTimeUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
     // Write points to Realm for syncing and create SyncPoints to do the syncing to server,
     // only synced remotely if config says to
