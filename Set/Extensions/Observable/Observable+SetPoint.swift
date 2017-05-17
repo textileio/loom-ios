@@ -27,60 +27,71 @@ extension ObservableType where Self.E == SetPoint {
         }
       }
       .filter { points in
-        guard let last = points.first, let next = points.last else {
-          return false
-        }
+        guard
+          let last = points.first,
+          let next = points.last
+          else { return false }
+
+        // Ignore invalid measurements
+        guard
+          next.location.horizontalAccuracy > 0 && next.location.verticalAccuracy >= 0
+          else { return false }
+
+        // Ignore out-of-sequence points
+        guard
+          next.location.timestamp.milliseconds - last.location.timestamp.milliseconds >= 0
+          else { return false }
+
+        return true
+      }
+      .map { points in
+        let last = points.first!
+        let next = points.last!
 
         // Measurement noise
         let accuracy = next.location.horizontalAccuracy
 
-        // Ignore invalid measurements
-        guard accuracy > 0 && next.location.verticalAccuracy >= 0 else { return false }
-
         // Determine how much time has elapsed since last measurement
-        let timeDelta = next.location.milliseconds - last.location.milliseconds
-
-        // Ignore out-of-sequence points
-        guard timeDelta > 0 else { return false }
+        let timeDelta = next.location.timestamp.milliseconds - last.location.timestamp.milliseconds
 
         // First point initializes filter
-        guard last.covariance > 0 && timeDelta < 300 * 1000 else {
-          next.filteredLocation = next.location
+        if last.covariance < 0 || timeDelta > 300 * 1000 {
           next.covariance = accuracy * accuracy
-          next.activityLength = -1
-          return false
-        }
-
-        // Heuristically determine the amount of process noise based on activity
-        let processNoise: Double
-        if last.activityType != .stationary && next.activityType == .stationary {
-          // Avoid "dragging" points from last moving point to current stationary
-          processNoise = self.getProcessNoise(last.activityType)
+          next.filteredLocation = next.location
+          last.activityLength = -1
         } else {
-          processNoise = self.getProcessNoise(next.activityType)
+
+          // Heuristically determine the amount of process noise based on activity
+          let processNoise: Double
+          if last.activityType != .stationary && next.activityType == .stationary {
+            // Avoid "dragging" points from last moving point to current stationary
+            processNoise = self.getProcessNoise(last.activityType)
+          } else {
+            processNoise = self.getProcessNoise(next.activityType)
+          }
+
+          // Predict the next covariance
+          let covariance = last.covariance + Double(timeDelta) * processNoise * processNoise / 1000
+
+          // Calculate the kalman gain
+          let gain = covariance / (covariance + accuracy * accuracy)
+
+          // Update the estimate based on the measurement
+          let estimate = CLLocationCoordinate2D(latitude: last.filteredLocation.coordinate.latitude + gain * (next.location.coordinate.latitude - last.filteredLocation.coordinate.latitude),
+                                                longitude: last.filteredLocation.coordinate.longitude + gain * (next.location.coordinate.longitude - last.filteredLocation.coordinate.longitude))
+
+          // Update covariance
+          next.covariance = (1.0 - gain) * covariance
+
+          // Update point with estimate
+          next.filteredLocation = CLLocation(coordinate: estimate,
+                                             altitude: next.location.altitude,
+                                             horizontalAccuracy: sqrt(covariance),
+                                             verticalAccuracy: next.location.verticalAccuracy,
+                                             course: next.location.course,
+                                             speed: next.location.speed,
+                                             timestamp: next.location.timestamp)
         }
-
-        // Predict the next covariance
-        let covariance = last.covariance + timeDelta * processNoise * processNoise / 1000
-
-        // Calculate the kalman gain
-        let gain = covariance / (covariance + accuracy * accuracy)
-
-        // Update the estimate based on the measurement
-        let estimate = CLLocationCoordinate2D(latitude: last.filteredLocation.coordinate.latitude + gain * (next.location.coordinate.latitude - last.filteredLocation.coordinate.latitude),
-                                              longitude: last.filteredLocation.coordinate.longitude + gain * (next.location.coordinate.longitude - last.filteredLocation.coordinate.longitude))
-
-        // Update covariance
-        next.covariance = (1.0 - gain) * covariance
-
-        // Update point with estimate
-        next.filteredLocation = CLLocation(coordinate: estimate,
-                                           altitude: next.location.altitude,
-                                           horizontalAccuracy: sqrt(covariance),
-                                           verticalAccuracy: next.location.verticalAccuracy,
-                                           course: next.location.course,
-                                           speed: next.location.speed,
-                                           timestamp: next.location.timestamp)
 
         // Hold on to this for comparison below since it may be reset by an activity change
         let lastActivityLength = last.activityLength
@@ -89,7 +100,7 @@ extension ObservableType where Self.E == SetPoint {
         if last.activityLength < 0 {
           next.activityOrigin = next.filteredLocation.coordinate
           next.activityLength = 0
-          return false
+          last.activityLength = 0
 
           // Update actvity origin when activity changes
         } else if next.activityType != last.activityType {
@@ -126,7 +137,7 @@ extension ObservableType where Self.E == SetPoint {
           && ((distanceFromOrigin / next.activityLength < 0.5 && distanceFromLast < last.covariance)
 
           // Attempt to include walking/running within an existing place
-          || (distanceFromOrigin < last.covariance && lastActivityLength > 0)) {
+          || (distanceFromOrigin < min(last.covariance, 50) && lastActivityLength > 0)) {
           next.suitability = .place
 
         // Moving fast
@@ -134,9 +145,8 @@ extension ObservableType where Self.E == SetPoint {
           next.suitability = .nonplace
         }
 
-        return true
+        return next
       }
-      .map { $0.last! }
   }
 
   /// Filter for points that can be used in Places

@@ -16,5 +16,9 @@ extension Date {
   var iso8601: String {
     return Formatter.iso8601.string(from: self)
   }
+
+  var milliseconds: Int {
+    return Int(self.timeIntervalSince1970 * 1000)
+  }
   
 }

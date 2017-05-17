@@ -177,7 +177,7 @@ class RealmPoint: Object {
       ],
       "properties": [
         "activity_type": activityType,
-        "timestamp": Int(datetime.timeIntervalSince1970 * 1000),
+        "timestamp": datetime.milliseconds,
         "altitude": altitude,
         "horizontal_accuracy": horizontalAccuracy,
         "vertical_accuracy": verticalAccuracy,
