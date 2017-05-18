@@ -35,16 +35,6 @@ extension ObservableType where Self.E == SketchUpdate<Transition> {
 
 extension ObservableType where Self.E == SketchUpdate<Place> {
 
-  func syncAdditions(to durationsSketch: Durations, forType type: Histogram.ContainerType) -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
-    return self
-      .flatMap { placesSketchUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
-        guard let added = placesSketchUpdate.added.first else { return Observable.empty() }
-        let input = DurationsInput(id: added.id, duration: nil, type: .dwelltimes)
-        return durationsSketch.add(input)
-      }
-      .share()
-  }
-
   func syncMerges(to durationsSketch: Durations) ->  Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
     var sketch = durationsSketch
     return self
