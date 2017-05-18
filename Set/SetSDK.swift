@@ -283,7 +283,7 @@ public class SetSDK {
     let transitionLogsMerges = placesUpdates
       .updateSketch(transitionLogs: transitionLogsSketch)
     let transitionLogsUpdates = Observable.of(transitionLogsAdditions, transitionLogsMerges).merge().share()
-
+    
     // Maintain checkouts sketch
     let checkOutAdditions = checkOutIn.stateChanges
       .beginState()
