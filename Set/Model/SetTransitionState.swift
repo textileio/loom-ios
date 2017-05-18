@@ -24,7 +24,7 @@ public struct SetTransitionState {
 
   public let type: StateType
   public let id: String?
-  public var start: Date
+  public let start: Date
   public var end: Date
   public let offset: Int
 
