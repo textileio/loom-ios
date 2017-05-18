@@ -377,22 +377,22 @@ class SetCheckOutIn {
   }
   
   func triggerDeparture() {
-    if let Arrival = arrival.value, arrivalStatus.value {
+    if let currentArrival = arrival.value, arrivalStatus.value {
       if let laststate = lastState.value, laststate.type == .known, arrivalThreshold <= laststate.duration {
         log(61)
-        departure.value = laststate.update(start: Arrival.start)
+        departure.value = laststate.update(start: currentArrival.start)
       } else if let uncertain = uncertainState.value, let known = lastKnownState.value, uncertain.end > known.end, arrivalThreshold <= uncertain.duration {
         log(62)
-        departure.value = uncertain.update(start: Arrival.start)
+        departure.value = uncertain.update(start: currentArrival.start)
       } else if let uncertain = uncertainState.value, arrivalThreshold <= uncertain.duration {
         log(63)
-        departure.value = uncertain.update(start: Arrival.start)
+        departure.value = uncertain.update(start: currentArrival.start)
       } else if let known = lastKnownState.value, arrivalThreshold <= known.duration {
         log(64)
-        departure.value = known.update(start: Arrival.start)
+        departure.value = known.update(start: currentArrival.start)
       } else {
         log(65)
-        departure.value = Arrival
+        departure.value = currentArrival
       }
       arrival.value = nil
       arrivalStatus.value = false
