@@ -39,7 +39,11 @@ public struct SetTransitionState {
   public func update(type newType: StateType) -> SetTransitionState {
     return SetTransitionState(type: newType, id: id, start: start, end: end, offset: offset)
   }
-  
+
+  public func update(start newStart: Date) -> SetTransitionState {
+    return SetTransitionState(type: type, id: id, start: newStart, end: end, offset: offset)
+  }
+
   public func extend(end newEnd: Date) -> SetTransitionState {
     return SetTransitionState(type: type, id: id, start: start, end: newEnd, offset: offset)
   }

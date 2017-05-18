@@ -4,6 +4,6 @@ protocol Feature {
 
   init(_ feature: Feature?)
 
-  func toVector() -> [Any]
+  func toVector() -> [Float]
 
 }

@@ -265,7 +265,7 @@ class SetCheckOutIn {
         if let lastState = self.lastState.value, arrive.id == lastState.id {
           if arrivalThreshold <= newState.end.timeIntervalSince(lastState.end) {
             log(512)
-            departure.value = lastState
+            departure.value = lastState.update(start: arrive.start)
             arrivalStatus.value = false
             arrival.value = nil
           }
@@ -273,7 +273,7 @@ class SetCheckOutIn {
         else if let uncertain = self.uncertainState.value, arrive.id == uncertain.id {
           if arrivalThreshold <= newState.end.timeIntervalSince(uncertain.end) {
             log(523)
-            departure.value = lastState
+            departure.value = lastState.update(start: arrive.start)
             arrivalStatus.value = false
             arrival.value = nil
           }
@@ -281,7 +281,7 @@ class SetCheckOutIn {
         else if let known = self.lastKnownState.value, arrive.id == known.id {
           if arrivalThreshold <= newState.end.timeIntervalSince(known.end) {
             log(524)
-            departure.value = known
+            departure.value = known.update(start: arrive.start)
             arrivalStatus.value = false
             arrival.value = nil
           }
@@ -377,22 +377,22 @@ class SetCheckOutIn {
   }
   
   func triggerDeparture() {
-    if arrival.value != nil, arrivalStatus.value {
+    if let currentArrival = arrival.value, arrivalStatus.value {
       if let laststate = lastState.value, laststate.type == .known, arrivalThreshold <= laststate.duration {
         log(61)
-        departure.value = laststate //depart
+        departure.value = laststate.update(start: currentArrival.start)
       } else if let uncertain = uncertainState.value, let known = lastKnownState.value, uncertain.end > known.end, arrivalThreshold <= uncertain.duration {
         log(62)
-        departure.value = uncertain
+        departure.value = uncertain.update(start: currentArrival.start)
       } else if let uncertain = uncertainState.value, arrivalThreshold <= uncertain.duration {
         log(63)
-        departure.value = uncertain
+        departure.value = uncertain.update(start: currentArrival.start)
       } else if let known = lastKnownState.value, arrivalThreshold <= known.duration {
         log(64)
-        departure.value = known
+        departure.value = known.update(start: currentArrival.start)
       } else {
         log(65)
-        departure.value = arrival.value
+        departure.value = currentArrival
       }
       arrival.value = nil
       arrivalStatus.value = false

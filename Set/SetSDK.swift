@@ -85,6 +85,7 @@ public class SetSDK {
   internal var occurrencesSketch: Occurrences!
   internal var weekDaySketch: Occurrences!
   internal var durationsSketch: Durations!
+  internal var dwellTimesSketch: Durations!
   internal var checkOutSketch: Occurrences!
   internal var checkInSketch: Occurrences!
   internal var transitionLogsSketch: TransitionLogs!
@@ -307,6 +308,13 @@ public class SetSDK {
       .syncMerges(to: checkInSketch)
     let checkInUpdates = Observable.of(checkInAdditions, checkInMerges).merge()
 
+    // Maintain dwelltimes sketch
+    let dwellTimeAdditions = checkOutIn.departures
+      .syncDuration(to: dwellTimesSketch, forType: .dwelltimes)
+    let dwellTimeMerges = placesUpdates
+      .syncMerges(to: dwellTimesSketch)
+    let dwellTimeUpdates = Observable.of(dwellTimeAdditions, dwellTimeMerges).merge()
+
     // Maintain transitions sketch
     let transitionsAdditions = checkOutIn.stateChanges
       .updateSketch(transitions: transitionsSketch)
@@ -328,6 +336,7 @@ public class SetSDK {
     // 🍁 Subscribe to all leaf Observables 🍁
     Observable.combineLatest(
         checkOutInUpdates,
+        dwellTimeUpdates,
         checkOutInDepartureTriggers
       )
       .subscribe(onNext: { _ in }, onError: { error in
@@ -360,6 +369,7 @@ public class SetSDK {
     durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
     checkInUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
     checkOutUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+    dwellTimeUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
     // Write points to Realm for syncing and create SyncPoints to do the syncing to server,
     // only synced remotely if config says to
@@ -460,6 +470,11 @@ public class SetSDK {
       .filter("type == %@", Histogram.ContainerType.durations.rawValue)
       .map { Histogram(persisted: $0) } ?? []
     durationsSketch = Durations(histograms: Set(durationHistograms))
+
+    let dwellTimeHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
+      .filter("type == %@", Histogram.ContainerType.dwelltimes.rawValue)
+      .map { Histogram(persisted: $0) } ?? []
+    dwellTimesSketch = Durations(histograms: Set(dwellTimeHistograms))
 
     let checkOutHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
       .filter("type == %@", Histogram.ContainerType.checkouts.rawValue)

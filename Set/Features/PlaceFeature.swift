@@ -3,8 +3,8 @@ import Foundation
 struct PlaceFeature: Feature {
 
   let id: String
-  let known: Int
-  let timestamp: TimeInterval
+  let known: Float
+  let date: Date
 
   init(_ feature: Feature? = nil) {
 
@@ -15,24 +15,24 @@ struct PlaceFeature: Feature {
     if let unknown = currentState.uncertain,
       let id = unknown.id,
       let place = SetSDK.instance.placesSketch.find(byId: id) {
-      self.timestamp = place.lastUpdate.timeIntervalSince1970
+      self.date = place.lastUpdate
       self.id = id
       self.known = 0
     } else if let known = currentState.lastKnown,
       let id = known.id,
       let place = SetSDK.instance.placesSketch.find(byId: id) {
-      self.timestamp = place.lastUpdate.timeIntervalSince1970
+      self.date = place.lastUpdate
       self.id = id
-      self.known = 1
+      self.known = 1.0
     } else {
-      self.timestamp = 0.0
+      self.date = Date()
       self.id = ""
-      self.known = 0
+      self.known = 0.0
     }
   }
 
-  func toVector() -> [Any] {
-    return [id, known, timestamp]
+  func toVector() -> [Float] {
+    return [known]
   }
 
 }

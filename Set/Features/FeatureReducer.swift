@@ -26,8 +26,8 @@ struct FeatureReducer: Feature {
     self.features = features
   }
 
-  func toVector() -> [Any] {
-    var vector: [Any] = []
+  func toVector() -> [Float] {
+    var vector: [Float] = []
     for feature in features {
       vector += feature.toVector()
     }
