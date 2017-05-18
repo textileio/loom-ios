@@ -49,7 +49,7 @@ class Durations: Histograms {
         binUpdates.append(histogram.add(duration))
       }
     } else {
-      let histogram = Histogram(association: input.id, kmax: 128, isGrowable: false, type: .durations)
+      let histogram = Histogram(association: input.id, kmax: 2, isGrowable: true, type: .durations)
       histograms.insert(histogram)
       update.added.insert(histogram)
       if let duration = input.duration {
