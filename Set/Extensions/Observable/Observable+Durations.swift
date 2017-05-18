@@ -10,7 +10,7 @@ extension ObservableType where Self.E == SketchUpdate<Transition> {
 
         let addDurationUpdates = transitionsUpdate.added.map { add -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) in
 
-          let input = DurationsInput(id: add.id, duration: add.value)
+          let input = DurationsInput(id: add.id, duration: add.value, type: .durations)
           return durationsSketch.add(input)
         }
 
@@ -39,7 +39,7 @@ extension ObservableType where Self.E == SketchUpdate<Place> {
     return self
       .flatMap { placesSketchUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
         guard let added = placesSketchUpdate.added.first else { return Observable.empty() }
-        let input = DurationsInput(id: added.id, duration: nil)
+        let input = DurationsInput(id: added.id, duration: nil, type: .dwelltimes)
         return durationsSketch.add(input)
       }
       .share()
@@ -63,7 +63,7 @@ extension ObservableType where Self.E == SetTransitionState {
     return self
       .flatMap { state -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
         guard let id = state.id  else { return Observable.empty() }
-        return sketch.add(DurationsInput(id: id, duration: state.duration))
+        return sketch.add(DurationsInput(id: id, duration: state.duration, type: .dwelltimes))
       }
       .share()
   }
