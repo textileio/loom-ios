@@ -1,3 +1,5 @@
+import Foundation
+
 internal extension SetSDK {
 
   internal func getStateInstance() -> (current: SetTransitionState?, last: SetTransitionState?) {
@@ -12,6 +14,23 @@ internal extension SetSDK {
     let uncertainState = checkOutIn.uncertainState.value
     let lastState = checkOutIn.lastState.value
     return (uncertain: uncertainState, known: lastKnownState, last: lastState)
+  }
+
+  internal func testPlaceFeature() -> [Any] {
+    return PlaceFeature().toVector()
+  }
+
+  internal func testCheckOutFeature() -> [Any] {
+    let placeFeature = PlaceFeature()
+    let checkout = CheckOutFeature(placeFeature)
+
+    return checkout.toVector()
+  }
+
+  internal func testReducer() -> [Any] {
+    let reducer = FeatureReducer(PlaceFeature.self, CheckOutFeature.self)
+
+    return reducer.toVector()
   }
 
 }

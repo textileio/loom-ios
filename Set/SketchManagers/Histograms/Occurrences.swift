@@ -23,27 +23,27 @@ enum OccurrencesBasis {
   case weekday
 }
 
-private func getSecondOfWeek(_ withDate: Date, withOffset offset: Int) -> Double {
-  let interval = withDate.timeIntervalSince1970
+private func getSecondOfWeek(_ fromDate: Date, withOffset offset: Int) -> Double {
+  let interval = fromDate.timeIntervalSince1970
   var calendar = Calendar.current
   calendar.timeZone = TimeZone(secondsFromGMT: offset)!
   let startOfWeek = calendar.date(from: calendar.dateComponents([.yearForWeekOfYear,
                                                                  .weekOfYear],
-                                                                from: withDate))?.timeIntervalSince1970
+                                                                from: fromDate))?.timeIntervalSince1970
   return interval - (startOfWeek ?? 0)
 }
 
-private func getSecondOfDay(_ withDate: Date, withOffset offset: Int) -> Double {
+private func getSecondOfDay(_ fromDate: Date, withOffset offset: Int) -> Double {
   var calendar = Calendar.current
   calendar.timeZone = TimeZone(secondsFromGMT: offset)!
-  let start = calendar.startOfDay(for: withDate)
-  return withDate.timeIntervalSince(start)
+  let start = calendar.startOfDay(for: fromDate)
+  return fromDate.timeIntervalSince(start)
 }
 
-private func getWeekday(_ date: Date, withOffset offset: Int) -> Double {
+private func getWeekday(_ fromDate: Date, withOffset offset: Int) -> Double {
   var calendar = Calendar.current
   calendar.timeZone = TimeZone(secondsFromGMT: offset)!
-  let weekday = calendar.component(.weekday, from: date)
+  let weekday = calendar.component(.weekday, from: fromDate)
   return Double(weekday)
 }
 

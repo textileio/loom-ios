@@ -21,7 +21,7 @@ class SetLocationService: NSObject, LocationService {
     }
     .share()
 
-  private let WaitForLocationsTime: TimeInterval = 10
+  private let WaitForLocationsTime: TimeInterval = 5
 
   private let locationManager = CLLocationManager()
   private let significantLocationManager = CLLocationManager()
