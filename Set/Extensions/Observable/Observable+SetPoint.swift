@@ -9,7 +9,7 @@ extension ObservableType where Self.E == SetPoint {
   private func getProcessNoise(_ activity: SetActivityType) -> Double {
     switch activity {
     case .stationary:
-      return 0.1
+      return 1.1
     default:
       return 8.8
     }
