@@ -1,0 +1,244 @@
+import Foundation
+import CoreLocation
+import CoreMotion
+import RxSwift
+
+class OriginalSetLocationService: NSObject, LocationService {
+
+  private enum SetLocationBackgroundInterval: TimeInterval {
+    case long = 150.0
+    case short = 60.0
+  }
+
+  private var lastLocations = [CLLocation]()
+  private var lastGoodLocations: Variable<[CLLocation]> = Variable([])
+  lazy private(set) var locationData: Observable<SetPoint> = self.lastGoodLocations.asObservable()
+    .flatMap {
+      $0.last.map(Observable.just) ?? Observable.empty()
+    }
+    .map { [weak self] location in
+      return SetPoint(location: location, activityType: self?.currentActivityType ?? .stationary)
+    }
+    .share()
+
+  private let WaitForLocationsTime: TimeInterval = 10
+
+  private let locationManager = CLLocationManager()
+  private let significantLocationManager = CLLocationManager()
+  private let activities = CMMotionActivityManager().rx_activity
+  private let disposeBag = DisposeBag()
+
+  private var isRunning = false
+  private var isManagerRunning = false
+  private var checkLocationTimer: Timer?
+  private var waitTimer: Timer?
+  private var task: UIBackgroundTaskIdentifier = UIBackgroundTaskInvalid
+  private var currentActivityType = SetActivityType.stationary
+
+  override init() {
+    super.init()
+    locationManager.desiredAccuracy = kCLLocationAccuracyBest
+    locationManager.distanceFilter = kCLDistanceFilterNone
+    locationManager.allowsBackgroundLocationUpdates = true
+    locationManager.pausesLocationUpdatesAutomatically = false
+    significantLocationManager.allowsBackgroundLocationUpdates = true
+    significantLocationManager.pausesLocationUpdatesAutomatically = false
+
+    locationManager.rx.didUpdateLocations
+      .subscribe(onNext: { [weak self] locations in
+        guard
+          let `self` = self,
+          self.isManagerRunning,
+          locations.count > 0 else { return }
+        self.lastLocations = locations
+        if self.waitTimer == nil {
+          self.startWaitTimer()
+        }
+      })
+      .addDisposableTo(disposeBag)
+
+    significantLocationManager.rx.didUpdateLocations
+      .subscribe(onNext: { [weak self] _ in
+        guard
+          let `self` = self,
+          !self.isRunning else { return }
+        self.startUpdatingLocation() // hack to restart task cycle from a sig. change update
+      })
+      .addDisposableTo(disposeBag)
+
+    activities
+      .subscribe(onNext: { [weak self] activity in
+        guard
+          let `self` = self,
+          activity.confidence == .high else { return }
+        var type: SetActivityType?
+        if activity.walking {
+          type = .walking
+        } else if activity.running {
+          type = .running
+        } else if activity.cycling {
+          type = .cycling
+        } else if activity.automotive {
+          type = .automotive // Should be before stationary since both may be true, i.e., let's not get stop lights
+        } else if activity.stationary {
+          type = .stationary
+        }
+        if let type = type, type != self.currentActivityType {
+          self.currentActivityType = type
+        }
+      })
+      .addDisposableTo(disposeBag)
+  }
+
+  func start() {
+    locationManager.requestAlwaysAuthorization()
+    startUpdatingLocation()
+    significantLocationManager.startMonitoringSignificantLocationChanges()
+  }
+
+  func stop() {
+    stopUpdatingLocation()
+    significantLocationManager.stopMonitoringSignificantLocationChanges()
+  }
+
+  private func startUpdatingLocation() {
+    if isRunning {
+      stopUpdatingLocation()
+    }
+    isRunning = true
+    addNotifications()
+    startLocationManager()
+  }
+
+  private func stopUpdatingLocation() {
+    isRunning = false
+    stopLocationManager()
+    stopBackgroundTask()
+    stopCheckLocationTimer()
+    stopWaitTimer()
+    removeNotifications()
+  }
+
+  private func addNotifications() {
+    removeNotifications()
+    NotificationCenter.default.addObserver(self, selector:  #selector(applicationDidEnterBackground),
+                                           name: NSNotification.Name.UIApplicationDidEnterBackground,
+                                           object: nil)
+    NotificationCenter.default.addObserver(self, selector:  #selector(applicationDidBecomeActive),
+                                           name: NSNotification.Name.UIApplicationDidBecomeActive,
+                                           object: nil)
+  }
+
+  private func removeNotifications() {
+    NotificationCenter.default.removeObserver(self) // swiftlint:disable:this notification_center_detachment
+  }
+
+  private func startLocationManager() {
+    isManagerRunning = true
+    locationManager.startUpdatingLocation()
+  }
+
+  private func stopLocationManager() {
+    isManagerRunning = false
+    locationManager.stopUpdatingLocation()
+  }
+
+  @objc private func applicationDidEnterBackground() {
+    stopBackgroundTask()
+    startBackgroundTask()
+  }
+
+  @objc private func applicationDidBecomeActive() {
+    stopBackgroundTask()
+  }
+
+  private func startCheckLocationTimer() {
+    stopCheckLocationTimer()
+    checkLocationTimer = Timer.scheduledTimer(timeInterval: getNextCheckLocationInterval().rawValue,
+                                              target: self,
+                                              selector: #selector(checkLocationTimerEvent),
+                                              userInfo: nil,
+                                              repeats: false)
+  }
+
+  private func stopCheckLocationTimer() {
+    if let timer = checkLocationTimer {
+      timer.invalidate()
+      checkLocationTimer = nil
+    }
+  }
+
+  private func getNextCheckLocationInterval() -> SetLocationBackgroundInterval {
+    switch currentActivityType {
+    case .stationary, .walking:
+      return .long
+    case .running, .cycling, .automotive:
+      return .short
+    }
+  }
+
+  @objc private func checkLocationTimerEvent() {
+    stopCheckLocationTimer()
+    startLocationManager()
+    // starting from iOS 7 and above stop background task with delay, otherwise location service won't start
+    self.perform(#selector(stopAndResetBgTaskIfNeeded), with: nil, afterDelay: 1)
+  }
+
+  private func startWaitTimer() {
+    stopWaitTimer()
+    waitTimer = Timer.scheduledTimer(timeInterval: WaitForLocationsTime,
+                                     target: self,
+                                     selector: #selector(waitTimerEvent),
+                                     userInfo: nil,
+                                     repeats: false)
+  }
+
+  private func stopWaitTimer() {
+    if let timer = waitTimer {
+      timer.invalidate()
+      waitTimer = nil
+    }
+  }
+
+  @objc private func waitTimerEvent() {
+    stopWaitTimer()
+    if acceptableLocationAccuracyRetrieved() {
+      startBackgroundTask()
+      startCheckLocationTimer()
+      stopLocationManager()
+      lastGoodLocations.value = lastLocations
+    } else {
+      startWaitTimer()
+    }
+  }
+
+  private func acceptableLocationAccuracyRetrieved() -> Bool {
+    guard let location = lastLocations.last else { return false }
+    return location.horizontalAccuracy >= 0
+  }
+
+  @objc private func stopAndResetBgTaskIfNeeded()  {
+    if isManagerRunning {
+      stopBackgroundTask()
+    } else {
+      stopBackgroundTask()
+      startBackgroundTask()
+    }
+  }
+
+  private func startBackgroundTask() {
+    let state = UIApplication.shared.applicationState
+    if ((state == .background || state == .inactive) && task == UIBackgroundTaskInvalid) {
+      task = UIApplication.shared.beginBackgroundTask(expirationHandler: {
+        self.checkLocationTimerEvent()
+      })
+    }
+  }
+
+  @objc private func stopBackgroundTask() {
+    guard task != UIBackgroundTaskInvalid else { return }
+    UIApplication.shared.endBackgroundTask(task)
+    task = UIBackgroundTaskInvalid
+  }
+
+}
