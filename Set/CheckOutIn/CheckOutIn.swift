@@ -444,4 +444,8 @@ class SetCheckOutIn {
     return (uncertainState.value, lastKnownState.value)
   }
 
+  func getLastState() -> SetTransitionState? {
+    return uncertainState.value ?? lastKnownState.value
+  }
+
 }
