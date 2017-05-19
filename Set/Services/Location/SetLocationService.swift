@@ -65,24 +65,39 @@ class SetLocationService: LocationService {
 
     let interval = interval ?? timeInterval(forActivityType: currentActivityType.value)
 
+    let sampleTime = Date()
+
     let point = locationManager.rx.didUpdateLocations
       .map { $0.last }
-      .filter { $0 != nil && $0!.horizontalAccuracy >= 0 }
+      .filter { $0 != nil && $0!.timestamp > sampleTime && $0!.horizontalAccuracy >= 0 }
       .map { $0! }
-      .withLatestFrom(activities) { location, activityType -> SetPoint in
-        return SetPoint(location: location, activityType: activityType)
+      .withLatestFrom(activities) { location, activityType -> (CLLocation, SetActivityType) in
+        return (location, activityType)
       }
       .take(10, scheduler: MainScheduler.instance)
-      .reduce(nil) { bestPoint, point -> SetPoint in
-        guard let bestPoint = bestPoint else { return point }
-        return point.location.horizontalAccuracy <= bestPoint.location.horizontalAccuracy ? point : bestPoint
-      }
+      .reduce((nil, [SetActivityType : Int]()), accumulator: { summary, data -> (CLLocation, [SetActivityType : Int]) in
+        let bestLocation: CLLocation
+        if let previousBestLocation = summary.0 {
+          bestLocation = data.0.horizontalAccuracy <= previousBestLocation.horizontalAccuracy ? data.0 : previousBestLocation
+        } else {
+          bestLocation = data.0
+        }
+        var counts = summary.1
+        counts[data.1] = (counts[data.1] ?? 0) + 1
+        return (bestLocation, counts)
+      }, mapResult: { location, activityTypeCounts -> SetPoint? in
+        let modeActivityTypeKey = activityTypeCounts.max {
+          $0.value == $1.value ? $0.key.rawValue < $1.key.rawValue : $0.value < $1.value
+        }?.key
+        guard let location = location, let modeActivityType = modeActivityTypeKey else { return nil }
+        return SetPoint(location: location, activityType: modeActivityType)
+      })
       .filter { $0 != nil }
       .map { $0! }
       .do(onNext: { [weak self] point in
         self?.latestPoint.value = point
-        self?.scheduleLocalNotification(withBody: "Point with accuracy = \(point.location.horizontalAccuracy)")
-      },onCompleted: { [weak self] _ in
+        self?.scheduleLocalNotification(withBody: "Point: acc. = \(point.location.horizontalAccuracy), act. = \(point.activityType.displayString)")
+      }, onCompleted: { [weak self] _ in
         self?.locationManager.stopUpdatingLocation()
         self?.sustainingLocationManager.startUpdatingLocation()
       })
