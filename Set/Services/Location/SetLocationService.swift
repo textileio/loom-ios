@@ -24,8 +24,6 @@ class SetLocationService: NSObject, LocationService {
 
   private var isRunning = false
 
-  private var appDelegate: AppDelegate = UIApplication.shared.delegate as! AppDelegate
-
   override init() {
     super.init()
     locationManager.desiredAccuracy = kCLLocationAccuracyHundredMeters
@@ -43,7 +41,6 @@ class SetLocationService: NSObject, LocationService {
 
     significantLocationManager.rx.didUpdateLocations
       .subscribe(onNext: { [weak self] _ in
-        self?.appDelegate.scheduleLocalNotification(withBody: "received sig change location")
         guard
           let `self` = self,
           !self.isRunning else { return }
@@ -87,7 +84,6 @@ class SetLocationService: NSObject, LocationService {
   }
 
   private func startUpdatingLocation() {
-    appDelegate.scheduleLocalNotification(withBody: "startUpdatingLocation")
     if isRunning {
       stopUpdatingLocation()
     }
