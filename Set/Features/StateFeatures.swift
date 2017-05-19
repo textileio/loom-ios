@@ -9,21 +9,30 @@ class StateFeatures {
   let transitionStateId: FeatureType<String>
   let transitionStateDuration: FeatureType<Double>
   let transitionStateEnd: FeatureType<Date>
-  let placeDwellDuration: FeatureType<[Float]>
-  let checkInOccurrences: FeatureType<[Float]>
-  let checkOutOccurrences: FeatureType<[Float]>
+  let transitionStateKnown: FeatureType<Bool>
+  let placeDwellDuration: FeatureType<[Double]>
+  let checkInOccurrences: FeatureType<[Double]>
+  let checkOutOccurrences: FeatureType<[Double]>
+
+  let nowVector: FeatureVectorType<Date>
 
   var lastUpdate: Date = Date()
 
   init() {
+
+    // Create our system features
     now = FeatureType(feature: AnyFeature<Date>(base: Now()))
     transitionState = FeatureType(feature: AnyFeature<SetTransitionState>(base: TransitionState()))
     transitionStateId = FeatureType(feature: AnyFeature<String>(base: TransitionStateId()))
     transitionStateDuration = FeatureType(feature: AnyFeature<Double>(base: TransitionStateDuration()))
     transitionStateEnd = FeatureType(feature: AnyFeature<Date>(base: TransitionStateEnd()))
-    placeDwellDuration = FeatureType(feature: AnyFeature<[Float]>(base: PlaceDwellDuration()))
-    checkInOccurrences = FeatureType(feature: AnyFeature<[Float]>(base: CheckInOccurrences()))
-    checkOutOccurrences = FeatureType(feature: AnyFeature<[Float]>(base: CheckOutOccurrences()))
+    transitionStateKnown = FeatureType(feature: AnyFeature<Bool>(base: TransitionStateKnown()))
+    placeDwellDuration = FeatureType(feature: AnyFeature<[Double]>(base: PlaceDwellDuration()))
+    checkInOccurrences = FeatureType(feature: AnyFeature<[Double]>(base: CheckInOccurrences()))
+    checkOutOccurrences = FeatureType(feature: AnyFeature<[Double]>(base: CheckOutOccurrences()))
+
+    // Define our feature vectors
+    nowVector = FeatureVectorType(featureVector: AnyFeatureVector<Date>(base: DateFeatureVector(featureType: now)))
   }
 
   func update() {
@@ -39,8 +48,8 @@ class StateFeatures {
     checkOutOccurrences.update(state: self)
   }
 
-//  func encode() {
-//
-//  }
+  func encodeAll() -> Vector {
+    return nowVector.encode()
+  }
 
 }

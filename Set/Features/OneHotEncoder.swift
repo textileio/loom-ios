@@ -37,12 +37,12 @@ class OneHotEncoder {
    - labels: List of integer labels to one-hot encode.
    - Returns: List of length labelCount with one-hot (binary) encoded values.
    */
-  func encode(_ labels: [Int]) -> [Float] {
+  func encode(_ labels: [Int]) -> [Int] {
     var result = [Int]()
     for label in 0..<labelCount {
       result.append(labels.contains(label) ? 1 : 0)
     }
-    return result.map { Float($0) }
+    return result
   }
   /// TODO: Add reverse method?
 }

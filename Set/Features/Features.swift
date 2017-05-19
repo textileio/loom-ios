@@ -6,10 +6,6 @@ protocol Feature {
   func update(state: StateFeatures)
 }
 
-protocol Vector {
-  var encoded: [Float] { get }
-}
-
 class AnyFeature<U>: Feature {
   typealias T = U
   var value: U?
@@ -41,15 +37,9 @@ class FeatureType<T> {
 
 extension StateFeatures {
 
-  class Now: Feature, Vector {
+  class Now: Feature {
     typealias T = Date
     var value: T?
-    var encoded: [Float] {
-      guard let value = value else {
-        return []
-      }
-      return value.encode()
-    }
 
     func update(state: StateFeatures) {
       value = state.lastUpdate
@@ -92,30 +82,18 @@ extension StateFeatures {
     }
   }
 
-  class TransitionStateKnown: Feature, Vector {
+  class TransitionStateKnown: Feature {
     typealias T = Bool
     var value: T?
-    var encoded: [Float] {
-      guard let value = value else {
-        return []
-      }
-      return [Float(value ? 1: 0)]
-    }
 
     func update(state: StateFeatures) {
       value = state.transitionState.feature.value?.type == .known
     }
   }
 
-  class PlaceDwellDuration: Feature, Vector {
-    typealias T = [Float]
+  class PlaceDwellDuration: Feature {
+    typealias T = [Double]
     var value: T?
-    var encoded: [Float] {
-      guard let value = value else {
-        return []
-      }
-      return value
-    }
 
     func update(state: StateFeatures) {
       guard
@@ -126,15 +104,9 @@ extension StateFeatures {
     }
   }
 
-  class CheckInOccurrences: Feature, Vector {
-    typealias T = [Float]
+  class CheckInOccurrences: Feature {
+    typealias T = [Double]
     var value: T?
-    var encoded: [Float] {
-      guard let value = value else {
-        return []
-      }
-      return value
-    }
 
     func update(state: StateFeatures) {
       guard
@@ -145,15 +117,9 @@ extension StateFeatures {
     }
   }
 
-  class CheckOutOccurrences: Feature, Vector {
-    typealias T = [Float]
+  class CheckOutOccurrences: Feature {
+    typealias T = [Double]
     var value: T?
-    var encoded: [Float] {
-      guard let value = value else {
-        return []
-      }
-      return value
-    }
 
     func update(state: StateFeatures) {
       guard

@@ -4,8 +4,8 @@ extension Occurrences {
 
   func encode(forStateId id: String,
               date: Date,
-              breaks: [Double] = [0.0, 0.25, 1.0, 8.0, 16.0, 24.0]) -> [Float] {
-    var values = Array.init(repeating: Float(0.0), count: breaks.count-1)
+              breaks: [Double] = [0.0, 0.25, 1.0, 8.0, 16.0, 24.0]) -> [Double] {
+    var values = Array.init(repeating: 0.0, count: breaks.count-1)
 
     if let hist = self.find(byAssociation: id) {
       let input = self.valueOf(date, withOffset: hist.offset)
@@ -18,7 +18,7 @@ extension Occurrences {
                                           isCentered: false,
                                           withWrap: true,
                                           withSpan: (0.0, 86400.0))
-        values[i] = Float(probability)
+        values[i] = probability
       }
     }
 

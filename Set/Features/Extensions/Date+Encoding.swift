@@ -10,7 +10,7 @@ extension Date {
     case minute
   }
 
-  func encode(_ component: EncodingComponent, calendar: Calendar) -> [Float] {
+  func encode(_ component: EncodingComponent, calendar: Calendar) -> [Int] {
     var value: Int
     var labelCount: Int
     switch component {
@@ -43,7 +43,7 @@ extension Date {
     return OneHotEncoder(labelCount: labelCount).encode([value])
   }
 
-  func encode(calendar: Calendar = Calendar.current) -> [Float] {
+  func encode(calendar: Calendar = Calendar.current) -> [Int] {
     return encode(.month, calendar: calendar)
       + encode(.weekday, calendar: calendar)
       + encode(.hour, calendar: calendar)
