@@ -7,8 +7,8 @@ extension ObservableType where Self.E == SetPoint {
     return self
       .map { point in
         return PlacesInput(
-          x: point.location.coordinate.longitude,
-          y: point.location.coordinate.latitude,
+          x: point.filteredLocation.coordinate.longitude,
+          y: point.filteredLocation.coordinate.latitude,
           date: point.filteredLocation.timestamp,
           errorCovariance: point.covariance
         )
