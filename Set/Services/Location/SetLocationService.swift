@@ -4,7 +4,7 @@ import CoreMotion
 import RxSwift
 import UserNotifications
 
-class SetLocationService: LocationService {
+class SetLocationService: NSObject, LocationService {
 
   lazy private(set) var locationData: Observable<SetPoint> = self.latestPoint
     .asObservable()
@@ -45,7 +45,15 @@ class SetLocationService: LocationService {
 
   private var currentActivityType = Variable(SetActivityType.stationary)
 
-  init() {
+  fileprivate let dateFormatter: DateFormatter = {
+    let formatter = DateFormatter()
+    formatter.dateFormat = "MMM d, h:mm a"
+    return formatter
+  }()
+
+  override init() {
+    super.init()
+
     locationManager.desiredAccuracy = kCLLocationAccuracyBest
     locationManager.distanceFilter = kCLDistanceFilterNone
     locationManager.allowsBackgroundLocationUpdates = true
@@ -55,6 +63,7 @@ class SetLocationService: LocationService {
     sustainingLocationManager.distanceFilter = kCLDistanceFilterNone
     sustainingLocationManager.allowsBackgroundLocationUpdates = true
     sustainingLocationManager.pausesLocationUpdatesAutomatically = false
+    sustainingLocationManager.delegate = self
 
     significantLocationManager.allowsBackgroundLocationUpdates = true
     significantLocationManager.pausesLocationUpdatesAutomatically = false
@@ -99,7 +108,6 @@ class SetLocationService: LocationService {
         self?.scheduleLocalNotification(withBody: "Point: acc. = \(point.location.horizontalAccuracy), act. = \(point.activityType.displayString)")
       }, onCompleted: { [weak self] _ in
         self?.locationManager.stopUpdatingLocation()
-        self?.sustainingLocationManager.startUpdatingLocation()
       })
 
     let sustaining = sustainingLocationManager.rx.didUpdateLocations
@@ -112,7 +120,6 @@ class SetLocationService: LocationService {
       }
       .take(interval, scheduler: MainScheduler.instance)
       .do(onCompleted: { [weak self] _ in
-        self?.sustainingLocationManager.stopUpdatingLocation()
         self?.resetSampling()
       })
 
@@ -126,8 +133,11 @@ class SetLocationService: LocationService {
   func start() {
     locationManager.requestAlwaysAuthorization()
 
-    // locationManager and sustainingLocationManager and started/stopped in resetSampling()
+    // locationManager started/stopped in resetSampling()
+    sustainingLocationManager.startUpdatingLocation()
     significantLocationManager.startMonitoringSignificantLocationChanges()
+
+    sustainingLocationManager.startMonitoringVisits()
 
     Observable.of(
       sustainingLocationManager.rx.didPauseLocationUpdates,
@@ -135,6 +145,7 @@ class SetLocationService: LocationService {
     )
       .merge()
       .bind { [weak self] _ in
+        self?.scheduleLocalNotification(withBody: "location manager paused, restarting")
         self?.start()
       }
       .disposed(by: startStopDisposeBag)
@@ -160,6 +171,12 @@ class SetLocationService: LocationService {
         self?.resetSampling(withInterval: timeInterval)
       }
       .disposed(by: startStopDisposeBag)
+
+    NotificationCenter.default.rx.notification(.NSProcessInfoPowerStateDidChange)
+      .bind { [weak self] _ in
+        self?.scheduleLocalNotification(withBody: "power state changed")
+      }
+      .disposed(by: startStopDisposeBag)
   }
 
   func stop() {
@@ -179,7 +196,7 @@ class SetLocationService: LocationService {
     }
   }
 
-  private func scheduleLocalNotification(withBody body: String, sound: Bool = false) {
+  fileprivate func scheduleLocalNotification(withBody body: String, sound: Bool = false) {
     let content = UNMutableNotificationContent()
     content.body = body
     if sound {
@@ -194,6 +211,16 @@ class SetLocationService: LocationService {
         print(error.localizedDescription)
       }
     }
+  }
+}
+
+extension SetLocationService: CLLocationManagerDelegate {
+  func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+
+  }
+
+  func locationManager(_ manager: CLLocationManager, didVisit visit: CLVisit) {
+    scheduleLocalNotification(withBody: "visit: arr. = \(dateFormatter.string(from: visit.arrivalDate)) dep. = \(dateFormatter.string(from: visit.departureDate))")
   }
 }
 
