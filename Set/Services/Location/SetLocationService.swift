@@ -132,6 +132,8 @@ class SetLocationService: NSObject, LocationService {
 
   func start() {
     locationManager.requestAlwaysAuthorization()
+    sustainingLocationManager.requestAlwaysAuthorization()
+    significantLocationManager.requestAlwaysAuthorization()
 
     // locationManager started/stopped in resetSampling()
     sustainingLocationManager.startUpdatingLocation()
