@@ -1,7 +1,6 @@
 import Foundation
 import RealmSwift
 import RxSwift
-import RxRealm
 import SwiftyJSON
 
 enum SyncActionType: String {
