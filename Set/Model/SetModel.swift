@@ -3,13 +3,13 @@ import Foundation
 typealias SetModelVector = [Float]
 
 class SetModel {
-  let featureTypes: [SetFeatureState.FeatureTypes]
+  let featureTypes: [FeatureState.FeatureTypes]
 
-  init(fromTypes types: SetFeatureState.FeatureTypes...) {
+  init(fromTypes types: FeatureState.FeatureTypes...) {
     self.featureTypes = types
   }
 
-  init(fromTypes types: [SetFeatureState.FeatureTypes]) {
+  init(fromTypes types: [FeatureState.FeatureTypes]) {
     self.featureTypes = types
   }
 
