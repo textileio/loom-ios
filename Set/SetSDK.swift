@@ -76,11 +76,6 @@ public class SetSDK {
 
   public static let instance: SetSDK = SetSDK()
 
-  internal var featureState = SetFeatureState()
-
-  // Test models
-  internal var rootModel: SetModel!
-
   internal var configuration: SetConfiguration!
   internal var apiClient: SetAPIClient!
 
@@ -107,6 +102,9 @@ public class SetSDK {
   private var syncSketches: SyncSketches!
 
   internal var namedPlaces = [(place: SetPlace, lastUpdate: Date)]()
+
+  internal var featureState = FeatureState()
+  internal var rootModel: SetModel!
 
   // Need to hang onto a reference so that the permissions dialog remains on the screen
   private let dummyLocationManager = CLLocationManager()
@@ -503,7 +501,7 @@ public class SetSDK {
   private func createModels() {
 
     // Create our root model which takes all feature types
-    rootModel = SetModel(fromTypes: SetFeatureState.FeatureTypes.all)
+    rootModel = SetModel(fromTypes: FeatureState.FeatureTypes.all)
     featureState.register(model: rootModel)
   }
 }

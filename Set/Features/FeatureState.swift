@@ -1,6 +1,6 @@
 import Foundation
 
-internal class SetFeatureState {
+internal class FeatureState {
 
   enum FeatureTypes: String {
     case currentTime = "current_time"
