@@ -9,7 +9,7 @@ import Foundation
  [0, labelCount). This encoding is needed for feeding categorical
  data to many neural networks and other estimators.
  */
-class OneHotEncoder {
+internal final class OneHotEncoder {
 
   /// Internal categorical label count
   let labelCount: Int

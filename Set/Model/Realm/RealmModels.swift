@@ -59,6 +59,10 @@ let baseRealmConfig = Realm.Configuration(
     }
   },
   objectTypes: [
+    RealmString.self,
+    RealmFloat.self,
+    RealmFeature.self,
+    RealmFeatureCollection.self,
     Token.self,
     RealmPoint.self,
     RealmPlace.self,
@@ -70,6 +74,14 @@ let baseRealmConfig = Realm.Configuration(
     SyncAction.self
   ]
 )
+
+class RealmString: Object {
+  dynamic var value: String = ""
+}
+
+class RealmFloat: Object {
+  dynamic var value: Float = 0
+}
 
 class Token: Object {
   dynamic var accessToken: String = ""
@@ -289,6 +301,32 @@ class RealmSetTransitionState: Object {
 class RealmSetBooleanStatus: Object {
   dynamic var id: String = ""
   dynamic var status: Bool = false
+
+  override static func primaryKey() -> String? {
+    return "id"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+}
+
+class RealmFeature: Object {
+  dynamic var created: Date = Date()
+  dynamic var type: String = ""
+  var header = List<RealmString>()
+  var values = List<RealmString>()
+  var vector = List<RealmFloat>()
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+}
+
+class RealmFeatureCollection: Object {
+  dynamic var id: String = UUID().uuidString
+  dynamic var created: Date = Date()
+  var features = List<RealmFeature>()
 
   override static func primaryKey() -> String? {
     return "id"

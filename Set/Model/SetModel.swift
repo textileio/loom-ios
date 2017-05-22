@@ -1,28 +1,29 @@
 import Foundation
+import RxSwift
 
-typealias SetModelVector = [Float]
+internal final class SetModel {
 
-class SetModel {
-  let featureTypes: [FeatureState.FeatureTypes]
+  lazy private(set) var input: Observable<SetFeatureCollection> = self.latestInput
+    .asObservable()
+    .filter { $0 != nil }
+    .map { $0! }
+    .share()
 
-  init(fromTypes types: FeatureState.FeatureTypes...) {
+  private let latestInput: Variable<SetFeatureCollection?> = Variable(nil)
+
+  let featureTypes: [FeatureTypes]
+
+  init(fromTypes types: FeatureTypes...) {
     self.featureTypes = types
   }
 
-  init(fromTypes types: [FeatureState.FeatureTypes]) {
+  init(fromTypes types: [FeatureTypes]) {
     self.featureTypes = types
   }
 
-  func receive(features: [SetFeature?], receivedAt at: Date) {
-
+  func add(collection: SetFeatureCollection) {
     // Features are received in the order they're requested
-    _ = vectorize(features)
-
-    // Write to realm...
-  }
-
-  func vectorize(_ features: [SetFeature?]) -> SetModelVector {
-    return features.flatMap { $0 }.map { $0.vector }.flatMap { $0 }
+    latestInput.value = collection
   }
   
 }

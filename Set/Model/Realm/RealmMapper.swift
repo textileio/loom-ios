@@ -10,6 +10,32 @@ protocol Persistable {
   init(persisted: PersistableType)
 }
 
+extension String: Persistable {
+
+  internal init(persisted: RealmString) {
+    self = persisted.value
+  }
+
+  var persistableRepresentation: RealmString {
+    let model = RealmString()
+    model.value = self
+    return model
+  }
+}
+
+extension Float: Persistable {
+
+  internal init(persisted: RealmFloat) {
+    self = persisted.value
+  }
+
+  var persistableRepresentation: RealmFloat {
+    let model = RealmFloat()
+    model.value = self
+    return model
+  }
+}
+
 extension SetPoint: Persistable {
 
   internal convenience init(persisted: RealmPoint) {
@@ -194,6 +220,43 @@ extension SetBooleanStatus: Persistable {
     let model = RealmSetBooleanStatus()
     model.id = id
     model.status = status
+    return model
+  }
+}
+
+extension SetFeature: Persistable {
+
+  internal init(persisted: RealmFeature) {
+    self.init(type: FeatureTypes(rawValue: persisted.type)!,
+              created: persisted.created,
+              header: persisted.header.map { String(persisted: $0) },
+              values: persisted.values.map { String(persisted: $0) },
+              vector: persisted.vector.map { Float(persisted: $0) })
+  }
+
+  var persistableRepresentation: RealmFeature {
+    let model = RealmFeature()
+    model.type = type.rawValue
+    model.created = created
+    model.header += header.map { $0.persistableRepresentation }
+    model.values += values.map { $0.persistableRepresentation }
+    model.vector += vector.map { $0.persistableRepresentation }
+    return model
+  }
+}
+
+extension SetFeatureCollection: Persistable {
+
+  internal init(persisted: RealmFeatureCollection) {
+    self.init(features: persisted.features.map { SetFeature(persisted: $0) },
+              created: persisted.created)
+  }
+
+  var persistableRepresentation: RealmFeatureCollection {
+    let model = RealmFeatureCollection()
+    model.created = created
+    model.features += features.map { $0.persistableRepresentation }
+
     return model
   }
 }

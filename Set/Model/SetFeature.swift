@@ -1,8 +1,11 @@
 import Foundation
 
-struct SetFeature {
-  let name: String
-  let updated: Date
-  let value: String
-  let vector: SetModelVector
+internal typealias FeatureVector = [Float]
+
+internal struct SetFeature {
+  let type: FeatureTypes
+  let created: Date
+  let header: [String]
+  let values: [String]
+  let vector: FeatureVector
 }

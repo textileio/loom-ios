@@ -1,7 +1,7 @@
 import Foundation
 
 /// Encode numeric data into categorical integers based on break points.
-class BinEncoder {
+internal final class BinEncoder {
 
   /// Internal list of break points
   let breaks: [Double]

@@ -257,7 +257,6 @@ public class SetSDK {
 
   private func startModel(withConfiguration configuration: SetConfiguration) {
     createModelComponents()
-    createModels()
 
     // Wire together all the components via Observalbes
     //---------------------------------------------------------------------------------------
@@ -337,6 +336,10 @@ public class SetSDK {
     let durationsUpdates = transitionsUpdates
       .updateSketch(durations: durationsSketch)
 
+    // Create our root model which takes all feature types
+    rootModel = SetModel(fromTypes: FeatureTypes.all)
+    featureState.register(model: rootModel)
+
     // 🍁 Subscribe to all leaf Observables 🍁
     Observable.combineLatest(
         checkOutInUpdates,
@@ -379,6 +382,11 @@ public class SetSDK {
     checkInUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
     checkOutUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
     dwellTimeUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+    rootModel.input.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
+//    rootModel.input.subscribe(onNext: { collection in
+//      print(collection)
+//    }).addDisposableTo(disposeBag)
 
     // Write points to Realm for syncing and create SyncPoints to do the syncing to server,
     // only synced remotely if config says to
@@ -496,12 +504,5 @@ public class SetSDK {
     checkInSketch = Occurrences(histograms: Set(checkInHistograms), basis: .day)
 
     transitionLogsSketch = TransitionLogs()
-  }
-
-  private func createModels() {
-
-    // Create our root model which takes all feature types
-    rootModel = SetModel(fromTypes: FeatureState.FeatureTypes.all)
-    featureState.register(model: rootModel)
   }
 }
