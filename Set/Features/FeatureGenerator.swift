@@ -2,21 +2,15 @@ import Foundation
 
 struct FeatureGenerator<T> {
   let name: String
-  let value: T?
+  let value: T
 
-  init(name: String, value: T) {
-    self.name = name
-    self.value = value
-  }
-
-  func feature() -> SetFeature? {
+  func feature() -> SetFeature {
     fatalError("Must override")
   }
 }
 
 extension FeatureGenerator where T == Date {
-  func feature() -> SetFeature? {
-    guard let value = value else { return nil }
+  func feature() -> SetFeature {
     return SetFeature(name: name,
                       updated: Date(),
                       value: String(value.timeIntervalSince1970),
@@ -25,8 +19,7 @@ extension FeatureGenerator where T == Date {
 }
 
 extension FeatureGenerator where T == Bool {
-  func feature() -> SetFeature? {
-    guard let value = value else { return nil }
+  func feature() -> SetFeature {
     return SetFeature(name: name,
                       updated: Date(),
                       value: String(value),
@@ -35,8 +28,7 @@ extension FeatureGenerator where T == Bool {
 }
 
 extension FeatureGenerator where T == (Durations, String, Double) {
-  func feature() -> SetFeature? {
-    guard let value = value else { return nil }
+  func feature() -> SetFeature {
     return SetFeature(name: name,
                       updated: Date(),
                       value: String(value.2),
@@ -45,8 +37,7 @@ extension FeatureGenerator where T == (Durations, String, Double) {
 }
 
 extension FeatureGenerator where T == (Occurrences, String, Date) {
-  func feature() -> SetFeature? {
-    guard let value = value else { return nil }
+  func feature() -> SetFeature {
     return SetFeature(name: name,
                       updated: Date(),
                       value: String(value.2.timeIntervalSince1970),

@@ -67,13 +67,14 @@ internal class FeatureState {
   }
 
   private func notify() {
+    guard let updated = updated else { return }
     for model in models {
       var features: [SetFeature?] = []
       for type in model.featureTypes {
         guard let feature = state[type] else { return }
         features.append(feature)
       }
-      model.receive(features: features)
+      model.receive(features: features, receivedAt: updated)
     }
   }
 

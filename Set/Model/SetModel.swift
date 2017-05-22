@@ -13,7 +13,7 @@ class SetModel {
     self.featureTypes = types
   }
 
-  func receive(features: [SetFeature?]) {
+  func receive(features: [SetFeature?], receivedAt at: Date) {
 
     // Features are received in the order they're requested
     _ = vectorize(features)
