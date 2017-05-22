@@ -3,13 +3,15 @@ import Foundation
 internal class SetFeatureState {
 
   enum FeatureTypes: String {
+    case currentTime = "current_time"
     case transitionStateKnown = "transition_state_known"
     case placeDwellDuration = "place_dwell_duration"
     case checkInOccurrences = "check_in_occurrences"
     case checkOutOccurrences = "check_out_occurrences"
 
     // Features will be evaluated in this order
-    static let values = [
+    static let all = [
+      currentTime,
       transitionStateKnown,
       placeDwellDuration,
       checkInOccurrences,
@@ -23,7 +25,7 @@ internal class SetFeatureState {
   private(set) var updated: Date?
 
   init() {
-    for type in FeatureTypes.values {
+    for type in FeatureTypes.all {
       state[type] = nil
     }
   }
@@ -40,9 +42,12 @@ internal class SetFeatureState {
       let transitionStateId = transitionState.id
       else { return }
 
-    for type in FeatureTypes.values {
+    for type in FeatureTypes.all {
       var feature: SetFeature?
       switch type {
+      case .currentTime:
+        feature = FeatureGenerator<Date>(name: type.rawValue,
+                                         value: updated!).feature()
       case .transitionStateKnown:
         feature = FeatureGenerator<Bool>(name: type.rawValue,
                                          value: transitionState.type == .known).feature()

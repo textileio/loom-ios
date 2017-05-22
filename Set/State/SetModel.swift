@@ -9,15 +9,20 @@ class SetModel {
     self.featureTypes = types
   }
 
+  init(fromTypes types: [SetFeatureState.FeatureTypes]) {
+    self.featureTypes = types
+  }
+
   func receive(features: [SetFeature?]) {
 
     // Features are received in the order they're requested
-    vectorize(features)
+    _ = vectorize(features)
+
+    // Write to realm...
   }
 
-  func vectorize(_ features: [SetFeature?]) {
-    let vector: SetModelVector = features.flatMap { $0 }.map { $0.vector }.flatMap { $0 }
-    print(vector)
+  func vectorize(_ features: [SetFeature?]) -> SetModelVector {
+    return features.flatMap { $0 }.map { $0.vector }.flatMap { $0 }
   }
   
 }
