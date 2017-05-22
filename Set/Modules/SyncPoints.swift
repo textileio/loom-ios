@@ -1,6 +1,5 @@
 import RealmSwift
 import RxSwift
-import RxRealm
 import Action
 
 class SyncPoints {
@@ -30,7 +29,7 @@ class SyncPoints {
     reachabilityService = try! DefaultReachabilityService()
     
     let points = realm.objects(RealmPoint.self)
-    Observable.collection(from: points)
+    Observable.of(collection: points)
       .subscribe(onNext: { [weak self]  _ in
         self?.syncPointsAction.execute()
       })
