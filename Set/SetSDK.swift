@@ -107,7 +107,7 @@ public class SetSDK {
 
   fileprivate init() {}
   
-  internal func getPoints() -> Observable<([SetPoint], XRealmChangeset?)> {
+  internal func getPoints() -> Observable<([SetPoint], RealmChangeset?)> {
     return realm.asObservable()
       .filter { $0 != nil }
       .map { $0! }
