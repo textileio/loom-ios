@@ -5,10 +5,15 @@ internal class SetFeatureState {
   enum FeatureTypes: String {
     case transitionStateKnown = "transition_state_known"
     case placeDwellDuration = "place_dwell_duration"
+    case checkInOccurrences = "check_in_occurrences"
+    case checkOutOccurrences = "check_out_occurrences"
 
-    static let allValues = [
+    // Features will be evaluated in this order
+    static let values = [
       transitionStateKnown,
-      placeDwellDuration
+      placeDwellDuration,
+      checkInOccurrences,
+      checkOutOccurrences
     ]
   }
 
@@ -18,9 +23,13 @@ internal class SetFeatureState {
   private(set) var updated: Date?
 
   init() {
-    for type in FeatureTypes.allValues {
+    for type in FeatureTypes.values {
       state[type] = nil
     }
+  }
+
+  func register(model: SetModel) {
+    models.append(model)
   }
 
   func next() {
@@ -31,27 +40,29 @@ internal class SetFeatureState {
       let transitionStateId = transitionState.id
       else { return }
 
-    for type in FeatureTypes.allValues {
+    for type in FeatureTypes.values {
       var feature: SetFeature?
       switch type {
       case .transitionStateKnown:
         feature = FeatureGenerator<Bool>(name: type.rawValue,
-                                            value: transitionState.type == .known).feature()
+                                         value: transitionState.type == .known).feature()
       case .placeDwellDuration:
         feature = FeatureGenerator<(Durations, String, Double)>(name: type.rawValue,
-                                                                   value: (set.dwellTimesSketch, transitionStateId, transitionState.duration)).feature()
+                                                                value: (set.dwellTimesSketch, transitionStateId, transitionState.duration)).feature()
+      case .checkInOccurrences:
+        feature = FeatureGenerator<(Occurrences, String, Date)>(name: type.rawValue,
+                                                                value: (set.checkInSketch, transitionStateId, transitionState.end)).feature()
+      case .checkOutOccurrences:
+        feature = FeatureGenerator<(Occurrences, String, Date)>(name: type.rawValue,
+                                                                value: (set.checkOutSketch, transitionStateId, transitionState.end)).feature()
       }
       state[type] = feature
     }
     notify()
   }
 
-  func register(model: SetModel) {
-    models.append(model)
-  }
-
   private func notify() {
-    models.forEach { model in
+    for model in models {
       var features: [SetFeature?] = []
       for type in model.featureTypes {
         guard let feature = state[type] else { return }

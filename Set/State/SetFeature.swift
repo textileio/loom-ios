@@ -4,5 +4,5 @@ struct SetFeature {
   let name: String
   let updated: Date
   let value: String
-  let vector: Vector
+  let vector: SetModelVector
 }

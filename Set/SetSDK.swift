@@ -501,6 +501,7 @@ public class SetSDK {
   }
 
   private func createModels() {
-    rootModel = SetModel(fromTypes: .transitionStateKnown, .placeDwellDuration)
+    rootModel = SetModel(fromTypes: .transitionStateKnown, .placeDwellDuration, .checkInOccurrences, .checkOutOccurrences)
+    featureState.register(model: rootModel)
   }
 }
