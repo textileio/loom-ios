@@ -104,7 +104,6 @@ public class SetSDK {
   internal var namedPlaces = [(place: SetPlace, lastUpdate: Date)]()
 
   internal var featureState = FeatureState()
-  internal var rootModel: SetModel!
 
   // Need to hang onto a reference so that the permissions dialog remains on the screen
   private let dummyLocationManager = CLLocationManager()
@@ -337,7 +336,7 @@ public class SetSDK {
       .updateSketch(durations: durationsSketch)
 
     // Create our root model which takes all feature types
-    rootModel = SetModel(name: "root_model", fromTypes: FeatureTypes.all)
+    let rootModel = SetModel(name: "root_model", fromTypes: FeatureTypes.all)
     featureState.register(model: rootModel)
 
     // 🍁 Subscribe to all leaf Observables 🍁
