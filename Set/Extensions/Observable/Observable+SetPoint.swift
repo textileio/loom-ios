@@ -9,7 +9,7 @@ extension ObservableType where Self.E == SetPoint {
   private func getProcessNoise(_ activity: SetActivityType) -> Double {
     switch activity {
     case .stationary:
-      return 0.1
+      return 1.1
     default:
       return 8.8
     }
@@ -104,7 +104,7 @@ extension ObservableType where Self.E == SetPoint {
 
           // Update actvity origin when activity changes
         } else if next.activityType != last.activityType {
-          next.activityOrigin = last.filteredLocation.coordinate
+          next.activityOrigin = next.filteredLocation.coordinate
           last.activityLength = 0
 
           // Otherwise, maintain the same activity origin
@@ -123,8 +123,15 @@ extension ObservableType where Self.E == SetPoint {
         // Calculate distance from last point
         let distanceFromLast: CLLocationDistance = last.filteredLocation.distance(from: next.filteredLocation)
 
+        if last.activityType == .automotive {
+          next.suitability = .nonplace
+
         // Not moving or moving but not recognized by activity
-        if next.activityType == .stationary && next.filteredLocation.speed < 2 {
+        } else if next.activityType == .stationary && next.filteredLocation.speed < 2 {
+          next.suitability = .place
+
+        // Fast but not apparently moving
+        } else if next.activityType == .stationary && distanceFromLast < last.covariance && distanceFromOrigin < min(last.covariance, 50) {
           next.suitability = .place
 
         // Moving slow
