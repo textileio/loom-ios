@@ -13,6 +13,7 @@ enum SyncActionType: String {
 enum SyncableType: String {
   case transitionLog
   case place
+  case featureCollection
 }
 
 protocol Syncable {
@@ -103,6 +104,29 @@ extension Place: Syncable {
   }
 }
 
+extension SetFeatureCollection: Syncable {
+
+  static var type: SyncableType { return .featureCollection }
+  var association: String { return self.forModel }
+
+  func toString() -> String? {
+    let featureData: [[String: Any]] = features.map { feature in
+      return [
+        "type": feature.type.rawValue,
+        "created": feature.created.milliseconds,
+        "header": feature.header,
+        "values": feature.values,
+        "vector": feature.vector
+      ]
+    }
+    let data: [String: Any] = [
+      "created": created.milliseconds,
+      "features": featureData
+    ]
+    return JSON(data).rawString()
+  }
+}
+
 struct RealmSyncer {
   var realm: Realm
 
@@ -139,6 +163,19 @@ struct RealmSyncer {
         views.forEach { view in
           realm.add(RealmSyncer.action(.create, view, C.type))
         }
+      }
+    }
+  }
+
+  func writer<C>() -> AnyObserver<C> where C: Syncable {
+    return AnyObserver<C> { event in
+      switch event {
+      case .next(let item):
+        try! self.realm.write {
+          self.realm.add(RealmSyncer.action(.create, item, C.type))
+        }
+      default:
+        break
       }
     }
   }

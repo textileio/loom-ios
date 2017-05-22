@@ -337,7 +337,7 @@ public class SetSDK {
       .updateSketch(durations: durationsSketch)
 
     // Create our root model which takes all feature types
-    rootModel = SetModel(fromTypes: FeatureTypes.all)
+    rootModel = SetModel(name: "root_model", fromTypes: FeatureTypes.all)
     featureState.register(model: rootModel)
 
     // 🍁 Subscribe to all leaf Observables 🍁
@@ -382,11 +382,6 @@ public class SetSDK {
     checkInUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
     checkOutUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
     dwellTimeUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-    rootModel.input.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-
-//    rootModel.input.subscribe(onNext: { collection in
-//      print(collection)
-//    }).addDisposableTo(disposeBag)
 
     // Write points to Realm for syncing and create SyncPoints to do the syncing to server,
     // only synced remotely if config says to
@@ -406,6 +401,7 @@ public class SetSDK {
     // Persist sync actions to local storage
     transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
     placesUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+    rootModel.input.subscribe(syncer.writer()).addDisposableTo(disposeBag)
 
     // Persist sketches to remote storage, only synced remotely if config says to
     syncSketches = SyncSketches(configuration: configuration)

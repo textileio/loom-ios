@@ -92,7 +92,8 @@ internal final class FeatureState {
       // Only report complete feature collections
       guard (!features.contains { $0 == nil }) else { return }
 
-      model.add(collection: SetFeatureCollection(features: features.flatMap { $0 }, created: updated))
+      model.add(collection: SetFeatureCollection(forModel: model.name,
+                                                 features: features.flatMap { $0 }, created: updated))
     }
   }
 

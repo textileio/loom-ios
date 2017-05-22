@@ -11,13 +11,16 @@ internal final class SetModel {
 
   private let latestInput: Variable<SetFeatureCollection?> = Variable(nil)
 
+  let name: String
   let featureTypes: [FeatureTypes]
 
-  init(fromTypes types: FeatureTypes...) {
+  init(name: String, fromTypes types: FeatureTypes...) {
+    self.name = name
     self.featureTypes = types
   }
 
-  init(fromTypes types: [FeatureTypes]) {
+  init(name: String, fromTypes types: [FeatureTypes]) {
+    self.name = name
     self.featureTypes = types
   }
 
