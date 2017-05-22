@@ -8,7 +8,7 @@ extension Durations {
     var values = Array.init(repeating: 0.0, count: breaks.count-1)
 
     if let hist = self.find(byAssociation: id) {
-      for i in 0..<breaks.count {
+      for i in 0..<breaks.count-1 {
         let input = duration + breaks[i] * 3600
         values[i] = 0.5 - hist.cdf(input)
       }

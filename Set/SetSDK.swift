@@ -75,7 +75,12 @@ public struct SetConfiguration {
 public class SetSDK {
 
   public static let instance: SetSDK = SetSDK()
-  
+
+  internal var featureState = SetFeatureState()
+
+  // Test models
+  internal var rootModel: SetModel!
+
   internal var configuration: SetConfiguration!
   internal var apiClient: SetAPIClient!
 
@@ -254,6 +259,7 @@ public class SetSDK {
 
   private func startModel(withConfiguration configuration: SetConfiguration) {
     createModelComponents()
+    createModels()
 
     // Wire together all the components via Observalbes
     //---------------------------------------------------------------------------------------
@@ -339,7 +345,12 @@ public class SetSDK {
         dwellTimeUpdates,
         checkOutInDepartureTriggers
       )
-      .subscribe(onNext: { _ in }, onError: { error in
+      .subscribe(onNext: { _ in
+
+        // Trigger next on our feature state
+        self.featureState.next()
+
+      }, onError: { error in
         print("Got and error \(error.localizedDescription) in the SDK Observable chain. Report to enclosing app?")
       })
       .disposed(by: disposeBag)
@@ -487,5 +498,9 @@ public class SetSDK {
     checkInSketch = Occurrences(histograms: Set(checkInHistograms), basis: .day)
 
     transitionLogsSketch = TransitionLogs()
+  }
+
+  private func createModels() {
+    rootModel = SetModel(fromTypes: .transitionStateKnown, .placeDwellDuration)
   }
 }
