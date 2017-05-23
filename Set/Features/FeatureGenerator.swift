@@ -1,8 +1,8 @@
 import Foundation
 
 internal struct FeatureGenerator<T> {
-  let type: FeatureTypes
-  let value: T
+  let name: String
+  let data: T
 
   func feature() -> SetFeature {
     fatalError("Must override")
@@ -11,40 +11,40 @@ internal struct FeatureGenerator<T> {
 
 extension FeatureGenerator where T == Date {
   func feature() -> SetFeature {
-    return SetFeature(type: type,
+    return SetFeature(name: name,
                       created: Date(),
                       header: ["date"],
-                      values: [String(value.timeIntervalSince1970)],
-                      vector: value.encode().map { Float($0)})
+                      values: [String(data.milliseconds)],
+                      vector: data.encode().map { Float($0)})
   }
 }
 
 extension FeatureGenerator where T == (String, SetTransitionState.StateType) {
   func feature() -> SetFeature {
-    return SetFeature(type: type,
+    return SetFeature(name: name,
                       created: Date(),
                       header: ["id", "known"],
-                      values: [value.0, String(value.1 == .known)],
-                      vector: [Float(value.1 == .known ? 1: 0)])
+                      values: [data.0, String(data.1 == .known)],
+                      vector: [Float(data.1 == .known ? 1: 0)])
   }
 }
 
 extension FeatureGenerator where T == (Durations, String, Double) {
   func feature() -> SetFeature {
-    return SetFeature(type: type,
+    return SetFeature(name: name,
                       created: Date(),
                       header: ["id", "duration"],
-                      values: [value.1, String(value.2)],
-                      vector: value.0.encode(forStateId: value.1, currentDuration: value.2).map { Float($0) })
+                      values: [data.1, String(data.2)],
+                      vector: data.0.encode(forStateId: data.1, currentDuration: data.2).map { Float($0) })
   }
 }
 
 extension FeatureGenerator where T == (Occurrences, String, Date) {
   func feature() -> SetFeature {
-    return SetFeature(type: type,
+    return SetFeature(name: name,
                       created: Date(),
                       header: ["id", "date"],
-                      values: [value.1, String(value.2.timeIntervalSince1970)],
-                      vector: value.0.encode(forStateId: value.1, date: value.2).map { Float($0) })
+                      values: [data.1, String(data.2.milliseconds)],
+                      vector: data.0.encode(forStateId: data.1, date: data.2).map { Float($0) })
   }
 }

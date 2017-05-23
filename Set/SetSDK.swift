@@ -336,7 +336,12 @@ public class SetSDK {
       .updateSketch(durations: durationsSketch)
 
     // Create our root model which takes all feature types
-    let rootModel = SetModel(name: "root_model", fromTypes: FeatureTypes.all)
+    let rootModel = SetModel(name: "duration_ff_4bin",
+                             outputHeader: ["predicted_duration_start",
+                                            "predicted_duration_end",
+                                            "predicted_timestamp_start",
+                                            "predicted_timestamp_end"],
+                             coreTypes: FeatureTypes.all)
     featureState.register(model: rootModel)
 
     // 🍁 Subscribe to all leaf Observables 🍁

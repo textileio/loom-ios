@@ -112,7 +112,7 @@ extension SetFeatureCollection: Syncable {
   func toString() -> String? {
     let featureData: [[String: Any]] = features.map { feature in
       return [
-        "type": feature.type.rawValue,
+        "name": feature.name,
         "created": feature.created.milliseconds,
         "header": feature.header,
         "values": feature.values,
