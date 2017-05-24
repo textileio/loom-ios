@@ -6,6 +6,6 @@ internal struct SetFeature {
   let name: String
   let created: Date
   let header: [String]
-  let values: [String]
+  let values: [Double]
   let vector: FeatureVector
 }

@@ -2,16 +2,20 @@ import Foundation
 
 internal enum FeatureTypes: String {
   case currentTime = "current_time"
+  case transitionStateStart = "transition_state_start"
+  case transitionStateEnd = "transition_state_end"
   case transitionStateKnown = "transition_state_known"
-  case placeDwellDuration = "place_dwell_duration"
+  case transitionStateDuration = "transition_state_duration"
   case checkInOccurrences = "check_in_occurrences"
   case checkOutOccurrences = "check_out_occurrences"
 
   // Features will be evaluated in this order
   static let all = [
     currentTime,
+    transitionStateStart,
+    transitionStateEnd,
     transitionStateKnown,
-    placeDwellDuration,
+    transitionStateDuration,
     checkInOccurrences,
     checkOutOccurrences
   ]
@@ -20,7 +24,7 @@ internal enum FeatureTypes: String {
 internal final class FeatureState {
 
   private var state: [String: SetFeature?] = [:]
-  private var models: [SetModel] = []
+  private var nets: [SetNet] = []
 
   private(set) var updated: Date?
 
@@ -30,13 +34,13 @@ internal final class FeatureState {
     }
   }
 
-  func register(model: SetModel) {
-    models.append(model)
+  func register(net: SetNet) {
+    nets.append(net)
 
-    guard state[model.name] == nil else {
-      fatalError("A model with that name already exits.")
+    guard state[net.config.name] == nil else {
+      fatalError("A net with that name already exits")
     }
-    state[model.name] = nil
+    state[net.config.name] = nil
   }
 
   func next() {
@@ -57,16 +61,28 @@ internal final class FeatureState {
           data: updated!
           ).feature()
 
-      case .transitionStateKnown:
-        feature = FeatureGenerator<(String, SetTransitionState.StateType)>(
+      case .transitionStateStart:
+        feature = FeatureGenerator<Date>(
           name: coreType.rawValue,
-          data: (transitionStateId, transitionState.type)
+          data: transitionState.start
           ).feature()
 
-      case .placeDwellDuration:
+      case .transitionStateEnd:
+        feature = FeatureGenerator<Date>(
+          name: coreType.rawValue,
+          data: transitionState.end
+          ).feature()
+
+      case .transitionStateDuration:
         feature = FeatureGenerator<(Durations, String, Double)>(
           name: coreType.rawValue,
           data: (set.dwellTimesSketch, transitionStateId, transitionState.duration)
+          ).feature()
+
+      case .transitionStateKnown:
+        feature = FeatureGenerator<Bool>(
+          name: coreType.rawValue,
+          data: transitionState.type == .known
           ).feature()
 
       case .checkInOccurrences:
@@ -85,16 +101,16 @@ internal final class FeatureState {
       state[coreType.rawValue] = feature
     }
 
-    // Feed registered models with new features
+    // Feed registered nets with new features
     feed()
   }
 
   private func feed() {
     guard let updated = updated else { return }
 
-    for model in models {
+    for net in nets {
       var features: [SetFeature?] = []
-      for type in model.coreTypes {
+      for type in net.config.coreTypes {
         guard let feature = state[type.rawValue] else { return }
         features.append(feature)
       }
@@ -102,12 +118,12 @@ internal final class FeatureState {
       // Only report complete feature collections
       guard (!features.contains { $0 == nil }) else { return }
 
-      // Feed the model
-      if let output = model.feed(collection: SetFeatureCollection(forModel: model.name,
-                                                                  features: features.flatMap { $0 },
-                                                                  created: updated)) {
+      // Feed the net
+      if let output = net.feed(collection: SetFeatureCollection(forNet: net.config.name,
+                                                                features: features.flatMap { $0 },
+                                                                created: updated)) {
         // If it returned a feature, slot it into global state
-        state[model.name] = output
+        state[net.config.name] = output
       }
     }
   }

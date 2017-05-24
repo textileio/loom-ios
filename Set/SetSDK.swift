@@ -335,14 +335,9 @@ public class SetSDK {
     let durationsUpdates = transitionsUpdates
       .updateSketch(durations: durationsSketch)
 
-    // Create our root model which takes all feature types
-    let rootModel = SetModel(name: "duration_ff_4bin",
-                             outputHeader: ["predicted_duration_start",
-                                            "predicted_duration_end",
-                                            "predicted_timestamp_start",
-                                            "predicted_timestamp_end"],
-                             coreTypes: FeatureTypes.all)
-    featureState.register(model: rootModel)
+    // Create our root network which takes all feature types
+    let rootNet = SetNet(configuration: DurationFF4BinNet())
+    featureState.register(net: rootNet)
 
     // 🍁 Subscribe to all leaf Observables 🍁
     Observable.combineLatest(
@@ -405,7 +400,7 @@ public class SetSDK {
     // Persist sync actions to local storage
     transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
     placesUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-    rootModel.input.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+    rootNet.input.subscribe(syncer.writer()).addDisposableTo(disposeBag)
 
     // Persist sketches to remote storage, only synced remotely if config says to
     syncSketches = SyncSketches(configuration: configuration)

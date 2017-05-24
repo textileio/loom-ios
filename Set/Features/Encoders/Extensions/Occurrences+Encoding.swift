@@ -2,27 +2,27 @@ import Foundation
 
 extension Occurrences {
 
-  func encode(forStateId id: String,
-              date: Date,
-              breaks: [Double] = [0.0, 0.25, 1.0, 8.0, 16.0, 24.0]) -> [Double] {
-    var values = Array.init(repeating: 0.0, count: breaks.count-1)
+  func encode(forStateId id: String, atDate date: Date, bins: [Double]) -> ([Double],[Double]) {
+    var values = Array.init(repeating: 0.0, count: bins.count-1)
+    var results = Array.init(repeating: 0.0, count: bins.count-1)
 
     if let hist = self.find(byAssociation: id) {
       let input = self.valueOf(date, withOffset: hist.offset)
       var start = input
-      for i in 0..<breaks.count-1 {
-        start += breaks[i] * 3600
-        let window = (breaks[i+1] - breaks[i]) * 3600
+      for i in 0..<bins.count-1 {
+        start += bins[i]
+        let window = bins[i+1] - bins[i]
         let probability = hist.probWindow(start,
                                           withWindow: window,
                                           isCentered: false,
                                           withWrap: true,
                                           withSpan: (0.0, 86400.0))
-        values[i] = probability
+        values[i] = start
+        results[i] = probability
       }
     }
 
-    return values
+    return (values, results)
   }
 
 }

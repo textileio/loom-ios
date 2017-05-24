@@ -2,19 +2,18 @@ import Foundation
 
 extension Durations {
 
-  func encode(forStateId id: String,
-              currentDuration duration: Double,
-              breaks: [Double] = [0.0, 0.25, 1.0, 8.0, 16.0]) -> [Double] {
-    var values = Array.init(repeating: -0.5, count: breaks.count-1)
+  func encode(forStateId id: String, currentDuration duration: Double, bins: [Double]) -> ([Double], [Double]) {
+    var values = Array.init(repeating: 0.0, count: bins.count)
+    var results = Array.init(repeating: -0.5, count: bins.count)
 
     if let hist = self.find(byAssociation: id) {
-      for i in 0..<breaks.count-1 {
-        let input = duration + breaks[i] * 3600
-        values[i] = 0.5 - hist.cdf(input)
+      for i in 0..<bins.count {
+        values[i] = duration + bins[i]
+        results[i] = 0.5 - hist.cdf(values[i])
       }
     }
 
-    return values
+    return (values, results)
   }
 
 }

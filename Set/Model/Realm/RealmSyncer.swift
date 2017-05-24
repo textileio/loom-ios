@@ -107,7 +107,7 @@ extension Place: Syncable {
 extension SetFeatureCollection: Syncable {
 
   static var type: SyncableType { return .featureCollection }
-  var association: String { return self.forModel }
+  var association: String { return self.forNet }
 
   func toString() -> String? {
     let featureData: [[String: Any]] = features.map { feature in
