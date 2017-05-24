@@ -8,4 +8,5 @@ internal struct SetFeature {
   let header: [String]
   let values: [Double]
   let vector: FeatureVector
+  let version: Int
 }

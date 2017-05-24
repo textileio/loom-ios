@@ -4,8 +4,8 @@ internal enum FeatureTypes: String {
   case currentTime = "current_time"
   case transitionStateStart = "transition_state_start"
   case transitionStateEnd = "transition_state_end"
-  case transitionStateKnown = "transition_state_known"
   case transitionStateDuration = "transition_state_duration"
+  case transitionStateKnown = "transition_state_known"
   case checkInOccurrences = "check_in_occurrences"
   case checkOutOccurrences = "check_out_occurrences"
 
@@ -14,11 +14,30 @@ internal enum FeatureTypes: String {
     currentTime,
     transitionStateStart,
     transitionStateEnd,
-    transitionStateKnown,
     transitionStateDuration,
+    transitionStateKnown,
     checkInOccurrences,
     checkOutOccurrences
   ]
+
+  var vectorLength: Int {
+    switch self {
+    case .currentTime:
+      return 38
+    case .transitionStateStart:
+      return 38
+    case .transitionStateEnd:
+      return 38
+    case .transitionStateDuration:
+      return 4
+    case .transitionStateKnown:
+      return 1
+    case .checkInOccurrences:
+      return 5
+    case .checkOutOccurrences:
+      return 5
+    }
+  }
 }
 
 internal final class FeatureState {

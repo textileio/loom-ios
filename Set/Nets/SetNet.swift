@@ -43,12 +43,13 @@ internal final class SetNet {
       let output = result.last,
       let values = config.getFeatureValues(collection: collection, output: output)
       else { return nil }
+    let created = Date()
 
     // Create the feature that will be passed to the global state for others to consume
-    let feature = SetFeature(name: config.name, created: Date(), header: config.header, values: values, vector: output)
+    let feature = SetFeature(name: config.name, created: created, header: config.header, values: values, vector: output)
 
     // Update latest log
-    latestLog.value = SetNetLog(name: config.name, input: collection, output: feature)
+    latestLog.value = SetNetLog(name: config.name, created: created, input: collection, output: feature)
 
     return feature
   }

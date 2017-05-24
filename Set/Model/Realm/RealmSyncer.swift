@@ -116,21 +116,25 @@ extension SetNetLog: Syncable {
         "created": feature.created.timeIntervalSince1970,
         "header": feature.header,
         "values": feature.values,
-        "vector": feature.vector
+        "vector": feature.vector,
+        "version": feature.version
       ]
     }
-    let data: [String: Any] = [
+    var data: [String: Any] = [
       "name": name,
-      "created": output.created.timeIntervalSince1970,
-      "input": inputData,
-      "output": [
+      "created": created.timeIntervalSince1970,
+      "input": inputData
+    ]
+    if let output = output {
+      data["output"] = [
         "name": output.name,
         "created": output.created.timeIntervalSince1970,
         "header": output.header,
         "values": output.values,
-        "vector": output.vector
+        "vector": output.vector,
+        "version": output.version
       ]
-    ]
+    }
     return JSON(data).rawString()
   }
 }
