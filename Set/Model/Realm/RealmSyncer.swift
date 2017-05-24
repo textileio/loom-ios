@@ -1,7 +1,6 @@
 import Foundation
 import RealmSwift
 import RxSwift
-import SwiftyJSON
 
 enum SyncActionType: String {
   case create
@@ -56,7 +55,7 @@ extension TransitionLog: Syncable {
   var association: String { return self.id }
 
   func toString() -> String? {
-    var data: [String: Any] = [
+    var object: [String: Any] = [
       "id": id,
       "left_id": leftId,
       "left_start": leftStart.iso8601,
@@ -66,12 +65,18 @@ extension TransitionLog: Syncable {
       "right_start": rightStart.iso8601
     ]
     if let predictedId = predictedId {
-      data["predicted_id"] = predictedId
+      object["predicted_id"] = predictedId
     }
     if let predictedStart = predictedStart {
-      data["predicted_start"] = predictedStart.iso8601
+      object["predicted_start"] = predictedStart.iso8601
     }
-    return JSON(data).rawString()
+
+    if let data = try? JSONSerialization.data(withJSONObject: object, options: []),
+      let string = String(data: data, encoding: .utf8) {
+      return string
+    } else {
+      return nil
+    }
   }
 }
 
@@ -81,7 +86,7 @@ extension Place: Syncable {
   var association: String { return self.id }
 
   func toString() -> String? {
-    var data: [String: Any] = [
+    var object: [String: Any] = [
       "id": id,
       "count": count,
       "mass": mass,
@@ -94,12 +99,14 @@ extension Place: Syncable {
       "latestPointCovariance": latestPointCovariance
     ]
     if let neighborId = neighborId {
-      data["neighbor_id"] = neighborId
+      object["neighbor_id"] = neighborId
     }
     if let predictedParent = predictedParent {
-      data["predicted_parent"] = predictedParent
+      object["predicted_parent"] = predictedParent
     }
-    return JSON(data).rawString()
+
+    guard let data = try? JSONSerialization.data(withJSONObject: object, options: []) else { return nil }
+    return String(data: data, encoding: .utf8)
   }
 }
 
