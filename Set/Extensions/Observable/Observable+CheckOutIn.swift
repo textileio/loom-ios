@@ -4,7 +4,7 @@ extension ObservableType where Self.E == SketchUpdate<Place> {
   func syncChanges(to checkOutIn: SetCheckOutIn) -> Observable<Void> {
     return self
       .flatMap { placesSketchUpdate -> Observable<Void> in
-        if let merged = placesSketchUpdate.merged.first {
+        for merged in placesSketchUpdate.merged {
           checkOutIn.handleMerge(merged)
         }
         if let added = placesSketchUpdate.added.first {

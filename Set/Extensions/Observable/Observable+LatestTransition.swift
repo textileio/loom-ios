@@ -8,6 +8,8 @@ extension ObservableType where Self.E == SketchUpdate<Transition> {
         var transition: Transition? = nil
         if let added = update.added.first {
           transition = added
+        // if a single step can merge multiple places, should the following be updated?
+        // i can't tell yet...
         } else if let merged = update.merged.first,
           let currentLatest = currentLatest,
           (currentLatest.0.id == merged.0.id || currentLatest.0.id == merged.1.id) {

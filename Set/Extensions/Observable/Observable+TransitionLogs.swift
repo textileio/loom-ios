@@ -5,13 +5,11 @@ extension ObservableType where Self.E == SketchUpdate<Place> {
   func updateSketch(transitionLogs transitionLogsSketch: TransitionLogs) -> Observable<SketchUpdate<TransitionLog>> {
     return self
       .flatMap { placesSketchUpdate -> Observable<SketchUpdate<TransitionLog>> in
-        let placesTransitionLog: Observable<SketchUpdate<TransitionLog>>
-        if let merge = placesSketchUpdate.merged.first {
-          placesTransitionLog = transitionLogsSketch.merge(merge.0.id, with: merge.1.id)
-        } else {
-          placesTransitionLog = Observable.empty()
+
+        let placesTransitionLog = placesSketchUpdate.merged.map { merge -> SketchUpdate<TransitionLog> in
+          return transitionLogsSketch.merge(merge.0.id, with: merge.1.id)
         }
-        return placesTransitionLog
+        return Observable.from(placesTransitionLog)
       }
       .share()
   }
