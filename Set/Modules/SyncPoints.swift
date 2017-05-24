@@ -1,6 +1,5 @@
 import RealmSwift
 import RxSwift
-import RxRealm
 import Action
 
 class SyncPoints {
@@ -18,7 +17,7 @@ class SyncPoints {
   
   private lazy var syncPointsAction: Action<Void, Void> = Action(
     enabledIf: self.reachabilityService.reachability.map { $0.reachable },
-    workFactory: { _ -> Observable<Void> in
+    workFactory: { [unowned self] _ -> Observable<Void> in
       return self.syncPoints()
     }
   )
@@ -30,7 +29,7 @@ class SyncPoints {
     reachabilityService = try! DefaultReachabilityService()
     
     let points = realm.objects(RealmPoint.self)
-    Observable.collection(from: points)
+    Observable.of(collection: points)
       .subscribe(onNext: { [weak self]  _ in
         self?.syncPointsAction.execute()
       })
@@ -64,10 +63,10 @@ class SyncPoints {
           }
         }
       }
-      .flatMap { points in
+      .flatMap { [unowned self] points in
         return self.deleteObjects(points)
       }
-      .flatMap { _ in
+      .flatMap { [unowned self] _ in
         return self.syncPoints()
       }
   }

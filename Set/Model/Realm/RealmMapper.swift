@@ -2,7 +2,6 @@ import Foundation
 import CoreLocation
 import RealmSwift
 import RxSwift
-import RxRealm
 
 protocol Persistable {
   associatedtype PersistableType: Object

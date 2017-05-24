@@ -1,7 +1,6 @@
 import Foundation
 import RxSwift
 import RxCocoa
-import RxRealm
 import RealmSwift
 import Moya
 import CoreLocation
@@ -115,7 +114,7 @@ public class SetSDK {
       .filter { $0 != nil }
       .map { $0! }
       .flatMap { realm in
-        Observable.changeset(from: realm.objects(RealmPoint.self))
+        Observable.changeset(ofCollection: realm.objects(RealmPoint.self))
       }
       .map { (points, changeset) in
         return (points.map { SetPoint(persisted: $0) }, changeset)
@@ -251,6 +250,8 @@ public class SetSDK {
     realm.value = nil
     configuration = nil
     apiClient = nil
+    syncPoints = nil
+    syncSketches = nil
     disposeBag = DisposeBag()
   }
 

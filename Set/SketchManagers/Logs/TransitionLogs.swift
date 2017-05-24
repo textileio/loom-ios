@@ -1,8 +1,5 @@
 import Foundation
 import RxSwift
-import CoreLocation
-import RealmSwift
-import RxRealm
 
 struct TransitionLogsInput {
   let left: SetTransitionState
