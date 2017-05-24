@@ -248,6 +248,8 @@ public class SetSDK {
     realm.value = nil
     configuration = nil
     apiClient = nil
+    syncPoints = nil
+    syncSketches = nil
     disposeBag = DisposeBag()
   }
 

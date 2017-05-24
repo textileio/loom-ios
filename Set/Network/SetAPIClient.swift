@@ -1,6 +1,5 @@
 import Moya
 import RxSwift
-import SwiftyJSON
 import CoreLocation
 
 class SetAPIClient {
@@ -73,23 +72,26 @@ class SetAPIClient {
     return configuration.provider.request(.getPoints(clientId: configuration.clientId, userId: configuration.userId, start: start, stop: stop))
       .filterSuccessfulStatusCodes()
       .mapJSON()
-      .map { jsonData in
-        return JSON(jsonData)
-      }
       .map { json -> [SetPoint] in
-        let points = json["features"].array?
-          .map { json -> SetPoint? in
-            guard let longitude = json["geometry"]["coordinates"][0].double,
-              let latitude = json["geometry"]["coordinates"][1].double,
-              let timestamp = json["properties"]["timestamp"].double,
-              let activityTypeRawValue = json["properties"]["activity_type"].int,
+        guard let dict = json as? [String: Any],
+          let featuresArray = dict["features"] as? [Any]
+        else { return [] }
+        return featuresArray
+          .map { feature -> SetPoint? in
+            guard let coordinates = ((feature as? [String : Any])?["geometry"] as? [String : Any])?["coordinates"] as? [Double],
+              let properties = ((feature as? [String : Any])?["properties"] as? [String : Any]),
+              let timestamp = properties["timestamp"] as? Double,
+              let activityTypeRawValue = properties["activity_type"] as? Int,
               let activityType = SetActivityType(rawValue: activityTypeRawValue),
-              let horizontalAccuracy = json["properties"]["horizontal_accuracy"].double,
-              let verticalAccuracy = json["properties"]["vertical_accuracy"].double,
-              let course = json["properties"]["course"].double,
-              let speed = json["properties"]["speed"].double,
-              let altitude = json["properties"]["altitude"].double
+              let horizontalAccuracy = properties["horizontal_accuracy"] as? Double,
+              let verticalAccuracy = properties["vertical_accuracy"] as? Double,
+              let course = properties["course"] as? Double,
+              let speed = properties["speed"] as? Double,
+              let altitude = properties["altitude"] as? Double
               else { return nil }
+
+            let longitude = coordinates[0]
+            let latitude = coordinates[1]
 
             let date = Date(timeIntervalSince1970: timestamp / 1000.0)
             let coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
@@ -98,8 +100,6 @@ class SetAPIClient {
             return SetPoint(location: location, activityType: activityType)
           }
           .flatMap { $0 }
-
-        return points ?? []
       }
   }
 
@@ -114,17 +114,15 @@ extension ObservableType where Self.E == Moya.Response {
   func toToken() -> Observable<Token> {
     return self
       .mapJSON()
-      .map { JSON($0) }
       .map { json -> Token in
-        guard
-          let accessToken = json["access_token"].string,
-          let expiresAt = json["expires_at"].double,
-          let refreshToken = json["refresh_token"].string,
-          let refreshExpiresAt = json["refresh_expires_at"].double,
-          let subjectId = json["subject_id"].string
-          else {
-            throw SetError.jsonDecodingError
-        }
+        guard let dict = json as? [String : Any],
+          let accessToken = dict["access_token"] as? String,
+          let expiresAt = dict["expires_at"] as? Double,
+          let refreshToken = dict["refresh_token"] as? String,
+          let refreshExpiresAt = dict["refresh_expires_at"] as? Double,
+          let subjectId = dict["subject_id"] as? String
+        else { throw SetError.jsonDecodingError }
+
         let token = Token()
         token.accessToken = accessToken
         token.accessTokenExpiration = Date(timeIntervalSince1970: expiresAt)
