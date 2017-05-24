@@ -4,7 +4,10 @@ import RxSwift
 internal protocol SetNetConfiguration {
   var name: String { get }
   var header: [String] { get }
-  var coreTypes: [FeatureTypes] { get }
+  var layers: [Int] { get }
+  var activateFunction: String { get }
+  var coreTypes: [FeatureType] { get }
+  var version: Int { get }
 
   func getFeatureValues(collection: SetFeatureCollection, output: FeatureVector) -> [Double]?
 }
@@ -30,7 +33,11 @@ internal final class SetNet {
 
   init(configuration: SetNetConfiguration) {
     self.config = configuration
-    self.network = FeedfowardNeuralNetwork(size: [44, 4, 5, config.header.count], activateFunction: "sigmoid")
+
+    var networkSize: [Int] = [FeatureState.vectorLength(types: config.coreTypes)]
+    networkSize += config.layers
+    networkSize.append(config.header.count)
+    self.network = FeedfowardNeuralNetwork(size: networkSize, activateFunction: config.activateFunction)
   }
 
   func feed(collection: SetFeatureCollection) -> SetFeature? {
@@ -46,7 +53,7 @@ internal final class SetNet {
     let created = Date()
 
     // Create the feature that will be passed to the global state for others to consume
-    let feature = SetFeature(name: config.name, created: created, header: config.header, values: values, vector: output)
+    let feature = SetFeature(name: config.name, created: created, header: config.header, values: values, vector: output, version: config.version)
 
     // Update latest log
     latestLog.value = SetNetLog(name: config.name, created: created, input: collection, output: feature)

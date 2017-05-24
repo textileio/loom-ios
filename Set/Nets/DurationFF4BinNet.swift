@@ -4,7 +4,10 @@ import RxSwift
 internal struct DurationFF4BinNet: SetNetConfiguration {
   let name = "duration_ff_4bin"
   let header = ["predicted_duration_start", "predicted_duration_end", "predicted_timestamp_start", "predicted_timestamp_end"]
-  let coreTypes =  FeatureTypes.all
+  let layers = [4, 5]
+  let activateFunction = "sigmoid"
+  let coreTypes: [FeatureType] = [.currentTime, .transitionStateDuration, .transitionStateKnown, .checkInOccurrences, .checkOutOccurrences]
+  let version = 1
 
   func getFeatureValues(collection: SetFeatureCollection, output: FeatureVector) -> [Double]? {
     guard

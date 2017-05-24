@@ -1,6 +1,6 @@
 import Foundation
 
-internal enum FeatureTypes: String {
+internal enum FeatureType: String {
   case currentTime = "current_time"
   case transitionStateStart = "transition_state_start"
   case transitionStateEnd = "transition_state_end"
@@ -42,13 +42,21 @@ internal enum FeatureTypes: String {
 
 internal final class FeatureState {
 
+  static func vectorLength(types: [FeatureType]) -> Int {
+    var length = 0
+    for type in types {
+      length += type.vectorLength
+    }
+    return length
+  }
+
   private var state: [String: SetFeature?] = [:]
   private var nets: [SetNet] = []
 
   private(set) var updated: Date?
 
   init() {
-    for type in FeatureTypes.all {
+    for type in FeatureType.all {
       state[type.rawValue] = nil
     }
   }
@@ -73,7 +81,7 @@ internal final class FeatureState {
       else { return }
 
     // Update the core state features
-    for coreType in FeatureTypes.all {
+    for coreType in FeatureType.all {
       var feature: SetFeature?
       switch coreType {
       case .currentTime:
