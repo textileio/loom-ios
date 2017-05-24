@@ -71,12 +71,8 @@ extension TransitionLog: Syncable {
       object["predicted_start"] = predictedStart.iso8601
     }
 
-    if let data = try? JSONSerialization.data(withJSONObject: object, options: []),
-      let string = String(data: data, encoding: .utf8) {
-      return string
-    } else {
-      return nil
-    }
+    guard let data = try? JSONSerialization.data(withJSONObject: object, options: []) else { return nil }
+    return String(data: data, encoding: .utf8)
   }
 }
 
@@ -116,7 +112,7 @@ extension SetNetLog: Syncable {
   var association: String { return self.name }
 
   func toString() -> String? {
-    let inputData: [[String: Any]] = input.features.map { feature in
+    let inputObject: [[String: Any]] = input.features.map { feature in
       return [
         "name": feature.name,
         "created": feature.created.timeIntervalSince1970,
@@ -126,13 +122,13 @@ extension SetNetLog: Syncable {
         "version": feature.version
       ]
     }
-    var data: [String: Any] = [
+    var object: [String: Any] = [
       "name": name,
       "created": created.timeIntervalSince1970,
-      "input": inputData
+      "input": inputObject
     ]
     if let output = output {
-      data["output"] = [
+      object["output"] = [
         "name": output.name,
         "created": output.created.timeIntervalSince1970,
         "header": output.header,
@@ -141,7 +137,9 @@ extension SetNetLog: Syncable {
         "version": output.version
       ]
     }
-    return JSON(data).rawString()
+
+    guard let data = try? JSONSerialization.data(withJSONObject: object, options: []) else { return nil }
+    return String(data: data, encoding: .utf8)
   }
 }
 
