@@ -17,7 +17,7 @@ class SyncSketches {
 
   private lazy var syncSketchesAction: Action<Void, Void> = Action(
     enabledIf: self.reachabilityService.reachability.map { $0.reachable },
-    workFactory: { _ -> Observable<Void> in
+    workFactory: { [unowned self] _ -> Observable<Void> in
       return self.syncSketches()
   }
   )
@@ -63,10 +63,10 @@ class SyncSketches {
           }
         }
       }
-      .flatMap { actions in
+      .flatMap { [unowned self] actions in
         return self.deleteObjects(actions)
       }
-      .flatMap { _ in
+      .flatMap { [unowned self] _ in
         return self.syncSketches()
       }
   }
