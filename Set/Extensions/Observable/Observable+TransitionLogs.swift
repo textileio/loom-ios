@@ -9,6 +9,7 @@ extension ObservableType where Self.E == SketchUpdate<Place> {
         let placesTransitionLog = placesSketchUpdate.merged.map { merge -> SketchUpdate<TransitionLog> in
           return transitionLogsSketch.merge(merge.0.id, with: merge.1.id)
         }
+
         return Observable.from(placesTransitionLog)
       }
       .share()

@@ -5,7 +5,7 @@ extension ObservableType where Self.E == SketchUpdate<Place> {
   func updateSketch(transitions transitionsSketch: Transitions) -> Observable<SketchUpdate<Transition>> {
     return self
       .flatMap { placesSketchUpdate -> Observable<SketchUpdate<Transition>> in
-
+        
         let placesTransitions = placesSketchUpdate.merged.map { merge -> SketchUpdate<Transition> in
           return transitionsSketch.merge(merge.0.id, with: merge.1.id)
         }
