@@ -1,5 +1,4 @@
 import Moya
-import SwiftyJSON
 
 enum SetAPI {
   case registerClient(clientId: String, clientSecret: String, bundleId: String)
@@ -128,10 +127,10 @@ extension SetAPI {
   }
   
   fileprivate func futureExpiringTokenFromData(_ data: Data) -> Data {
-    var json = JSON(data)
-    json["expires_at"] = JSON(Date(timeIntervalSinceNow: 60*60*24*7).timeIntervalSince1970)
-    json["refresh_expires_at"] = JSON(Date(timeIntervalSinceNow: 60*60*24*7).timeIntervalSince1970)
-    return try! json.rawData()
+    var json = try! JSONSerialization.jsonObject(with: data, options: []) as! [String : Any]
+    json["expires_at"] = Date(timeIntervalSinceNow: 60*60*24*7).timeIntervalSince1970
+    json["refresh_expires_at"] = Date(timeIntervalSinceNow: 60*60*24*7).timeIntervalSince1970
+    return try! JSONSerialization.data(withJSONObject: json, options: [])
   }
 }
 
