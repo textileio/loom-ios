@@ -13,7 +13,7 @@ enum SyncActionType: String {
 enum SyncableType: String {
   case transitionLog
   case place
-  case featureCollection
+  case netLog
 }
 
 protocol Syncable {
@@ -104,24 +104,32 @@ extension Place: Syncable {
   }
 }
 
-extension SetFeatureCollection: Syncable {
+extension SetNetLog: Syncable {
 
-  static var type: SyncableType { return .featureCollection }
-  var association: String { return self.forNet }
+  static var type: SyncableType { return .netLog }
+  var association: String { return self.name }
 
   func toString() -> String? {
-    let featureData: [[String: Any]] = features.map { feature in
+    let inputData: [[String: Any]] = input.features.map { feature in
       return [
         "name": feature.name,
-        "created": feature.created.milliseconds,
+        "created": feature.created.timeIntervalSince1970,
         "header": feature.header,
         "values": feature.values,
         "vector": feature.vector
       ]
     }
     let data: [String: Any] = [
-      "created": created.milliseconds,
-      "features": featureData
+      "name": name,
+      "created": output.created.timeIntervalSince1970,
+      "input": inputData,
+      "output": [
+        "name": output.name,
+        "created": output.created.timeIntervalSince1970,
+        "header": output.header,
+        "values": output.values,
+        "vector": output.vector
+      ]
     ]
     return JSON(data).rawString()
   }

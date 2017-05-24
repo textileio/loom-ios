@@ -48,54 +48,35 @@ internal final class FeatureState {
     let set = SetSDK.instance
 
     guard
+      let updated = updated,
       let transitionState = set.checkOutIn.getLastState(),
       let transitionStateId = transitionState.id
       else { return }
 
+    // Update the core state features
     for coreType in FeatureTypes.all {
       var feature: SetFeature?
       switch coreType {
       case .currentTime:
-        feature = FeatureGenerator<Date>(
-          name: coreType.rawValue,
-          data: updated!
-          ).feature()
+        feature = FeatureGenerator.feature(fromDate: updated, name: coreType.rawValue)
 
       case .transitionStateStart:
-        feature = FeatureGenerator<Date>(
-          name: coreType.rawValue,
-          data: transitionState.start
-          ).feature()
+        feature = FeatureGenerator.feature(fromDate: transitionState.start, name: coreType.rawValue)
 
       case .transitionStateEnd:
-        feature = FeatureGenerator<Date>(
-          name: coreType.rawValue,
-          data: transitionState.end
-          ).feature()
+        feature = FeatureGenerator.feature(fromDate: transitionState.end, name: coreType.rawValue)
 
       case .transitionStateDuration:
-        feature = FeatureGenerator<(Durations, String, Double)>(
-          name: coreType.rawValue,
-          data: (set.dwellTimesSketch, transitionStateId, transitionState.duration)
-          ).feature()
+        feature = FeatureGenerator.feature(fromDurationsSketch: set.dwellTimesSketch, placeId: transitionStateId, duration: transitionState.duration, name: coreType.rawValue)
 
       case .transitionStateKnown:
-        feature = FeatureGenerator<Bool>(
-          name: coreType.rawValue,
-          data: transitionState.type == .known
-          ).feature()
+        feature = FeatureGenerator.feature(fromBool: transitionState.type == .known, name: coreType.rawValue)
 
       case .checkInOccurrences:
-        feature = FeatureGenerator<(Occurrences, String, Date)>(
-          name: coreType.rawValue,
-          data: (set.checkInSketch, transitionStateId, transitionState.end)
-          ).feature()
+        feature = FeatureGenerator.feature(fromOccurrencesSketch: set.checkInSketch, placeId: transitionStateId, date: updated, name: coreType.rawValue)
 
       case .checkOutOccurrences:
-        feature = FeatureGenerator<(Occurrences, String, Date)>(
-          name: coreType.rawValue,
-          data: (set.checkOutSketch, transitionStateId, transitionState.end)
-          ).feature()
+        feature = FeatureGenerator.feature(fromOccurrencesSketch: set.checkOutSketch, placeId: transitionStateId, date: updated, name: coreType.rawValue)
       }
 
       state[coreType.rawValue] = feature
@@ -108,6 +89,7 @@ internal final class FeatureState {
   private func feed() {
     guard let updated = updated else { return }
 
+    // Collect the nets requested features and feed them as a collection
     for net in nets {
       var features: [SetFeature?] = []
       for type in net.config.coreTypes {

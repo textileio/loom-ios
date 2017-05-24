@@ -400,7 +400,7 @@ public class SetSDK {
     // Persist sync actions to local storage
     transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
     placesUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-    rootNet.input.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+    rootNet.log.subscribe(syncer.writer()).addDisposableTo(disposeBag)
 
     // Persist sketches to remote storage, only synced remotely if config says to
     syncSketches = SyncSketches(configuration: configuration)

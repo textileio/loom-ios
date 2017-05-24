@@ -6,17 +6,12 @@ internal struct DurationFF4BinNet: SetNetConfiguration {
   let header = ["predicted_duration_start", "predicted_duration_end", "predicted_timestamp_start", "predicted_timestamp_end"]
   let coreTypes =  FeatureTypes.all
 
-  func getFeatureValues(net: SetNet) -> [Double]? {
-    guard
-      let input = net.latestInput.value,
-      let output = net.latestOutput.last
-      else { return nil }
-
+  func getFeatureValues(collection: SetFeatureCollection, output: FeatureVector) -> [Double]? {
     guard
       let max = output.max(),
       let bin = output.index(of: max),
-      let transitionStateStart = input.get(byName: "transition_state_start"),
-      let transitionStateDuration = input.get(byName: "transition_state_duration")
+      let transitionStateStart = collection.get(byName: "transition_state_start"),
+      let transitionStateDuration = collection.get(byName: "transition_state_duration")
       else { return nil }
 
     let predictedDurationStart = transitionStateDuration.values[bin]
