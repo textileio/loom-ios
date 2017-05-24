@@ -7,6 +7,7 @@ internal struct DurationFF4BinNet: SetNetConfiguration {
   let layers = [4, 5]
   let activateFunction = "sigmoid"
   let coreTypes: [FeatureType] = [.currentTime, .transitionStateStart, .transitionStateDuration, .transitionStateKnown, .checkInOccurrences, .checkOutOccurrences]
+  let dynamicTypes: [(String, Int)] = []
   let version = 1
 
   func getFeatureValues(collection: SetFeatureCollection, output: FeatureVector) -> [Double]? {

@@ -7,6 +7,7 @@ internal protocol SetNetConfiguration {
   var layers: [Int] { get }
   var activateFunction: String { get }
   var coreTypes: [FeatureType] { get }
+  var dynamicTypes: [(String, Int)] { get } // dynamic feature type name, vector length
   var version: Int { get }
 
   func getFeatureValues(collection: SetFeatureCollection, output: FeatureVector) -> [Double]?
@@ -34,9 +35,11 @@ internal final class SetNet {
   init(configuration: SetNetConfiguration) {
     self.config = configuration
 
-    var networkSize: [Int] = [FeatureState.vectorLength(types: config.coreTypes)]
-    networkSize += config.layers
-    networkSize.append(config.header.count)
+    var inputVectorLength = FeatureState.vectorLength(types: config.coreTypes)
+    for type in config.dynamicTypes {
+      inputVectorLength += type.1
+    }
+    let networkSize: [Int] = [inputVectorLength] + config.layers + [config.header.count]
     self.network = FeedfowardNeuralNetwork(size: networkSize, activateFunction: config.activateFunction)
   }
 
@@ -57,6 +60,8 @@ internal final class SetNet {
 
     // Update latest log
     latestLog.value = SetNetLog(name: config.name, created: created, input: collection, output: feature)
+
+    print(feature)
 
     return feature
   }

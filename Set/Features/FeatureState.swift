@@ -119,8 +119,16 @@ internal final class FeatureState {
     // Collect the nets requested features and feed them as a collection
     for net in nets {
       var features: [SetFeature?] = []
+
+      // Core types
       for type in net.config.coreTypes {
         guard let feature = state[type.rawValue] else { return }
+        features.append(feature)
+      }
+
+      // Dynamic types
+      for type in net.config.dynamicTypes {
+        guard let feature = state[type.0] else { return }
         features.append(feature)
       }
 
