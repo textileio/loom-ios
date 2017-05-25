@@ -18,7 +18,7 @@ extension ObservableType where Self.E == SketchUpdate<Transition> {
           let result = durationsSketch.merge(merge.0.id, withId: merge.1.id)
           return result
         }
-
+        
         let removeDurationUpdates = transitionsUpdate.removed.map { remove -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) in
           return durationsSketch.remove(byAssociation: remove.id)
         }

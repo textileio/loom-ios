@@ -366,11 +366,11 @@ public class SetSDK {
     .addDisposableTo(disposeBag)
     occurrencesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
     weekDayUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-    transitionsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-    durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
     checkInUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
     checkOutUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
     dwellTimeUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+    transitionsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+    durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
     // Write points to Realm for syncing and create SyncPoints to do the syncing to server,
     // only synced remotely if config says to
