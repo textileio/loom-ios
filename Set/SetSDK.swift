@@ -347,7 +347,6 @@ public class SetSDK {
     // 🍁 Subscribe to all leaf Observables 🍁
     Observable.combineLatest(
         checkOutInUpdates,
-        dwellTimeUpdates,
         checkOutInDepartureTriggers
       )
       .subscribe(onNext: { _ in
