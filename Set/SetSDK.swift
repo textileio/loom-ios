@@ -100,9 +100,9 @@ public class SetSDK {
   private var syncPoints: SyncPoints!
   private var syncSketches: SyncSketches!
 
-  internal var namedPlaces = [(place: SetPlace, lastUpdate: Date)]()
+  private var featureState: FeatureState!
 
-  internal var featureState = FeatureState()
+  internal var namedPlaces = [(place: SetPlace, lastUpdate: Date)]()
 
   // Need to hang onto a reference so that the permissions dialog remains on the screen
   private let dummyLocationManager = CLLocationManager()
@@ -252,6 +252,7 @@ public class SetSDK {
     apiClient = nil
     syncPoints = nil
     syncSketches = nil
+    featureState = nil
     disposeBag = DisposeBag()
   }
 
@@ -335,6 +336,9 @@ public class SetSDK {
     // Maintain the durations sketch
     let durationsUpdates = transitionsUpdates
       .updateSketch(durations: durationsSketch)
+
+    // Create feature state
+    featureState = FeatureState()
 
     // Create a dwell duration model
     let durationFF4Bin = SetNet(configuration: DurationFF4BinNet())

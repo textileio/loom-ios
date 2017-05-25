@@ -19,7 +19,7 @@ extension Date {
       labelCount = 12
 
     case .weekday:
-      value = calendar.component(.month, from: self) - 1
+      value = calendar.component(.weekday, from: self) - 1
       labelCount = 7
 
     case .hour:
@@ -34,13 +34,12 @@ extension Date {
       labelCount = 1
 
     case .minute:
-      let binEncoder = BinEncoder(breaks: Array(stride(from: 10.0, to: 60.0, by: 10.0)))
       value = calendar.component(.minute, from: self)
-      value = binEncoder.encode(Double(value))
+      value = OneHotEncoder.encode(value: Double(value), breaks: Array(stride(from: 10.0, to: 60.0, by: 10.0)))
       labelCount = 6
 
     }
-    return OneHotEncoder(labelCount: labelCount).encode([value])
+    return OneHotEncoder.encode(labels: [value], count: labelCount)
   }
 
   func encode(calendar: Calendar = Calendar.current) -> [Int] {

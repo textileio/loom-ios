@@ -1,30 +1,6 @@
 import Foundation
 
-/**
- Encode categorical integer features using a one-hot scheme.
-
- The input should be the number of categories, denoting the range of
- values that can be taken on by the categorical (discrete) features.
- It is assumed that output features take on values in the range
- [0, labelCount). This encoding is needed for feeding categorical
- data to many neural networks and other estimators.
- */
-internal final class OneHotEncoder {
-
-  /// Internal categorical label count
-  let labelCount: Int
-
-  /**
-   Initializes a one-hot encoder class.
-
-   - Parameters:
-   - labelCount: Number of values per feature (i.e., the total number
-   of categories)
-   - Returns: OnehotEncoder
-   */
-  init(labelCount: Int) {
-    self.labelCount = labelCount
-  }
+internal struct OneHotEncoder {
 
   /**
    Transform labels using one-hot encoding.
@@ -35,14 +11,30 @@ internal final class OneHotEncoder {
 
    - Parameters:
    - labels: List of integer labels to one-hot encode.
+   - count: Number of values per feature (i.e., the total number of categories)
    - Returns: List of length labelCount with one-hot (binary) encoded values.
    */
-  func encode(_ labels: [Int]) -> [Int] {
+  static func encode(labels: [Int], count: Int) -> [Int] {
     var result = [Int]()
-    for label in 0..<labelCount {
+    for label in 0..<count {
       result.append(labels.contains(label) ? 1 : 0)
     }
     return result
   }
-  /// TODO: Add reverse method?
+
+  /**
+   Transform numeric values using bin encoding.
+
+   Encodes a double to its bin, returning an integer value denoting the bin
+   to which the double should be placed (hashed). Values less than each
+   break point are encoded as within 'bin' from [index-1, index).
+
+   - Parameters:
+   - value: Double for which the bin index is required.
+   - Returns: Integer of bin index
+   */
+  static func encode(value: Double, breaks: [Double]) -> Int {
+    return breaks.binarySearch{$0 <= value}
+  }
+
 }

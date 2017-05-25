@@ -61,8 +61,6 @@ internal final class SetNet {
     // Update latest log
     latestLog.value = SetNetLog(name: config.name, created: created, input: collection, output: feature)
 
-    print(feature)
-
     return feature
   }
 
