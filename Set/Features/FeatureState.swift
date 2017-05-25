@@ -76,7 +76,7 @@ internal final class FeatureState {
 
     guard
       let updated = updated,
-      let transitionState = set.checkOutIn.getLastState(),
+      let transitionState = set.checkOutIn.getLastArrival(),
       let transitionStateId = transitionState.id
       else { return }
 

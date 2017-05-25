@@ -45,7 +45,7 @@ public struct SetTransitionState {
   }
 
   public func extend(end newEnd: Date) -> SetTransitionState {
-    return SetTransitionState(type: type, id: id, start: start, end: newEnd, offset: offset)
+    return SetTransitionState(type: type, id: id, start: start, end: max(end, newEnd), offset: offset)
   }
   
   init(type: StateType = .unknown, id: String? = nil, start: Date = Date(), end: Date = Date(), offset: Int = TimeZone.current.secondsFromGMT()) {

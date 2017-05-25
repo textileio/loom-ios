@@ -444,8 +444,32 @@ class SetCheckOutIn {
     return (uncertainState.value, lastKnownState.value)
   }
 
-  func getLastState() -> SetTransitionState? {
-    return uncertainState.value ?? lastKnownState.value
-  }
+  func getLastArrival() -> SetTransitionState? {
+    /* 
+      To find out where our latest state is we first check that
+      - We think the user has Arrived someplace 
+      - Next we update the end time with the most
+        up-to-date end time at that known place 
+      We use arrival.value since it will contain the closest possible
+      'start' value over any of the checkin/out related variables, which
+      wash over start time when user doesn't checkout
+    */
 
+    // Is the user in an "arrival" state
+    if let arrivalState = arrival.value, arrivalStatus.value {
+      // Try to update the end with the last record seen
+      if let lastState = lastState.value, lastState.id == arrivalState.id {
+        return arrivalState.extend(end: lastState.end)
+      // Otherwise, try it with the last known
+      } else if let known = lastKnownState.value, known.id == arrivalState.id {
+        return arrivalState.extend(end: known.end)
+      // Finally, see if uncertain state has later information
+      } else if let uncertain = uncertainState.value, uncertain.id == arrivalState.id {
+        return arrivalState.extend(end: uncertain.end)
+      }
+      // If we are in an arrival with no later info, return it
+      return arrivalState
+    }
+    return nil
+  }
 }
