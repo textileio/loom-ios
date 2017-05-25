@@ -115,7 +115,7 @@ extension SetNetLog: Syncable {
     let inputObject: [[String: Any]] = input.features.map { feature in
       return [
         "name": feature.name,
-        "created": feature.created.timeIntervalSince1970,
+        "created": feature.created.milliseconds,
         "header": feature.header,
         "values": feature.values,
         "vector": feature.vector,
@@ -124,13 +124,13 @@ extension SetNetLog: Syncable {
     }
     var object: [String: Any] = [
       "name": name,
-      "created": created.timeIntervalSince1970,
+      "created": created.milliseconds,
       "input": inputObject
     ]
     if let output = output {
       object["output"] = [
         "name": output.name,
-        "created": output.created.timeIntervalSince1970,
+        "created": output.created.milliseconds,
         "header": output.header,
         "values": output.values,
         "vector": output.vector,
