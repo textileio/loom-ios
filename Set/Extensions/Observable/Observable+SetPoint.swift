@@ -9,7 +9,7 @@ extension ObservableType where Self.E == SetPoint {
   private func getProcessNoise(_ activity: SetActivityType) -> Double {
     switch activity {
     case .stationary:
-      return 1.1
+      return 0.1
     default:
       return 8.8
     }
@@ -39,7 +39,7 @@ extension ObservableType where Self.E == SetPoint {
 
         // Ignore out-of-sequence points
         guard
-          next.location.timestamp.milliseconds - last.location.timestamp.milliseconds >= 0
+          next.location.timestamp.milliseconds - last.location.timestamp.milliseconds > 0
           else { return false }
 
         return true

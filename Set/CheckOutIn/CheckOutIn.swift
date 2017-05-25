@@ -5,7 +5,7 @@ import RxSwift
 class SetCheckOutIn {
   private let calendar = Calendar.current
   // how long it takes to be certain of a new state
-  let certaintyThreshold = 60 * 9.0 // 9 minutes
+  let certaintyThreshold = 60 * 5.0 // 5 minutes
   let arrivalThreshold = 60.0 * 2 // 2 minutes
   /// Minimum minutes allowed out of a current state without checkout
   private let maximumStateGapThreshold: Int = 60 * 5 // three hours
@@ -156,7 +156,7 @@ class SetCheckOutIn {
       }
       return
     }
-
+    
     // grab this value in case we need it to trigger Departure
     switch (lastState.type, newState.type) {
 
@@ -201,7 +201,7 @@ class SetCheckOutIn {
         let betweenStateGap = calendar.dateComponents([.minute], from: lastState.end, to: newState.start).minute!
         if betweenStateGap < maximumStateGapThreshold {
           self.uncertainState.value = uncertain.extend(end: newState.end)
-          if certaintyThreshold <= uncertainState.value!.duration {
+          if certaintyThreshold < uncertainState.value!.duration {
             // our uncertain location just became certain
             stateChange.value = (self.lastKnownState.value!, self.uncertainState.value!)
             self.lastKnownState.value = self.uncertainState.value?.update(type: .known)
@@ -242,7 +242,7 @@ class SetCheckOutIn {
         if timeGap < maximumStateGapThreshold {
           // We weren't gone for long, so just extend the dutation of our last known place
           self.uncertainState.value = uncertain.extend(end: newState.end)
-          if certaintyThreshold <= uncertain.duration {
+          if certaintyThreshold < uncertain.duration {
             log(433)
             stateChange.value = (self.lastKnownState.value!, self.uncertainState.value!)
             // our uncertain location just became certain
