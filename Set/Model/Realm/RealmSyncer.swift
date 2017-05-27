@@ -11,6 +11,7 @@ enum SyncActionType: String {
 enum SyncableType: String {
   case transitionLog
   case place
+  case netLog
 }
 
 protocol Syncable {
@@ -70,12 +71,8 @@ extension TransitionLog: Syncable {
       object["predicted_start"] = predictedStart.iso8601
     }
 
-    if let data = try? JSONSerialization.data(withJSONObject: object, options: []),
-      let string = String(data: data, encoding: .utf8) {
-      return string
-    } else {
-      return nil
-    }
+    guard let data = try? JSONSerialization.data(withJSONObject: object, options: []) else { return nil }
+    return String(data: data, encoding: .utf8)
   }
 }
 
@@ -102,6 +99,43 @@ extension Place: Syncable {
     }
     if let predictedParent = predictedParent {
       object["predicted_parent"] = predictedParent
+    }
+
+    guard let data = try? JSONSerialization.data(withJSONObject: object, options: []) else { return nil }
+    return String(data: data, encoding: .utf8)
+  }
+}
+
+extension SetNetLog: Syncable {
+
+  static var type: SyncableType { return .netLog }
+  var association: String { return self.name }
+
+  func toString() -> String? {
+    let inputObject: [[String: Any]] = input.features.map { feature in
+      return [
+        "name": feature.name,
+        "created": feature.created.milliseconds,
+        "header": feature.header,
+        "values": feature.values,
+        "vector": feature.vector,
+        "version": feature.version
+      ]
+    }
+    var object: [String: Any] = [
+      "name": name,
+      "created": created.milliseconds,
+      "input": inputObject
+    ]
+    if let output = output {
+      object["output"] = [
+        "name": output.name,
+        "created": output.created.milliseconds,
+        "header": output.header,
+        "values": output.values,
+        "vector": output.vector,
+        "version": output.version
+      ]
     }
 
     guard let data = try? JSONSerialization.data(withJSONObject: object, options: []) else { return nil }
@@ -145,6 +179,19 @@ struct RealmSyncer {
         views.forEach { view in
           realm.add(RealmSyncer.action(.create, view, C.type))
         }
+      }
+    }
+  }
+
+  func writer<C>() -> AnyObserver<C> where C: Syncable {
+    return AnyObserver<C> { event in
+      switch event {
+      case .next(let item):
+        try! self.realm.write {
+          self.realm.add(RealmSyncer.action(.create, item, C.type))
+        }
+      default:
+        break
       }
     }
   }

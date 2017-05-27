@@ -1,3 +1,5 @@
+import Foundation
+
 internal extension SetSDK {
 
   internal func getStateInstance() -> (current: SetTransitionState?, last: SetTransitionState?) {

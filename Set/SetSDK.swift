@@ -74,7 +74,7 @@ public struct SetConfiguration {
 public class SetSDK {
 
   public static let instance: SetSDK = SetSDK()
-  
+
   internal var configuration: SetConfiguration!
   internal var apiClient: SetAPIClient!
 
@@ -99,6 +99,8 @@ public class SetSDK {
 
   private var syncPoints: SyncPoints!
   private var syncSketches: SyncSketches!
+
+  private var featureState: FeatureState!
 
   internal var namedPlaces = [(place: SetPlace, lastUpdate: Date)]()
 
@@ -250,6 +252,7 @@ public class SetSDK {
     apiClient = nil
     syncPoints = nil
     syncSketches = nil
+    featureState = nil
     disposeBag = DisposeBag()
   }
 
@@ -334,13 +337,24 @@ public class SetSDK {
     let durationsUpdates = transitionsUpdates
       .updateSketch(durations: durationsSketch)
 
+    // Create feature state
+    featureState = FeatureState()
+
+    // Create a dwell duration model
+    let durationFF4Bin = SetNet(configuration: DurationFF4BinNet())
+    featureState.register(net: durationFF4Bin)
+
     // 🍁 Subscribe to all leaf Observables 🍁
     Observable.combineLatest(
         checkOutInUpdates,
-        dwellTimeUpdates,
         checkOutInDepartureTriggers
       )
-      .subscribe(onNext: { _ in }, onError: { error in
+      .subscribe(onNext: { _ in
+
+        // Trigger next on our feature state
+        self.featureState.next()
+
+      }, onError: { error in
         print("Got and error \(error.localizedDescription) in the SDK Observable chain. Report to enclosing app?")
       })
       .disposed(by: disposeBag)
@@ -390,6 +404,7 @@ public class SetSDK {
     // Persist sync actions to local storage
     transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
     placesUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+    durationFF4Bin.log.subscribe(syncer.writer()).addDisposableTo(disposeBag)
 
     // Persist sketches to remote storage, only synced remotely if config says to
     syncSketches = SyncSketches(configuration: configuration)

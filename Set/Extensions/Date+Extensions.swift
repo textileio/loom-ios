@@ -18,7 +18,7 @@ extension Date {
   }
 
   var milliseconds: Int {
-    return Int(self.timeIntervalSince1970 * 1000)
+    return Int(self.timeIntervalSince1970 * 1000.0)
   }
   
 }
