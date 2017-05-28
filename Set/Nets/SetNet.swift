@@ -9,6 +9,8 @@ internal protocol SetNetConfiguration {
   var coreTypes: [FeatureType] { get }
   var dynamicTypes: [(String, Int)] { get } // dynamic feature type name, vector length
   var version: Int { get }
+  var startingBiases: [[Float]] { get }
+  var startingWeights: [[Float]] { get }
 
   func getFeatureValues(collection: SetFeatureCollection, output: FeatureVector) -> [Double]?
 }
@@ -41,6 +43,11 @@ internal final class SetNet {
     }
     let networkSize: [Int] = [inputVectorLength] + config.layers + [config.header.count]
     self.network = FeedfowardNeuralNetwork(size: networkSize, activateFunction: config.activateFunction)
+    if config.startingBiases.count > 0 || config.startingWeights.count > 0 {
+      if !self.network.updateNetwork(biases: config.startingBiases, weights: config.startingWeights) {
+        fatalError("Update network failed")
+      }
+    }
   }
 
   func feed(collection: SetFeatureCollection) -> SetFeature? {

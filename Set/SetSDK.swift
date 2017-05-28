@@ -344,6 +344,10 @@ public class SetSDK {
     let durationFF4Bin = SetNet(configuration: DurationFF4BinNet())
     featureState.register(net: durationFF4Bin)
 
+    // Create a home model
+    let homeFF1Bin = SetNet(configuration: HomeFF1BinNet())
+    featureState.register(net: homeFF1Bin)
+
     // 🍁 Subscribe to all leaf Observables 🍁
     Observable.combineLatest(
         checkOutInUpdates,

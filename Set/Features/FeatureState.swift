@@ -8,6 +8,9 @@ internal enum FeatureType: String {
   case transitionStateKnown = "transition_state_known"
   case checkInOccurrences = "check_in_occurrences"
   case checkOutOccurrences = "check_out_occurrences"
+  case placeRankMassPercentile = "place_rank_mass_percentile"
+  case placeRankOutboundTransitionsPercentile = "place_rank_outbound_transitions_percentile"
+  case placeRankInboundTransitionsPercentile = "place_rank_inbound_transitions_percentile"
 
   // Features will be evaluated in this order
   static let all = [
@@ -17,7 +20,10 @@ internal enum FeatureType: String {
     transitionStateDuration,
     transitionStateKnown,
     checkInOccurrences,
-    checkOutOccurrences
+    checkOutOccurrences,
+    placeRankMassPercentile,
+    placeRankOutboundTransitionsPercentile,
+    placeRankInboundTransitionsPercentile
   ]
 
   var vectorLength: Int {
@@ -29,13 +35,19 @@ internal enum FeatureType: String {
     case .transitionStateEnd:
       return 38
     case .transitionStateDuration:
-      return 4
+      return 5
     case .transitionStateKnown:
       return 1
     case .checkInOccurrences:
       return 5
     case .checkOutOccurrences:
       return 5
+    case .placeRankMassPercentile:
+      return 1
+    case .placeRankOutboundTransitionsPercentile:
+      return 1
+    case .placeRankInboundTransitionsPercentile:
+      return 1
     }
   }
 }
@@ -85,25 +97,73 @@ internal final class FeatureState {
       var feature: SetFeature?
       switch coreType {
       case .currentTime:
-        feature = FeatureGenerator.feature(fromDate: updated, name: coreType.rawValue)
+        feature = BasicFeatureGenerator.feature(fromDate: updated, name: coreType.rawValue)
 
       case .transitionStateStart:
-        feature = FeatureGenerator.feature(fromDate: transitionState.start, name: coreType.rawValue)
+        feature = BasicFeatureGenerator.feature(fromDate: transitionState.start, name: coreType.rawValue)
 
       case .transitionStateEnd:
-        feature = FeatureGenerator.feature(fromDate: transitionState.end, name: coreType.rawValue)
+        feature = BasicFeatureGenerator.feature(fromDate: transitionState.end, name: coreType.rawValue)
 
       case .transitionStateDuration:
-        feature = FeatureGenerator.feature(fromDurationsSketch: set.dwellTimesSketch, placeId: transitionStateId, duration: transitionState.duration, name: coreType.rawValue)
+        let bins = [0.0, 900.0, 3600.0, 28800.0, 57600.0]
+        let encoded = set.dwellTimesSketch.encode(id: transitionStateId, duration: transitionState.duration, bins: bins)
+        feature = SetFeature(name: coreType.rawValue,
+                             created: Date(),
+                             header: bins.map { String($0) },
+                             values: encoded.0,
+                             vector: encoded.1.map { Float($0) },
+                             version: 1)
 
       case .transitionStateKnown:
-        feature = FeatureGenerator.feature(fromBool: transitionState.type == .known, name: coreType.rawValue)
+        feature = BasicFeatureGenerator.feature(fromBool: transitionState.type == .known, name: coreType.rawValue)
 
       case .checkInOccurrences:
-        feature = FeatureGenerator.feature(fromOccurrencesSketch: set.checkInSketch, placeId: transitionStateId, date: updated, name: coreType.rawValue)
+        let bins = [0.0, 900.0, 3600.0, 28800.0, 57600.0, 86400.0]
+        let encoded = set.checkInSketch.encode(id: transitionStateId, date: updated, bins: bins)
+        feature = SetFeature(name: coreType.rawValue,
+                             created: Date(),
+                             header: ["date"],
+                             values: encoded.0,
+                             vector: encoded.1.map { Float($0) },
+                             version: 1)
 
       case .checkOutOccurrences:
-        feature = FeatureGenerator.feature(fromOccurrencesSketch: set.checkOutSketch, placeId: transitionStateId, date: updated, name: coreType.rawValue)
+        let bins = [0.0, 900.0, 3600.0, 28800.0, 57600.0, 86400.0]
+        let encoded = set.checkOutSketch.encode(id: transitionStateId, date: updated, bins: bins)
+        feature = SetFeature(name: coreType.rawValue,
+                             created: Date(),
+                             header: ["date"],
+                             values: encoded.0,
+                             vector: encoded.1.map { Float($0) },
+                             version: 1)
+
+      case .placeRankMassPercentile:
+        let rankMassPercentile = set.placesSketch.rankMassPercentile(forId: transitionStateId)
+        feature = SetFeature(name: coreType.rawValue,
+                             created: Date(),
+                             header: ["percentile"],
+                             values: [rankMassPercentile],
+                             vector: [Float(rankMassPercentile)],
+                             version: 1)
+
+      case .placeRankOutboundTransitionsPercentile:
+        let rankOutboundPercentile = set.transitionsSketch.rankOutboundPercentile(forPlaceId: transitionStateId)
+        feature = SetFeature(name: coreType.rawValue,
+                             created: Date(),
+                             header: ["percentile"],
+                             values: [rankOutboundPercentile],
+                             vector: [Float(rankOutboundPercentile)],
+                             version: 1)
+
+      case .placeRankInboundTransitionsPercentile:
+        let rankInboundPercentile = set.transitionsSketch.rankInboundPercentile(forPlaceId: transitionStateId)
+        feature = SetFeature(name: coreType.rawValue,
+                             created: Date(),
+                             header: ["percentile"],
+                             values: [rankInboundPercentile],
+                             vector: [Float(rankInboundPercentile)],
+                             version: 1)
       }
 
       state[coreType.rawValue] = feature

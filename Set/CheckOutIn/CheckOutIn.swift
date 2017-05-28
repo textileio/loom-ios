@@ -445,7 +445,7 @@ class SetCheckOutIn {
   }
 
   func getLastArrival() -> SetTransitionState? {
-    /* 
+    /*
       To find out where our latest state is we first check that
       - We think the user has Arrived someplace 
       - Next we update the end time with the most

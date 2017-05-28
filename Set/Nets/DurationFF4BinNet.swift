@@ -9,6 +9,8 @@ internal struct DurationFF4BinNet: SetNetConfiguration {
   let coreTypes: [FeatureType] = [.currentTime, .transitionStateStart, .transitionStateDuration, .transitionStateKnown, .checkInOccurrences, .checkOutOccurrences]
   let dynamicTypes: [(String, Int)] = []
   let version = 1
+  let startingBiases: [[Float]] = []
+  let startingWeights: [[Float]] = []
 
   func getFeatureValues(collection: SetFeatureCollection, output: FeatureVector) -> [Double]? {
     guard
