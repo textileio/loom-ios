@@ -32,8 +32,8 @@ class SetCheckOutIn {
     .map { $0! }
     .share()
 
-  // The following, arrivals and departures are managed independant of transitions
-  // Transitions are for internal models and can handle delays for greater centainty
+  // The following, arrivals and departures are managed independent of transitions
+  // Transitions are for internal models and can handle delays for greater certainty
   // arrivals and departures happen closer to real-time
   // public for unit tests only
   let arrival = Variable<SetTransitionState?>(nil)

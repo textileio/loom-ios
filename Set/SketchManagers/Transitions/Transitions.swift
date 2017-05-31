@@ -105,7 +105,7 @@ class Transitions: Sketch {
 
    - Returns: A Double representing the rank percentile.
    */
-  func rankOutboundPercentile(forPlaceId id: String) -> Double {
+  func rankOutboundPercentile(forPlaceId id: String) -> Double? {
     var groups: [String: Int] = [:]
     var total = 0
     for transition in transitions {
@@ -116,7 +116,7 @@ class Transitions: Sketch {
       }
       total += transition.count
     }
-    guard let targetCount = groups[id] else { return 0 }
+    guard let targetCount = groups[id] else { return nil }
     var countLower = 0
     for (_, count) in groups where count <= targetCount {
       countLower += 1
@@ -132,7 +132,7 @@ class Transitions: Sketch {
 
    - Returns: A Double representing the rank percentile.
    */
-  func rankInboundPercentile(forPlaceId id: String) -> Double {
+  func rankInboundPercentile(forPlaceId id: String) -> Double? {
     var groups: [String: Int] = [:]
     var total = 0
     for transition in transitions {
@@ -143,7 +143,7 @@ class Transitions: Sketch {
       }
       total += transition.count
     }
-    guard let targetCount = groups[id] else { return 0 }
+    guard let targetCount = groups[id] else { return nil }
     var countLower = 0
     for (_, count) in groups where count <= targetCount {
       countLower += 1

@@ -1,7 +1,7 @@
 import Foundation
 
 internal struct SetFeatureCollection {
-  let forNet: String
+  let target: String
   let features: [SetFeature]
   let created: Date
 

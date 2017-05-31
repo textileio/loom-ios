@@ -76,6 +76,7 @@ extension Place: Persistable {
     predictedParent = persisted.predictedParent
     variance = [persisted.varianceX, persisted.varianceY]
     latestPointCovariance = persisted.latestPointCovariance
+    label = persisted.label
   }
 
   var persistableRepresentation: RealmPlace {
@@ -95,6 +96,7 @@ extension Place: Persistable {
     model.varianceX = variance[0]
     model.varianceY = variance[1]
     model.latestPointCovariance = latestPointCovariance
+    model.label = label
     return model
   }
 }

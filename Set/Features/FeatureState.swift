@@ -1,4 +1,5 @@
 import Foundation
+import RxSwift
 
 internal enum FeatureType: String {
   case currentTime = "current_time"
@@ -63,9 +64,17 @@ internal final class FeatureState {
   }
 
   private var state: [String: SetFeature?] = [:]
-  private var nets: [SetNet] = []
 
-  private(set) var updated: Date?
+  lazy private var updated: Observable<Date> = self.latestUpdate
+      .asObservable()
+      .filter { $0 != nil }
+      .map { $0! }
+      .share()
+
+  let latestUpdate: Variable<Date?> = Variable(nil)
+
+  private var nets: [SetNet] = []
+  private var disposeBag = DisposeBag()
 
   init() {
     for type in FeatureType.all {
@@ -82,12 +91,18 @@ internal final class FeatureState {
     state[net.config.name] = nil
   }
 
+  func onNext(handler: @escaping ([String: SetFeature?]) -> Void) {
+    updated.subscribe(onNext: { _ in
+      handler(self.state)
+    })
+    .addDisposableTo(disposeBag)
+  }
+
   func next() {
-    updated = Date()
+    let updated = Date()
     let set = SetSDK.instance
 
     guard
-      let updated = updated,
       let transitionState = set.checkOutIn.getLastArrival(),
       let transitionStateId = transitionState.id
       else { return }
@@ -96,85 +111,121 @@ internal final class FeatureState {
     for coreType in FeatureType.all {
       var feature: SetFeature?
       switch coreType {
+
       case .currentTime:
         feature = BasicFeatureGenerator.feature(fromDate: updated, name: coreType.rawValue)
 
       case .transitionStateStart:
-        feature = BasicFeatureGenerator.feature(fromDate: transitionState.start, name: coreType.rawValue)
+        feature = BasicFeatureGenerator.feature(fromDate: transitionState.start, name: coreType.rawValue, association: transitionStateId)
 
       case .transitionStateEnd:
-        feature = BasicFeatureGenerator.feature(fromDate: transitionState.end, name: coreType.rawValue)
+        feature = BasicFeatureGenerator.feature(fromDate: transitionState.end, name: coreType.rawValue, association: transitionStateId)
 
       case .transitionStateDuration:
         let bins = [0.0, 900.0, 3600.0, 28800.0, 57600.0]
-        let encoded = set.dwellTimesSketch.encode(id: transitionStateId, duration: transitionState.duration, bins: bins)
-        feature = SetFeature(name: coreType.rawValue,
-                             created: Date(),
-                             header: bins.map { String($0) },
-                             values: encoded.0,
-                             vector: encoded.1.map { Float($0) },
-                             version: 1)
+        if let encoded = set.dwellTimesSketch.encode(id: transitionStateId, duration: transitionState.duration, bins: bins) {
+          feature = SetFeature(name: coreType.rawValue,
+                               created: Date(),
+                               header: bins.map {
+                                 String($0)
+                               },
+                               values: encoded.0,
+                               vector: encoded.1.map {
+                                 Float($0)
+                               },
+                               version: 1,
+                               association: transitionStateId)
+        } else {
+          feature = nil
+        }
 
       case .transitionStateKnown:
         feature = BasicFeatureGenerator.feature(fromBool: transitionState.type == .known, name: coreType.rawValue)
 
       case .checkInOccurrences:
         let bins = [0.0, 900.0, 3600.0, 28800.0, 57600.0, 86400.0]
-        let encoded = set.checkInSketch.encode(id: transitionStateId, date: updated, bins: bins)
-        feature = SetFeature(name: coreType.rawValue,
-                             created: Date(),
-                             header: ["date"],
-                             values: encoded.0,
-                             vector: encoded.1.map { Float($0) },
-                             version: 1)
+        if let encoded = set.checkInSketch.encode(id: transitionStateId, date: updated, bins: bins) {
+          feature = SetFeature(name: coreType.rawValue,
+                               created: Date(),
+                               header: ["date"],
+                               values: encoded.0,
+                               vector: encoded.1.map {
+                                 Float($0)
+                               },
+                               version: 1,
+                               association: transitionStateId)
+        } else {
+          feature = nil
+        }
 
       case .checkOutOccurrences:
         let bins = [0.0, 900.0, 3600.0, 28800.0, 57600.0, 86400.0]
-        let encoded = set.checkOutSketch.encode(id: transitionStateId, date: updated, bins: bins)
-        feature = SetFeature(name: coreType.rawValue,
-                             created: Date(),
-                             header: ["date"],
-                             values: encoded.0,
-                             vector: encoded.1.map { Float($0) },
-                             version: 1)
+        if let encoded = set.checkOutSketch.encode(id: transitionStateId, date: updated, bins: bins) {
+          feature = SetFeature(name: coreType.rawValue,
+                               created: Date(),
+                               header: ["date"],
+                               values: encoded.0,
+                               vector: encoded.1.map {
+                                 Float($0)
+                               },
+                               version: 1,
+                               association: transitionStateId)
+        } else {
+          feature = nil
+        }
 
       case .placeRankMassPercentile:
-        let rankMassPercentile = set.placesSketch.rankMassPercentile(forId: transitionStateId)
-        feature = SetFeature(name: coreType.rawValue,
-                             created: Date(),
-                             header: ["percentile"],
-                             values: [rankMassPercentile],
-                             vector: [Float(rankMassPercentile)],
-                             version: 1)
+        if let rankMassPercentile = set.placesSketch.rankMassPercentile(forId: transitionStateId) {
+          feature = SetFeature(name: coreType.rawValue,
+                               created: Date(),
+                               header: ["percentile"],
+                               values: [rankMassPercentile],
+                               vector: [Float(rankMassPercentile)],
+                               version: 1,
+                               association: transitionStateId)
+        } else {
+          feature = nil
+        }
 
       case .placeRankOutboundTransitionsPercentile:
-        let rankOutboundPercentile = set.transitionsSketch.rankOutboundPercentile(forPlaceId: transitionStateId)
-        feature = SetFeature(name: coreType.rawValue,
-                             created: Date(),
-                             header: ["percentile"],
-                             values: [rankOutboundPercentile],
-                             vector: [Float(rankOutboundPercentile)],
-                             version: 1)
+        if let rankOutboundPercentile = set.transitionsSketch.rankOutboundPercentile(forPlaceId: transitionStateId) {
+          feature = SetFeature(name: coreType.rawValue,
+                               created: Date(),
+                               header: ["percentile"],
+                               values: [rankOutboundPercentile],
+                               vector: [Float(rankOutboundPercentile)],
+                               version: 1,
+                               association: transitionStateId)
+        } else {
+          feature = nil
+        }
 
       case .placeRankInboundTransitionsPercentile:
-        let rankInboundPercentile = set.transitionsSketch.rankInboundPercentile(forPlaceId: transitionStateId)
-        feature = SetFeature(name: coreType.rawValue,
-                             created: Date(),
-                             header: ["percentile"],
-                             values: [rankInboundPercentile],
-                             vector: [Float(rankInboundPercentile)],
-                             version: 1)
+        if let rankInboundPercentile = set.transitionsSketch.rankInboundPercentile(forPlaceId: transitionStateId) {
+          feature = SetFeature(name: coreType.rawValue,
+                               created: Date(),
+                               header: ["percentile"],
+                               values: [rankInboundPercentile],
+                               vector: [Float(rankInboundPercentile)],
+                               version: 1,
+                               association: transitionStateId)
+        } else {
+          feature = nil
+        }
       }
 
       state[coreType.rawValue] = feature
     }
+
+    // Update updated
+    self.latestUpdate.value = updated
 
     // Feed registered nets with new features
     feed()
   }
 
   private func feed() {
-    guard let updated = updated else { return }
+    guard let updated = latestUpdate.value else { return }
 
     // Collect the nets requested features and feed them as a collection
     for net in nets {
@@ -196,7 +247,7 @@ internal final class FeatureState {
       guard (!features.contains { $0 == nil }) else { return }
 
       // Feed the net
-      if let output = net.feed(collection: SetFeatureCollection(forNet: net.config.name,
+      if let output = net.feed(collection: SetFeatureCollection(target: net.config.name,
                                                                 features: features.flatMap { $0 },
                                                                 created: updated)) {
         // If it returned a feature, slot it into global state

@@ -90,9 +90,8 @@ public extension SetSDK {
         case(.home):
           if let home = self?.getNamedPlace(.home), home.id == departId {
             let stateEvent = SetStateEvent(id: place.id,
-                                           location: CLLocationCoordinate2D(
-                                              latitude: place.median[1],
-                                              longitude: place.median[0]),
+                                           location: CLLocationCoordinate2D(latitude: place.median[1],
+                                                                            longitude: place.median[0]),
                                            date: departure.end,
                                            eventType: .depart,
                                            label: home.label)

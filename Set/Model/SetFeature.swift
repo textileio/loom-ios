@@ -9,4 +9,5 @@ internal struct SetFeature {
   let values: [Double]
   let vector: FeatureVector
   let version: Int
+  let association: String?
 }

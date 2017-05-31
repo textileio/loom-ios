@@ -3,7 +3,7 @@ import RealmSwift
 import Realm
 
 let baseRealmConfig = Realm.Configuration(
-  schemaVersion: 8,
+  schemaVersion: 9,
   migrationBlock: { migration, oldSchemaVersion in
     if oldSchemaVersion < 1 {
       migration.deleteData(forType: RealmSetTransitionState.className())
@@ -55,6 +55,11 @@ let baseRealmConfig = Realm.Configuration(
         new!["activityOriginLatitude"] = 0.0
         new!["activityLength"] = 0.0
         new!["suitability"] = 0
+      })
+    }
+    if oldSchemaVersion < 9 {
+      migration.enumerateObjects(ofType: RealmPlace.className(), { _, new in
+        new!["label"] = nil
       })
     }
   },
@@ -205,7 +210,8 @@ class RealmPlace: Object {
   dynamic var varianceX: Double = 0.0
   dynamic var varianceY: Double = 0.0
   dynamic var latestPointCovariance: Double = 0.0
-  
+  dynamic var label: String?
+
   override static func primaryKey() -> String? {
     return "id"
   }

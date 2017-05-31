@@ -33,13 +33,13 @@ public extension SetSDK {
       places = places.filter{ $0.mass >= maxMass / 2.0 }
       let home = places
         .flatMap{ place -> (Place, Double)? in
-          let varience = 1.0
+          let variance = 1.0
           let massRatio = place.mass / maxMass
           let days = calendar.dateComponents([.day], from: place.lastUpdate, to: now).day!
           let decay = 1.0 - 0.03 * Double(days) // in 30 days home will have decayed
           let transitions = SetSDK.instance.transitionsSketch.visitationCountTo(rightId: place.id)
                           + SetSDK.instance.transitionsSketch.visitationCountFrom(leftId: place.id)
-          return (place, massRatio * varience * Double(transitions) * decay)
+          return (place, massRatio * variance * Double(transitions) * decay)
         }
         .sorted(by: { $0.1 > $1.1 }).first
       if let home = home {

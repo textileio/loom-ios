@@ -100,7 +100,7 @@ public class SetSDK {
   private var syncPoints: SyncPoints!
   private var syncSketches: SyncSketches!
 
-  private var featureState: FeatureState!
+  internal var featureState: FeatureState!
 
   internal var namedPlaces = [(place: SetPlace, lastUpdate: Date)]()
 
@@ -337,12 +337,21 @@ public class SetSDK {
     let durationsUpdates = transitionsUpdates
       .updateSketch(durations: durationsSketch)
 
-    // Create feature state
+    // Create the feature state
     featureState = FeatureState()
 
     // Create a dwell duration model
     let durationFF4Bin = SetNet(configuration: DurationFF4BinNet())
     featureState.register(net: durationFF4Bin)
+
+    // Create a dwell duration prediction + correction stream
+    let durationFF4BinLogs = checkOutIn.departures
+      .correct(net: durationFF4Bin)
+      .subscribe(onNext: { logs in
+//        for log in logs {
+//          print(log.correction?.vector)
+//        }
+      })
 
     // Create a home model
     let homeFF1Bin = SetNet(configuration: HomeFF1BinNet())
@@ -408,7 +417,8 @@ public class SetSDK {
     // Persist sync actions to local storage
     transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
     placesUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-    durationFF4Bin.log.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+//    durationFF4BinLogs.flatMap { $0 }.fl
+      //.subscribe(syncer.writer()).addDisposableTo(disposeBag)
 
     // Persist sketches to remote storage, only synced remotely if config says to
     syncSketches = SyncSketches(configuration: configuration)
