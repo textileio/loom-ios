@@ -156,12 +156,15 @@ class Network {
     if target.method != .get, let parameters = target.parameters {
       guard let jsonData = try? JSONSerialization.data(withJSONObject: parameters, options: []) else { throw NetworkError.jsonSerialization }
       request.httpBody = jsonData
+      request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
     }
 
     // Add auth header
     if let token = TokenData.instance.tokenForScope(target.tokenScope) {
       request.setValue("Bearer \(token.accessToken)", forHTTPHeaderField: "Authorization")
     }
+
+
 
     return request
   }
