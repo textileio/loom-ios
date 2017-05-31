@@ -2,7 +2,6 @@ import Foundation
 import RxSwift
 import RxCocoa
 import RealmSwift
-import Moya
 import CoreLocation
 import CoreMotion
 
@@ -14,7 +13,7 @@ public struct SetConfiguration {
   internal let bundleId: String?
   internal let countryCode: String?
   internal let locationService: LocationService
-  internal let provider: AuthenticatedProvider
+  internal let network: Network
   internal let inMemoryRealm: Bool
   internal let resetRealm: Bool
   internal var syncToServer: Bool {
@@ -35,18 +34,11 @@ public struct SetConfiguration {
     let bundleId = Bundle.main.bundleIdentifier
 
     let countryCode = Locale.current.regionCode
-
-    let provider = AuthenticatedProvider(
-      endpointClosure: { (target: SetAPI) -> Endpoint<SetAPI> in
-        return MoyaProvider.defaultEndpointMapping(for: target)
-      },
-      plugins: [AuthenticationHeaderPlugin(), NetworkLoggerPlugin(verbose: true)]
-    )
     
-    self.init(clientId: clientId, clientSecret: clientSecret, userId: userId, shareUserData: shareUserData, bundleId: bundleId, countryCode: countryCode, locationService: SetLocationService(), provider: provider, inMemoryRealm: false, resetRealm: false)
+    self.init(clientId: clientId, clientSecret: clientSecret, userId: userId, shareUserData: shareUserData, bundleId: bundleId, countryCode: countryCode, locationService: SetLocationService(), network: Network(), inMemoryRealm: false, resetRealm: false)
   }
   
-  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, locationService: LocationService = SetLocationService(), provider: AuthenticatedProvider, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
+  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, locationService: LocationService = SetLocationService(), network: Network, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
     self.clientId = clientId
     self.clientSecret = clientSecret
     self.userId = userId
@@ -54,7 +46,7 @@ public struct SetConfiguration {
     self.bundleId = bundleId
     self.countryCode = countryCode
     self.locationService = locationService
-    self.provider = provider
+    self.network = network
     self.inMemoryRealm = inMemoryRealm
     self.resetRealm = resetRealm
   }
@@ -229,7 +221,7 @@ public class SetSDK {
           completion(nil)
         }
       }, onError: { error in
-        if case Moya.MoyaError.statusCode(let response) = error, response.statusCode == 401 || response.statusCode == 403 {
+        if case NetworkError.statusCode(let response, _) = error, response.statusCode == 401 || response.statusCode == 403 {
           completion(.invalidAppToken)
         } else {
           completion(.internalError)

@@ -1,4 +1,3 @@
-import Moya
 import RxSwift
 import CoreLocation
 
@@ -8,7 +7,7 @@ class SetAPIClient {
   
   func registerClient() -> Observable<Token> {
     guard let bundleId = configuration.bundleId else { return Observable.error(SetError.missingBundleId) }
-    return configuration.provider.request(.registerClient(clientId: configuration.clientId, clientSecret: configuration.clientSecret, bundleId: bundleId))
+    return configuration.network.request(.registerClient(clientId: configuration.clientId, clientSecret: configuration.clientSecret, bundleId: bundleId))
       .filterSuccessfulStatusCodes()
       .toToken()
       .do(onNext: { token in
@@ -17,7 +16,7 @@ class SetAPIClient {
   }
   
   func registerUser() -> Observable<Token> {
-    return configuration.provider.request(.registerUser(clientId: configuration.clientId, userId: configuration.userId))
+    return configuration.network.request(.registerUser(clientId: configuration.clientId, userId: configuration.userId))
       .filterSuccessfulStatusCodes()
       .toToken()
       .do(onNext: { token in
@@ -26,7 +25,7 @@ class SetAPIClient {
   }
   
   func createUser() -> Observable<Token> {
-    return configuration.provider.request(.createUser(clientId: configuration.clientId))
+    return configuration.network.request(.createUser(clientId: configuration.clientId))
       .filterSuccessfulStatusCodes()
       .toToken()
       .do(onNext: { token in
@@ -35,7 +34,7 @@ class SetAPIClient {
   }
   
   func refreshToken(_ token: Token, forScope scope: TokenScope) -> Observable<Token> {
-    return configuration.provider.request(.refreshToken(expiredToken: token.accessToken, refreshToken: token.refreshToken))
+    return configuration.network.request(.refreshToken(expiredToken: token.accessToken, refreshToken: token.refreshToken))
       .filterSuccessfulStatusCodes()
       .toToken()
       .do(onNext: { token in
@@ -45,11 +44,11 @@ class SetAPIClient {
 
   func uploadPoints(_ points: [RealmPoint]) -> Observable<[RealmPoint]> {
     let pointsJSON = points.map { $0.toJSON() }
-    return configuration.provider.request(.uploadPoints(clientId: configuration.clientId, userId: configuration.userId, pointsJSON: pointsJSON))
+    return configuration.network.request(.uploadPoints(clientId: configuration.clientId, userId: configuration.userId, pointsJSON: pointsJSON))
       .filterSuccessfulStatusCodes()
       .map { _ in return points }
       .catchError { error -> Observable<[RealmPoint]> in
-        if case Moya.MoyaError.statusCode(let response) = error, response.statusCode == 409 {
+        if case NetworkError.statusCode(let response, _) = error, response.statusCode == 409 {
           // The data already exists on the server
           return Observable.just(points)
         } else {
@@ -60,16 +59,16 @@ class SetAPIClient {
 
   func syncSketches(_ actions: [SyncAction]) -> Observable<[SyncAction]> {
     let actionsJSON = actions.map { $0.toJSON() }
-    return configuration.provider.request(.syncSketches(clientId: configuration.clientId, userId: configuration.userId, actionsJSON: actionsJSON))
+    return configuration.network.request(.syncSketches(clientId: configuration.clientId, userId: configuration.userId, actionsJSON: actionsJSON))
       .filterSuccessfulStatusCodes()
       .map { _ in return actions }
       .catchError { error -> Observable<[SyncAction]> in
         throw error
-    }
+      }
   }
 
   func getSyncedPoints(start: Date, stop: Date) -> Observable<[SetPoint]> {
-    return configuration.provider.request(.getPoints(clientId: configuration.clientId, userId: configuration.userId, start: start, stop: stop))
+    return configuration.network.request(.getPoints(clientId: configuration.clientId, userId: configuration.userId, start: start, stop: stop))
       .filterSuccessfulStatusCodes()
       .mapJSON()
       .map { json -> [SetPoint] in
@@ -105,31 +104,7 @@ class SetAPIClient {
 
   init(configuration: SetConfiguration) {
     self.configuration = configuration
-    self.configuration.provider.apiClient = self
+    self.configuration.network.apiClient = self
   }
   
-}
-
-extension ObservableType where Self.E == Moya.Response {
-  func toToken() -> Observable<Token> {
-    return self
-      .mapJSON()
-      .map { json -> Token in
-        guard let dict = json as? [String : Any],
-          let accessToken = dict["access_token"] as? String,
-          let expiresAt = dict["expires_at"] as? Double,
-          let refreshToken = dict["refresh_token"] as? String,
-          let refreshExpiresAt = dict["refresh_expires_at"] as? Double,
-          let subjectId = dict["subject_id"] as? String
-        else { throw SetError.jsonDecodingError }
-
-        let token = Token()
-        token.accessToken = accessToken
-        token.accessTokenExpiration = Date(timeIntervalSince1970: expiresAt)
-        token.refreshToken = refreshToken
-        token.refreshTokenExpiration = Date(timeIntervalSince1970: refreshExpiresAt)
-        token.subjectId = subjectId
-        return token
-      }
-  }
 }
