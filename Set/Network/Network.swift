@@ -75,8 +75,12 @@ class Network {
   private let shouldStub: Bool
   private let stubResponseGenerator: (SetAPI) -> (Int, Data)
 
-  // TODO: Limit config to one request at a time
-  let session = URLSession(configuration: URLSessionConfiguration.default)
+  private let sessionConfig: URLSessionConfiguration = {
+    var config = URLSessionConfiguration.default
+    config.httpMaximumConnectionsPerHost = 1
+    return config
+  }()
+  private lazy var session: URLSession = URLSession(configuration: self.sessionConfig)
 
   func request(_ target: SetAPI, isRetry: Bool = false) -> Observable<(HTTPURLResponse, Data)> {
     return Observable.deferred { [unowned self] in
@@ -98,6 +102,7 @@ class Network {
         .flatMap { _ in
           return actualRequest
         }
+        .observeOn(MainScheduler.instance)
         .flatMap { [unowned self] response, data -> Observable<(HTTPURLResponse, Data)> in
           if response.statusCode == 401 {
             if isRetry {
@@ -163,8 +168,6 @@ class Network {
     if let token = TokenData.instance.tokenForScope(target.tokenScope) {
       request.setValue("Bearer \(token.accessToken)", forHTTPHeaderField: "Authorization")
     }
-
-
 
     return request
   }
