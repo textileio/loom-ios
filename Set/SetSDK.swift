@@ -344,14 +344,12 @@ public class SetSDK {
     let durationFF4Bin = SetNet(configuration: DurationFF4BinNet())
     featureState.register(net: durationFF4Bin)
 
-    // Create a dwell duration prediction + correction stream
-    let durationFF4BinLogs = checkOutIn.departures
-      .correct(net: durationFF4Bin)
-      .subscribe(onNext: { logs in
-//        for log in logs {
-//          print(log.correction?.vector)
-//        }
+    // Feed departure into the net as a correction
+    checkOutIn.departures
+      .subscribe(onNext: { state in
+        durationFF4Bin.correct(value: state.duration)
       })
+      .addDisposableTo(disposeBag)
 
     // Create a home model
     let homeFF1Bin = SetNet(configuration: HomeFF1BinNet())
@@ -398,6 +396,7 @@ public class SetSDK {
     dwellTimeUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
     transitionsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
     durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+    durationFF4Bin.updates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
     // Write points to Realm for syncing and create SyncPoints to do the syncing to server,
     // only synced remotely if config says to

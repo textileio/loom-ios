@@ -140,7 +140,7 @@ internal final class FeatureState {
         }
 
       case .transitionStateKnown:
-        feature = BasicFeatureGenerator.feature(fromBool: transitionState.type == .known, name: coreType.rawValue)
+        feature = BasicFeatureGenerator.feature(fromBool: transitionState.type == .known, name: coreType.rawValue, association: transitionStateId)
 
       case .checkInOccurrences:
         let bins = [0.0, 900.0, 3600.0, 28800.0, 57600.0, 86400.0]

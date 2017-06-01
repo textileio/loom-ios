@@ -9,6 +9,45 @@ protocol Persistable {
   init(persisted: PersistableType)
 }
 
+extension String: Persistable {
+
+  internal init(persisted: RealmString) {
+    self = persisted.value
+  }
+
+  var persistableRepresentation: RealmString {
+    let model = RealmString()
+    model.value = self
+    return model
+  }
+}
+
+extension Double: Persistable {
+
+  internal init(persisted: RealmDouble) {
+    self = persisted.value
+  }
+
+  var persistableRepresentation: RealmDouble {
+    let model = RealmDouble()
+    model.value = self
+    return model
+  }
+}
+
+extension Float: Persistable {
+
+  internal init(persisted: RealmFloat) {
+    self = persisted.value
+  }
+
+  var persistableRepresentation: RealmFloat {
+    let model = RealmFloat()
+    model.value = self
+    return model
+  }
+}
+
 extension SetPoint: Persistable {
 
   internal convenience init(persisted: RealmPoint) {
@@ -195,6 +234,71 @@ extension SetBooleanStatus: Persistable {
     let model = RealmSetBooleanStatus()
     model.id = id
     model.status = status
+    return model
+  }
+}
+
+extension SetFeature: Persistable {
+
+  internal init(persisted: RealmFeature) {
+    self.init(name: persisted.name,
+              created: persisted.created,
+              header: persisted.header.map { String(persisted: $0) },
+              values: persisted.values.map { Double(persisted: $0) },
+              vector: persisted.vector.map { Float(persisted: $0) },
+              version: persisted.version,
+              association: persisted.association)
+  }
+
+  var persistableRepresentation: RealmFeature {
+    let model = RealmFeature()
+    model.name = name
+    model.created = created
+    model.header += header.map { $0.persistableRepresentation }
+    model.values += values.map { $0.persistableRepresentation }
+    model.vector += vector.map { $0.persistableRepresentation }
+    model.version = version
+    model.association = association
+    return model
+  }
+}
+
+extension SetFeatureCollection: Persistable {
+
+  internal init(persisted: RealmFeatureCollection) {
+    self.init(target: persisted.target,
+              features: persisted.features.map { SetFeature(persisted: $0) },
+              created: persisted.created)
+  }
+
+  var persistableRepresentation: RealmFeatureCollection {
+    let model = RealmFeatureCollection()
+    model.target = target
+    model.features += features.map { $0.persistableRepresentation }
+    model.created = created
+    return model
+  }
+}
+
+extension SetNetLog: Persistable {
+
+  internal init(persisted: RealmNetLog) {
+    self.init(name: persisted.name,
+              created: persisted.created,
+              input: SetFeatureCollection(persisted: persisted.input!),
+              output: persisted.output != nil ? SetFeature(persisted: persisted.output!): nil,
+              correction: persisted.correction != nil ? SetFeature(persisted: persisted.correction!): nil,
+              id: persisted.id)
+  }
+
+  var persistableRepresentation: RealmNetLog {
+    let model = RealmNetLog()
+    model.id = id
+    model.name = name
+    model.created = created
+    model.input = input.persistableRepresentation
+    model.output = output?.persistableRepresentation
+    model.correction = correction?.persistableRepresentation
     return model
   }
 }

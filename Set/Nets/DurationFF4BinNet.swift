@@ -49,19 +49,15 @@ internal struct DurationFF4BinNet: SetNetConfiguration {
         let transitionStateDuration = log.input.get(byName: "transition_state_duration"),
         let transitionStateStartTimestamp = transitionStateStart.values.first
         else {
-        corrected.append(log)
         continue
       }
 
       var correctBin = 0
-      for (bin, val) in transitionStateDuration.values.enumerated() {
-        if value > val {
-          correctBin = bin
-        }
+      for (bin, val) in transitionStateDuration.values.enumerated() where value > val {
+        correctBin = bin
       }
 
       guard selectedBin != correctBin else {
-        corrected.append(log)
         continue
       }
 
@@ -87,7 +83,6 @@ internal struct DurationFF4BinNet: SetNetConfiguration {
                                                       vector: vector,
                                                       version: 1,
                                                       association: output.association)))
-      print(vector)
     }
 
     return corrected

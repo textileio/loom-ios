@@ -32,6 +32,14 @@ internal final class SetNet {
   private let network: FeedfowardNeuralNetwork!
   let config: SetNetConfiguration
 
+  lazy private(set) var updates: Observable<SketchUpdate<SetNetLog>> = self.latestUpdate
+    .asObservable()
+    .filter { $0 != nil }
+    .map { $0! }
+    .share()
+
+  let latestUpdate: Variable<SketchUpdate<SetNetLog>?> = Variable(nil)
+
   init(configuration: SetNetConfiguration) {
     self.config = configuration
 
@@ -69,20 +77,30 @@ internal final class SetNet {
                              version: config.version,
                              association: interpretation.association)
 
-    // Add log
-    logs.append(SetNetLog(name: config.name, created: created, input: collection, output: feature))
+    // Add a log
+    let log = SetNetLog(name: config.name, created: created, input: collection, output: feature)
+
+    // Append log to local in-mem storage
+    logs.append(log)
+
+    // Send an update
+    var update = SketchUpdate<SetNetLog>()
+    update.added.insert(log)
+    latestUpdate.value = update
 
     return feature
   }
 
-  func correct(value: Double) -> [SetNetLog] {
-    return config.correct(value: value, logs: logs)
+  func correct(value: Double) {
+    let correctedLogs = config.correct(value: value, logs: logs)
+
+    // Send update with corrected logs
+    var update = SketchUpdate<SetNetLog>()
+    for log in correctedLogs {
+      update.changed.insert(log)
+    }
+    latestUpdate.value = update
+    logs.removeAll()
   }
 
-}
-
-extension SetNet {
-  func correct(value: Double) -> Observable<[SetNetLog]> {
-    return Observable.just(self.correct(value: value))
-  }
 }

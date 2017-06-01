@@ -64,6 +64,9 @@ let baseRealmConfig = Realm.Configuration(
     }
   },
   objectTypes: [
+    RealmString.self,
+    RealmDouble.self,
+    RealmFloat.self,
     Token.self,
     RealmPoint.self,
     RealmPlace.self,
@@ -72,9 +75,24 @@ let baseRealmConfig = Realm.Configuration(
     RealmTransition.self,
     RealmSetTransitionState.self,
     RealmSetBooleanStatus.self,
+    RealmFeature.self,
+    RealmFeatureCollection.self,
+    RealmNetLog.self,
     SyncAction.self
   ]
 )
+
+class RealmString: Object {
+  dynamic var value: String = ""
+}
+
+class RealmDouble: Object {
+  dynamic var value: Double = 0
+}
+
+class RealmFloat: Object {
+  dynamic var value: Float = 0
+}
 
 class Token: Object {
   dynamic var accessToken: String = ""
@@ -295,6 +313,47 @@ class RealmSetTransitionState: Object {
 class RealmSetBooleanStatus: Object {
   dynamic var id: String = ""
   dynamic var status: Bool = false
+
+  override static func primaryKey() -> String? {
+    return "id"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+}
+
+class RealmFeature: Object {
+  dynamic var name: String = ""
+  dynamic var created: Date = Date()
+  var header = List<RealmString>()
+  var values = List<RealmDouble>()
+  var vector = List<RealmFloat>()
+  dynamic var version: Int = 1
+  dynamic var association: String?
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+}
+
+class RealmFeatureCollection: Object {
+  dynamic var target: String = ""
+  var features = List<RealmFeature>()
+  dynamic var created: Date = Date()
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+}
+
+class RealmNetLog: Object {
+  dynamic var id: String = ""
+  dynamic var name: String = ""
+  dynamic var created: Date = Date()
+  dynamic var input: RealmFeatureCollection?
+  dynamic var output: RealmFeature?
+  dynamic var correction: RealmFeature?
 
   override static func primaryKey() -> String? {
     return "id"
