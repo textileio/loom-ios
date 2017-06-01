@@ -1,7 +1,7 @@
 import Foundation
 import RxSwift
 
-internal struct DurationFF4BinNet: SetNetConfiguration {
+internal struct DurationFF4BinNetConfig: SetNetConfiguration {
   let name = "duration_ff_4bin"
   let header = ["predicted_duration_start", "predicted_duration_end", "predicted_timestamp_start", "predicted_timestamp_end"]
   let layers = [4, 5]

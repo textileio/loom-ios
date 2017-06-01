@@ -89,6 +89,10 @@ public class SetSDK {
   internal var checkInSketch: Occurrences!
   internal var transitionLogsSketch: TransitionLogs!
 
+  internal var featureState: FeatureState!
+  internal var durationFF4BinNet: SetNet!
+  internal var homeFF1BinNet: SetNet!
+
   internal var location: Variable<SetPoint?> = Variable(nil)
   internal var places: Variable<(Set<Place>, SketchUpdate<Place>)?> = Variable(nil)
   internal var latestTransition: Variable<(Transition, (Place, Place))?> = Variable(nil)
@@ -99,8 +103,6 @@ public class SetSDK {
 
   private var syncPoints: SyncPoints!
   private var syncSketches: SyncSketches!
-
-  internal var featureState: FeatureState!
 
   internal var namedPlaces = [(place: SetPlace, lastUpdate: Date)]()
 
@@ -337,23 +339,12 @@ public class SetSDK {
     let durationsUpdates = transitionsUpdates
       .updateSketch(durations: durationsSketch)
 
-    // Create the feature state
-    featureState = FeatureState()
-
-    // Create a dwell duration model
-    let durationFF4Bin = SetNet(configuration: DurationFF4BinNet())
-    featureState.register(net: durationFF4Bin)
-
     // Feed departure into the net as a correction
     checkOutIn.departures
       .subscribe(onNext: { state in
-        durationFF4Bin.validate(value: state.duration, association: state.id)
+        self.durationFF4BinNet.validate(value: state.duration, association: state.id)
       })
       .addDisposableTo(disposeBag)
-
-    // Create a home model
-    let homeFF1Bin = SetNet(configuration: HomeFF1BinNet())
-    featureState.register(net: homeFF1Bin)
 
     // 🍁 Subscribe to all leaf Observables 🍁
     Observable.combineLatest(
@@ -396,8 +387,8 @@ public class SetSDK {
     dwellTimeUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
     transitionsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
     durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-    durationFF4Bin.logUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-    durationFF4Bin.logRemovals.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+    durationFF4BinNet.logUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+    durationFF4BinNet.logRemovals.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
     // Write points to Realm for syncing and create SyncPoints to do the syncing to server,
     // only synced remotely if config says to
@@ -417,7 +408,7 @@ public class SetSDK {
     // Persist sync actions to local storage
     transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
     placesUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-    durationFF4Bin.logUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+    durationFF4BinNet.logUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
 
     // Persist sketches to remote storage, only synced remotely if config says to
     syncSketches = SyncSketches(configuration: configuration)
@@ -455,6 +446,7 @@ public class SetSDK {
 
   private func createModelComponents() {
 
+    // Create CheckOutIn
     let lastKnownRealmState = realm.value?.object(ofType: RealmSetTransitionState.self,
                                                   forPrimaryKey: SetTransitionState.StateType.known.rawValue)
     var lastKnownState: SetTransitionState? = nil
@@ -472,6 +464,7 @@ public class SetSDK {
 
     checkOutIn = SetCheckOutIn(lastKnownState: lastKnownState, uncertainState: uncertainState, arrivalStatus: lastArrivalStatus)
 
+    // Create sketches
     let places: [Place] = realm.value?.objects(RealmPlace.self).map { Place(persisted: $0) } ?? []
     placesSketch = Places(kmax: 2, places: Set(places))
     self.places.value = (placesSketch.places, SketchUpdate<Place>())
@@ -516,5 +509,25 @@ public class SetSDK {
     checkInSketch = Occurrences(histograms: Set(checkInHistograms), basis: .day)
 
     transitionLogsSketch = TransitionLogs()
+
+    // Create feature state
+    featureState = FeatureState()
+
+    // Create nets
+    let durationFF4BinNetConfig = DurationFF4BinNetConfig()
+    let durationFF4BinNetLogs: [SetNetLog] = realm.value?.objects(RealmNetLog.self)
+      .filter("name == %@", durationFF4BinNetConfig.name)
+      .map { SetNetLog(persisted: $0) } ?? []
+    durationFF4BinNet = SetNet(configuration: durationFF4BinNetConfig, logs: durationFF4BinNetLogs)
+
+    let homeFF1BinNetConfig = HomeFF1BinNetConfig()
+    let homeFF1BinNetLogs: [SetNetLog] = realm.value?.objects(RealmNetLog.self)
+      .filter("name == %@", homeFF1BinNetConfig.name)
+      .map { SetNetLog(persisted: $0) } ?? []
+    homeFF1BinNet = SetNet(configuration: homeFF1BinNetConfig, logs: homeFF1BinNetLogs)
+
+    // Register nets
+    featureState.register(net: durationFF4BinNet)
+    featureState.register(net: homeFF1BinNet)
   }
 }

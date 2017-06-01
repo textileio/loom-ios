@@ -1,7 +1,7 @@
 import Foundation
 import RxSwift
 
-internal struct HomeFF1BinNet: SetNetConfiguration {
+internal struct HomeFF1BinNetConfig: SetNetConfiguration {
   let name = "home_ff_1bin"
   let header = ["predicted_home"]
   let layers = [6, 6]

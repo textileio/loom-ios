@@ -28,7 +28,7 @@ extension SetNetConfiguration {
 
 internal final class SetNet {
 
-  private var logs: [SetNetLog] = []
+  private var logs: [SetNetLog]
   private let network: FeedfowardNeuralNetwork!
   let config: SetNetConfiguration
 
@@ -46,8 +46,9 @@ internal final class SetNet {
     .share()
   private let latestLogRemoval: Variable<SketchUpdate<SetNetLog>?> = Variable(nil)
 
-  init(configuration: SetNetConfiguration) {
+  init(configuration: SetNetConfiguration, logs: [SetNetLog] = []) {
     self.config = configuration
+    self.logs = logs
 
     var inputVectorLength = FeatureState.vectorLength(types: config.coreTypes)
     for type in config.dynamicTypes {
