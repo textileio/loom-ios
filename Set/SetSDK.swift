@@ -107,6 +107,8 @@ public class SetSDK {
   // Need to hang onto a reference so that the permissions dialog remains on the screen
   private let dummyLocationManager = CLLocationManager()
 
+  private var running = false
+
   fileprivate init() {}
   
   internal func getPoints() -> Observable<([SetPoint], RealmChangeset?)> {
@@ -180,6 +182,11 @@ public class SetSDK {
    */
   public func launch(withConfiguration configuration: SetConfiguration, completion: @escaping (SetError?) -> Void) {
 
+    guard !running else {
+      completion(.sdkAlreadyRunning)
+      return
+    }
+
     self.configuration = configuration
     self.apiClient = SetAPIClient(configuration: configuration)
 
@@ -236,6 +243,8 @@ public class SetSDK {
         }
       })
       .addDisposableTo(disposeBag)
+
+    running = true
   }
   
   /**
@@ -254,6 +263,7 @@ public class SetSDK {
     syncSketches = nil
     featureState = nil
     disposeBag = DisposeBag()
+    running = false
   }
 
   private func startModel(withConfiguration configuration: SetConfiguration) {
