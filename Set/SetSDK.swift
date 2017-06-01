@@ -415,8 +415,8 @@ public class SetSDK {
     syncer.refresh(actionsFor: Place.self)
 
     // Persist sync actions to local storage
-//    transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-//    placesUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+    transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+    placesUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
     durationFF4Bin.logUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
 
     // Persist sketches to remote storage, only synced remotely if config says to

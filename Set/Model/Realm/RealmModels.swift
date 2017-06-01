@@ -83,15 +83,42 @@ let baseRealmConfig = Realm.Configuration(
 )
 
 class RealmString: Object {
+  dynamic var id: String = ""
   dynamic var value: String = ""
+
+  override static func primaryKey() -> String? {
+    return "id"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
 }
 
 class RealmDouble: Object {
+  dynamic var id: String = ""
   dynamic var value: Double = 0
+
+  override static func primaryKey() -> String? {
+    return "id"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
 }
 
 class RealmFloat: Object {
+  dynamic var id: String = ""
   dynamic var value: Float = 0
+
+  override static func primaryKey() -> String? {
+    return "id"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
 }
 
 class Token: Object {
@@ -324,6 +351,7 @@ class RealmSetBooleanStatus: Object {
 }
 
 class RealmFeature: Object {
+  dynamic var id: String = ""
   dynamic var name: String = ""
   dynamic var created: Date = Date()
   var header = List<RealmString>()
@@ -332,14 +360,23 @@ class RealmFeature: Object {
   dynamic var version: Int = 1
   dynamic var association: String?
 
+  override static func primaryKey() -> String? {
+    return "id"
+  }
+
   override class func shouldIncludeInDefaultSchema() -> Bool {
     return false
   }
 }
 
 class RealmFeatureCollection: Object {
+  dynamic var id: String = ""
   var features = List<RealmFeature>()
   dynamic var created: Date = Date()
+
+  override static func primaryKey() -> String? {
+    return "id"
+  }
 
   override class func shouldIncludeInDefaultSchema() -> Bool {
     return false
