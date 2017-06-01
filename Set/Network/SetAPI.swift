@@ -1,4 +1,4 @@
-import Moya
+import Foundation
 
 enum SetAPI {
   case registerClient(clientId: String, clientSecret: String, bundleId: String)
@@ -10,7 +10,7 @@ enum SetAPI {
   case syncSketches(clientId: String, userId: String, actionsJSON: [[String: Any]])
 }
 
-extension SetAPI: TargetType {
+extension SetAPI {
 
   var baseURL: URL {
     for bundle in Bundle.allFrameworks {
@@ -36,7 +36,7 @@ extension SetAPI: TargetType {
     }
   }
 
-  var method: Moya.Method {
+  var method: HTTPMethod {
     switch self {
     case .registerUser, .uploadPoints:
       return .put
@@ -92,40 +92,19 @@ extension SetAPI: TargetType {
     }
   }
 
-  var task: Task {
-    switch self {
-    case .registerClient, .registerUser, .createUser, .refreshToken, .uploadPoints, .getPoints, .syncSketches:
-      return .request
-    }
-  }
-
-  var parameterEncoding: Moya.ParameterEncoding {
-    switch self {
-    case .registerClient, .registerUser, .createUser, .refreshToken, .uploadPoints, .syncSketches:
-      return JSONEncoding.default
-    case .getPoints:
-      return URLEncoding.queryString
-    }
-  }
-}
-
-// MARK - Custom stuff
-
-extension SetAPI {
-  
   var tokenScope: TokenScope {
     switch self {
     case .registerClient:
       return .none
     case .registerUser, .createUser:
-        return .client
+      return .client
     case .uploadPoints, .getPoints, .syncSketches:
       return .user
     default:
       return .none
     }
   }
-  
+
   fileprivate func futureExpiringTokenFromData(_ data: Data) -> Data {
     var json = try! JSONSerialization.jsonObject(with: data, options: []) as! [String : Any]
     json["expires_at"] = Date(timeIntervalSinceNow: 60*60*24*7).timeIntervalSince1970
