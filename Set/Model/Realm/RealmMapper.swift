@@ -266,14 +266,12 @@ extension SetFeature: Persistable {
 extension SetFeatureCollection: Persistable {
 
   internal init(persisted: RealmFeatureCollection) {
-    self.init(target: persisted.target,
-              features: persisted.features.map { SetFeature(persisted: $0) },
+    self.init(features: persisted.features.map { SetFeature(persisted: $0) },
               created: persisted.created)
   }
 
   var persistableRepresentation: RealmFeatureCollection {
     let model = RealmFeatureCollection()
-    model.target = target
     model.features += features.map { $0.persistableRepresentation }
     model.created = created
     return model
@@ -287,6 +285,7 @@ extension SetNetLog: Persistable {
               created: persisted.created,
               input: SetFeatureCollection(persisted: persisted.input!),
               output: persisted.output != nil ? SetFeature(persisted: persisted.output!): nil,
+              validated: persisted.validated,
               correction: persisted.correction != nil ? SetFeature(persisted: persisted.correction!): nil,
               id: persisted.id)
   }
@@ -298,6 +297,7 @@ extension SetNetLog: Persistable {
     model.created = created
     model.input = input.persistableRepresentation
     model.output = output?.persistableRepresentation
+    model.validated = validated
     model.correction = correction?.persistableRepresentation
     return model
   }

@@ -22,23 +22,14 @@ internal struct DurationFF4BinNet: SetNetConfiguration {
       let transitionStateStartTimestamp = transitionStateStart.values.first
       else { return nil }
 
-    let predictedDurationStart = transitionStateDuration.values[bin]
-    let predictedTimestampStart = transitionStateStartTimestamp + predictedDurationStart
-    var predictedDurationEnd: Double
-    var predictedTimestampEnd: Double
-    if bin == transitionStateDuration.values.count-1 {
-      predictedDurationEnd = -1.0 // open ended
-      predictedTimestampEnd = -1.0 // open ended
-    } else {
-      predictedDurationEnd = transitionStateDuration.values[bin + 1]
-      predictedTimestampEnd = transitionStateStartTimestamp + predictedDurationEnd
-    }
+    let values = getValues(duration: transitionStateDuration, timestamp: transitionStateStartTimestamp, bin: bin)
 
-    return (transitionStateStart.association, [predictedDurationStart, predictedDurationEnd, predictedTimestampStart, predictedTimestampEnd])
+    return (transitionStateStart.association, values)
   }
 
-  func correct(value: Double, logs: [SetNetLog]) -> [SetNetLog] {
-    var corrected: [SetNetLog] = []
+  func validate(logs: [SetNetLog], value: Double, association: String?) -> [SetNetLog] {
+    guard let association = association else { return [] }
+    var validated: [SetNetLog] = []
 
     for log in logs {
       guard
@@ -52,40 +43,51 @@ internal struct DurationFF4BinNet: SetNetConfiguration {
         continue
       }
 
+      guard
+        transitionStateStart.association == association,
+        transitionStateDuration.association == association
+        else {
+        continue
+      }
+
       var correctBin = 0
       for (bin, val) in transitionStateDuration.values.enumerated() where value > val {
         correctBin = bin
       }
 
       guard selectedBin != correctBin else {
+        validated.append(log.validate())
         continue
       }
 
-      let predictedDurationStart = transitionStateDuration.values[correctBin]
-      let predictedTimestampStart = transitionStateStartTimestamp + predictedDurationStart
-      var predictedDurationEnd: Double
-      var predictedTimestampEnd: Double
-      if correctBin == transitionStateDuration.values.count-1 {
-        predictedDurationEnd = -1.0 // open ended
-        predictedTimestampEnd = -1.0 // open ended
-      } else {
-        predictedDurationEnd = transitionStateDuration.values[correctBin + 1]
-        predictedTimestampEnd = transitionStateStartTimestamp + predictedDurationEnd
-      }
-
-      let values = [predictedDurationStart, predictedDurationEnd, predictedTimestampStart, predictedTimestampEnd]
+      let values = getValues(duration: transitionStateDuration, timestamp: transitionStateStartTimestamp, bin: correctBin)
       let vector = OneHotEncoder.encode(labels: [correctBin], count: header.count).map { Float($0) }
 
-      corrected.append(log.add(correction: SetFeature(name: output.name,
-                                                      created: output.created,
-                                                      header: output.header,
-                                                      values: values,
-                                                      vector: vector,
-                                                      version: 1,
-                                                      association: output.association)))
+      validated.append(log.validate(correction: SetFeature(name: output.name,
+                                                           created: output.created,
+                                                           header: output.header,
+                                                           values: values,
+                                                           vector: vector,
+                                                           version: 1,
+                                                           association: output.association)))
     }
 
-    return corrected
+    return validated
+  }
+
+  private func getValues(duration: SetFeature, timestamp: Double, bin: Int) -> [Double] {
+    let predictedDurationStart = duration.values[bin]
+    let predictedTimestampStart = timestamp + predictedDurationStart
+    var predictedDurationEnd: Double
+    var predictedTimestampEnd: Double
+    if bin == duration.values.count-1 {
+      predictedDurationEnd = -1.0 // open ended
+      predictedTimestampEnd = -1.0 // open ended
+    } else {
+      predictedDurationEnd = duration.values[bin + 1]
+      predictedTimestampEnd = timestamp + predictedDurationEnd
+    }
+    return [predictedDurationStart, predictedDurationEnd, predictedTimestampStart, predictedTimestampEnd]
   }
 
 }

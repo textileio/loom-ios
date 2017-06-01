@@ -109,11 +109,15 @@ extension Place: Syncable {
 extension SetNetLog: Syncable {
 
   static var type: SyncableType { return .netLog }
-  var association: String { return self.name }
+  var association: String { return self.id }
 
   func toString() -> String? {
+    var object: [String: Any] = [
+      "name": name,
+      "created": created.milliseconds
+    ]
     let inputObject: [[String: Any]] = input.features.map { feature in
-      return [
+      var featureObject: [String: Any] = [
         "name": feature.name,
         "created": feature.created.milliseconds,
         "header": feature.header,
@@ -121,14 +125,14 @@ extension SetNetLog: Syncable {
         "vector": feature.vector,
         "version": feature.version
       ]
+      if let association = feature.association {
+        featureObject["association"] = association
+      }
+      return featureObject
     }
-    var object: [String: Any] = [
-      "name": name,
-      "created": created.milliseconds,
-      "input": inputObject
-    ]
+    object["input"] = inputObject
     if let output = output {
-      object["output"] = [
+      var outputObject: [String: Any] = [
         "name": output.name,
         "created": output.created.milliseconds,
         "header": output.header,
@@ -136,6 +140,24 @@ extension SetNetLog: Syncable {
         "vector": output.vector,
         "version": output.version
       ]
+      if let association = output.association {
+        outputObject["association"] = association
+      }
+      object["output"] = outputObject
+    }
+    if let correction = correction {
+      var correctionObject: [String: Any] = [
+        "name": correction.name,
+        "created": correction.created.milliseconds,
+        "header": correction.header,
+        "values": correction.values,
+        "vector": correction.vector,
+        "version": correction.version
+      ]
+      if let association = correction.association {
+        correctionObject["association"] = association
+      }
+      object["correction"] = correctionObject
     }
 
     guard let data = try? JSONSerialization.data(withJSONObject: object, options: []) else { return nil }
@@ -179,19 +201,6 @@ struct RealmSyncer {
         views.forEach { view in
           realm.add(RealmSyncer.action(.create, view, C.type))
         }
-      }
-    }
-  }
-
-  func writer<C>() -> AnyObserver<C> where C: Syncable {
-    return AnyObserver<C> { event in
-      switch event {
-      case .next(let item):
-        try! self.realm.write {
-          self.realm.add(RealmSyncer.action(.create, item, C.type))
-        }
-      default:
-        break
       }
     }
   }

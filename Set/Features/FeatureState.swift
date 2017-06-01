@@ -247,8 +247,7 @@ internal final class FeatureState {
       guard (!features.contains { $0 == nil }) else { return }
 
       // Feed the net
-      if let output = net.feed(collection: SetFeatureCollection(target: net.config.name,
-                                                                features: features.flatMap { $0 },
+      if let output = net.feed(collection: SetFeatureCollection(features: features.flatMap { $0 },
                                                                 created: updated)) {
         // If it returned a feature, slot it into global state
         state[net.config.name] = output

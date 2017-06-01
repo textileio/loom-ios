@@ -5,6 +5,7 @@ internal struct SetNetLog: Sketchable {
   let created: Date
   let input: SetFeatureCollection
   let output: SetFeature?
+  let validated: Bool
   let correction: SetFeature?
   let id: String
 
@@ -12,17 +13,18 @@ internal struct SetNetLog: Sketchable {
     return id.hashValue
   }
 
-  init(name: String, created: Date, input: SetFeatureCollection, output: SetFeature? = nil, correction: SetFeature? = nil, id: String = UUID().uuidString) {
+  init(name: String, created: Date, input: SetFeatureCollection, output: SetFeature? = nil, validated: Bool = false, correction: SetFeature? = nil, id: String = UUID().uuidString) {
     self.name = name
     self.created = created
     self.input = input
     self.output = output
+    self.validated = validated
     self.correction = correction
     self.id = id
   }
 
-  func add(correction: SetFeature) -> SetNetLog {
-    return SetNetLog(name: self.name, created: self.created, input: self.input, output: self.output, correction: correction, id: self.id)
+  func validate(correction: SetFeature? = nil) -> SetNetLog {
+    return SetNetLog(name: self.name, created: self.created, input: self.input, output: self.output, validated: true, correction: correction, id: self.id)
   }
 }
 

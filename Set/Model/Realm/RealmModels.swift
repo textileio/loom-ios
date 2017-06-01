@@ -338,7 +338,6 @@ class RealmFeature: Object {
 }
 
 class RealmFeatureCollection: Object {
-  dynamic var target: String = ""
   var features = List<RealmFeature>()
   dynamic var created: Date = Date()
 
@@ -353,6 +352,7 @@ class RealmNetLog: Object {
   dynamic var created: Date = Date()
   dynamic var input: RealmFeatureCollection?
   dynamic var output: RealmFeature?
+  dynamic var validated: Bool = false
   dynamic var correction: RealmFeature?
 
   override static func primaryKey() -> String? {

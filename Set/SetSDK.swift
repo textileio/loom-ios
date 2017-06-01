@@ -347,7 +347,7 @@ public class SetSDK {
     // Feed departure into the net as a correction
     checkOutIn.departures
       .subscribe(onNext: { state in
-        durationFF4Bin.correct(value: state.duration)
+        durationFF4Bin.validate(value: state.duration, association: state.id)
       })
       .addDisposableTo(disposeBag)
 
@@ -396,7 +396,8 @@ public class SetSDK {
     dwellTimeUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
     transitionsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
     durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-    durationFF4Bin.updates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+    durationFF4Bin.logUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+    durationFF4Bin.logRemovals.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
     // Write points to Realm for syncing and create SyncPoints to do the syncing to server,
     // only synced remotely if config says to
@@ -414,10 +415,9 @@ public class SetSDK {
     syncer.refresh(actionsFor: Place.self)
 
     // Persist sync actions to local storage
-    transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-    placesUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-//    durationFF4BinLogs.flatMap { $0 }.fl
-      //.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+//    transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+//    placesUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+    durationFF4Bin.logUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
 
     // Persist sketches to remote storage, only synced remotely if config says to
     syncSketches = SyncSketches(configuration: configuration)

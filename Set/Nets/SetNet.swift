@@ -14,14 +14,14 @@ internal protocol SetNetConfiguration {
   var startingWeights: [[Float]] { get }
 
   func interpret(collection: SetFeatureCollection, output: FeatureVector) -> (association: String?, values: [Double])?
-  func correct(value: Double, logs: [SetNetLog]) -> [SetNetLog]
+  func validate(logs: [SetNetLog], value: Double, association: String?) -> [SetNetLog]
 }
 
 extension SetNetConfiguration {
   func interpret(collection: SetFeatureCollection, output: FeatureVector) -> (association: String?, values: [Double])? {
     return nil
   }
-  func correct(value: Double, logs: [SetNetLog]) -> [SetNetLog] {
+  func validate(logs: [SetNetLog], value: Double, association: String?) -> [SetNetLog] {
     return []
   }
 }
@@ -32,13 +32,19 @@ internal final class SetNet {
   private let network: FeedfowardNeuralNetwork!
   let config: SetNetConfiguration
 
-  lazy private(set) var updates: Observable<SketchUpdate<SetNetLog>> = self.latestUpdate
+  lazy private(set) var logUpdates: Observable<SketchUpdate<SetNetLog>> = self.latestLogUpdate
     .asObservable()
     .filter { $0 != nil }
     .map { $0! }
     .share()
+  private let latestLogUpdate: Variable<SketchUpdate<SetNetLog>?> = Variable(nil)
 
-  let latestUpdate: Variable<SketchUpdate<SetNetLog>?> = Variable(nil)
+  lazy private(set) var logRemovals: Observable<SketchUpdate<SetNetLog>> = self.latestLogRemoval
+    .asObservable()
+    .filter { $0 != nil }
+    .map { $0! }
+    .share()
+  private let latestLogRemoval: Variable<SketchUpdate<SetNetLog>?> = Variable(nil)
 
   init(configuration: SetNetConfiguration) {
     self.config = configuration
@@ -86,20 +92,28 @@ internal final class SetNet {
     // Send an update
     var update = SketchUpdate<SetNetLog>()
     update.added.insert(log)
-    latestUpdate.value = update
+    latestLogUpdate.value = update
 
     return feature
   }
 
-  func correct(value: Double) {
-    let correctedLogs = config.correct(value: value, logs: logs)
+  func validate(value: Double, association: String?) {
+    let correctedLogs = config.validate(logs: logs, value: value, association: association)
 
     // Send update with corrected logs
     var update = SketchUpdate<SetNetLog>()
     for log in correctedLogs {
       update.changed.insert(log)
     }
-    latestUpdate.value = update
+    latestLogUpdate.value = update
+
+    // Delete existing logs from local storage. We use a different stream for this part
+    // so that the deletions won't by synced.
+    var cleanup = SketchUpdate<SetNetLog>()
+    for log in logs {
+      cleanup.removed.insert(log)
+    }
+    latestLogRemoval.value = cleanup
     logs.removeAll()
   }
 
