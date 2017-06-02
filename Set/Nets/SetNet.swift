@@ -1,6 +1,12 @@
 import Foundation
 import RxSwift
 
+internal enum SetNetCapability {
+  case log
+  case learn
+  case run
+}
+
 internal protocol SetNetConfiguration {
   var name: String { get }
   var header: [String] { get }
@@ -8,11 +14,12 @@ internal protocol SetNetConfiguration {
   var length: Int { get }
   var activateFunction: String { get }
   var learningRate: Float { get }
-  var coreTypes: [FeatureType] { get }
-  var dynamicTypes: [(String, Int)] { get } // dynamic feature type name, vector length
+  var coreFeatureTypes: [FeatureType] { get }
+  var dynamicFeatureTypes: [(String, Int)] { get } // dynamic feature type name, vector length
   var version: Int { get }
   var startingBiases: [[Float]] { get }
   var startingWeights: [[Float]] { get }
+  var capabilities: [SetNetCapability] { get }
 
   func interpret(collection: SetFeatureCollection, output: FeatureVector) -> (association: String?, values: [Double])?
   func validate(logs: [SetNetLog], value: Double, date: Date, association: String?) -> [SetNetLog]
@@ -33,26 +40,26 @@ internal final class SetNet {
   private let network: FeedfowardNeuralNetwork!
   let config: SetNetConfiguration
 
-  lazy private(set) var logUpdates: Observable<SketchUpdate<SetNetLog>> = self.latestLogUpdate
+  lazy private(set) var localLogUpdates: Observable<SketchUpdate<SetNetLog>> = self.latestLocalLogUpdate
     .asObservable()
     .filter { $0 != nil }
     .map { $0! }
     .share()
-  private let latestLogUpdate: Variable<SketchUpdate<SetNetLog>?> = Variable(nil)
+  private let latestLocalLogUpdate: Variable<SketchUpdate<SetNetLog>?> = Variable(nil)
 
-  lazy private(set) var logRemovals: Observable<SketchUpdate<SetNetLog>> = self.latestLogRemoval
+  lazy private(set) var remoteLogUpdates: Observable<SketchUpdate<SetNetLog>> = self.latestRemoteLogUpdate
     .asObservable()
     .filter { $0 != nil }
     .map { $0! }
     .share()
-  private let latestLogRemoval: Variable<SketchUpdate<SetNetLog>?> = Variable(nil)
+  private let latestRemoteLogUpdate: Variable<SketchUpdate<SetNetLog>?> = Variable(nil)
 
   init(configuration: SetNetConfiguration, logs: [SetNetLog] = []) {
     self.config = configuration
     self.logs = logs
 
-    var inputVectorLength = FeatureState.vectorLength(types: config.coreTypes)
-    for type in config.dynamicTypes {
+    var inputVectorLength = FeatureState.vectorLength(types: config.coreFeatureTypes)
+    for type in config.dynamicFeatureTypes {
       inputVectorLength += type.1
     }
     let networkSize: [Int] = [inputVectorLength] + config.layers + [config.length]
@@ -87,40 +94,52 @@ internal final class SetNet {
     // Add a log
     let log = SetNetLog(name: config.name, created: collection.created, input: collection, output: feature)
 
-    // Append log to local in-mem storage
-    logs.append(log)
-
-    // Send an update
+    // Create an update
     var update = SketchUpdate<SetNetLog>()
     update.added.insert(log)
-    latestLogUpdate.value = update
+
+    if config.capabilities.contains(.learn) {
+      // Append log to local in-mem storage
+      logs.append(log)
+
+      // Send local update
+      latestLocalLogUpdate.value = update
+    }
+
+    if config.capabilities.contains(.log) {
+      // Send remote update
+      latestRemoteLogUpdate.value = update
+    }
 
     return feature
   }
 
   func validate(value: Double, date: Date, association: String?) {
+    guard config.capabilities.contains(.learn) else { return }
+
     let correctedLogs = config.validate(logs: logs, value: value, date: date, association: association)
 
-    var update = SketchUpdate<SetNetLog>()
+    var remoteUpdate = SketchUpdate<SetNetLog>()
     for log in correctedLogs {
-
-      // Send update with corrected logs
-      update.changed.insert(log)
+      remoteUpdate.changed.insert(log)
 
       // Back-propagate with the corrected output
       if let target = log.correction {
         network.backpropagate(log.input.toVector(), target: target.vector, learningRate: config.learningRate)
       }
     }
-    latestLogUpdate.value = update
 
-    // Delete existing logs from local storage. We use a different stream for this part
-    // so that the deletions won't by synced.
-    var cleanup = SketchUpdate<SetNetLog>()
-    for log in logs {
-      cleanup.removed.insert(log)
+    // Send remote update with corrected logs
+    if config.capabilities.contains(.log) {
+      latestRemoteLogUpdate.value = remoteUpdate
     }
-    latestLogRemoval.value = cleanup
+
+    // Delete existing logs from local storage.
+    var localUpdate = SketchUpdate<SetNetLog>()
+    for log in logs {
+      localUpdate.removed.insert(log)
+    }
+    latestLocalLogUpdate.value = localUpdate
     logs.removeAll()
   }
 

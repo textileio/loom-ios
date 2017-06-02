@@ -8,11 +8,12 @@ internal struct DurationFF4BinNetConfig: SetNetConfiguration {
   let length = 5
   let activateFunction = "sigmoid"
   let learningRate: Float = 0.01
-  let coreTypes: [FeatureType] = [.currentTime, .transitionStateStart, .transitionStateDuration, .transitionStateKnown, .checkInOccurrences, .checkOutOccurrences]
-  let dynamicTypes: [(String, Int)] = []
+  let coreFeatureTypes: [FeatureType] = [.currentTime, .transitionStateStart, .transitionStateDuration, .transitionStateKnown, .checkInOccurrences, .checkOutOccurrences]
+  let dynamicFeatureTypes: [(String, Int)] = []
   let version = 1
   let startingBiases: [[Float]] = []
   let startingWeights: [[Float]] = []
+  let capabilities: [SetNetCapability] = [.learn, .log]
 
   func interpret(collection: SetFeatureCollection, output: FeatureVector) -> (association: String?, values: [Double])? {
     guard
