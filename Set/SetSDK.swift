@@ -14,6 +14,7 @@ public struct SetConfiguration {
   internal let countryCode: String?
   internal let locationService: LocationService
   internal let network: Network
+  internal let usePersistence: Bool
   internal let inMemoryRealm: Bool
   internal let resetRealm: Bool
   internal var syncToServer: Bool {
@@ -35,10 +36,10 @@ public struct SetConfiguration {
 
     let countryCode = Locale.current.regionCode
     
-    self.init(clientId: clientId, clientSecret: clientSecret, userId: userId, shareUserData: shareUserData, bundleId: bundleId, countryCode: countryCode, locationService: SetLocationService(), network: Network(), inMemoryRealm: false, resetRealm: false)
+    self.init(clientId: clientId, clientSecret: clientSecret, userId: userId, shareUserData: shareUserData, bundleId: bundleId, countryCode: countryCode, locationService: SetLocationService(), network: Network(), usePersistence: true, inMemoryRealm: false, resetRealm: false)
   }
   
-  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, locationService: LocationService = SetLocationService(), network: Network, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
+  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, locationService: LocationService = SetLocationService(), network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
     self.clientId = clientId
     self.clientSecret = clientSecret
     self.userId = userId
@@ -47,6 +48,7 @@ public struct SetConfiguration {
     self.countryCode = countryCode
     self.locationService = locationService
     self.network = network
+    self.usePersistence = usePersistence
     self.inMemoryRealm = inMemoryRealm
     self.resetRealm = resetRealm
   }
@@ -290,6 +292,7 @@ public class SetSDK {
       .updateSketch(transitionLogs: transitionLogsSketch)
     let transitionLogsMerges = placesUpdates
       .updateSketch(transitionLogs: transitionLogsSketch)
+    // 🍁
     let transitionLogsUpdates = Observable.of(transitionLogsAdditions, transitionLogsMerges).merge().share()
     
     // Maintain checkouts sketch
@@ -298,6 +301,7 @@ public class SetSDK {
       .syncOccurrence(to: checkOutSketch, forType: .checkouts, dateSelector: { $0.end })
     let checkOutMerges = placesUpdates
       .syncMerges(to: checkOutSketch)
+    // 🍁
     let checkOutUpdates = Observable.of(checkOutAdditions, checkOutMerges).merge()
 
     // Maintain the weekday sketch
@@ -306,6 +310,7 @@ public class SetSDK {
       .syncOccurrence(to: weekDaySketch, forType: .weekdays, dateSelector: { $0.end })
     let weekDayMerges = placesUpdates
       .syncMerges(to: weekDaySketch)
+    // 🍁
     let weekDayUpdates = Observable.of(weekDayAdditions, weekDayMerges).merge()
 
     // Maintain checkins sketch
@@ -314,6 +319,7 @@ public class SetSDK {
       .syncOccurrence(to: checkInSketch, forType: .checkins, dateSelector: { $0.start })
     let checkInMerges = placesUpdates
       .syncMerges(to: checkInSketch)
+    // 🍁
     let checkInUpdates = Observable.of(checkInAdditions, checkInMerges).merge()
 
     // Maintain dwelltimes sketch
@@ -321,6 +327,7 @@ public class SetSDK {
       .syncDuration(to: dwellTimesSketch, forType: .dwelltimes)
     let dwellTimeMerges = placesUpdates
       .syncMerges(to: dwellTimesSketch)
+    // 🍁
     let dwellTimeUpdates = Observable.of(dwellTimeAdditions, dwellTimeMerges).merge()
 
     // Maintain transitions sketch
@@ -335,9 +342,10 @@ public class SetSDK {
       .syncAdditions(to: occurrencesSketch, forType: .occurrences)
     let occurrencesMerges = placesUpdates
       .syncMerges(to: occurrencesSketch)
+    // 🍁
     let occurrencesUpdates = Observable.of(occurrencesAdditions, occurrencesMerges).merge()
 
-    // Maintain the durations sketch
+    // 🍁 Maintain the durations sketch
     let durationsUpdates = transitionsUpdates
       .updateSketch(durations: durationsSketch)
 
@@ -349,9 +357,22 @@ public class SetSDK {
       .addDisposableTo(disposeBag)
 
     // 🍁 Subscribe to all leaf Observables 🍁
+    let leaves1 = Observable.combineLatest(
+      checkOutInUpdates,
+      checkOutInDepartureTriggers,
+      transitionLogsUpdates,
+      checkOutUpdates,
+      weekDayUpdates
+    )
+    let leaves2 = Observable.combineLatest(
+      checkInUpdates,
+      dwellTimeUpdates,
+      occurrencesUpdates,
+      durationsUpdates
+    )
     Observable.combineLatest(
-        checkOutInUpdates,
-        checkOutInDepartureTriggers
+        leaves1,
+        leaves2
       )
       .subscribe(onNext: { _ in
 
@@ -363,57 +384,59 @@ public class SetSDK {
       })
       .disposed(by: disposeBag)
 
-    let realm = self.realm.value! // TODO: Remove this
+    if configuration.usePersistence {
+      let realm = self.realm.value! // TODO: Remove this
 
-    // Subscribe database writers to the components we are interested in persisting
-    //--------------------------------------------------------------------------------------
-    let mapper = RealmMapper(realm: realm)
+      // Subscribe database writers to the components we are interested in persisting
+      //--------------------------------------------------------------------------------------
+      let mapper = RealmMapper(realm: realm)
 
-    // Persist state to local storage
-    placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-    checkOutIn.arrivalStatuses.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
-    checkOutIn.lastKnownState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-    checkOutIn.uncertainState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-    checkOutIn.uncertainState.asObservable().filter { $0 == nil }.subscribe(onNext: { _ in
-      try! self.realm.value?.write {
-        self.realm.value?.objects(RealmSetTransitionState.self).filter("type == %@", SetTransitionState.StateType.uncertain.rawValue).forEach {
-          self.realm.value?.delete($0)
+      // Persist state to local storage
+      placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      checkOutIn.arrivalStatuses.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      checkOutIn.lastKnownState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      checkOutIn.uncertainState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      checkOutIn.uncertainState.asObservable().filter { $0 == nil }.subscribe(onNext: { _ in
+        try! self.realm.value?.write {
+          self.realm.value?.objects(RealmSetTransitionState.self).filter("type == %@", SetTransitionState.StateType.uncertain.rawValue).forEach {
+            self.realm.value?.delete($0)
+          }
         }
-      }
-    })
-    .addDisposableTo(disposeBag)
-    occurrencesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-    weekDayUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-    checkInUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-    checkOutUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-    dwellTimeUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-    transitionsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-    durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-    durationFF4BinNet.logUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-    durationFF4BinNet.logRemovals.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      })
+        .addDisposableTo(disposeBag)
+      occurrencesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      weekDayUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      checkInUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      checkOutUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      dwellTimeUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      transitionsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      durationFF4BinNet.logUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      durationFF4BinNet.logRemovals.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
-    // Write points to Realm for syncing and create SyncPoints to do the syncing to server,
-    // only synced remotely if config says to
-    //--------------------------------------------------------------------------------------
-    rawLocationData
-      .subscribe(mapper.writer())
-      .addDisposableTo(disposeBag)
-    syncPoints = SyncPoints(configuration: configuration)
+      // Write points to Realm for syncing and create SyncPoints to do the syncing to server,
+      // only synced remotely if config says to
+      //--------------------------------------------------------------------------------------
+      rawLocationData
+        .subscribe(mapper.writer())
+        .addDisposableTo(disposeBag)
+      syncPoints = SyncPoints(configuration: configuration)
 
-    // Subscribe sync writers to the sketches we are interested in persisting
-    //--------------------------------------------------------------------------------------
-    let syncer = RealmSyncer(realm: realm)
+      // Subscribe sync writers to the sketches we are interested in persisting
+      //--------------------------------------------------------------------------------------
+      let syncer = RealmSyncer(realm: realm)
 
-    // Refresh sketches that have a Persistable representation
-    syncer.refresh(actionsFor: Place.self)
+      // Refresh sketches that have a Persistable representation
+      syncer.refresh(actionsFor: Place.self)
 
-    // Persist sync actions to local storage
-    transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-    placesUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-    durationFF4BinNet.logUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+      // Persist sync actions to local storage
+      transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+      placesUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+      durationFF4BinNet.logUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
 
-    // Persist sketches to remote storage, only synced remotely if config says to
-    syncSketches = SyncSketches(configuration: configuration)
+      // Persist sketches to remote storage, only synced remotely if config says to
+      syncSketches = SyncSketches(configuration: configuration)
+    }
 
     // Feed some internal properties to expose data to the Dashboard app
     //--------------------------------------------------------------------------------------
