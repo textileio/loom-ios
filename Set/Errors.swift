@@ -1,4 +1,5 @@
 public enum SetError: Error {
+  case sdkAlreadyRunning
   case sdkNotInitialized
   case invalidAppToken
   case missingBundleId
