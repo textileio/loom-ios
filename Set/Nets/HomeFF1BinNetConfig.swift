@@ -7,6 +7,7 @@ internal struct HomeFF1BinNetConfig: SetNetConfiguration {
   let layers = [6, 6]
   let length = 1
   let activateFunction = "sigmoid"
+  let learningRate = 0.01
   let coreTypes: [FeatureType] = [.placeRankMassPercentile, .placeRankOutboundTransitionsPercentile, .placeRankInboundTransitionsPercentile]
   let dynamicTypes: [(String, Int)] = []
   let startingBiases: [[Float]] = [[26.0559521, -24.7555656, 27.2198811, -15.6794786, -8.15824318, 0.421238571], [-3.60906649, 1.58256137, -3.657552, 0.794294417, 0.538694382, -0.929839015], [0.0759119764]]

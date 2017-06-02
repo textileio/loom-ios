@@ -7,6 +7,7 @@ internal protocol SetNetConfiguration {
   var layers: [Int] { get }
   var length: Int { get }
   var activateFunction: String { get }
+  var learningRate: Float { get }
   var coreTypes: [FeatureType] { get }
   var dynamicTypes: [(String, Int)] { get } // dynamic feature type name, vector length
   var version: Int { get }
@@ -108,7 +109,7 @@ internal final class SetNet {
 
       // Back-propagate with the corrected output
       if let target = log.correction {
-        network.backpropagate(log.input.toVector(), target: target.vector, learningRate: 0.01)
+        network.backpropagate(log.input.toVector(), target: target.vector, learningRate: config.learningRate)
       }
     }
     latestLogUpdate.value = update
