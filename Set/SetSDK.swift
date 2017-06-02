@@ -277,77 +277,109 @@ public class SetSDK {
     let placesUpdates = rawLocationData
       .filterForPlaceness()
       .updateSketch(places: placesSketch)
+      .share()
 
     // 🍁 Update CheckOutIn with placeUpdates
     let checkOutInUpdates = placesUpdates
       .syncChanges(to: checkOutIn)
+      .share()
 
     // 🍁 Trigger departures in CheckOutIn with locations suitable for departures
     let checkOutInDepartureTriggers = rawLocationData
       .filterForDeparture()
       .triggerDeparture(in: checkOutIn)
+      .share()
 
     // Maintain the transition logs sketch
     let transitionLogsAdditions = checkOutIn.stateChanges
       .updateSketch(transitionLogs: transitionLogsSketch)
+      .share()
     let transitionLogsMerges = placesUpdates
       .updateSketch(transitionLogs: transitionLogsSketch)
+      .share()
     // 🍁
-    let transitionLogsUpdates = Observable.of(transitionLogsAdditions, transitionLogsMerges).merge().share()
+    let transitionLogsUpdates = Observable.of(transitionLogsAdditions, transitionLogsMerges)
+      .merge()
+      .share()
     
     // Maintain checkouts sketch
     let checkOutAdditions = checkOutIn.stateChanges
       .beginState()
       .syncOccurrence(to: checkOutSketch, forType: .checkouts, dateSelector: { $0.end })
+      .share()
     let checkOutMerges = placesUpdates
       .syncMerges(to: checkOutSketch)
+      .share()
     // 🍁
-    let checkOutUpdates = Observable.of(checkOutAdditions, checkOutMerges).merge()
+    let checkOutUpdates = Observable.of(checkOutAdditions, checkOutMerges)
+      .merge()
+      .share()
 
     // Maintain the weekday sketch
     let weekDayAdditions = checkOutIn.stateChanges
       .endState()
       .syncOccurrence(to: weekDaySketch, forType: .weekdays, dateSelector: { $0.end })
+      .share()
     let weekDayMerges = placesUpdates
       .syncMerges(to: weekDaySketch)
+      .share()
     // 🍁
-    let weekDayUpdates = Observable.of(weekDayAdditions, weekDayMerges).merge()
+    let weekDayUpdates = Observable.of(weekDayAdditions, weekDayMerges)
+      .merge()
+      .share()
 
     // Maintain checkins sketch
     let checkInAdditions = checkOutIn.stateChanges
       .endState()
       .syncOccurrence(to: checkInSketch, forType: .checkins, dateSelector: { $0.start })
+      .share()
     let checkInMerges = placesUpdates
       .syncMerges(to: checkInSketch)
+      .share()
     // 🍁
-    let checkInUpdates = Observable.of(checkInAdditions, checkInMerges).merge()
+    let checkInUpdates = Observable.of(checkInAdditions, checkInMerges)
+      .merge()
+      .share()
 
     // Maintain dwelltimes sketch
     let dwellTimeAdditions = checkOutIn.departures
       .syncDuration(to: dwellTimesSketch, forType: .dwelltimes)
+      .share()
     let dwellTimeMerges = placesUpdates
       .syncMerges(to: dwellTimesSketch)
+      .share()
     // 🍁
-    let dwellTimeUpdates = Observable.of(dwellTimeAdditions, dwellTimeMerges).merge()
+    let dwellTimeUpdates = Observable.of(dwellTimeAdditions, dwellTimeMerges)
+      .merge()
+      .share()
 
     // Maintain transitions sketch
     let transitionsAdditions = checkOutIn.stateChanges
       .updateSketch(transitions: transitionsSketch)
+      .share()
     let transitionsMerges = placesUpdates
       .updateSketch(transitions: transitionsSketch)
-    let transitionsUpdates = Observable.of(transitionsAdditions, transitionsMerges).merge().share()
+      .share()
+    let transitionsUpdates = Observable.of(transitionsAdditions, transitionsMerges)
+      .merge()
+      .share()
 
     // Maintain the occurrences sketch
     let occurrencesAdditions = placesUpdates
       .syncAdditions(to: occurrencesSketch, forType: .occurrences)
+      .share()
     let occurrencesMerges = placesUpdates
       .syncMerges(to: occurrencesSketch)
+      .share()
     // 🍁
-    let occurrencesUpdates = Observable.of(occurrencesAdditions, occurrencesMerges).merge()
+    let occurrencesUpdates = Observable.of(occurrencesAdditions, occurrencesMerges)
+      .merge()
+      .share()
 
     // 🍁 Maintain the durations sketch
     let durationsUpdates = transitionsUpdates
       .updateSketch(durations: durationsSketch)
+      .share()
 
     // Feed departure into the net as a correction
     checkOutIn.departures
