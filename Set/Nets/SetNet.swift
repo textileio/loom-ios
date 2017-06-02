@@ -100,10 +100,16 @@ internal final class SetNet {
   func validate(value: Double, date: Date, association: String?) {
     let correctedLogs = config.validate(logs: logs, value: value, date: date, association: association)
 
-    // Send update with corrected logs
     var update = SketchUpdate<SetNetLog>()
     for log in correctedLogs {
+
+      // Send update with corrected logs
       update.changed.insert(log)
+
+      // Back-propagate with the corrected output
+      if let target = log.correction {
+        network.backpropagate(log.input.toVector(), target: target.vector, learningRate: 0.01)
+      }
     }
     latestLogUpdate.value = update
 
