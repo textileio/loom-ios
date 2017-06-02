@@ -12,14 +12,14 @@ class SetCheckOutIn {
   /// Maximum minutes allowed in a transition
   private let maximumStateChangeThreshold: Int = 60 * 3 // three hours
   /// Track the last observed state
-  var lastState: Variable<SetTransitionState?> = Variable(nil)
+  let lastState: Variable<SetTransitionState?> = Variable(nil)
   /// Object that tracks the latest known state
-  var lastKnownState: Variable<SetTransitionState?> = Variable(nil)
+  let lastKnownState: Variable<SetTransitionState?> = Variable(nil)
   /// Uncertain state
-  var uncertainState: Variable<SetTransitionState?> = Variable(nil)
+  let uncertainState: Variable<SetTransitionState?> = Variable(nil)
 
   // for storing current state so we can reinit with last state
-  private let arrivalStatus = Variable<(Bool)>(false)
+  let arrivalStatus = Variable<(Bool)>(false)
   lazy private(set) var arrivalStatuses: Observable<(SetBooleanStatus)> = self.arrivalStatus
     .asObservable()
     .map { return SetBooleanStatus(id: "SetArrivalStatus", status: $0) }

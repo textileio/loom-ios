@@ -28,7 +28,7 @@ extension SetNetConfiguration {
 
 internal final class SetNet {
 
-  private var logs: [SetNetLog]
+  private(set) var logs: [SetNetLog]
   private let network: FeedfowardNeuralNetwork!
   let config: SetNetConfiguration
 

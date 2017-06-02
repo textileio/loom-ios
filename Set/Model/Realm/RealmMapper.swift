@@ -7,7 +7,7 @@ protocol Persistable {
   associatedtype PersistableType: Object
   var persistableRepresentation: PersistableType { get }
   init(persisted: PersistableType)
-  func delete(persisted: PersistableType, realm: Realm)
+  func delete(persisted: PersistableType)
 }
 
 protocol PersistablePrimitive {
@@ -109,8 +109,8 @@ extension SetPoint: Persistable {
     return point
   }
 
-  func delete(persisted: RealmPoint, realm: Realm) {
-    realm.delete(persisted)
+  func delete(persisted: RealmPoint) {
+    persisted.realm?.delete(persisted)
   }
 }
 
@@ -153,8 +153,8 @@ extension Place: Persistable {
     return model
   }
 
-  func delete(persisted: RealmPlace, realm: Realm) {
-    realm.delete(persisted)
+  func delete(persisted: RealmPlace) {
+    persisted.realm?.delete(persisted)
   }
 }
 
@@ -177,8 +177,8 @@ extension Transition: Persistable {
     return model
   }
 
-  func delete(persisted: RealmTransition, realm: Realm) {
-    realm.delete(persisted)
+  func delete(persisted: RealmTransition) {
+    persisted.realm?.delete(persisted)
   }
 }
 
@@ -209,8 +209,8 @@ extension Histogram: Persistable {
     return model
   }
 
-  func delete(persisted: RealmHistogram, realm: Realm) {
-    realm.delete(persisted)
+  func delete(persisted: RealmHistogram) {
+    persisted.realm?.delete(persisted)
   }
 }
 
@@ -231,8 +231,8 @@ extension Bin: Persistable {
     return model
   }
 
-  func delete(persisted: RealmBin, realm: Realm) {
-    realm.delete(persisted)
+  func delete(persisted: RealmBin) {
+    persisted.realm?.delete(persisted)
   }
 }
 
@@ -253,8 +253,8 @@ extension SetTransitionState: Persistable {
     return model
   }
 
-  func delete(persisted: RealmSetTransitionState, realm: Realm) {
-    realm.delete(persisted)
+  func delete(persisted: RealmSetTransitionState) {
+    persisted.realm?.delete(persisted)
   }
 }
 
@@ -271,8 +271,8 @@ extension SetBooleanStatus: Persistable {
     return model
   }
 
-  func delete(persisted: RealmSetBooleanStatus, realm: Realm) {
-    realm.delete(persisted)
+  func delete(persisted: RealmSetBooleanStatus) {
+    persisted.realm?.delete(persisted)
   }
 }
 
@@ -308,8 +308,8 @@ extension SetFeature: Persistable {
     return model
   }
 
-  func delete(persisted: RealmFeature, realm: Realm) {
-    realm.delete(persisted)
+  func delete(persisted: RealmFeature) {
+    persisted.realm?.delete(persisted)
   }
 }
 
@@ -329,8 +329,8 @@ extension SetFeatureCollection: Persistable {
     return model
   }
 
-  func delete(persisted: RealmFeatureCollection, realm: Realm) {
-    realm.delete(persisted)
+  func delete(persisted: RealmFeatureCollection) {
+    persisted.realm?.delete(persisted)
   }
 }
 
@@ -358,29 +358,29 @@ extension SetNetLog: Persistable {
     return model
   }
 
-  func delete(persisted: RealmNetLog, realm: Realm) {
+  func delete(persisted: RealmNetLog) {
     if let input = persisted.input {
       input.features.forEach { feature in
-        realm.delete(feature.header)
-        realm.delete(feature.values)
-        realm.delete(feature.vector)
-        realm.delete(feature)
+        feature.realm?.delete(feature.header)
+        feature.realm?.delete(feature.values)
+        feature.realm?.delete(feature.vector)
+        feature.realm?.delete(feature)
       }
-      realm.delete(input)
+      input.realm?.delete(input)
     }
     if let output = persisted.output {
-      realm.delete(output.header)
-      realm.delete(output.values)
-      realm.delete(output.vector)
-      realm.delete(output)
+      output.realm?.delete(output.header)
+      output.realm?.delete(output.values)
+      output.realm?.delete(output.vector)
+      output.realm?.delete(output)
     }
     if let correction = persisted.correction {
-      realm.delete(correction.header)
-      realm.delete(correction.values)
-      realm.delete(correction.vector)
-      realm.delete(correction)
+      correction.realm?.delete(correction.header)
+      correction.realm?.delete(correction.values)
+      correction.realm?.delete(correction.vector)
+      correction.realm?.delete(correction)
     }
-    realm.delete(persisted)
+    persisted.realm?.delete(persisted)
   }
 
 }
@@ -419,7 +419,7 @@ struct RealmMapper {
           update.removed.forEach { view in
             let predicate = NSPredicate(format: "id = %@", view.id)
             self.realm.objects(C.PersistableType.self).filter(predicate).forEach {
-              view.delete(persisted: $0, realm: self.realm)
+              view.delete(persisted: $0)
             }
           }
         }
@@ -449,13 +449,13 @@ struct RealmMapper {
           update.0.removed.forEach { view in
             let predicate = NSPredicate(format: "id = %@", view.id)
             self.realm.objects(C.PersistableType.self).filter(predicate).forEach {
-              view.delete(persisted: $0, realm: self.realm)
+              view.delete(persisted: $0)
             }
           }
           update.1.removed.forEach { view in
             let predicate = NSPredicate(format: "id = %@", view.id)
             self.realm.objects(D.PersistableType.self).filter(predicate).forEach {
-              view.delete(persisted: $0, realm: self.realm)
+              view.delete(persisted: $0)
             }
           }
         }
