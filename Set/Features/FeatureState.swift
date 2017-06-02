@@ -232,13 +232,13 @@ internal final class FeatureState {
       var features: [SetFeature?] = []
 
       // Core types
-      for type in net.config.coreTypes {
+      for type in net.config.coreFeatureTypes {
         guard let feature = state[type.rawValue] else { return }
         features.append(feature)
       }
 
       // Dynamic types
-      for type in net.config.dynamicTypes {
+      for type in net.config.dynamicFeatureTypes {
         guard let feature = state[type.0] else { return }
         features.append(feature)
       }

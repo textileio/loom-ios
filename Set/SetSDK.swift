@@ -389,8 +389,7 @@ public class SetSDK {
     dwellTimeUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
     transitionsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
     durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-    durationFF4BinNet.logUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-    durationFF4BinNet.logRemovals.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+    durationFF4BinNet.localLogUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
     // Write points to Realm for syncing and create SyncPoints to do the syncing to server,
     // only synced remotely if config says to
@@ -410,7 +409,7 @@ public class SetSDK {
     // Persist sync actions to local storage
     transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
     placesUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-    durationFF4BinNet.logUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+    durationFF4BinNet.remoteLogUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
 
     // Persist sketches to remote storage, only synced remotely if config says to
     syncSketches = SyncSketches(configuration: configuration)
