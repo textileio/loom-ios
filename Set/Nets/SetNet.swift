@@ -98,7 +98,7 @@ internal final class SetNet {
   }
 
   func validate(value: Double, date: Date, association: String?) {
-    let correctedLogs = config.validate(logs: logs, value: value, date: Date, association: association)
+    let correctedLogs = config.validate(logs: logs, value: value, date: date, association: association)
 
     // Send update with corrected logs
     var update = SketchUpdate<SetNetLog>()
