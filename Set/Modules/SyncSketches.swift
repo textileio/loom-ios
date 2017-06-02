@@ -24,7 +24,7 @@ class SyncSketches {
   init(configuration: SetConfiguration) {
     self.configuration = configuration
     self.realm = try! Realm(configuration: configuration.realmConfig)
-    self.apiClient = configuration.provider.apiClient
+    self.apiClient = configuration.network.apiClient
     reachabilityService = try! DefaultReachabilityService()
 
     let actions = realm.objects(SyncAction.self)
