@@ -382,7 +382,6 @@ extension SetNetLog: Persistable {
     }
     persisted.realm?.delete(persisted)
   }
-
 }
 
 struct RealmMapper {

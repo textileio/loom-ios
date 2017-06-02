@@ -27,7 +27,7 @@ internal struct DurationFF4BinNetConfig: SetNetConfiguration {
     return (transitionStateStart.association, values)
   }
 
-  func validate(logs: [SetNetLog], value: Double, association: String?) -> [SetNetLog] {
+  func validate(logs: [SetNetLog], value: Double, date: Date, association: String?) -> [SetNetLog] {
     guard let association = association else { return [] }
     var validated: [SetNetLog] = []
 
@@ -64,7 +64,7 @@ internal struct DurationFF4BinNetConfig: SetNetConfiguration {
       let vector = OneHotEncoder.encode(labels: [correctBin], count: length).map { Float($0) }
 
       validated.append(log.validate(correction: SetFeature(name: output.name,
-                                                           created: output.created,
+                                                           created: date,
                                                            header: output.header,
                                                            values: values,
                                                            vector: vector,

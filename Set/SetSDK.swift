@@ -342,7 +342,7 @@ public class SetSDK {
     // Feed departure into the net as a correction
     checkOutIn.departures
       .subscribe(onNext: { state in
-        self.durationFF4BinNet.validate(value: state.duration, association: state.id)
+        self.durationFF4BinNet.validate(value: state.duration, date: state.end, association: state.id)
       })
       .addDisposableTo(disposeBag)
 

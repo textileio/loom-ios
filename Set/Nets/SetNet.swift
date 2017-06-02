@@ -14,14 +14,14 @@ internal protocol SetNetConfiguration {
   var startingWeights: [[Float]] { get }
 
   func interpret(collection: SetFeatureCollection, output: FeatureVector) -> (association: String?, values: [Double])?
-  func validate(logs: [SetNetLog], value: Double, association: String?) -> [SetNetLog]
+  func validate(logs: [SetNetLog], value: Double, date: Date, association: String?) -> [SetNetLog]
 }
 
 extension SetNetConfiguration {
   func interpret(collection: SetFeatureCollection, output: FeatureVector) -> (association: String?, values: [Double])? {
     return nil
   }
-  func validate(logs: [SetNetLog], value: Double, association: String?) -> [SetNetLog] {
+  func validate(logs: [SetNetLog], value: Double, date: Date, association: String?) -> [SetNetLog] {
     return []
   }
 }
@@ -73,11 +73,10 @@ internal final class SetNet {
       let output = result.last,
       let interpretation = config.interpret(collection: collection, output: output)
       else { return nil }
-    let created = Date()
 
     // Create the feature that will be passed to the global state for others to consume
     let feature = SetFeature(name: config.name,
-                             created: created,
+                             created: collection.created,
                              header: config.header,
                              values: interpretation.values,
                              vector: output,
@@ -85,7 +84,7 @@ internal final class SetNet {
                              association: interpretation.association)
 
     // Add a log
-    let log = SetNetLog(name: config.name, created: created, input: collection, output: feature)
+    let log = SetNetLog(name: config.name, created: collection.created, input: collection, output: feature)
 
     // Append log to local in-mem storage
     logs.append(log)
@@ -98,8 +97,8 @@ internal final class SetNet {
     return feature
   }
 
-  func validate(value: Double, association: String?) {
-    let correctedLogs = config.validate(logs: logs, value: value, association: association)
+  func validate(value: Double, date: Date, association: String?) {
+    let correctedLogs = config.validate(logs: logs, value: value, date: Date, association: association)
 
     // Send update with corrected logs
     var update = SketchUpdate<SetNetLog>()
