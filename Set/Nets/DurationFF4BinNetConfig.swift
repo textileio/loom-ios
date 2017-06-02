@@ -7,7 +7,7 @@ internal struct DurationFF4BinNetConfig: SetNetConfiguration {
   let layers = [4, 5]
   let length = 5
   let activateFunction = "sigmoid"
-  let learningRate = 0.01
+  let learningRate: Float = 0.01
   let coreTypes: [FeatureType] = [.currentTime, .transitionStateStart, .transitionStateDuration, .transitionStateKnown, .checkInOccurrences, .checkOutOccurrences]
   let dynamicTypes: [(String, Int)] = []
   let version = 1

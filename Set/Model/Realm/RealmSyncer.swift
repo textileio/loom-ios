@@ -114,7 +114,8 @@ extension SetNetLog: Syncable {
   func toString() -> String? {
     var object: [String: Any] = [
       "name": name,
-      "created": created.milliseconds
+      "created": created.milliseconds,
+      "validated": validated
     ]
     let inputObject: [[String: Any]] = input.features.map { feature in
       var featureObject: [String: Any] = [
