@@ -61,7 +61,7 @@ internal struct DurationFF4BinNetConfig: SetNetConfiguration {
       }
 
       let values = getValues(duration: transitionStateDuration, timestamp: transitionStateStartTimestamp, bin: correctBin)
-      let vector = OneHotEncoder.encode(labels: [correctBin], count: header.count).map { Float($0) }
+      let vector = OneHotEncoder.encode(labels: [correctBin], count: length).map { Float($0) }
 
       validated.append(log.validate(correction: SetFeature(name: output.name,
                                                            created: output.created,
