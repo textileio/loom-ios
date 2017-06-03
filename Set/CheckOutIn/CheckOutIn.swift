@@ -169,11 +169,9 @@ class SetCheckOutIn {
         self.lastState.value = updatedState
 
         if let latestArrival = arrival.value, latestArrival.id != updatedState.id && arrivalThreshold <= updatedState.duration {
-          print("arrive", updatedState.id)
           self.arrival.value = updatedState //known but contains the latest arrival start
           self.arrivalStatus.value = true
         } else if arrival.value == nil  && arrivalThreshold <= updatedState.duration {
-          print("arrive", updatedState.id)
           self.arrival.value = updatedState //known but contains the latest arrival start
           self.arrivalStatus.value = true
         }
