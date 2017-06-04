@@ -347,10 +347,10 @@ public class SetSDK {
       .reduce(with: AnySetNetReducer<Place>(HomeFF1BinNetReducer()))
 
     // 🍁 Subscribe to all leaf Observables 🍁
-    Observable.combineLatest(
+    Observable.of(
         checkOutInUpdates,
         checkOutInDepartureTriggers
-      )
+      ).merge()
       .subscribe(onNext: { _ in
 
         // Trigger next on our feature state
