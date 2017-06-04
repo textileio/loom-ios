@@ -97,7 +97,7 @@ public extension SetSDK {
       return .unknown
     }
     var label: String? = nil
-    if let home = getNamedPlace(.home), existingSketchPlace.id == home.id {
+    if let home = getNamedPlace(type: .home), existingSketchPlace.id == home.id {
       label = home.label
     }
     // Make the next place for the next state

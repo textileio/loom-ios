@@ -96,8 +96,6 @@ public class SetSDK {
   private var syncPoints: SyncPoints!
   private var syncSketches: SyncSketches!
 
-  internal var namedPlaces = [(place: SetPlace, lastUpdate: Date)]()
-
   // Need to hang onto a reference so that the permissions dialog remains on the screen
   private let dummyLocationManager = CLLocationManager()
 
