@@ -117,7 +117,7 @@ internal final class FeatureState {
     feed()
   }
 
-  func generate(coreTypes: [FeatureType], placeId: String, transitionState: SetTransitionState?) -> (state: [String: SetFeature?], updated: Date) {
+  func generate(coreTypes: [FeatureType], placeId: String, transitionState: SetTransitionState? = nil) -> (state: [String: SetFeature?], updated: Date) {
     let updated = Date()
     var state: [String: SetFeature?] = [:]
     let set = SetSDK.instance

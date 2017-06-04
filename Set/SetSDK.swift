@@ -342,11 +342,11 @@ public class SetSDK {
       .updateSketch(durations: durationsSketch)
 
     // Feed departure into the net as a correction
-    checkOutIn.departures
-      .subscribe(onNext: { state in
-        self.durationFF4BinNet.validate(value: state.duration, date: state.end, association: state.id)
-      })
-      .addDisposableTo(disposeBag)
+    let durationFF4BinNetValidations = checkOutIn.departures
+      .validate(net: durationFF4BinNet)
+
+    let homeFF1BinNetFeedback = homeFF1BinNet.localLogUpdates
+      .reduce(with: AnySetNetReducer<Place>(HomeFF1BinNetReducer()))
 
     // 🍁 Subscribe to all leaf Observables 🍁
     Observable.combineLatest(
@@ -363,6 +363,13 @@ public class SetSDK {
       })
       .disposed(by: disposeBag)
 
+    // Subscribe to all post-leaf Observables
+    durationFF4BinNetValidations
+      .subscribe(onNext: { _ in }, onError: { error in
+        print("Got and error \(error.localizedDescription) in the SDK Observable chain. Report to enclosing app?")
+      })
+      .disposed(by: disposeBag)
+
     let realm = self.realm.value! // TODO: Remove this
 
     // Subscribe database writers to the components we are interested in persisting
@@ -370,7 +377,8 @@ public class SetSDK {
     let mapper = RealmMapper(realm: realm)
 
     // Persist state to local storage
-    placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+    let allPlacesUpdates = Observable.of(placesUpdates, homeFF1BinNetFeedback).merge()
+    allPlacesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
     checkOutIn.arrivalStatuses.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
     checkOutIn.lastKnownState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
     checkOutIn.uncertainState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -408,7 +416,7 @@ public class SetSDK {
 
     // Persist sync actions to local storage
     transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-    placesUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+    allPlacesUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
     durationFF4BinNet.remoteLogUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
 
     // Persist sketches to remote storage, only synced remotely if config says to
