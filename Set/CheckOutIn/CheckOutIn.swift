@@ -227,8 +227,8 @@ class SetCheckOutIn {
           }
         }
       }
-    default:
-      print("crap")
+    case (_, .uncertain), (_, .unknown):
+      break
     }
   }
 
@@ -264,7 +264,6 @@ class SetCheckOutIn {
         } else {
           self.lastKnownState.value = uncertainState.value?.update(type: .known)
         }
-        uncertainState.value = nil
       }
     }
 
@@ -278,7 +277,6 @@ class SetCheckOutIn {
         } else {
           self.lastKnownState.value = uncertainState.value?.update(type: .known)
         }
-        uncertainState.value = nil
       }
     }
 
