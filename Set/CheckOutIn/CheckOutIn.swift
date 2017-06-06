@@ -295,14 +295,14 @@ class SetCheckOutIn {
 
   func getLastArrival() -> SetTransitionState? {
     /*
-     To find out where our latest state is we first check that
-     - We think the user has Arrived someplace
-     - Next we update the end time with the most
-     up-to-date end time at that known place
-     We use arrival.value since it will contain the closest possible
-     'start' value over any of the checkin/out related variables, which
-     wash over start time when user doesn't checkout
-     */
+      To find out where our latest state is we first check that
+      - We think the user has Arrived someplace 
+      - Next we update the end time with the most
+        up-to-date end time at that known place 
+      We use arrival.value since it will contain the closest possible
+      'start' value over any of the checkin/out related variables, which
+      wash over start time when user doesn't checkout
+    */
 
     // Is the user in an "arrival" state
     if let arrivalState = arrival.value, arrivalStatus.value {

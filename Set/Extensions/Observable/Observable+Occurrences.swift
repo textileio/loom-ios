@@ -11,7 +11,6 @@ extension ObservableType where Self.E == SketchUpdate<Place> {
         let input = OccurrencesInput(id: added.id, date: added.lastUpdate, offset: offset, type: type)
         return occurrencesSketch.add(input)
       }
-      .share()
   }
 
   func syncMerges(to occurrencesSketch: Occurrences) ->  Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
@@ -23,7 +22,6 @@ extension ObservableType where Self.E == SketchUpdate<Place> {
         }
         return Observable.from(mergeCheckOutUpdates)
       }
-      .share()
   }
 }
 
@@ -34,6 +32,5 @@ extension ObservableType where Self.E == SetTransitionState {
         guard let id = state.id  else { return Observable.empty() }
         return sketch.add(OccurrencesInput(id: id, date: dateSelector(state), offset: state.offset, type: type))
       }
-      .share()
   }
 }

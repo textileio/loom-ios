@@ -3,7 +3,7 @@ import RealmSwift
 import Realm
 
 let baseRealmConfig = Realm.Configuration(
-  schemaVersion: 8,
+  schemaVersion: 9,
   migrationBlock: { migration, oldSchemaVersion in
     if oldSchemaVersion < 1 {
       migration.deleteData(forType: RealmSetTransitionState.className())
@@ -57,6 +57,11 @@ let baseRealmConfig = Realm.Configuration(
         new!["suitability"] = 0
       })
     }
+    if oldSchemaVersion < 9 {
+      migration.enumerateObjects(ofType: RealmPlace.className(), { _, new in
+        new!["label"] = nil
+      })
+    }
   },
   objectTypes: [
     Token.self,
@@ -67,6 +72,9 @@ let baseRealmConfig = Realm.Configuration(
     RealmTransition.self,
     RealmSetTransitionState.self,
     RealmSetBooleanStatus.self,
+    RealmFeature.self,
+    RealmFeatureCollection.self,
+    RealmNetLog.self,
     SyncAction.self
   ]
 )
@@ -205,7 +213,8 @@ class RealmPlace: Object {
   dynamic var varianceX: Double = 0.0
   dynamic var varianceY: Double = 0.0
   dynamic var latestPointCovariance: Double = 0.0
-  
+  dynamic var label: String?
+
   override static func primaryKey() -> String? {
     return "id"
   }
@@ -289,6 +298,57 @@ class RealmSetTransitionState: Object {
 class RealmSetBooleanStatus: Object {
   dynamic var id: String = ""
   dynamic var status: Bool = false
+
+  override static func primaryKey() -> String? {
+    return "id"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+}
+
+class RealmFeature: Object {
+  dynamic var id: String = ""
+  dynamic var name: String = ""
+  dynamic var created: Date = Date()
+  dynamic var header: Data = Data()
+  dynamic var values: Data = Data()
+  dynamic var vector: Data = Data()
+  dynamic var version: Int = 1
+  dynamic var association: String?
+
+  override static func primaryKey() -> String? {
+    return "id"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+}
+
+class RealmFeatureCollection: Object {
+  dynamic var id: String = ""
+  var features = List<RealmFeature>()
+  dynamic var created: Date = Date()
+
+  override static func primaryKey() -> String? {
+    return "id"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+}
+
+class RealmNetLog: Object {
+  dynamic var id: String = ""
+  dynamic var name: String = ""
+  dynamic var created: Date = Date()
+  dynamic var input: RealmFeatureCollection?
+  dynamic var output: RealmFeature?
+  dynamic var validated: Bool = false
+  dynamic var correction: RealmFeature?
 
   override static func primaryKey() -> String? {
     return "id"
