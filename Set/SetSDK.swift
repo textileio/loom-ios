@@ -347,16 +347,11 @@ public class SetSDK {
       .reduce(with: AnySetNetReducer<Place>(HomeFF1BinNetReducer()))
 
     // 🍁 Subscribe to all leaf Observables 🍁
-    Observable.of(
+    Observable.combineLatest(
         checkOutInUpdates,
         checkOutInDepartureTriggers
-      ).merge()
-      .subscribe(onNext: { _ in
-
-        // Trigger next on our feature state
-        self.featureState.next()
-
-      }, onError: { error in
+      )
+      .subscribe(onNext: { _ in }, onError: { error in
         print("Got and error \(error.localizedDescription) in the SDK Observable chain. Report to enclosing app?")
       })
       .disposed(by: disposeBag)
@@ -443,6 +438,14 @@ public class SetSDK {
       .getLatest(current: latestTransition.value, places: placesSketch)
       .subscribe(onNext: { [weak self] latest in
         self?.latestTransition.value = latest
+      })
+      .addDisposableTo(disposeBag)
+
+    // Trigger next on the feature state
+    rawLocationData
+      .subscribe(onNext: { [weak self] point in
+        guard let `self` = self else { return }
+        self.featureState.next()
       })
       .addDisposableTo(disposeBag)
 
