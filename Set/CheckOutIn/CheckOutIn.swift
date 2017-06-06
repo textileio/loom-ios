@@ -162,12 +162,12 @@ class SetCheckOutIn {
     case (_, .known):
 
       // update our lastState, if this is the second+ observation
-      // otherwise just swap in a new lastState
       if newState.id == lastState.id, calendar.dateComponents([.minute], from: lastState.end, to: newState.start).minute! < maximumStateGapThreshold {
 
         let updatedState = lastState.extend(end: newState.end)
         self.lastState.value = updatedState
 
+        // Update our arrival state if new
         if let latestArrival = arrival.value, latestArrival.id != updatedState.id && arrivalThreshold <= updatedState.duration {
           self.arrival.value = updatedState //known but contains the latest arrival start
           self.arrivalStatus.value = true
@@ -176,15 +176,16 @@ class SetCheckOutIn {
           self.arrivalStatus.value = true
         }
 
-        // update our uncertainState's endtime or just overwrite it if too long between
+        // Extend our uncertainState's endtime or just overwrite it if too long between
         if let uncertain = uncertainState.value, uncertain.id == updatedState.id && calendar.dateComponents([.minute], from: uncertain.end, to: updatedState.start).minute! < maximumStateGapThreshold {
-
+          // Extend
           self.uncertainState.value = uncertainState.value?.extend(end: updatedState.end)
         } else {
-
+          // Overwrite
           self.uncertainState.value = updatedState.update(type: .uncertain)
         }
 
+        // Checkin to knownState if uncertain becomes certain.
         if let uncertain = uncertainState.value, certaintyThreshold < uncertain.duration {
           if uncertain.id == lastKnown.id && calendar.dateComponents([.minute], from: lastKnown.end, to: uncertain.start).minute! < maximumStateGapThreshold {
             self.lastKnownState.value = lastKnown.extend(end: uncertain.end)
@@ -198,9 +199,11 @@ class SetCheckOutIn {
           }
         }
       } else {
+        // newState has been seen <2 in a row, so just update lastState with the new value
         self.lastState.value = newState
       }
     case (_, .between):
+      // we've seen a non-state, so depart from our arrival 
       if let arrive = arrival.value, arrivalStatus.value {
         if let lastState = self.lastState.value, arrive.id == lastState.id {
           if arrivalThreshold <= newState.end.timeIntervalSince(lastState.end) {
