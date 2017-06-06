@@ -393,17 +393,11 @@ public class SetSDK {
       .share()
 
     // 🍁 Subscribe to all leaf Observables 🍁
-    Observable.of(
-      checkOutInUpdates,
-      checkOutInDepartureTriggers
-    )
-      .merge()
-      .subscribe(onNext: { _ in
-
-        // Trigger next on our feature state
-        self.featureState.next()
-
-      }, onError: { error in
+    Observable.combineLatest(
+        checkOutInUpdates,
+        checkOutInDepartureTriggers
+      )
+      .subscribe(onNext: { _ in }, onError: { error in
         print("Got and error \(error.localizedDescription) in the SDK Observable chain. Report to enclosing app?")
       })
       .disposed(by: disposeBag)
@@ -493,6 +487,14 @@ public class SetSDK {
       .getLatest(current: latestTransition.value, places: placesSketch)
       .subscribe(onNext: { [weak self] latest in
         self?.latestTransition.value = latest
+      })
+      .addDisposableTo(disposeBag)
+
+    // Trigger next on the feature state
+    rawLocationData
+      .subscribe(onNext: { [weak self] _ in
+        guard let `self` = self else { return }
+        self.featureState.next()
       })
       .addDisposableTo(disposeBag)
 
