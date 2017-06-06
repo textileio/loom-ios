@@ -31,7 +31,7 @@ public extension SetSDK {
                                          label: nil)
           eventHandler(stateEvent)
         case(.home):
-          if let home = self?.getNamedPlace(.home), home.id == arriveId {
+          if let home = self?.getNamedPlace(type: .home), home.id == arriveId {
             let stateEvent = SetStateEvent(id: place.id,
                                            location: CLLocationCoordinate2D(latitude: place.median[1],
                                                                             longitude: place.median[0]),
@@ -44,7 +44,7 @@ public extension SetSDK {
           let arrivalLocation = CLLocation(latitude: place.median[1], longitude: place.median[0])
           if arrivalLocation.distance(from: CLLocation(latitude: Location.latitude, longitude: Location.longitude)) < 100.0 {
             var label: String? = nil
-            if let home = self?.getNamedPlace(.home), home.id == arriveId {
+            if let home = self?.getNamedPlace(type: .home), home.id == arriveId {
               label = home.label
             }
             let stateEvent = SetStateEvent(id: place.id,
@@ -88,7 +88,7 @@ public extension SetSDK {
                                          label: nil)
           eventHandler(stateEvent)
         case(.home):
-          if let home = self?.getNamedPlace(.home), home.id == departId {
+          if let home = self?.getNamedPlace(type: .home), home.id == departId {
             let stateEvent = SetStateEvent(id: place.id,
                                            location: CLLocationCoordinate2D(latitude: place.median[1],
                                                                             longitude: place.median[0]),
@@ -101,7 +101,7 @@ public extension SetSDK {
           let departureLocation = CLLocation(latitude: place.median[1], longitude: place.median[0])
           if departureLocation.distance(from: CLLocation(latitude: Location.latitude, longitude: Location.longitude)) < 100.0 {
             var label: String? = nil
-            if let home = self?.getNamedPlace(.home), home.id == departId {
+            if let home = self?.getNamedPlace(type: .home), home.id == departId {
               label = home.label
             }
             let stateEvent = SetStateEvent(id: place.id,

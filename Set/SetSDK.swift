@@ -98,8 +98,6 @@ public class SetSDK {
   private var syncPoints: SyncPoints!
   private var syncSketches: SyncSketches!
 
-  internal var namedPlaces = [(place: SetPlace, lastUpdate: Date)]()
-
   // Need to hang onto a reference so that the permissions dialog remains on the screen
   private let dummyLocationManager = CLLocationManager()
 
@@ -382,36 +380,34 @@ public class SetSDK {
       .share()
 
     // Feed departure into the net as a correction
-    checkOutIn.departures
-      .subscribe(onNext: { state in
-        self.durationFF4BinNet.validate(value: state.duration, date: state.end, association: state.id)
-      })
-      .addDisposableTo(disposeBag)
+    let durationFF4BinNetValidations = checkOutIn.departures
+      .validate(net: durationFF4BinNet)
+
+    let homeFF1BinNetFeedback = homeFF1BinNet.localLogUpdates
+      .reduce(with: AnySetNetReducer<Place>(HomeFF1BinNetReducer()))
+
+    let allPlacesUpdates = Observable.of(placesUpdates, homeFF1BinNetFeedback)
+      .merge()
+      .share()
 
     // 🍁 Subscribe to all leaf Observables 🍁
-    let leaves1 = Observable.combineLatest(
-      checkOutInUpdates,
-      checkOutInDepartureTriggers,
-      transitionLogsUpdates,
-      checkOutUpdates,
-      weekDayUpdates
-    )
-    let leaves2 = Observable.combineLatest(
-      checkInUpdates,
-      dwellTimeUpdates,
-      occurrencesUpdates,
-      durationsUpdates
-    )
-    Observable.combineLatest(
-        leaves1,
-        leaves2
-      )
+    Observable.of(
+        checkOutInUpdates,
+        checkOutInDepartureTriggers
+      ).merge()
       .subscribe(onNext: { _ in
 
         // Trigger next on our feature state
         self.featureState.next()
 
       }, onError: { error in
+        print("Got and error \(error.localizedDescription) in the SDK Observable chain. Report to enclosing app?")
+      })
+      .disposed(by: disposeBag)
+
+    // Subscribe to all post-leaf Observables
+    durationFF4BinNetValidations
+      .subscribe(onNext: { _ in }, onError: { error in
         print("Got and error \(error.localizedDescription) in the SDK Observable chain. Report to enclosing app?")
       })
       .disposed(by: disposeBag)
@@ -424,18 +420,19 @@ public class SetSDK {
       let mapper = RealmMapper(realm: realm)
 
       // Persist state to local storage
-      placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      allPlacesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutIn.arrivalStatuses.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutIn.lastKnownState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutIn.uncertainState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutIn.uncertainState.asObservable().filter { $0 == nil }.subscribe(onNext: { _ in
-        try! self.realm.value?.write {
-          self.realm.value?.objects(RealmSetTransitionState.self).filter("type == %@", SetTransitionState.StateType.uncertain.rawValue).forEach {
-            self.realm.value?.delete($0)
+      try! self.realm.value?.write {
+      self.realm.value?.objects(RealmSetTransitionState.self).filter("type == %@", SetTransitionState.StateType.uncertain.rawValue).forEach {
+      self.realm.value?.delete($0)
           }
         }
       })
       .addDisposableTo(disposeBag)
+
       occurrencesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       weekDayUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkInUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -462,7 +459,7 @@ public class SetSDK {
 
       // Persist sync actions to local storage
       transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-      placesUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+      allPlacesUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
       durationFF4BinNet.remoteLogUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
 
       // Persist sketches to remote storage, only synced remotely if config says to

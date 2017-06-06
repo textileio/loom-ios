@@ -4,7 +4,6 @@ import RxSwift
 internal enum SetNetCapability {
   case log
   case learn
-  case run
 }
 
 internal protocol SetNetConfiguration {
@@ -26,9 +25,6 @@ internal protocol SetNetConfiguration {
 }
 
 extension SetNetConfiguration {
-  func interpret(collection: SetFeatureCollection, output: FeatureVector) -> (association: String?, values: [Double])? {
-    return nil
-  }
   func validate(logs: [SetNetLog], value: Double, date: Date, association: String?) -> [SetNetLog] {
     return []
   }
@@ -37,6 +33,7 @@ extension SetNetConfiguration {
 internal final class SetNet {
 
   private(set) var logs: [SetNetLog]
+  private let inputVectorLength: Int
   private let network: FeedfowardNeuralNetwork!
   let config: SetNetConfiguration
 
@@ -62,6 +59,7 @@ internal final class SetNet {
     for type in config.dynamicFeatureTypes {
       inputVectorLength += type.1
     }
+    self.inputVectorLength = inputVectorLength
     let networkSize: [Int] = [inputVectorLength] + config.layers + [config.length]
     self.network = FeedfowardNeuralNetwork(size: networkSize, activateFunction: config.activateFunction)
     if config.startingBiases.count > 0 || config.startingWeights.count > 0 {
@@ -71,10 +69,12 @@ internal final class SetNet {
     }
   }
 
-  func feed(collection: SetFeatureCollection) -> SetFeature? {
+  func execute(collection: SetFeatureCollection) -> SetNetLog? {
+    let input = collection.toVector()
+    guard input.count == inputVectorLength else { return nil }
 
     // Feed collection vector into the network
-    let result = network.feedforward(collection.toVector())
+    let result = network.feedforward(input)
 
     // Get the output bins and interpret the result values
     guard
@@ -92,7 +92,13 @@ internal final class SetNet {
                              association: interpretation.association)
 
     // Add a log
-    let log = SetNetLog(name: config.name, created: collection.created, input: collection, output: feature)
+    return SetNetLog(name: config.name, created: collection.created, input: collection, output: feature)
+  }
+
+  func feed(collection: SetFeatureCollection) -> SetFeature? {
+
+    // Execute the model
+    guard let log = execute(collection: collection) else { return nil }
 
     // Create an update
     var update = SketchUpdate<SetNetLog>()
@@ -101,17 +107,17 @@ internal final class SetNet {
     if config.capabilities.contains(.learn) {
       // Append log to local in-mem storage
       logs.append(log)
-
-      // Send local update
-      latestLocalLogUpdate.value = update
     }
+
+    // Send local update
+    latestLocalLogUpdate.value = update
 
     if config.capabilities.contains(.log) {
       // Send remote update
       latestRemoteLogUpdate.value = update
     }
 
-    return feature
+    return log.output
   }
 
   func validate(value: Double, date: Date, association: String?) {
