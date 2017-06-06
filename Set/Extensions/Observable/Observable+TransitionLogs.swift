@@ -12,7 +12,6 @@ extension ObservableType where Self.E == SketchUpdate<Place> {
 
         return Observable.from(placesTransitionLog)
       }
-      .share()
   }
 }
 
@@ -24,6 +23,5 @@ extension ObservableType where Self.E == (SetTransitionState, SetTransitionState
         let stateChangeTransitionLog: Observable<SketchUpdate<TransitionLog>> = transitionLogsSketch.add(input)
         return stateChangeTransitionLog
       }
-      .share()
   }
 }
