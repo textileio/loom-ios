@@ -10,54 +10,6 @@ protocol Persistable {
   func delete(persisted: PersistableType)
 }
 
-protocol PersistablePrimitive {
-  associatedtype PersistableType: Object
-  init(persisted: PersistableType)
-  func persistableRepresentation(parentId: String, index: Int) -> PersistableType
-}
-
-extension String: PersistablePrimitive {
-
-  internal init(persisted: RealmString) {
-    self = persisted.value
-  }
-
-  func persistableRepresentation(parentId: String, index: Int) -> RealmString {
-    let model = RealmString()
-    model.value = self
-    model.id = parentId + String(index)
-    return model
-  }
-}
-
-extension Double: PersistablePrimitive {
-
-  internal init(persisted: RealmDouble) {
-    self = persisted.value
-  }
-
-  func persistableRepresentation(parentId: String, index: Int) -> RealmDouble {
-    let model = RealmDouble()
-    model.value = self
-    model.id = parentId + String(index)
-    return model
-  }
-}
-
-extension Float: PersistablePrimitive {
-
-  internal init(persisted: RealmFloat) {
-    self = persisted.value
-  }
-
-  func persistableRepresentation(parentId: String, index: Int) -> RealmFloat {
-    let model = RealmFloat()
-    model.value = self
-    model.id = parentId + String(index)
-    return model
-  }
-}
-
 extension SetPoint: Persistable {
 
   internal convenience init(persisted: RealmPoint) {
@@ -279,29 +231,38 @@ extension SetBooleanStatus: Persistable {
 extension SetFeature: Persistable {
 
   internal init(persisted: RealmFeature) {
+    var header: [String]?
+    if let parsedHeader = try? JSONSerialization.jsonObject(with: persisted.header, options: []) {
+      header = parsedHeader as? [String]
+    }
+    var values: [Double]?
+    if let parsedValues = try? JSONSerialization.jsonObject(with: persisted.values, options: []) {
+      values = parsedValues as? [Double]
+    }
+    var vector: [Float]?
+    if let parsedVector = try? JSONSerialization.jsonObject(with: persisted.vector, options: []) {
+      vector = parsedVector as? [Float]
+    }
     self.init(name: persisted.name,
               created: persisted.created,
-              header: persisted.header.map { String(persisted: $0) },
-              values: persisted.values.map { Double(persisted: $0) },
-              vector: persisted.vector.map { Float(persisted: $0) },
+              header: header ?? [],
+              values: values ?? [],
+              vector: vector ?? [],
               version: persisted.version,
               association: persisted.association,
               id: persisted.id)
   }
 
   var persistableRepresentation: RealmFeature {
+    let headerData: Data? = try? JSONSerialization.data(withJSONObject: header, options: [])
+    let valuesData: Data? = try? JSONSerialization.data(withJSONObject: values, options: [])
+    let vectorData: Data? = try? JSONSerialization.data(withJSONObject: vector, options: [])
     let model = RealmFeature()
     model.name = name
     model.created = created
-    model.header += header.enumerated().map {
-      $0.1.persistableRepresentation(parentId: id, index: $0.0)
-    }
-    model.values += values.enumerated().map {
-      $0.1.persistableRepresentation(parentId: id, index: $0.0)
-    }
-    model.vector += vector.enumerated().map {
-      $0.1.persistableRepresentation(parentId: id, index: $0.0)
-    }
+    model.header = headerData ?? Data()
+    model.values = valuesData ?? Data()
+    model.vector = vectorData ?? Data()
     model.version = version
     model.association = association
     model.id = id
@@ -361,23 +322,14 @@ extension SetNetLog: Persistable {
   func delete(persisted: RealmNetLog) {
     if let input = persisted.input {
       input.features.forEach { feature in
-        feature.realm?.delete(feature.header)
-        feature.realm?.delete(feature.values)
-        feature.realm?.delete(feature.vector)
         feature.realm?.delete(feature)
       }
       input.realm?.delete(input)
     }
     if let output = persisted.output {
-      output.realm?.delete(output.header)
-      output.realm?.delete(output.values)
-      output.realm?.delete(output.vector)
       output.realm?.delete(output)
     }
     if let correction = persisted.correction {
-      correction.realm?.delete(correction.header)
-      correction.realm?.delete(correction.values)
-      correction.realm?.delete(correction.vector)
       correction.realm?.delete(correction)
     }
     persisted.realm?.delete(persisted)

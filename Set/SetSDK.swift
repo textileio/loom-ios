@@ -443,7 +443,7 @@ public class SetSDK {
 
     // Trigger next on the feature state
     rawLocationData
-      .subscribe(onNext: { [weak self] point in
+      .subscribe(onNext: { [weak self] _ in
         guard let `self` = self else { return }
         self.featureState.next()
       })

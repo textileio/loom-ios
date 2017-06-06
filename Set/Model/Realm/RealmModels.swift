@@ -64,9 +64,6 @@ let baseRealmConfig = Realm.Configuration(
     }
   },
   objectTypes: [
-    RealmString.self,
-    RealmDouble.self,
-    RealmFloat.self,
     Token.self,
     RealmPoint.self,
     RealmPlace.self,
@@ -81,45 +78,6 @@ let baseRealmConfig = Realm.Configuration(
     SyncAction.self
   ]
 )
-
-class RealmString: Object {
-  dynamic var id: String = ""
-  dynamic var value: String = ""
-
-  override static func primaryKey() -> String? {
-    return "id"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
-  }
-}
-
-class RealmDouble: Object {
-  dynamic var id: String = ""
-  dynamic var value: Double = 0
-
-  override static func primaryKey() -> String? {
-    return "id"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
-  }
-}
-
-class RealmFloat: Object {
-  dynamic var id: String = ""
-  dynamic var value: Float = 0
-
-  override static func primaryKey() -> String? {
-    return "id"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
-  }
-}
 
 class Token: Object {
   dynamic var accessToken: String = ""
@@ -354,9 +312,9 @@ class RealmFeature: Object {
   dynamic var id: String = ""
   dynamic var name: String = ""
   dynamic var created: Date = Date()
-  var header = List<RealmString>()
-  var values = List<RealmDouble>()
-  var vector = List<RealmFloat>()
+  dynamic var header: Data = Data()
+  dynamic var values: Data = Data()
+  dynamic var vector: Data = Data()
   dynamic var version: Int = 1
   dynamic var association: String?
 
