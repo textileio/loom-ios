@@ -30,7 +30,7 @@ public extension SetSDK {
       if let existingSketchPlace = placesSketch.find(byId: best.rightId) {
         var startLabel: String? = nil
         var nextLabel: String? = nil
-        if let home = getNamedPlace(.home) {
+        if let home = getNamedPlace(type: .home) {
           if best.leftId == home.id {
             startLabel = home.label
           } else if best.rightId == home.id {

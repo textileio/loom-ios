@@ -83,18 +83,72 @@ class Transitions: Sketch {
    - Parameters:
    - leftId: The string ID to count visitations from.
    */
-  func visitationCountFrom(leftId: String ) -> Int {
+  func visitationCountFrom(leftId: String) -> Int {
     return self.queryFrom(leftId: leftId).reduce(0) { $0 + $1.count }
   }
 
   /**
-   Visitation count from state.
+   Get transitions from state.
    
    - Parameters:
    - leftId: The string ID to count visitations from.
    */
-  func queryFrom(leftId: String ) -> [Transition] {
-    return transitions.filter{ $0.leftId == leftId }
+  func queryFrom(leftId: String) -> [Transition] {
+    return transitions.filter { $0.leftId == leftId }
+  }
+
+  /**
+   Get the rank outbound percentile for a given place
+
+   - Parameters:
+   - forPlaceId: The string ID of the place
+
+   - Returns: A Double representing the rank percentile.
+   */
+  func rankOutboundPercentile(forPlaceId id: String) -> Double? {
+    var groups: [String: Int] = [:]
+    var total = 0
+    for transition in transitions {
+      if var group = groups[transition.leftId] {
+        group += transition.count
+      } else {
+        groups[transition.leftId] = transition.count
+      }
+      total += transition.count
+    }
+    guard let targetCount = groups[id] else { return nil }
+    var countLower = 0
+    for (_, count) in groups where count <= targetCount {
+      countLower += 1
+    }
+    return Double(countLower) / Double(total)
+  }
+
+  /**
+   Get the rank inbound percentile for a given place
+
+   - Parameters:
+   - forPlaceId: The string ID of the place
+
+   - Returns: A Double representing the rank percentile.
+   */
+  func rankInboundPercentile(forPlaceId id: String) -> Double? {
+    var groups: [String: Int] = [:]
+    var total = 0
+    for transition in transitions {
+      if var group = groups[transition.rightId] {
+        group += transition.count
+      } else {
+        groups[transition.rightId] = transition.count
+      }
+      total += transition.count
+    }
+    guard let targetCount = groups[id] else { return nil }
+    var countLower = 0
+    for (_, count) in groups where count <= targetCount {
+      countLower += 1
+    }
+    return Double(countLower) / Double(total)
   }
 
   /**
@@ -103,20 +157,20 @@ class Transitions: Sketch {
    - Parameters:
    - rightId: The string ID to count visitations to.
    */
-  func visitationCountTo(rightId: String ) -> Int {
+  func visitationCountTo(rightId: String) -> Int {
     return transitions
       .filter { $0.rightId == rightId }
       .reduce(0) { $0 + $1.count }
   }
   
   /**
-   Visitation to state.
+   Get transitions to state.
    
    - Parameters:
    - rightId: The string ID to get visitations to.
    */
-  func queryTo(rightId: String ) -> [Transition] {
-    return transitions.filter{ $0.rightId == rightId }
+  func queryTo(rightId: String) -> [Transition] {
+    return transitions.filter { $0.rightId == rightId }
   }
 
   /**

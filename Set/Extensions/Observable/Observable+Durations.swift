@@ -29,7 +29,6 @@ extension ObservableType where Self.E == SketchUpdate<Transition> {
 
         return Observable.from(allUpdates)
       }
-      .share()
   }
 }
 
@@ -44,7 +43,6 @@ extension ObservableType where Self.E == SketchUpdate<Place> {
         }
         return Observable.from(mergeDurationUpdates)
       }
-      .share()
   }
 }
 
@@ -55,6 +53,5 @@ extension ObservableType where Self.E == SetTransitionState {
         guard let id = state.id  else { return Observable.empty() }
         return sketch.add(DurationsInput(id: id, duration: state.duration, type: .dwelltimes))
       }
-      .share()
   }
 }

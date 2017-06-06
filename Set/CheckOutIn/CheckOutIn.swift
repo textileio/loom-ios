@@ -12,14 +12,14 @@ class SetCheckOutIn {
   /// Maximum minutes allowed in a transition
   private let maximumStateChangeThreshold: Int = 60 * 3 // three hours
   /// Track the last observed state
-  var lastState: Variable<SetTransitionState?> = Variable(nil)
+  let lastState: Variable<SetTransitionState?> = Variable(nil)
   /// Object that tracks the latest known state
-  var lastKnownState: Variable<SetTransitionState?> = Variable(nil)
+  let lastKnownState: Variable<SetTransitionState?> = Variable(nil)
   /// Uncertain state
-  var uncertainState: Variable<SetTransitionState?> = Variable(nil)
+  let uncertainState: Variable<SetTransitionState?> = Variable(nil)
 
   // for storing current state so we can reinit with last state
-  private let arrivalStatus = Variable<(Bool)>(false)
+  let arrivalStatus = Variable<(Bool)>(false)
   lazy private(set) var arrivalStatuses: Observable<(SetBooleanStatus)> = self.arrivalStatus
     .asObservable()
     .map { return SetBooleanStatus(id: "SetArrivalStatus", status: $0) }
@@ -32,8 +32,8 @@ class SetCheckOutIn {
     .map { $0! }
     .share()
 
-  // The following, arrivals and departures are managed independant of transitions
-  // Transitions are for internal models and can handle delays for greater centainty
+  // The following, arrivals and departures are managed independent of transitions
+  // Transitions are for internal models and can handle delays for greater certainty
   // arrivals and departures happen closer to real-time
   // public for unit tests only
   let arrival = Variable<SetTransitionState?>(nil)
@@ -445,7 +445,7 @@ class SetCheckOutIn {
   }
 
   func getLastArrival() -> SetTransitionState? {
-    /* 
+    /*
       To find out where our latest state is we first check that
       - We think the user has Arrived someplace 
       - Next we update the end time with the most
