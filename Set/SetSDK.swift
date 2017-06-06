@@ -104,7 +104,7 @@ public class SetSDK {
   private var running = false
 
   fileprivate init() {}
-  
+
   internal func getPoints() -> Observable<([SetPoint], RealmChangeset?)> {
     return realm.asObservable()
       .filter { $0 != nil }
@@ -120,7 +120,7 @@ public class SetSDK {
   internal func getCheckOutInData() -> (lastKnownState: Observable<(SetTransitionState, Place)?>, lastState: Observable<SetTransitionState?>, stateChanges: Observable<((SetTransitionState, Place), (SetTransitionState, Place))>) {
     let uncertainState = checkOutIn.uncertainState.asObservable()
     let lastKnownState = checkOutIn.lastKnownState.asObservable()
-    
+
     let lastKnown = Observable.combineLatest(uncertainState, lastKnownState) { $0 ?? $1 }
       .map { [weak self] state -> (SetTransitionState, Place)? in
         guard
@@ -131,9 +131,9 @@ public class SetSDK {
           else { return nil }
         return (state, place)
     }
-    
+
     let last = checkOutIn.lastState.asObservable()
-    
+
     let changes = checkOutIn.stateChanges
       .asObservable()
       .map { beginningState, endState -> ((SetTransitionState, Place), (SetTransitionState, Place))? in
@@ -147,7 +147,7 @@ public class SetSDK {
       }
       .filter { $0 != nil }
       .map { $0! }
-    
+
     return (lastKnownState: lastKnown, lastState: last, stateChanges: changes)
   }
 
@@ -171,7 +171,7 @@ public class SetSDK {
    - parameter completionHandler: startup callback
 
    Example:
-   
+
        SetSDK.launch(configuration: configuration, completion: completionHandler)
    */
   public func launch(withConfiguration configuration: SetConfiguration, completion: @escaping (SetError?) -> Void) {
@@ -240,7 +240,7 @@ public class SetSDK {
 
     running = true
   }
-  
+
   /**
    Shutdown the SetSDK
 
@@ -299,7 +299,7 @@ public class SetSDK {
     let transitionLogsUpdates = Observable.of(transitionLogsAdditions, transitionLogsMerges)
       .merge()
       .share()
-    
+
     // Maintain checkouts sketch
     let checkOutAdditions = checkOutIn.stateChanges
       .beginState()
@@ -379,22 +379,25 @@ public class SetSDK {
       .updateSketch(durations: durationsSketch)
       .share()
 
-    // Feed departure into the net as a correction
+    // 🍁 Feed departure into the net as a correction
     let durationFF4BinNetValidations = checkOutIn.departures
       .validate(net: durationFF4BinNet)
+      .share()
 
     let homeFF1BinNetFeedback = homeFF1BinNet.localLogUpdates
       .reduce(with: AnySetNetReducer<Place>(HomeFF1BinNetReducer()))
 
+    // 🍁
     let allPlacesUpdates = Observable.of(placesUpdates, homeFF1BinNetFeedback)
       .merge()
       .share()
 
     // 🍁 Subscribe to all leaf Observables 🍁
     Observable.of(
-        checkOutInUpdates,
-        checkOutInDepartureTriggers
-      ).merge()
+      checkOutInUpdates,
+      checkOutInDepartureTriggers
+    )
+      .merge()
       .subscribe(onNext: { _ in
 
         // Trigger next on our feature state
@@ -413,6 +416,7 @@ public class SetSDK {
       .disposed(by: disposeBag)
 
     if configuration.usePersistence {
+
       let realm = self.realm.value! // TODO: Remove this
 
       // Subscribe database writers to the components we are interested in persisting
@@ -425,14 +429,13 @@ public class SetSDK {
       checkOutIn.lastKnownState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutIn.uncertainState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutIn.uncertainState.asObservable().filter { $0 == nil }.subscribe(onNext: { _ in
-      try! self.realm.value?.write {
-      self.realm.value?.objects(RealmSetTransitionState.self).filter("type == %@", SetTransitionState.StateType.uncertain.rawValue).forEach {
-      self.realm.value?.delete($0)
+        try! self.realm.value?.write {
+          self.realm.value?.objects(RealmSetTransitionState.self).filter("type == %@", SetTransitionState.StateType.uncertain.rawValue).forEach {
+            self.realm.value?.delete($0)
           }
         }
       })
       .addDisposableTo(disposeBag)
-
       occurrencesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       weekDayUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkInUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -464,6 +467,7 @@ public class SetSDK {
 
       // Persist sketches to remote storage, only synced remotely if config says to
       syncSketches = SyncSketches(configuration: configuration)
+
     }
 
     // Feed some internal properties to expose data to the Dashboard app
@@ -533,7 +537,7 @@ public class SetSDK {
     let occurrenceHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
       .filter("type == %@", Histogram.ContainerType.occurrences.rawValue)
       .map { Histogram(persisted: $0) } ?? []
-    
+
     occurrencesSketch = Occurrences(histograms: Set(occurrenceHistograms), basis: .day)
 
     let weekdayHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
@@ -578,7 +582,7 @@ public class SetSDK {
       .filter("name == %@", homeFF1BinNetConfig.name)
       .map { SetNetLog(persisted: $0) } ?? []
     homeFF1BinNet = SetNet(configuration: homeFF1BinNetConfig, logs: homeFF1BinNetLogs)
-
+    
     // Register nets
     featureState.register(net: durationFF4BinNet)
     featureState.register(net: homeFF1BinNet)
