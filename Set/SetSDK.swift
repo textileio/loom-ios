@@ -392,18 +392,22 @@ public class SetSDK {
       .merge()
       .share()
 
-    // 🍁 Subscribe to all leaf Observables 🍁
-    Observable.combineLatest(
-        checkOutInUpdates,
-        checkOutInDepartureTriggers
-      )
-      .subscribe(onNext: { _ in }, onError: { error in
-        print("Got and error \(error.localizedDescription) in the SDK Observable chain. Report to enclosing app?")
-      })
-      .disposed(by: disposeBag)
+    let allLeaves = [
+      checkOutInUpdates.map { _ in () },
+      checkOutInDepartureTriggers.map { _ in () },
+      transitionLogsUpdates.map { _ in () },
+      checkOutUpdates.map { _ in () },
+      weekDayUpdates.map { _ in () },
+      checkInUpdates.map { _ in () },
+      dwellTimeUpdates.map { _ in () },
+      occurrencesUpdates.map { _ in () },
+      durationsUpdates.map { _ in () },
+      durationFF4BinNetValidations.map { _ in () },
+      allPlacesUpdates.map { _ in () }
+    ]
 
-    // Subscribe to all post-leaf Observables
-    durationFF4BinNetValidations
+    // 🍁 Subscribe to all leaf Observables 🍁
+    Observable.combineLatest(allLeaves)
       .subscribe(onNext: { _ in }, onError: { error in
         print("Got and error \(error.localizedDescription) in the SDK Observable chain. Report to enclosing app?")
       })
