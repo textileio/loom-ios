@@ -8,7 +8,7 @@ class SetCheckOutIn {
   let certaintyThreshold = 60 * 5.0 // 5 minutes
   let arrivalThreshold = 60.0 * 2 // 2 minutes
   /// Minimum minutes allowed out of a current state without checkout
-  private let maximumStateGapThreshold: Int = 60 * 5 // three hours
+  private let maximumStateGapThreshold: Int = 60 * 5 // five hours
   /// Maximum minutes allowed in a transition
   private let maximumStateChangeThreshold: Int = 60 * 3 // three hours
   /// Track the last observed state
@@ -207,7 +207,6 @@ class SetCheckOutIn {
       if let arrive = arrival.value, arrivalStatus.value {
         if let lastState = self.lastState.value, arrive.id == lastState.id {
           if arrivalThreshold <= newState.end.timeIntervalSince(lastState.end) {
-            log(512)
             departure.value = lastState.update(start: arrive.start)
             arrivalStatus.value = false
             arrival.value = nil
@@ -215,7 +214,6 @@ class SetCheckOutIn {
         }
         else if let uncertain = self.uncertainState.value, arrive.id == uncertain.id {
           if arrivalThreshold <= newState.end.timeIntervalSince(uncertain.end) {
-            log(523)
             departure.value = lastState.update(start: arrive.start)
             arrivalStatus.value = false
             arrival.value = nil
@@ -223,7 +221,6 @@ class SetCheckOutIn {
         }
         else if let known = self.lastKnownState.value, arrive.id == known.id {
           if arrivalThreshold <= newState.end.timeIntervalSince(known.end) {
-            log(524)
             departure.value = known.update(start: max(arrive.start, known.start))
             arrivalStatus.value = false
             arrival.value = nil
@@ -235,40 +232,17 @@ class SetCheckOutIn {
     }
   }
 
-  func log(_ code: Int, msg: String? = "") {
-    /* Little helper for me because debugging this stuff is getting really hard all in my head */
-    if false && code > -10 {
-      let dtf = DateFormatter()
-      dtf.timeZone = TimeZone.current
-      dtf.dateFormat = "HH:mm:ss"
-      _ = dtf.string(from: Date())
-      //      print(code, msg)
-      //      let content = UNMutableNotificationContent()
-      //      var messg = String(code) + " " + now
-      //      if let msg = msg { messg += " " + msg }
-      //      content.body = messg
-      //      UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString,
-      //                                                                   content: content,
-      //                                                                   trigger: nil))
-    }
-  }
-
   func triggerDeparture() {
     if let currentArrival = arrival.value, arrivalStatus.value {
       if let laststate = lastState.value, laststate.type == .known, arrivalThreshold <= laststate.duration {
-        log(61)
         departure.value = laststate
       } else if let uncertain = uncertainState.value, let known = lastKnownState.value, uncertain.end > known.end, arrivalThreshold <= uncertain.duration {
-        log(62)
         departure.value = uncertain.update(start: max(currentArrival.start, uncertain.start))
       } else if let uncertain = uncertainState.value, arrivalThreshold <= uncertain.duration {
-        log(63)
         departure.value = uncertain.update(start: max(currentArrival.start, uncertain.start))
       } else if let known = lastKnownState.value, arrivalThreshold <= known.duration {
-        log(64)
         departure.value = known.update(start: max(currentArrival.start, known.start))
       } else {
-        log(65)
         departure.value = currentArrival
       }
       arrival.value = nil
