@@ -196,7 +196,8 @@ class SetLocationService: NSObject, LocationService {
 
 extension SetLocationService: CLLocationManagerDelegate {
   func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-
+  }
+  func locationManager(_ manager: CLLocationManager, didVisit visit: CLVisit) {
   }
 }
 
