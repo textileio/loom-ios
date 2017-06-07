@@ -169,11 +169,6 @@ class SetLocationService: NSObject, LocationService {
         self?.resetSampling(withInterval: timeInterval)
       }
       .disposed(by: startStopDisposeBag)
-
-    NotificationCenter.default.rx.notification(.NSProcessInfoPowerStateDidChange)
-      .bind { [weak self] _ in
-      }
-      .disposed(by: startStopDisposeBag)
   }
 
   func stop() {
