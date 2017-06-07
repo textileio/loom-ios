@@ -117,11 +117,8 @@ public class SetSDK {
       }
   }
 
-  internal func getCheckOutInData() -> (lastKnownState: Observable<(SetTransitionState, Place)?>, lastState: Observable<SetTransitionState?>, stateChanges: Observable<((SetTransitionState, Place), (SetTransitionState, Place))>) {
-    let uncertainState = checkOutIn.uncertainState.asObservable()
-    let lastKnownState = checkOutIn.lastKnownState.asObservable()
-
-    let lastKnown = Observable.combineLatest(uncertainState, lastKnownState) { $0 ?? $1 }
+  internal func getCheckOutInData() -> (uncertainState: Observable<(SetTransitionState, Place)?>, lastState: Observable<SetTransitionState?>, stateChanges: Observable<((SetTransitionState, Place), (SetTransitionState, Place))>) {
+    let uncertain = checkOutIn.uncertainState.asObservable()
       .map { [weak self] state -> (SetTransitionState, Place)? in
         guard
           let `self` = self,
@@ -148,7 +145,7 @@ public class SetSDK {
       .filter { $0 != nil }
       .map { $0! }
 
-    return (lastKnownState: lastKnown, lastState: last, stateChanges: changes)
+    return (uncertainState: uncertain, lastState: last, stateChanges: changes)
   }
 
   /// Trigger the promt for the user to allow location data access
