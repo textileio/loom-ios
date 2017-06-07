@@ -2,7 +2,6 @@ import Foundation
 import CoreLocation
 import CoreMotion
 import RxSwift
-import UserNotifications
 
 class SetLocationService: NSObject, LocationService {
 
@@ -105,7 +104,6 @@ class SetLocationService: NSObject, LocationService {
       .map { $0! }
       .do(onNext: { [weak self] point in
         self?.latestPoint.value = point
-        self?.scheduleLocalNotification(withBody: "Point: acc. = \(point.location.horizontalAccuracy), act. = \(point.activityType.displayString)")
       }, onCompleted: { [weak self] _ in
         self?.locationManager.stopUpdatingLocation()
       })
@@ -147,7 +145,6 @@ class SetLocationService: NSObject, LocationService {
     )
       .merge()
       .bind { [weak self] _ in
-        self?.scheduleLocalNotification(withBody: "location manager paused, restarting")
         self?.start()
       }
       .disposed(by: startStopDisposeBag)
@@ -169,14 +166,12 @@ class SetLocationService: NSObject, LocationService {
       }
       .distinctUntilChanged()
       .bind { [weak self] timeInterval in
-        self?.scheduleLocalNotification(withBody: "Resetting sampling with interval = \(timeInterval)")
         self?.resetSampling(withInterval: timeInterval)
       }
       .disposed(by: startStopDisposeBag)
 
     NotificationCenter.default.rx.notification(.NSProcessInfoPowerStateDidChange)
       .bind { [weak self] _ in
-        self?.scheduleLocalNotification(withBody: "power state changed")
       }
       .disposed(by: startStopDisposeBag)
   }
@@ -197,32 +192,11 @@ class SetLocationService: NSObject, LocationService {
       return 60
     }
   }
-
-  fileprivate func scheduleLocalNotification(withBody body: String, sound: Bool = false) {
-    let content = UNMutableNotificationContent()
-    content.body = body
-    if sound {
-      content.sound = UNNotificationSound.default()
-    }
-    let request = UNNotificationRequest(identifier: UUID().uuidString,
-                                        content: content,
-                                        trigger: nil)
-    let center = UNUserNotificationCenter.current()
-    center.add(request) { (error) in
-      if let error = error {
-        print(error.localizedDescription)
-      }
-    }
-  }
 }
 
 extension SetLocationService: CLLocationManagerDelegate {
   func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
 
-  }
-
-  func locationManager(_ manager: CLLocationManager, didVisit visit: CLVisit) {
-    scheduleLocalNotification(withBody: "visit: arr. = \(dateFormatter.string(from: visit.arrivalDate)) dep. = \(dateFormatter.string(from: visit.departureDate))")
   }
 }
 
