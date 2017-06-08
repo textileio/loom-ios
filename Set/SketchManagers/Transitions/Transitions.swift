@@ -110,7 +110,7 @@ class Transitions: Sketch {
     var total = 0
     for transition in transitions {
       if var group = groups[transition.leftId] {
-        group += transition.count
+        groups[transition.leftId]! += transition.count
       } else {
         groups[transition.leftId] = transition.count
       }
@@ -121,7 +121,7 @@ class Transitions: Sketch {
     for (_, count) in groups where count <= targetCount {
       countLower += 1
     }
-    return Double(countLower) / Double(total)
+    return Double(countLower) / Double(groups.count)
   }
 
   /**
@@ -136,8 +136,8 @@ class Transitions: Sketch {
     var groups: [String: Int] = [:]
     var total = 0
     for transition in transitions {
-      if var group = groups[transition.rightId] {
-        group += transition.count
+      if let _ = groups[transition.rightId] {
+        groups[transition.rightId]! += transition.count
       } else {
         groups[transition.rightId] = transition.count
       }
@@ -148,7 +148,7 @@ class Transitions: Sketch {
     for (_, count) in groups where count <= targetCount {
       countLower += 1
     }
-    return Double(countLower) / Double(total)
+    return Double(countLower) / Double(groups.count)
   }
 
   /**
