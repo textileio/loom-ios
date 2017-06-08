@@ -227,7 +227,7 @@ public class SetSDK {
           completion(nil)
         }
       }, onError: { error in
-        if case NetworkError.statusCode(let response, _) = error, response.statusCode == 401 || response.statusCode == 403 {
+        if case NetworkError.statusCode(let response, _) = error, response.statusCode == 401 || response.statusCode == 403 || response.statusCode == 404 {
           completion(.invalidAppToken)
         } else {
           completion(.internalError)
