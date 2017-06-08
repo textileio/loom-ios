@@ -117,7 +117,7 @@ public class SetSDK {
       }
   }
 
-  internal func getCheckOutInData() -> (uncertainState: Observable<(SetTransitionState, Place)?>, lastState: Observable<SetTransitionState?>, stateChanges: Observable<((SetTransitionState, Place), (SetTransitionState, Place))>) {
+  internal func getCheckOutInData() -> (uncertainState: Observable<(SetTransitionState, Place)?>, knownState: Observable<(SetTransitionState, Place)?>, stateChanges: Observable<((SetTransitionState, Place), (SetTransitionState, Place))>) {
     let uncertain = checkOutIn.uncertainState.asObservable()
       .map { [weak self] state -> (SetTransitionState, Place)? in
         guard
@@ -127,9 +127,18 @@ public class SetSDK {
           let place = self.placesSketch.find(byId: stateId)
           else { return nil }
         return (state, place)
-    }
+      }
 
-    let last = checkOutIn.lastState.asObservable()
+    let known = checkOutIn.lastKnownState.asObservable()
+      .map { [weak self] state -> (SetTransitionState, Place)? in
+        guard
+          let `self` = self,
+          let state = state,
+          let stateId = state.id,
+          let place = self.placesSketch.find(byId: stateId)
+          else { return nil }
+        return (state, place)
+      }
 
     let changes = checkOutIn.stateChanges
       .asObservable()
@@ -145,7 +154,7 @@ public class SetSDK {
       .filter { $0 != nil }
       .map { $0! }
 
-    return (uncertainState: uncertain, lastState: last, stateChanges: changes)
+    return (uncertainState: uncertain, knownState: known, stateChanges: changes)
   }
 
   /// Trigger the promt for the user to allow location data access
