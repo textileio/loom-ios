@@ -107,14 +107,11 @@ class Transitions: Sketch {
    */
   func rankOutboundPercentile(forPlaceId id: String) -> Double? {
     var groups: [String: Int] = [:]
-    var total = 0
     for transition in transitions {
-      if var group = groups[transition.leftId] {
-        groups[transition.leftId]! += transition.count
-      } else {
-        groups[transition.leftId] = transition.count
+      if groups[transition.leftId] == nil {
+        groups[transition.leftId] = 0
       }
-      total += transition.count
+      groups[transition.leftId]! += transition.count
     }
     guard let targetCount = groups[id] else { return nil }
     var countLower = 0
@@ -134,14 +131,11 @@ class Transitions: Sketch {
    */
   func rankInboundPercentile(forPlaceId id: String) -> Double? {
     var groups: [String: Int] = [:]
-    var total = 0
     for transition in transitions {
-      if let _ = groups[transition.rightId] {
-        groups[transition.rightId]! += transition.count
-      } else {
-        groups[transition.rightId] = transition.count
+      if groups[transition.rightId] == nil {
+        groups[transition.rightId] = 0
       }
-      total += transition.count
+      groups[transition.rightId]! += transition.count
     }
     guard let targetCount = groups[id] else { return nil }
     var countLower = 0
