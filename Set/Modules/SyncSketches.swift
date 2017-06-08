@@ -11,7 +11,7 @@ class SyncSketches {
   private let disposeBag = DisposeBag()
 
   private let MinBatchSize = 72
-  private let MinBatchSizeNoWifi = 72
+  private let MinBatchSizeNoWifi = 1000
   private let MaxBatchSize = 1000
 
   private lazy var syncSketchesAction: Action<Void, Void> = Action(
