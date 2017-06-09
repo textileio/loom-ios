@@ -10,7 +10,7 @@ internal struct DurationFF4BinNetConfig: SetNetConfiguration {
   let learningRate: Float = 0.01
   let coreFeatureTypes: [FeatureType] = [.currentTime, .transitionStateStart, .transitionStateDuration, .transitionStateKnown, .checkInOccurrences, .checkOutOccurrences]
   let dynamicFeatureTypes: [(String, Int)] = []
-  let version = 1
+  let version = 2
   let startingBiases: [[Float]] = []
   let startingWeights: [[Float]] = []
   let capabilities: [SetNetCapability] = [.learn, .log]
