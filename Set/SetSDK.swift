@@ -586,7 +586,13 @@ public class SetSDK {
       .filter("name == %@", homeFF1BinNetConfig.name)
       .map { SetNetLog(persisted: $0) } ?? []
     homeFF1BinNet = SetNet(configuration: homeFF1BinNetConfig, logs: homeFF1BinNetLogs)
-    
+
+    let workFF1BinNetConfig = WorkFF1BinNetConfig()
+    let workFF1BinNetLogs: [SetNetLog] = realm.value?.objects(RealmNetLog.self)
+      .filter("name == %@", workFF1BinNetConfig.name)
+      .map { SetNetLog(persisted: $0) } ?? []
+    workFF1BinNet = SetNet(configuration: workFF1BinNetConfig, logs: workFF1BinNetLogs)
+
     // Register nets
     featureState.register(net: durationFF4BinNet)
     featureState.register(net: homeFF1BinNet)
