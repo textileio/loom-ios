@@ -145,8 +145,7 @@ internal final class FeatureState {
         UIDevice.current.isBatteryMonitoringEnabled = true
         var bins: [Float] = [0.0, 0.0, 0.0, 0.0, 0.0]
         let hotBin = UIDevice.current.batteryState.rawValue
-        guard hotBin < bins.count else { break }
-        bins[hotBin] = 1.0
+        if hotBin < bins.count { bins[hotBin] = 1.0 }
         bins[4] = UIDevice.current.batteryLevel
         let values = [Double(hotBin), Double(bins[4])]
         feature = SetFeature(name: coreType.rawValue,
