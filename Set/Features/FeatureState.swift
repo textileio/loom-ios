@@ -37,7 +37,7 @@ internal enum FeatureType: String {
   var vectorLength: Int {
     switch self {
     case .batteryState:
-      return 2
+      return 5
     case .medianDwellTime:
       return 1
     case .weekdayOccurrenceProp:
@@ -156,6 +156,7 @@ internal final class FeatureState {
         if hotBin < bins.count { bins[hotBin] = 1.0 }
         bins[4] = UIDevice.current.batteryLevel
         let values = [Double(hotBin), Double(bins[4])]
+        print("bins", bins.count)
         feature = SetFeature(name: coreType.rawValue,
                              created: Date(),
                              header: ["state", "level"],
@@ -170,15 +171,20 @@ internal final class FeatureState {
          given a placeId
          returns the fraction, Median Dwell / 24h
          */
-        if let medianTime = set.dwellTimesSketch.median(id: placeId) {
-          feature = SetFeature(name: coreType.rawValue,
-                               created: Date(),
-                               header: ["median"],
-                               values: medianTime.0,
-                               vector: medianTime.1.map{ Float($0) },
-                               version: 1,
-                               association: placeId)
+        var medianTime = [0.0]
+        var medianTimeProp: [Float] = [0.0]
+        if let median = set.dwellTimesSketch.median(id: placeId) {
+          medianTime = median.0
+          medianTimeProp = median.1.map{ Float($0) }
         }
+        print("med", medianTimeProp.count)
+        feature = SetFeature(name: coreType.rawValue,
+                             created: Date(),
+                             header: ["median"],
+                             values: medianTime,
+                             vector: medianTimeProp,
+                             version: 1,
+                             association: placeId)
       case .weekdayOccurrenceProp:
         /*
          given a placeId
@@ -187,11 +193,14 @@ internal final class FeatureState {
          that 30% of visits happen on Tue, 60% on Wed, 10% on Thur
          */
         if let weekdays = set.weekDaySketch.find(byAssociation: placeId) {
-          let counts = weekdays.bins.sorted(by: {(a, b) in
-            a.center < b.center
-          }).map { Double($0.count) }
+          var counts = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+          weekdays.bins.forEach({ bin in
+            counts[Int(bin.center)] += Double(bin.count)
+          })
           let total = Float(counts.reduce(0) { $0 + $1})
           let props = counts.map { Float($0) / total }
+          print("prop", props.count)
+          print("")
           feature = SetFeature(name: coreType.rawValue,
                                created: Date(),
                                header: ["weekday_proportion"],

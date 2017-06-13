@@ -86,6 +86,7 @@ public class SetSDK {
   internal var featureState: FeatureState!
   internal var durationFF4BinNet: SetNet!
   internal var homeFF1BinNet: SetNet!
+  internal var workFF1BinNet: SetNet!
 
   internal var location: Variable<SetPoint?> = Variable(nil)
   internal var places: Variable<(Set<Place>, SketchUpdate<Place>)?> = Variable(nil)
@@ -596,5 +597,6 @@ public class SetSDK {
     // Register nets
     featureState.register(net: durationFF4BinNet)
     featureState.register(net: homeFF1BinNet)
+    featureState.register(net: workFF1BinNet)
   }
 }
