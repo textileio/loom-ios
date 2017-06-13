@@ -17,4 +17,13 @@ extension Durations {
     return (values, results)
   }
 
+  func median(id: String) -> ([Double], [Double])? {
+    guard let hist = self.find(byAssociation: id) else { return nil }
+    if let median = hist.median {
+      let fraction = median > 24.0 ? 1.0 : median / 24.0
+      return ([median], [fraction])
+    }
+    return nil
+  }
+
 }
