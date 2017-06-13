@@ -1,7 +1,9 @@
 import Foundation
 import RxSwift
+import UIKit
 
 internal enum FeatureType: String {
+  case batteryState = "battery_state"
   case currentTime = "current_time"
   case transitionStateStart = "transition_state_start"
   case transitionStateEnd = "transition_state_end"
@@ -15,6 +17,7 @@ internal enum FeatureType: String {
 
   // Features will be evaluated in this order
   static let all = [
+    batteryState,
     currentTime,
     transitionStateStart,
     transitionStateEnd,
@@ -29,6 +32,8 @@ internal enum FeatureType: String {
 
   var vectorLength: Int {
     switch self {
+    case .batteryState:
+      return 5
     case .currentTime:
       return 38
     case .transitionStateStart:
@@ -126,6 +131,31 @@ internal final class FeatureState {
     for coreType in FeatureType.all {
       var feature: SetFeature?
       switch coreType {
+
+      case .batteryState:
+        /* 
+        returns 4 one-hot columns and a 5th float
+         - .unknown
+         - .unplugged
+         - .charging
+         - .full
+         - raw percent-full
+        */
+        let originalStatus = UIDevice.current.isBatteryMonitoringEnabled
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        var bins: [Float] = [0.0, 0.0, 0.0, 0.0, 0.0]
+        let hotBin = UIDevice.current.batteryState.rawValue
+        if hotBin < bins.count { bins[hotBin] = 1.0 }
+        bins[4] = UIDevice.current.batteryLevel
+        let values = [Double(hotBin), Double(bins[4])]
+        feature = SetFeature(name: coreType.rawValue,
+                             created: Date(),
+                             header: ["state", "level"],
+                             values: values,
+                             vector: bins,
+                             version: 1,
+                             association: placeId)
+        UIDevice.current.isBatteryMonitoringEnabled = originalStatus
 
       case .currentTime:
         feature = BasicFeatureGenerator.feature(fromDate: updated, name: coreType.rawValue)
