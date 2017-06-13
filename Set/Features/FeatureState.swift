@@ -156,7 +156,6 @@ internal final class FeatureState {
         if hotBin < bins.count { bins[hotBin] = 1.0 }
         bins[4] = UIDevice.current.batteryLevel
         let values = [Double(hotBin), Double(bins[4])]
-        print("bins", bins.count)
         feature = SetFeature(name: coreType.rawValue,
                              created: Date(),
                              header: ["state", "level"],
@@ -177,7 +176,6 @@ internal final class FeatureState {
           medianTime = median.0
           medianTimeProp = median.1.map{ Float($0) }
         }
-        print("med", medianTimeProp.count)
         feature = SetFeature(name: coreType.rawValue,
                              created: Date(),
                              header: ["median"],
@@ -195,12 +193,12 @@ internal final class FeatureState {
         if let weekdays = set.weekDaySketch.find(byAssociation: placeId) {
           var counts = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
           weekdays.bins.forEach({ bin in
-            counts[Int(bin.center)] += Double(bin.count)
+            if bin.center <= 7.0 {
+              counts[Int(bin.center) - 1] += Double(bin.count)
+            }
           })
           let total = Float(counts.reduce(0) { $0 + $1})
           let props = counts.map { Float($0) / total }
-          print("prop", props.count)
-          print("")
           feature = SetFeature(name: coreType.rawValue,
                                created: Date(),
                                header: ["weekday_proportion"],
