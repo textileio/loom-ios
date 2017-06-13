@@ -33,7 +33,7 @@ internal enum FeatureType: String {
   var vectorLength: Int {
     switch self {
     case .batteryState:
-      return 2
+      return 5
     case .currentTime:
       return 38
     case .transitionStateStart:
