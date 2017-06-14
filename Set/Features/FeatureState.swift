@@ -118,11 +118,11 @@ internal final class FeatureState {
     // Update stored state
     state = result.state
 
-    // Update updated
-    latestUpdate.value = result.updated
-
     // Feed registered nets with new features
     feed()
+
+    // Update updated
+    latestUpdate.value = result.updated
   }
 
   func generate(coreTypes: [FeatureType], placeId: String? = nil) -> (state: [String: SetFeature?], updated: Date) {
