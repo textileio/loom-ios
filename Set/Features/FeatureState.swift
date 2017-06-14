@@ -141,41 +141,42 @@ internal final class FeatureState {
       case .batteryState:
         feature = FeatureGenerator.batteryState(withPlaceId: placeId, name: coreType.rawValue)
 
-      case .medianDwellTime:
-        feature = FeatureGenerator.medianDwellTime(withPlaceId: placeId, name: coreType.rawValue)
-        
-      case .weekdayOccurrenceProp:
-        feature = FeatureGenerator.weekdayOccurrenceProp(withPlaceId: placeId, name: coreType.rawValue)
-
-      case .currentTime:
-        feature = BasicFeatureGenerator.feature(fromDate: updated, name: coreType.rawValue)
-
-      case .transitionStateStart:
-        feature = FeatureGenerator.transitionStateStart(withTransitionState: transitionState, withPlaceId: placeId, name: coreType.rawValue)
-
-      case .transitionStateEnd:
-        feature = FeatureGenerator.transitionStateEnd(withTransitionState: transitionState, withPlaceId: placeId, name: coreType.rawValue)
-
-      case .transitionStateDuration:
-        feature = FeatureGenerator.transitionStateDuration(withTransitionState: transitionState, withPlaceId: placeId, name: coreType.rawValue)
-
-      case .transitionStateKnown:
-        feature = FeatureGenerator.transitionStateKnown(withTransitionState: transitionState, withPlaceId: placeId, name: coreType.rawValue)
-
       case .checkInOccurrences:
         feature = FeatureGenerator.checkInOccurrences(withPlaceId: placeId, fromDate: updated, name: coreType.rawValue)
 
       case .checkOutOccurrences:
         feature = FeatureGenerator.checkOutOccurrences(withPlaceId: placeId, fromDate: updated, name: coreType.rawValue)
 
-      case .placeRankMassPercentile:
-        feature = FeatureGenerator.placeRankMassPercentile(withPlaceId: placeId, name: coreType.rawValue)
+      case .currentTime:
+        feature = BasicFeatureGenerator.feature(fromDate: updated, name: coreType.rawValue)
+
+      case .medianDwellTime:
+        feature = FeatureGenerator.medianDwellTime(withPlaceId: placeId, name: coreType.rawValue)
 
       case .placeRankOutboundTransitionsPercentile:
         feature = FeatureGenerator.placeRankOutboundTransitionsPercentile(withPlaceId: placeId, name: coreType.rawValue)
 
+      case .placeRankMassPercentile:
+        feature = FeatureGenerator.placeRankMassPercentile(withPlaceId: placeId, name: coreType.rawValue)
+
       case .placeRankInboundTransitionsPercentile:
         feature = FeatureGenerator.placeRankInboundTransitionsPercentile(withPlaceId: placeId, name: coreType.rawValue)
+
+      case .transitionStateDuration:
+        feature = FeatureGenerator.transitionStateDuration(withTransitionState: transitionState, withPlaceId: placeId, name: coreType.rawValue)
+
+      case .transitionStateEnd:
+        feature = FeatureGenerator.transitionStateEnd(withTransitionState: transitionState, withPlaceId: placeId, name: coreType.rawValue)
+
+      case .transitionStateKnown:
+        feature = FeatureGenerator.transitionStateKnown(withTransitionState: transitionState, withPlaceId: placeId, name: coreType.rawValue)
+
+      case .transitionStateStart:
+        feature = FeatureGenerator.transitionStateStart(withTransitionState: transitionState, withPlaceId: placeId, name: coreType.rawValue)
+
+      case .weekdayOccurrenceProp:
+        feature = FeatureGenerator.weekdayOccurrenceProp(withPlaceId: placeId, name: coreType.rawValue)
+
       }
 
       state[coreType.rawValue] = feature
