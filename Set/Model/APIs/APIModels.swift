@@ -167,6 +167,22 @@ public enum SetEventType {
   case depart
 }
 
+public enum EventAction {
+  case enter
+  case exit
+}
+
+public enum EventState {
+  case place(type: SetPlaceType)
+  case trip(from: SetPlaceType, to: SetPlaceType)
+}
+
+public enum SetEventTiming {
+  case before(leadTime: TimeInterval)
+  case after(trailTime: TimeInterval)
+  case upon
+}
+
 public struct SetStateEvent {
   public let id: String
   public let location: CLLocationCoordinate2D
@@ -181,4 +197,10 @@ public struct SetStateEvent {
     self.eventType = eventType
     self.label = label
   }
+}
+
+public struct Context {
+  let eventTiming: SetEventTiming
+  let eventType: SetEventType
+  let placeType: SetPlaceType
 }
