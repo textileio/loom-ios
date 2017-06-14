@@ -470,6 +470,7 @@ public class SetSDK {
       allPlacesUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
       durationFF4BinNet.remoteLogUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
       homeFF1BinNet.remoteLogUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+      workFF1BinNet.remoteLogUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
 
       // Persist sketches to remote storage, only synced remotely if config says to
       syncSketches = SyncSketches(configuration: configuration)
