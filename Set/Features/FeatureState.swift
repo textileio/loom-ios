@@ -119,7 +119,7 @@ internal final class FeatureState {
     state = result.state
 
     // Feed registered nets with new features
-    feed()
+    feed(updated: result.updated)
 
     // Update updated
     latestUpdate.value = result.updated
@@ -313,9 +313,7 @@ internal final class FeatureState {
     return (state, updated)
   }
 
-  private func feed() {
-    guard let updated = latestUpdate.value else { return }
-
+  private func feed(updated: Date) {
     // Collect the nets requested features and feed them as a collection
     for net in nets {
       var features: [SetFeature?] = []
