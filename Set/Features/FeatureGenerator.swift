@@ -107,6 +107,25 @@ internal struct FeatureGenerator {
     return nil
   }
 
+  static func reachabilityState(withPlaceId placeId: String, name: String) -> SetFeature {
+    /*
+     returns 2 one-hot columns
+     - wifi 0/1
+     - cell 0/1
+     */
+
+    let reachabilityService = try! DefaultReachabilityService()
+    var oneHot: [Double] = [0, 0]
+    if reachabilityService._reachability.isReachableViaWiFi {
+      oneHot[0] = 1
+    }
+    if reachabilityService._reachability.isReachableViaWWAN {
+      oneHot[1] = 1
+    }
+    return BasicFeatureGenerator.feature(fromDoubles: oneHot, name: name, association: placeId, header: ["wifi", "wwan"])
+
+  }
+
   static func transitionStateEnd(withTransitionState transitionState: SetTransitionState?, withPlaceId placeId: String, name: String) -> SetFeature? {
     if let transitionState = transitionState {
       return BasicFeatureGenerator.feature(fromDate: transitionState.end, name: name, association: placeId)

@@ -8,7 +8,7 @@ internal struct WorkFF1BinNetConfig: SetNetConfiguration {
   let length = 1
   let activateFunction = "sigmoid"
   let learningRate: Float = 0.01
-  let coreFeatureTypes: [FeatureType] = [.placeRankMassPercentile, .placeRankOutboundTransitionsPercentile, .placeRankInboundTransitionsPercentile, .weekdayOccurrenceProp, .medianDwellTime]
+  let coreFeatureTypes: [FeatureType] = [.placeRankMassPercentile, .placeRankOutboundTransitionsPercentile, .placeRankInboundTransitionsPercentile, .weekdayOccurrenceProp, .medianDwellTime, .reachabilityState]
   let dynamicFeatureTypes: [(String, Int)] = []
   let startingBiases: [[Float]] = []
   let startingWeights: [[Float]] = []

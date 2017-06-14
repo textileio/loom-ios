@@ -3,6 +3,7 @@ import RxSwift
 
 internal enum FeatureType: String {
   case batteryState = "battery_state"
+  case reachabilityState = "reachability_state"
   case medianDwellTime = "median_dwell_time"
   case weekdayOccurrenceProp = "weekday_occurrence_proportion"
   case currentTime = "current_time"
@@ -19,6 +20,7 @@ internal enum FeatureType: String {
   // Features will be evaluated in this order
   static let all = [
     batteryState,
+    reachabilityState,
     medianDwellTime,
     weekdayOccurrenceProp,
     currentTime,
@@ -37,6 +39,8 @@ internal enum FeatureType: String {
     switch self {
     case .batteryState:
       return 5
+    case .reachabilityState:
+      return 2
     case .medianDwellTime:
       return 1
     case .weekdayOccurrenceProp:
@@ -161,6 +165,9 @@ internal final class FeatureState {
 
       case .placeRankInboundTransitionsPercentile:
         feature = FeatureGenerator.placeRankInboundTransitionsPercentile(withPlaceId: placeId, name: coreType.rawValue)
+
+      case .reachabilityState:
+        feature = FeatureGenerator.reachabilityState(withPlaceId: placeId, name: coreType.rawValue)
 
       case .transitionStateDuration:
         feature = FeatureGenerator.transitionStateDuration(withTransitionState: transitionState, withPlaceId: placeId, name: coreType.rawValue)
