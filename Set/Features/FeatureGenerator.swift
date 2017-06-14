@@ -115,7 +115,7 @@ internal struct FeatureGenerator {
      */
 
     let reachabilityService = try! DefaultReachabilityService()
-    var oneHot: [Double] = [
+    let oneHot: [Double] = [
       reachabilityService._reachability.isReachableViaWiFi ? 1 : 0,
       reachabilityService._reachability.isReachableViaWWAN ? 1 : 0]
     return BasicFeatureGenerator.feature(fromDoubles: oneHot, name: name, association: placeId, header: ["wifi", "wwan"])
