@@ -131,7 +131,7 @@ internal final class FeatureState {
     let set = SetSDK.instance
 
     let lastArrivalTransitionState = set.checkOutIn.getLastArrival()
-    let placeId = placeId ?? lastArrivalTransitionState?.id
+    let lastArrivalPlaceId = placeId ?? lastArrivalTransitionState?.id
 
     // Update the core state features
     for coreType in FeatureType.all {
@@ -160,7 +160,7 @@ internal final class FeatureState {
                              values: values,
                              vector: bins,
                              version: 1,
-                             association: placeId)
+                             association: lastArrivalPlaceId)
         UIDevice.current.isBatteryMonitoringEnabled = originalStatus
 
       case .medianDwellTime:
@@ -168,7 +168,7 @@ internal final class FeatureState {
          given a placeId
          returns the fraction, Median Dwell / 24h
          */
-        if let placeId = placeId {
+        if let placeId = lastArrivalPlaceId {
           var medianTime = [0.0]
           var medianTimeProp: [Float] = [0.0]
           if let median = set.dwellTimesSketch.median(id: placeId) {
@@ -191,7 +191,7 @@ internal final class FeatureState {
          e.g. [0.0, 0.0, 0.3, 0.6, 0.1, 0.0, 0.0] indicates
          that 30% of visits happen on Tue, 60% on Wed, 10% on Thur
          */
-        if let placeId = placeId, let weekdays = set.weekDaySketch.find(byAssociation: placeId) {
+        if let placeId = lastArrivalPlaceId, let weekdays = set.weekDaySketch.find(byAssociation: placeId) {
           var counts = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
           weekdays.bins.forEach({ bin in
             if bin.center <= 7.0 {
@@ -214,16 +214,16 @@ internal final class FeatureState {
 
       case .transitionStateStart:
         if let transitionState = lastArrivalTransitionState {
-          feature = BasicFeatureGenerator.feature(fromDate: transitionState.start, name: coreType.rawValue, association: placeId)
+          feature = BasicFeatureGenerator.feature(fromDate: transitionState.start, name: coreType.rawValue, association: lastArrivalPlaceId)
         }
 
       case .transitionStateEnd:
         if let transitionState = lastArrivalTransitionState {
-          feature = BasicFeatureGenerator.feature(fromDate: transitionState.end, name: coreType.rawValue, association: placeId)
+          feature = BasicFeatureGenerator.feature(fromDate: transitionState.end, name: coreType.rawValue, association: lastArrivalPlaceId)
         }
 
       case .transitionStateDuration:
-        if let transitionState = lastArrivalTransitionState, let placeId = placeId {
+        if let transitionState = lastArrivalTransitionState, let placeId = lastArrivalPlaceId {
           let bins = [0.0, 900.0, 3600.0, 28800.0, 57600.0]
           if let encoded = set.dwellTimesSketch.encode(id: placeId, duration: transitionState.duration, bins: bins) {
             feature = SetFeature(name: coreType.rawValue,
@@ -242,12 +242,12 @@ internal final class FeatureState {
 
       case .transitionStateKnown:
         if let transitionState = lastArrivalTransitionState {
-          feature = BasicFeatureGenerator.feature(fromBool: transitionState.type == .known, name: coreType.rawValue, association: placeId)
+          feature = BasicFeatureGenerator.feature(fromBool: transitionState.type == .known, name: coreType.rawValue, association: lastArrivalPlaceId)
         }
 
       case .checkInOccurrences:
         let bins = [0.0, 900.0, 3600.0, 28800.0, 57600.0, 86400.0]
-        if let placeId = placeId, let encoded = set.checkInSketch.encode(id: placeId, date: updated, bins: bins) {
+        if let placeId = lastArrivalPlaceId, let encoded = set.checkInSketch.encode(id: placeId, date: updated, bins: bins) {
           feature = SetFeature(name: coreType.rawValue,
                                created: Date(),
                                header: ["date"],
@@ -261,7 +261,7 @@ internal final class FeatureState {
 
       case .checkOutOccurrences:
         let bins = [0.0, 900.0, 3600.0, 28800.0, 57600.0, 86400.0]
-        if let placeId = placeId, let encoded = set.checkOutSketch.encode(id: placeId, date: updated, bins: bins) {
+        if let placeId = lastArrivalPlaceId, let encoded = set.checkOutSketch.encode(id: placeId, date: updated, bins: bins) {
           feature = SetFeature(name: coreType.rawValue,
                                created: Date(),
                                header: ["date"],
@@ -274,7 +274,7 @@ internal final class FeatureState {
         }
 
       case .placeRankMassPercentile:
-        if let placeId = placeId, let rankMassPercentile = set.placesSketch.rankMassPercentile(forId: placeId) {
+        if let placeId = lastArrivalPlaceId, let rankMassPercentile = set.placesSketch.rankMassPercentile(forId: placeId) {
           feature = SetFeature(name: coreType.rawValue,
                                created: Date(),
                                header: ["percentile"],
@@ -285,7 +285,7 @@ internal final class FeatureState {
         }
 
       case .placeRankOutboundTransitionsPercentile:
-        if let placeId = placeId, let rankOutboundPercentile = set.transitionsSketch.rankOutboundPercentile(forPlaceId: placeId) {
+        if let placeId = lastArrivalPlaceId, let rankOutboundPercentile = set.transitionsSketch.rankOutboundPercentile(forPlaceId: placeId) {
           feature = SetFeature(name: coreType.rawValue,
                                created: Date(),
                                header: ["percentile"],
@@ -296,7 +296,7 @@ internal final class FeatureState {
         }
 
       case .placeRankInboundTransitionsPercentile:
-        if let placeId = placeId, let rankInboundPercentile = set.transitionsSketch.rankInboundPercentile(forPlaceId: placeId) {
+        if let placeId = lastArrivalPlaceId, let rankInboundPercentile = set.transitionsSketch.rankInboundPercentile(forPlaceId: placeId) {
           feature = SetFeature(name: coreType.rawValue,
                                created: Date(),
                                header: ["percentile"],
