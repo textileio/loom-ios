@@ -1,25 +1,195 @@
 import Foundation
+import UIKit
 
-internal struct BasicFeatureGenerator {
+internal struct FeatureGenerator {
 
-  static func feature(fromDate date: Date, name: String, association: String? = nil) -> SetFeature {
+  static func batteryState(withPlaceId placeId: String, name: String) -> SetFeature {
+    /*
+     returns 4 one-hot columns and a 5th float
+     - .unknown
+     - .unplugged
+     - .charging
+     - .full
+     - raw percent-full
+     */
+    let originalStatus = UIDevice.current.isBatteryMonitoringEnabled
+    UIDevice.current.isBatteryMonitoringEnabled = true
+    var bins: [Float] = [0.0, 0.0, 0.0, 0.0, 0.0]
+    let hotBin = UIDevice.current.batteryState.rawValue
+    if hotBin < bins.count { bins[hotBin] = 1.0 }
+    bins[4] = UIDevice.current.batteryLevel
+    let values = [Double(hotBin), Double(bins[4])]
+    UIDevice.current.isBatteryMonitoringEnabled = originalStatus
     return SetFeature(name: name,
-                      created: Date(),
-                      header: ["date"],
-                      values: [date.timeIntervalSince1970],
-                      vector: date.encode().map { Float($0) },
-                      version: 1,
-                      association: association)
+                         created: Date(),
+                         header: ["state", "level"],
+                         values: values,
+                         vector: bins,
+                         version: 1,
+                         association: placeId)
   }
 
-  static func feature(fromBool bool: Bool, name: String, association: String? = nil) -> SetFeature {
-    return SetFeature(name: name,
-                      created: Date(),
-                      header: ["bool"],
-                      values: [bool ? 1.0: 0.0],
-                      vector: [Float(bool ? 1.0: 0.0)],
-                      version: 1,
-                      association: association)
+  static func checkInOccurrences(withPlaceId placeId: String, fromDate date: Date, name: String) -> SetFeature? {
+    let set = SetSDK.instance
+    let bins = [0.0, 900.0, 3600.0, 28800.0, 57600.0, 86400.0]
+    if let encoded = set.checkInSketch.encode(id: placeId, date: date, bins: bins) {
+      return SetFeature(name: name,
+                           created: Date(),
+                           header: ["date"],
+                           values: encoded.0,
+                           vector: encoded.1.map {
+                            Float($0)
+        },
+                           version: 1,
+                           association: placeId)
+    }
+    return nil
+  }
+
+  static func checkOutOccurrences(withPlaceId placeId: String, fromDate date: Date, name: String) -> SetFeature? {
+    let set = SetSDK.instance
+    let bins = [0.0, 900.0, 3600.0, 28800.0, 57600.0, 86400.0]
+    if let encoded = set.checkOutSketch.encode(id: placeId, date: date, bins: bins) {
+      return SetFeature(name: name,
+                        created: Date(),
+                        header: ["date"],
+                        values: encoded.0,
+                        vector: encoded.1.map {
+                          Float($0)
+        },
+                        version: 1,
+                        association: placeId)
+    }
+    return nil
+  }
+
+  static func medianDwellTime(withPlaceId placeId: String, name: String) -> SetFeature? {
+    let set = SetSDK.instance
+    /*
+     given a placeId
+     returns the fraction, Median Dwell / 24h
+     */
+    if let median = set.dwellTimesSketch.median(id: placeId) {
+      let medianTime = median.0
+      let medianTimeProp = median.1.map{ Float($0) }
+      return SetFeature(name: name,
+                           created: Date(),
+                           header: ["median"],
+                           values: medianTime,
+                           vector: medianTimeProp,
+                           version: 1,
+                           association: placeId)
+    }
+    return nil
+  }
+
+  static func placeRankInboundTransitionsPercentile(withPlaceId placeId: String, name: String) -> SetFeature? {
+    let set = SetSDK.instance
+    if let rankInboundPercentile = set.transitionsSketch.rankInboundPercentile(forPlaceId: placeId) {
+      return BasicFeatureGenerator.feature(fromDoubles: [rankInboundPercentile], name: name, association: placeId, header: ["percentile"])
+    }
+    return nil
+  }
+
+  static func placeRankOutboundTransitionsPercentile(withPlaceId placeId: String, name: String) -> SetFeature? {
+    let set = SetSDK.instance
+    if let rankOutboundPercentile = set.transitionsSketch.rankOutboundPercentile(forPlaceId: placeId) {
+      return BasicFeatureGenerator.feature(fromDoubles: [rankOutboundPercentile], name: name, association: placeId, header: ["percentile"])
+    }
+    return nil
+  }
+
+  static func placeRankMassPercentile(withPlaceId placeId: String, name: String) -> SetFeature? {
+    let set = SetSDK.instance
+    if let rankMassPercentile = set.placesSketch.rankMassPercentile(forId: placeId) {
+      return BasicFeatureGenerator.feature(fromDoubles: [rankMassPercentile], name: name, association: placeId, header: ["percentile"])
+    }
+    return nil
+  }
+
+  static func reachabilityState(withPlaceId placeId: String, name: String) -> SetFeature {
+    /*
+     returns 2 one-hot columns
+     - wifi 0/1
+     - cell 0/1
+     */
+
+    let reachabilityService = try! DefaultReachabilityService()
+    let oneHot: [Double] = [
+      reachabilityService._reachability.isReachableViaWiFi ? 1 : 0,
+      reachabilityService._reachability.isReachableViaWWAN ? 1 : 0]
+    return BasicFeatureGenerator.feature(fromDoubles: oneHot, name: name, association: placeId, header: ["wifi", "wwan"])
+
+  }
+
+  static func transitionStateEnd(withTransitionState transitionState: SetTransitionState?, withPlaceId placeId: String, name: String) -> SetFeature? {
+    if let transitionState = transitionState {
+      return BasicFeatureGenerator.feature(fromDate: transitionState.end, name: name, association: placeId)
+    }
+    return nil
+  }
+
+  static func transitionStateDuration(withTransitionState transitionState: SetTransitionState?, withPlaceId placeId: String, name: String) -> SetFeature? {
+    let set = SetSDK.instance
+    if let transitionState = transitionState {
+      let bins = [0.0, 900.0, 3600.0, 28800.0, 57600.0]
+      if let encoded = set.dwellTimesSketch.encode(id: placeId, duration: transitionState.duration, bins: bins) {
+        return SetFeature(name: name,
+                             created: Date(),
+                             header: bins.map {
+                              String($0)
+          },
+                             values: encoded.0,
+                             vector: encoded.1.map {
+                              Float($0)
+          },
+                             version: 1,
+                             association: placeId)
+      }
+    }
+    return nil
+  }
+
+  static func transitionStateKnown(withTransitionState transitionState: SetTransitionState?, withPlaceId placeId: String, name: String) -> SetFeature? {
+    if let transitionState = transitionState {
+      return BasicFeatureGenerator.feature(fromBool: transitionState.type == .known, name: name, association: placeId)
+    }
+    return nil
+  }
+
+  static func transitionStateStart(withTransitionState transitionState: SetTransitionState?, withPlaceId placeId: String, name: String) -> SetFeature? {
+    if let transitionState = transitionState {
+      return BasicFeatureGenerator.feature(fromDate: transitionState.end, name: name, association: placeId)
+    }
+    return nil
+  }
+
+  static func weekdayOccurrenceProp(withPlaceId placeId: String, name: String) -> SetFeature? {
+    let set = SetSDK.instance
+    /*
+     given a placeId
+     returns the relative frequency for each day-bin
+     e.g. [0.0, 0.0, 0.3, 0.6, 0.1, 0.0, 0.0] indicates
+     that 30% of visits happen on Tue, 60% on Wed, 10% on Thur
+     */
+    if let weekdays = set.weekDaySketch.find(byAssociation: placeId) {
+      var counts = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      weekdays.bins.forEach({ bin in
+        if bin.center <= 7.0 {
+          counts[Int(bin.center) - 1] += Double(bin.count)
+        }
+      })
+      let total = Float(counts.reduce(0) { $0 + $1})
+      let props = counts.map { Float($0) / total }
+      return SetFeature(name: name,
+                           created: Date(),
+                           header: ["weekday_proportion"],
+                           values: counts,
+                           vector: props,
+                           version: 1,
+                           association: placeId)
+    }
+    return nil
   }
 
 }

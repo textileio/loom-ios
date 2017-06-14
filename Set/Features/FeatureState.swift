@@ -1,9 +1,9 @@
 import Foundation
 import RxSwift
-import UIKit
 
 internal enum FeatureType: String {
   case batteryState = "battery_state"
+  case reachabilityState = "reachability_state"
   case medianDwellTime = "median_dwell_time"
   case weekdayOccurrenceProp = "weekday_occurrence_proportion"
   case currentTime = "current_time"
@@ -20,6 +20,7 @@ internal enum FeatureType: String {
   // Features will be evaluated in this order
   static let all = [
     batteryState,
+    reachabilityState,
     medianDwellTime,
     weekdayOccurrenceProp,
     currentTime,
@@ -38,6 +39,8 @@ internal enum FeatureType: String {
     switch self {
     case .batteryState:
       return 5
+    case .reachabilityState:
+      return 2
     case .medianDwellTime:
       return 1
     case .weekdayOccurrenceProp:
@@ -133,7 +136,6 @@ internal final class FeatureState {
   func generate(coreTypes: [FeatureType], placeId: String, transitionState: SetTransitionState? = nil) -> (state: [String: SetFeature?], updated: Date) {
     let updated = Date()
     var state: [String: SetFeature?] = [:]
-    let set = SetSDK.instance
 
     // Update the core state features
     for coreType in FeatureType.all {
@@ -141,169 +143,47 @@ internal final class FeatureState {
       switch coreType {
 
       case .batteryState:
-        /* 
-        returns 4 one-hot columns and a 5th float
-         - .unknown
-         - .unplugged
-         - .charging
-         - .full
-         - raw percent-full
-        */
-        let originalStatus = UIDevice.current.isBatteryMonitoringEnabled
-        UIDevice.current.isBatteryMonitoringEnabled = true
-        var bins: [Float] = [0.0, 0.0, 0.0, 0.0, 0.0]
-        let hotBin = UIDevice.current.batteryState.rawValue
-        if hotBin < bins.count { bins[hotBin] = 1.0 }
-        bins[4] = UIDevice.current.batteryLevel
-        let values = [Double(hotBin), Double(bins[4])]
-        feature = SetFeature(name: coreType.rawValue,
-                             created: Date(),
-                             header: ["state", "level"],
-                             values: values,
-                             vector: bins,
-                             version: 1,
-                             association: placeId)
-        UIDevice.current.isBatteryMonitoringEnabled = originalStatus
+        feature = FeatureGenerator.batteryState(withPlaceId: placeId, name: coreType.rawValue)
 
-      case .medianDwellTime:
-        /*
-         given a placeId
-         returns the fraction, Median Dwell / 24h
-         */
-        var medianTime = [0.0]
-        var medianTimeProp: [Float] = [0.0]
-        if let median = set.dwellTimesSketch.median(id: placeId) {
-          medianTime = median.0
-          medianTimeProp = median.1.map{ Float($0) }
-        }
-        feature = SetFeature(name: coreType.rawValue,
-                             created: Date(),
-                             header: ["median"],
-                             values: medianTime,
-                             vector: medianTimeProp,
-                             version: 1,
-                             association: placeId)
-      case .weekdayOccurrenceProp:
-        /*
-         given a placeId
-         returns the relative frequency for each day-bin 
-         e.g. [0.0, 0.0, 0.3, 0.6, 0.1, 0.0, 0.0] indicates
-         that 30% of visits happen on Tue, 60% on Wed, 10% on Thur
-         */
-        if let weekdays = set.weekDaySketch.find(byAssociation: placeId) {
-          var counts = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
-          weekdays.bins.forEach({ bin in
-            if bin.center <= 7.0 {
-              counts[Int(bin.center) - 1] += Double(bin.count)
-            }
-          })
-          let total = Float(counts.reduce(0) { $0 + $1})
-          let props = counts.map { Float($0) / total }
-          feature = SetFeature(name: coreType.rawValue,
-                               created: Date(),
-                               header: ["weekday_proportion"],
-                               values: counts,
-                               vector: props,
-                               version: 1,
-                               association: placeId)
-        }
+      case .checkInOccurrences:
+        feature = FeatureGenerator.checkInOccurrences(withPlaceId: placeId, fromDate: updated, name: coreType.rawValue)
+
+      case .checkOutOccurrences:
+        feature = FeatureGenerator.checkOutOccurrences(withPlaceId: placeId, fromDate: updated, name: coreType.rawValue)
 
       case .currentTime:
         feature = BasicFeatureGenerator.feature(fromDate: updated, name: coreType.rawValue)
 
-      case .transitionStateStart:
-        if let transitionState = transitionState {
-          feature = BasicFeatureGenerator.feature(fromDate: transitionState.start, name: coreType.rawValue, association: placeId)
-        }
-
-      case .transitionStateEnd:
-        if let transitionState = transitionState {
-          feature = BasicFeatureGenerator.feature(fromDate: transitionState.end, name: coreType.rawValue, association: placeId)
-        }
-
-      case .transitionStateDuration:
-        if let transitionState = transitionState {
-          let bins = [0.0, 900.0, 3600.0, 28800.0, 57600.0]
-          if let encoded = set.dwellTimesSketch.encode(id: placeId, duration: transitionState.duration, bins: bins) {
-            feature = SetFeature(name: coreType.rawValue,
-                                 created: Date(),
-                                 header: bins.map {
-                                   String($0)
-                                 },
-                                 values: encoded.0,
-                                 vector: encoded.1.map {
-                                   Float($0)
-                                 },
-                                 version: 1,
-                                 association: placeId)
-          }
-        }
-
-      case .transitionStateKnown:
-        if let transitionState = transitionState {
-          feature = BasicFeatureGenerator.feature(fromBool: transitionState.type == .known, name: coreType.rawValue, association: placeId)
-        }
-
-      case .checkInOccurrences:
-        let bins = [0.0, 900.0, 3600.0, 28800.0, 57600.0, 86400.0]
-        if let encoded = set.checkInSketch.encode(id: placeId, date: updated, bins: bins) {
-          feature = SetFeature(name: coreType.rawValue,
-                               created: Date(),
-                               header: ["date"],
-                               values: encoded.0,
-                               vector: encoded.1.map {
-                                 Float($0)
-                               },
-                               version: 1,
-                               association: placeId)
-        }
-
-      case .checkOutOccurrences:
-        let bins = [0.0, 900.0, 3600.0, 28800.0, 57600.0, 86400.0]
-        if let encoded = set.checkOutSketch.encode(id: placeId, date: updated, bins: bins) {
-          feature = SetFeature(name: coreType.rawValue,
-                               created: Date(),
-                               header: ["date"],
-                               values: encoded.0,
-                               vector: encoded.1.map {
-                                 Float($0)
-                               },
-                               version: 1,
-                               association: placeId)
-        }
-
-      case .placeRankMassPercentile:
-        if let rankMassPercentile = set.placesSketch.rankMassPercentile(forId: placeId) {
-          feature = SetFeature(name: coreType.rawValue,
-                               created: Date(),
-                               header: ["percentile"],
-                               values: [rankMassPercentile],
-                               vector: [Float(rankMassPercentile)],
-                               version: 1,
-                               association: placeId)
-        }
+      case .medianDwellTime:
+        feature = FeatureGenerator.medianDwellTime(withPlaceId: placeId, name: coreType.rawValue)
 
       case .placeRankOutboundTransitionsPercentile:
-        if let rankOutboundPercentile = set.transitionsSketch.rankOutboundPercentile(forPlaceId: placeId) {
-          feature = SetFeature(name: coreType.rawValue,
-                               created: Date(),
-                               header: ["percentile"],
-                               values: [rankOutboundPercentile],
-                               vector: [Float(rankOutboundPercentile)],
-                               version: 1,
-                               association: placeId)
-        }
+        feature = FeatureGenerator.placeRankOutboundTransitionsPercentile(withPlaceId: placeId, name: coreType.rawValue)
+
+      case .placeRankMassPercentile:
+        feature = FeatureGenerator.placeRankMassPercentile(withPlaceId: placeId, name: coreType.rawValue)
 
       case .placeRankInboundTransitionsPercentile:
-        if let rankInboundPercentile = set.transitionsSketch.rankInboundPercentile(forPlaceId: placeId) {
-          feature = SetFeature(name: coreType.rawValue,
-                               created: Date(),
-                               header: ["percentile"],
-                               values: [rankInboundPercentile],
-                               vector: [Float(rankInboundPercentile)],
-                               version: 1,
-                               association: placeId)
-        }
+        feature = FeatureGenerator.placeRankInboundTransitionsPercentile(withPlaceId: placeId, name: coreType.rawValue)
+
+      case .reachabilityState:
+        feature = FeatureGenerator.reachabilityState(withPlaceId: placeId, name: coreType.rawValue)
+
+      case .transitionStateDuration:
+        feature = FeatureGenerator.transitionStateDuration(withTransitionState: transitionState, withPlaceId: placeId, name: coreType.rawValue)
+
+      case .transitionStateEnd:
+        feature = FeatureGenerator.transitionStateEnd(withTransitionState: transitionState, withPlaceId: placeId, name: coreType.rawValue)
+
+      case .transitionStateKnown:
+        feature = FeatureGenerator.transitionStateKnown(withTransitionState: transitionState, withPlaceId: placeId, name: coreType.rawValue)
+
+      case .transitionStateStart:
+        feature = FeatureGenerator.transitionStateStart(withTransitionState: transitionState, withPlaceId: placeId, name: coreType.rawValue)
+
+      case .weekdayOccurrenceProp:
+        feature = FeatureGenerator.weekdayOccurrenceProp(withPlaceId: placeId, name: coreType.rawValue)
+
       }
 
       state[coreType.rawValue] = feature
