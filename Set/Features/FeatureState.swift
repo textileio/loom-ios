@@ -160,7 +160,7 @@ internal final class FeatureState {
                              values: values,
                              vector: bins,
                              version: 1,
-                             association: lastArrivalPlaceId)
+                             association: nil)
         UIDevice.current.isBatteryMonitoringEnabled = originalStatus
 
       case .medianDwellTime:
