@@ -15,6 +15,10 @@ internal protocol SetNetConfiguration {
   var learningRate: Float { get }
   var coreFeatureTypes: [FeatureType] { get }
   var dynamicFeatureTypes: [(String, Int)] { get } // dynamic feature type name, vector length
+  // A set of feature type names and their columns as 1 hot masks. 
+  // 0 is mask, 1 is keep
+  // any features without masks will be considered in full
+  var columnMasks: [SetVectorMask] { get }
   var version: Int { get }
   var startingBiases: [[Float]] { get }
   var startingWeights: [[Float]] { get }
@@ -35,6 +39,8 @@ internal final class SetNet {
   private(set) var logs: [SetNetLog]
   private let inputVectorLength: Int
   private let network: FeedfowardNeuralNetwork!
+  // converts the columnMasks to an n-length 1 hot of columsn for input
+  private let vectorMask: [Int]
   let config: SetNetConfiguration
 
   lazy private(set) var localLogUpdates: Observable<SketchUpdate<SetNetLog>> = self.latestLocalLogUpdate
@@ -54,13 +60,37 @@ internal final class SetNet {
   init(configuration: SetNetConfiguration, logs: [SetNetLog] = []) {
     self.config = configuration
     self.logs = logs
-
-    var inputVectorLength = FeatureState.vectorLength(types: config.coreFeatureTypes)
-    for type in config.dynamicFeatureTypes {
-      inputVectorLength += type.1
+    var mask = [Int]()
+    for type in config.coreFeatureTypes {
+      // Handles recording any column masks
+      if let column = config.columnMasks.filter({ $0.name == type.rawValue }).first {
+        guard column.mask.count == type.vectorLength else {
+          fatalError("Masks with incorrect vector size")
+        }
+        // if so, update our running mask
+        mask += column.mask
+      } else {
+        // if not, update our mask with all 1s
+        mask += [Int](repeating: 1, count: type.vectorLength)
+      }
     }
-    self.inputVectorLength = inputVectorLength
-    let networkSize: [Int] = [inputVectorLength] + config.layers + [config.length]
+    for type in config.dynamicFeatureTypes {
+      // Handles recording any column masks
+      if let column = config.columnMasks.filter({ $0.name == type.0 }).first {
+        guard column.mask.count == type.1 else {
+          fatalError("Masks with incorrect vector size")
+        }
+        // if so, update our running mask
+        mask += column.mask
+      } else {
+        // if not, update our mask with all 1s
+        mask += [Int](repeating: 1, count: type.1)
+      }
+    }
+
+    self.vectorMask = mask
+    self.inputVectorLength = mask.count
+    let networkSize: [Int] = [mask.count] + config.layers + [config.length]
     self.network = FeedfowardNeuralNetwork(size: networkSize, activateFunction: config.activateFunction)
     if config.startingBiases.count > 0 || config.startingWeights.count > 0 {
       if !self.network.updateNetwork(biases: config.startingBiases, weights: config.startingWeights) {
@@ -70,7 +100,7 @@ internal final class SetNet {
   }
 
   func execute(collection: SetFeatureCollection) -> SetNetLog? {
-    let input = collection.toVector()
+    let input = collection.toVector(withMask: self.vectorMask)
     guard input.count == inputVectorLength else { return nil }
 
     // Feed collection vector into the network
@@ -131,7 +161,7 @@ internal final class SetNet {
 
       // Back-propagate with the corrected output
       if let target = log.correction {
-        network.backpropagate(log.input.toVector(), target: target.vector, learningRate: config.learningRate)
+        network.backpropagate(log.input.toVector(withMask: self.vectorMask), target: target.vector, learningRate: config.learningRate)
       }
     }
 

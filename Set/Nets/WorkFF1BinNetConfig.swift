@@ -10,6 +10,7 @@ internal struct WorkFF1BinNetConfig: SetNetConfiguration {
   let learningRate: Float = 0.01
   let coreFeatureTypes: [FeatureType] = [.placeRankMassPercentile, .placeRankOutboundTransitionsPercentile, .placeRankInboundTransitionsPercentile, .weekdayOccurrenceProp, .medianDwellTime, .reachabilityState, .batteryState]
   let dynamicFeatureTypes: [(String, Int)] = []
+  let columnMasks: [SetVectorMask] = []
   let startingBiases: [[Float]] = []
   let startingWeights: [[Float]] = []
   let version = 1
