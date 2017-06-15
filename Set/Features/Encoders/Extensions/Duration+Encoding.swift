@@ -5,7 +5,6 @@ extension Durations {
   func encode(id: String, duration: Double, bins: [Double]) -> ([Double], [Double])? {
     var values = Array.init(repeating: 0.0, count: bins.count)
     var results = Array.init(repeating: -0.5, count: bins.count)
-
     guard let hist = self.find(byAssociation: id) else { return nil }
     var left = 0.0
     for i in 0..<bins.count {
