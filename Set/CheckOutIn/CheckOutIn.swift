@@ -24,7 +24,7 @@ class SetCheckOutIn {
     .map { return SetBooleanStatus(id: "SetArrivalStatus", status: $0) }
     .share()
 
-  private let stateChange = Variable<(SetTransitionState, SetTransitionState)?>(nil)
+  let stateChange = Variable<(SetTransitionState, SetTransitionState)?>(nil)
   lazy private(set) var stateChanges: Observable<(SetTransitionState, SetTransitionState)> = self.stateChange
     .asObservable()
     .filter { $0 != nil }
