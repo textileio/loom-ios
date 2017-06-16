@@ -6,22 +6,26 @@ internal enum SetNetCapability {
   case learn
 }
 
+internal struct SetNetLayerConfiguration {
+  let name: String
+  let activation: DifferentiableActivation
+  let weights: Matrix<Double>
+  let biases: Matrix<Double>
+}
+
 internal protocol SetNetConfiguration {
   var name: String { get }
   var header: [String] { get }
-  var layers: [Int] { get }
-  var length: Int { get }
-  var activateFunction: String { get }
-  var learningRate: Float { get }
+
+  var layers: [SetNetLayerConfiguration] { get }
+  var optimizer: SGD? { get }
+
   var coreFeatureTypes: [FeatureType] { get }
   var dynamicFeatureTypes: [(String, Int)] { get } // dynamic feature type name, vector length
-  // A set of feature type names and their columns as 1 hot masks. 
-  // 0 is mask, 1 is keep
-  // any features without masks will be considered in full
-  var columnMasks: [SetVectorMask] { get }
+  var columnMasks: [FeatureVectorMask] { get }
+  var outputVectorSize: Int { get }
+
   var version: Int { get }
-  var startingBiases: [[Float]] { get }
-  var startingWeights: [[Float]] { get }
   var capabilities: [SetNetCapability] { get }
 
   func interpret(collection: SetFeatureCollection, output: FeatureVector) -> (association: String?, values: [Double])?
@@ -29,6 +33,12 @@ internal protocol SetNetConfiguration {
 }
 
 extension SetNetConfiguration {
+
+  var outputVectorSize: Int {
+    guard let lastLayer = layers.last else { return 0 }
+    return lastLayer.weights.columns
+  }
+
   func validate(logs: [SetNetLog], value: Double, date: Date, association: String?) -> [SetNetLog] {
     return []
   }
@@ -38,9 +48,9 @@ internal final class SetNet {
 
   private(set) var logs: [SetNetLog]
   private let inputVectorLength: Int
-  private let network: FeedfowardNeuralNetwork!
-  // converts the columnMasks to an n-length 1 hot of columsn for input
   private let vectorMask: [Int]
+  private let network: Model
+
   let config: SetNetConfiguration
 
   lazy private(set) var localLogUpdates: Observable<SketchUpdate<SetNetLog>> = self.latestLocalLogUpdate
@@ -60,42 +70,36 @@ internal final class SetNet {
   init(configuration: SetNetConfiguration, logs: [SetNetLog] = []) {
     self.config = configuration
     self.logs = logs
-    var mask = [Int]()
-    for type in config.coreFeatureTypes {
-      // Handles recording any column masks
-      if let column = config.columnMasks.filter({ $0.name == type.rawValue }).first {
-        guard column.mask.count == type.vectorLength else {
-          fatalError("Masks with incorrect vector size")
-        }
-        // if so, update our running mask
-        mask += column.mask
-      } else {
-        // if not, update our mask with all 1s
-        mask += [Int](repeating: 1, count: type.vectorLength)
-      }
-    }
-    for type in config.dynamicFeatureTypes {
-      // Handles recording any column masks
-      if let column = config.columnMasks.filter({ $0.name == type.0 }).first {
+
+    // Build the vector mask
+    var mask: [Int] = []
+    let allTypes = config.coreFeatureTypes.map { ($0.rawValue, $0.vectorLength) } + config.dynamicFeatureTypes.map { $0 }
+    for type in allTypes {
+      if let column = config.columnMasks.first(where: { $0.name == type.0 }) {
         guard column.mask.count == type.1 else {
-          fatalError("Masks with incorrect vector size")
+          fatalError("Found mask with incorrect vector size")
         }
-        // if so, update our running mask
         mask += column.mask
       } else {
-        // if not, update our mask with all 1s
         mask += [Int](repeating: 1, count: type.1)
       }
     }
-
     self.vectorMask = mask
     self.inputVectorLength = mask.count
-    let networkSize: [Int] = [mask.count] + config.layers + [config.length]
-    self.network = FeedfowardNeuralNetwork(size: networkSize, activateFunction: config.activateFunction)
-    if config.startingBiases.count > 0 || config.startingWeights.count > 0 {
-      if !self.network.updateNetwork(biases: config.startingBiases, weights: config.startingWeights) {
-        fatalError("Update network failed")
-      }
+
+    guard let firstLayer = config.layers.first else {
+      fatalError("Net missing first layer")
+    }
+
+    self.network = Model(inputSize: firstLayer.weights.rows, optimizer: config.optimizer)
+    for layer in config.layers {
+      self.network.add(layer: Dense(units: layer.weights.columns,
+                                    activation: layer.activation,
+                                    kernelInitializer: External(external: layer.weights),
+                                    biasInitializer: External(external: layer.biases)))
+    }
+    if let optimizer = config.optimizer {
+      optimizer.setCache(layers: self.network.layers)
     }
   }
 
@@ -104,7 +108,7 @@ internal final class SetNet {
     guard input.count == inputVectorLength else { return nil }
 
     // Feed collection vector into the network
-    let result = network.feedforward(input)
+    let result = network.predict(input: [input])
 
     // Get the output bins and interpret the result values
     guard
@@ -121,7 +125,7 @@ internal final class SetNet {
                              version: config.version,
                              association: interpretation.association)
 
-    // Add a log
+    // Create a log
     return SetNetLog(name: config.name, created: collection.created, input: collection, output: feature)
   }
 
@@ -160,8 +164,11 @@ internal final class SetNet {
       remoteUpdate.changed.insert(log)
 
       // Back-propagate with the corrected output
+      // TODO: Do this for all logs not just corrected
+      // TODO: What to do with the output?
       if let target = log.correction {
-        network.backpropagate(log.input.toVector(withMask: self.vectorMask), target: target.vector, learningRate: config.learningRate)
+        _ = network.train(input: Matrix<Double>([log.input.toVector(withMask: vectorMask)]),
+                          target: Matrix<Double>([target.vector]))
       }
     }
 

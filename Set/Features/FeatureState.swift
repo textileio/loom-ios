@@ -3,68 +3,68 @@ import RxSwift
 
 internal enum FeatureType: String {
   case batteryState = "battery_state"
-  case reachabilityState = "reachability_state"
-  case medianDwellTime = "median_dwell_time"
-  case weekdayOccurrenceProp = "weekday_occurrence_proportion"
-  case currentTime = "current_time"
-  case transitionStateStart = "transition_state_start"
-  case transitionStateEnd = "transition_state_end"
-  case transitionStateDuration = "transition_state_duration"
-  case transitionStateKnown = "transition_state_known"
   case checkInOccurrences = "check_in_occurrences"
   case checkOutOccurrences = "check_out_occurrences"
+  case currentTime = "current_time"
+  case medianDwellTime = "median_dwell_time"
+  case placeRankInboundTransitionsPercentile = "place_rank_inbound_transitions_percentile"
   case placeRankMassPercentile = "place_rank_mass_percentile"
   case placeRankOutboundTransitionsPercentile = "place_rank_outbound_transitions_percentile"
-  case placeRankInboundTransitionsPercentile = "place_rank_inbound_transitions_percentile"
+  case reachabilityState = "reachability_state"
+  case transitionStateDuration = "transition_state_duration"
+  case transitionStateEnd = "transition_state_end"
+  case transitionStateKnown = "transition_state_known"
+  case transitionStateStart = "transition_state_start"
+  case weekdayOccurrenceProp = "weekday_occurrence_proportion"
 
-  // Features will be evaluated in this order
+  // Features will be evaluated in this order (alphabetical)
   static let all = [
     batteryState,
-    reachabilityState,
-    medianDwellTime,
-    weekdayOccurrenceProp,
-    currentTime,
-    transitionStateStart,
-    transitionStateEnd,
-    transitionStateDuration,
-    transitionStateKnown,
     checkInOccurrences,
     checkOutOccurrences,
+    currentTime,
+    medianDwellTime,
+    placeRankInboundTransitionsPercentile,
     placeRankMassPercentile,
     placeRankOutboundTransitionsPercentile,
-    placeRankInboundTransitionsPercentile
+    reachabilityState,
+    transitionStateDuration,
+    transitionStateEnd,
+    transitionStateKnown,
+    transitionStateStart,
+    weekdayOccurrenceProp
   ]
 
   var vectorLength: Int {
     switch self {
     case .batteryState:
       return 5
-    case .reachabilityState:
-      return 2
-    case .medianDwellTime:
-      return 1
-    case .weekdayOccurrenceProp:
-      return 7
-    case .currentTime:
-      return 38
-    case .transitionStateStart:
-      return 38
-    case .transitionStateEnd:
-      return 38
-    case .transitionStateDuration:
-      return 5
-    case .transitionStateKnown:
-      return 1
     case .checkInOccurrences:
       return 5
     case .checkOutOccurrences:
       return 5
+    case .currentTime:
+      return 38
+    case .medianDwellTime:
+      return 1
+    case .reachabilityState:
+      return 2
+    case .placeRankInboundTransitionsPercentile:
+      return 1
     case .placeRankMassPercentile:
       return 1
     case .placeRankOutboundTransitionsPercentile:
       return 1
-    case .placeRankInboundTransitionsPercentile:
+    case .transitionStateDuration:
+      return 5
+    case .transitionStateEnd:
+      return 38
+    case .transitionStateKnown:
       return 1
+    case .transitionStateStart:
+      return 38
+    case .weekdayOccurrenceProp:
+      return 7
     }
   }
 }
@@ -157,14 +157,14 @@ internal final class FeatureState {
       case .medianDwellTime:
         feature = FeatureGenerator.medianDwellTime(withPlaceId: placeId, name: coreType.rawValue)
 
-      case .placeRankOutboundTransitionsPercentile:
-        feature = FeatureGenerator.placeRankOutboundTransitionsPercentile(withPlaceId: placeId, name: coreType.rawValue)
+      case .placeRankInboundTransitionsPercentile:
+        feature = FeatureGenerator.placeRankInboundTransitionsPercentile(withPlaceId: placeId, name: coreType.rawValue)
 
       case .placeRankMassPercentile:
         feature = FeatureGenerator.placeRankMassPercentile(withPlaceId: placeId, name: coreType.rawValue)
 
-      case .placeRankInboundTransitionsPercentile:
-        feature = FeatureGenerator.placeRankInboundTransitionsPercentile(withPlaceId: placeId, name: coreType.rawValue)
+      case .placeRankOutboundTransitionsPercentile:
+        feature = FeatureGenerator.placeRankOutboundTransitionsPercentile(withPlaceId: placeId, name: coreType.rawValue)
 
       case .reachabilityState:
         feature = FeatureGenerator.reachabilityState(withPlaceId: placeId, name: coreType.rawValue)
