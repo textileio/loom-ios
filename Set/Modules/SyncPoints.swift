@@ -1,5 +1,7 @@
 import RealmSwift
 import RxSwift
+import UIKit
+import UserNotifications
 
 class SyncPoints {
   
@@ -10,9 +12,11 @@ class SyncPoints {
 
   private let disposeBag = DisposeBag()
 
-  private let MinBatchSize = 48
-  private let MinBatchSizeNoWifi = 1000
-  private let MaxBatchSize = 1000
+  private let MinBatchSize = 72
+  private let MinBatchSizeNoBattery = 1000
+  private let MinBatchSizeNoWifi = 1500
+  private let MinBatchSizeNoBatteryNoWifi = 2000
+  private let MaxBatchSize = 500
   
   private lazy var syncPointsAction: Action<Void, Void> = Action(
     enabledIf: self.reachabilityService.reachability.map { $0.reachable },
@@ -44,11 +48,26 @@ class SyncPoints {
         case .unreachable:
           return Observable.empty() // This could throw an error?
         case .reachable(let viaWiFi):
-          if !viaWiFi && points.count < self.MinBatchSizeNoWifi {
+          // monitor battery for a second
+          let originalStatus = UIDevice.current.isBatteryMonitoringEnabled
+          UIDevice.current.isBatteryMonitoringEnabled = true
+          let onBattery = UIDevice.current.batteryState.rawValue >= 2
+          UIDevice.current.isBatteryMonitoringEnabled = originalStatus
+          // set battery monitoring back to original state
+          if !onBattery && !viaWiFi && points.count < self.MinBatchSizeNoBatteryNoWifi {
             return Observable.empty()
-          } else if viaWiFi && points.count < self.MinBatchSize {
+          } else if !onBattery && viaWiFi && points.count < self.MinBatchSizeNoBattery {
+            return Observable.empty()
+          } else if onBattery && !viaWiFi && points.count < self.MinBatchSizeNoWifi {
+            return Observable.empty()
+          } else if onBattery && viaWiFi && points.count < self.MinBatchSize {
             return Observable.empty()
           } else {
+            let content = UNMutableNotificationContent()
+            content.body = "Uploading points: " + String(points.count)
+            let request = UNNotificationRequest(identifier: "points", content: content, trigger: nil)
+            let center = UNUserNotificationCenter.current()
+            center.add(request)
             // Get up to max point and sync, calling recursively when done
             guard points.count > 0 else { return Observable.empty() }
             let endCount = min(self.MaxBatchSize, points.count)
