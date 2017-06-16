@@ -10,6 +10,11 @@ internal struct DurationFF4BinNetConfig: SetNetConfiguration {
   let learningRate: Float = 0.01
   let coreFeatureTypes: [FeatureType] = [.currentTime, .transitionStateStart, .transitionStateDuration, .transitionStateKnown, .checkInOccurrences, .checkOutOccurrences]
   let dynamicFeatureTypes: [(String, Int)] = []
+  let columnMasks: [SetVectorMask] = [
+    (name: "current_time", mask: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0]),
+    (name: "transition_state_start", mask: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]),
+    (name: "transition_state_known", mask: [0])
+  ]
   let version = 3
   let startingBiases: [[Float]] = []
   let startingWeights: [[Float]] = []

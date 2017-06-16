@@ -6,7 +6,7 @@ extension ObservableType where Self.E == SketchUpdate<Transition> {
     return self
       .flatMap { update -> Observable<(Transition, (Place, Place))?> in
         var transition: Transition? = nil
-        if let added = update.added.first,let currentLatest = currentLatest, added.lastObserved > currentLatest.0.lastObserved {
+        if let added = update.added.first,let currentLatest = currentLatest, added.lastObserved >= currentLatest.0.lastObserved {
           transition = added
         // if a single step can merge multiple places, should the following be updated?
         // i can't tell yet...
