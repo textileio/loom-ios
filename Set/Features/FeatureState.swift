@@ -111,7 +111,7 @@ internal final class FeatureState {
     state[net.config.name] = nil
   }
 
-  func onNext(handler: @escaping ([String: SetFeature?]) -> Void) {
+  func onNext(handler: @escaping ([String: SetFeature]) -> Void) {
     updated.subscribe(onNext: { _ in
       handler(self.state)
     })

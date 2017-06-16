@@ -178,7 +178,7 @@ internal struct FeatureGenerator {
     let foo = set.transitionsSketch.getTransition(leftId: startId, rightId: endId)
     return SetFeature(name: name,
                       created: Date(),
-                      header: ["weekday_proportion"],
+                      header: ["something"],
                       values: [Double](),
                       vector: FeatureVector(),
                       version: 1,

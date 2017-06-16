@@ -514,6 +514,10 @@ public class SetSDK {
     // Start the location service which will feed the whole system
     //--------------------------------------------------------------------------------------
     configuration.locationService.start()
+
+    featureState.onNext { state in
+      print(state[FeatureType.stateChange.rawValue])
+    }
   }
 
   private func createModelComponents() {
