@@ -16,6 +16,7 @@ internal enum FeatureType: String {
   case placeRankMassPercentile = "place_rank_mass_percentile"
   case placeRankOutboundTransitionsPercentile = "place_rank_outbound_transitions_percentile"
   case placeRankInboundTransitionsPercentile = "place_rank_inbound_transitions_percentile"
+  case stateChange = "state_change"
 
   // Features will be evaluated in this order
   static let all = [
@@ -32,7 +33,8 @@ internal enum FeatureType: String {
     checkOutOccurrences,
     placeRankMassPercentile,
     placeRankOutboundTransitionsPercentile,
-    placeRankInboundTransitionsPercentile
+    placeRankInboundTransitionsPercentile,
+    stateChange
   ]
 
   var vectorLength: Int {
@@ -65,6 +67,8 @@ internal enum FeatureType: String {
       return 1
     case .placeRankInboundTransitionsPercentile:
       return 1
+    case .stateChange:
+      return 2
     }
   }
 }
@@ -79,7 +83,7 @@ internal final class FeatureState {
     return length
   }
 
-  private var state: [String: SetFeature?] = [:]
+  private var state: [String: SetFeature] = [:]
 
   lazy private var updated: Observable<Date> = self.latestUpdate
       .asObservable()
@@ -128,9 +132,9 @@ internal final class FeatureState {
     latestUpdate.value = result.updated
   }
 
-  func generate(coreTypes: [FeatureType], placeId: String? = nil) -> (state: [String: SetFeature?], updated: Date) {
+  func generate(coreTypes: [FeatureType], placeId: String? = nil) -> (state: [String: SetFeature], updated: Date) {
     let updated = Date()
-    var state: [String: SetFeature?] = [:]
+    var state: [String: SetFeature] = [:]
     let set = SetSDK.instance
 
     let lastArrivalTransitionState = set.checkOutIn.getLastArrival()
@@ -182,6 +186,9 @@ internal final class FeatureState {
 
       case .weekdayOccurrenceProp:
         feature = FeatureGenerator.weekdayOccurrenceProp(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
+
+      case .stateChange:
+        feature = FeatureGenerator.stateChange(name: coreType.rawValue)
       }
 
       state[coreType.rawValue] = feature
@@ -206,9 +213,6 @@ internal final class FeatureState {
         guard let feature = state[type.0] else { return }
         features.append(feature)
       }
-
-      // Only report complete feature collections
-      guard (!features.contains { $0 == nil }) else { return }
 
       // Feed the net
       if let output = net.feed(collection: SetFeatureCollection(features: features.flatMap { $0 },

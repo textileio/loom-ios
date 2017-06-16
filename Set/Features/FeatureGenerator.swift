@@ -194,4 +194,20 @@ internal struct FeatureGenerator {
     return nil
   }
 
+  static func stateChange(name: String) -> SetFeature? {
+    let set = SetSDK.instance
+    guard let stateChange = SetSDK.instance.checkOutIn.stateChange.value,
+      let startId = stateChange.0.id,
+      let endId = stateChange.1.id
+      else { return nil }
+
+    let foo = set.transitionsSketch.getTransition(leftId: startId, rightId: endId)
+    return SetFeature(name: name,
+                      created: Date(),
+                      header: ["weekday_proportion"],
+                      values: [Double](),
+                      vector: FeatureVector(),
+                      version: 1,
+                      association: foo?.id)
+  }
 }
