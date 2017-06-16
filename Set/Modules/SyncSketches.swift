@@ -12,11 +12,11 @@ class SyncSketches {
 
   private let disposeBag = DisposeBag()
 
-  private let MinBatchSize = 72
-  private let MinBatchSizeNoBattery = 3000
-  private let MinBatchSizeNoWifi = 3500
+  private let MinBatchSize = 25
+  private let MinBatchSizeNoBattery = 2000
+  private let MinBatchSizeNoWifi = 3000
   private let MinBatchSizeNoBatteryNoWifi = 5000
-  private let MaxBatchSize = 500
+  private let MaxBatchSize = 50
 
   private lazy var syncSketchesAction: Action<Void, Void> = Action(
     enabledIf: self.reachabilityService.reachability.map { $0.reachable },
@@ -63,23 +63,15 @@ class SyncSketches {
           } else if onBattery && viaWiFi && actions.count < self.MinBatchSize {
             return Observable.empty()
           } else {
-            let content = UNMutableNotificationContent()
-            content.body = "Uploading actions: " + String(actions.count) + ", battery: " + String(onBattery) + ", wifi: " + String(viaWiFi)
-            let request = UNNotificationRequest(identifier: "actions_" + String(actions.count), content: content, trigger: nil)
-            let center = UNUserNotificationCenter.current()
-            center.add(request)
+            print(actions.count)
             // Get up to max and sync, calling recursively when done
             guard actions.count > 0 else { return Observable.empty() }
             let endCount = min(self.MaxBatchSize, actions.count)
             let actionsToUpload = actions[0..<endCount]
             let actionsArray = Array(actionsToUpload)
             if self.configuration.syncToServer {
-              //syncy
-              print(actionsArray.count)
               return self.apiClient.syncSketches(actionsArray)
             } else {
-              //syncy
-              print(actionsArray.count)
               return Observable.just(actionsArray)
             }
           }
@@ -94,8 +86,6 @@ class SyncSketches {
   }
 
   private func deleteObjects(_ objects: [Object]) -> Observable<Void> {
-    if true { print(objects.count) }
-
     return Observable.create { [weak self] observer in
       do {
         try self?.realm.safeWrite {
