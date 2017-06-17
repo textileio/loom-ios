@@ -53,27 +53,26 @@ class SyncPoints {
           UIDevice.current.isBatteryMonitoringEnabled = true
           let onBattery = UIDevice.current.batteryState.rawValue >= 2
           UIDevice.current.isBatteryMonitoringEnabled = originalStatus
+          let willSync = self.configuration.syncToServer
           // set battery monitoring back to original state
-          if !onBattery && !viaWiFi && points.count < self.MinBatchSizeNoBatteryNoWifi {
+          if willSync && !onBattery && !viaWiFi && points.count < self.MinBatchSizeNoBatteryNoWifi {
             return Observable.empty()
-          } else if !onBattery && viaWiFi && points.count < self.MinBatchSizeNoBattery {
+          } else if willSync && !onBattery && viaWiFi && points.count < self.MinBatchSizeNoBattery {
             return Observable.empty()
-          } else if onBattery && !viaWiFi && points.count < self.MinBatchSizeNoWifi {
+          } else if willSync && onBattery && !viaWiFi && points.count < self.MinBatchSizeNoWifi {
             return Observable.empty()
-          } else if onBattery && viaWiFi && points.count < self.MinBatchSize {
+          } else if willSync && onBattery && viaWiFi && points.count < self.MinBatchSize {
+            return Observable.empty()
+          } else if !willSync && points.count < self.MinBatchSize {
+            // only ensures that on non-sync it behaves with minbatch
             return Observable.empty()
           } else {
-            let content = UNMutableNotificationContent()
-            content.body = "Uploading points: " + String(points.count)
-            let request = UNNotificationRequest(identifier: "points", content: content, trigger: nil)
-            let center = UNUserNotificationCenter.current()
-            center.add(request)
             // Get up to max point and sync, calling recursively when done
             guard points.count > 0 else { return Observable.empty() }
             let endCount = min(self.MaxBatchSize, points.count)
             let pointsToUpload = points[0..<endCount]
             let pointsArray = Array(pointsToUpload)
-            if self.configuration.syncToServer {
+            if willSync {
               return self.apiClient.uploadPoints(pointsArray)
             } else {
               return Observable.just(pointsArray)

@@ -53,14 +53,18 @@ class SyncSketches {
           UIDevice.current.isBatteryMonitoringEnabled = true
           let onBattery = UIDevice.current.batteryState.rawValue >= 2
           UIDevice.current.isBatteryMonitoringEnabled = originalStatus
+          let willSync = self.configuration.syncToServer
           // set battery monitoring back to original state
-          if !onBattery && !viaWiFi && actions.count < self.MinBatchSizeNoBatteryNoWifi {
+          if willSync && !onBattery && !viaWiFi && actions.count < self.MinBatchSizeNoBatteryNoWifi {
             return Observable.empty()
-          } else if !onBattery && viaWiFi && actions.count < self.MinBatchSizeNoBattery {
+          } else if willSync && !onBattery && viaWiFi && actions.count < self.MinBatchSizeNoBattery {
             return Observable.empty()
-          } else if onBattery && !viaWiFi && actions.count < self.MinBatchSizeNoWifi {
+          } else if willSync && onBattery && !viaWiFi && actions.count < self.MinBatchSizeNoWifi {
             return Observable.empty()
-          } else if onBattery && viaWiFi && actions.count < self.MinBatchSize {
+          } else if willSync && onBattery && viaWiFi && actions.count < self.MinBatchSize {
+            return Observable.empty()
+          } else if !willSync && actions.count < self.MinBatchSize {
+            // only ensures that on non-sync it behaves with minbatch
             return Observable.empty()
           } else {
             // Get up to max and sync, calling recursively when done
@@ -68,7 +72,7 @@ class SyncSketches {
             let endCount = min(self.MaxBatchSize, actions.count)
             let actionsToUpload = actions[0..<endCount]
             let actionsArray = Array(actionsToUpload)
-            if self.configuration.syncToServer {
+            if willSync {
               return self.apiClient.syncSketches(actionsArray)
             } else {
               return Observable.just(actionsArray)
