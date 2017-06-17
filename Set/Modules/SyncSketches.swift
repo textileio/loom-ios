@@ -12,7 +12,7 @@ class SyncSketches {
 
   private let disposeBag = DisposeBag()
 
-  private let MinBatchSize = 25
+  private let MinBatchSize = 50
   private let MinBatchSizeNoBattery = 2000
   private let MinBatchSizeNoWifi = 3000
   private let MinBatchSizeNoBatteryNoWifi = 5000
@@ -63,7 +63,6 @@ class SyncSketches {
           } else if onBattery && viaWiFi && actions.count < self.MinBatchSize {
             return Observable.empty()
           } else {
-            print(actions.count)
             // Get up to max and sync, calling recursively when done
             guard actions.count > 0 else { return Observable.empty() }
             let endCount = min(self.MaxBatchSize, actions.count)
