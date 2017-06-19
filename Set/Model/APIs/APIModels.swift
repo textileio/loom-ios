@@ -200,6 +200,7 @@ public struct SetStateEvent {
 }
 
 public struct Context {
+  let id: String
   let eventTiming: SetEventTiming
   let eventType: SetEventType
   let placeType: SetPlaceType

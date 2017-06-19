@@ -72,6 +72,8 @@ public class SetSDK {
   internal var configuration: SetConfiguration!
   internal var apiClient: SetAPIClient!
 
+  internal let contextManager = ContextManager()
+
   internal var checkOutIn: SetCheckOutIn!
   internal var placesSketch: Places!
   internal var transitionsSketch: Transitions!
@@ -515,8 +517,8 @@ public class SetSDK {
     //--------------------------------------------------------------------------------------
     configuration.locationService.start()
 
-    featureState.onNext { state in
-      print(state[FeatureType.stateChange.rawValue])
+    featureState.onNext { [weak self] state in
+      self?.contextManager.processState(state)
     }
   }
 
