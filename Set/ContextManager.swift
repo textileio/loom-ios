@@ -37,6 +37,6 @@ class ContextManager {
   }
 
   func processState(_ state: [String : SetFeature]) {
-    print(state[FeatureType.stateChange.rawValue] ?? "none")
+    print(state[FeatureType.arrival.rawValue] ?? "none")
   }
 }

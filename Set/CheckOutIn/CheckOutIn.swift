@@ -43,7 +43,7 @@ class SetCheckOutIn {
     .map { $0! }
     .share()
 
-  private let departure = Variable<SetTransitionState?>(nil)
+  let departure = Variable<SetTransitionState?>(nil)
   lazy private(set) var departures: Observable<(SetTransitionState)> = self.departure
     .asObservable()
     .filter { $0 != nil }

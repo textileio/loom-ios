@@ -168,20 +168,29 @@ internal struct FeatureGenerator {
                          association: placeId)
   }
 
-  static func stateChange(name: String) -> SetFeature? {
-    let set = SetSDK.instance
-    guard let stateChange = SetSDK.instance.checkOutIn.stateChange.value,
-      let startId = stateChange.0.id,
-      let endId = stateChange.1.id
+  static func arrival(name: String) -> SetFeature? {
+    guard let arrival = SetSDK.instance.checkOutIn.arrival.value
       else { return nil }
 
-    let foo = set.transitionsSketch.getTransition(leftId: startId, rightId: endId)
     return SetFeature(name: name,
                       created: Date(),
-                      header: ["something"],
+                      header: ["some_arrival"],
                       values: [Double](),
                       vector: FeatureVector(),
                       version: 1,
-                      association: foo?.id)
+                      association: arrival.id)
+  }
+
+  static func departure(name: String) -> SetFeature? {
+    guard let departure = SetSDK.instance.checkOutIn.departure.value
+      else { return nil }
+
+    return SetFeature(name: name,
+                      created: Date(),
+                      header: ["some_departure"],
+                      values: [Double](),
+                      vector: FeatureVector(),
+                      version: 1,
+                      association: departure.id)
   }
 }

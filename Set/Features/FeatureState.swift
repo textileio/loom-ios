@@ -16,7 +16,8 @@ internal enum FeatureType: String {
   case placeRankMassPercentile = "place_rank_mass_percentile"
   case placeRankOutboundTransitionsPercentile = "place_rank_outbound_transitions_percentile"
   case placeRankInboundTransitionsPercentile = "place_rank_inbound_transitions_percentile"
-  case stateChange = "state_change"
+  case arrival = "arrival"
+  case departure = "departure"
 
   // Features will be evaluated in this order
   static let all = [
@@ -34,7 +35,8 @@ internal enum FeatureType: String {
     placeRankMassPercentile,
     placeRankOutboundTransitionsPercentile,
     placeRankInboundTransitionsPercentile,
-    stateChange
+    arrival,
+    departure
   ]
 
   var vectorLength: Int {
@@ -67,7 +69,9 @@ internal enum FeatureType: String {
       return 1
     case .placeRankInboundTransitionsPercentile:
       return 1
-    case .stateChange:
+    case .arrival:
+      return 2
+    case .departure:
       return 2
     }
   }
@@ -187,8 +191,11 @@ internal final class FeatureState {
       case .weekdayOccurrenceProp:
         feature = FeatureGenerator.weekdayOccurrenceProp(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
 
-      case .stateChange:
-        feature = FeatureGenerator.stateChange(name: coreType.rawValue)
+      case .arrival:
+        feature = FeatureGenerator.arrival(name: coreType.rawValue)
+
+      case .departure:
+        feature = FeatureGenerator.departure(name: coreType.rawValue)
       }
 
       state[coreType.rawValue] = feature
