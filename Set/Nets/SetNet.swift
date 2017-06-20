@@ -165,10 +165,9 @@ internal final class SetNet {
 
       // Back-propagate with the corrected output
       // TODO: Do this for all logs not just corrected
-      // TODO: What to do with the output?
       if let target = log.correction {
-        _ = network.train(input: Matrix<Double>([log.input.toVector(withMask: vectorMask)]),
-                          target: Matrix<Double>([target.vector]))
+        network.train(input: Matrix<Double>([log.input.toVector(withMask: vectorMask)]),
+                      target: Matrix<Double>([target.vector]))
       }
     }
 
