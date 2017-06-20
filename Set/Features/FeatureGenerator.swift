@@ -168,29 +168,25 @@ internal struct FeatureGenerator {
                          association: placeId)
   }
 
-  static func arrival(name: String) -> SetFeature? {
-    guard let arrival = SetSDK.instance.checkOutIn.arrival.value
-      else { return nil }
+  static var lastArrival: SetTransitionState?
 
-    return SetFeature(name: name,
-                      created: Date(),
-                      header: ["some_arrival"],
-                      values: [Double](),
-                      vector: FeatureVector(),
-                      version: 1,
-                      association: arrival.id)
+  static func arrival(name: String) -> SetFeature? {
+    let currentArrival = SetSDK.instance.checkOutIn.arrival.value
+    defer {
+      lastArrival = currentArrival
+    }
+    guard let arrival = currentArrival, lastArrival == nil else { return nil }
+    return BasicFeatureGenerator.feature(fromDate: arrival.start, name: name, association: arrival.id)
   }
 
-  static func departure(name: String) -> SetFeature? {
-    guard let departure = SetSDK.instance.checkOutIn.departure.value
-      else { return nil }
+  static var lastDeparture: SetTransitionState?
 
-    return SetFeature(name: name,
-                      created: Date(),
-                      header: ["some_departure"],
-                      values: [Double](),
-                      vector: FeatureVector(),
-                      version: 1,
-                      association: departure.id)
+  static func departure(name: String) -> SetFeature? {
+    let currentDeparture = SetSDK.instance.checkOutIn.departure.value
+    defer {
+      lastDeparture = currentDeparture
+    }
+    guard let departure = currentDeparture, departure.id != lastDeparture?.id || departure.end != lastDeparture?.end else { return nil }
+    return BasicFeatureGenerator.feature(fromDate: departure.end, name: name, association: departure.id)
   }
 }
