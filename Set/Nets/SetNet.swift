@@ -6,18 +6,11 @@ internal enum SetNetCapability {
   case learn
 }
 
-internal struct SetNetLayerConfiguration {
-  let name: String
-  let activation: DifferentiableActivation
-  let weights: Matrix<Double>
-  let biases: Matrix<Double>
-}
-
 internal protocol SetNetConfiguration {
   var name: String { get }
   var header: [String] { get }
 
-  var layers: [SetNetLayerConfiguration] { get }
+  var layers: [Dense] { get }
   var optimizer: SGD? { get }
 
   var coreFeatureTypes: [FeatureType] { get }
@@ -33,12 +26,6 @@ internal protocol SetNetConfiguration {
 }
 
 extension SetNetConfiguration {
-
-  var outputVectorSize: Int {
-    guard let lastLayer = layers.last else { return 0 }
-    return lastLayer.weights.columns
-  }
-
   func validate(logs: [SetNetLog], value: Double, date: Date, association: String?) -> [SetNetLog] {
     return []
   }
@@ -85,18 +72,15 @@ internal final class SetNet {
       }
     }
     self.vectorMask = mask
-    self.inputVectorLength = mask.count
+    self.inputVectorLength = mask.filter { $0 == 1 }.count
 
-    guard let firstLayer = config.layers.first else {
-      fatalError("Net missing first layer")
+    guard config.layers.count > 0 else {
+      fatalError("Net missing layers")
     }
 
-    self.network = Model(inputSize: firstLayer.weights.rows, optimizer: config.optimizer)
+    self.network = Model(inputSize: inputVectorLength, optimizer: config.optimizer)
     for layer in config.layers {
-      self.network.add(layer: Dense(units: layer.weights.columns,
-                                    activation: layer.activation,
-                                    kernelInitializer: External(external: layer.weights),
-                                    biasInitializer: External(external: layer.biases)))
+      self.network.add(layer: layer)
     }
     if let optimizer = config.optimizer {
       optimizer.setCache(layers: self.network.layers)

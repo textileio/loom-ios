@@ -1,35 +1,35 @@
 import Foundation
 import RxSwift
 
-internal class DurationFF4BinNetConfig: SetNetConfiguration {
+internal final class DurationFF4BinNetConfig: SetNetConfiguration {
   let name = "duration_ff_4bin"
   let header = ["predicted_duration_start", "predicted_duration_end", "predicted_timestamp_start", "predicted_timestamp_end"]
 
   let layers = [
-    SetNetLayerConfiguration(name: "dense_1",
-                             activation: ReLU(),
-                             weights: Matrix<Double>(rows: 57,
-                                                     columns: 64,
-                                                     elements: DurationFF4BinNetNeuronProperties.layer1Weights),
-                             biases: Matrix<Double>(rows: 1,
-                                                    columns: 64,
-                                                    elements: DurationFF4BinNetNeuronProperties.layer1Biases)),
-    SetNetLayerConfiguration(name: "dense_2",
-                             activation: ReLU(),
-                             weights: Matrix<Double>(rows: 64,
-                                                     columns: 32,
-                                                     elements: DurationFF4BinNetNeuronProperties.layer2Weights),
-                             biases: Matrix<Double>(rows: 1,
-                                                    columns: 32,
-                                                    elements: DurationFF4BinNetNeuronProperties.layer2Biases)),
-    SetNetLayerConfiguration(name: "dense_3",
-                             activation: Softmax(),
-                             weights: Matrix<Double>(rows: 32,
-                                                     columns: 5,
-                                                     elements: DurationFF4BinNetNeuronProperties.layer3Weights),
-                             biases: Matrix<Double>(rows: 1,
-                                                    columns: 5,
-                                                    elements: DurationFF4BinNetNeuronProperties.layer3Biases))
+    Dense(units: 64,
+          activation: ReLU(),
+          kernelInitializer: External(external: Matrix<Double>(rows: 58,
+                                                               columns: 64,
+                                                               elements: DurationFF4BinNetNeuronProperties.layer1Weights)),
+          biasInitializer: External(external: Matrix<Double>(rows: 1,
+                                                             columns: 64,
+                                                             elements: DurationFF4BinNetNeuronProperties.layer1Biases))),
+    Dense(units: 32,
+          activation: ReLU(),
+          kernelInitializer: External(external: Matrix<Double>(rows: 65,
+                                                               columns: 32,
+                                                               elements: DurationFF4BinNetNeuronProperties.layer2Weights)),
+          biasInitializer: External(external: Matrix<Double>(rows: 1,
+                                                             columns: 32,
+                                                             elements: DurationFF4BinNetNeuronProperties.layer2Biases))),
+    Dense(units: 5,
+          activation: Softmax(),
+          kernelInitializer: External(external: Matrix<Double>(rows: 33,
+                                                               columns: 5,
+                                                               elements: DurationFF4BinNetNeuronProperties.layer3Weights)),
+          biasInitializer: External(external: Matrix<Double>(rows: 1,
+                                                             columns: 5,
+                                                             elements: DurationFF4BinNetNeuronProperties.layer3Biases)))
   ]
   let optimizer: SGD? = RMSProp(loss: CategoricalCrossentropy())
 
@@ -40,6 +40,7 @@ internal class DurationFF4BinNetConfig: SetNetConfiguration {
     (name: "transition_state_start", mask: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]),
     (name: "transition_state_known", mask: [0])
   ]
+  let outputVectorSize = 5
 
   let version = 3
   let capabilities: [SetNetCapability] = [.learn, .log]
