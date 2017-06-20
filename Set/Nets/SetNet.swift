@@ -141,18 +141,22 @@ internal final class SetNet {
   func validate(value: Double, date: Date, association: String?) {
     guard config.capabilities.contains(.learn) else { return }
 
-    let correctedLogs = config.validate(logs: logs, value: value, date: date, association: association)
+    let validatedLogs = config.validate(logs: logs, value: value, date: date, association: association)
 
     var remoteUpdate = SketchUpdate<SetNetLog>()
-    for log in correctedLogs {
+    var inputs: [[Double]] = []
+    var targets: [[Double]] = []
+    for log in validatedLogs {
+      guard let output = log.output else { continue }
       remoteUpdate.changed.insert(log)
 
-      // Back-propagate with the corrected output
-      // TODO: Do this for all logs not just corrected
-      if let target = log.correction {
-        network.train(input: Matrix<Double>([log.input.toVector(withMask: vectorMask)]),
-                      target: Matrix<Double>([target.vector]))
-      }
+      inputs.append(log.input.toVector(withMask: vectorMask))
+      targets.append(log.correction?.vector ?? output.vector)
+    }
+
+    // Back-propagate with the corrected output
+    if inputs.count > 0 && targets.count == inputs.count {
+      network.train(input: Matrix<Double>(inputs), target: Matrix<Double>(targets))
     }
 
     // Send remote update with corrected logs
