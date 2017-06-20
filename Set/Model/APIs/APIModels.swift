@@ -230,16 +230,16 @@ public enum EventAction {
 
 public enum EventState: Equatable {
   case place(type: SetPlaceType)
-  case trip(from: SetPlaceType, to: SetPlaceType)
+//  case trip(from: SetPlaceType, to: SetPlaceType)
 
   public static func ==(lhs: EventState, rhs: EventState) -> Bool {
     switch (lhs, rhs) {
     case (.place(let type1), .place(let type2)):
       return type1 == type2
-    case (let .trip(fromType1, toType1), let .trip(fromType2, toType2)):
-      return fromType1 == fromType2 && toType1 == toType2
-    default:
-      return false
+//    case (let .trip(fromType1, toType1), let .trip(fromType2, toType2)):
+//      return fromType1 == fromType2 && toType1 == toType2
+//    default:
+//      return false
     }
   }
 }

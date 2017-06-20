@@ -520,6 +520,17 @@ public class SetSDK {
     featureState.onNext { [weak self] state in
       self?.contextManager.processState(state)
     }
+
+    let testContext = Context(
+      id: "arriveToSecretLocation",
+      eventTiming: .upon,
+      eventAction: .enter,
+      eventState: .place(type: .location(location: CLLocation(latitude: 0.0, longitude: 0.0)))
+    )
+
+    contextManager.register(context: testContext) { 
+      print("Arrived at secret location")
+    }
   }
 
   private func createModelComponents() {
