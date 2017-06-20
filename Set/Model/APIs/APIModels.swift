@@ -156,31 +156,28 @@ public enum SetNextDepth: Int {
 /// Subscription method for user departure to known locations and stopovers
 ///
 /// .home, .any 
-public enum SetPlaceType {
+public enum SetPlaceType: Equatable {
   case home
   case any
-  case location(coordinate: CLLocationCoordinate2D)
+  case location(location: CLLocation)
+
+  public static func ==(lhs: SetPlaceType, rhs: SetPlaceType) -> Bool {
+    switch (lhs, rhs) {
+    case (.home, .home):
+      return true
+    case (.any, .any):
+      return true
+    case (.location(let location1), .location(let location2)):
+      return location1.distance(from: location2) <= 100
+    default:
+      return false
+    }
+  }
 }
 
 public enum SetEventType {
   case arrive
   case depart
-}
-
-public enum EventAction {
-  case enter
-  case exit
-}
-
-public enum EventState {
-  case place(type: SetPlaceType)
-  case trip(from: SetPlaceType, to: SetPlaceType)
-}
-
-public enum SetEventTiming {
-  case before(leadTime: TimeInterval)
-  case after(trailTime: TimeInterval)
-  case upon
 }
 
 public struct SetStateEvent {
@@ -199,9 +196,64 @@ public struct SetStateEvent {
   }
 }
 
-public struct Context {
+// MARK - New Context stuff
+
+public enum EventTimingDuration: TimeInterval {
+  case fiveMinutes = 300
+  case fifteenMinutes = 900
+  case oneHour = 3600
+}
+
+public enum EventTiming: Equatable {
+  case before(leadTime: EventTimingDuration)
+  case after(trailTime: EventTimingDuration)
+  case upon
+
+  public static func ==(lhs: EventTiming, rhs: EventTiming) -> Bool {
+    switch (lhs, rhs) {
+    case (.before(let leadTime1), .before(let leadTime2)):
+      return leadTime1 == leadTime2
+    case (.after(let trailTime1), .after(let trailTime2)):
+      return trailTime1 == trailTime2
+    case (.upon, .upon):
+      return true
+    default:
+      return false
+    }
+  }
+}
+
+public enum EventAction {
+  case enter
+  case exit
+}
+
+public enum EventState: Equatable {
+  case place(type: SetPlaceType)
+  case trip(from: SetPlaceType, to: SetPlaceType)
+
+  public static func ==(lhs: EventState, rhs: EventState) -> Bool {
+    switch (lhs, rhs) {
+    case (.place(let type1), .place(let type2)):
+      return type1 == type2
+    case (let .trip(fromType1, toType1), let .trip(fromType2, toType2)):
+      return fromType1 == fromType2 && toType1 == toType2
+    default:
+      return false
+    }
+  }
+}
+
+public struct Context: Equatable {
   let id: String
-  let eventTiming: SetEventTiming
-  let eventType: SetEventType
-  let placeType: SetPlaceType
+  let eventTiming: EventTiming
+  let eventAction: EventAction
+  let eventState: EventState
+
+  // Ignoring id since this is primarily used for matching Context constraints, unrelated to id
+  public static func ==(lhs: Context, rhs: Context) -> Bool {
+    return lhs.eventTiming == rhs.eventTiming
+      && lhs.eventAction == rhs.eventAction
+      && lhs.eventState == rhs.eventState
+  }
 }
