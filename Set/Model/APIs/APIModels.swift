@@ -202,11 +202,15 @@ public enum EventTimingDuration: TimeInterval {
   case fiveMinutes = 300
   case fifteenMinutes = 900
   case oneHour = 3600
+
+  static var all: [EventTimingDuration] {
+    return [.fiveMinutes, .fifteenMinutes, .oneHour]
+  }
 }
 
 public enum EventTiming: Equatable {
   case before(leadTime: EventTimingDuration)
-  case after(trailTime: EventTimingDuration)
+  case after(delay: EventTimingDuration)
   case upon
 
   public static func ==(lhs: EventTiming, rhs: EventTiming) -> Bool {
@@ -249,6 +253,8 @@ public struct Context: Equatable {
   let eventTiming: EventTiming
   let eventAction: EventAction
   let eventState: EventState
+
+  // TODO: Add something for min and/or max state dwell time
 
   // Ignoring id since this is primarily used for matching Context constraints, unrelated to id
   public static func ==(lhs: Context, rhs: Context) -> Bool {

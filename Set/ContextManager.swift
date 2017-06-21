@@ -4,6 +4,9 @@ import CoreLocation
 class ContextManager {
 
   private var registry: [String : (Context, () -> Void)] = [:]
+  private var arrivalTimers: [Timer] = []
+  private var departureTimers: [Timer] = []
+
 
   /// Registeres a Context describing conditions when met, will notify the caller
   /// by calling callback. Registering a Context with an id that has already
@@ -38,63 +41,90 @@ class ContextManager {
   }
 
   func processState(_ state: [String : SetFeature]) {
-//    print(state[FeatureType.departure.rawValue] ?? "none")
 
     var prototypeContexts = [Context]()
 
-    // upon enter place(any) -- every arrival
-    // upon enter place(home) -- only if arrival to home
-    // upon enter place(location) -- every arrival
-    // upon exit place(any) -- every departure
-    // upon exit place(home) -- only if departing from home
-    // upon exit place(location) -- every departure
-    func uponContexts(forFeatureType featureType: FeatureType) -> [Context] {
+    if let arrival = state[FeatureType.arrival.rawValue] {
+      // upon enter place(any) -- every arrival
+      // upon enter place(home) -- only if arrival to home
+      // upon enter place(location) -- every arrival
+      prototypeContexts.append(contentsOf: contextsFor(timing: .upon, action: .enter, feature: arrival))
 
-      func uponContext(forAction action: EventAction, andPlaceType type: SetPlaceType) -> Context {
-        return Context(id: "prototype", eventTiming: .upon, eventAction: action, eventState: .place(type: type))
-      }
-
-      guard featureType == .arrival || featureType == .departure else { return [] }
-      let action: EventAction = featureType == .arrival ? .enter : .exit
-
-      var prototypeContexts = [Context]()
-      if let feature = state[featureType.rawValue],
-        let placeId = feature.association,
-        let place = SetSDK.instance.placesSketch.find(byId: placeId) {
-
-        let location = CLLocation(latitude: place.median[1], longitude: place.median[0])
-
-        prototypeContexts.append(uponContext(forAction: action, andPlaceType: .any))
-        prototypeContexts.append(uponContext(forAction: action, andPlaceType: .location(location: location)))
-
-        if place.label == "home" {
-          prototypeContexts.append(uponContext(forAction: action, andPlaceType: .home))
-        }
-      }
-      return prototypeContexts
+      // after(delay) enter place(any)
+      // after(delay) enter place(home)
+      // after(delay) enter place(location)
+      clearDepartureTimers()
+      clearArrivalTimers()
+      createArrivalTimers(feature: arrival)
     }
 
-    [.arrival, .departure].forEach { prototypeContexts.append(contentsOf: uponContexts(forFeatureType: $0)) }
+    if let departure = state[FeatureType.departure.rawValue] {
+      // upon exit place(any) -- every departure
+      // upon exit place(home) -- only if departing from home
+      // upon exit place(location) -- every departure
+      prototypeContexts.append(contentsOf: contextsFor(timing: .upon, action: .exit, feature: departure))
 
-    // after(delay) enter place(any)
-    // after(delay) enter place(home)
-    // after(delay) enter place(location)
+      // after(delay) exit place(any)
+      // after(delay) exit place(home)
+      // after(delay) exit place(location)
+    }
 
     // before(leadtime) enter place -- Can we support this yet????
-
-    // after(delay) exit place(any)
-    // after(delay) exit place(home)
-    // after(delay) exit place(location)
 
     // before(leadtime) exit place(any) -- every departure
     // before(leadtime) exit place(home) -- only if departing from home
     // before(leadtime) exit place(location) -- every departure
 
-    let matching: [(Context, () -> Void)] = registry.values.filter { context, _ in
-      prototypeContexts.contains(context)
+    matchAndNotify(prototypes: prototypeContexts)
+
+  }
+
+  private func contextsFor(timing: EventTiming, action: EventAction, feature: SetFeature) -> [Context] {
+
+    func context(forTiming timing: EventTiming, andAction action: EventAction, andPlaceType type: SetPlaceType) -> Context {
+      return Context(id: "prototype", eventTiming: timing, eventAction: action, eventState: .place(type: type))
     }
 
-    matching.forEach { $0.1() }
+    var prototypeContexts = [Context]()
+    if let placeId = feature.association,
+      let place = SetSDK.instance.placesSketch.find(byId: placeId) {
 
+      let location = CLLocation(latitude: place.median[1], longitude: place.median[0])
+
+      prototypeContexts.append(context(forTiming: timing, andAction: action, andPlaceType: .any))
+      prototypeContexts.append(context(forTiming: timing, andAction: action, andPlaceType: .location(location: location)))
+
+      if place.label == "home" {
+        prototypeContexts.append(context(forTiming: timing, andAction: action, andPlaceType: .home))
+      }
+    }
+    return prototypeContexts
+  }
+
+  private func clearArrivalTimers() {
+    arrivalTimers.forEach { $0.invalidate() }
+    arrivalTimers.removeAll()
+  }
+
+  private func clearDepartureTimers() {
+    departureTimers.forEach { $0.invalidate() }
+    departureTimers.removeAll()
+  }
+
+  private func createArrivalTimers(feature: SetFeature) {
+    clearArrivalTimers()
+    arrivalTimers = EventTimingDuration.all.map { duration in
+      return Timer(timeInterval: duration.rawValue, repeats: false) { [unowned self] _ in
+        let prototypeContexts = self.contextsFor(timing: .after(delay: duration), action: .enter, feature: feature)
+        self.matchAndNotify(prototypes: prototypeContexts)
+      }
+    }
+  }
+
+  private func matchAndNotify(prototypes: [Context]) {
+    let matching: [(Context, () -> Void)] = registry.values.filter { context, _ in
+      prototypes.contains(context)
+    }
+    matching.forEach { $0.1() }
   }
 }
