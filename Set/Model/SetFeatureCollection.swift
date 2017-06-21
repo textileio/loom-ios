@@ -11,8 +11,9 @@ internal struct SetFeatureCollection {
     self.id = id
   }
 
-  func toVector(withMask mask: [Int]) -> FeatureVector {
+  func toVector(withMask mask: [Int]? = nil) -> FeatureVector {
     let vector = features.map { $0.vector }.flatMap { $0 }
+    guard let mask = mask else { return vector }
     return zip(vector, mask).filter{ $0.1 == 1 }.map{ $0.0 }
   }
 
