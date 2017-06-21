@@ -45,60 +45,56 @@ class ContextManager {
     // upon enter place(any) -- every arrival
     // upon enter place(home) -- only if arrival to home
     // upon enter place(location) -- every arrival
-    func uponArrivalContext(forPlaceType type: SetPlaceType) -> Context {
-      return Context(id: "prototype", eventTiming: .upon, eventAction: .enter, eventState: .place(type: type))
-    }
+    // upon exit place(any) -- every departure
+    // upon exit place(home) -- only if departing from home
+    // upon exit place(location) -- every departure
+    func uponContexts(forFeatureType featureType: FeatureType) -> [Context] {
 
-    if let arrivalFeature = state[FeatureType.arrival.rawValue],
-      let placeId = arrivalFeature.association,
-      let place = SetSDK.instance.placesSketch.find(byId: placeId) {
-
-      let location = CLLocation(latitude: place.median[1], longitude: place.median[0])
-
-      prototypeContexts.append(uponArrivalContext(forPlaceType: .any))
-      prototypeContexts.append(uponArrivalContext(forPlaceType: .location(location: location)))
-
-      if place.label == "home" {
-        prototypeContexts.append(uponArrivalContext(forPlaceType: .home))
+      func uponContext(forAction action: EventAction, andPlaceType type: SetPlaceType) -> Context {
+        return Context(id: "prototype", eventTiming: .upon, eventAction: action, eventState: .place(type: type))
       }
+
+      guard featureType == .arrival || featureType == .departure else { return [] }
+      let action: EventAction = featureType == .arrival ? .enter : .exit
+
+      var prototypeContexts = [Context]()
+      if let feature = state[featureType.rawValue],
+        let placeId = feature.association,
+        let place = SetSDK.instance.placesSketch.find(byId: placeId) {
+
+        let location = CLLocation(latitude: place.median[1], longitude: place.median[0])
+
+        prototypeContexts.append(uponContext(forAction: action, andPlaceType: .any))
+        prototypeContexts.append(uponContext(forAction: action, andPlaceType: .location(location: location)))
+
+        if place.label == "home" {
+          prototypeContexts.append(uponContext(forAction: action, andPlaceType: .home))
+        }
+      }
+      return prototypeContexts
     }
+
+    [.arrival, .departure].forEach { prototypeContexts.append(contentsOf: uponContexts(forFeatureType: $0)) }
+
+    // after(delay) enter place(any)
+    // after(delay) enter place(home)
+    // after(delay) enter place(location)
+
+    // before(leadtime) enter place -- Can we support this yet????
+
+    // after(delay) exit place(any)
+    // after(delay) exit place(home)
+    // after(delay) exit place(location)
+
+    // before(leadtime) exit place(any) -- every departure
+    // before(leadtime) exit place(home) -- only if departing from home
+    // before(leadtime) exit place(location) -- every departure
 
     let matching: [(Context, () -> Void)] = registry.values.filter { context, _ in
       prototypeContexts.contains(context)
     }
 
     matching.forEach { $0.1() }
-
-
-    // after(delay) enter place(any)
-
-    // after(delay) enter place(home)
-
-    // after(delay) enter place(location)
-
-
-    // before(leadtime) enter place -- Can we support this yet????
-
-
-    // upon exit place(any) -- every departure
-
-    // upon exit place(home) -- only if departing from home
-
-    // upon exit place(location) -- every departure
-
-
-    // after(delay) exit place(any)
-
-    // after(delay) exit place(home)
-
-    // after(delay) exit place(location)
-
-
-    // before(leadtime) exit place(any) -- every departure
-
-    // before(leadtime) exit place(home) -- only if departing from home
-
-    // before(leadtime) exit place(location) -- every departure
 
   }
 }

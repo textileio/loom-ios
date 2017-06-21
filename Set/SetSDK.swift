@@ -531,6 +531,17 @@ public class SetSDK {
     contextManager.register(context: testContext) { 
       print("Arrived at secret location")
     }
+
+    let departHomeContext = Context(
+      id: "departHome",
+      eventTiming: .upon,
+      eventAction: .exit,
+      eventState: .place(type: .home)
+    )
+
+    contextManager.register(context: departHomeContext) { 
+      print("Departed home")
+    }
   }
 
   private func createModelComponents() {
