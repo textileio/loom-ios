@@ -4,9 +4,7 @@ import CoreLocation
 class ContextManager {
 
   private var registry: [String : (Context, () -> Void)] = [:]
-  private var arrivalTimers: [Timer] = []
-  private var departureTimers: [Timer] = []
-
+  private var timers: [FeatureType : [Timer]] = [:]
 
   /// Registeres a Context describing conditions when met, will notify the caller
   /// by calling callback. Registering a Context with an id that has already
@@ -53,9 +51,8 @@ class ContextManager {
       // after(delay) enter place(any)
       // after(delay) enter place(home)
       // after(delay) enter place(location)
-      clearDepartureTimers()
-      clearArrivalTimers()
-      createArrivalTimers(feature: arrival)
+      clearTimers(featureType: .departure)
+      createTimers(featureType: .arrival, action: .enter, feature: arrival)
     }
 
     if let departure = state[FeatureType.departure.rawValue] {
@@ -67,6 +64,8 @@ class ContextManager {
       // after(delay) exit place(any)
       // after(delay) exit place(home)
       // after(delay) exit place(location)
+      clearTimers(featureType: .arrival)
+      createTimers(featureType: .departure, action: .exit, feature: departure)
     }
 
     // before(leadtime) enter place -- Can we support this yet????
@@ -101,21 +100,16 @@ class ContextManager {
     return prototypeContexts
   }
 
-  private func clearArrivalTimers() {
-    arrivalTimers.forEach { $0.invalidate() }
-    arrivalTimers.removeAll()
+  private func clearTimers(featureType: FeatureType) {
+    timers[featureType]?.forEach { $0.invalidate() }
+    timers[featureType]?.removeAll()
   }
 
-  private func clearDepartureTimers() {
-    departureTimers.forEach { $0.invalidate() }
-    departureTimers.removeAll()
-  }
-
-  private func createArrivalTimers(feature: SetFeature) {
-    clearArrivalTimers()
-    arrivalTimers = EventTimingDuration.all.map { duration in
+  private func createTimers(featureType: FeatureType, action: EventAction, feature: SetFeature) {
+    clearTimers(featureType: featureType)
+    timers[featureType] = EventTimingDuration.all.map { duration in
       return Timer(timeInterval: duration.rawValue, repeats: false) { [unowned self] _ in
-        let prototypeContexts = self.contextsFor(timing: .after(delay: duration), action: .enter, feature: feature)
+        let prototypeContexts = self.contextsFor(timing: .after(delay: duration), action: action, feature: feature)
         self.matchAndNotify(prototypes: prototypeContexts)
       }
     }
