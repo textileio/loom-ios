@@ -1,5 +1,7 @@
 import RealmSwift
 import RxSwift
+import UIKit
+import UserNotifications
 
 class SyncSketches {
 
@@ -10,9 +12,11 @@ class SyncSketches {
 
   private let disposeBag = DisposeBag()
 
-  private let MinBatchSize = 72
-  private let MinBatchSizeNoWifi = 1000
-  private let MaxBatchSize = 1000
+  private let MinBatchSize = 50
+  private let MinBatchSizeNoBattery = 2000
+  private let MinBatchSizeNoWifi = 3000
+  private let MinBatchSizeNoBatteryNoWifi = 5000
+  private let MaxBatchSize = 50
 
   private lazy var syncSketchesAction: Action<Void, Void> = Action(
     enabledIf: self.reachabilityService.reachability.map { $0.reachable },
@@ -44,9 +48,23 @@ class SyncSketches {
         case .unreachable:
           return Observable.empty() // This could throw an error?
         case .reachable(let viaWiFi):
-          if !viaWiFi && actions.count < self.MinBatchSizeNoWifi {
+          // monitor battery for a second
+          let originalStatus = UIDevice.current.isBatteryMonitoringEnabled
+          UIDevice.current.isBatteryMonitoringEnabled = true
+          let onBattery = UIDevice.current.batteryState.rawValue >= 2
+          UIDevice.current.isBatteryMonitoringEnabled = originalStatus
+          let willSync = self.configuration.syncToServer
+          // set battery monitoring back to original state
+          if willSync && !onBattery && !viaWiFi && actions.count < self.MinBatchSizeNoBatteryNoWifi {
             return Observable.empty()
-          } else if viaWiFi && actions.count < self.MinBatchSize {
+          } else if willSync && !onBattery && viaWiFi && actions.count < self.MinBatchSizeNoBattery {
+            return Observable.empty()
+          } else if willSync && onBattery && !viaWiFi && actions.count < self.MinBatchSizeNoWifi {
+            return Observable.empty()
+          } else if willSync && onBattery && viaWiFi && actions.count < self.MinBatchSize {
+            return Observable.empty()
+          } else if !willSync && actions.count < self.MinBatchSize {
+            // only ensures that on non-sync it behaves with minbatch
             return Observable.empty()
           } else {
             // Get up to max and sync, calling recursively when done
@@ -54,7 +72,7 @@ class SyncSketches {
             let endCount = min(self.MaxBatchSize, actions.count)
             let actionsToUpload = actions[0..<endCount]
             let actionsArray = Array(actionsToUpload)
-            if self.configuration.syncToServer {
+            if willSync {
               return self.apiClient.syncSketches(actionsArray)
             } else {
               return Observable.just(actionsArray)
