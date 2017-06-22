@@ -520,39 +520,6 @@ public class SetSDK {
     featureState.onNext { [weak self] state in
       self?.contextManager.processState(state)
     }
-
-    let testContext = Context(
-      id: "arriveToSecretLocation",
-      notificationTiming: .upon,
-      eventAction: .enter,
-      eventState: .place(type: .location(location: CLLocation(latitude: 0.0, longitude: 0.0)))
-    )
-
-    contextManager.register(context: testContext) { 
-      print("Arrived at secret location")
-    }
-
-    let departHomeContext = Context(
-      id: "departHome",
-      notificationTiming: .upon,
-      eventAction: .exit,
-      eventState: .place(type: .home)
-    )
-
-    contextManager.register(context: departHomeContext) { 
-      print("Departed home")
-    }
-
-    let afterDepartingHome = Context(
-      id: "afterDepartHome",
-      notificationTiming: .after(delay: .veryQuickly),
-      eventAction: .enter,
-      eventState: .place(type: .any)
-    )
-
-    contextManager.register(context: afterDepartingHome) { 
-      print("delay after departing home")
-    }
   }
 
   private func createModelComponents() {
