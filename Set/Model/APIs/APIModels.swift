@@ -198,23 +198,51 @@ public struct SetStateEvent {
 
 // MARK - New Context stuff
 
-public enum EventTimingDuration: TimeInterval {
+public enum NotificationTimingDuration: TimeInterval {
   case veryQuickly = 0.01
   case fiveMinutes = 300
   case fifteenMinutes = 900
   case oneHour = 3600
 
-  static var all: [EventTimingDuration] {
+  static var all: [NotificationTimingDuration] {
     return [.veryQuickly, .fiveMinutes, .fifteenMinutes, .oneHour]
   }
 }
 
-public enum EventTiming: Equatable {
-  case before(leadTime: EventTimingDuration)
-  case after(delay: EventTimingDuration)
+public enum StateDuration: TimeInterval, Comparable {
+  case zero = 0
+  case fiveMinutes = 300
+  case fifteenMinutes = 900
+  case thirtyMinutes = 1800
+  case oneHour = 3600
+  case fourHours = 14400
+  case eightHours = 28800
+  case oneDay = 86400
+  case veryLongTime = 604800 // 1 week
+
+  public static func <(lhs: StateDuration, rhs: StateDuration) -> Bool {
+    return lhs.rawValue < rhs.rawValue
+  }
+
+  public static func <=(lhs: StateDuration, rhs: StateDuration) -> Bool {
+    return lhs.rawValue <= rhs.rawValue
+  }
+
+  public static func >=(lhs: StateDuration, rhs: StateDuration) -> Bool {
+    return lhs.rawValue >= rhs.rawValue
+  }
+
+  public static func >(lhs: StateDuration, rhs: StateDuration) -> Bool {
+    return lhs.rawValue > rhs.rawValue
+  }
+}
+
+public enum NotificationTiming: Equatable {
+  case before(leadTime: NotificationTimingDuration)
+  case after(delay: NotificationTimingDuration)
   case upon
 
-  public static func ==(lhs: EventTiming, rhs: EventTiming) -> Bool {
+  public static func ==(lhs: NotificationTiming, rhs: NotificationTiming) -> Bool {
     switch (lhs, rhs) {
     case (.before(let leadTime1), .before(let leadTime2)):
       return leadTime1 == leadTime2
@@ -251,16 +279,24 @@ public enum EventState: Equatable {
 
 public struct Context: Equatable {
   let id: String
-  let eventTiming: EventTiming
+  let notificationTiming: NotificationTiming
   let eventAction: EventAction
   let eventState: EventState
+  let stateDurationRange: ClosedRange<StateDuration>
 
-  // TODO: Add something for min and/or max state dwell time
+  init(id: String, notificationTiming: NotificationTiming, eventAction: EventAction, eventState: EventState, stateDurationRange: ClosedRange<StateDuration> = StateDuration.zero...StateDuration.veryLongTime) {
+    self.id = id
+    self.notificationTiming = notificationTiming
+    self.eventAction = eventAction
+    self.eventState = eventState
+    self.stateDurationRange = stateDurationRange
+  }
 
   // Ignoring id since this is primarily used for matching Context constraints, unrelated to id
   public static func ==(lhs: Context, rhs: Context) -> Bool {
-    return lhs.eventTiming == rhs.eventTiming
+    return lhs.notificationTiming == rhs.notificationTiming
       && lhs.eventAction == rhs.eventAction
       && lhs.eventState == rhs.eventState
+      && lhs.stateDurationRange == rhs.stateDurationRange
   }
 }

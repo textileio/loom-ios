@@ -523,7 +523,7 @@ public class SetSDK {
 
     let testContext = Context(
       id: "arriveToSecretLocation",
-      eventTiming: .upon,
+      notificationTiming: .upon,
       eventAction: .enter,
       eventState: .place(type: .location(location: CLLocation(latitude: 0.0, longitude: 0.0)))
     )
@@ -534,7 +534,7 @@ public class SetSDK {
 
     let departHomeContext = Context(
       id: "departHome",
-      eventTiming: .upon,
+      notificationTiming: .upon,
       eventAction: .exit,
       eventState: .place(type: .home)
     )
@@ -545,7 +545,7 @@ public class SetSDK {
 
     let afterDepartingHome = Context(
       id: "afterDepartHome",
-      eventTiming: .after(delay: .veryQuickly),
+      notificationTiming: .after(delay: .veryQuickly),
       eventAction: .enter,
       eventState: .place(type: .any)
     )

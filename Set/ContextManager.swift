@@ -78,10 +78,10 @@ class ContextManager {
 
   }
 
-  private func contextsFor(timing: EventTiming, action: EventAction, feature: SetFeature) -> [Context] {
+  private func contextsFor(timing: NotificationTiming, action: EventAction, feature: SetFeature) -> [Context] {
 
-    func context(forTiming timing: EventTiming, andAction action: EventAction, andPlaceType type: SetPlaceType) -> Context {
-      return Context(id: "prototype", eventTiming: timing, eventAction: action, eventState: .place(type: type))
+    func context(forTiming timing: NotificationTiming, andAction action: EventAction, andPlaceType type: SetPlaceType) -> Context {
+      return Context(id: "prototype", notificationTiming: timing, eventAction: action, eventState: .place(type: type))
     }
 
     var prototypeContexts = [Context]()
@@ -107,7 +107,7 @@ class ContextManager {
 
   private func createTimers(featureType: FeatureType, action: EventAction, feature: SetFeature) {
     clearTimers(featureType: featureType)
-    timers[featureType] = EventTimingDuration.all.map { duration in
+    timers[featureType] = NotificationTimingDuration.all.map { duration in
       return Timer.scheduledTimer(withTimeInterval: duration.rawValue, repeats: false) { [unowned self] _ in
         let prototypeContexts = self.contextsFor(timing: .after(delay: duration), action: action, feature: feature)
         self.matchAndNotify(prototypes: prototypeContexts)
