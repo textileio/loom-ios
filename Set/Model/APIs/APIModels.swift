@@ -199,12 +199,13 @@ public struct SetStateEvent {
 // MARK - New Context stuff
 
 public enum EventTimingDuration: TimeInterval {
+  case veryQuickly = 0.01
   case fiveMinutes = 300
   case fifteenMinutes = 900
   case oneHour = 3600
 
   static var all: [EventTimingDuration] {
-    return [.fiveMinutes, .fifteenMinutes, .oneHour]
+    return [.veryQuickly, .fiveMinutes, .fifteenMinutes, .oneHour]
   }
 }
 

@@ -542,6 +542,17 @@ public class SetSDK {
     contextManager.register(context: departHomeContext) { 
       print("Departed home")
     }
+
+    let afterDepartingHome = Context(
+      id: "afterDepartHome",
+      eventTiming: .after(delay: .veryQuickly),
+      eventAction: .enter,
+      eventState: .place(type: .any)
+    )
+
+    contextManager.register(context: afterDepartingHome) { 
+      print("delay after departing home")
+    }
   }
 
   private func createModelComponents() {

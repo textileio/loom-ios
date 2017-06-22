@@ -108,7 +108,7 @@ class ContextManager {
   private func createTimers(featureType: FeatureType, action: EventAction, feature: SetFeature) {
     clearTimers(featureType: featureType)
     timers[featureType] = EventTimingDuration.all.map { duration in
-      return Timer(timeInterval: duration.rawValue, repeats: false) { [unowned self] _ in
+      return Timer.scheduledTimer(withTimeInterval: duration.rawValue, repeats: false) { [unowned self] _ in
         let prototypeContexts = self.contextsFor(timing: .after(delay: duration), action: action, feature: feature)
         self.matchAndNotify(prototypes: prototypeContexts)
       }
