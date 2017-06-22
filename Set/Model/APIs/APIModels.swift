@@ -156,10 +156,23 @@ public enum SetNextDepth: Int {
 /// Subscription method for user departure to known locations and stopovers
 ///
 /// .home, .any 
-public enum SetPlaceType {
+public enum SetPlaceType: Equatable {
   case home
   case any
-  case location(coordinate: CLLocationCoordinate2D)
+  case location(location: CLLocation)
+
+  public static func ==(lhs: SetPlaceType, rhs: SetPlaceType) -> Bool {
+    switch (lhs, rhs) {
+    case (.home, .home):
+      return true
+    case (.any, .any):
+      return true
+    case (.location(let location1), .location(let location2)):
+      return location1.distance(from: location2) <= 100
+    default:
+      return false
+    }
+  }
 }
 
 public enum SetEventType {
@@ -180,5 +193,144 @@ public struct SetStateEvent {
     self.date = date
     self.eventType = eventType
     self.label = label
+  }
+}
+
+// MARK - New Context stuff
+
+public enum NotificationTimingDuration: TimeInterval {
+  case veryQuickly = 0.01
+  case fiveMinutes = 300
+  case fifteenMinutes = 900
+  case oneHour = 3600
+
+  static var all: [NotificationTimingDuration] {
+    return [.veryQuickly, .fiveMinutes, .fifteenMinutes, .oneHour]
+  }
+}
+
+public enum StateDuration: TimeInterval, Comparable {
+  case veryQuickly = 0.01
+  case fiveMinutes = 300
+  case fifteenMinutes = 900
+  case thirtyMinutes = 1800
+  case oneHour = 3600
+  case fourHours = 14400
+  case eightHours = 28800
+  case oneDay = 86400
+  case veryLongTime = 604800 // 1 week
+
+  static var all: [StateDuration] {
+    return [.veryQuickly, .fiveMinutes, .fifteenMinutes, .thirtyMinutes,
+            .oneHour, .fourHours, .eightHours, .oneDay, .veryLongTime]
+  }
+
+  public static func <(lhs: StateDuration, rhs: StateDuration) -> Bool {
+    return lhs.rawValue < rhs.rawValue
+  }
+
+  public static func <=(lhs: StateDuration, rhs: StateDuration) -> Bool {
+    return lhs.rawValue <= rhs.rawValue
+  }
+
+  public static func >=(lhs: StateDuration, rhs: StateDuration) -> Bool {
+    return lhs.rawValue >= rhs.rawValue
+  }
+
+  public static func >(lhs: StateDuration, rhs: StateDuration) -> Bool {
+    return lhs.rawValue > rhs.rawValue
+  }
+}
+
+public enum DurationConstraint: Equatable {
+  case min(value: StateDuration)
+  case max(value: StateDuration)
+  case minMax(minValue: StateDuration, maxValue: StateDuration)
+  case exactly(value: StateDuration)
+  case none
+
+  public static func ==(lhs: DurationConstraint, rhs: DurationConstraint) -> Bool {
+    switch (lhs, rhs) {
+    case (.none, _), (_, .none):
+      return true
+    case (.exactly(let exactly), .min(let min)):
+      return exactly >= min
+    case (.min(let min), .exactly(let exactly)):
+      return exactly >= min
+    case (.exactly(let exactly), .max(let max)):
+      return exactly <= max
+    case (.max(let max), .exactly(let exactly)):
+      return exactly <= max
+    case (.exactly(let exactly), .minMax(let min, let max)):
+      return exactly >= min && exactly <= max
+    case (.minMax(let min, let max), .exactly(let exactly)):
+      return exactly >= min && exactly <= max
+    default:
+      return false
+    }
+  }
+}
+
+public enum NotificationTiming: Equatable {
+  case before(leadTime: NotificationTimingDuration)
+  case after(delay: NotificationTimingDuration)
+  case upon
+
+  public static func ==(lhs: NotificationTiming, rhs: NotificationTiming) -> Bool {
+    switch (lhs, rhs) {
+    case (.before(let leadTime1), .before(let leadTime2)):
+      return leadTime1 == leadTime2
+    case (.after(let trailTime1), .after(let trailTime2)):
+      return trailTime1 == trailTime2
+    case (.upon, .upon):
+      return true
+    default:
+      return false
+    }
+  }
+}
+
+public enum EventAction {
+  case enter
+  case exit
+}
+
+public enum EventState: Equatable {
+  case place(type: SetPlaceType)
+//  case trip(from: SetPlaceType, to: SetPlaceType)
+
+  public static func ==(lhs: EventState, rhs: EventState) -> Bool {
+    switch (lhs, rhs) {
+    case (.place(let type1), .place(let type2)):
+      return type1 == type2
+//    case (let .trip(fromType1, toType1), let .trip(fromType2, toType2)):
+//      return fromType1 == fromType2 && toType1 == toType2
+//    default:
+//      return false
+    }
+  }
+}
+
+public struct Context: Equatable {
+  let id: String
+  let notificationTiming: NotificationTiming
+  let eventAction: EventAction
+  let eventState: EventState
+  let durationConstraint: DurationConstraint
+
+  init(id: String, notificationTiming: NotificationTiming, eventAction: EventAction, eventState: EventState, durationConstraint: DurationConstraint = .none) {
+    self.id = id
+    self.notificationTiming = notificationTiming
+    self.eventAction = eventAction
+    self.eventState = eventState
+    self.durationConstraint = durationConstraint
+  }
+
+  // Ignoring id since this is primarily used for matching Context constraints, unrelated to id
+  public static func ==(lhs: Context, rhs: Context) -> Bool {
+    return lhs.notificationTiming == rhs.notificationTiming
+      && lhs.eventAction == rhs.eventAction
+      && lhs.eventState == rhs.eventState
+      && lhs.durationConstraint == rhs.durationConstraint
   }
 }

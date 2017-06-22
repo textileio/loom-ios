@@ -72,6 +72,8 @@ public class SetSDK {
   internal var configuration: SetConfiguration!
   internal var apiClient: SetAPIClient!
 
+  internal let contextManager = ContextManager()
+
   internal var checkOutIn: SetCheckOutIn!
   internal var placesSketch: Places!
   internal var transitionsSketch: Transitions!
@@ -514,6 +516,10 @@ public class SetSDK {
     // Start the location service which will feed the whole system
     //--------------------------------------------------------------------------------------
     configuration.locationService.start()
+
+    featureState.onNext { [weak self] state in
+      self?.contextManager.processState(state)
+    }
   }
 
   private func createModelComponents() {
