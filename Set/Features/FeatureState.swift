@@ -223,11 +223,11 @@ internal final class FeatureState {
       }
 
       // Feed the net
-      if let output = net.feed(collection: SetFeatureCollection(features: features.flatMap { $0 },
-                                                                created: updated)) {
-        // If it returned a feature, slot it into global state
-        state[net.config.name] = output
-      }
+      let output = net.feed(collection: SetFeatureCollection(features: features.flatMap { $0 },
+                                                             created: updated))
+
+      // Slot the output feature into the global state
+      state[net.config.name] = output
     }
   }
 
