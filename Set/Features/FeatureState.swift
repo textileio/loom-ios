@@ -87,7 +87,7 @@ internal final class FeatureState {
     return length
   }
 
-  private(set) var state: [String: SetFeature] = [:]
+  private var state: [String: SetFeature] = [:]
 
   lazy private var updated: Observable<Date> = self.latestUpdate
       .asObservable()
@@ -203,6 +203,14 @@ internal final class FeatureState {
     }
 
     return (state, updated)
+  }
+
+  func getHotBinIndex(forFeature name: String) -> Int? {
+    guard let feature = state[name],
+          let max = feature.vector.max(),
+          let bin = feature.vector.index(of: max)
+    else { return nil }
+    return bin
   }
 
   private func feed(updated: Date) {
