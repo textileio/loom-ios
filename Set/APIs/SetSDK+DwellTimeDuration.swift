@@ -7,7 +7,7 @@ public extension SetSDK {
       let hotBin = SetSDK.instance.featureState.getHotBinIndex(forFeature: "duration_ff_4bin")
       else { return nil }
 
-    switch bin {
+    switch hotBin {
     case 0: return .max(value: .fifteenMinutes)
     case 1: return .max(value: .oneHour)
     case 2: return .max(value: .eightHours)
