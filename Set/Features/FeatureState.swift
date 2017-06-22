@@ -2,10 +2,12 @@ import Foundation
 import RxSwift
 
 internal enum FeatureType: String {
+  case arrival = "arrival"
   case batteryState = "battery_state"
   case checkInOccurrences = "check_in_occurrences"
   case checkOutOccurrences = "check_out_occurrences"
   case currentTime = "current_time"
+  case departure = "departure"
   case medianDwellTime = "median_dwell_time"
   case placeRankInboundTransitionsPercentile = "place_rank_inbound_transitions_percentile"
   case placeRankMassPercentile = "place_rank_mass_percentile"
@@ -19,10 +21,12 @@ internal enum FeatureType: String {
 
   // Features will be evaluated in this order (alphabetical)
   static let all = [
+    arrival,
     batteryState,
     checkInOccurrences,
     checkOutOccurrences,
     currentTime,
+    departure,
     medianDwellTime,
     placeRankInboundTransitionsPercentile,
     placeRankMassPercentile,
@@ -37,6 +41,8 @@ internal enum FeatureType: String {
 
   var vectorLength: Int {
     switch self {
+    case .arrival:
+      return 2
     case .batteryState:
       return 5
     case .checkInOccurrences:
@@ -45,6 +51,8 @@ internal enum FeatureType: String {
       return 5
     case .currentTime:
       return 38
+    case .departure:
+      return 2
     case .medianDwellTime:
       return 1
     case .reachabilityState:
@@ -79,7 +87,7 @@ internal final class FeatureState {
     return length
   }
 
-  private var state: [String: SetFeature?] = [:]
+  private(set) var state: [String: SetFeature] = [:]
 
   lazy private var updated: Observable<Date> = self.latestUpdate
       .asObservable()
@@ -107,7 +115,7 @@ internal final class FeatureState {
     state[net.config.name] = nil
   }
 
-  func onNext(handler: @escaping ([String: SetFeature?]) -> Void) {
+  func onNext(handler: @escaping ([String: SetFeature]) -> Void) {
     updated.subscribe(onNext: { _ in
       handler(self.state)
     })
@@ -115,74 +123,79 @@ internal final class FeatureState {
   }
 
   func next() {
-    guard
-      let transitionState = SetSDK.instance.checkOutIn.getLastArrival(),
-      let transitionStateId = transitionState.id
-      else { return }
-
     // Generate all core types
-    let result = generate(coreTypes: FeatureType.all, placeId: transitionStateId, transitionState: transitionState)
+    let result = generate(coreTypes: FeatureType.all)
 
     // Update stored state
     state = result.state
 
+    // Feed registered nets with new features
+    feed(updated: result.updated)
+
     // Update updated
     latestUpdate.value = result.updated
-
-    // Feed registered nets with new features
-    feed()
   }
 
-  func generate(coreTypes: [FeatureType], placeId: String, transitionState: SetTransitionState? = nil) -> (state: [String: SetFeature?], updated: Date) {
+  func generate(coreTypes: [FeatureType], placeId: String? = nil) -> (state: [String: SetFeature], updated: Date) {
     let updated = Date()
-    var state: [String: SetFeature?] = [:]
+    var state: [String: SetFeature] = [:]
+    let set = SetSDK.instance
+
+    let lastArrivalTransitionState = set.checkOutIn.getLastArrival()
+    let lastArrivalPlaceId = placeId ?? lastArrivalTransitionState?.id
 
     // Update the core state features
     for coreType in FeatureType.all {
       var feature: SetFeature?
       switch coreType {
 
+      case .arrival:
+        feature = FeatureGenerator.arrival(name: coreType.rawValue)
+
       case .batteryState:
-        feature = FeatureGenerator.batteryState(withPlaceId: placeId, name: coreType.rawValue)
+        feature = FeatureGenerator.batteryState(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
 
       case .checkInOccurrences:
-        feature = FeatureGenerator.checkInOccurrences(withPlaceId: placeId, fromDate: updated, name: coreType.rawValue)
+        feature = FeatureGenerator.checkInOccurrences(withPlaceId: lastArrivalPlaceId, fromDate: updated, name: coreType.rawValue)
 
       case .checkOutOccurrences:
-        feature = FeatureGenerator.checkOutOccurrences(withPlaceId: placeId, fromDate: updated, name: coreType.rawValue)
+        feature = FeatureGenerator.checkOutOccurrences(withPlaceId: lastArrivalPlaceId, fromDate: updated, name: coreType.rawValue)
 
       case .currentTime:
         feature = BasicFeatureGenerator.feature(fromDate: updated, name: coreType.rawValue)
 
+      case .departure:
+        feature = FeatureGenerator.departure(name: coreType.rawValue)
+
       case .medianDwellTime:
-        feature = FeatureGenerator.medianDwellTime(withPlaceId: placeId, name: coreType.rawValue)
+        feature = FeatureGenerator.medianDwellTime(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
 
       case .placeRankInboundTransitionsPercentile:
-        feature = FeatureGenerator.placeRankInboundTransitionsPercentile(withPlaceId: placeId, name: coreType.rawValue)
+        feature = FeatureGenerator.placeRankInboundTransitionsPercentile(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
 
       case .placeRankMassPercentile:
-        feature = FeatureGenerator.placeRankMassPercentile(withPlaceId: placeId, name: coreType.rawValue)
+        feature = FeatureGenerator.placeRankMassPercentile(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
 
       case .placeRankOutboundTransitionsPercentile:
-        feature = FeatureGenerator.placeRankOutboundTransitionsPercentile(withPlaceId: placeId, name: coreType.rawValue)
+        feature = FeatureGenerator.placeRankOutboundTransitionsPercentile(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
 
       case .reachabilityState:
-        feature = FeatureGenerator.reachabilityState(withPlaceId: placeId, name: coreType.rawValue)
+        feature = FeatureGenerator.reachabilityState(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
 
       case .transitionStateDuration:
-        feature = FeatureGenerator.transitionStateDuration(withTransitionState: transitionState, withPlaceId: placeId, name: coreType.rawValue)
+        feature = FeatureGenerator.transitionStateDuration(withTransitionState: lastArrivalTransitionState, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
 
       case .transitionStateEnd:
-        feature = FeatureGenerator.transitionStateEnd(withTransitionState: transitionState, withPlaceId: placeId, name: coreType.rawValue)
+        feature = FeatureGenerator.transitionStateEnd(withTransitionState: lastArrivalTransitionState, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
 
       case .transitionStateKnown:
-        feature = FeatureGenerator.transitionStateKnown(withTransitionState: transitionState, withPlaceId: placeId, name: coreType.rawValue)
+        feature = FeatureGenerator.transitionStateKnown(withTransitionState: lastArrivalTransitionState, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
 
       case .transitionStateStart:
-        feature = FeatureGenerator.transitionStateStart(withTransitionState: transitionState, withPlaceId: placeId, name: coreType.rawValue)
+        feature = FeatureGenerator.transitionStateStart(withTransitionState: lastArrivalTransitionState, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
 
       case .weekdayOccurrenceProp:
-        feature = FeatureGenerator.weekdayOccurrenceProp(withPlaceId: placeId, name: coreType.rawValue)
+        feature = FeatureGenerator.weekdayOccurrenceProp(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
 
       }
 
@@ -192,9 +205,7 @@ internal final class FeatureState {
     return (state, updated)
   }
 
-  private func feed() {
-    guard let updated = latestUpdate.value else { return }
-
+  private func feed(updated: Date) {
     // Collect the nets requested features and feed them as a collection
     for net in nets {
       var features: [SetFeature?] = []
@@ -210,9 +221,6 @@ internal final class FeatureState {
         guard let feature = state[type.0] else { return }
         features.append(feature)
       }
-
-      // Only report complete feature collections
-      guard (!features.contains { $0 == nil }) else { return }
 
       // Feed the net
       if let output = net.feed(collection: SetFeatureCollection(features: features.flatMap { $0 },

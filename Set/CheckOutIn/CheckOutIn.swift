@@ -24,7 +24,7 @@ class SetCheckOutIn {
     .map { return SetBooleanStatus(id: "SetArrivalStatus", status: $0) }
     .share()
 
-  private let stateChange = Variable<(SetTransitionState, SetTransitionState)?>(nil)
+  let stateChange = Variable<(SetTransitionState, SetTransitionState)?>(nil)
   lazy private(set) var stateChanges: Observable<(SetTransitionState, SetTransitionState)> = self.stateChange
     .asObservable()
     .filter { $0 != nil }
@@ -43,7 +43,7 @@ class SetCheckOutIn {
     .map { $0! }
     .share()
 
-  private let departure = Variable<SetTransitionState?>(nil)
+  let departure = Variable<SetTransitionState?>(nil)
   lazy private(set) var departures: Observable<(SetTransitionState)> = self.departure
     .asObservable()
     .filter { $0 != nil }
@@ -187,9 +187,11 @@ class SetCheckOutIn {
         // Checkin to knownState if uncertain becomes certain.
         if let uncertain = uncertainState.value, certaintyThreshold < uncertain.duration {
           if uncertain.id == lastKnown.id && calendar.dateComponents([.minute], from: lastKnown.end, to: uncertain.start).minute! < maximumStateGapThreshold {
+            stateChange.value = nil
             self.lastKnownState.value = lastKnown.extend(end: uncertain.end)
           } else if uncertain.id == lastKnown.id {
             // self->self transition, right now not tracking these
+            stateChange.value = nil
             self.lastKnownState.value = uncertain.update(type: .known)
           } else {
             // self->new transition, tracking these

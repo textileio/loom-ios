@@ -5,7 +5,8 @@ internal struct FeatureGenerator {
 
   // Returns 4 one-hot columns and a 5th double
   // .unknown, .unplugged, .charging, .full, raw percent-full
-  static func batteryState(withPlaceId placeId: String, name: String) -> SetFeature? {
+  static func batteryState(withPlaceId placeId: String?, name: String) -> SetFeature? {
+    guard let placeId = placeId else { return nil }
     let originalStatus = UIDevice.current.isBatteryMonitoringEnabled
     UIDevice.current.isBatteryMonitoringEnabled = true
 
@@ -28,9 +29,10 @@ internal struct FeatureGenerator {
                       association: placeId)
   }
 
-  static func checkInOccurrences(withPlaceId placeId: String, fromDate date: Date, name: String) -> SetFeature? {
+  static func checkInOccurrences(withPlaceId placeId: String?, fromDate date: Date, name: String) -> SetFeature? {
     let bins = [0.0, 900.0, 3600.0, 28800.0, 57600.0, 86400.0]
     guard
+      let placeId = placeId,
       let encoded = SetSDK.instance.checkInSketch.encode(id: placeId, date: date, bins: bins)
       else { return nil }
     return SetFeature(name: name,
@@ -42,9 +44,10 @@ internal struct FeatureGenerator {
                       association: placeId)
   }
 
-  static func checkOutOccurrences(withPlaceId placeId: String, fromDate date: Date, name: String) -> SetFeature? {
+  static func checkOutOccurrences(withPlaceId placeId: String?, fromDate date: Date, name: String) -> SetFeature? {
     let bins = [0.0, 900.0, 3600.0, 28800.0, 57600.0, 86400.0]
     guard
+      let placeId = placeId,
       let encoded = SetSDK.instance.checkOutSketch.encode(id: placeId, date: date, bins: bins)
       else { return nil }
     return SetFeature(name: name,
@@ -57,8 +60,9 @@ internal struct FeatureGenerator {
   }
 
   // Returns the fraction, Median Dwell / 24h
-  static func medianDwellTime(withPlaceId placeId: String, name: String) -> SetFeature? {
+  static func medianDwellTime(withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard
+      let placeId = placeId,
       let median = SetSDK.instance.dwellTimesSketch.median(id: placeId)
       else { return nil }
     return SetFeature(name: name,
@@ -70,8 +74,9 @@ internal struct FeatureGenerator {
                          association: placeId)
   }
 
-  static func placeRankInboundTransitionsPercentile(withPlaceId placeId: String, name: String) -> SetFeature? {
+  static func placeRankInboundTransitionsPercentile(withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard
+      let placeId = placeId,
       let rankInboundPercentile = SetSDK.instance.transitionsSketch.rankInboundPercentile(forPlaceId: placeId)
       else { return nil }
     return BasicFeatureGenerator.feature(fromDoubles: [rankInboundPercentile],
@@ -80,8 +85,9 @@ internal struct FeatureGenerator {
                                          header: ["percentile"])
   }
 
-  static func placeRankMassPercentile(withPlaceId placeId: String, name: String) -> SetFeature? {
+  static func placeRankMassPercentile(withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard
+      let placeId = placeId,
       let rankMassPercentile = SetSDK.instance.placesSketch.rankMassPercentile(forId: placeId)
       else { return nil }
     return BasicFeatureGenerator.feature(fromDoubles: [rankMassPercentile],
@@ -90,8 +96,9 @@ internal struct FeatureGenerator {
                                          header: ["percentile"])
   }
 
-  static func placeRankOutboundTransitionsPercentile(withPlaceId placeId: String, name: String) -> SetFeature? {
+  static func placeRankOutboundTransitionsPercentile(withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard
+      let placeId = placeId,
       let rankOutboundPercentile = SetSDK.instance.transitionsSketch.rankOutboundPercentile(forPlaceId: placeId)
       else { return nil }
     return BasicFeatureGenerator.feature(fromDoubles: [rankOutboundPercentile],
@@ -101,8 +108,9 @@ internal struct FeatureGenerator {
   }
 
   // Returns 2 one-hot columns: wifi 0/1, cell 0/1
-  static func reachabilityState(withPlaceId placeId: String, name: String) -> SetFeature? {
+  static func reachabilityState(withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard
+      let placeId = placeId,
       let reachabilityService = try? DefaultReachabilityService()
       else { return nil }
 
@@ -118,9 +126,10 @@ internal struct FeatureGenerator {
 
   }
 
-  static func transitionStateDuration(withTransitionState transitionState: SetTransitionState?, withPlaceId placeId: String, name: String) -> SetFeature? {
+  static func transitionStateDuration(withTransitionState transitionState: SetTransitionState?, withPlaceId placeId: String?, name: String) -> SetFeature? {
     let bins = [0.0, 900.0, 3600.0, 28800.0, 57600.0]
     guard
+      let placeId = placeId,
       let transitionState = transitionState,
       let encoded = SetSDK.instance.dwellTimesSketch.encode(id: placeId, duration: transitionState.duration, bins: bins)
       else { return nil }
@@ -133,22 +142,29 @@ internal struct FeatureGenerator {
                       association: placeId)
   }
 
-  static func transitionStateEnd(withTransitionState transitionState: SetTransitionState?, withPlaceId placeId: String, name: String) -> SetFeature? {
-    guard let transitionState = transitionState else { return nil }
+  static func transitionStateEnd(withTransitionState transitionState: SetTransitionState?, withPlaceId placeId: String?, name: String) -> SetFeature? {
+    guard
+      let placeId = placeId,
+      let transitionState = transitionState
+      else { return nil }
     return BasicFeatureGenerator.feature(fromDate: transitionState.end,
                                          name: name,
                                          association: placeId)
   }
 
-  static func transitionStateKnown(withTransitionState transitionState: SetTransitionState?, withPlaceId placeId: String, name: String) -> SetFeature? {
-    guard let transitionState = transitionState else { return nil }
+  static func transitionStateKnown(withTransitionState transitionState: SetTransitionState?, withPlaceId placeId: String?, name: String) -> SetFeature? {
+    guard let placeId = placeId,
+          let transitionState = transitionState
+      else { return nil }
     return BasicFeatureGenerator.feature(fromBool: transitionState.type == .known,
                                          name: name,
                                          association: placeId)
   }
 
-  static func transitionStateStart(withTransitionState transitionState: SetTransitionState?, withPlaceId placeId: String, name: String) -> SetFeature? {
-    guard let transitionState = transitionState else { return nil }
+  static func transitionStateStart(withTransitionState transitionState: SetTransitionState?, withPlaceId placeId: String?, name: String) -> SetFeature? {
+    guard let placeId = placeId,
+          let transitionState = transitionState
+      else { return nil }
     return BasicFeatureGenerator.feature(fromDate: transitionState.end,
                                          name: name,
                                          association: placeId)
@@ -157,8 +173,9 @@ internal struct FeatureGenerator {
   // Returns the relative frequency for each day-bin
   // e.g. [0.0, 0.0, 0.3, 0.6, 0.1, 0.0, 0.0] indicates that
   // 30% of visits happen on Tue, 60% on Wed, 10% on Thur
-  static func weekdayOccurrenceProp(withPlaceId placeId: String, name: String) -> SetFeature? {
+  static func weekdayOccurrenceProp(withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard
+      let placeId = placeId,
       let weekdays = SetSDK.instance.weekDaySketch.find(byAssociation: placeId)
       else { return nil }
 
@@ -178,4 +195,25 @@ internal struct FeatureGenerator {
                       association: placeId)
   }
 
+  static var lastArrival: SetTransitionState?
+
+  static func arrival(name: String) -> SetFeature? {
+    let currentArrival = SetSDK.instance.checkOutIn.arrival.value
+    defer {
+      lastArrival = currentArrival
+    }
+    guard let arrival = currentArrival, lastArrival == nil else { return nil }
+    return BasicFeatureGenerator.feature(fromDate: arrival.start, name: name, association: arrival.id)
+  }
+
+  static var lastDeparture: SetTransitionState?
+
+  static func departure(name: String) -> SetFeature? {
+    let currentDeparture = SetSDK.instance.checkOutIn.departure.value
+    defer {
+      lastDeparture = currentDeparture
+    }
+    guard let departure = currentDeparture, departure.id != lastDeparture?.id || departure.end != lastDeparture?.end else { return nil }
+    return BasicFeatureGenerator.feature(fromDate: departure.end, name: name, association: departure.id)
+  }
 }

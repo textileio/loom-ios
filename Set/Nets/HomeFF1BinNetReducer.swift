@@ -26,9 +26,7 @@ internal class HomeFF1BinNetReducer: SetNetReducer {
                                                placeId: home.id)
         var features: [SetFeature] = []
         for (_, feature) in result.state {
-          if let feature = feature {
-            features.append(feature)
-          }
+          features.append(feature)
         }
         if let log = set.homeFF1BinNet.execute(collection: SetFeatureCollection(features: features, created: result.updated)) {
           existingBin = log.output?.vector.first ?? 0
