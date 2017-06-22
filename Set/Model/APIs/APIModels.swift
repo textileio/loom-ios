@@ -210,7 +210,7 @@ public enum NotificationTimingDuration: TimeInterval {
 }
 
 public enum StateDuration: TimeInterval, Comparable {
-  case zero = 0
+  case veryQuickly = 0.01
   case fiveMinutes = 300
   case fifteenMinutes = 900
   case thirtyMinutes = 1800
@@ -219,6 +219,11 @@ public enum StateDuration: TimeInterval, Comparable {
   case eightHours = 28800
   case oneDay = 86400
   case veryLongTime = 604800 // 1 week
+
+  static var all: [StateDuration] {
+    return [.veryQuickly, .fiveMinutes, .fifteenMinutes, .thirtyMinutes,
+            .oneHour, .fourHours, .eightHours, .oneDay, .veryLongTime]
+  }
 
   public static func <(lhs: StateDuration, rhs: StateDuration) -> Bool {
     return lhs.rawValue < rhs.rawValue
@@ -234,6 +239,35 @@ public enum StateDuration: TimeInterval, Comparable {
 
   public static func >(lhs: StateDuration, rhs: StateDuration) -> Bool {
     return lhs.rawValue > rhs.rawValue
+  }
+}
+
+public enum DurationConstraint: Equatable {
+  case min(value: StateDuration)
+  case max(value: StateDuration)
+  case minMax(minValue: StateDuration, maxValue: StateDuration)
+  case exactly(value: StateDuration)
+  case none
+
+  public static func ==(lhs: DurationConstraint, rhs: DurationConstraint) -> Bool {
+    switch (lhs, rhs) {
+    case (.none, _), (_, .none):
+      return true
+    case (.exactly(let exactly), .min(let min)):
+      return exactly >= min
+    case (.min(let min), .exactly(let exactly)):
+      return exactly >= min
+    case (.exactly(let exactly), .max(let max)):
+      return exactly <= max
+    case (.max(let max), .exactly(let exactly)):
+      return exactly <= max
+    case (.exactly(let exactly), .minMax(let min, let max)):
+      return exactly >= min && exactly <= max
+    case (.minMax(let min, let max), .exactly(let exactly)):
+      return exactly >= min && exactly <= max
+    default:
+      return false
+    }
   }
 }
 
@@ -282,14 +316,14 @@ public struct Context: Equatable {
   let notificationTiming: NotificationTiming
   let eventAction: EventAction
   let eventState: EventState
-  let stateDurationRange: ClosedRange<StateDuration>
+  let durationConstraint: DurationConstraint
 
-  init(id: String, notificationTiming: NotificationTiming, eventAction: EventAction, eventState: EventState, stateDurationRange: ClosedRange<StateDuration> = StateDuration.zero...StateDuration.veryLongTime) {
+  init(id: String, notificationTiming: NotificationTiming, eventAction: EventAction, eventState: EventState, durationConstraint: DurationConstraint = .none) {
     self.id = id
     self.notificationTiming = notificationTiming
     self.eventAction = eventAction
     self.eventState = eventState
-    self.stateDurationRange = stateDurationRange
+    self.durationConstraint = durationConstraint
   }
 
   // Ignoring id since this is primarily used for matching Context constraints, unrelated to id
@@ -297,6 +331,6 @@ public struct Context: Equatable {
     return lhs.notificationTiming == rhs.notificationTiming
       && lhs.eventAction == rhs.eventAction
       && lhs.eventState == rhs.eventState
-      && lhs.stateDurationRange == rhs.stateDurationRange
+      && lhs.durationConstraint == rhs.durationConstraint
   }
 }
