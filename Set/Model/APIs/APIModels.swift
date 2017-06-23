@@ -217,12 +217,13 @@ public enum StateDuration: TimeInterval, Comparable {
   case oneHour = 3600
   case fourHours = 14400
   case eightHours = 28800
+  case sixteenHours = 57600
   case oneDay = 86400
   case veryLongTime = 604800 // 1 week
 
   static var all: [StateDuration] {
     return [.veryQuickly, .fiveMinutes, .fifteenMinutes, .thirtyMinutes,
-            .oneHour, .fourHours, .eightHours, .oneDay, .veryLongTime]
+            .oneHour, .fourHours, .eightHours, .sixteenHours, .oneDay, .veryLongTime]
   }
 
   public static func <(lhs: StateDuration, rhs: StateDuration) -> Bool {

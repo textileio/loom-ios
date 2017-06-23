@@ -239,9 +239,9 @@ extension SetFeature: Persistable {
     if let parsedValues = try? JSONSerialization.jsonObject(with: persisted.values, options: []) {
       values = parsedValues as? [Double]
     }
-    var vector: [Float]?
+    var vector: [Double]?
     if let parsedVector = try? JSONSerialization.jsonObject(with: persisted.vector, options: []) {
-      vector = parsedVector as? [Float]
+      vector = parsedVector as? [Double]
     }
     self.init(name: persisted.name,
               created: persisted.created,

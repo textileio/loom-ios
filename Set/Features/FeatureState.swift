@@ -2,77 +2,77 @@ import Foundation
 import RxSwift
 
 internal enum FeatureType: String {
+  case arrival = "arrival"
   case batteryState = "battery_state"
-  case reachabilityState = "reachability_state"
-  case medianDwellTime = "median_dwell_time"
-  case weekdayOccurrenceProp = "weekday_occurrence_proportion"
-  case currentTime = "current_time"
-  case transitionStateStart = "transition_state_start"
-  case transitionStateEnd = "transition_state_end"
-  case transitionStateDuration = "transition_state_duration"
-  case transitionStateKnown = "transition_state_known"
   case checkInOccurrences = "check_in_occurrences"
   case checkOutOccurrences = "check_out_occurrences"
+  case currentTime = "current_time"
+  case departure = "departure"
+  case medianDwellTime = "median_dwell_time"
+  case placeRankInboundTransitionsPercentile = "place_rank_inbound_transitions_percentile"
   case placeRankMassPercentile = "place_rank_mass_percentile"
   case placeRankOutboundTransitionsPercentile = "place_rank_outbound_transitions_percentile"
-  case placeRankInboundTransitionsPercentile = "place_rank_inbound_transitions_percentile"
-  case arrival = "arrival"
-  case departure = "departure"
+  case reachabilityState = "reachability_state"
+  case transitionStateDuration = "transition_state_duration"
+  case transitionStateEnd = "transition_state_end"
+  case transitionStateKnown = "transition_state_known"
+  case transitionStateStart = "transition_state_start"
+  case weekdayOccurrenceProp = "weekday_occurrence_proportion"
 
-  // Features will be evaluated in this order
+  // Features will be evaluated in this order (alphabetical)
   static let all = [
+    arrival,
     batteryState,
-    reachabilityState,
-    medianDwellTime,
-    weekdayOccurrenceProp,
-    currentTime,
-    transitionStateStart,
-    transitionStateEnd,
-    transitionStateDuration,
-    transitionStateKnown,
     checkInOccurrences,
     checkOutOccurrences,
+    currentTime,
+    departure,
+    medianDwellTime,
+    placeRankInboundTransitionsPercentile,
     placeRankMassPercentile,
     placeRankOutboundTransitionsPercentile,
-    placeRankInboundTransitionsPercentile,
-    arrival,
-    departure
+    reachabilityState,
+    transitionStateDuration,
+    transitionStateEnd,
+    transitionStateKnown,
+    transitionStateStart,
+    weekdayOccurrenceProp
   ]
 
   var vectorLength: Int {
     switch self {
+    case .arrival:
+      return 38
     case .batteryState:
       return 5
-    case .reachabilityState:
-      return 2
-    case .medianDwellTime:
-      return 1
-    case .weekdayOccurrenceProp:
-      return 7
-    case .currentTime:
-      return 38
-    case .transitionStateStart:
-      return 38
-    case .transitionStateEnd:
-      return 38
-    case .transitionStateDuration:
-      return 5
-    case .transitionStateKnown:
-      return 1
     case .checkInOccurrences:
       return 5
     case .checkOutOccurrences:
       return 5
+    case .currentTime:
+      return 38
+    case .departure:
+      return 38
+    case .medianDwellTime:
+      return 1
+    case .reachabilityState:
+      return 2
+    case .placeRankInboundTransitionsPercentile:
+      return 1
     case .placeRankMassPercentile:
       return 1
     case .placeRankOutboundTransitionsPercentile:
       return 1
-    case .placeRankInboundTransitionsPercentile:
+    case .transitionStateDuration:
+      return 5
+    case .transitionStateEnd:
+      return 38
+    case .transitionStateKnown:
       return 1
-    case .arrival:
-      return 2
-    case .departure:
-      return 2
+    case .transitionStateStart:
+      return 38
+    case .weekdayOccurrenceProp:
+      return 7
     }
   }
 }
@@ -149,6 +149,9 @@ internal final class FeatureState {
       var feature: SetFeature?
       switch coreType {
 
+      case .arrival:
+        feature = FeatureGenerator.arrival(name: coreType.rawValue)
+
       case .batteryState:
         feature = FeatureGenerator.batteryState(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
 
@@ -161,17 +164,20 @@ internal final class FeatureState {
       case .currentTime:
         feature = BasicFeatureGenerator.feature(fromDate: updated, name: coreType.rawValue)
 
+      case .departure:
+        feature = FeatureGenerator.departure(name: coreType.rawValue)
+
       case .medianDwellTime:
         feature = FeatureGenerator.medianDwellTime(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
 
-      case .placeRankOutboundTransitionsPercentile:
-        feature = FeatureGenerator.placeRankOutboundTransitionsPercentile(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
+      case .placeRankInboundTransitionsPercentile:
+        feature = FeatureGenerator.placeRankInboundTransitionsPercentile(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
 
       case .placeRankMassPercentile:
         feature = FeatureGenerator.placeRankMassPercentile(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
 
-      case .placeRankInboundTransitionsPercentile:
-        feature = FeatureGenerator.placeRankInboundTransitionsPercentile(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
+      case .placeRankOutboundTransitionsPercentile:
+        feature = FeatureGenerator.placeRankOutboundTransitionsPercentile(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
 
       case .reachabilityState:
         feature = FeatureGenerator.reachabilityState(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
@@ -191,17 +197,20 @@ internal final class FeatureState {
       case .weekdayOccurrenceProp:
         feature = FeatureGenerator.weekdayOccurrenceProp(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
 
-      case .arrival:
-        feature = FeatureGenerator.arrival(name: coreType.rawValue)
-
-      case .departure:
-        feature = FeatureGenerator.departure(name: coreType.rawValue)
       }
 
       state[coreType.rawValue] = feature
     }
 
     return (state, updated)
+  }
+
+  func getHotBinIndex(forFeature name: String) -> Int? {
+    guard let feature = state[name],
+          let max = feature.vector.max(),
+          let bin = feature.vector.index(of: max)
+    else { return nil }
+    return bin
   }
 
   private func feed(updated: Date) {
@@ -222,11 +231,11 @@ internal final class FeatureState {
       }
 
       // Feed the net
-      if let output = net.feed(collection: SetFeatureCollection(features: features.flatMap { $0 },
-                                                                created: updated)) {
-        // If it returned a feature, slot it into global state
-        state[net.config.name] = output
-      }
+      let output = net.feed(collection: SetFeatureCollection(features: features.flatMap { $0 },
+                                                             created: updated))
+
+      // Slot the output feature into the global state
+      state[net.config.name] = output
     }
   }
 

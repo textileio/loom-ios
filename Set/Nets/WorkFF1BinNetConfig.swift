@@ -1,18 +1,25 @@
 import Foundation
 import RxSwift
 
-internal struct WorkFF1BinNetConfig: SetNetConfiguration {
+internal final class WorkFF1BinNetConfig: SetNetConfiguration {
   let name = "work_ff_1bin"
   let header = ["predicted_work"]
-  let layers = [11, 6]
-  let length = 1
-  let activateFunction = "sigmoid"
-  let learningRate: Float = 0.01
+
+  let layers = [
+    Dense(units: 6,
+          activation: Sigmoid()),
+    Dense(units: 6,
+          activation: Sigmoid()),
+    Dense(units: 1,
+          activation: Sigmoid())
+  ]
+  let optimizer: SGD? = nil
+
   let coreFeatureTypes: [FeatureType] = [.placeRankMassPercentile, .placeRankOutboundTransitionsPercentile, .placeRankInboundTransitionsPercentile, .weekdayOccurrenceProp, .medianDwellTime, .reachabilityState, .batteryState]
   let dynamicFeatureTypes: [(String, Int)] = []
-  let columnMasks: [SetVectorMask] = []
-  let startingBiases: [[Float]] = []
-  let startingWeights: [[Float]] = []
+  let columnMasks: [FeatureVectorMask] = []
+  let outputVectorSize = 1
+
   let version = 1
   let capabilities: [SetNetCapability] = [.log]
 

@@ -16,7 +16,7 @@ internal class HomeFF1BinNetReducer: SetNetReducer {
 
     // If there's an existing home place, re-execute the model with it
     // to see if the result is still more homeish
-    var existingBin: Float = 0
+    var existingBin: Double = 0
     let homes = set.placesSketch.find(byLabel: "home")
     if let home = homes.first {
       if home.id == placeId {

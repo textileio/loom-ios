@@ -1,23 +1,48 @@
 import Foundation
 import RxSwift
 
-internal struct DurationFF4BinNetConfig: SetNetConfiguration {
+internal final class DurationFF4BinNetConfig: SetNetConfiguration {
   let name = "duration_ff_4bin"
   let header = ["predicted_duration_start", "predicted_duration_end", "predicted_timestamp_start", "predicted_timestamp_end"]
-  let layers = [4, 5]
-  let length = 5
-  let activateFunction = "sigmoid"
-  let learningRate: Float = 0.01
+
+  let layers = [
+    Dense(units: 64,
+          activation: ReLU(),
+          kernelInitializer: External(external: Matrix<Double>(rows: 58,
+                                                               columns: 64,
+                                                               elements: DurationFF4BinNetNeuronProperties.layer1Weights)),
+          biasInitializer: External(external: Matrix<Double>(rows: 1,
+                                                             columns: 64,
+                                                             elements: DurationFF4BinNetNeuronProperties.layer1Biases))),
+    Dense(units: 32,
+          activation: ReLU(),
+          kernelInitializer: External(external: Matrix<Double>(rows: 65,
+                                                               columns: 32,
+                                                               elements: DurationFF4BinNetNeuronProperties.layer2Weights)),
+          biasInitializer: External(external: Matrix<Double>(rows: 1,
+                                                             columns: 32,
+                                                             elements: DurationFF4BinNetNeuronProperties.layer2Biases))),
+    Dense(units: 5,
+          activation: Softmax(),
+          kernelInitializer: External(external: Matrix<Double>(rows: 33,
+                                                               columns: 5,
+                                                               elements: DurationFF4BinNetNeuronProperties.layer3Weights)),
+          biasInitializer: External(external: Matrix<Double>(rows: 1,
+                                                             columns: 5,
+                                                             elements: DurationFF4BinNetNeuronProperties.layer3Biases)))
+  ]
+  let optimizer: SGD? = RMSProp(loss: CategoricalCrossentropy())
+
   let coreFeatureTypes: [FeatureType] = [.currentTime, .transitionStateStart, .transitionStateDuration, .transitionStateKnown, .checkInOccurrences, .checkOutOccurrences]
   let dynamicFeatureTypes: [(String, Int)] = []
-  let columnMasks: [SetVectorMask] = [
+  let columnMasks: [FeatureVectorMask] = [
     (name: "current_time", mask: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0]),
     (name: "transition_state_start", mask: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]),
     (name: "transition_state_known", mask: [0])
   ]
+  let outputVectorSize = 5
+
   let version = 3
-  let startingBiases: [[Float]] = []
-  let startingWeights: [[Float]] = []
   let capabilities: [SetNetCapability] = [.learn, .log]
 
   func interpret(collection: SetFeatureCollection, output: FeatureVector) -> (association: String?, values: [Double])? {
@@ -68,7 +93,7 @@ internal struct DurationFF4BinNetConfig: SetNetConfiguration {
       }
 
       let values = getValues(duration: transitionStateDuration, timestamp: transitionStateStartTimestamp, bin: correctBin)
-      let vector = OneHotEncoder.encode(labels: [correctBin], count: length).map { Float($0) }
+      let vector = OneHotEncoder.encode(labels: [correctBin], count: outputVectorSize).map { Double($0) }
 
       validated.append(log.validate(correction: SetFeature(name: output.name,
                                                            created: date,

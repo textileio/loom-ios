@@ -11,12 +11,9 @@ internal struct SetFeatureCollection {
     self.id = id
   }
 
-  func toVector(withMask mask: [Int]) -> FeatureVector {
+  func toVector(withMask mask: [Int]? = nil) -> FeatureVector {
     let vector = features.map { $0.vector }.flatMap { $0 }
-    // uses the vectorMask to ignore columns from the collected vectors
-    // 0 == ignore, 1 == keep. 
-    // Setup in the columnMasks of the net configuration
-    // default is keep
+    guard let mask = mask else { return vector }
     return zip(vector, mask).filter{ $0.1 == 1 }.map{ $0.0 }
   }
 
