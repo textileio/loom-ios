@@ -265,6 +265,8 @@ public class SetSDK {
     syncPoints = nil
     syncSketches = nil
     featureState = nil
+    FeatureGenerator.lastArrival = nil
+    FeatureGenerator.lastDeparture = nil
     disposeBag = DisposeBag()
     running = false
   }
