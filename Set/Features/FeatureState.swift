@@ -42,7 +42,7 @@ internal enum FeatureType: String {
   var vectorLength: Int {
     switch self {
     case .arrival:
-      return 2
+      return 38
     case .batteryState:
       return 5
     case .checkInOccurrences:
@@ -52,7 +52,7 @@ internal enum FeatureType: String {
     case .currentTime:
       return 38
     case .departure:
-      return 2
+      return 38
     case .medianDwellTime:
       return 1
     case .reachabilityState:
