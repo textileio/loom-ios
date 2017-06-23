@@ -1,8 +1,8 @@
 import Foundation
 import RxSwift
 
-internal final class DurationFF4BinNetConfig: SetNetConfiguration {
-  let name = "duration_ff_4bin"
+internal final class DurationFF5BinNetConfig: SetNetConfiguration {
+  let name = "duration_ff_5bin"
   let header = ["predicted_duration_start", "predicted_duration_end", "predicted_timestamp_start", "predicted_timestamp_end"]
 
   let layers = [
@@ -10,26 +10,26 @@ internal final class DurationFF4BinNetConfig: SetNetConfiguration {
           activation: ReLU(),
           kernelInitializer: External(external: Matrix<Double>(rows: 58,
                                                                columns: 64,
-                                                               elements: DurationFF4BinNetNeuronProperties.layer1Weights)),
+                                                               elements: DurationFF5BinNetNeuronProperties.layer1Weights)),
           biasInitializer: External(external: Matrix<Double>(rows: 1,
                                                              columns: 64,
-                                                             elements: DurationFF4BinNetNeuronProperties.layer1Biases))),
+                                                             elements: DurationFF5BinNetNeuronProperties.layer1Biases))),
     Dense(units: 32,
           activation: ReLU(),
           kernelInitializer: External(external: Matrix<Double>(rows: 65,
                                                                columns: 32,
-                                                               elements: DurationFF4BinNetNeuronProperties.layer2Weights)),
+                                                               elements: DurationFF5BinNetNeuronProperties.layer2Weights)),
           biasInitializer: External(external: Matrix<Double>(rows: 1,
                                                              columns: 32,
-                                                             elements: DurationFF4BinNetNeuronProperties.layer2Biases))),
+                                                             elements: DurationFF5BinNetNeuronProperties.layer2Biases))),
     Dense(units: 5,
           activation: Softmax(),
           kernelInitializer: External(external: Matrix<Double>(rows: 33,
                                                                columns: 5,
-                                                               elements: DurationFF4BinNetNeuronProperties.layer3Weights)),
+                                                               elements: DurationFF5BinNetNeuronProperties.layer3Weights)),
           biasInitializer: External(external: Matrix<Double>(rows: 1,
                                                              columns: 5,
-                                                             elements: DurationFF4BinNetNeuronProperties.layer3Biases)))
+                                                             elements: DurationFF5BinNetNeuronProperties.layer3Biases)))
   ]
   let optimizer: SGD? = RMSProp(loss: CategoricalCrossentropy())
 

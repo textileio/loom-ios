@@ -86,7 +86,7 @@ public class SetSDK {
   internal var transitionLogsSketch: TransitionLogs!
 
   internal var featureState: FeatureState!
-  internal var durationFF4BinNet: SetNet!
+  internal var durationFF5BinNet: SetNet!
   internal var homeFF1BinNet: SetNet!
   internal var workFF1BinNet: SetNet!
 
@@ -389,8 +389,8 @@ public class SetSDK {
       .share()
 
     // 🍁 Feed departure into the net as a correction
-    let durationFF4BinNetValidations = checkOutIn.departures
-      .validate(net: durationFF4BinNet)
+    let durationFF5BinNetValidations = checkOutIn.departures
+      .validate(net: durationFF5BinNet)
       .share()
 
     let homeFF1BinNetFeedback = homeFF1BinNet.localLogUpdates
@@ -411,7 +411,7 @@ public class SetSDK {
       dwellTimeUpdates.map { _ in () },
       occurrencesUpdates.map { _ in () },
       durationsUpdates.map { _ in () },
-      durationFF4BinNetValidations.map { _ in () },
+      durationFF5BinNetValidations.map { _ in () },
       allPlacesUpdates.map { _ in () }
     ]
 
@@ -450,7 +450,7 @@ public class SetSDK {
       dwellTimeUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       transitionsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      durationFF4BinNet.localLogUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      durationFF5BinNet.localLogUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Write points to Realm for syncing and create SyncPoints to do the syncing to server,
       // only synced remotely if config says to
@@ -470,7 +470,7 @@ public class SetSDK {
       // Persist sync actions to local storage
       transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
       allPlacesUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-      durationFF4BinNet.remoteLogUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+      durationFF5BinNet.remoteLogUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
       homeFF1BinNet.remoteLogUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
       workFF1BinNet.remoteLogUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
 
@@ -592,11 +592,11 @@ public class SetSDK {
     featureState = FeatureState()
 
     // Create nets
-    let durationFF4BinNetConfig = DurationFF4BinNetConfig()
-    let durationFF4BinNetLogs: [SetNetLog] = realm.value?.objects(RealmNetLog.self)
-      .filter("name == %@", durationFF4BinNetConfig.name)
+    let durationFF5BinNetConfig = DurationFF5BinNetConfig()
+    let durationFF5BinNetLogs: [SetNetLog] = realm.value?.objects(RealmNetLog.self)
+      .filter("name == %@", durationFF5BinNetConfig.name)
       .map { SetNetLog(persisted: $0) } ?? []
-    durationFF4BinNet = SetNet(configuration: durationFF4BinNetConfig, logs: durationFF4BinNetLogs)
+    durationFF5BinNet = SetNet(configuration: durationFF5BinNetConfig, logs: durationFF5BinNetLogs)
 
     let homeFF1BinNetConfig = HomeFF1BinNetConfig()
     let homeFF1BinNetLogs: [SetNetLog] = realm.value?.objects(RealmNetLog.self)
@@ -611,7 +611,7 @@ public class SetSDK {
     workFF1BinNet = SetNet(configuration: workFF1BinNetConfig, logs: workFF1BinNetLogs)
 
     // Register nets
-    featureState.register(net: durationFF4BinNet)
+    featureState.register(net: durationFF5BinNet)
     featureState.register(net: homeFF1BinNet)
     featureState.register(net: workFF1BinNet)
   }

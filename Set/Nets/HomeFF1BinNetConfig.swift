@@ -10,26 +10,26 @@ internal final class HomeFF1BinNetConfig: SetNetConfiguration {
           activation: Sigmoid(),
           kernelInitializer: External(external: Matrix<Double>(rows: 4,
                                                                columns: 6,
-                                                               elements: HomeFF4BinNetNeuronProperties.layer1Weights)),
+                                                               elements: HomeFF1BinNetNeuronProperties.layer1Weights)),
           biasInitializer: External(external: Matrix<Double>(rows: 1,
                                                              columns: 6,
-                                                             elements: HomeFF4BinNetNeuronProperties.layer1Biases))),
+                                                             elements: HomeFF1BinNetNeuronProperties.layer1Biases))),
     Dense(units: 6,
           activation: Sigmoid(),
           kernelInitializer: External(external: Matrix<Double>(rows: 7,
                                                                columns: 6,
-                                                               elements: HomeFF4BinNetNeuronProperties.layer2Weights)),
+                                                               elements: HomeFF1BinNetNeuronProperties.layer2Weights)),
           biasInitializer: External(external: Matrix<Double>(rows: 1,
                                                              columns: 6,
-                                                             elements: HomeFF4BinNetNeuronProperties.layer2Biases))),
+                                                             elements: HomeFF1BinNetNeuronProperties.layer2Biases))),
     Dense(units: 1,
           activation: Sigmoid(),
           kernelInitializer: External(external: Matrix<Double>(rows: 7,
                                                                columns: 1,
-                                                               elements: HomeFF4BinNetNeuronProperties.layer3Weights)),
+                                                               elements: HomeFF1BinNetNeuronProperties.layer3Weights)),
           biasInitializer: External(external: Matrix<Double>(rows: 1,
                                                              columns: 1,
-                                                             elements: HomeFF4BinNetNeuronProperties.layer3Biases)))
+                                                             elements: HomeFF1BinNetNeuronProperties.layer3Biases)))
   ]
   let optimizer: SGD? = nil
 
