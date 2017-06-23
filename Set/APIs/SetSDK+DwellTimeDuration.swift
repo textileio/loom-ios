@@ -4,7 +4,7 @@ public extension SetSDK {
 
   public func getDwellTimeDuration() -> DurationConstraint? {
     guard
-      let hotBin = featureState.getHotBinIndex(forFeature: "duration_ff_4bin")
+      let hotBin = featureState.getHotBinIndex(forFeature: "duration_ff_5bin")
       else { return nil }
 
     switch hotBin {

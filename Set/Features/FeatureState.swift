@@ -87,7 +87,7 @@ internal final class FeatureState {
     return length
   }
 
-  private var state: [String: SetFeature] = [:]
+  private(set) var state: [String: SetFeature] = [:]
 
   lazy private var updated: Observable<Date> = self.latestUpdate
       .asObservable()
@@ -97,7 +97,7 @@ internal final class FeatureState {
 
   let latestUpdate: Variable<Date?> = Variable(nil)
 
-  private var nets: [SetNet] = []
+  private(set) var nets: [SetNet] = []
   private var disposeBag = DisposeBag()
 
   init() {
