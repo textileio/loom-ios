@@ -141,7 +141,7 @@ class Network {
     if target.method == .get, let parameters = target.parameters {
       var queryItems: [URLQueryItem] = []
       for element in parameters {
-        guard let stringValue = element.value as? String else { continue }
+        let stringValue = String(describing: element.value)
         queryItems.append(URLQueryItem(name: element.key, value: stringValue))
       }
       urlComponents?.queryItems = queryItems
