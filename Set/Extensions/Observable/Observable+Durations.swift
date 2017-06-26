@@ -34,7 +34,7 @@ extension ObservableType where Self.E == SketchUpdate<Transition> {
 
 extension ObservableType where Self.E == SketchUpdate<Place> {
 
-  func syncMerges(to durationsSketch: Durations) ->  Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
+  func syncMerges(to durationsSketch: Durations) -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
     var sketch = durationsSketch
     return self
       .flatMap { placesSketchUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
@@ -42,6 +42,17 @@ extension ObservableType where Self.E == SketchUpdate<Place> {
           return sketch.merge(merge.0.id, withId: merge.1.id)
         }
         return Observable.from(mergeDurationUpdates)
+      }
+  }
+
+  func syncRemovals(to durationsSketch: Durations) ->  Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
+    var sketch = durationsSketch
+    return self
+      .flatMap { placesSketchUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
+        let removeDurationUpdates = placesSketchUpdate.removed.map { place in
+          return sketch.remove(byAssociation: place.id)
+        }
+        return Observable.from(removeDurationUpdates)
       }
   }
 }

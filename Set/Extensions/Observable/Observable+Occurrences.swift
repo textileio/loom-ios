@@ -17,10 +17,21 @@ extension ObservableType where Self.E == SketchUpdate<Place> {
     var sketch = occurrencesSketch
     return self
       .flatMap { placesSketchUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
-        let mergeCheckOutUpdates = placesSketchUpdate.merged.map { merge in
+        let mergedUpdates = placesSketchUpdate.merged.map { merge in
           return sketch.merge(merge.0.id, withId: merge.1.id)
         }
-        return Observable.from(mergeCheckOutUpdates)
+        return Observable.from(mergedUpdates)
+      }
+  }
+
+  func syncRemovals(to occurrencesSketch: Occurrences) ->  Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
+    var sketch = occurrencesSketch
+    return self
+      .flatMap { placesSketchUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
+        let removedUpdates = placesSketchUpdate.removed.map { removed in
+          return sketch.remove(byAssociation: removed.id)
+        }
+        return Observable.from(removedUpdates)
       }
   }
 }

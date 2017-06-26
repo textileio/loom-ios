@@ -290,6 +290,18 @@ class SetCheckOutIn {
     }
   }
 
+  func handleRemove(place: Place) {
+    if place.id == arrival.value?.id {
+      arrival.value = nil
+    }
+    if place.id == lastKnownState.value?.id {
+      lastKnownState.value = nil
+    }
+    if place.id == uncertainState.value?.id {
+      uncertainState.value = nil
+    }
+  }
+
   func getCurrent() -> (uncertain: SetTransitionState?, lastKnown: SetTransitionState?) {
     return (uncertainState.value, lastKnownState.value)
   }
