@@ -150,15 +150,15 @@ class SetCheckOutIn {
     // To start tracking check out/in we need a last known state, and implicitly a last state
     guard let lastKnown = lastKnownState.value, let lastState = lastState.value else {
       if case .known = newState.type {
-        self.lastKnownState.value = newState.update(type: .known)
+        self.lastKnownState.value = newState
         self.lastState.value = newState
       }
       return
     }
 
-    switch (lastState.type, newState.type) {
+    switch newState.type {
 
-    case (_, .known):
+    case .known:
 
       // update our lastState, if this is the second+ observation
       if newState.id == lastState.id, calendar.dateComponents([.minute], from: lastState.end, to: newState.start).minute! < maximumStateGapThreshold {
@@ -203,7 +203,7 @@ class SetCheckOutIn {
         // newState has been seen <2 in a row, so just update lastState with the new value
         self.lastState.value = newState
       }
-    case (_, .between):
+    case .between:
       // we've seen a non-state, so depart from our arrival 
       if let arrive = arrival.value, arrivalStatus.value {
         if let lastState = self.lastState.value, arrive.id == lastState.id {
@@ -228,7 +228,7 @@ class SetCheckOutIn {
           }
         }
       }
-    case (_, .uncertain), (_, .unknown):
+    case .uncertain, .unknown:
       break
     }
   }
