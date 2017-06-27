@@ -1,15 +1,33 @@
 import RxSwift
 
 extension ObservableType where Self.E == SketchUpdate<Place> {
-  func syncChanges(to checkOutIn: SetCheckOutIn) -> Observable<Void> {
+
+  func syncAdditions(to checkOutIn: SetCheckOutIn) -> Observable<Void> {
+    return self
+      .flatMap { placesSketchUpdate -> Observable<Void> in
+        if let added = placesSketchUpdate.added.first {
+          let state = SetTransitionState(place: added)
+          checkOutIn.add(state)
+        }
+        return Observable.just(())
+      }
+  }
+
+  func syncMerges(to checkOutIn: SetCheckOutIn) -> Observable<Void> {
     return self
       .flatMap { placesSketchUpdate -> Observable<Void> in
         for merged in placesSketchUpdate.merged {
           checkOutIn.handleMerge(merged)
         }
-        if let added = placesSketchUpdate.added.first {
-          let state = SetTransitionState(place: added)
-          checkOutIn.add(state)
+        return Observable.just(())
+      }
+  }
+
+  func syncRemovals(to checkOutIn: SetCheckOutIn) -> Observable<Void> {
+    return self
+      .flatMap { placesSketchUpdate -> Observable<Void> in
+        for removed in placesSketchUpdate.removed {
+          checkOutIn.handleRemove(place: removed)
         }
         return Observable.just(())
       }

@@ -288,9 +288,19 @@ public class SetSDK {
       .updateSketch(places: placesSketch)
       .share()
 
-    // 🍁 Update CheckOutIn with placeUpdates
-    let checkOutInUpdates = placesUpdates
-      .syncChanges(to: checkOutIn)
+    // Update CheckOutIn with placeUpdates
+    let checkOutInAdditions = placesUpdates
+      .syncAdditions(to: checkOutIn)
+      .share()
+    let checkOutInMerges = placesUpdates
+      .syncMerges(to: checkOutIn)
+      .share()
+    let checkOutInRemovals = placesUpdates
+      .syncRemovals(to: checkOutIn)
+      .share()
+    // 🍁
+    let checkOutInUpdates = Observable.of(checkOutInAdditions, checkOutInMerges, checkOutInRemovals)
+      .merge()
       .share()
 
     // 🍁 Trigger departures in CheckOutIn with locations suitable for departures
@@ -304,10 +314,13 @@ public class SetSDK {
       .updateSketch(transitionLogs: transitionLogsSketch)
       .share()
     let transitionLogsMerges = placesUpdates
-      .updateSketch(transitionLogs: transitionLogsSketch)
+      .syncMerges(to: transitionLogsSketch)
+      .share()
+    let transitionLogsRemovals = placesUpdates
+      .syncRemovals(to: transitionLogsSketch)
       .share()
     // 🍁
-    let transitionLogsUpdates = Observable.of(transitionLogsAdditions, transitionLogsMerges)
+    let transitionLogsUpdates = Observable.of(transitionLogsAdditions, transitionLogsMerges, transitionLogsRemovals)
       .merge()
       .share()
 
@@ -357,8 +370,11 @@ public class SetSDK {
     let dwellTimeMerges = placesUpdates
       .syncMerges(to: dwellTimesSketch)
       .share()
+    let dwellTimeRemovals = placesUpdates
+      .syncRemovals(to: dwellTimesSketch)
+      .share()
     // 🍁
-    let dwellTimeUpdates = Observable.of(dwellTimeAdditions, dwellTimeMerges)
+    let dwellTimeUpdates = Observable.of(dwellTimeAdditions, dwellTimeMerges, dwellTimeRemovals)
       .merge()
       .share()
 
@@ -367,9 +383,12 @@ public class SetSDK {
       .updateSketch(transitions: transitionsSketch)
       .share()
     let transitionsMerges = placesUpdates
-      .updateSketch(transitions: transitionsSketch)
+      .syncMerges(to: transitionsSketch)
       .share()
-    let transitionsUpdates = Observable.of(transitionsAdditions, transitionsMerges)
+    let transitionsRemovals = placesUpdates
+      .syncRemovals(to: transitionsSketch)
+      .share()
+    let transitionsUpdates = Observable.of(transitionsAdditions, transitionsMerges, transitionsRemovals)
       .merge()
       .share()
 
@@ -380,8 +399,11 @@ public class SetSDK {
     let occurrencesMerges = placesUpdates
       .syncMerges(to: occurrencesSketch)
       .share()
+    let occurrencesRemovals = placesUpdates
+      .syncRemovals(to: occurrencesSketch)
+      .share()
     // 🍁
-    let occurrencesUpdates = Observable.of(occurrencesAdditions, occurrencesMerges)
+    let occurrencesUpdates = Observable.of(occurrencesAdditions, occurrencesMerges, occurrencesRemovals)
       .merge()
       .share()
 

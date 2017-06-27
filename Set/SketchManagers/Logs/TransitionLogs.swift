@@ -15,12 +15,12 @@ class TransitionLogs: Sketch {
   var id: String
   var logs: [TransitionLog]
 
-  public var count: Int {
+  var count: Int {
     return logs.count
   }
 
   /// For Hashable
-  public var hashValue: Int {
+  var hashValue: Int {
     return id.hashValue
   }
 
@@ -29,7 +29,7 @@ class TransitionLogs: Sketch {
     self.logs = logs
   }
 
-  public func add(_ input: TransitionLogsInput) -> SketchUpdate<TransitionLog> {
+  func add(_ input: TransitionLogsInput) -> SketchUpdate<TransitionLog> {
     var update = SketchUpdate<TransitionLog>()
 
     guard
@@ -63,7 +63,7 @@ class TransitionLogs: Sketch {
     return update.distinct()
   }
 
-  public func merge(_ stateA: String, with stateB: String) -> SketchUpdate<TransitionLog> {
+  func merge(_ stateA: String, with stateB: String) -> SketchUpdate<TransitionLog> {
     var update = SketchUpdate<TransitionLog>()
     var removals = [Int]()
 
@@ -121,11 +121,25 @@ class TransitionLogs: Sketch {
     return update.distinct()
   }
 
+  func remove(_ state: String) -> SketchUpdate<TransitionLog> {
+    var update = SketchUpdate<TransitionLog>()
+    logs.enumerated()
+      .filter { _, log -> Bool in
+        return log.leftId == state || log.rightId == state || log.predictedId == state
+      }
+      .map { $0.offset }
+      .reversed()
+      .forEach { index in
+        update.removed.insert(logs.remove(at: index))
+      }
+    return update
+  }
+
   func merge(_ stateA: String, with stateB: String) -> Observable<SketchUpdate<TransitionLog>> {
     return Observable.just(merge(stateA, with: stateB))
   }
 
-  public func clear() -> SketchUpdate<TransitionLog> {
+  func clear() -> SketchUpdate<TransitionLog> {
     var update = SketchUpdate<TransitionLog>()
 
     logs.forEach { update.removed.insert($0) }
