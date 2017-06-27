@@ -383,9 +383,12 @@ public class SetSDK {
       .updateSketch(transitions: transitionsSketch)
       .share()
     let transitionsMerges = placesUpdates
-      .updateSketch(transitions: transitionsSketch)
+      .syncMerges(to: transitionsSketch)
       .share()
-    let transitionsUpdates = Observable.of(transitionsAdditions, transitionsMerges)
+    let transitionsRemovals = placesUpdates
+      .syncRemovals(to: transitionsSketch)
+      .share()
+    let transitionsUpdates = Observable.of(transitionsAdditions, transitionsMerges, transitionsRemovals)
       .merge()
       .share()
 

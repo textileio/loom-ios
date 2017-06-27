@@ -270,6 +270,18 @@ class Transitions: Sketch {
     return update.distinct()
   }
 
+  func remove(_ state: String) -> SketchUpdate<Transition> {
+    var update = SketchUpdate<Transition>()
+    transitions
+      .filter { $0.leftId == state || $0.rightId == state }
+      .forEach { transition in
+        if let removed = transitions.remove(transition) {
+          update.removed.insert(removed)
+        }
+      }
+    return update
+  }
+
   /**
   Calculate a new mean between value for two Transitions before they merge 
    

@@ -2,16 +2,24 @@ import Foundation
 import RxSwift
 
 extension ObservableType where Self.E == SketchUpdate<Place> {
-  func updateSketch(transitions transitionsSketch: Transitions) -> Observable<SketchUpdate<Transition>> {
+  func syncMerges(to transitionsSketch: Transitions) -> Observable<SketchUpdate<Transition>> {
     return self
       .flatMap { placesSketchUpdate -> Observable<SketchUpdate<Transition>> in
-        
-        let placesTransitions = placesSketchUpdate.merged.map { merge -> SketchUpdate<Transition> in
+        let transitionsMerges = placesSketchUpdate.merged.map { merge -> SketchUpdate<Transition> in
           return transitionsSketch.merge(merge.0.id, with: merge.1.id)
         }
-        
-        return Observable.from(placesTransitions)
+        return Observable.from(transitionsMerges)
       }
+  }
+
+  func syncRemovals(to transitionsSketch: Transitions) -> Observable<SketchUpdate<Transition>> {
+    return self
+      .flatMap { placesSketchUpdate -> Observable<SketchUpdate<Transition>> in
+        let transitionsRemovals = placesSketchUpdate.removed.map { remove -> SketchUpdate<Transition> in
+          return transitionsSketch.remove(remove.id)
+        }
+        return Observable.from(transitionsRemovals)
+    }
   }
 }
 
