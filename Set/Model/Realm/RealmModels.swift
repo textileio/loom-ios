@@ -76,6 +76,7 @@ let baseRealmConfig = Realm.Configuration(
     RealmFeatureCollection.self,
     RealmNetLog.self,
     RealmLayerData.self,
+    RealmOptimizerData.self,
     SyncAction.self
   ]
 )
@@ -369,6 +370,21 @@ class RealmLayerData: Object {
 
   override static func primaryKey() -> String? {
     return "id"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+}
+
+class RealmOptimizerData: Object {
+  dynamic var name: String = ""
+  dynamic var iterations: Int = 0
+  dynamic var cache: Data = Data()
+  dynamic var version: Int = 0
+
+  override static func primaryKey() -> String? {
+    return "name"
   }
 
   override class func shouldIncludeInDefaultSchema() -> Bool {

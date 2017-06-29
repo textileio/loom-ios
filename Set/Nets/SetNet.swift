@@ -61,7 +61,14 @@ internal final class SetNet {
     .share()
   private let latestLayerData: Variable<SetLayerData?> = Variable(nil)
 
-  init(configuration: SetNetConfiguration, layerData: [SetLayerData] = [], logs: [SetNetLog] = []) {
+  lazy private(set) var optimizerData: Observable<SetOptimizerData> = self.latestOptimizerData
+    .asObservable()
+    .filter { $0 != nil }
+    .map { $0! }
+    .share()
+  private let latestOptimizerData: Variable<SetOptimizerData?> = Variable(nil)
+
+  init(configuration: SetNetConfiguration, layerData: [SetLayerData] = [], optimizerData: SetOptimizerData? = nil, logs: [SetNetLog] = []) {
     self.config = configuration
     self.logs = logs
 
@@ -85,7 +92,17 @@ internal final class SetNet {
       fatalError("Net missing layers")
     }
 
+    // Create the model
     self.network = Model(inputSize: inputVectorLength, optimizer: config.optimizer)
+
+    // Load persisted optimizer data
+    if let optimizerData = optimizerData,
+       let optimizer = config.optimizer {
+      let cache: [[Matrix<Double>]] = optimizerData.version == config.version ? optimizerData.cache.map { $0.map { Matrix<Double>($0) } } : []
+      optimizer.initialize(iterations: optimizerData.iterations, cache: cache)
+    }
+
+    // Load persisted layer data
     for (i, layer) in config.layers.enumerated() {
       if let data = layerData.first(where: { $0.order == i }) {
         let weights = data.version == config.version ? data.weights.map { Matrix<Double>($0) } : nil
@@ -131,7 +148,7 @@ internal final class SetNet {
     var update = SketchUpdate<SetNetLog>()
     update.added.insert(log)
 
-    if config.capabilities.contains(.learn) {
+    if config.capabilities.contains(.learn) && config.optimizer != nil {
       // Append log to local in-mem storage
       logs.append(log)
     }
@@ -148,7 +165,9 @@ internal final class SetNet {
   }
 
   func validate(value: Double, date: Date, association: String?) {
-    guard config.capabilities.contains(.learn) else { return }
+    guard let optimizer = network.optimizer,
+          config.capabilities.contains(.learn)
+      else { return }
 
     let validatedLogs = config.validate(logs: logs, value: value, date: date, association: association)
 
@@ -166,6 +185,12 @@ internal final class SetNet {
     // Back-propagate with the corrected output
     if inputs.count > 0 && targets.count == inputs.count {
       network.train(input: Matrix<Double>(inputs), target: Matrix<Double>(targets))
+
+      // Update stored optimizer data
+      let cache = optimizer.cache.map { $0.map { doubles(fromMatrix: $0) } }
+      latestOptimizerData.value = SetOptimizerData(name: config.name, iterations: optimizer.iterations, cache: cache, version: config.version)
+
+      // Update stored layer data
       for (i, layer) in network.layers.enumerated() {
         let weights = layer.weights.map { doubles(fromMatrix: $0) }
         latestLayerData.value = SetLayerData(name: config.name, id: layer.id, weights: weights, order: i, version: config.version)
