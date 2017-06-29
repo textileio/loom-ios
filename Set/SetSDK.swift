@@ -622,31 +622,28 @@ public class SetSDK {
     let durationFF5BinNetLayerData: [SetLayerData] = realm.value?.objects(RealmLayerData.self)
       .filter("name == %@", durationFF5BinNetConfig.name)
       .map { SetLayerData(persisted: $0) } ?? []
-    durationFF5BinNetConfig.load(layerData: durationFF5BinNetLayerData)
     let durationFF5BinNetLogs: [SetNetLog] = realm.value?.objects(RealmNetLog.self)
       .filter("name == %@", durationFF5BinNetConfig.name)
       .map { SetNetLog(persisted: $0) } ?? []
-    durationFF5BinNet = SetNet(configuration: durationFF5BinNetConfig, logs: durationFF5BinNetLogs)
+    durationFF5BinNet = SetNet(configuration: durationFF5BinNetConfig, layerData: durationFF5BinNetLayerData, logs: durationFF5BinNetLogs)
 
     let homeFF1BinNetConfig = HomeFF1BinNetConfig()
     let homeFF1BinNetLayerData: [SetLayerData] = realm.value?.objects(RealmLayerData.self)
       .filter("name == %@", homeFF1BinNetConfig.name)
       .map { SetLayerData(persisted: $0) } ?? []
-    homeFF1BinNetConfig.load(layerData: homeFF1BinNetLayerData)
     let homeFF1BinNetLogs: [SetNetLog] = realm.value?.objects(RealmNetLog.self)
       .filter("name == %@", homeFF1BinNetConfig.name)
       .map { SetNetLog(persisted: $0) } ?? []
-    homeFF1BinNet = SetNet(configuration: homeFF1BinNetConfig, logs: homeFF1BinNetLogs)
+    homeFF1BinNet = SetNet(configuration: homeFF1BinNetConfig, layerData: homeFF1BinNetLayerData, logs: homeFF1BinNetLogs)
 
     let workFF1BinNetConfig = WorkFF1BinNetConfig()
     let workFF1BinNetLayerData: [SetLayerData] = realm.value?.objects(RealmLayerData.self)
       .filter("name == %@", workFF1BinNetConfig.name)
       .map { SetLayerData(persisted: $0) } ?? []
-    workFF1BinNetConfig.load(layerData: workFF1BinNetLayerData)
     let workFF1BinNetLogs: [SetNetLog] = realm.value?.objects(RealmNetLog.self)
       .filter("name == %@", workFF1BinNetConfig.name)
       .map { SetNetLog(persisted: $0) } ?? []
-    workFF1BinNet = SetNet(configuration: workFF1BinNetConfig, logs: workFF1BinNetLogs)
+    workFF1BinNet = SetNet(configuration: workFF1BinNetConfig, layerData: workFF1BinNetLayerData, logs: workFF1BinNetLogs)
 
     // Register nets
     featureState.register(net: durationFF5BinNet)
