@@ -31,6 +31,24 @@ extension SetNetConfiguration {
   }
 }
 
+extension SetNetConfiguration {
+  func mask() -> [Int] {
+    var mask: [Int] = []
+    let allTypes = self.coreFeatureTypes.map { ($0.rawValue, $0.vectorLength) } + self.dynamicFeatureTypes.map { $0 }
+    for type in allTypes {
+      if let column = self.columnMasks.first(where: { $0.name == type.0 }) {
+        guard column.mask.count == type.1 else {
+          fatalError("Found mask with incorrect vector size")
+        }
+        mask += column.mask
+      } else {
+        mask += [Int](repeating: 1, count: type.1)
+      }
+    }
+    return mask
+  }
+}
+
 internal final class SetNet {
 
   private(set) var logs: [SetNetLog]
@@ -59,18 +77,7 @@ internal final class SetNet {
     self.logs = logs
 
     // Build the vector mask
-    var mask: [Int] = []
-    let allTypes = config.coreFeatureTypes.map { ($0.rawValue, $0.vectorLength) } + config.dynamicFeatureTypes.map { $0 }
-    for type in allTypes {
-      if let column = config.columnMasks.first(where: { $0.name == type.0 }) {
-        guard column.mask.count == type.1 else {
-          fatalError("Found mask with incorrect vector size")
-        }
-        mask += column.mask
-      } else {
-        mask += [Int](repeating: 1, count: type.1)
-      }
-    }
+    let mask: [Int] = self.config.mask()
     self.vectorMask = mask
     self.inputVectorLength = mask.filter { $0 == 1 }.count
 
