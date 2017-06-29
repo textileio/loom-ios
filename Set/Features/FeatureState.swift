@@ -223,7 +223,7 @@ internal final class FeatureState {
         guard let feature = state[type.rawValue] else { return }
         features.append(feature)
       }
-
+      
       // Dynamic types
       for type in net.config.dynamicFeatureTypes {
         guard let feature = state[type.0] else { return }
