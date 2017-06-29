@@ -187,12 +187,12 @@ internal final class SetNet {
       network.train(input: Matrix<Double>(inputs), target: Matrix<Double>(targets))
 
       // Update stored optimizer data
-      let cache = optimizer.cache.map { $0.map { doubles(fromMatrix: $0) } }
+      let cache = optimizer.cache.map { $0.map { SetNetUtils.doubles(fromMatrix: $0) } }
       latestOptimizerData.value = SetOptimizerData(name: config.name, iterations: optimizer.iterations, cache: cache, version: config.version)
 
       // Update stored layer data
       for (i, layer) in network.layers.enumerated() {
-        let weights = layer.weights.map { doubles(fromMatrix: $0) }
+        let weights = layer.weights.map { SetNetUtils.doubles(fromMatrix: $0) }
         latestLayerData.value = SetLayerData(name: config.name, id: layer.id, weights: weights, order: i, version: config.version)
       }
     }
@@ -213,8 +213,12 @@ internal final class SetNet {
 
 }
 
-fileprivate func doubles(fromMatrix matrix: Matrix<Double>) -> [[Double]] {
-  return stride(from: 0, to: matrix.elements.count, by: matrix.columns).map {
-    Array(matrix.elements[$0..<min($0 + matrix.columns, matrix.elements.count)])
+internal struct SetNetUtils {
+
+  static func doubles(fromMatrix matrix: Matrix<Double>) -> [[Double]] {
+    return stride(from: 0, to: matrix.elements.count, by: matrix.columns).map {
+      Array(matrix.elements[$0..<min($0 + matrix.columns, matrix.elements.count)])
+    }
   }
+
 }
