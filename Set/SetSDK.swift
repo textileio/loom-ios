@@ -474,6 +474,8 @@ public class SetSDK {
       dwellTimeUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       transitionsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      durationFF5BinNet.layerData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      durationFF5BinNet.optimizerData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       durationFF5BinNet.localLogUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Write points to Realm for syncing and create SyncPoints to do the syncing to server,
@@ -617,10 +619,16 @@ public class SetSDK {
 
     // Create nets
     let durationFF5BinNetConfig = DurationFF5BinNetConfig()
+    let durationFF5BinNetLayerData: [SetLayerData] = realm.value?.objects(RealmLayerData.self)
+      .filter("name == %@", durationFF5BinNetConfig.name)
+      .map { SetLayerData(persisted: $0) } ?? []
+    let durationFF5BinNetOptimizerData: SetOptimizerData? = realm.value?.objects(RealmOptimizerData.self)
+      .filter("name == %@", durationFF5BinNetConfig.name)
+      .map { SetOptimizerData(persisted: $0) }.first
     let durationFF5BinNetLogs: [SetNetLog] = realm.value?.objects(RealmNetLog.self)
       .filter("name == %@", durationFF5BinNetConfig.name)
       .map { SetNetLog(persisted: $0) } ?? []
-    durationFF5BinNet = SetNet(configuration: durationFF5BinNetConfig, logs: durationFF5BinNetLogs)
+    durationFF5BinNet = SetNet(configuration: durationFF5BinNetConfig, layerData: durationFF5BinNetLayerData, optimizerData: durationFF5BinNetOptimizerData, logs: durationFF5BinNetLogs)
 
     let homeFF1BinNetConfig = HomeFF1BinNetConfig()
     let homeFF1BinNetLogs: [SetNetLog] = realm.value?.objects(RealmNetLog.self)

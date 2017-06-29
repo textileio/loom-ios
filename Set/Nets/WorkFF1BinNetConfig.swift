@@ -5,7 +5,7 @@ internal final class WorkFF1BinNetConfig: SetNetConfiguration {
   let name = "work_ff_1bin"
   let header = ["predicted_work"]
 
-  let layers = [
+  let layers: [Layer] = [
     Dense(units: 6,
           activation: Sigmoid()),
     Dense(units: 6,
@@ -13,7 +13,7 @@ internal final class WorkFF1BinNetConfig: SetNetConfiguration {
     Dense(units: 1,
           activation: Sigmoid())
   ]
-  let optimizer: SGD? = nil
+  let optimizer: Optimizer? = nil
 
   let coreFeatureTypes: [FeatureType] = [.placeRankMassPercentile, .placeRankOutboundTransitionsPercentile, .placeRankInboundTransitionsPercentile, .weekdayOccurrenceProp, .medianDwellTime, .reachabilityState, .batteryState]
   let dynamicFeatureTypes: [(String, Int)] = []

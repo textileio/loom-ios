@@ -336,6 +336,68 @@ extension SetNetLog: Persistable {
   }
 }
 
+extension SetLayerData: Persistable {
+
+  internal init(persisted: RealmLayerData) {
+    var weights: [[Double]]?
+    if let persistedWeights = persisted.weights,
+       let parsedWeights = try? JSONSerialization.jsonObject(with: persistedWeights, options: []) {
+      weights = parsedWeights as? [[Double]]
+    }
+    self.init(name: persisted.name,
+              id: persisted.id,
+              weights: weights,
+              order: persisted.order,
+              version: persisted.version)
+  }
+
+  var persistableRepresentation: RealmLayerData {
+    var weightsData: Data?
+    if let weights = weights {
+      weightsData = try? JSONSerialization.data(withJSONObject: weights, options: [])
+    }
+    let model = RealmLayerData()
+    model.id = id
+    model.name = name
+    model.weights = weightsData
+    model.order = order
+    model.version = version
+    return model
+  }
+
+  func delete(persisted: RealmLayerData) {
+    persisted.realm?.delete(persisted)
+  }
+}
+
+extension SetOptimizerData: Persistable {
+
+  internal init(persisted: RealmOptimizerData) {
+    var cache: [[[[Double]]]]?
+    if let parsedCache = try? JSONSerialization.jsonObject(with: persisted.cache, options: []) {
+      cache = parsedCache as? [[[[Double]]]]
+    }
+    self.init(name: persisted.name,
+              iterations: persisted.iterations,
+              cache: cache ?? [],
+              version: persisted.version)
+  }
+
+  var persistableRepresentation: RealmOptimizerData {
+    let cacheData: Data? = try? JSONSerialization.data(withJSONObject: cache, options: [])
+    let model = RealmOptimizerData()
+    model.name = name
+    model.iterations = iterations
+    model.cache = cacheData ?? Data()
+    model.version = version
+    return model
+  }
+
+  func delete(persisted: RealmOptimizerData) {
+    persisted.realm?.delete(persisted)
+  }
+}
+
 struct RealmMapper {
   var realm: Realm
 

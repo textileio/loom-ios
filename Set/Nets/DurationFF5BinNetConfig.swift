@@ -5,7 +5,7 @@ internal final class DurationFF5BinNetConfig: SetNetConfiguration {
   let name = "duration_ff_5bin"
   let header = ["predicted_duration_start", "predicted_duration_end", "predicted_timestamp_start", "predicted_timestamp_end"]
 
-  let layers = [
+  let layers: [Layer] = [
     Dense(units: 64,
           activation: ReLU(),
           kernelInitializer: External(external: Matrix<Double>(rows: 58,
@@ -31,7 +31,7 @@ internal final class DurationFF5BinNetConfig: SetNetConfiguration {
                                                              columns: 5,
                                                              elements: DurationFF5BinNetNeuronProperties.layer3Biases)))
   ]
-  let optimizer: SGD? = RMSProp(loss: CategoricalCrossentropy())
+  let optimizer: Optimizer? = RMSProp(loss: CategoricalCrossentropy())
 
   let coreFeatureTypes: [FeatureType] = [.currentTime, .transitionStateStart, .transitionStateDuration, .transitionStateKnown, .checkInOccurrences, .checkOutOccurrences]
   let dynamicFeatureTypes: [(String, Int)] = []
