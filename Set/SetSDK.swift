@@ -631,22 +631,16 @@ public class SetSDK {
     durationFF5BinNet = SetNet(configuration: durationFF5BinNetConfig, layerData: durationFF5BinNetLayerData, optimizerData: durationFF5BinNetOptimizerData, logs: durationFF5BinNetLogs)
 
     let homeFF1BinNetConfig = HomeFF1BinNetConfig()
-    let homeFF1BinNetLayerData: [SetLayerData] = realm.value?.objects(RealmLayerData.self)
-      .filter("name == %@", homeFF1BinNetConfig.name)
-      .map { SetLayerData(persisted: $0) } ?? []
     let homeFF1BinNetLogs: [SetNetLog] = realm.value?.objects(RealmNetLog.self)
       .filter("name == %@", homeFF1BinNetConfig.name)
       .map { SetNetLog(persisted: $0) } ?? []
-    homeFF1BinNet = SetNet(configuration: homeFF1BinNetConfig, layerData: homeFF1BinNetLayerData, logs: homeFF1BinNetLogs)
+    homeFF1BinNet = SetNet(configuration: homeFF1BinNetConfig, logs: homeFF1BinNetLogs)
 
     let workFF1BinNetConfig = WorkFF1BinNetConfig()
-    let workFF1BinNetLayerData: [SetLayerData] = realm.value?.objects(RealmLayerData.self)
-      .filter("name == %@", workFF1BinNetConfig.name)
-      .map { SetLayerData(persisted: $0) } ?? []
     let workFF1BinNetLogs: [SetNetLog] = realm.value?.objects(RealmNetLog.self)
       .filter("name == %@", workFF1BinNetConfig.name)
       .map { SetNetLog(persisted: $0) } ?? []
-    workFF1BinNet = SetNet(configuration: workFF1BinNetConfig, layerData: workFF1BinNetLayerData, logs: workFF1BinNetLogs)
+    workFF1BinNet = SetNet(configuration: workFF1BinNetConfig, logs: workFF1BinNetLogs)
 
     // Register nets
     featureState.register(net: durationFF5BinNet)
