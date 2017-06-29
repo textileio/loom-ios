@@ -88,7 +88,8 @@ internal final class SetNet {
     self.network = Model(inputSize: inputVectorLength, optimizer: config.optimizer)
     for (i, layer) in config.layers.enumerated() {
       if let data = layerData.first(where: { $0.order == i }) {
-        self.network.add(layer: layer, id: data.id, weights: data.weights.map { Matrix<Double>($0) })
+        let weights = data.version == config.version ? data.weights.map { Matrix<Double>($0) } : nil
+        self.network.add(layer: layer, id: data.id, weights: weights)
         continue
       }
       self.network.add(layer: layer)
@@ -165,17 +166,9 @@ internal final class SetNet {
     // Back-propagate with the corrected output
     if inputs.count > 0 && targets.count == inputs.count {
       network.train(input: Matrix<Double>(inputs), target: Matrix<Double>(targets))
-      for i in 0..<network.layers.count {
-        var weights: [[Double]]?
-        if let matrix = network.layers[i].weights {
-          weights = doubles(fromMatrix: matrix)
-        }
-        latestLayerData.value = SetLayerData(name: config.name,
-                                             order: i,
-                                             version: config.version,
-                                             inputSize: network.layers[i].inputSize,
-                                             weights: weights,
-                                             id: network.layers[i].id)
+      for (i, layer) in network.layers.enumerated() {
+        let weights = layer.weights.map { doubles(fromMatrix: $0) }
+        latestLayerData.value = SetLayerData(name: config.name, id: layer.id, weights: weights, order: i, version: config.version)
       }
     }
 

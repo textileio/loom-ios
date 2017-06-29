@@ -363,10 +363,9 @@ class RealmNetLog: Object {
 class RealmLayerData: Object {
   dynamic var id: String = ""
   dynamic var name: String = ""
+  dynamic var weights: Data?
   dynamic var order: Int = 0
   dynamic var version: Int = 0
-  dynamic var inputSize: Int = 0
-  dynamic var weights: Data?
 
   override static func primaryKey() -> String? {
     return "id"

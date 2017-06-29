@@ -345,11 +345,10 @@ extension SetLayerData: Persistable {
       weights = parsedWeights as? [[Double]]
     }
     self.init(name: persisted.name,
-              order: persisted.order,
-              version: persisted.version,
-              inputSize: persisted.inputSize,
+              id: persisted.id,
               weights: weights,
-              id: persisted.id)
+              order: persisted.order,
+              version: persisted.version)
   }
 
   var persistableRepresentation: RealmLayerData {
@@ -358,12 +357,11 @@ extension SetLayerData: Persistable {
       weightsData = try? JSONSerialization.data(withJSONObject: weights, options: [])
     }
     let model = RealmLayerData()
+    model.id = id
     model.name = name
+    model.weights = weightsData
     model.order = order
     model.version = version
-    model.inputSize = inputSize
-    model.weights = weightsData
-    model.id = id
     return model
   }
 
