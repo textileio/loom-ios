@@ -336,6 +336,42 @@ extension SetNetLog: Persistable {
   }
 }
 
+extension SetLayerData: Persistable {
+
+  internal init(persisted: RealmLayerData) {
+    var weights: [[Double]]?
+    if let persistedWeights = persisted.weights,
+       let parsedWeights = try? JSONSerialization.jsonObject(with: persistedWeights, options: []) {
+      weights = parsedWeights as? [[Double]]
+    }
+    self.init(name: persisted.name,
+              order: persisted.order,
+              version: persisted.version,
+              inputSize: persisted.inputSize,
+              weights: weights,
+              id: persisted.id)
+  }
+
+  var persistableRepresentation: RealmLayerData {
+    var weightsData: Data?
+    if let weights = weights {
+      weightsData = try? JSONSerialization.data(withJSONObject: weights, options: [])
+    }
+    let model = RealmLayerData()
+    model.name = name
+    model.order = order
+    model.version = version
+    model.inputSize = inputSize
+    model.weights = weightsData
+    model.id = id
+    return model
+  }
+
+  func delete(persisted: RealmLayerData) {
+    persisted.realm?.delete(persisted)
+  }
+}
+
 struct RealmMapper {
   var realm: Realm
 

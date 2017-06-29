@@ -5,7 +5,7 @@ internal final class HomeFF1BinNetConfig: SetNetConfiguration {
   let name = "home_ff_1bin"
   let header = ["predicted_homish"]
 
-  let layers = [
+  let layers: [Layer] = [
     Dense(units: 6,
           activation: Sigmoid(),
           kernelInitializer: External(external: Matrix<Double>(rows: 4,
@@ -31,7 +31,7 @@ internal final class HomeFF1BinNetConfig: SetNetConfiguration {
                                                              columns: 1,
                                                              elements: HomeFF1BinNetNeuronProperties.layer3Biases)))
   ]
-  let optimizer: SGD? = nil
+  let optimizer: Optimizer? = nil
 
   let coreFeatureTypes: [FeatureType] = [.placeRankMassPercentile, .placeRankOutboundTransitionsPercentile, .placeRankInboundTransitionsPercentile]
   let dynamicFeatureTypes: [(String, Int)] = []

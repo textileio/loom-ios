@@ -10,8 +10,8 @@ internal protocol SetNetConfiguration {
   var name: String { get }
   var header: [String] { get }
 
-  var layers: [Dense] { get }
-  var optimizer: SGD? { get }
+  var layers: [Layer] { get }
+  var optimizer: Optimizer? { get }
 
   var coreFeatureTypes: [FeatureType] { get }
   var dynamicFeatureTypes: [(String, Int)] { get } // dynamic feature type name, vector length
@@ -21,11 +21,25 @@ internal protocol SetNetConfiguration {
   var version: Int { get }
   var capabilities: [SetNetCapability] { get }
 
+  func load(layerData: [SetLayerData]?)
   func interpret(collection: SetFeatureCollection, output: FeatureVector) -> (association: String?, values: [Double])?
   func validate(logs: [SetNetLog], value: Double, date: Date, association: String?) -> [SetNetLog]
 }
 
 extension SetNetConfiguration {
+
+  func load(layerData: [SetLayerData]?) {
+    if let layerData = layerData {
+      for data in layerData {
+        var convertedWeights: Matrix<Double>?
+        if let weights = data.weights {
+          convertedWeights = Matrix<Double>(weights)
+        }
+        layers[data.order].initialize(inputSize: data.inputSize, weights: convertedWeights, id: data.id)
+      }
+    }
+  }
+
   func validate(logs: [SetNetLog], value: Double, date: Date, association: String?) -> [SetNetLog] {
     return []
   }
@@ -54,6 +68,13 @@ internal final class SetNet {
     .share()
   private let latestRemoteLogUpdate: Variable<SketchUpdate<SetNetLog>?> = Variable(nil)
 
+  lazy private(set) var layerData: Observable<SetLayerData> = self.latestLayerData
+    .asObservable()
+    .filter { $0 != nil }
+    .map { $0! }
+    .share()
+  private let latestLayerData: Variable<SetLayerData?> = Variable(nil)
+
   init(configuration: SetNetConfiguration, logs: [SetNetLog] = []) {
     self.config = configuration
     self.logs = logs
@@ -78,13 +99,7 @@ internal final class SetNet {
       fatalError("Net missing layers")
     }
 
-    self.network = Model(inputSize: inputVectorLength, optimizer: config.optimizer)
-    for layer in config.layers {
-      self.network.add(layer: layer)
-    }
-    if let optimizer = config.optimizer {
-      optimizer.setCache(layers: self.network.layers)
-    }
+    self.network = Model(inputSize: inputVectorLength, layers: config.layers, optimizer: config.optimizer)
   }
 
   func execute(collection: SetFeatureCollection) -> SetNetLog? {
@@ -157,6 +172,18 @@ internal final class SetNet {
     // Back-propagate with the corrected output
     if inputs.count > 0 && targets.count == inputs.count {
       network.train(input: Matrix<Double>(inputs), target: Matrix<Double>(targets))
+      for i in 0..<network.layers.count {
+        var weights: [[Double]]?
+        if let matrix = network.layers[i].weights {
+          weights = doubles(fromMatrix: matrix)
+        }
+        latestLayerData.value = SetLayerData(name: config.name,
+                                             order: i,
+                                             version: config.version,
+                                             inputSize: network.layers[i].inputSize,
+                                             weights: weights,
+                                             id: network.layers[i].id)
+      }
     }
 
     // Send remote update with corrected logs
@@ -173,4 +200,10 @@ internal final class SetNet {
     logs.removeAll()
   }
 
+}
+
+fileprivate func doubles(fromMatrix matrix: Matrix<Double>) -> [[Double]] {
+  return stride(from: 0, to: matrix.elements.count, by: matrix.columns).map {
+    Array(matrix.elements[$0..<min($0 + matrix.columns, matrix.elements.count)])
+  }
 }

@@ -75,6 +75,7 @@ let baseRealmConfig = Realm.Configuration(
     RealmFeature.self,
     RealmFeatureCollection.self,
     RealmNetLog.self,
+    RealmLayerData.self,
     SyncAction.self
   ]
 )
@@ -349,6 +350,23 @@ class RealmNetLog: Object {
   dynamic var output: RealmFeature?
   dynamic var validated: Bool = false
   dynamic var correction: RealmFeature?
+
+  override static func primaryKey() -> String? {
+    return "id"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+}
+
+class RealmLayerData: Object {
+  dynamic var id: String = ""
+  dynamic var name: String = ""
+  dynamic var order: Int = 0
+  dynamic var version: Int = 0
+  dynamic var inputSize: Int = 0
+  dynamic var weights: Data?
 
   override static func primaryKey() -> String? {
     return "id"
