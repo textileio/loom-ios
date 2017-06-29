@@ -21,25 +21,11 @@ internal protocol SetNetConfiguration {
   var version: Int { get }
   var capabilities: [SetNetCapability] { get }
 
-  func load(layerData: [SetLayerData]?)
   func interpret(collection: SetFeatureCollection, output: FeatureVector) -> (association: String?, values: [Double])?
   func validate(logs: [SetNetLog], value: Double, date: Date, association: String?) -> [SetNetLog]
 }
 
 extension SetNetConfiguration {
-
-  func load(layerData: [SetLayerData]?) {
-    if let layerData = layerData {
-      for data in layerData {
-        var convertedWeights: Matrix<Double>?
-        if let weights = data.weights {
-          convertedWeights = Matrix<Double>(weights)
-        }
-        layers[data.order].initialize(inputSize: data.inputSize, weights: convertedWeights, id: data.id)
-      }
-    }
-  }
-
   func validate(logs: [SetNetLog], value: Double, date: Date, association: String?) -> [SetNetLog] {
     return []
   }
@@ -75,7 +61,7 @@ internal final class SetNet {
     .share()
   private let latestLayerData: Variable<SetLayerData?> = Variable(nil)
 
-  init(configuration: SetNetConfiguration, logs: [SetNetLog] = []) {
+  init(configuration: SetNetConfiguration, layerData: [SetLayerData] = [], logs: [SetNetLog] = []) {
     self.config = configuration
     self.logs = logs
 
@@ -99,7 +85,14 @@ internal final class SetNet {
       fatalError("Net missing layers")
     }
 
-    self.network = Model(inputSize: inputVectorLength, layers: config.layers, optimizer: config.optimizer)
+    self.network = Model(inputSize: inputVectorLength, optimizer: config.optimizer)
+    for (i, layer) in config.layers.enumerated() {
+      if let data = layerData.first(where: { $0.order == i }) {
+        self.network.add(layer: layer, id: data.id, weights: data.weights.map { Matrix<Double>($0) })
+        continue
+      }
+      self.network.add(layer: layer)
+    }
   }
 
   func execute(collection: SetFeatureCollection) -> SetNetLog? {
