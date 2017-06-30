@@ -26,12 +26,11 @@ internal protocol SetNetConfiguration {
 }
 
 extension SetNetConfiguration {
+
   func validate(logs: [SetNetLog], value: Double, date: Date, association: String?) -> [SetNetLog] {
     return []
   }
-}
 
-extension SetNetConfiguration {
   func mask() -> [Int] {
     var mask: [Int] = []
     let allTypes = self.coreFeatureTypes.map { ($0.rawValue, $0.vectorLength) } + self.dynamicFeatureTypes.map { $0 }
@@ -47,6 +46,7 @@ extension SetNetConfiguration {
     }
     return mask
   }
+
 }
 
 internal final class SetNet {
