@@ -33,9 +33,9 @@ extension SetNetConfiguration {
 
   func mask() -> [Int] {
     var mask: [Int] = []
-    let allTypes = self.coreFeatureTypes.map { ($0.rawValue, $0.vectorLength) } + self.dynamicFeatureTypes.map { $0 }
+    let allTypes = coreFeatureTypes.map { ($0.rawValue, $0.vectorLength) } + dynamicFeatureTypes.map { $0 }
     for type in allTypes {
-      if let column = self.columnMasks.first(where: { $0.name == type.0 }) {
+      if let column = columnMasks.first(where: { $0.name == type.0 }) {
         guard column.mask.count == type.1 else {
           fatalError("Found mask with incorrect vector size")
         }

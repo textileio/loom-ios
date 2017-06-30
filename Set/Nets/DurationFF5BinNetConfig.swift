@@ -54,6 +54,7 @@ internal final class DurationFF5BinNetConfig: SetNetConfiguration {
       let transitionStateStartTimestamp = transitionStateStart.values.first
       else { return nil }
 
+    // Get the duration and time span represented by the output's hot bin
     let values = getValues(duration: transitionStateDuration, timestamp: transitionStateStartTimestamp, bin: bin)
 
     return (transitionStateStart.association, values)
@@ -63,6 +64,7 @@ internal final class DurationFF5BinNetConfig: SetNetConfiguration {
     guard let association = association else { return [] }
     var validated: [SetNetLog] = []
 
+    // Validate each log with the observed duration value
     for log in logs {
       guard
         let output = log.output,
@@ -75,6 +77,7 @@ internal final class DurationFF5BinNetConfig: SetNetConfiguration {
         continue
       }
 
+      // Ignore logs that don't match the current association
       guard
         transitionStateStart.association == association,
         transitionStateDuration.association == association
@@ -82,19 +85,22 @@ internal final class DurationFF5BinNetConfig: SetNetConfiguration {
         continue
       }
 
-      var correctBin = 0
-      for (bin, val) in transitionStateDuration.values.enumerated() where value > val {
-        correctBin = bin
-      }
+      // Determine the correct bin index from the observed duration value
+      let correctBin = getBinIndex(fromBins: transitionStateDuration.values, forValue: value)
 
+      // If the log output is correct, mark it as validated
       guard selectedBin != correctBin else {
         validated.append(log.validate())
         continue
       }
 
+      // If the log output is not correct, re-interpret the output with the correct bin index
       let values = getValues(duration: transitionStateDuration, timestamp: transitionStateStartTimestamp, bin: correctBin)
+
+      // Create the correct output vector
       let vector = OneHotEncoder.encode(labels: [correctBin], count: outputVectorSize).map { Double($0) }
 
+      // Mark the log as validated and add the correction
       validated.append(log.validate(correction: SetFeature(name: output.name,
                                                            created: date,
                                                            header: output.header,
@@ -107,12 +113,22 @@ internal final class DurationFF5BinNetConfig: SetNetConfiguration {
     return validated
   }
 
+  // Gets the index of the bin that the given value falls into
+  func getBinIndex(fromBins bins: [Double], forValue value: Double) -> Int {
+    var index = 0
+    for (i, val) in bins.enumerated() where value > val {
+      index = i
+    }
+    return index
+  }
+
+  // Turns a prediction's hot bin into a meaningful duration and time span.
   private func getValues(duration: SetFeature, timestamp: Double, bin: Int) -> [Double] {
     let predictedDurationStart = duration.values[bin]
     let predictedTimestampStart = timestamp + predictedDurationStart
     var predictedDurationEnd: Double
     var predictedTimestampEnd: Double
-    if bin == duration.values.count-1 {
+    if bin == duration.values.count - 1 {
       predictedDurationEnd = -1.0 // open ended
       predictedTimestampEnd = -1.0 // open ended
     } else {
