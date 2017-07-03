@@ -18,6 +18,8 @@ internal enum FeatureType: String {
   case transitionStateKnown = "transition_state_known"
   case transitionStateStart = "transition_state_start"
   case weekdayOccurrenceProp = "weekday_occurrence_proportion"
+  case nineToFiveProportion = "nine_to_five_proportion"
+  case elevenToThreeProportion = "eleven_to_three_proportion"
 
   // Features will be evaluated in this order (alphabetical)
   static let all = [
@@ -36,7 +38,9 @@ internal enum FeatureType: String {
     transitionStateEnd,
     transitionStateKnown,
     transitionStateStart,
-    weekdayOccurrenceProp
+    weekdayOccurrenceProp,
+    nineToFiveProportion,
+    elevenToThreeProportion
   ]
 
   var vectorLength: Int {
@@ -73,6 +77,10 @@ internal enum FeatureType: String {
       return 38
     case .weekdayOccurrenceProp:
       return 7
+    case .nineToFiveProportion:
+      return 1
+    case .elevenToThreeProportion:
+      return 1
     }
   }
 }
@@ -196,6 +204,12 @@ internal final class FeatureState {
 
       case .weekdayOccurrenceProp:
         feature = FeatureGenerator.weekdayOccurrenceProp(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
+
+      case .nineToFiveProportion:
+        feature = FeatureGenerator.nineToFiveProportion(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
+        
+      case .elevenToThreeProportion:
+        feature = FeatureGenerator.elevenToThreeProportion(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
 
       }
 
