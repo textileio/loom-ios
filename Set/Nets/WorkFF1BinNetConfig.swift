@@ -20,7 +20,7 @@ internal final class WorkFF1BinNetConfig: SetNetConfiguration {
   let columnMasks: [FeatureVectorMask] = []
   let outputVectorSize = 1
 
-  let version = 1
+  let version = 2
   let capabilities: [SetNetCapability] = [.log]
 
   func interpret(collection: SetFeatureCollection, output: FeatureVector) -> (association: String?, values: [Double])? {
