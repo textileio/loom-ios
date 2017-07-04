@@ -216,4 +216,34 @@ internal struct FeatureGenerator {
     guard let departure = currentDeparture, departure.id != lastDeparture?.id || departure.end != lastDeparture?.end else { return nil }
     return BasicFeatureGenerator.feature(fromDate: departure.end, name: name, association: departure.id)
   }
+
+  /* Begin Work features */
+
+  static func nineToFiveProportion(withPlaceId placeId: String?, name: String) -> SetFeature? {
+    guard
+      let placeId = placeId,
+      let hist = SetSDK.instance.occurrencesSketch.find(byAssociation: placeId)
+      else { return nil }
+
+    let proportion = hist.probWindow(3600 * 9.0, withWindow: 3600 * 8.0,
+                                     isCentered: false, withWrap: false)
+    return BasicFeatureGenerator.feature(fromDoubles: [proportion],
+                                         name: name,
+                                         association: placeId,
+                                         header: ["nine_to_five"])
+  }
+
+  static func elevenToThreeProportion(withPlaceId placeId: String?, name: String) -> SetFeature? {
+    guard
+      let placeId = placeId,
+      let hist = SetSDK.instance.occurrencesSketch.find(byAssociation: placeId)
+      else { return nil }
+
+    let proportion = hist.probWindow(3600 * 11.0, withWindow: 3600 * 4.0,
+                                     isCentered: false, withWrap: false)
+    return BasicFeatureGenerator.feature(fromDoubles: [proportion],
+                                         name: name,
+                                         association: placeId,
+                                         header: ["eleven_to_three"])
+  }
 }

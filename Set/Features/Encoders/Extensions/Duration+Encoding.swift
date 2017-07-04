@@ -21,7 +21,7 @@ extension Durations {
       let hist = self.find(byAssociation: id),
       let median = hist.median
       else { return nil }
-    let fraction = median > 24.0 ? 1.0 : median / 24.0
+    let fraction = median > (3600 * 24.0) ? 1.0 : median / (3600 * 24.0)
     return ([median], [fraction])
   }
 
