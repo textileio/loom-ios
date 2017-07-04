@@ -8,7 +8,7 @@ internal final class WorkFF1BinNetConfig: SetNetConfiguration {
   let layers: [Layer] = [
     Dense(units: 32,
           activation: ReLU(),
-          kernelInitializer: External(external: Matrix<Double>(rows: 4,
+          kernelInitializer: External(external: Matrix<Double>(rows: 5,
                                                                columns: 32,
                                                                elements: WorkFF1BinNetNeuronProperties.layer1Weights)),
           biasInitializer: External(external: Matrix<Double>(rows: 1,
