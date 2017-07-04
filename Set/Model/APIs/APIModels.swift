@@ -273,14 +273,14 @@ public enum DurationConstraint: Equatable {
 }
 
 public enum NotificationTiming: Equatable {
-  case before(leadTime: NotificationTimingDuration)
+//  case before(leadTime: NotificationTimingDuration)
   case after(delay: NotificationTimingDuration)
   case upon
 
   public static func ==(lhs: NotificationTiming, rhs: NotificationTiming) -> Bool {
     switch (lhs, rhs) {
-    case (.before(let leadTime1), .before(let leadTime2)):
-      return leadTime1 == leadTime2
+//    case (.before(let leadTime1), .before(let leadTime2)):
+//      return leadTime1 == leadTime2
     case (.after(let trailTime1), .after(let trailTime2)):
       return trailTime1 == trailTime2
     case (.upon, .upon):
