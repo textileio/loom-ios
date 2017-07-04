@@ -420,8 +420,11 @@ public class SetSDK {
     let homeFF1BinNetFeedback = homeFF1BinNet.localLogUpdates
       .reduce(with: AnySetNetReducer<Place>(HomeFF1BinNetReducer()))
 
+    let workFF1BinNetFeedback = workFF1BinNet.localLogUpdates
+      .reduce(with: AnySetNetReducer<Place>(WorkFF1BinNetReducer()))
+
     // 🍁
-    let allPlacesUpdates = Observable.of(placesUpdates, homeFF1BinNetFeedback)
+    let allPlacesUpdates = Observable.of(placesUpdates, homeFF1BinNetFeedback, workFF1BinNetFeedback)
       .merge()
       .share()
 
