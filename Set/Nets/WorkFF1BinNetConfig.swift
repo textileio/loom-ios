@@ -6,34 +6,73 @@ internal final class WorkFF1BinNetConfig: SetNetConfiguration {
   let header = ["predicted_work"]
 
   let layers: [Layer] = [
-    Dense(units: 32,
-          activation: ReLU(),
-          kernelInitializer: External(external: Matrix<Double>(rows: 5,
-                                                               columns: 32,
-                                                               elements: WorkFF1BinNetNeuronProperties.layer1Weights)),
-          biasInitializer: External(external: Matrix<Double>(rows: 1,
-                                                             columns: 32,
-                                                             elements: WorkFF1BinNetNeuronProperties.layer1Biases))),
-    Dense(units: 8,
-          activation: ReLU(),
-          kernelInitializer: External(external: Matrix<Double>(rows: 33,
-                                                               columns: 8,
-                                                               elements: WorkFF1BinNetNeuronProperties.layer2Weights)),
-          biasInitializer: External(external: Matrix<Double>(rows: 1,
-                                                             columns: 8,
-                                                             elements: WorkFF1BinNetNeuronProperties.layer2Biases))),
-    Dense(units: 1,
-          activation: Sigmoid(),
-          kernelInitializer: External(external: Matrix<Double>(rows: 9,
-                                                               columns: 1,
-                                                               elements: WorkFF1BinNetNeuronProperties.layer3Weights)),
-          biasInitializer: External(external: Matrix<Double>(rows: 1,
-                                                             columns: 1,
-                                                             elements: WorkFF1BinNetNeuronProperties.layer3Biases)))
+    Dense(
+      units: 32,
+      activation: ReLU(),
+      kernelInitializer: External(
+        external: Matrix<Double>(
+          rows: 5,
+          columns: 32,
+          elements: WorkFF1BinNetNeuronProperties.layer1Weights
+        )
+      ),
+      biasInitializer: External(
+        external: Matrix<Double>(
+          rows: 1,
+          columns: 32,
+          elements: WorkFF1BinNetNeuronProperties.layer1Biases
+        )
+      )
+    ),
+    Dense(
+      units: 8,
+      activation: ReLU(),
+      kernelInitializer: External(
+        external: Matrix<Double>(
+          rows: 33,
+          columns: 8,
+          elements: WorkFF1BinNetNeuronProperties.layer2Weights
+        )
+      ),
+      biasInitializer: External(
+        external: Matrix<Double>(
+          rows: 1,
+          columns: 8,
+          elements: WorkFF1BinNetNeuronProperties.layer2Biases
+        )
+      )
+    ),
+    Dense(
+      units: 1,
+      activation: Sigmoid(),
+      kernelInitializer: External(
+        external: Matrix<Double>(
+          rows: 9,
+          columns: 1,
+          elements: WorkFF1BinNetNeuronProperties.layer3Weights
+        )
+      ),
+      biasInitializer: External(
+        external: Matrix<Double>(
+          rows: 1,
+          columns: 1,
+          elements: WorkFF1BinNetNeuronProperties.layer3Biases
+        )
+      )
+    )
   ]
+
   let optimizer: Optimizer? = nil
 
-  let coreFeatureTypes: [FeatureType] = [.placeRankMassPercentile, .placeRankOutboundTransitionsPercentile, .placeRankInboundTransitionsPercentile, .weekdayOccurrenceProp, .medianDwellTime, .nineToFiveProportion, .elevenToThreeProportion]
+  let coreFeatureTypes: [FeatureType] = [
+    .placeRankMassPercentile,
+    .placeRankOutboundTransitionsPercentile,
+    .placeRankInboundTransitionsPercentile,
+    .weekdayOccurrenceProp,
+    .medianDwellTime,
+    .nineToFiveProportion,
+    .elevenToThreeProportion
+  ]
   let dynamicFeatureTypes: [(String, Int)] = []
   let columnMasks: [FeatureVectorMask] = [
     (name: "place_rank_mass_percentile", mask: [1]),

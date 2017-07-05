@@ -5,17 +5,14 @@ internal class WorkFF1BinNetReducer: SetNetReducer {
   typealias T = Place
 
   func reduce(feature: SetFeature) -> SketchUpdate<Place> {
+    let set = SetSDK.instance
     var update = SketchUpdate<Place>()
     guard
-      let value = feature.values.first,
+      feature.values.first != nil ,
       let bin = feature.vector.first,
-      let placeId = feature.association
-      else { return update }
-    let set = SetSDK.instance
-
-    guard
+      let placeId = feature.association,
       let here = set.placesSketch.find(byId: placeId)
-    else { return update }
+      else { return update }
 
     // new work label, wont override other labels
     if bin >= 0.99, here.label == nil {
