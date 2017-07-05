@@ -50,8 +50,9 @@ internal final class DurationFF5BinNetConfig: SetNetConfiguration {
     (name: "median_dwell_time", mask: [0])
   ]
   let outputVectorSize = 5
-
+  
   let version = 6
+
   let capabilities: [SetNetCapability] = [.learn, .log]
 
   func interpret(collection: SetFeatureCollection, output: FeatureVector) -> (association: String?, values: [Double])? {

@@ -189,6 +189,7 @@ internal final class SetNet {
       targets.append(log.correction?.vector ?? output.vector)
     }
 
+    /* NOTE: Learning is disabled until we're confident the model is working
     // Back-propagate with the corrected output
     if inputs.count > 0 && targets.count == inputs.count {
       network.train(input: Matrix<Double>(inputs), target: Matrix<Double>(targets))
@@ -203,6 +204,7 @@ internal final class SetNet {
         latestLayerData.value = SetLayerData(name: config.name, id: layer.id, weights: weights, order: i, version: config.version)
       }
     }
+    */
 
     // Send remote update with corrected logs
     if config.capabilities.contains(.log) {
