@@ -93,6 +93,7 @@ public class SetSDK {
   internal var location: Variable<SetPoint?> = Variable(nil)
   internal var places: Variable<(Set<Place>, SketchUpdate<Place>)?> = Variable(nil)
   internal var latestTransition: Variable<(Transition, (Place, Place))?> = Variable(nil)
+  internal var currentDwellTime: Variable<DurationConstraint?> = Variable(nil)
 
   internal var realm: Variable<Realm?> = Variable(nil)
 
@@ -539,6 +540,9 @@ public class SetSDK {
       .subscribe(onNext: { [weak self] _ in
         guard let `self` = self else { return }
         self.featureState.next()
+
+        // Update current dwell time
+        self.currentDwellTime.value = self.getDwellTimeDuration()
       })
       .addDisposableTo(disposeBag)
 
