@@ -199,18 +199,16 @@ public struct SetStateEvent {
 // MARK - New Context stuff
 
 public enum NotificationTimingDuration: TimeInterval {
-  case veryQuickly = 0.01
   case fiveMinutes = 300
   case fifteenMinutes = 900
   case oneHour = 3600
 
   static var all: [NotificationTimingDuration] {
-    return [.veryQuickly, .fiveMinutes, .fifteenMinutes, .oneHour]
+    return [.fiveMinutes, .fifteenMinutes, .oneHour]
   }
 }
 
 public enum StateDuration: TimeInterval, Comparable {
-  case veryQuickly = 0.01
   case fiveMinutes = 300
   case fifteenMinutes = 900
   case thirtyMinutes = 1800
@@ -222,7 +220,7 @@ public enum StateDuration: TimeInterval, Comparable {
   case veryLongTime = 604800 // 1 week
 
   static var all: [StateDuration] {
-    return [.veryQuickly, .fiveMinutes, .fifteenMinutes, .thirtyMinutes,
+    return [.fiveMinutes, .fifteenMinutes, .thirtyMinutes,
             .oneHour, .fourHours, .eightHours, .sixteenHours, .oneDay, .veryLongTime]
   }
 
