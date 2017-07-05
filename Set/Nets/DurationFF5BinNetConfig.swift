@@ -34,10 +34,12 @@ internal final class DurationFF5BinNetConfig: SetNetConfiguration {
   let optimizer: Optimizer? = RMSProp(loss: CategoricalCrossentropy())
 
   let coreFeatureTypes: [FeatureType] = [
-    .currentTime, .transitionStateStart, .transitionStateDuration,
-    .transitionStateKnown, .checkInOccurrences, .checkOutOccurrences,
+    .currentTime,
+    .transitionStateStart, .transitionStateDuration, .transitionStateKnown,
+    .checkInOccurrences, .checkOutOccurrences,
     .batteryState, .reachabilityState, .nineToFiveProportion,
-    .medianDwellTime]
+    .medianDwellTime
+  ]
 
   let dynamicFeatureTypes: [(String, Int)] = []
   let columnMasks: [FeatureVectorMask] = [
@@ -50,9 +52,8 @@ internal final class DurationFF5BinNetConfig: SetNetConfiguration {
     (name: "median_dwell_time", mask: [0])
   ]
   let outputVectorSize = 5
-  
-  let version = 6
 
+  let version = 6
   let capabilities: [SetNetCapability] = [.learn, .log]
 
   func interpret(collection: SetFeatureCollection, output: FeatureVector) -> (association: String?, values: [Double])? {
