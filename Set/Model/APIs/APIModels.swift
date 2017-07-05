@@ -303,7 +303,7 @@ public enum DurationConstraint: Equatable {
     case let .max(value):
       return "less than \(value.description())"
     case let .minMax(minValue, maxValue):
-      return "between \(minValue.description()) and \(maxValue)"
+      return "between \(minValue.description()) and \(maxValue.description())"
     case let .exactly(value):
       return value.description()
     case .none:
