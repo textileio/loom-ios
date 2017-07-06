@@ -33,16 +33,27 @@ internal final class DurationFF5BinNetConfig: SetNetConfiguration {
   ]
   let optimizer: Optimizer? = RMSProp(loss: CategoricalCrossentropy())
 
-  let coreFeatureTypes: [FeatureType] = [.currentTime, .transitionStateStart, .transitionStateDuration, .transitionStateKnown, .checkInOccurrences, .checkOutOccurrences]
+  let coreFeatureTypes: [FeatureType] = [
+    .currentTime,
+    .transitionStateStart, .transitionStateDuration, .transitionStateKnown,
+    .checkInOccurrences, .checkOutOccurrences,
+    .batteryState, .reachabilityState, .nineToFiveProportion,
+    .medianDwellTime
+  ]
+
   let dynamicFeatureTypes: [(String, Int)] = []
   let columnMasks: [FeatureVectorMask] = [
     (name: "current_time", mask: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 1, 0, 0, 0]),
     (name: "transition_state_start", mask: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]),
-    (name: "transition_state_known", mask: [0])
+    (name: "transition_state_known", mask: [0]),
+    (name: "battery_state", mask: [0, 0, 0, 0, 0]),
+    (name: "reachability_state", mask: [0, 0]),
+    (name: "nine_to_five_proportion", mask: [0]),
+    (name: "median_dwell_time", mask: [0])
   ]
   let outputVectorSize = 5
 
-  let version = 5
+  let version = 6
   let capabilities: [SetNetCapability] = [.learn, .log]
 
   func interpret(collection: SetFeatureCollection, output: FeatureVector) -> (association: String?, values: [Double])? {
