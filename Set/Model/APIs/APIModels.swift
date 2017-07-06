@@ -137,7 +137,7 @@ public enum SetState {
     }
   }
 
-  public func update(bounds newBounds: SetBounds) -> SetState {
+  func update(bounds newBounds: SetBounds) -> SetState {
     switch self {
     case .unknown:
       return SetState.unknown
@@ -242,8 +242,6 @@ public enum StateDuration: TimeInterval, Comparable {
 
   func description() -> String {
     switch self {
-    case .veryQuickly:
-      return "very soon"
     case .fiveMinutes:
       return "5 minutes"
     case .fifteenMinutes:

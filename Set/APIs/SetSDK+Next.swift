@@ -40,7 +40,7 @@ public extension SetSDK {
     return getNext(fromState: getNow().state, withDepth: depth, knownEndTime: true)
   }
 
-  public func getNext(fromState: SetState, withDepth depth: SetNextDepth, knownEndTime knownEnd: Bool? = nil) -> (states: [SetState], timestamp: Date) {
+  internal func getNext(fromState: SetState, withDepth depth: SetNextDepth, knownEndTime knownEnd: Bool? = nil) -> (states: [SetState], timestamp: Date) {
     // to store our results
     var nextStates = [SetState]()
     // figure out what we know of our starting state
