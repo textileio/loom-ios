@@ -239,6 +239,31 @@ public enum StateDuration: TimeInterval, Comparable {
   public static func >(lhs: StateDuration, rhs: StateDuration) -> Bool {
     return lhs.rawValue > rhs.rawValue
   }
+
+  func description() -> String {
+    switch self {
+    case .veryQuickly:
+      return "very soon"
+    case .fiveMinutes:
+      return "5 minutes"
+    case .fifteenMinutes:
+      return "15 minutes"
+    case .thirtyMinutes:
+      return "30 minutes"
+    case .oneHour:
+      return "one hour"
+    case .fourHours:
+      return "4 hours"
+    case .eightHours:
+      return "8 hours"
+    case .sixteenHours:
+      return "16 hours"
+    case .oneDay:
+      return "a day"
+    case .veryLongTime:
+      return "a week"
+    }
+  }
 }
 
 public enum DurationConstraint: Equatable {
@@ -266,6 +291,21 @@ public enum DurationConstraint: Equatable {
       return exactly >= min && exactly <= max
     default:
       return false
+    }
+  }
+
+  func description() -> String {
+    switch self {
+    case let .min(value):
+      return "at least \(value.description())"
+    case let .max(value):
+      return "less than \(value.description())"
+    case let .minMax(minValue, maxValue):
+      return "between \(minValue.description()) and \(maxValue.description())"
+    case let .exactly(value):
+      return value.description()
+    case .none:
+      return "unknown"
     }
   }
 }
