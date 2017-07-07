@@ -7,37 +7,37 @@ internal final class WorkFF1BinNetConfig: SetNetConfiguration {
 
   let layers: [Layer] = [
     Dense(
-      units: 32,
+      units: 72,
       activation: ReLU(),
       kernelInitializer: External(
         external: Matrix<Double>(
-          rows: 5,
-          columns: 32,
+          rows: 11,
+          columns: 72,
           elements: WorkFF1BinNetNeuronProperties.layer1Weights
         )
       ),
       biasInitializer: External(
         external: Matrix<Double>(
           rows: 1,
-          columns: 32,
+          columns: 72,
           elements: WorkFF1BinNetNeuronProperties.layer1Biases
         )
       )
     ),
     Dense(
-      units: 8,
+      units: 30,
       activation: ReLU(),
       kernelInitializer: External(
         external: Matrix<Double>(
-          rows: 33,
-          columns: 8,
+          rows: 73,
+          columns: 30,
           elements: WorkFF1BinNetNeuronProperties.layer2Weights
         )
       ),
       biasInitializer: External(
         external: Matrix<Double>(
           rows: 1,
-          columns: 8,
+          columns: 30,
           elements: WorkFF1BinNetNeuronProperties.layer2Biases
         )
       )
@@ -47,7 +47,7 @@ internal final class WorkFF1BinNetConfig: SetNetConfiguration {
       activation: Sigmoid(),
       kernelInitializer: External(
         external: Matrix<Double>(
-          rows: 9,
+          rows: 31,
           columns: 1,
           elements: WorkFF1BinNetNeuronProperties.layer3Weights
         )
@@ -75,17 +75,13 @@ internal final class WorkFF1BinNetConfig: SetNetConfiguration {
   ]
   let dynamicFeatureTypes: [(String, Int)] = []
   let columnMasks: [FeatureVectorMask] = [
-    (name: "place_rank_mass_percentile", mask: [1]),
-    (name: "place_rank_outbound_transitions_percentile", mask: [0]),
-    (name: "place_rank_inbound_transitions_percentile", mask: [0]),
-    (name: "weekday_occurrence_proportion", mask: [0, 1, 1, 0, 0, 0, 1]),
     (name: "median_dwell_time", mask: [0]),
     (name: "nine_to_five_proportion", mask: [0]),
     (name: "eleven_to_three_proportion", mask: [0])
   ]
   let outputVectorSize = 1
 
-  let version = 2
+  let version = 3
   let capabilities: [SetNetCapability] = [.log]
 
   func interpret(collection: SetFeatureCollection, output: FeatureVector) -> (association: String?, values: [Double])? {
