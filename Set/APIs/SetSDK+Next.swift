@@ -97,8 +97,13 @@ public extension SetSDK {
       return .unknown
     }
     var label: String? = nil
-    if let home = getNamedPlace(type: .home), existingSketchPlace.id == home.id {
+    if let home = getNamedPlace(type: .home).first, existingSketchPlace.id == home.id {
       label = home.label
+    } else {
+      let works = getNamedPlace(type: .work)
+      if works.map({ $0.id }).contains(existingSketchPlace.id) {
+        label = works.first?.label
+      }
     }
     // Make the next place for the next state
     let nextPlace = SetPlace(id: existingSketchPlace.id,

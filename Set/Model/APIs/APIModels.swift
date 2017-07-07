@@ -158,12 +158,15 @@ public enum SetNextDepth: Int {
 /// .home, .any 
 public enum SetPlaceType: Equatable {
   case home
+  case work
   case any
   case location(location: CLLocation)
 
   public static func ==(lhs: SetPlaceType, rhs: SetPlaceType) -> Bool {
     switch (lhs, rhs) {
     case (.home, .home):
+      return true
+    case (.work, .work):
       return true
     case (.any, .any):
       return true

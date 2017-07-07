@@ -31,20 +31,32 @@ public extension SetSDK {
                                          label: nil)
           eventHandler(stateEvent)
         case(.home):
-          if let home = self?.getNamedPlace(type: .home), home.id == arriveId {
+          if let home = self?.getNamedPlace(type: .home).first, home.id == arriveId {
             let stateEvent = SetStateEvent(id: place.id,
-                                           location: CLLocationCoordinate2D(latitude: place.median[1],
-                                                                            longitude: place.median[0]),
+                                           location: CLLocationCoordinate2D(
+                                            latitude: place.median[1],
+                                            longitude: place.median[0]),
                                            date: arrival.start,
                                            eventType: .arrive,
                                            label: home.label)
+            eventHandler(stateEvent)
+          }
+        case(.work):
+          if let works = self?.getNamedPlace(type: .work), let label = works.first?.label, works.map({ $0.id }).contains(arriveId) {
+            let stateEvent = SetStateEvent(id: place.id,
+                                           location: CLLocationCoordinate2D(
+                                            latitude: place.median[1],
+                                            longitude: place.median[0]),
+                                           date: arrival.start,
+                                           eventType: .arrive,
+                                           label: label)
             eventHandler(stateEvent)
           }
         case(.location(let location)):
           let arrivalLocation = CLLocation(latitude: place.median[1], longitude: place.median[0])
           if arrivalLocation.distance(from: location) < 100.0 {
             var label: String? = nil
-            if let home = self?.getNamedPlace(type: .home), home.id == arriveId {
+            if let home = self?.getNamedPlace(type: .home).first, home.id == arriveId {
               label = home.label
             }
             let stateEvent = SetStateEvent(id: place.id,
@@ -88,20 +100,32 @@ public extension SetSDK {
                                          label: nil)
           eventHandler(stateEvent)
         case(.home):
-          if let home = self?.getNamedPlace(type: .home), home.id == departId {
+          if let home = self?.getNamedPlace(type: .home).first, home.id == departId {
             let stateEvent = SetStateEvent(id: place.id,
-                                           location: CLLocationCoordinate2D(latitude: place.median[1],
-                                                                            longitude: place.median[0]),
+                                           location: CLLocationCoordinate2D(
+                                            latitude: place.median[1],
+                                            longitude: place.median[0]),
                                            date: departure.end,
                                            eventType: .depart,
                                            label: home.label)
+            eventHandler(stateEvent)
+          }
+        case(.work):
+          if let works = self?.getNamedPlace(type: .work), let label = works.first?.label, works.map({ $0.id }).contains(departId) {
+            let stateEvent = SetStateEvent(id: place.id,
+                                           location: CLLocationCoordinate2D(
+                                            latitude: place.median[1],
+                                            longitude: place.median[0]),
+                                           date: departure.end,
+                                           eventType: .depart,
+                                           label: label)
             eventHandler(stateEvent)
           }
         case(.location(let location)):
           let departureLocation = CLLocation(latitude: place.median[1], longitude: place.median[0])
           if departureLocation.distance(from: location) < 100.0 {
             var label: String? = nil
-            if let home = self?.getNamedPlace(type: .home), home.id == departId {
+            if let home = self?.getNamedPlace(type: .home).first, home.id == departId {
               label = home.label
             }
             let stateEvent = SetStateEvent(id: place.id,
