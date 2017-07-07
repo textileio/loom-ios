@@ -27,7 +27,7 @@ public extension SetSDK {
                                          location: CLLocationCoordinate2D(latitude: place.median[1],
                                                                           longitude: place.median[0]),
                                          date: arrival.start,
-                                         eventType: .arrive,
+                                         eventAction: .enter,
                                          label: nil)
           eventHandler(stateEvent)
         case(.home):
@@ -36,7 +36,7 @@ public extension SetSDK {
                                            location: CLLocationCoordinate2D(latitude: place.median[1],
                                                                             longitude: place.median[0]),
                                            date: arrival.start,
-                                           eventType: .arrive,
+                                           eventAction: .enter,
                                            label: home.label)
             eventHandler(stateEvent)
           }
@@ -50,7 +50,7 @@ public extension SetSDK {
             let stateEvent = StateEvent(id: place.id,
                                            location: arrivalLocation.coordinate,
                                            date: arrival.start,
-                                           eventType: .arrive,
+                                           eventAction: .enter,
                                            label: label)
             eventHandler(stateEvent)
           }
@@ -84,7 +84,7 @@ public extension SetSDK {
                                          location: CLLocationCoordinate2D(latitude: place.median[1],
                                                                           longitude: place.median[0]),
                                          date: departure.end,
-                                         eventType: .depart,
+                                         eventAction: .exit,
                                          label: nil)
           eventHandler(stateEvent)
         case(.home):
@@ -93,7 +93,7 @@ public extension SetSDK {
                                            location: CLLocationCoordinate2D(latitude: place.median[1],
                                                                             longitude: place.median[0]),
                                            date: departure.end,
-                                           eventType: .depart,
+                                           eventAction: .exit,
                                            label: home.label)
             eventHandler(stateEvent)
           }
@@ -107,7 +107,7 @@ public extension SetSDK {
             let stateEvent = StateEvent(id: place.id,
                                            location: departureLocation.coordinate,
                                            date: departure.end,
-                                           eventType: .depart,
+                                           eventAction: .exit,
                                            label: label)
             eventHandler(stateEvent)
           }

@@ -175,23 +175,18 @@ public enum PlaceType: Equatable {
   }
 }
 
-public enum EventType {
-  case arrive
-  case depart
-}
-
 public struct StateEvent {
   public let id: String
   public let location: CLLocationCoordinate2D
   public let date: Date
-  public let eventType: EventType
+  public let eventAction: EventAction
   public let label: String?
 
-  init(id: String, location: CLLocationCoordinate2D, date: Date, eventType: EventType, label: String? = nil) {
+  init(id: String, location: CLLocationCoordinate2D, date: Date, eventAction: EventAction, label: String? = nil) {
     self.id = id
     self.location = location
     self.date = date
-    self.eventType = eventType
+    self.eventAction = eventAction
     self.label = label
   }
 }
