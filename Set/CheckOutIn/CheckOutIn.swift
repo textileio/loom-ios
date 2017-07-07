@@ -251,7 +251,7 @@ class SetCheckOutIn {
     }
   }
 
-  func handleMerge(_ merged: (Place, Place)) {
+  func handleMerge(_ merged: (Cluster, Cluster)) {
 
     if let lastKnown = lastKnownState.value, lastKnown.id == merged.1.id {
       lastKnownState.value = lastKnown.update(id: merged.0.id)
@@ -290,7 +290,7 @@ class SetCheckOutIn {
     }
   }
 
-  func handleRemove(place: Place) {
+  func handleRemove(place: Cluster) {
     if place.id == arrival.value?.id {
       arrival.value = nil
     }

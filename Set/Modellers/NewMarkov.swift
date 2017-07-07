@@ -78,7 +78,7 @@ extension SetSDK {
 
     // First, see if the point should actually be considered a known Place
     var leftId = "location"
-    if let parent = placesSketch.getPlaceForPoint(toPoint: [location.longitude, location.latitude], toleranceInMeters: 100) {
+    if let parent = placesSketch.getClusterForPoint(toPoint: [location.longitude, location.latitude], toleranceInMeters: 100) {
       leftId = parent.id
       // If we know the place, lets see if we have information about dwell duration
       var duration = duration
@@ -175,7 +175,7 @@ extension SetSDK {
           finalResults.append(
             MarkovPrediction(leftId: row.leftId,
                              rightId: row.rightId,
-                             arrival: SetTimePrediction(
+                             arrival: TimePrediction(
                               row.arrivalTime,
                               confidence: row.rightTemporalP),
                              probability: pRL,
@@ -186,7 +186,7 @@ extension SetSDK {
         finalResults.append(
           MarkovPrediction(leftId: row.leftId,
                            rightId: row.rightId,
-                           arrival: SetTimePrediction(
+                           arrival: TimePrediction(
                             row.arrivalTime,
                             confidence: row.rightTemporalP),
                            probability: pRL,

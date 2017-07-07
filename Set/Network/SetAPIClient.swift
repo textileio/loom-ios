@@ -3,7 +3,7 @@ import CoreLocation
 
 class SetAPIClient {
   
-  let configuration: SetConfiguration
+  let configuration: Configuration
   
   func registerClient() -> Observable<Token> {
     guard let bundleId = configuration.bundleId else { return Observable.error(SetError.missingBundleId) }
@@ -102,7 +102,7 @@ class SetAPIClient {
       }
   }
 
-  init(configuration: SetConfiguration) {
+  init(configuration: Configuration) {
     self.configuration = configuration
     self.configuration.network.apiClient = self
   }

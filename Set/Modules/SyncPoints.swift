@@ -4,7 +4,7 @@ import UIKit
 
 class SyncPoints {
   
-  private let configuration: SetConfiguration
+  private let configuration: Configuration
   private let realm: Realm
   private let apiClient: SetAPIClient
   private let reachabilityService: ReachabilityService
@@ -12,9 +12,9 @@ class SyncPoints {
   private let disposeBag = DisposeBag()
 
   private let MinBatchSize = 50
-  private let MinBatchSizeNoBattery = 3000
-  private let MinBatchSizeNoWifi = 3000
-  private let MinBatchSizeNoBatteryNoWifi = 6000
+  private let MinBatchSizeNoBattery = 4000
+  private let MinBatchSizeNoWifi = 6000
+  private let MinBatchSizeNoBatteryNoWifi = 8000
   private let MaxBatchSize = 100
   
   private lazy var syncPointsAction: Action<Void, Void> = Action(
@@ -24,7 +24,7 @@ class SyncPoints {
     }
   )
   
-  init(configuration: SetConfiguration) {
+  init(configuration: Configuration) {
     self.configuration = configuration
     self.realm = try! Realm(configuration: configuration.realmConfig)
     self.apiClient = configuration.network.apiClient

@@ -1,7 +1,7 @@
 import Foundation
 import RxSwift
 
-extension ObservableType where Self.E == SketchUpdate<Place> {
+extension ObservableType where Self.E == SketchUpdate<Cluster> {
   func syncMerges(to transitionsSketch: Transitions) -> Observable<SketchUpdate<Transition>> {
     return self
       .flatMap { placesSketchUpdate -> Observable<SketchUpdate<Transition>> in

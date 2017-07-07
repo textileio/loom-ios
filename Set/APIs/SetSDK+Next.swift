@@ -3,7 +3,7 @@ import CoreLocation
 
 public extension SetSDK {
   
-  internal func getNext(fromState: SetState, knownEndTime knownEnd: Bool? = nil) -> (state: SetState, prediction: MarkovPrediction)? {
+  internal func getNext(fromState: State, knownEndTime knownEnd: Bool? = nil) -> (state: State, prediction: MarkovPrediction)? {
     switch fromState {
     case .unknown:
       return nil //(.unknown, Date())
@@ -36,13 +36,13 @@ public extension SetSDK {
     return nil
   }
 
-  internal func getNext(withDepth depth: SetNextDepth) -> (states: [SetState], timestamp: Date) {
+  internal func getNext(withDepth depth: NextDepth) -> (states: [State], timestamp: Date) {
     return getNext(fromState: getNow().state, withDepth: depth, knownEndTime: true)
   }
 
-  public func getNext(fromState: SetState, withDepth depth: SetNextDepth, knownEndTime knownEnd: Bool? = nil) -> (states: [SetState], timestamp: Date) {
+  internal func getNext(fromState: State, withDepth depth: NextDepth, knownEndTime knownEnd: Bool? = nil) -> (states: [State], timestamp: Date) {
     // to store our results
-    var nextStates = [SetState]()
+    var nextStates = [State]()
     // figure out what we know of our starting state
     var knownEndTime = false
 
@@ -66,12 +66,12 @@ public extension SetSDK {
 
         switch(lastState.bounds){
         case let .current(start, _):
-          let timePrediction = SetTimePrediction(prediction.leftEnd, window: 15 * 60.0, confidence: prediction.probability)
+          let timePrediction = TimePrediction(prediction.leftEnd, window: 15 * 60.0, confidence: prediction.probability)
           lastState = lastState.update(bounds: .current(start: start, end: timePrediction))
         case let .future(start, _):
           if knownEndTime == false {
             // only update it if we didn't already know the last end time (case with getNow input)
-            let timePrediction = SetTimePrediction(prediction.leftEnd, window: 15 * 60.0, confidence: prediction.probability)
+            let timePrediction = TimePrediction(prediction.leftEnd, window: 15 * 60.0, confidence: prediction.probability)
             lastState = lastState.update(bounds: .future(start: start, end: timePrediction))
           }
         case let .past(start, _):
@@ -91,7 +91,7 @@ public extension SetSDK {
     return (nextStates, Date())
   }
 
-  internal func predictionToState(withPrediction prediction: MarkovPrediction, withConfidence confidence: Double = 1.0) -> SetState {
+  internal func predictionToState(withPrediction prediction: MarkovPrediction, withConfidence confidence: Double = 1.0) -> State {
     // Look up the predicted next place from our existing places
     guard let existingSketchPlace = placesSketch.find(byId: prediction.rightId) else {
       return .unknown
@@ -106,13 +106,13 @@ public extension SetSDK {
       }
     }
     // Make the next place for the next state
-    let nextPlace = SetPlace(id: existingSketchPlace.id,
+    let nextPlace = Place(id: existingSketchPlace.id,
                              location: CLLocationCoordinate2D(
                                 latitude: existingSketchPlace.median[1],
                                 longitude: existingSketchPlace.median[0]),
                              label: label)
 
-    let nextStateBounds: SetBounds = .future(start: prediction.arrival, end: prediction.arrival)
+    let nextStateBounds: Bounds = .future(start: prediction.arrival, end: prediction.arrival)
 
     // Finally, make the next state
     return .place(data: (place: nextPlace,

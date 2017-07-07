@@ -32,7 +32,7 @@ extension ObservableType where Self.E == SketchUpdate<Transition> {
   }
 }
 
-extension ObservableType where Self.E == SketchUpdate<Place> {
+extension ObservableType where Self.E == SketchUpdate<Cluster> {
 
   func syncMerges(to durationsSketch: Durations) -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
     var sketch = durationsSketch
