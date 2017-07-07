@@ -12,7 +12,6 @@ internal class HomeFF1BinNetReducer: SetNetReducer {
       let bin = feature.vector.first,
       let placeId = feature.association
       else { return update }
-    print(value, bin, placeId)
     let set = SetSDK.instance
 
     // If there's an existing home place, re-execute the model with it
