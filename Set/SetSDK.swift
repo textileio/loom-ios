@@ -67,6 +67,8 @@ public struct Configuration {
 
 public class SetSDK {
 
+  private static let touchInterval: TimeInterval = 3600.0
+
   public static let instance: SetSDK = SetSDK()
 
   internal var configuration: Configuration!
@@ -90,6 +92,7 @@ public class SetSDK {
   internal var homeFF1BinNet: SetNet!
   internal var workFF1BinNet: SetNet!
 
+  internal var latestUserInfo: Variable<SetUserInfo?> = Variable(nil)
   internal var location: Variable<SetPoint?> = Variable(nil)
   internal var places: Variable<(Set<Cluster>, SketchUpdate<Cluster>)?> = Variable(nil)
   internal var latestTransition: Variable<(Transition, (Cluster, Cluster))?> = Variable(nil)
@@ -459,6 +462,7 @@ public class SetSDK {
       let mapper = RealmMapper(realm: realm)
 
       // Persist state to local storage
+      latestUserInfo.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       allPlacesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutIn.arrivalStatuses.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutIn.lastKnownState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -506,7 +510,6 @@ public class SetSDK {
 
       // Persist sketches to remote storage, only synced remotely if config says to
       syncSketches = SyncSketches(configuration: configuration)
-
     }
 
     // Feed some internal properties to expose data to the Dashboard app
@@ -547,13 +550,20 @@ public class SetSDK {
       })
       .addDisposableTo(disposeBag)
 
-    // Touch user server-side every 24 points (~ one hour)
+    // Touch user server-side every hour
     //--------------------------------------------------------------------------------------
     rawLocationData
-      .skip(24)
+      .filter { [weak self] _ in
+        guard let `self` = self else { return false }
+        let lastSeen = self.latestUserInfo.value?.lastSeen ?? Date(timeIntervalSince1970: 0)
+        return Date().timeIntervalSince(lastSeen) > SetSDK.touchInterval
+      }
       .flatMap { [weak self] _ -> Observable<Void> in
         return self?.apiClient.touchUser() ?? Observable.empty()
       }
+      .do(onNext: {
+        self.latestUserInfo.value = SetUserInfo(lastSeen: Date())
+      })
       .subscribe()
       .addDisposableTo(disposeBag)
 
@@ -567,6 +577,12 @@ public class SetSDK {
   }
 
   private func createModelComponents() {
+
+    // Load last user info
+    let userInfo = realm.value?.object(ofType: RealmUserInfo.self, forPrimaryKey: "user_info")
+    if let userInfo = userInfo {
+      self.latestUserInfo.value = SetUserInfo(persisted: userInfo)
+    }
 
     // Create CheckOutIn
     let lastKnownRealmState = realm.value?.object(ofType: RealmSetTransitionState.self,
