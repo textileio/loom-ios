@@ -11,16 +11,16 @@ public extension SetSDK {
     case(.home):
       return SetSDK.instance.placesSketch.find(byLabel: "home").map {
         Place(id: $0.id,
-                 location: CLLocationCoordinate2D(latitude: $0.median[1],
-                                                  longitude: $0.median[0]),
-                 label: $0.label)
+              location: CLLocationCoordinate2D(latitude: $0.median[1],
+                                               longitude: $0.median[0]),
+              label: $0.label)
       }
     case(.work):
       return SetSDK.instance.placesSketch.find(byLabel: "work").map {
         Place(id: $0.id,
-                 location: CLLocationCoordinate2D(latitude: $0.median[1],
-                                                  longitude: $0.median[0]),
-                 label: $0.label)
+              location: CLLocationCoordinate2D(latitude: $0.median[1],
+                                               longitude: $0.median[0]),
+              label: $0.label)
       }
     default:
       return []

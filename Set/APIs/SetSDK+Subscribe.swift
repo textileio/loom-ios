@@ -42,14 +42,14 @@ public extension SetSDK {
             eventHandler(stateEvent)
           }
         case(.work):
-          if let works = self?.getNamedPlace(type: .work), let label = works.first?.label, works.map({ $0.id }).contains(arriveId) {
+          if let works = self?.getNamedPlace(type: .work).map({ $0.id }), works.contains(arriveId) {
             let stateEvent = StateEvent(id: place.id,
                                        location: CLLocationCoordinate2D(
                                         latitude: place.median[1],
                                         longitude: place.median[0]),
                                        date: arrival.start,
                                        eventType: .arrive,
-                                       label: label)
+                                       label: place.label)
             eventHandler(stateEvent)
           }
         case(.location(let location)):
@@ -93,32 +93,33 @@ public extension SetSDK {
         switch(from) {
         case(.any):
           let stateEvent = StateEvent(id: place.id,
-                                         location: CLLocationCoordinate2D(latitude: place.median[1],
-                                                                          longitude: place.median[0]),
+                                         location: CLLocationCoordinate2D(
+                                          latitude: place.median[1],
+                                          longitude: place.median[0]),
                                          date: departure.end,
                                          eventAction: .exit,
-                                         label: nil)
+                                         label: place.label)
           eventHandler(stateEvent)
         case(.home):
           if let home = self?.getNamedPlace(type: .home).first, home.id == departId {
-            let stateEvent = SetStateEvent(id: place.id,
-                                           location: CLLocationCoordinate2D(
-                                            latitude: place.median[1],
-                                            longitude: place.median[0]),
-                                           date: departure.end,
-                                           eventAction: .exit,
-                                           label: home.label)
+            let stateEvent = StateEvent(id: place.id,
+                                         location: CLLocationCoordinate2D(
+                                          latitude: place.median[1],
+                                          longitude: place.median[0]),
+                                         date: departure.end,
+                                         eventAction: .exit,
+                                         label: home.label)
             eventHandler(stateEvent)
           }
         case(.work):
-          if let works = self?.getNamedPlace(type: .work), let label = works.first?.label, works.map({ $0.id }).contains(departId) {
-            let stateEvent = SetStateEvent(id: place.id,
-                                           location: CLLocationCoordinate2D(
-                                            latitude: place.median[1],
-                                            longitude: place.median[0]),
-                                           date: departure.end,
-                                           eventType: .depart,
-                                           label: label)
+          if let works = self?.getNamedPlace(type: .work).map({ $0.id }), works.contains(departId) {
+            let stateEvent = StateEvent(id: place.id,
+                                         location: CLLocationCoordinate2D(
+                                          latitude: place.median[1],
+                                          longitude: place.median[0]),
+                                         date: departure.end,
+                                         eventType: .depart,
+                                         label: place.label)
             eventHandler(stateEvent)
           }
         case(.location(let location)):
