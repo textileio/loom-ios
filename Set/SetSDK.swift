@@ -92,7 +92,7 @@ public class SetSDK {
   internal var homeFF1BinNet: SetNet!
   internal var workFF1BinNet: SetNet!
 
-  internal var latestUserInfo: Variable<SetUserInfo?> = Variable(nil)
+  internal var latestUserInfo: Variable<UserInfo?> = Variable(nil)
   internal var location: Variable<SetPoint?> = Variable(nil)
   internal var places: Variable<(Set<Cluster>, SketchUpdate<Cluster>)?> = Variable(nil)
   internal var latestTransition: Variable<(Transition, (Cluster, Cluster))?> = Variable(nil)
@@ -562,7 +562,7 @@ public class SetSDK {
         return self?.apiClient.touchUser() ?? Observable.empty()
       }
       .do(onNext: {
-        self.latestUserInfo.value = SetUserInfo(lastSeen: Date())
+        self.latestUserInfo.value = UserInfo(lastSeen: Date())
       })
       .subscribe()
       .addDisposableTo(disposeBag)
@@ -581,7 +581,7 @@ public class SetSDK {
     // Load last user info
     let userInfo = realm.value?.object(ofType: RealmUserInfo.self, forPrimaryKey: "user_info")
     if let userInfo = userInfo {
-      self.latestUserInfo.value = SetUserInfo(persisted: userInfo)
+      self.latestUserInfo.value = UserInfo(persisted: userInfo)
     }
 
     // Create CheckOutIn

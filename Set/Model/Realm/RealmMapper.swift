@@ -10,7 +10,7 @@ protocol Persistable {
   func delete(persisted: PersistableType)
 }
 
-extension SetUserInfo: Persistable {
+extension UserInfo: Persistable {
 
   internal init(persisted: RealmUserInfo) {
     self.init(lastSeen: persisted.lastSeen)
