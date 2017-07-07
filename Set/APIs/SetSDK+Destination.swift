@@ -12,7 +12,7 @@ public extension SetSDK {
    - parameter depth: (Optional) number of possible destinations to return (default: 3)
    - returns: Array<TripData> orderd by their a ranked likelihood
    Example:
-   let nextDestinations = SetSDK.getDestination(fromLocation: currentLocation, fromTimestamp: Date())
+   let nextDestinations = SetSDK.getDestination(from: currentLocation, atTime: Date())
    */
 
   public func getDestination(from: CLLocationCoordinate2D, atTime time: Date = Date(), minDistance: Double? = nil, maxDistance: Double? = 50000, depth: Int = 3) -> [TripData]? {
