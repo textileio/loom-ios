@@ -1,4 +1,4 @@
-import Foundation
+{import Foundation
 import RxSwift
 
 internal class WorkFF1BinNetReducer: SetNetReducer {
