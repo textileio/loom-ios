@@ -76,7 +76,7 @@ extension TransitionLog: Syncable {
   }
 }
 
-extension Place: Syncable {
+extension Cluster: Syncable {
 
   static var type: SyncableType { return .place }
   var association: String { return self.id }

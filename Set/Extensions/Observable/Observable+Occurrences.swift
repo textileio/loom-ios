@@ -1,7 +1,7 @@
 import Foundation
 import RxSwift
 
-extension ObservableType where Self.E == SketchUpdate<Place> {
+extension ObservableType where Self.E == SketchUpdate<Cluster> {
 
   func syncAdditions(to occurrencesSketch: Occurrences, forType type: Histogram.ContainerType) -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
     return self

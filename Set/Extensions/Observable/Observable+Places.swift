@@ -3,10 +3,10 @@ import RxSwift
 import CoreLocation
 
 extension ObservableType where Self.E == SetPoint {
-  func updateSketch(places placesSketch: Places) -> Observable<SketchUpdate<Place>> {
+  func updateSketch(places placesSketch: Clusters) -> Observable<SketchUpdate<Cluster>> {
     return self
       .map { point in
-        return PlacesInput(
+        return ClustersInput(
           x: point.filteredLocation.coordinate.longitude,
           y: point.filteredLocation.coordinate.latitude,
           date: point.filteredLocation.timestamp,

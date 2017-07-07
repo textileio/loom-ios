@@ -6,13 +6,13 @@ public extension SetSDK {
     return SetSDK.instance.placesSketch.find(byId: id)?.label
   }
 
-  internal func getNamedPlace(type: SetPlaceType) -> SetPlace? {
+  internal func getNamedPlace(type: PlaceType) -> Place? {
     switch(type) {
     case(.home):
       guard
         let home = SetSDK.instance.placesSketch.find(byLabel: "home").first
         else { return nil }
-      return SetPlace(id: home.id,
+      return Place(id: home.id,
                       location: CLLocationCoordinate2D(latitude: home.median[1],
                                                        longitude: home.median[0]),
                       label: home.label)

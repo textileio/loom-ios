@@ -2,10 +2,10 @@ import Foundation
 import RxSwift
 
 internal class HomeFF1BinNetReducer: SetNetReducer {
-  typealias T = Place
+  typealias T = Cluster
 
-  func reduce(feature: SetFeature) -> SketchUpdate<Place> {
-    var update = SketchUpdate<Place>()
+  func reduce(feature: SetFeature) -> SketchUpdate<Cluster> {
+    var update = SketchUpdate<Cluster>()
     guard
       let value = feature.values.first,
       value == 1.0,

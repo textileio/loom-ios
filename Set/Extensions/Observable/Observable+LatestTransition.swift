@@ -2,9 +2,9 @@ import Foundation
 import RxSwift
 
 extension ObservableType where Self.E == SketchUpdate<Transition> {
-  func getLatest(current currentLatest: (Transition, (Place, Place))?, places placesSketch: Places) -> Observable<(Transition, (Place, Place))?> {
+  func getLatest(current currentLatest: (Transition, (Cluster, Cluster))?, places placesSketch: Clusters) -> Observable<(Transition, (Cluster, Cluster))?> {
     return self
-      .flatMap { update -> Observable<(Transition, (Place, Place))?> in
+      .flatMap { update -> Observable<(Transition, (Cluster, Cluster))?> in
         var transition: Transition? = nil
         if let added = update.added.first,let currentLatest = currentLatest, added.lastObserved >= currentLatest.0.lastObserved {
           transition = added

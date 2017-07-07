@@ -66,7 +66,7 @@ extension SetPoint: Persistable {
   }
 }
 
-extension Place: Persistable {
+extension Cluster: Persistable {
 
   internal convenience init(persisted: RealmPlace) {
     self.init(center: [persisted.medianX, persisted.medianY],
@@ -486,7 +486,7 @@ struct RealmMapper {
 // it. Only seen during a test where the stubbed sync request return immediately.
 // https://github.com/realm/realm-cocoa/issues/4511#issuecomment-270962198
 extension Realm {
-  public func safeWrite(_ block: (() throws -> Void)) throws {
+  func safeWrite(_ block: (() throws -> Void)) throws {
     if isInWriteTransaction {
       try block()
     } else {
