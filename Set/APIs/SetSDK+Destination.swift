@@ -38,11 +38,11 @@ public extension SetSDK {
           }
         }
 
-        let startPlace = SetPlace(id: best.leftId!,
+        let startPlace = Place(id: best.leftId!,
                                   location: location,
                                   label: startLabel)
 
-        let nextPlace = SetPlace(id: existingSketchPlace.id,
+        let nextPlace = Place(id: existingSketchPlace.id,
                                  location: CLLocationCoordinate2D(
                                   latitude: existingSketchPlace.median[1],
                                   longitude: existingSketchPlace.median[0]),
@@ -50,7 +50,7 @@ public extension SetSDK {
 
         let tripId = transitionsSketch.getId(leftId: best.leftId!, rightId: existingSketchPlace.id)
 
-        let trip = SetTrip(id: tripId, start: startPlace, startTime: time, end: nextPlace, endTime: best.arrival.date, mode: .unknown)
+        let trip = Trip(id: tripId, start: startPlace, startTime: time, end: nextPlace, endTime: best.arrival.date, mode: .unknown)
 
         results.append((trip: trip, bounds: .current(start: time, end: best.arrival), confidence: best.probability))
         // limits the options we send back

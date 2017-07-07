@@ -8,8 +8,8 @@ public extension SetSDK {
   /// - Parameters:
   ///   - context: A configured Context
   ///   - callback: Closure that will be called when the Context is matched
-  public func register(context: Context, withCallback callback: @escaping () -> Void) {
-    contextManager.register(context: context, withCallback: callback)
+  public func register(context: Context, with callback: @escaping () -> Void) {
+    contextManager.register(context: context, with: callback)
   }
 
   /// Unregisters a Context. After unregistering, the associated callback will

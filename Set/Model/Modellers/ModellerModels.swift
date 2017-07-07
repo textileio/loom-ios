@@ -4,11 +4,11 @@ import Foundation
 public struct MarkovPrediction {
   let leftId: String?
   let rightId: String
-  let arrival: SetTimePrediction
+  let arrival: TimePrediction
   let probability: Double
   let leftEnd: Date
 
-  init(leftId: String? = nil, rightId: String, arrival: SetTimePrediction, probability: Double, leftEnd: Date) {
+  init(leftId: String? = nil, rightId: String, arrival: TimePrediction, probability: Double, leftEnd: Date) {
     self.leftId = leftId
     self.rightId = rightId
     self.arrival = arrival

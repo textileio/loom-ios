@@ -66,7 +66,7 @@ extension SetPoint: Persistable {
   }
 }
 
-extension Place: Persistable {
+extension Cluster: Persistable {
 
   internal convenience init(persisted: RealmPlace) {
     self.init(center: [persisted.medianX, persisted.medianY],

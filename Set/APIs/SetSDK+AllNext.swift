@@ -3,7 +3,7 @@ import CoreLocation
 
 public extension SetSDK {
 
-  internal func getAllNext(fromState: SetState, limit: Int? = 3) -> (states: [SetState], timestamp: Date) {
+  internal func getAllNext(fromState: State, limit: Int? = 3) -> (states: [State], timestamp: Date) {
     switch fromState {
     case .unknown:
       return ([], Date())
@@ -14,7 +14,7 @@ public extension SetSDK {
       return ([], Date())
     default: break
     }
-    var nextStates: [SetState] = []
+    var nextStates: [State] = []
 
     // Try to get predictions from our semi-Markov model
     //    let predictions = Markov(places: placesSketch, transitions: transitionsSketch, durations: durationsSketch)
@@ -30,12 +30,12 @@ public extension SetSDK {
     return (nextStates, Date())
   }
 
-  internal func getAllNext(withDepth depth: SetNextDepth) -> (states: [[SetState]], timestamp: Date) {
+  internal func getAllNext(withDepth depth: NextDepth) -> (states: [[State]], timestamp: Date) {
     return getAllNext(fromState: getNow().state, withDepth: depth)
   }
 
-  internal func getAllNext(fromState: SetState, withDepth depth: SetNextDepth) -> (states: [[SetState]], timestamp: Date) {
-    var allNextStates: [[SetState]] = getAllNext(fromState: fromState).states.map { [$0] }
+  internal func getAllNext(fromState: State, withDepth depth: NextDepth) -> (states: [[State]], timestamp: Date) {
+    var allNextStates: [[State]] = getAllNext(fromState: fromState).states.map { [$0] }
     for i in 0..<allNextStates.count {
       if let initState = allNextStates[i].first {
         for state in getNext(fromState: initState, withDepth: depth).states {
@@ -46,16 +46,16 @@ public extension SetSDK {
     return (allNextStates, Date())
   }
   
-  internal func getNextEnd(fromState: SetState, withPrediction prediction: MarkovPrediction?) -> SetState {
+  internal func getNextEnd(fromState: State, withPrediction prediction: MarkovPrediction?) -> State {
     guard let prediction = prediction else {
-      return SetState.unknown
+      return State.unknown
     }
     // We have an idea when they'll be at a known state next
     // We just say with no confidence that the next state will start at that time
 
     // Look up the predicted next place from our existing places
     guard let existingSketchPlace = placesSketch.find(byId: prediction.rightId) else {
-      return SetState.unknown
+      return State.unknown
     }
 
     var label: String? = nil
@@ -63,21 +63,21 @@ public extension SetSDK {
       label = home.label
     }
     // Make the next place for the next state
-    let nextPlace = SetPlace(id: existingSketchPlace.id,
+    let nextPlace = Place(id: existingSketchPlace.id,
                              location: CLLocationCoordinate2D(
                                 latitude: existingSketchPlace.median[1],
                                 longitude: existingSketchPlace.median[0]),
                              label: label)
 
-    var nextBounds = SetTimePrediction(prediction.arrival.date, window: 15 * 60.0, confidence: 0.0)
+    var nextBounds = TimePrediction(prediction.arrival.date, window: 15 * 60.0, confidence: 0.0)
     if let p = nextFromMarkov(leftId: prediction.rightId, duration: 0.0, time: prediction.arrival.date, knownEndTime: false).first {
-      nextBounds = SetTimePrediction(p.leftEnd, window: 15 * 60.0, confidence: p.probability)
+      nextBounds = TimePrediction(p.leftEnd, window: 15 * 60.0, confidence: p.probability)
     }
     // went with using an extrat nextFromMarkov over using getDeparture anymore
     // this whole allNext loop struction should be consolidated with getNext
 
     // Make the next state bounds
-    let nextStateBounds: SetBounds = .future(start: prediction.arrival,
+    let nextStateBounds: Bounds = .future(start: prediction.arrival,
                                              end: nextBounds)
 
     // Finally, make the next state

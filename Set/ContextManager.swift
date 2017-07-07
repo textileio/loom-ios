@@ -13,7 +13,7 @@ class ContextManager {
   /// - Parameters:
   ///   - context: A configured Context
   ///   - callback: Closure that will be called when the Context is matched
-  func register(context: Context, withCallback callback: @escaping () -> Void) {
+  func register(context: Context, with callback: @escaping () -> Void) {
     registry[context.id] = (context, callback)
   }
 
@@ -80,7 +80,7 @@ class ContextManager {
 
   private func contextsFor(timing: NotificationTiming, action: EventAction, feature: SetFeature) -> [Context] {
 
-    func context(forTiming timing: NotificationTiming, andAction action: EventAction, andPlaceType type: SetPlaceType) -> Context {
+    func context(forTiming timing: NotificationTiming, andAction action: EventAction, andPlaceType type: PlaceType) -> Context {
       return Context(id: "prototype", notificationTiming: timing, eventAction: action, eventState: .place(type: type))
     }
 

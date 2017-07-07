@@ -56,7 +56,7 @@ public struct SetTransitionState {
     self.offset = offset
   }
 
-  init(place: Place) {
+  init(place: Cluster) {
     let stateType: StateType = place.predictedParent != nil ? .known : .between
     type = stateType
     id = place.predictedParent

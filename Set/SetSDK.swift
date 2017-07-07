@@ -75,7 +75,7 @@ public class SetSDK {
   internal let contextManager = ContextManager()
 
   internal var checkOutIn: SetCheckOutIn!
-  internal var placesSketch: Places!
+  internal var placesSketch: Clusters!
   internal var transitionsSketch: Transitions!
   internal var occurrencesSketch: Occurrences!
   internal var weekDaySketch: Occurrences!
@@ -91,8 +91,8 @@ public class SetSDK {
   internal var workFF1BinNet: SetNet!
 
   internal var location: Variable<SetPoint?> = Variable(nil)
-  internal var places: Variable<(Set<Place>, SketchUpdate<Place>)?> = Variable(nil)
-  internal var latestTransition: Variable<(Transition, (Place, Place))?> = Variable(nil)
+  internal var places: Variable<(Set<Cluster>, SketchUpdate<Cluster>)?> = Variable(nil)
+  internal var latestTransition: Variable<(Transition, (Cluster, Cluster))?> = Variable(nil)
   internal var currentDwellTime: Variable<DurationConstraint?> = Variable(nil)
 
   internal var realm: Variable<Realm?> = Variable(nil)
@@ -121,9 +121,9 @@ public class SetSDK {
       }
   }
 
-  internal func getCheckOutInData() -> (uncertainState: Observable<(SetTransitionState, Place)?>, knownState: Observable<(SetTransitionState, Place)?>, stateChanges: Observable<((SetTransitionState, Place), (SetTransitionState, Place))>) {
+  internal func getCheckOutInData() -> (uncertainState: Observable<(SetTransitionState, Cluster)?>, knownState: Observable<(SetTransitionState, Cluster)?>, stateChanges: Observable<((SetTransitionState, Cluster), (SetTransitionState, Cluster))>) {
     let uncertain = checkOutIn.uncertainState.asObservable()
-      .map { [weak self] state -> (SetTransitionState, Place)? in
+      .map { [weak self] state -> (SetTransitionState, Cluster)? in
         guard
           let `self` = self,
           let state = state,
@@ -134,7 +134,7 @@ public class SetSDK {
       }
 
     let known = checkOutIn.lastKnownState.asObservable()
-      .map { [weak self] state -> (SetTransitionState, Place)? in
+      .map { [weak self] state -> (SetTransitionState, Cluster)? in
         guard
           let `self` = self,
           let state = state,
@@ -146,7 +146,7 @@ public class SetSDK {
 
     let changes = checkOutIn.stateChanges
       .asObservable()
-      .map { beginningState, endState -> ((SetTransitionState, Place), (SetTransitionState, Place))? in
+      .map { beginningState, endState -> ((SetTransitionState, Cluster), (SetTransitionState, Cluster))? in
         guard
           let beginningStateId = beginningState.id,
           let endStateId = endState.id,
@@ -184,7 +184,7 @@ public class SetSDK {
 
        SetSDK.launch(configuration: configuration, completion: completionHandler)
    */
-  public func launch(withConfiguration configuration: SetConfiguration, completion: @escaping (SetError?) -> Void) {
+  public func launch(with configuration: SetConfiguration, completion: @escaping (SetError?) -> Void) {
 
     guard !running else {
       completion(.sdkAlreadyRunning)
@@ -419,10 +419,10 @@ public class SetSDK {
       .share()
 
     let homeFF1BinNetFeedback = homeFF1BinNet.localLogUpdates
-      .reduce(with: AnySetNetReducer<Place>(HomeFF1BinNetReducer()))
+      .reduce(with: AnySetNetReducer<Cluster>(HomeFF1BinNetReducer()))
 
     let workFF1BinNetFeedback = workFF1BinNet.localLogUpdates
-      .reduce(with: AnySetNetReducer<Place>(WorkFF1BinNetReducer()))
+      .reduce(with: AnySetNetReducer<Cluster>(WorkFF1BinNetReducer()))
 
     // 🍁
     let allPlacesUpdates = Observable.of(placesUpdates, homeFF1BinNetFeedback, workFF1BinNetFeedback)
@@ -495,7 +495,7 @@ public class SetSDK {
       let syncer = RealmSyncer(realm: realm)
 
       // Refresh sketches that have a Persistable representation
-      syncer.refresh(actionsFor: Place.self)
+      syncer.refresh(actionsFor: Cluster.self)
 
       // Persist sync actions to local storage
       transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
@@ -523,7 +523,7 @@ public class SetSDK {
     placesUpdates
       .subscribe(onNext: { [weak self] update in
         guard let `self` = self else { return }
-        self.places.value = (self.placesSketch.places, update)
+        self.places.value = (self.placesSketch.clusters, update)
       })
       .addDisposableTo(disposeBag)
 
@@ -576,9 +576,9 @@ public class SetSDK {
     checkOutIn = SetCheckOutIn(lastKnownState: lastKnownState, uncertainState: uncertainState, arrivalStatus: lastArrivalStatus)
 
     // Create sketches
-    let places: [Place] = realm.value?.objects(RealmPlace.self).map { Place(persisted: $0) } ?? []
-    placesSketch = Places(kmax: 2, places: Set(places))
-    self.places.value = (placesSketch.places, SketchUpdate<Place>())
+    let places: [Cluster] = realm.value?.objects(RealmPlace.self).map { Cluster(persisted: $0) } ?? []
+    placesSketch = Clusters(kmax: 2, clusters: Set(places))
+    self.places.value = (placesSketch.clusters, SketchUpdate<Cluster>())
 
     let transitions: [Transition] = realm.value?.objects(RealmTransition.self).map { Transition(persisted: $0) } ?? []
     transitionsSketch = Transitions(transitions: Set(transitions))

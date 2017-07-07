@@ -18,12 +18,12 @@ public extension SetSDK {
    
        SetSDK.onArrival(to: SetPlaceType) { event in print("New arrival") }
    */
-  public func onArrival(to: SetPlaceType, eventHandler: @escaping (SetStateEvent) -> Void) {
+  public func onArrival(to: PlaceType, eventHandler: @escaping (StateEvent) -> Void) {
     self.checkOutIn.arrivals.subscribe(onNext: { [weak self] arrival in
       if let arriveId = arrival.id, let place = self?.placesSketch.find(byId: arriveId) {
         switch(to) {
         case(.any):
-          let stateEvent = SetStateEvent(id: place.id,
+          let stateEvent = StateEvent(id: place.id,
                                          location: CLLocationCoordinate2D(latitude: place.median[1],
                                                                           longitude: place.median[0]),
                                          date: arrival.start,
@@ -32,7 +32,7 @@ public extension SetSDK {
           eventHandler(stateEvent)
         case(.home):
           if let home = self?.getNamedPlace(type: .home), home.id == arriveId {
-            let stateEvent = SetStateEvent(id: place.id,
+            let stateEvent = StateEvent(id: place.id,
                                            location: CLLocationCoordinate2D(latitude: place.median[1],
                                                                             longitude: place.median[0]),
                                            date: arrival.start,
@@ -47,7 +47,7 @@ public extension SetSDK {
             if let home = self?.getNamedPlace(type: .home), home.id == arriveId {
               label = home.label
             }
-            let stateEvent = SetStateEvent(id: place.id,
+            let stateEvent = StateEvent(id: place.id,
                                            location: arrivalLocation.coordinate,
                                            date: arrival.start,
                                            eventType: .arrive,
@@ -75,12 +75,12 @@ public extension SetSDK {
   
        SetSDK.onDeparture(from: SetPlaceType) { event in print("New departure") }
   */
-  public func onDeparture(from: SetPlaceType, eventHandler: @escaping (SetStateEvent) -> Void) {
+  public func onDeparture(from: PlaceType, eventHandler: @escaping (StateEvent) -> Void) {
     self.checkOutIn.departures.subscribe(onNext: { [weak self] departure in
       if let departId = departure.id, let place = self?.placesSketch.find(byId: departId) {
         switch(from) {
         case(.any):
-          let stateEvent = SetStateEvent(id: place.id,
+          let stateEvent = StateEvent(id: place.id,
                                          location: CLLocationCoordinate2D(latitude: place.median[1],
                                                                           longitude: place.median[0]),
                                          date: departure.end,
@@ -89,7 +89,7 @@ public extension SetSDK {
           eventHandler(stateEvent)
         case(.home):
           if let home = self?.getNamedPlace(type: .home), home.id == departId {
-            let stateEvent = SetStateEvent(id: place.id,
+            let stateEvent = StateEvent(id: place.id,
                                            location: CLLocationCoordinate2D(latitude: place.median[1],
                                                                             longitude: place.median[0]),
                                            date: departure.end,
@@ -104,7 +104,7 @@ public extension SetSDK {
             if let home = self?.getNamedPlace(type: .home), home.id == departId {
               label = home.label
             }
-            let stateEvent = SetStateEvent(id: place.id,
+            let stateEvent = StateEvent(id: place.id,
                                            location: departureLocation.coordinate,
                                            date: departure.end,
                                            eventType: .depart,

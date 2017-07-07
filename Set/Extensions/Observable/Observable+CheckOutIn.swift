@@ -1,6 +1,6 @@
 import RxSwift
 
-extension ObservableType where Self.E == SketchUpdate<Place> {
+extension ObservableType where Self.E == SketchUpdate<Cluster> {
 
   func syncAdditions(to checkOutIn: SetCheckOutIn) -> Observable<Void> {
     return self

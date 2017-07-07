@@ -1,7 +1,7 @@
 import Foundation
 import CoreLocation
 
-public struct SetPlace {
+public struct Place {
   public let id: String
   public let location: CLLocationCoordinate2D
   public let label: String?
@@ -13,7 +13,7 @@ public struct SetPlace {
   }
 }
 
-public enum SetTripMode {
+public enum TripMode {
   case unknown
   case walking
   case running
@@ -24,15 +24,15 @@ public enum SetTripMode {
   case train
 }
 
-public struct SetTrip {
+public struct Trip {
   public let id: String
-  public let start: SetPlace
+  public let start: Place
   public let startTime: Date
-  public let end: SetPlace
+  public let end: Place
   public let endTime: Date
-  public let mode: SetTripMode
+  public let mode: TripMode
 
-  init(id: String, start: SetPlace, startTime: Date, end: SetPlace, endTime: Date, mode: SetTripMode) {
+  init(id: String, start: Place, startTime: Date, end: Place, endTime: Date, mode: TripMode) {
     self.id = id
     self.start = start
     self.startTime = startTime
@@ -42,7 +42,7 @@ public struct SetTrip {
   }
 }
 
-public struct SetTimePrediction {
+public struct TimePrediction {
   public let date: Date
   public var confidence: Double
   public let window: TimeInterval
@@ -62,11 +62,11 @@ public struct SetTimePrediction {
   }
 }
 
-public enum SetBounds {
+public enum Bounds {
   case unknown
   case past(start: Date, end: Date)
-  case current(start: Date, end: SetTimePrediction)
-  case future(start: SetTimePrediction, end: SetTimePrediction)
+  case current(start: Date, end: TimePrediction)
+  case future(start: TimePrediction, end: TimePrediction)
 
   public var duration: TimeInterval {
     switch self {
@@ -95,10 +95,10 @@ public enum SetBounds {
   }
 }
 
-public typealias PlaceData = (place: SetPlace, bounds: SetBounds, confidence: Double)
-public typealias TripData = (trip: SetTrip, bounds: SetBounds, confidence: Double)
+public typealias PlaceData = (place: Place, bounds: Bounds, confidence: Double)
+public typealias TripData = (trip: Trip, bounds: Bounds, confidence: Double)
 
-public enum SetState {
+public enum State {
 
   case unknown
   case place(data: PlaceData)
@@ -115,7 +115,7 @@ public enum SetState {
     }
   }
 
-  public var bounds: SetBounds {
+  public var bounds: Bounds {
     switch self {
     case .unknown:
       return .unknown
@@ -137,31 +137,31 @@ public enum SetState {
     }
   }
 
-  func update(bounds newBounds: SetBounds) -> SetState {
+  func update(bounds newBounds: Bounds) -> State {
     switch self {
     case .unknown:
-      return SetState.unknown
+      return State.unknown
     case let .place(data):
-      return SetState.place(data: (place: data.place, bounds: newBounds, confidence: data.confidence))
+      return State.place(data: (place: data.place, bounds: newBounds, confidence: data.confidence))
     case let .trip(data):
-      return SetState.trip(data: (trip: data.trip, bounds: newBounds, confidence: data.confidence))
+      return State.trip(data: (trip: data.trip, bounds: newBounds, confidence: data.confidence))
     }
   }
 }
 
-public enum SetNextDepth: Int {
+public enum NextDepth: Int {
   case one = 1, two, three, four, five
 }
 
 /// Subscription method for user departure to known locations and stopovers
 ///
 /// .home, .any 
-public enum SetPlaceType: Equatable {
+public enum PlaceType: Equatable {
   case home
   case any
   case location(location: CLLocation)
 
-  public static func ==(lhs: SetPlaceType, rhs: SetPlaceType) -> Bool {
+  public static func ==(lhs: PlaceType, rhs: PlaceType) -> Bool {
     switch (lhs, rhs) {
     case (.home, .home):
       return true
@@ -175,19 +175,19 @@ public enum SetPlaceType: Equatable {
   }
 }
 
-public enum SetEventType {
+public enum EventType {
   case arrive
   case depart
 }
 
-public struct SetStateEvent {
+public struct StateEvent {
   public let id: String
   public let location: CLLocationCoordinate2D
   public let date: Date
-  public let eventType: SetEventType
+  public let eventType: EventType
   public let label: String?
 
-  init(id: String, location: CLLocationCoordinate2D, date: Date, eventType: SetEventType, label: String? = nil) {
+  init(id: String, location: CLLocationCoordinate2D, date: Date, eventType: EventType, label: String? = nil) {
     self.id = id
     self.location = location
     self.date = date
@@ -333,8 +333,8 @@ public enum EventAction {
 }
 
 public enum EventState: Equatable {
-  case place(type: SetPlaceType)
-//  case trip(from: SetPlaceType, to: SetPlaceType)
+  case place(type: PlaceType)
+//  case trip(from: PlaceType, to: PlaceType)
 
   public static func ==(lhs: EventState, rhs: EventState) -> Bool {
     switch (lhs, rhs) {

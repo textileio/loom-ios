@@ -2,11 +2,11 @@ import Foundation
 import RxSwift
 
 internal class WorkFF1BinNetReducer: SetNetReducer {
-  typealias T = Place
+  typealias T = Cluster
 
-  func reduce(feature: SetFeature) -> SketchUpdate<Place> {
+  func reduce(feature: SetFeature) -> SketchUpdate<Cluster> {
     let set = SetSDK.instance
-    var update = SketchUpdate<Place>()
+    var update = SketchUpdate<Cluster>()
     guard
       feature.values.first != nil ,
       let bin = feature.vector.first,
