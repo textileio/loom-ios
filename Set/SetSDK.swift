@@ -535,7 +535,8 @@ public class SetSDK {
       })
       .addDisposableTo(disposeBag)
 
-    // Trigger next on the feature state
+    // Trigger features and models
+    //--------------------------------------------------------------------------------------
     rawLocationData
       .subscribe(onNext: { [weak self] _ in
         guard let `self` = self else { return }
@@ -544,6 +545,16 @@ public class SetSDK {
         // Update current dwell time
         self.currentDwellTime.value = self.getDwellTimeDuration()
       })
+      .addDisposableTo(disposeBag)
+
+    // Touch user server-side every 24 points (~ one hour)
+    //--------------------------------------------------------------------------------------
+    rawLocationData
+      .skip(24)
+      .flatMap { [weak self] _ -> Observable<Void> in
+        return self?.apiClient.touchUser() ?? Observable.empty()
+      }
+      .subscribe()
       .addDisposableTo(disposeBag)
 
     // Start the location service which will feed the whole system
