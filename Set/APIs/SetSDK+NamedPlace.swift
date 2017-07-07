@@ -9,22 +9,19 @@ public extension SetSDK {
   internal func getNamedPlace(type: SetPlaceType) -> [SetPlace] {
     switch(type) {
     case(.home):
-      guard
-        let home = SetSDK.instance.placesSketch.find(byLabel: "home").first
-        else { return [] }
-      return [SetPlace(id: home.id,
-                      location: CLLocationCoordinate2D(latitude: home.median[1],
-                                                       longitude: home.median[0]),
-                      label: home.label)]
+      return SetSDK.instance.placesSketch.find(byLabel: "home").map {
+        SetPlace(id: $0.id,
+                 location: CLLocationCoordinate2D(latitude: $0.median[1],
+                                                  longitude: $0.median[0]),
+                 label: $0.label)
+      }
     case(.work):
-      let works = SetSDK.instance.placesSketch.find(byLabel: "work")
-      guard
-        works.count > 0
-        else { return [] }
-      return works.map { SetPlace(id: $0.id,
-                      location: CLLocationCoordinate2D(latitude: $0.median[1],
-                                                       longitude: $0.median[0]),
-                      label: $0.label) }
+      return SetSDK.instance.placesSketch.find(byLabel: "work").map {
+        SetPlace(id: $0.id,
+                 location: CLLocationCoordinate2D(latitude: $0.median[1],
+                                                  longitude: $0.median[0]),
+                 label: $0.label)
+      }
     default:
       return []
     }
