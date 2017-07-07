@@ -4,7 +4,7 @@ import UIKit
 
 class SyncPoints {
   
-  private let configuration: SetConfiguration
+  private let configuration: Configuration
   private let realm: Realm
   private let apiClient: SetAPIClient
   private let reachabilityService: ReachabilityService
@@ -24,7 +24,7 @@ class SyncPoints {
     }
   )
   
-  init(configuration: SetConfiguration) {
+  init(configuration: Configuration) {
     self.configuration = configuration
     self.realm = try! Realm(configuration: configuration.realmConfig)
     self.apiClient = configuration.network.apiClient

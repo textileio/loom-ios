@@ -5,7 +5,7 @@ import RealmSwift
 import CoreLocation
 import CoreMotion
 
-public struct SetConfiguration {
+public struct Configuration {
   public let clientId: String
   public let clientSecret: String
   public let userId: String
@@ -69,7 +69,7 @@ public class SetSDK {
 
   public static let instance: SetSDK = SetSDK()
 
-  internal var configuration: SetConfiguration!
+  internal var configuration: Configuration!
   internal var apiClient: SetAPIClient!
 
   internal let contextManager = ContextManager()
@@ -177,14 +177,14 @@ public class SetSDK {
   /**
    Start the SetSDK
 
-   - parameter configuration: a SetConfiguration settings object
+   - parameter configuration: a Configuration settings object
    - parameter completionHandler: startup callback
 
    Example:
 
        SetSDK.launch(configuration: configuration, completion: completionHandler)
    */
-  public func launch(with configuration: SetConfiguration, completion: @escaping (SetError?) -> Void) {
+  public func launch(with configuration: Configuration, completion: @escaping (SetError?) -> Void) {
 
     guard !running else {
       completion(.sdkAlreadyRunning)
@@ -272,7 +272,7 @@ public class SetSDK {
     running = false
   }
 
-  private func startModel(withConfiguration configuration: SetConfiguration) {
+  private func startModel(withConfiguration configuration: Configuration) {
     createModelComponents()
 
     // Wire together all the components via Observalbes
