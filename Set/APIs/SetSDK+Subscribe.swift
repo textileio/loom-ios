@@ -48,7 +48,7 @@ public extension SetSDK {
                                         latitude: place.median[1],
                                         longitude: place.median[0]),
                                        date: arrival.start,
-                                       eventType: .arrive,
+                                       eventAction: .enter,
                                        label: place.label)
             eventHandler(stateEvent)
           }
@@ -113,13 +113,14 @@ public extension SetSDK {
           }
         case(.work):
           if let works = self?.getNamedPlace(type: .work).map({ $0.id }), works.contains(departId) {
-            let stateEvent = StateEvent(id: place.id,
-                                         location: CLLocationCoordinate2D(
-                                          latitude: place.median[1],
-                                          longitude: place.median[0]),
-                                         date: departure.end,
-                                         eventType: .depart,
-                                         label: place.label)
+            let stateEvent = StateEvent(
+                              id: place.id,
+                              location: CLLocationCoordinate2D(
+                                latitude: place.median[1],
+                                longitude: place.median[0]),
+                              date: departure.end,
+                              eventAction: .exit,
+                              label: place.label)
             eventHandler(stateEvent)
           }
         case(.location(let location)):
