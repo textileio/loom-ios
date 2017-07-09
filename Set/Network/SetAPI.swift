@@ -4,6 +4,7 @@ enum SetAPI {
   case registerClient(clientId: String, clientSecret: String, bundleId: String)
   case registerUser(clientId: String, userId: String)
   case createUser(clientId: String)
+  case touchUser(clientId: String, userId: String)
   case refreshToken(expiredToken: String, refreshToken: String)
   case uploadPoints(clientId: String, userId: String, pointsJSON: [[String: Any]])
   case getPoints(clientId: String, userId: String, start: Date, stop: Date)
@@ -27,6 +28,8 @@ extension SetAPI {
       return "/applications/register"
     case .registerUser(let clientId, _), .createUser(let clientId):
       return "/applications/\(clientId)/users/register"
+    case .touchUser(let clientId, let userId):
+      return "/applications/\(clientId)/users/\(userId)/touch"
     case .refreshToken:
       return "/auth/access_token"
     case .uploadPoints(let clientId, let userId, _), .getPoints(let clientId, let userId, _, _):
@@ -40,7 +43,7 @@ extension SetAPI {
     switch self {
     case .registerUser, .uploadPoints:
       return .put
-    case .registerClient, .createUser, .refreshToken, .syncSketches:
+    case .registerClient, .createUser, .touchUser, .refreshToken, .syncSketches:
       return .post
     case .getPoints:
       return .get
@@ -59,7 +62,7 @@ extension SetAPI {
       return [
         "id": userId
       ]
-    case .createUser:
+    case .createUser, .touchUser:
       return nil
     case .refreshToken(let expiredToken, let refreshToken):
       return [
@@ -98,7 +101,7 @@ extension SetAPI {
       return .none
     case .registerUser, .createUser:
       return .client
-    case .uploadPoints, .getPoints, .syncSketches:
+    case .touchUser, .uploadPoints, .getPoints, .syncSketches:
       return .user
     default:
       return .none

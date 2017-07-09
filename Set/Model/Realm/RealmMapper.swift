@@ -10,6 +10,23 @@ protocol Persistable {
   func delete(persisted: PersistableType)
 }
 
+extension UserInfo: Persistable {
+
+  internal init(persisted: RealmUserInfo) {
+    self.init(lastSeen: persisted.lastSeen)
+  }
+
+  var persistableRepresentation: RealmUserInfo {
+    let info = RealmUserInfo()
+    info.lastSeen = lastSeen
+    return info
+  }
+
+  func delete(persisted: RealmUserInfo) {
+    persisted.realm?.delete(persisted)
+  }
+}
+
 extension SetPoint: Persistable {
 
   internal convenience init(persisted: RealmPoint) {

@@ -65,6 +65,7 @@ let baseRealmConfig = Realm.Configuration(
   },
   objectTypes: [
     Token.self,
+    RealmUserInfo.self,
     RealmPoint.self,
     RealmPlace.self,
     RealmBin.self,
@@ -148,6 +149,22 @@ class TokenData {
   
   private init(realm: Realm) {
     self.realm = realm
+  }
+}
+
+class RealmUserInfo: Object {
+
+  static let keyValue = "user_info"
+
+  dynamic var key: String = RealmUserInfo.keyValue
+  dynamic var lastSeen: Date = Date()
+
+  override static func primaryKey() -> String? {
+    return "key"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
   }
 }
 

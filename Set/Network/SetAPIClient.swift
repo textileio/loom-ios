@@ -32,6 +32,12 @@ class SetAPIClient {
         TokenData.instance.set(token: token, forScope: .user)
       })
   }
+
+  func touchUser() -> Observable<Void> {
+    return configuration.network.request(.touchUser(clientId: configuration.clientId, userId: configuration.userId))
+      .filterSuccessfulStatusCodes()
+      .map { _ in return }
+  }
   
   func refreshToken(_ token: Token, forScope scope: TokenScope) -> Observable<Token> {
     return configuration.network.request(.refreshToken(expiredToken: token.accessToken, refreshToken: token.refreshToken))
