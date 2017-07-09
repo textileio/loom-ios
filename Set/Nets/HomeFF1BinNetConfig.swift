@@ -31,14 +31,24 @@ internal final class HomeFF1BinNetConfig: SetNetConfiguration {
                                                              columns: 1,
                                                              elements: HomeFF1BinNetNeuronProperties.layer3Biases)))
   ]
+
   let optimizer: Optimizer? = nil
 
-  let coreFeatureTypes: [FeatureType] = [.placeRankMassPercentile, .placeRankOutboundTransitionsPercentile, .placeRankInboundTransitionsPercentile]
+  let coreFeatureTypes: [FeatureType] = [
+    .placeRankMassPercentile,
+    .placeRankOutboundTransitionsPercentile,
+    .placeRankInboundTransitionsPercentile,
+    .weekdayOccurrenceProp,
+    .medianDwellTime
+  ]
   let dynamicFeatureTypes: [(String, Int)] = []
-  let columnMasks: [FeatureVectorMask] = []
+  let columnMasks: [FeatureVectorMask] = [
+    (name: "weekday_occurrence_proportion", mask: [0, 0, 0, 0, 0, 0, 0]),
+    (name: "median_dwell_time", mask: [0])
+  ]
   let outputVectorSize = 1
 
-  let version = 1
+  let version = 2
   let capabilities: [SetNetCapability] = [.log]
 
   func interpret(collection: SetFeatureCollection, output: FeatureVector) -> (association: String?, values: [Double])? {
