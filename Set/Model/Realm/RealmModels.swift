@@ -153,7 +153,10 @@ class TokenData {
 }
 
 class RealmUserInfo: Object {
-  dynamic var key: String = "user_info"
+
+  static let keyValue = "user_info"
+
+  dynamic var key: String = RealmUserInfo.keyValue
   dynamic var lastSeen: Date = Date()
 
   override static func primaryKey() -> String? {

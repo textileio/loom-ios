@@ -554,8 +554,7 @@ public class SetSDK {
     //--------------------------------------------------------------------------------------
     rawLocationData
       .filter { [weak self] _ in
-        guard let `self` = self else { return false }
-        let lastSeen = self.latestUserInfo.value?.lastSeen ?? Date(timeIntervalSince1970: 0)
+        guard let lastSeen = self?.latestUserInfo.value?.lastSeen else { return true }
         return Date().timeIntervalSince(lastSeen) > SetSDK.touchInterval
       }
       .flatMap { [weak self] _ -> Observable<Void> in
@@ -579,8 +578,7 @@ public class SetSDK {
   private func createModelComponents() {
 
     // Load last user info
-    let userInfo = realm.value?.object(ofType: RealmUserInfo.self, forPrimaryKey: "user_info")
-    if let userInfo = userInfo {
+    if let userInfo = realm.value?.object(ofType: RealmUserInfo.self, forPrimaryKey: RealmUserInfo.keyValue) {
       self.latestUserInfo.value = UserInfo(persisted: userInfo)
     }
 
