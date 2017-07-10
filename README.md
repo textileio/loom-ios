@@ -1,11 +1,10 @@
 ![Logo](https://s3.amazonaws.com/set-static-assets/logos/readme.png)
 
-SetSDK is a mobile extension which allows on-device learning and forecasting of user behaviors in the physical world. Models are trained and stored directly on the user's device, making them real-time and available when offline. The first release of the SDK is all about locations, where the user is and where they are going next.
+# Introduction
 
-# Communication
+Set is an iOS framework that delivers on-device data processing and machine learning through simple to use APIs. It helps mobile developers wrangle data from the many streams available on devices. It is not adtech, and doesn't harvest or sell your user’s data. It's a system for making your technology better, stronger, and more useful.
 
-- If you **need help**, shoot us a message at support@set.gl.
-- If **found a bug**, or **have a feature request**, add an Issue on the [SetSDK Repo](https://gitlab.com/weareset/SetSDK/issues)
+Current releases of the SDK focus on location, place, and time; Where is the user, what kind of place is it, how long will they be there, and where will they go next?
 
 # Getting Started
 
@@ -20,237 +19,63 @@ SetSDK is a mobile extension which allows on-device learning and forecasting of 
 pod 'SetSDK'
 ```
 
-### Request Client Credentials
+### See the Official Docs
 
-Email <sander@set.gl> and we'll send you an invite with a client id/secret pair.
+For a complete guide on client setup, SDK installation, and API reference, see the [SetSDK documentation](https://docs.set.gl).
 
-### Setup your app to receive location and motion data
+# What you can build now
 
-- Enable "Location updates" in your app's Background Modes
-- Provide a Info.plist message to ask the user for location data
-- Provide a Info.plist message to ask the user for motion data
+Here's a few examples of how you can make use of Set today:
 
-### Launch
+1. Use Set to handle always-on location updates without battery drain.
+2. Subscribe to notifications of a user arriving and departing locations with no need to specify places of interest. Set automatically learns all significant places.
+3. When the user is about to depart on a trip, get a prediction where the destination will be (see [getDestination](https://docs.set.gl/api-reference/methods.html#get-destination)).
+4. Get a prediction of how long the user will be dwelling in the place they are currently located using [getDwellTimeDuration](https://docs.set.gl/api-reference/methods.html#get-dwell-time-duration).
+5. Use Set's [Context-based API](https://docs.set.gl/api-reference/methods.html#context-api) which allows you to easily subscribe to occurrences of specific conditions that you configure in a [Context](https://docs.set.gl/api-reference/types.html#context).
+
+### Example: Get next destination on departure
 
 ```swift
-let configuration = SetConfiguration(clientId: clientId, clientSecret: clientSecret, userId: userId)
-SetSDK.instance.launch(withConfiguration: configuration, completion: { error in
-  if let error = error {
-    // Oops, error
-  } else {
-    // SetSDK is ready and learning!
-  }
-})
+SetSDK.instance.onDeparture(from: .home) { departure in
+	let destinations = SetSDK.instance.getDestination(from: departure.location, atTime: departure.date)
+	if let destination = destinations?.first {
+		let label = destination.label ?? "your destination"
+		let arrivalTime = destination.bounds.rawBounds.end
+		let minutesUntilArrival = Int(Date().timeIntervalSince(arrivalTime) / 60)
+	}
+}
 ```
-
-See [SetSDK.launch(withConfiguration:completion:)](#setsdklaunchwithconfigurationcompletion) for more.
-
-# Ways to use the SetSDK now
-
-Here are a few examples how you can make use of the API today:
-
-1. Use Set to handle always-on location updates without battery drain
-2. Automated geofencing of user locations (no manual entry)
-3. Subscribe to notifications of a user arriving and departing locations (no manual entry)
-4. When the user is about to depart on a trip, predict where the destination will be (see [getDestination](#setsdkgetdestinationfromlocationfromtimestamp))
-
-For beta testers, you can start making use of a few more of the predictive methods right away:
-
-1. Learn named locations (e.g. Home) without user needing to manually enter information (see [getNamedPlace](#setsdkgetnamedplace))
-2. At any moment in time, learn the users next most likely place or behavior (see [getNext](#setsdkgetnext))
-
-
-## Usage Example
+### Example: Use the Context API
 
 ```swift
-SetSDK.instance.onDeparture(.home) { departure in
-  if let destinations = SetSDK.instance.getDestination(fromLocation: departure.location, fromTimestamp: departure.date), let destination = destinations.first {
-    let label = destination.label ?? "your destination"
-    let arrivalTime = destination.bounds.rawBounds.end
-    let minutesUntilArrival = Int(Date().timeIntervalSince(arrivalTime) / 60)
+let onArrivalHomeContext = Context(
+	id: "onArrivalHome",
+	notificationTiming: .after(delay: .fifteenMinutes),
+	eventAction: .enter,
+	eventState: .place(type: .home)
+)
+
+SetSDK.instance.register(context: onArrivalHomeContext) {
+	// Do something now that we know the
+	// user has been home for 15 minutes
 }
 ```
 
-# API Methods
+# Coming Soon
 
-### SetSDK.launch(withConfiguration: completion)
+We're hard at work adding new features and capabilities to Set. Some of these include:
 
-The launch method allows you to start the SetSDK at any time within your app. We recommend you start it as part of the initialization sequence of your application, this will allow the SDK to do persistent behavior learning, allowing the APIs and notifications to continuously improve.
+1. Access the named significant places identified by Set (e.g. Home, Work). The user never needs to manually enter information.
+2. At any moment in time, get the user's next most likely place or behavior.
+3. Expanding the Context API to support predictions of arrival time, dwell time, and departure time.
 
-You will need to provide the launch method with a ```SetConfiguration``` which will include your ```clientId``` and ```clientSecret```. If you don't have your id/secret pair yet, email <sander@set.gl> for an invite. The ```userId``` can be any unique identifier for your user, i.e., phone number, email address, or some other internal ID you manage.
+If you're interested in beta testing pre-release versions of these features, please get in touch!
 
-```swift
-let configuration = SetConfiguration(clientId: clientId, clientSecret: clientSecret, userId: userId)
-SetSDK.instance.launch(withConfiguration: configuration, completion: { error in
-  if let error = error {
-    // Oops, error
-  } else {
-    // SetSDK is ready and learning!
-  }
-})
-```
+# Get in touch
 
-### SetSDK.shutDown()
-
-To stop the SetSDK from learning, use the ```shutDown``` method.
-
-```swift
-SetSDK.instance.shutDown()
-```
-
-### SetSDK.onArrival(to: SetPlaceType)
-
-Automatically registers listeners to arrivals at any significant place for the user. You do not need to pre-define geofences, as Set will build them from observation.
-
-```swift
-SetSDK.instance.onArrival(to: .any) { /* do onEvent */}
-```
-
-To send the user a welcome message every time they arrive Home, you would,
-
-```swift
-SetSDK.instance.onArrival(to: .home) {
-    let content = UNMutableNotificationContent()
-    content.body = "Welcome home!"
-    let request = UNNotificationRequest(identifier: UUID().uuidString,
-                                        content: content,
-                                        trigger: nil)
-    UNUserNotificationCenter.current().add(request)
-}
-```
-
-### SetSDK.onDeparture(from: SetPlaceType)
-
-Automatically registers listeners to departures from any significant place for the user. You do not need to pre-define geofences, as Set will build them from observation.
-
-```swift
-SetSDK.instance.onDeparture(from: .any) { /* do onEvent */}
-```
-
-### SetSDK.getDestination(fromLocation: CLLocationCoordinate2D, fromTimestamp: Date)
-
-Given a ```CLLocation```, predicts where the user is most likely to go next if the trip is starting right now. This is useful for any interface where the user is prompted to enter their next destination. When available, labels will be returned with the destination. Based on established, or previously observed, places.
-
-```swift
-let destinations: [SetState] = SetSDK.instance.getDestination(fromLocation: lastPlace, fromTimestamp: lastTime)
-```
-
-# API Types
-
-### SetState
-
-```swift
-public enum SetState {
-  case unknown
-  case place(place: SetPlace, bounds: SetBounds, confidence: Double)
-  case trip(trip: SetTrip, bounds: SetBounds, confidence: Double)
-}
-```
-
-#### SetPlace
-
-```swift
-struct SetPlace {
-  let id: String
-  let location: CLLocationCoordinate2D
-  let label: String?
-}
-```
-
-### SetTrip
-
-```swift
-struct SetTrip {
-  let id: String
-  let start: SetPlace
-  let startTime: Date
-  let end: SetPlace
-  let endTime: Date
-  let mode: SetTripMode
-}
-```
-
-### SetStateEvent
-
-```swift
-struct SetStateEvent {
-  let id: String
-  let location: CLLocationCoordinate2D
-  let date: Date
-  let eventType: SetEventType
-  let label: String?
-}
-```
-
-### SetPlaceType
-
-```swift
-enum SetPlaceType {
-  case home
-  case any
-}
-```
-
-### SetTripMode
-
-```swift
-  enum SetTripMode {
-    case unknown
-    case walking
-    case running
-    case biking
-    case automotive
-  }
-```
-
-### SetEventType
-
-```swift
-enum SetEventType {
-  case arrive
-  case depart
-}
-```
-
-# Beta API
-
-We are interested in any app developer who wants to try out the API methods in our beta version. If you would like to test the beta, get in touch with us for the download. Let us know a bit about the app you are building and what your timeline is so that we can help get you the best info possible.
-
-<andrew@set.gl>
-
-### SetSDK.getNow()
-
-Get the details about the user's current state, including where they are and how long they have left in that place.
-
-```swift
-let currentState: (state: SetState, timestamp: Date) = SetSDK.instance.getNow()
-```
-
-```SetState``` will contain the forecasted end time for the current state.
-
-### SetSDK.getNext()
-
-Get the forecast for the user's next most likely state. This takes into account the forecasted end time for the current state (as made available in [getNow](#setsdkgetnow)).
-
-```swift
-let nextState: (state: SetState, timestamp: Date) = SetSDK.instance.getNext()
-```
-
-### SetSDK.getAllNext()
-
-Will return the next most likely states for the user as a ranked list, with the first being the most likely (and matching [getNext](#setsdkgetnext).
-
-```swift
-let allNextState: (states: [SetState], timestamp: Date) = SetSDK.instance.getAllNext()
-```
-
-### SetSDK.getNamedPlace(_:)
-
-Learn the location and SetID of named places (e.g. Home). Combining this information with [getNext](#setsdkgetnext) will allow you to easily label predicted destinations in your user interface.
-
-```swift
-let home: SetPlace = SetSDK.instance.getNamedPlace(.home)
-```
+* If you **need help**, shoot us a message at support@set.gl or ping us on our [Slack community](https://now-examples-slackin-cylgxxkwvl.now.sh/).
+* If **found a bug**, or **have a feature request**, add an Issue on the [SetSDK Repo](https://gitlab.com/weareset/SetSDK/issues).
+* Follow us on Twitter for product updates: [@everyset](https://twitter.com/everyset)
 
 # Resources
 
