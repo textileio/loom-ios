@@ -29,9 +29,9 @@ Here's a few examples of how you can make use of Set today:
 
 1. Use Set to handle always-on location updates without battery drain.
 2. Subscribe to notifications of a user arriving and departing locations with no need to specify places of interest. Set automatically learns all significant places.
-3. When the user is about to depart on a trip, get a prediction where the destination will be (see [getDestination](/api-reference/methods.md#get-destination)).
-4. Get a prediction of how long the user will be dwelling in the place they are currently located using [getDwellTimeDuration](/api-reference/methods.md#get-dwell-time-duration).
-5. Use Set's [Context-based API](/api-reference/methods.md#context-api) which allows you to easily subscribe to occurrences of specific conditions that you configure in a [Context](/api-reference/types.md#context).
+3. When the user is about to depart on a trip, get a prediction where the destination will be (see [getDestination](https://docs.set.gl/api-reference/methods.html#get-destination)).
+4. Get a prediction of how long the user will be dwelling in the place they are currently located using [getDwellTimeDuration](https://docs.set.gl/api-reference/methods.html#get-dwell-time-duration).
+5. Use Set's [Context-based API](https://docs.set.gl/api-reference/methods.html#context-api) which allows you to easily subscribe to occurrences of specific conditions that you configure in a [Context](https://docs.set.gl/api-reference/types.html#context).
 
 ### Example: Get next destination on departure
 
