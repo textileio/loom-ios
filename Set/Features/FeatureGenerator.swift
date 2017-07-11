@@ -213,7 +213,9 @@ internal struct FeatureGenerator {
     defer {
       lastDeparture = currentDeparture
     }
-    guard let departure = currentDeparture, departure.id != lastDeparture?.id || departure.end != lastDeparture?.end else { return nil }
+    guard let departure = currentDeparture,
+          departure.id != lastDeparture?.id || departure.end != lastDeparture?.end
+      else { return nil }
     return BasicFeatureGenerator.feature(fromDate: departure.end, name: name, association: departure.id)
   }
 

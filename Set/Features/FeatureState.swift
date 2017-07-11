@@ -97,6 +97,14 @@ internal final class FeatureState {
 
   private(set) var state: [String: SetFeature] = [:]
 
+  lazy private(set) var stateCollection: Observable<SetFeatureCollection> = self.latestStateCollection
+    .asObservable()
+    .filter { $0 != nil }
+    .map { $0! }
+    .share()
+
+  let latestStateCollection: Variable<SetFeatureCollection?> = Variable(nil)
+
   lazy private var updated: Observable<Date> = self.latestUpdate
       .asObservable()
       .filter { $0 != nil }
@@ -108,9 +116,12 @@ internal final class FeatureState {
   private(set) var nets: [SetNet] = []
   private var disposeBag = DisposeBag()
 
-  init() {
-    for type in FeatureType.all {
-      state[type.rawValue] = nil
+  init(featureCollection collection: SetFeatureCollection? = nil) {
+    if let collection = collection {
+      for feature in collection.features {
+        state[feature.name] = feature
+      }
+      latestUpdate.value = collection.created
     }
   }
 
@@ -142,6 +153,13 @@ internal final class FeatureState {
 
     // Update updated
     latestUpdate.value = result.updated
+
+    // Update latest state as a feature collection
+    var features: [SetFeature] = []
+    for (_, feature) in state {
+      features.append(feature)
+    }
+    latestStateCollection.value = SetFeatureCollection(features: features, created: result.updated, id: "feature_state")
   }
 
   func generate(coreTypes: [FeatureType], placeId: String? = nil) -> (state: [String: SetFeature], updated: Date) {

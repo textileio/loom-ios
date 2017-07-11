@@ -74,29 +74,43 @@ class ContextManager {
     // before(leadtime) exit place(home) -- only if departing from home
     // before(leadtime) exit place(location) -- every departure
 
-    matchAndNotify(prototypes: prototypeContexts)
+    if let reachability = state[FeatureType.reachabilityState.rawValue] {
+      // upon enter wifi -- only on change to wifi from wwan / no service
+      prototypeContexts.append(contentsOf: contextsFor(timing: .upon, action: .enter, feature: reachability))
 
+      // after(delay) enter wifi
+      clearTimers(featureType: .reachabilityState)
+      createTimers(featureType: .reachabilityState, action: .enter, feature: reachability)
+    }
+
+    matchAndNotify(prototypes: prototypeContexts)
   }
 
-  private func contextsFor(timing: NotificationTiming, action: EventAction, feature: SetFeature) -> [Context] {
+  private func contextsFor(timing: NotificationTiming, action: EventAction, state: EventState, feature: SetFeature) -> [Context] {
 
     func context(forTiming timing: NotificationTiming, andAction action: EventAction, andPlaceType type: PlaceType) -> Context {
       return Context(id: "prototype", notificationTiming: timing, eventAction: action, eventState: .place(type: type))
     }
 
     var prototypeContexts = [Context]()
-    if let placeId = feature.association,
-      let place = SetSDK.instance.placesSketch.find(byId: placeId) {
+    switch state {
+    case .place:
+      if let placeId = feature.association,
+         let place = SetSDK.instance.placesSketch.find(byId: placeId) {
 
-      let location = CLLocation(latitude: place.median[1], longitude: place.median[0])
+        let location = CLLocation(latitude: place.median[1], longitude: place.median[0])
 
-      prototypeContexts.append(context(forTiming: timing, andAction: action, andPlaceType: .any))
-      prototypeContexts.append(context(forTiming: timing, andAction: action, andPlaceType: .location(location: location)))
+        prototypeContexts.append(context(forTiming: timing, andAction: action, andPlaceType: .any))
+        prototypeContexts.append(context(forTiming: timing, andAction: action, andPlaceType: .location(location: location)))
 
-      if place.label == "home" {
-        prototypeContexts.append(context(forTiming: timing, andAction: action, andPlaceType: .home))
+        if place.label == "home" {
+          prototypeContexts.append(context(forTiming: timing, andAction: action, andPlaceType: .home))
+        }
       }
+    case .wifi:
+
     }
+
     return prototypeContexts
   }
 

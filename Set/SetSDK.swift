@@ -461,9 +461,13 @@ public class SetSDK {
       //--------------------------------------------------------------------------------------
       let mapper = RealmMapper(realm: realm)
 
-      // Persist state to local storage
+      // Persist user info to local storage
       latestUserInfo.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
+      // Persist place updates to local storage
       allPlacesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
+      // Persist check out/in updates to local storage
       checkOutIn.arrivalStatuses.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutIn.lastKnownState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutIn.uncertainState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -475,6 +479,8 @@ public class SetSDK {
         }
       })
       .addDisposableTo(disposeBag)
+
+      // Persist histogram updates to local storage
       occurrencesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       weekDayUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkInUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -482,6 +488,11 @@ public class SetSDK {
       dwellTimeUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       transitionsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
+      // Persist feature state updates to local storage
+      featureState.stateCollection.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
+      // Persist net updates to local storage
       durationFF5BinNet.layerData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       durationFF5BinNet.optimizerData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       durationFF5BinNet.localLogUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -647,7 +658,11 @@ public class SetSDK {
     transitionLogsSketch = TransitionLogs()
 
     // Create feature state
-    featureState = FeatureState()
+    if let featureStateCollection = realm.value?.object(ofType: RealmFeatureCollection.self, forPrimaryKey: "feature_state") {
+      featureState = FeatureState(featureCollection: SetFeatureCollection(persisted: featureStateCollection))
+    } else {
+      featureState = FeatureState()
+    }
 
     // Create nets
     let durationFF5BinNetConfig = DurationFF5BinNetConfig()
