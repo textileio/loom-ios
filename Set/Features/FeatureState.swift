@@ -58,7 +58,7 @@ internal enum FeatureType: String {
     case .checkOutOccurrences:
       return 5
     case .connectivityState:
-      return 2
+      return 1
     case .currentTime:
       return 38
     case .departure:
