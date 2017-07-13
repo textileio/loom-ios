@@ -3,7 +3,7 @@ import RealmSwift
 import Realm
 
 let baseRealmConfig = Realm.Configuration(
-  schemaVersion: 9,
+  schemaVersion: 10,
   migrationBlock: { migration, oldSchemaVersion in
     if oldSchemaVersion < 1 {
       migration.deleteData(forType: RealmSetTransitionState.className())
@@ -60,6 +60,11 @@ let baseRealmConfig = Realm.Configuration(
     if oldSchemaVersion < 9 {
       migration.enumerateObjects(ofType: RealmPlace.className(), { _, new in
         new!["label"] = nil
+      })
+    }
+    if oldSchemaVersion < 10 {
+      migration.enumerateObjects(ofType: RealmFeature.className(), { _, new in
+        new!["changed"] = nil
       })
     }
   },
@@ -336,6 +341,7 @@ class RealmFeature: Object {
   dynamic var vector: Data = Data()
   dynamic var version: Int = 1
   dynamic var association: String?
+  dynamic var changed: String?
 
   override static func primaryKey() -> String? {
     return "id"

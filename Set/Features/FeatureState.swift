@@ -8,18 +8,20 @@ internal enum FeatureType: String {
   case checkOutOccurrences = "check_out_occurrences"
   case currentTime = "current_time"
   case departure = "departure"
+  case elevenToThreeProportion = "eleven_to_three_proportion"
   case medianDwellTime = "median_dwell_time"
+  case nineToFiveProportion = "nine_to_five_proportion"
   case placeRankInboundTransitionsPercentile = "place_rank_inbound_transitions_percentile"
   case placeRankMassPercentile = "place_rank_mass_percentile"
   case placeRankOutboundTransitionsPercentile = "place_rank_outbound_transitions_percentile"
-  case reachabilityState = "reachability_state"
   case transitionStateDuration = "transition_state_duration"
   case transitionStateEnd = "transition_state_end"
   case transitionStateKnown = "transition_state_known"
   case transitionStateStart = "transition_state_start"
   case weekdayOccurrenceProp = "weekday_occurrence_proportion"
-  case nineToFiveProportion = "nine_to_five_proportion"
-  case elevenToThreeProportion = "eleven_to_three_proportion"
+  case wifiState = "wifi_state"
+  case wwanState = "wwan_state"
+  case connectivityState = "connectivity_state"
 
   // Features will be evaluated in this order (alphabetical)
   static let all = [
@@ -29,18 +31,20 @@ internal enum FeatureType: String {
     checkOutOccurrences,
     currentTime,
     departure,
+    elevenToThreeProportion,
     medianDwellTime,
+    nineToFiveProportion,
     placeRankInboundTransitionsPercentile,
     placeRankMassPercentile,
     placeRankOutboundTransitionsPercentile,
-    reachabilityState,
     transitionStateDuration,
     transitionStateEnd,
     transitionStateKnown,
     transitionStateStart,
     weekdayOccurrenceProp,
-    nineToFiveProportion,
-    elevenToThreeProportion
+    wifiState,
+    wwanState,
+    connectivityState // must be after wifiState and wwanState
   ]
 
   var vectorLength: Int {
@@ -53,14 +57,18 @@ internal enum FeatureType: String {
       return 5
     case .checkOutOccurrences:
       return 5
+    case .connectivityState:
+      return 2
     case .currentTime:
       return 38
     case .departure:
       return 38
+    case .elevenToThreeProportion:
+      return 1
     case .medianDwellTime:
       return 1
-    case .reachabilityState:
-      return 2
+    case .nineToFiveProportion:
+      return 1
     case .placeRankInboundTransitionsPercentile:
       return 1
     case .placeRankMassPercentile:
@@ -77,9 +85,9 @@ internal enum FeatureType: String {
       return 38
     case .weekdayOccurrenceProp:
       return 7
-    case .nineToFiveProportion:
+    case .wifiState:
       return 1
-    case .elevenToThreeProportion:
+    case .wwanState:
       return 1
     }
   }
@@ -169,65 +177,104 @@ internal final class FeatureState {
 
     let lastArrivalTransitionState = set.checkOutIn.getLastArrival()
     let lastArrivalPlaceId = placeId ?? lastArrivalTransitionState?.id
+    let reachabilityService = try? DefaultReachabilityService()
 
     // Update the core state features
     for coreType in FeatureType.all {
-      var feature: SetFeature?
+      let current: SetFeature? = self.state[coreType.rawValue]
+      let feature: SetFeature?
       switch coreType {
 
       case .arrival:
-        feature = FeatureGenerator.arrival(name: coreType.rawValue)
+        feature = FeatureGenerator.arrival(name: coreType.rawValue,
+                                           currentFeature: current)
 
       case .batteryState:
-        feature = FeatureGenerator.batteryState(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
+        feature = FeatureGenerator.batteryState(withPlaceId: lastArrivalPlaceId,
+                                                name: coreType.rawValue)
 
       case .checkInOccurrences:
-        feature = FeatureGenerator.checkInOccurrences(withPlaceId: lastArrivalPlaceId, fromDate: updated, name: coreType.rawValue)
+        feature = FeatureGenerator.checkInOccurrences(withPlaceId: lastArrivalPlaceId,
+                                                      fromDate: updated,
+                                                      name: coreType.rawValue)
 
       case .checkOutOccurrences:
-        feature = FeatureGenerator.checkOutOccurrences(withPlaceId: lastArrivalPlaceId, fromDate: updated, name: coreType.rawValue)
+        feature = FeatureGenerator.checkOutOccurrences(withPlaceId: lastArrivalPlaceId,
+                                                       fromDate: updated,
+                                                       name: coreType.rawValue)
 
       case .currentTime:
-        feature = BasicFeatureGenerator.feature(fromDate: updated, name: coreType.rawValue)
+        feature = BasicFeatureGenerator.feature(fromDate: updated,
+                                                name: coreType.rawValue)
 
       case .departure:
-        feature = FeatureGenerator.departure(name: coreType.rawValue)
+        feature = FeatureGenerator.departure(name: coreType.rawValue,
+                                             currentFeature: current)
+
+      case .elevenToThreeProportion:
+        feature = FeatureGenerator.elevenToThreeProportion(withPlaceId: lastArrivalPlaceId,
+                                                           name: coreType.rawValue)
 
       case .medianDwellTime:
-        feature = FeatureGenerator.medianDwellTime(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
-
-      case .placeRankInboundTransitionsPercentile:
-        feature = FeatureGenerator.placeRankInboundTransitionsPercentile(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
-
-      case .placeRankMassPercentile:
-        feature = FeatureGenerator.placeRankMassPercentile(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
-
-      case .placeRankOutboundTransitionsPercentile:
-        feature = FeatureGenerator.placeRankOutboundTransitionsPercentile(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
-
-      case .reachabilityState:
-        feature = FeatureGenerator.reachabilityState(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
-
-      case .transitionStateDuration:
-        feature = FeatureGenerator.transitionStateDuration(withTransitionState: lastArrivalTransitionState, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
-
-      case .transitionStateEnd:
-        feature = FeatureGenerator.transitionStateEnd(withTransitionState: lastArrivalTransitionState, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
-
-      case .transitionStateKnown:
-        feature = FeatureGenerator.transitionStateKnown(withTransitionState: lastArrivalTransitionState, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
-
-      case .transitionStateStart:
-        feature = FeatureGenerator.transitionStateStart(withTransitionState: lastArrivalTransitionState, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
-
-      case .weekdayOccurrenceProp:
-        feature = FeatureGenerator.weekdayOccurrenceProp(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
+        feature = FeatureGenerator.medianDwellTime(withPlaceId: lastArrivalPlaceId,
+                                                   name: coreType.rawValue)
 
       case .nineToFiveProportion:
-        feature = FeatureGenerator.nineToFiveProportion(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
-        
-      case .elevenToThreeProportion:
-        feature = FeatureGenerator.elevenToThreeProportion(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
+        feature = FeatureGenerator.nineToFiveProportion(withPlaceId: lastArrivalPlaceId,
+                                                        name: coreType.rawValue)
+
+      case .placeRankInboundTransitionsPercentile:
+        feature = FeatureGenerator.placeRankInboundTransitionsPercentile(withPlaceId: lastArrivalPlaceId,
+                                                                         name: coreType.rawValue)
+
+      case .placeRankMassPercentile:
+        feature = FeatureGenerator.placeRankMassPercentile(withPlaceId: lastArrivalPlaceId,
+                                                           name: coreType.rawValue)
+
+      case .placeRankOutboundTransitionsPercentile:
+        feature = FeatureGenerator.placeRankOutboundTransitionsPercentile(withPlaceId: lastArrivalPlaceId,
+                                                                          name: coreType.rawValue)
+
+      case .transitionStateDuration:
+        feature = FeatureGenerator.transitionStateDuration(withTransitionState: lastArrivalTransitionState,
+                                                           withPlaceId: lastArrivalPlaceId,
+                                                           name: coreType.rawValue)
+
+      case .transitionStateEnd:
+        feature = FeatureGenerator.transitionStateEnd(withTransitionState: lastArrivalTransitionState,
+                                                      withPlaceId: lastArrivalPlaceId,
+                                                      name: coreType.rawValue)
+
+      case .transitionStateKnown:
+        feature = FeatureGenerator.transitionStateKnown(withTransitionState: lastArrivalTransitionState,
+                                                        withPlaceId: lastArrivalPlaceId,
+                                                        name: coreType.rawValue)
+
+      case .transitionStateStart:
+        feature = FeatureGenerator.transitionStateStart(withTransitionState: lastArrivalTransitionState,
+                                                        withPlaceId: lastArrivalPlaceId,
+                                                        name: coreType.rawValue)
+
+      case .weekdayOccurrenceProp:
+        feature = FeatureGenerator.weekdayOccurrenceProp(withPlaceId: lastArrivalPlaceId,
+                                                         name: coreType.rawValue)
+
+      case .wifiState:
+        feature = FeatureGenerator.wifiState(withPlaceId: lastArrivalPlaceId,
+                                             name: coreType.rawValue,
+                                             reachabilityService: reachabilityService,
+                                             currentFeature: current)
+
+      case .wwanState:
+        feature = FeatureGenerator.wwanState(name: coreType.rawValue,
+                                             reachabilityService: reachabilityService,
+                                             currentFeature: current)
+
+      case .connectivityState:
+        feature = FeatureGenerator.connectivityState(name: coreType.rawValue,
+                                                     wifiState: state[FeatureType.wifiState.rawValue],
+                                                     wwanState: state[FeatureType.wwanState.rawValue],
+                                                     currentFeature: current)
 
       }
 

@@ -3,6 +3,13 @@ import UIKit
 
 internal struct FeatureGenerator {
 
+  static func arrival(name: String, currentFeature current: SetFeature?) -> SetFeature? {
+    let currentArrival = SetSDK.instance.checkOutIn.arrival.value
+    guard let arrival = currentArrival else { return nil }
+    let changed = !(arrival.id == current?.association && arrival.start.timeIntervalSince1970 == current?.values[0])
+    return BasicFeatureGenerator.feature(fromDate: arrival.start, name: name, association: arrival.id, changed: changed)
+  }
+
   // Returns 4 one-hot columns and a 5th double
   // .unknown, .unplugged, .charging, .full, raw percent-full
   static func batteryState(withPlaceId placeId: String?, name: String) -> SetFeature? {
@@ -59,6 +66,27 @@ internal struct FeatureGenerator {
                       association: placeId)
   }
 
+  static func departure(name: String, currentFeature current: SetFeature?) -> SetFeature? {
+    let currentDeparture = SetSDK.instance.checkOutIn.departure.value
+    guard let departure = currentDeparture else { return nil }
+    let changed = !(departure.id == current?.association && departure.end.timeIntervalSince1970 == current?.values[0])
+    return BasicFeatureGenerator.feature(fromDate: departure.end, name: name, association: departure.id, changed: changed)
+  }
+
+  static func elevenToThreeProportion(withPlaceId placeId: String?, name: String) -> SetFeature? {
+    guard
+      let placeId = placeId,
+      let hist = SetSDK.instance.occurrencesSketch.find(byAssociation: placeId)
+      else { return nil }
+
+    let proportion = hist.probWindow(3600 * 11.0, withWindow: 3600 * 4.0,
+                                     isCentered: false, withWrap: false)
+    return BasicFeatureGenerator.feature(fromDoubles: [proportion],
+                                         name: name,
+                                         header: ["eleven_to_three"],
+                                         association: placeId)
+  }
+
   // Returns the fraction, Median Dwell / 24h
   static func medianDwellTime(withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard
@@ -74,6 +102,20 @@ internal struct FeatureGenerator {
                          association: placeId)
   }
 
+  static func nineToFiveProportion(withPlaceId placeId: String?, name: String) -> SetFeature? {
+    guard
+      let placeId = placeId,
+      let hist = SetSDK.instance.occurrencesSketch.find(byAssociation: placeId)
+      else { return nil }
+
+    let proportion = hist.probWindow(3600 * 9.0, withWindow: 3600 * 8.0,
+                                     isCentered: false, withWrap: false)
+    return BasicFeatureGenerator.feature(fromDoubles: [proportion],
+                                         name: name,
+                                         header: ["nine_to_five"],
+                                         association: placeId)
+  }
+
   static func placeRankInboundTransitionsPercentile(withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard
       let placeId = placeId,
@@ -81,8 +123,8 @@ internal struct FeatureGenerator {
       else { return nil }
     return BasicFeatureGenerator.feature(fromDoubles: [rankInboundPercentile],
                                          name: name,
-                                         association: placeId,
-                                         header: ["percentile"])
+                                         header: ["percentile"],
+                                         association: placeId)
   }
 
   static func placeRankMassPercentile(withPlaceId placeId: String?, name: String) -> SetFeature? {
@@ -92,8 +134,8 @@ internal struct FeatureGenerator {
       else { return nil }
     return BasicFeatureGenerator.feature(fromDoubles: [rankMassPercentile],
                                          name: name,
-                                         association: placeId,
-                                         header: ["percentile"])
+                                         header: ["percentile"],
+                                         association: placeId)
   }
 
   static func placeRankOutboundTransitionsPercentile(withPlaceId placeId: String?, name: String) -> SetFeature? {
@@ -103,27 +145,8 @@ internal struct FeatureGenerator {
       else { return nil }
     return BasicFeatureGenerator.feature(fromDoubles: [rankOutboundPercentile],
                                          name: name,
-                                         association: placeId,
-                                         header: ["percentile"])
-  }
-
-  // Returns 2 one-hot columns: wifi 0/1, cell 0/1
-  static func reachabilityState(withPlaceId placeId: String?, name: String) -> SetFeature? {
-    guard
-      let placeId = placeId,
-      let reachabilityService = try? DefaultReachabilityService()
-      else { return nil }
-
-    let oneHot: [Double] = [
-      reachabilityService._reachability.isReachableViaWiFi ? 1 : 0,
-      reachabilityService._reachability.isReachableViaWWAN ? 1 : 0
-    ]
-
-    return BasicFeatureGenerator.feature(fromDoubles: oneHot,
-                                         name: name,
-                                         association: placeId,
-                                         header: ["wifi", "wwan"])
-
+                                         header: ["percentile"],
+                                         association: placeId)
   }
 
   static func transitionStateDuration(withTransitionState transitionState: SetTransitionState?, withPlaceId placeId: String?, name: String) -> SetFeature? {
@@ -195,57 +218,47 @@ internal struct FeatureGenerator {
                       association: placeId)
   }
 
-  static var lastArrival: SetTransitionState?
-
-  static func arrival(name: String) -> SetFeature? {
-    let currentArrival = SetSDK.instance.checkOutIn.arrival.value
-    defer {
-      lastArrival = currentArrival
-    }
-    guard let arrival = currentArrival, lastArrival == nil else { return nil }
-    return BasicFeatureGenerator.feature(fromDate: arrival.start, name: name, association: arrival.id)
-  }
-
-  static var lastDeparture: SetTransitionState?
-
-  static func departure(name: String) -> SetFeature? {
-    let currentDeparture = SetSDK.instance.checkOutIn.departure.value
-    defer {
-      lastDeparture = currentDeparture
-    }
-    guard let departure = currentDeparture,
-          departure.id != lastDeparture?.id || departure.end != lastDeparture?.end
-      else { return nil }
-    return BasicFeatureGenerator.feature(fromDate: departure.end, name: name, association: departure.id)
-  }
-
-  /* Begin Work features */
-
-  static func nineToFiveProportion(withPlaceId placeId: String?, name: String) -> SetFeature? {
+  static func wifiState(withPlaceId placeId: String?, name: String, reachabilityService: DefaultReachabilityService?, currentFeature current: SetFeature?) -> SetFeature? {
     guard
       let placeId = placeId,
-      let hist = SetSDK.instance.occurrencesSketch.find(byAssociation: placeId)
+      let reachabilityService = reachabilityService
       else { return nil }
 
-    let proportion = hist.probWindow(3600 * 9.0, withWindow: 3600 * 8.0,
-                                     isCentered: false, withWrap: false)
-    return BasicFeatureGenerator.feature(fromDoubles: [proportion],
+    let state: Int = reachabilityService._reachability.isReachableViaWiFi ? 1 : 0
+    let changed = state != current?.intVector[0]
+
+    return BasicFeatureGenerator.feature(fromDoubles: [Double(state)],
                                          name: name,
+                                         version: 2,
+                                         header: ["wifi", "wwan"],
                                          association: placeId,
-                                         header: ["nine_to_five"])
+                                         changed: changed)
   }
 
-  static func elevenToThreeProportion(withPlaceId placeId: String?, name: String) -> SetFeature? {
+  static func wwanState(name: String, reachabilityService: DefaultReachabilityService?, currentFeature current: SetFeature?) -> SetFeature? {
     guard
-      let placeId = placeId,
-      let hist = SetSDK.instance.occurrencesSketch.find(byAssociation: placeId)
+      let reachabilityService = reachabilityService
       else { return nil }
 
-    let proportion = hist.probWindow(3600 * 11.0, withWindow: 3600 * 4.0,
-                                     isCentered: false, withWrap: false)
-    return BasicFeatureGenerator.feature(fromDoubles: [proportion],
+    let state: Int = reachabilityService._reachability.isReachableViaWWAN ? 1 : 0
+    let changed = state != current?.intVector[0]
+
+    return BasicFeatureGenerator.feature(fromDoubles: [Double(state)],
                                          name: name,
-                                         association: placeId,
-                                         header: ["eleven_to_three"])
+                                         version: 1,
+                                         header: ["wwan"],
+                                         changed: changed)
   }
+
+  static func connectivityState(name: String, wifiState: SetFeature?, wwanState: SetFeature?, currentFeature current: SetFeature?) -> SetFeature? {
+    let state = wifiState?.intVector[0] == 1 || wwanState?.intVector[0] == 1 ? 1 : 0
+    let changed = state != current?.intVector[0]
+
+    return BasicFeatureGenerator.feature(fromDoubles: [Double(state)],
+                                         name: name,
+                                         version: 1,
+                                         header: ["connectivity"],
+                                         changed: changed)
+  }
+
 }

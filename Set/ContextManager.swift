@@ -42,30 +42,30 @@ class ContextManager {
 
     var prototypeContexts = [Context]()
 
-    if let arrival = state[FeatureType.arrival.rawValue] {
+    if let arrival = state[FeatureType.arrival.rawValue], arrival.changed ?? true {
       // upon enter place(any) -- every arrival
       // upon enter place(home) -- only if arrival to home
       // upon enter place(location) -- every arrival
-      prototypeContexts.append(contentsOf: contextsFor(timing: .upon, action: .enter, feature: arrival))
+      prototypeContexts.append(contentsOf: placeContextsFor(timing: .upon, action: .enter, withPlaceId: arrival.association))
 
       // after(delay) enter place(any)
       // after(delay) enter place(home)
       // after(delay) enter place(location)
       clearTimers(featureType: .departure)
-      createTimers(featureType: .arrival, action: .enter, feature: arrival)
+      createTimers(featureType: .arrival, action: .enter, withPlaceId: arrival.association)
     }
 
-    if let departure = state[FeatureType.departure.rawValue] {
+    if let departure = state[FeatureType.departure.rawValue], departure.changed ?? true {
       // upon exit place(any) -- every departure
       // upon exit place(home) -- only if departing from home
       // upon exit place(location) -- every departure
-      prototypeContexts.append(contentsOf: contextsFor(timing: .upon, action: .exit, feature: departure))
+      prototypeContexts.append(contentsOf: placeContextsFor(timing: .upon, action: .exit, withPlaceId: departure.association))
 
       // after(delay) exit place(any)
       // after(delay) exit place(home)
       // after(delay) exit place(location)
       clearTimers(featureType: .arrival)
-      createTimers(featureType: .departure, action: .exit, feature: departure)
+      createTimers(featureType: .departure, action: .exit, withPlaceId: departure.association)
     }
 
     // before(leadtime) enter place -- Can we support this yet????
@@ -74,41 +74,81 @@ class ContextManager {
     // before(leadtime) exit place(home) -- only if departing from home
     // before(leadtime) exit place(location) -- every departure
 
-    if let reachability = state[FeatureType.reachabilityState.rawValue] {
-      // upon enter wifi -- only on change to wifi from wwan / no service
-      prototypeContexts.append(contentsOf: contextsFor(timing: .upon, action: .enter, feature: reachability))
+    if let wifi = state[FeatureType.wifiState.rawValue], wifi.changed ?? true {
+      // upon enter wifi -- change to wifi from no wifi
+      if wifi.intVector[0] == 1 {
+        prototypeContexts.append(Context(id: "prototype", notificationTiming: .upon, eventAction: .enter, eventState: .wifi))
 
-      // after(delay) enter wifi
-      clearTimers(featureType: .reachabilityState)
-      createTimers(featureType: .reachabilityState, action: .enter, feature: reachability)
+        // after(delay) enter wifi
+        clearTimers(featureType: .wifiState)
+        createTimers(featureType: .wifiState, action: .enter, withEventState: .wifi)
+      }
+      if wifi.intVector[0] == 0 {
+        prototypeContexts.append(Context(id: "prototype", notificationTiming: .upon, eventAction: .exit, eventState: .wifi))
+
+        // after(delay) exit wifi
+        clearTimers(featureType: .wifiState)
+        createTimers(featureType: .wifiState, action: .exit, withEventState: .wifi)
+      }
+    }
+
+    if let wwan = state[FeatureType.wwanState.rawValue], wwan.changed ?? true {
+      // upon enter wwan -- change to wwan from no wwan
+      if wwan.intVector[0] == 1 {
+        prototypeContexts.append(Context(id: "prototype", notificationTiming: .upon, eventAction: .enter, eventState: .wwan))
+
+        // after(delay) enter wwan
+        clearTimers(featureType: .wwanState)
+        createTimers(featureType: .wwanState, action: .enter, withEventState: .wwan)
+      }
+      if wwan.intVector[0] == 0 {
+        prototypeContexts.append(Context(id: "prototype", notificationTiming: .upon, eventAction: .exit, eventState: .wwan))
+
+        // after(delay) exit wwan
+        clearTimers(featureType: .wwanState)
+        createTimers(featureType: .wwanState, action: .exit, withEventState: .wwan)
+      }
+    }
+
+    if let connectivity = state[FeatureType.connectivityState.rawValue], connectivity.changed ?? true {
+      // upon enter connectivity -- change to connectivity from no connectivity
+      if connectivity.intVector[0] == 1 {
+        prototypeContexts.append(Context(id: "prototype", notificationTiming: .upon, eventAction: .enter, eventState: .connectivity))
+
+        // after(delay) enter wwan
+        clearTimers(featureType: .connectivityState)
+        createTimers(featureType: .connectivityState, action: .enter, withEventState: .connectivity)
+      }
+      if connectivity.intVector[0] == 0 {
+        prototypeContexts.append(Context(id: "prototype", notificationTiming: .upon, eventAction: .exit, eventState: .connectivity))
+
+        // after(delay) exit connectivity
+        clearTimers(featureType: .connectivityState)
+        createTimers(featureType: .connectivityState, action: .exit, withEventState: .connectivity)
+      }
     }
 
     matchAndNotify(prototypes: prototypeContexts)
   }
 
-  private func contextsFor(timing: NotificationTiming, action: EventAction, state: EventState, feature: SetFeature) -> [Context] {
+  private func placeContextsFor(timing: NotificationTiming, action: EventAction, withPlaceId placeId: String?) -> [Context] {
 
     func context(forTiming timing: NotificationTiming, andAction action: EventAction, andPlaceType type: PlaceType) -> Context {
       return Context(id: "prototype", notificationTiming: timing, eventAction: action, eventState: .place(type: type))
     }
 
     var prototypeContexts = [Context]()
-    switch state {
-    case .place:
-      if let placeId = feature.association,
-         let place = SetSDK.instance.placesSketch.find(byId: placeId) {
+    if let placeId = placeId,
+       let place = SetSDK.instance.placesSketch.find(byId: placeId) {
 
-        let location = CLLocation(latitude: place.median[1], longitude: place.median[0])
+      let location = CLLocation(latitude: place.median[1], longitude: place.median[0])
 
-        prototypeContexts.append(context(forTiming: timing, andAction: action, andPlaceType: .any))
-        prototypeContexts.append(context(forTiming: timing, andAction: action, andPlaceType: .location(location: location)))
+      prototypeContexts.append(context(forTiming: timing, andAction: action, andPlaceType: .any))
+      prototypeContexts.append(context(forTiming: timing, andAction: action, andPlaceType: .location(location: location)))
 
-        if place.label == "home" {
-          prototypeContexts.append(context(forTiming: timing, andAction: action, andPlaceType: .home))
-        }
+      if place.label == "home" {
+        prototypeContexts.append(context(forTiming: timing, andAction: action, andPlaceType: .home))
       }
-    case .wifi:
-
     }
 
     return prototypeContexts
@@ -119,11 +159,21 @@ class ContextManager {
     timers[featureType]?.removeAll()
   }
 
-  private func createTimers(featureType: FeatureType, action: EventAction, feature: SetFeature) {
+  private func createTimers(featureType: FeatureType, action: EventAction, withEventState eventState: EventState) {
     clearTimers(featureType: featureType)
     timers[featureType] = NotificationTimingDuration.all.map { duration in
       return Timer.scheduledTimer(withTimeInterval: duration.rawValue, repeats: false) { [unowned self] _ in
-        let prototypeContexts = self.contextsFor(timing: .after(delay: duration), action: action, feature: feature)
+        let prototypeContext = Context(id: "prototype", notificationTiming: .after(delay: duration), eventAction: action, eventState: eventState)
+        self.matchAndNotify(prototypes: [prototypeContext])
+      }
+    }
+  }
+
+  private func createTimers(featureType: FeatureType, action: EventAction, withPlaceId placeId: String?) {
+    clearTimers(featureType: featureType)
+    timers[featureType] = NotificationTimingDuration.all.map { duration in
+      return Timer.scheduledTimer(withTimeInterval: duration.rawValue, repeats: false) { [unowned self] _ in
+        let prototypeContexts = self.placeContextsFor(timing: .after(delay: duration), action: action, withPlaceId: placeId)
         self.matchAndNotify(prototypes: prototypeContexts)
       }
     }
