@@ -162,22 +162,24 @@ class ContextManager {
     var matching: [(Context, Date?, () -> Void)] = []
 
     for (id, value) in registry {
-      if prototypes.contains(value.0) {
-        switch value.0.notificationTiming {
-        case .upon:
+      let isMatch = prototypes.contains(value.0)
+      switch value.0.notificationTiming {
+      case .upon:
+        if prototypes.contains(value.0) {
           matching.append(value)
-        case let .after(delay):
-          guard let after = value.1 else {
-            // First time matched, determine when valid
-            registry[id] = (value.0, now.addingTimeInterval(delay.rawValue), value.2)
-            continue
-          }
-          // Check to see if enough time has passed
-          if now.timeIntervalSince(after) >= 0 {
-            // Reset after date
-            registry[id] = (value.0, nil, value.2)
-            matching.append(value)
-          }
+        }
+      case let .after(delay):
+        if isMatch {
+          // First time match or got another match before delay expired. Reset.
+          registry[id] = (value.0, now.addingTimeInterval(delay.rawValue), value.2)
+          continue
+        }
+
+        // If an old match, check to see if enough time has passed
+        if let after = value.1, now.timeIntervalSince(after) >= 0 {
+          // Reset after date
+          registry[id] = (value.0, nil, value.2)
+          matching.append(value)
         }
       }
     }
