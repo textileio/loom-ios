@@ -3,7 +3,7 @@ import CoreLocation
 
 class ContextManager {
 
-  private var registry: [String : (Context, () -> Void)] = [:]
+  private var registry: [String : (Context, Date?, () -> Void)] = [:]
   private var timers: [FeatureType : [Timer]] = [:]
 
   /// Registeres a Context describing conditions when met, will notify the caller
@@ -14,7 +14,7 @@ class ContextManager {
   ///   - context: A configured Context
   ///   - callback: Closure that will be called when the Context is matched
   func register(context: Context, with callback: @escaping () -> Void) {
-    registry[context.id] = (context, callback)
+    registry[context.id] = (context, nil, callback)
   }
 
   /// Unregisters a Context. After unregistering, the associated callback will
@@ -51,8 +51,8 @@ class ContextManager {
       // after(delay) enter place(any)
       // after(delay) enter place(home)
       // after(delay) enter place(location)
-      clearTimers(featureType: .departure)
-      createTimers(featureType: .arrival, action: .enter, withPlaceId: arrival.association)
+//      clearTimers(featureType: .departure)
+//      createTimers(featureType: .arrival, action: .enter, withPlaceId: arrival.association)
     }
 
     if let departure = state[FeatureType.departure.rawValue], departure.changed ?? true {
@@ -64,8 +64,8 @@ class ContextManager {
       // after(delay) exit place(any)
       // after(delay) exit place(home)
       // after(delay) exit place(location)
-      clearTimers(featureType: .arrival)
-      createTimers(featureType: .departure, action: .exit, withPlaceId: departure.association)
+//      clearTimers(featureType: .arrival)
+//      createTimers(featureType: .departure, action: .exit, withPlaceId: departure.association)
     }
 
     // before(leadtime) enter place -- Can we support this yet????
@@ -74,57 +74,35 @@ class ContextManager {
     // before(leadtime) exit place(home) -- only if departing from home
     // before(leadtime) exit place(location) -- every departure
 
+    // Enter / exit wifi
     if let wifi = state[FeatureType.wifiState.rawValue], wifi.changed ?? true {
-      // upon enter wifi -- change to wifi from no wifi
       if wifi.intVector[0] == 1 {
         prototypeContexts.append(Context(id: "prototype", notificationTiming: .upon, eventAction: .enter, eventState: .wifi))
-
-        // after(delay) enter wifi
-        clearTimers(featureType: .wifiState)
-        createTimers(featureType: .wifiState, action: .enter, withEventState: .wifi)
       }
       if wifi.intVector[0] == 0 {
         prototypeContexts.append(Context(id: "prototype", notificationTiming: .upon, eventAction: .exit, eventState: .wifi))
-
-        // after(delay) exit wifi
-        clearTimers(featureType: .wifiState)
-        createTimers(featureType: .wifiState, action: .exit, withEventState: .wifi)
       }
     }
 
+    // Enter / exit wwan
     if let wwan = state[FeatureType.wwanState.rawValue], wwan.changed ?? true {
-      // upon enter wwan -- change to wwan from no wwan
       if wwan.intVector[0] == 1 {
         prototypeContexts.append(Context(id: "prototype", notificationTiming: .upon, eventAction: .enter, eventState: .wwan))
-
-        // after(delay) enter wwan
-        clearTimers(featureType: .wwanState)
-        createTimers(featureType: .wwanState, action: .enter, withEventState: .wwan)
       }
       if wwan.intVector[0] == 0 {
         prototypeContexts.append(Context(id: "prototype", notificationTiming: .upon, eventAction: .exit, eventState: .wwan))
-
-        // after(delay) exit wwan
-        clearTimers(featureType: .wwanState)
-        createTimers(featureType: .wwanState, action: .exit, withEventState: .wwan)
       }
     }
 
+    // Enter / exit connectivity
     if let connectivity = state[FeatureType.connectivityState.rawValue], connectivity.changed ?? true {
-      // upon enter connectivity -- change to connectivity from no connectivity
       if connectivity.intVector[0] == 1 {
         prototypeContexts.append(Context(id: "prototype", notificationTiming: .upon, eventAction: .enter, eventState: .connectivity))
-
-        // after(delay) enter wwan
-        clearTimers(featureType: .connectivityState)
-        createTimers(featureType: .connectivityState, action: .enter, withEventState: .connectivity)
+        prototypeContexts.append(Context(id: "prototype", notificationTiming: .upon, eventAction: .exit, eventState: .noConnectivity))
       }
       if connectivity.intVector[0] == 0 {
         prototypeContexts.append(Context(id: "prototype", notificationTiming: .upon, eventAction: .exit, eventState: .connectivity))
-
-        // after(delay) exit connectivity
-        clearTimers(featureType: .connectivityState)
-        createTimers(featureType: .connectivityState, action: .exit, withEventState: .connectivity)
+        prototypeContexts.append(Context(id: "prototype", notificationTiming: .upon, eventAction: .enter, eventState: .noConnectivity))
       }
     }
 
@@ -154,35 +132,53 @@ class ContextManager {
     return prototypeContexts
   }
 
-  private func clearTimers(featureType: FeatureType) {
-    timers[featureType]?.forEach { $0.invalidate() }
-    timers[featureType]?.removeAll()
-  }
-
-  private func createTimers(featureType: FeatureType, action: EventAction, withEventState eventState: EventState) {
-    clearTimers(featureType: featureType)
-    timers[featureType] = NotificationTimingDuration.all.map { duration in
-      return Timer.scheduledTimer(withTimeInterval: duration.rawValue, repeats: false) { [unowned self] _ in
-        let prototypeContext = Context(id: "prototype", notificationTiming: .after(delay: duration), eventAction: action, eventState: eventState)
-        self.matchAndNotify(prototypes: [prototypeContext])
-      }
-    }
-  }
-
-  private func createTimers(featureType: FeatureType, action: EventAction, withPlaceId placeId: String?) {
-    clearTimers(featureType: featureType)
-    timers[featureType] = NotificationTimingDuration.all.map { duration in
-      return Timer.scheduledTimer(withTimeInterval: duration.rawValue, repeats: false) { [unowned self] _ in
-        let prototypeContexts = self.placeContextsFor(timing: .after(delay: duration), action: action, withPlaceId: placeId)
-        self.matchAndNotify(prototypes: prototypeContexts)
-      }
-    }
-  }
+//  private func clearTimers(featureType: FeatureType) {
+//    timers[featureType]?.forEach { $0.invalidate() }
+//    timers[featureType]?.removeAll()
+//  }
+//
+//  private func createTimers(featureType: FeatureType, action: EventAction, withEventState eventState: EventState) {
+//    clearTimers(featureType: featureType)
+//    timers[featureType] = NotificationTimingDuration.all.map { duration in
+//      return Timer.scheduledTimer(withTimeInterval: duration.rawValue, repeats: false) { [unowned self] _ in
+//        let prototypeContext = Context(id: "prototype", notificationTiming: .after(delay: duration), eventAction: action, eventState: eventState)
+//        self.matchAndNotify(prototypes: [prototypeContext])
+//      }
+//    }
+//  }
+//
+//  private func createTimers(featureType: FeatureType, action: EventAction, withPlaceId placeId: String?) {
+//    clearTimers(featureType: featureType)
+//    timers[featureType] = NotificationTimingDuration.all.map { duration in
+//      return Timer.scheduledTimer(withTimeInterval: duration.rawValue, repeats: false) { [unowned self] _ in
+//        let prototypeContexts = self.placeContextsFor(timing: .after(delay: duration), action: action, withPlaceId: placeId)
+//        self.matchAndNotify(prototypes: prototypeContexts)
+//      }
+//    }
+//  }
 
   private func matchAndNotify(prototypes: [Context]) {
-    let matching: [(Context, () -> Void)] = registry.values.filter { context, _ in
-      prototypes.contains(context)
+    let now = Date()
+    var matching: [(Context, Date?, () -> Void)] = []
+
+    for (id, value) in registry {
+      if prototypes.contains(value.0) {
+        switch value.0.notificationTiming {
+        case .upon:
+          matching.append(value)
+        case let .after(delay):
+          guard let after = value.1 else {
+            // First time matched, determine when valid
+            registry[id] = (value.0, now.addingTimeInterval(delay.rawValue), value.2)
+            continue
+          }
+          // Check to see if enough time has passed
+          if now.timeIntervalSince(after) >= 0 {
+            matching.append(value)
+          }
+        }
+      }
     }
-    matching.forEach { $0.1() }
+    matching.forEach { $0.2() }
   }
 }
