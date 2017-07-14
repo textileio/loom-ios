@@ -174,6 +174,8 @@ class ContextManager {
           }
           // Check to see if enough time has passed
           if now.timeIntervalSince(after) >= 0 {
+            // Reset after date
+            registry[id] = (value.0, nil, value.2)
             matching.append(value)
           }
         }
