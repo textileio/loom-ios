@@ -74,7 +74,7 @@ public class SetSDK {
   internal var configuration: Configuration!
   internal var apiClient: SetAPIClient!
 
-  internal let contextManager = ContextManager()
+  internal var contextManager: ContextManager!
 
   internal var checkOutIn: SetCheckOutIn!
   internal var placesSketch: Clusters!
@@ -462,6 +462,9 @@ public class SetSDK {
       // Persist user info to local storage
       latestUserInfo.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
+      // Persist context data to local storage
+      contextManager.contextDataUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
       // Persist place updates to local storage
       allPlacesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
@@ -591,7 +594,12 @@ public class SetSDK {
       self.latestUserInfo.value = UserInfo(persisted: userInfo)
     }
 
-    // Create CheckOutIn
+    // Create context manager
+    let contextData: [ContextData] = realm.value?.objects(RealmContextData.self)
+      .map { ContextData(persisted: $0) } ?? []
+    contextManager = ContextManager(contextData: contextData)
+
+    // Create check out/in
     let lastKnownRealmState = realm.value?.object(ofType: RealmSetTransitionState.self,
                                                   forPrimaryKey: SetTransitionState.StateType.known.rawValue)
     var lastKnownState: SetTransitionState? = nil

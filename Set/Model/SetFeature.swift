@@ -31,4 +31,8 @@ internal struct SetFeature {
     self.changed = changed
     self.id = id
   }
+
+  func set(id: String) -> SetFeature {
+    return SetFeature(name: name, created: created, header: header, values: values, vector: vector, version: version, association: association, changed: changed, id: id)
+  }
 }

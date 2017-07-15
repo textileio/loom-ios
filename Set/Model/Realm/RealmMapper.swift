@@ -310,6 +310,9 @@ extension SetFeatureCollection: Persistable {
   }
 
   func delete(persisted: RealmFeatureCollection) {
+    persisted.features.forEach { feature in
+      feature.realm?.delete(feature)
+    }
     persisted.realm?.delete(persisted)
   }
 }
@@ -413,6 +416,29 @@ extension SetOptimizerData: Persistable {
   }
 
   func delete(persisted: RealmOptimizerData) {
+    persisted.realm?.delete(persisted)
+  }
+}
+
+extension ContextData: Persistable {
+
+  internal init(persisted: RealmContextData) {
+    self.init(id: persisted.id,
+              matchCount: persisted.matchCount,
+              latestMatch: persisted.latestMatch,
+              validAfter: persisted.validAfter)
+  }
+
+  var persistableRepresentation: RealmContextData {
+    let model = RealmContextData()
+    model.id = id
+    model.matchCount = matchCount
+    model.latestMatch = latestMatch
+    model.validAfter = validAfter
+    return model
+  }
+
+  func delete(persisted: RealmContextData) {
     persisted.realm?.delete(persisted)
   }
 }

@@ -1,20 +1,45 @@
 import Foundation
+import RxSwift
 import CoreLocation
 
-class ContextManager {
+internal final class ContextManager {
 
-  private var registry: [String : (Context, Date?, () -> Void)] = [:]
-  private var timers: [FeatureType : [Timer]] = [:]
+  private var registry: [String : (Context, () -> Void)] = [:]
+  private(set) var contextData: [String : ContextData] = [:]
 
-  /// Registeres a Context describing conditions when met, will notify the caller
+  lazy private(set) var contextDataUpdates: Observable<SketchUpdate<ContextData>> = self.latestContextDataUpdate
+    .asObservable()
+    .filter { $0 != nil }
+    .map { $0! }
+    .share()
+  private let latestContextDataUpdate: Variable<SketchUpdate<ContextData>?> = Variable(nil)
+
+  init(contextData: [ContextData]) {
+    for data in contextData {
+      self.contextData[data.id] = data
+    }
+  }
+
+  /// Registers a Context describing conditions when met, will notify the caller
   /// by calling callback. Registering a Context with an id that has already
-  /// been regiesterd will replace the previously registered Context and callback.
+  /// been registered will replace the previously registered Context and callback.
   ///
   /// - Parameters:
   ///   - context: A configured Context
   ///   - callback: Closure that will be called when the Context is matched
   func register(context: Context, with callback: @escaping () -> Void) {
-    registry[context.id] = (context, nil, callback)
+    registry[context.id] = (context, callback)
+
+    // Handle context data
+    if contextData[context.id] == nil {
+      let data = ContextData(id: context.id)
+      contextData[context.id] = data
+
+      // Send an update
+      var update = SketchUpdate<ContextData>()
+      update.added.insert(data)
+      latestContextDataUpdate.value = update
+    }
   }
 
   /// Unregisters a Context. After unregistering, the associated callback will
@@ -23,6 +48,15 @@ class ContextManager {
   /// - Parameter context: A previously registered Context
   func unregister(context: Context) {
     registry.removeValue(forKey: context.id)
+
+    // Handle context data
+    guard let data = contextData[context.id] else { return }
+    contextData.removeValue(forKey: context.id)
+
+    // Send an update
+    var update = SketchUpdate<ContextData>()
+    update.removed.insert(data)
+    latestContextDataUpdate.value = update
   }
 
   /// Unregisters a Context. After unregistering, the associated callback will
@@ -31,48 +65,50 @@ class ContextManager {
   /// - Parameter id: An id corresponding to the Context to be unregistered
   func unregisterContext(withId id: String) {
     registry.removeValue(forKey: id)
+
+    // Handle context data
+    guard let data = contextData[id] else { return }
+    contextData.removeValue(forKey: id)
+
+    // Send an update
+    var update = SketchUpdate<ContextData>()
+    update.removed.insert(data)
+    latestContextDataUpdate.value = update
   }
 
   /// Unregisters all registered Contexts and their associatecd callbacks
   func unregisterAllContexts() {
     registry.removeAll()
+
+    // Handle context data
+    for (_, data) in contextData {
+      // Send an update
+      var update = SketchUpdate<ContextData>()
+      update.removed.insert(data)
+      latestContextDataUpdate.value = update
+    }
+    contextData.removeAll()
   }
 
   func processState(_ state: [String : SetFeature]) {
 
     var prototypeContexts = [Context]()
 
+    // Enter place
     if let arrival = state[FeatureType.arrival.rawValue], arrival.changed ?? true {
       // upon enter place(any) -- every arrival
       // upon enter place(home) -- only if arrival to home
       // upon enter place(location) -- every arrival
       prototypeContexts.append(contentsOf: placeContextsFor(timing: .upon, action: .enter, withPlaceId: arrival.association))
-
-      // after(delay) enter place(any)
-      // after(delay) enter place(home)
-      // after(delay) enter place(location)
-//      clearTimers(featureType: .departure)
-//      createTimers(featureType: .arrival, action: .enter, withPlaceId: arrival.association)
     }
 
+    // Exit place
     if let departure = state[FeatureType.departure.rawValue], departure.changed ?? true {
       // upon exit place(any) -- every departure
       // upon exit place(home) -- only if departing from home
       // upon exit place(location) -- every departure
       prototypeContexts.append(contentsOf: placeContextsFor(timing: .upon, action: .exit, withPlaceId: departure.association))
-
-      // after(delay) exit place(any)
-      // after(delay) exit place(home)
-      // after(delay) exit place(location)
-//      clearTimers(featureType: .arrival)
-//      createTimers(featureType: .departure, action: .exit, withPlaceId: departure.association)
     }
-
-    // before(leadtime) enter place -- Can we support this yet????
-
-    // before(leadtime) exit place(any) -- every departure
-    // before(leadtime) exit place(home) -- only if departing from home
-    // before(leadtime) exit place(location) -- every departure
 
     // Enter / exit wifi
     if let wifi = state[FeatureType.wifiState.rawValue], wifi.changed ?? true {
@@ -132,57 +168,64 @@ class ContextManager {
     return prototypeContexts
   }
 
-//  private func clearTimers(featureType: FeatureType) {
-//    timers[featureType]?.forEach { $0.invalidate() }
-//    timers[featureType]?.removeAll()
-//  }
-//
-//  private func createTimers(featureType: FeatureType, action: EventAction, withEventState eventState: EventState) {
-//    clearTimers(featureType: featureType)
-//    timers[featureType] = NotificationTimingDuration.all.map { duration in
-//      return Timer.scheduledTimer(withTimeInterval: duration.rawValue, repeats: false) { [unowned self] _ in
-//        let prototypeContext = Context(id: "prototype", notificationTiming: .after(delay: duration), eventAction: action, eventState: eventState)
-//        self.matchAndNotify(prototypes: [prototypeContext])
-//      }
-//    }
-//  }
-//
-//  private func createTimers(featureType: FeatureType, action: EventAction, withPlaceId placeId: String?) {
-//    clearTimers(featureType: featureType)
-//    timers[featureType] = NotificationTimingDuration.all.map { duration in
-//      return Timer.scheduledTimer(withTimeInterval: duration.rawValue, repeats: false) { [unowned self] _ in
-//        let prototypeContexts = self.placeContextsFor(timing: .after(delay: duration), action: action, withPlaceId: placeId)
-//        self.matchAndNotify(prototypes: prototypeContexts)
-//      }
-//    }
-//  }
-
   private func matchAndNotify(prototypes: [Context]) {
     let now = Date()
-    var matching: [(Context, Date?, () -> Void)] = []
+    var matching: [(Context, () -> Void)] = []
 
-    for (id, value) in registry {
-      let isMatch = prototypes.contains(value.0)
-      switch value.0.notificationTiming {
+    // Check each registered context for a current or delayed match
+    for (id, registration) in registry {
+      guard let data = contextData[id] else { continue }
+      let context = registration.0
+      let isMatch = prototypes.contains(context)
+      switch context.notificationTiming {
       case .upon:
-        if prototypes.contains(value.0) {
-          matching.append(value)
+        if isMatch {
+          matching.append(registration)
         }
       case let .after(delay):
         if isMatch {
           // First time match or got another match before delay expired. Reset.
-          registry[id] = (value.0, now.addingTimeInterval(delay.rawValue), value.2)
+          let updatedData = data.update(validAfter: now.addingTimeInterval(delay.rawValue))
+          contextData[id] = updatedData
+
+          // Send an update
+          var update = SketchUpdate<ContextData>()
+          update.changed.insert(updatedData)
+          latestContextDataUpdate.value = update
+
           continue
         }
 
         // If an old match, check to see if enough time has passed
-        if let after = value.1, now.timeIntervalSince(after) >= 0 {
+        if let validAfter = data.validAfter, now.timeIntervalSince(validAfter) >= 0 {
           // Reset after date
-          registry[id] = (value.0, nil, value.2)
-          matching.append(value)
+          let updatedData = data.update(validAfter: nil)
+          contextData[id] = updatedData
+
+          // Send an update
+          var update = SketchUpdate<ContextData>()
+          update.changed.insert(updatedData)
+          latestContextDataUpdate.value = update
+
+          matching.append(registration)
         }
       }
     }
-    matching.forEach { $0.2() }
+
+    // For each match, update it's match count and call it's handler
+    for match in matching {
+      guard let data = contextData[match.0.id] else { continue }
+      let updatedData = data.incrementMatchCount()
+      contextData[match.0.id] = updatedData
+
+      // Send an update
+      var update = SketchUpdate<ContextData>()
+      update.changed.insert(updatedData)
+      latestContextDataUpdate.value = update
+
+      // TODO: send a matched event to remote?
+
+      match.1()
+    }
   }
 }
