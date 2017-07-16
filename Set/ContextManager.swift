@@ -142,6 +142,46 @@ internal final class ContextManager {
       }
     }
 
+    // Enter / exit plugged in
+    if let pluggedIn = state[FeatureType.pluggedInState.rawValue], pluggedIn.changed ?? true {
+      if pluggedIn.intVector[0] == 1 {
+        prototypeContexts.append(Context(id: "prototype", notificationTiming: .upon, eventAction: .enter, eventState: .pluggedIn))
+        prototypeContexts.append(Context(id: "prototype", notificationTiming: .upon, eventAction: .exit, eventState: .notPluggedIn))
+      }
+      if pluggedIn.intVector[0] == 0 {
+        prototypeContexts.append(Context(id: "prototype", notificationTiming: .upon, eventAction: .exit, eventState: .pluggedIn))
+        prototypeContexts.append(Context(id: "prototype", notificationTiming: .upon, eventAction: .enter, eventState: .notPluggedIn))
+      }
+    }
+
+    // Enter / exit moving
+    if let moving = state[FeatureType.movingState.rawValue], moving.changed ?? true {
+      if moving.intVector[0] == 1 {
+        prototypeContexts.append(Context(id: "prototype", notificationTiming: .upon, eventAction: .enter, eventState: .moving))
+        prototypeContexts.append(Context(id: "prototype", notificationTiming: .upon, eventAction: .exit, eventState: .notMoving))
+      }
+      if moving.intVector[0] == 0 {
+        prototypeContexts.append(Context(id: "prototype", notificationTiming: .upon, eventAction: .exit, eventState: .moving))
+        prototypeContexts.append(Context(id: "prototype", notificationTiming: .upon, eventAction: .enter, eventState: .notMoving))
+      }
+    }
+
+    // Enter / exit activity
+    if let activity = state[FeatureType.activityState.rawValue], activity.changed ?? true {
+      if activity.intVector[1] == 1 {
+        prototypeContexts.append(Context(id: "prototype", notificationTiming: .upon, eventAction: .enter, eventState: .walking))
+      }
+      if activity.intVector[2] == 1 {
+        prototypeContexts.append(Context(id: "prototype", notificationTiming: .upon, eventAction: .enter, eventState: .running))
+      }
+      if activity.intVector[3] == 1 {
+        prototypeContexts.append(Context(id: "prototype", notificationTiming: .upon, eventAction: .enter, eventState: .automotive))
+      }
+      if activity.intVector[4] == 1 {
+        prototypeContexts.append(Context(id: "prototype", notificationTiming: .upon, eventAction: .enter, eventState: .cycling))
+      }
+    }
+
     matchAndNotify(prototypes: prototypeContexts)
   }
 

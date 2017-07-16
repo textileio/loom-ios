@@ -3,6 +3,21 @@ import UIKit
 
 internal struct FeatureGenerator {
 
+  static func activityState(name: String, currentHotBinIndex current: Int?) -> SetFeature? {
+    let currentActivity = SetSDK.instance.location.value?.activityType
+    guard let activity = currentActivity else { return nil }
+    let changed = activity.hotBinIndex != current
+    let vector = activity.encode()
+
+    return SetFeature(name: name,
+                      created: Date(),
+                      header: ["stationary", "walking", "running", "auto", "cycling"],
+                      values: vector,
+                      vector: vector,
+                      version: 1,
+                      changed: changed)
+  }
+
   static func arrival(name: String, currentFeature current: SetFeature?) -> SetFeature? {
     let currentArrival = SetSDK.instance.checkOutIn.arrival.value
     guard let arrival = currentArrival else { return nil }
@@ -102,6 +117,22 @@ internal struct FeatureGenerator {
                          association: placeId)
   }
 
+  static func movingState(name: String, currentFeature current: SetFeature?) -> SetFeature? {
+    let currentActivity = SetSDK.instance.location.value?.activityType
+    guard let activity = currentActivity else { return nil }
+    let value = activity.rawValue == 0 ? 0 : 1
+    let changed = value != current?.intVector[0]
+    let vector = [Double(value)]
+
+    return SetFeature(name: name,
+                      created: Date(),
+                      header: ["moving"],
+                      values: vector,
+                      vector: vector,
+                      version: 1,
+                      changed: changed)
+  }
+
   static func nineToFiveProportion(withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard
       let placeId = placeId,
@@ -147,6 +178,21 @@ internal struct FeatureGenerator {
                                          name: name,
                                          header: ["percentile"],
                                          association: placeId)
+  }
+
+  static func pluggedInState(name: String, batteryState: SetFeature?, currentFeature current: SetFeature?) -> SetFeature? {
+    guard let battery = batteryState else { return nil }
+    let value = battery.intVector[2] == 1 || battery.intVector[3] == 1 ? 1 : 0
+    let changed = value != current?.intVector[0]
+    let vector = [Double(value)]
+
+    return SetFeature(name: name,
+                      created: Date(),
+                      header: ["pluggedIn"],
+                      values: vector,
+                      vector: vector,
+                      version: 1,
+                      changed: changed)
   }
 
   static func transitionStateDuration(withTransitionState transitionState: SetTransitionState?, withPlaceId placeId: String?, name: String) -> SetFeature? {

@@ -2,6 +2,7 @@ import Foundation
 import RxSwift
 
 internal enum FeatureType: String {
+  case activityState = "activity_state"
   case arrival = "arrival"
   case batteryState = "battery_state"
   case checkInOccurrences = "check_in_occurrences"
@@ -10,10 +11,12 @@ internal enum FeatureType: String {
   case departure = "departure"
   case elevenToThreeProportion = "eleven_to_three_proportion"
   case medianDwellTime = "median_dwell_time"
+  case movingState = "moving_state"
   case nineToFiveProportion = "nine_to_five_proportion"
   case placeRankInboundTransitionsPercentile = "place_rank_inbound_transitions_percentile"
   case placeRankMassPercentile = "place_rank_mass_percentile"
   case placeRankOutboundTransitionsPercentile = "place_rank_outbound_transitions_percentile"
+  case pluggedInState = "plugged_in_state"
   case transitionStateDuration = "transition_state_duration"
   case transitionStateEnd = "transition_state_end"
   case transitionStateKnown = "transition_state_known"
@@ -25,6 +28,7 @@ internal enum FeatureType: String {
 
   // Features will be evaluated in this order (alphabetical)
   static let all = [
+    activityState,
     arrival,
     batteryState,
     checkInOccurrences,
@@ -33,10 +37,12 @@ internal enum FeatureType: String {
     departure,
     elevenToThreeProportion,
     medianDwellTime,
+    movingState,
     nineToFiveProportion,
     placeRankInboundTransitionsPercentile,
     placeRankMassPercentile,
     placeRankOutboundTransitionsPercentile,
+    pluggedInState, // must be after batteryState
     transitionStateDuration,
     transitionStateEnd,
     transitionStateKnown,
@@ -49,6 +55,8 @@ internal enum FeatureType: String {
 
   var vectorLength: Int {
     switch self {
+    case .activityState:
+      return 5
     case .arrival:
       return 38
     case .batteryState:
@@ -67,6 +75,8 @@ internal enum FeatureType: String {
       return 1
     case .medianDwellTime:
       return 1
+    case .movingState:
+      return 1
     case .nineToFiveProportion:
       return 1
     case .placeRankInboundTransitionsPercentile:
@@ -74,6 +84,8 @@ internal enum FeatureType: String {
     case .placeRankMassPercentile:
       return 1
     case .placeRankOutboundTransitionsPercentile:
+      return 1
+    case .pluggedInState:
       return 1
     case .transitionStateDuration:
       return 5
@@ -185,6 +197,10 @@ internal final class FeatureState {
       let feature: SetFeature?
       switch coreType {
 
+      case .activityState:
+        feature = FeatureGenerator.activityState(name: coreType.rawValue,
+                                                 currentHotBinIndex: getHotBinIndex(forFeature: coreType.rawValue))
+
       case .arrival:
         feature = FeatureGenerator.arrival(name: coreType.rawValue,
                                            currentFeature: current)
@@ -219,6 +235,10 @@ internal final class FeatureState {
         feature = FeatureGenerator.medianDwellTime(withPlaceId: lastArrivalPlaceId,
                                                    name: coreType.rawValue)
 
+      case .movingState:
+        feature = FeatureGenerator.movingState(name: coreType.rawValue,
+                                               currentFeature: current)
+
       case .nineToFiveProportion:
         feature = FeatureGenerator.nineToFiveProportion(withPlaceId: lastArrivalPlaceId,
                                                         name: coreType.rawValue)
@@ -234,6 +254,11 @@ internal final class FeatureState {
       case .placeRankOutboundTransitionsPercentile:
         feature = FeatureGenerator.placeRankOutboundTransitionsPercentile(withPlaceId: lastArrivalPlaceId,
                                                                           name: coreType.rawValue)
+
+      case .pluggedInState:
+        feature = FeatureGenerator.pluggedInState(name: coreType.rawValue,
+                                                  batteryState: state[FeatureType.batteryState.rawValue],
+                                                  currentFeature: current)
 
       case .transitionStateDuration:
         feature = FeatureGenerator.transitionStateDuration(withTransitionState: lastArrivalTransitionState,

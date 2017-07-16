@@ -328,6 +328,7 @@ public enum NotificationTiming: Equatable {
 public enum EventAction {
   case enter
   case exit
+  case during
 }
 
 public enum EventState: Equatable {
@@ -336,8 +337,8 @@ public enum EventState: Equatable {
   case wwan
   case connectivity
   case noConnectivity
-  case charging
-  case notCharging
+  case pluggedIn
+  case notPluggedIn
   case moving
   case notMoving
   case walking
@@ -358,9 +359,9 @@ public enum EventState: Equatable {
       return true
     case (.noConnectivity, .noConnectivity):
       return true
-    case (.charging, .charging):
+    case (.pluggedIn, .pluggedIn):
       return true
-    case (.notCharging, .notCharging):
+    case (.notPluggedIn, .notPluggedIn):
       return true
     case (.moving, .moving):
       return true
