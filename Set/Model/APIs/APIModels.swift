@@ -336,13 +336,14 @@ public enum EventState: Equatable {
   case wwan
   case connectivity
   case noConnectivity
-//  case charging
-//  case notCharging
-//  case stationary
-//  case walking
-//  case running
-//  case cycling
-//  case driving
+  case charging
+  case notCharging
+  case moving
+  case notMoving
+  case walking
+  case running
+  case cycling
+  case automotive
 //  case trip(from: PlaceType, to: PlaceType)
 
   public static func ==(lhs: EventState, rhs: EventState) -> Bool {
@@ -356,6 +357,22 @@ public enum EventState: Equatable {
     case (.connectivity, .connectivity):
       return true
     case (.noConnectivity, .noConnectivity):
+      return true
+    case (.charging, .charging):
+      return true
+    case (.notCharging, .notCharging):
+      return true
+    case (.moving, .moving):
+      return true
+    case (.notMoving, .notMoving):
+      return true
+    case (.walking, .walking):
+      return true
+    case (.running, .running):
+      return true
+    case (.cycling, .cycling):
+      return true
+    case (.automotive, .automotive):
       return true
 //    case (let .trip(fromType1, toType1), let .trip(fromType2, toType2)):
 //      return fromType1 == fromType2 && toType1 == toType2
