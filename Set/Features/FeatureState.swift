@@ -165,7 +165,7 @@ internal final class FeatureState {
     // Update latest state as a feature collection
     var features: [SetFeature] = []
     for (_, feature) in state {
-      features.append(feature)
+      features.append(feature.copy(withId: feature.name))
     }
     latestStateCollection.value = SetFeatureCollection(features: features, created: result.updated, id: "feature_state")
   }

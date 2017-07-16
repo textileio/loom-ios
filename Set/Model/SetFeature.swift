@@ -32,7 +32,7 @@ internal struct SetFeature {
     self.id = id
   }
 
-  func set(id: String) -> SetFeature {
+  func copy(withId id: String) -> SetFeature {
     return SetFeature(name: name, created: created, header: header, values: values, vector: vector, version: version, association: association, changed: changed, id: id)
   }
 }

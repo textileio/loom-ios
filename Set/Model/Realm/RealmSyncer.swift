@@ -132,6 +132,9 @@ extension SetNetLog: Syncable {
       if let association = feature.association {
         featureObject["association"] = association
       }
+      if let changed = feature.changed {
+        featureObject["changed"] = changed
+      }
       return featureObject
     }
     object["input"] = inputObject
@@ -147,6 +150,9 @@ extension SetNetLog: Syncable {
       if let association = output.association {
         outputObject["association"] = association
       }
+      if let changed = output.changed {
+        outputObject["changed"] = changed
+      }
       object["output"] = outputObject
     }
     if let correction = correction {
@@ -160,6 +166,9 @@ extension SetNetLog: Syncable {
       ]
       if let association = correction.association {
         correctionObject["association"] = association
+      }
+      if let changed = correction.changed {
+        correctionObject["changed"] = changed
       }
       object["correction"] = correctionObject
     }
