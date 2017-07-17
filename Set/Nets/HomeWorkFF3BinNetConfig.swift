@@ -7,7 +7,7 @@ internal final class HomeWorkFF3BinNetConfig: SetNetConfiguration {
 
   let layers: [Layer] = [
     Dense(units: 56,
-          activation: ReLU(),
+          activation: Tanh(),
           kernelInitializer: External(external: Matrix<Double>(rows: 11,
                                                                columns: 56,
                                                                elements: HomeWorkFF3BinNetNeuronProperties.layer1Weights)),
@@ -31,7 +31,7 @@ internal final class HomeWorkFF3BinNetConfig: SetNetConfiguration {
                                                              columns: 56,
                                                              elements: HomeWorkFF3BinNetNeuronProperties.layer3Biases))),
     Dense(units: 3,
-          activation: ReLU(),
+          activation: Softmax(),
           kernelInitializer: External(external: Matrix<Double>(rows: 57,
                                                                columns: 3,
                                                                elements: HomeWorkFF3BinNetNeuronProperties.layer4Weights)),
@@ -55,9 +55,9 @@ internal final class HomeWorkFF3BinNetConfig: SetNetConfiguration {
     (name: "daytime_proportion", mask: [0, 0, 0, 0, 0, 0, 0, 0]),
     (name: "median_dwell_time", mask: [0])
   ]
-  let outputVectorSize = 3
+  let outputVectorSize = 2
 
-  let version = 3
+  let version = 4
   let capabilities: [SetNetCapability] = [.log]
 
   func interpret(collection: SetFeatureCollection, output: FeatureVector) -> (association: String?, values: [Double])? {
