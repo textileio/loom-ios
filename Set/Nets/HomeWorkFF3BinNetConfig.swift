@@ -30,13 +30,13 @@ internal final class HomeWorkFF3BinNetConfig: SetNetConfiguration {
           biasInitializer: External(external: Matrix<Double>(rows: 1,
                                                              columns: 56,
                                                              elements: HomeWorkFF3BinNetNeuronProperties.layer3Biases))),
-    Dense(units: 3,
+    Dense(units: 2,
           activation: Softmax(),
           kernelInitializer: External(external: Matrix<Double>(rows: 57,
-                                                               columns: 3,
+                                                               columns: 2,
                                                                elements: HomeWorkFF3BinNetNeuronProperties.layer4Weights)),
           biasInitializer: External(external: Matrix<Double>(rows: 1,
-                                                             columns: 3,
+                                                             columns: 2,
                                                              elements: HomeWorkFF3BinNetNeuronProperties.layer4Biases)))
   ]
 
