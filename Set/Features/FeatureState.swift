@@ -17,6 +17,7 @@ internal enum FeatureType: String {
   case transitionStateEnd = "transition_state_end"
   case transitionStateKnown = "transition_state_known"
   case transitionStateStart = "transition_state_start"
+  case daytimeOccurrenceProp = "daytime_proportion"
   case weekdayOccurrenceProp = "weekday_occurrence_proportion"
   case nineToFiveProportion = "nine_to_five_proportion"
   case elevenToThreeProportion = "eleven_to_three_proportion"
@@ -38,6 +39,7 @@ internal enum FeatureType: String {
     transitionStateEnd,
     transitionStateKnown,
     transitionStateStart,
+    daytimeOccurrenceProp,
     weekdayOccurrenceProp,
     nineToFiveProportion,
     elevenToThreeProportion
@@ -75,6 +77,8 @@ internal enum FeatureType: String {
       return 1
     case .transitionStateStart:
       return 38
+    case .daytimeOccurrenceProp:
+      return 8
     case .weekdayOccurrenceProp:
       return 7
     case .nineToFiveProportion:
@@ -156,7 +160,6 @@ internal final class FeatureState {
     for coreType in FeatureType.all {
       var feature: SetFeature?
       switch coreType {
-
       case .arrival:
         feature = FeatureGenerator.arrival(name: coreType.rawValue)
 
@@ -201,6 +204,9 @@ internal final class FeatureState {
 
       case .transitionStateStart:
         feature = FeatureGenerator.transitionStateStart(withTransitionState: lastArrivalTransitionState, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
+
+      case .daytimeOccurrenceProp:
+        feature = FeatureGenerator.daytimeOccurrenceProp(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
 
       case .weekdayOccurrenceProp:
         feature = FeatureGenerator.weekdayOccurrenceProp(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
