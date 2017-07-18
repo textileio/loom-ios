@@ -6,38 +6,30 @@ internal final class HomeWorkFF3BinNetConfig: SetNetConfiguration {
   let header = ["predicted_homish"]
 
   let layers: [Layer] = [
-    Dense(units: 56,
+    Dense(units: 124,
           activation: Tanh(),
           kernelInitializer: External(external: Matrix<Double>(rows: 11,
-                                                               columns: 56,
+                                                               columns: 124,
                                                                elements: HomeWorkFF3BinNetNeuronProperties.layer1Weights)),
           biasInitializer: External(external: Matrix<Double>(rows: 1,
-                                                             columns: 56,
+                                                             columns: 124,
                                                              elements: HomeWorkFF3BinNetNeuronProperties.layer1Biases))),
-    Dense(units: 128,
+    Dense(units: 64,
           activation: ReLU(),
-          kernelInitializer: External(external: Matrix<Double>(rows: 57,
-                                                               columns: 128,
+          kernelInitializer: External(external: Matrix<Double>(rows: 125,
+                                                               columns: 64,
                                                                elements: HomeWorkFF3BinNetNeuronProperties.layer2Weights)),
           biasInitializer: External(external: Matrix<Double>(rows: 1,
-                                                             columns: 128,
+                                                             columns: 64,
                                                              elements: HomeWorkFF3BinNetNeuronProperties.layer2Biases))),
-    Dense(units: 56,
-          activation: ReLU(),
-          kernelInitializer: External(external: Matrix<Double>(rows: 129,
-                                                               columns: 56,
+    Dense(units: 2,
+          activation: Sigmoid(),
+          kernelInitializer: External(external: Matrix<Double>(rows: 65,
+                                                               columns: 2,
                                                                elements: HomeWorkFF3BinNetNeuronProperties.layer3Weights)),
           biasInitializer: External(external: Matrix<Double>(rows: 1,
-                                                             columns: 56,
-                                                             elements: HomeWorkFF3BinNetNeuronProperties.layer3Biases))),
-    Dense(units: 2,
-          activation: Softmax(),
-          kernelInitializer: External(external: Matrix<Double>(rows: 57,
-                                                               columns: 2,
-                                                               elements: HomeWorkFF3BinNetNeuronProperties.layer4Weights)),
-          biasInitializer: External(external: Matrix<Double>(rows: 1,
                                                              columns: 2,
-                                                             elements: HomeWorkFF3BinNetNeuronProperties.layer4Biases)))
+                                                             elements: HomeWorkFF3BinNetNeuronProperties.layer3Biases)))
   ]
 
   let optimizer: Optimizer? = nil
@@ -57,7 +49,7 @@ internal final class HomeWorkFF3BinNetConfig: SetNetConfiguration {
   ]
   let outputVectorSize = 2
 
-  let version = 4
+  let version = 5
   let capabilities: [SetNetCapability] = [.log]
 
   func interpret(collection: SetFeatureCollection, output: FeatureVector) -> (association: String?, values: [Double])? {
@@ -65,10 +57,10 @@ internal final class HomeWorkFF3BinNetConfig: SetNetConfiguration {
       let placeRankMassPercentile = collection.get(byName: "place_rank_mass_percentile"),
       let placeId = placeRankMassPercentile.association
       else { return nil }
-
-    let homeBin: Double = output[0] < 0.95 ? 0: 1
-    let workBin: Double = output[1] < 0.95 ? 0: 1
-
+    
+    let homeBin: Double = output[0] < 0.50 ? 0: 1
+    let workBin: Double = output[1] < 0.50 ? 0: 1
+    
     return (placeId, [homeBin, workBin])
   }
 }

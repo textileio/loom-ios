@@ -94,7 +94,6 @@ internal final class SetNet {
     let mask: [Int] = self.config.mask()
     self.vectorMask = mask
     self.inputVectorLength = mask.filter { $0 == 1 }.count
-
     guard config.layers.count > 0 else {
       fatalError("Net missing layers")
     }
