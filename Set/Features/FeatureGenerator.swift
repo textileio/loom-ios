@@ -170,9 +170,9 @@ internal struct FeatureGenerator {
                                          association: placeId)
   }
 
-  // Returns the relative frequency for each day-bin
-  // e.g. [0.0, 0.0, 0.3, 0.6, 0.1, 0.0, 0.0] indicates that
-  // 30% of visits happen on Tue, 60% on Wed, 10% on Thur
+  // Returns the relative frequency for 3-hour bin in the day
+  // e.g. [0.0, 0.0, 0.0, 0.6, 0.4, 0.0, 0.0, 0.0] indicates that
+  // 60% of occurrences happen between 9-12, 40% between 12-3
   static func daytimeOccurrenceProp(withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard
       let placeId = placeId,
