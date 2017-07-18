@@ -13,12 +13,18 @@ public struct Configuration {
   internal let bundleId: String?
   internal let countryCode: String?
   internal let locationService: LocationService
+  internal let visitsProvider: VisitsProvider
   internal let network: Network
   internal let usePersistence: Bool
   internal let inMemoryRealm: Bool
   internal let resetRealm: Bool
   internal var syncToServer: Bool {
-    return shareUserData && countryCode == "US" && (locationService is SetLocationService || locationService is MockLocationService)
+    return shareUserData
+      && countryCode == "US"
+      && (
+        locationService is SetLocationService
+        || locationService is MockLocationService
+      )
   }
   internal var realmConfig: Realm.Configuration {
     var config = baseRealmConfig
@@ -31,15 +37,25 @@ public struct Configuration {
   }
 
   public init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false) {
-
     let bundleId = Bundle.main.bundleIdentifier
-
     let countryCode = Locale.current.regionCode
-    
-    self.init(clientId: clientId, clientSecret: clientSecret, userId: userId, shareUserData: shareUserData, bundleId: bundleId, countryCode: countryCode, locationService: SetLocationService(), network: Network(), usePersistence: true, inMemoryRealm: false, resetRealm: false)
+    self.init(
+      clientId: clientId,
+      clientSecret: clientSecret,
+      userId: userId,
+      shareUserData: shareUserData,
+      bundleId: bundleId,
+      countryCode: countryCode,
+      locationService: SetLocationService(),
+      visitsProvider: Visits(),
+      network: Network(),
+      usePersistence: true,
+      inMemoryRealm: false,
+      resetRealm: false
+    )
   }
   
-  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, locationService: LocationService = SetLocationService(), network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
+  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, locationService: LocationService = SetLocationService(), visitsProvider: VisitsProvider = Visits(), network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
     self.clientId = clientId
     self.clientSecret = clientSecret
     self.userId = userId
@@ -47,6 +63,7 @@ public struct Configuration {
     self.bundleId = bundleId
     self.countryCode = countryCode
     self.locationService = locationService
+    self.visitsProvider = visitsProvider
     self.network = network
     self.usePersistence = usePersistence
     self.inMemoryRealm = inMemoryRealm
