@@ -18,3 +18,19 @@ extension ObservableType where Self.E == SetPoint {
       }
   }
 }
+
+extension ObservableType where Self.E == VisitsEvent {
+  func updateSketch(places placesSketch: Clusters) -> Observable<SketchUpdate<Cluster>> {
+    return self
+      .map { event in
+        return ClustersInput(
+          x: event.coordinate.longitude,
+          y: event.coordinate.latitude,
+          date: event.timestamp
+        )
+      }
+      .flatMap { clustersInput in
+        return placesSketch.add(clustersInput)
+    }
+  }
+}

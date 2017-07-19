@@ -304,8 +304,12 @@ public class SetSDK {
       .share()
 
     // Maintain the places sketch
-    let placesUpdates = rawLocationData
-      .filterForPlaceness()
+//    let placesUpdates = rawLocationData
+//      .filterForPlaceness()
+//      .updateSketch(places: placesSketch)
+//      .share()
+
+    let placesUpdates = configuration.visitsProvider.events
       .updateSketch(places: placesSketch)
       .share()
 
@@ -586,6 +590,7 @@ public class SetSDK {
     // Start the location service which will feed the whole system
     //--------------------------------------------------------------------------------------
     configuration.locationService.start()
+    configuration.visitsProvider.start()
 
     featureState.onNext { [weak self] state in
       self?.contextManager.processState(state)
