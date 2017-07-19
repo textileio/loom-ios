@@ -93,6 +93,7 @@ public class SetSDK {
 
   internal let contextManager = ContextManager()
 
+  internal var userState: UserState!
   internal var checkOutIn: SetCheckOutIn!
   internal var placesSketch: Clusters!
   internal var transitionsSketch: Transitions!
@@ -312,6 +313,20 @@ public class SetSDK {
     let placesUpdates = configuration.visitsProvider.events
       .updateSketch(places: placesSketch)
       .share()
+
+    // Combine visits arrive/depart with places additions
+    let foo = Observable.zip(configuration.visitsProvider.events, placesUpdates) { visitEvent, placeUpdate in
+      return (visitEvent, placeUpdate.added.first!)
+    }
+    .map { [unowned self] event, cluster -> (VisitsEvent, Cluster) in
+      if let parentId = cluster.predictedParent, let parent = self.placesSketch.find(byId: parentId) {
+        return (event, parent)
+      } else {
+        return (event, cluster)
+      }
+    }
+
+    foo.bind(onNext: userState.update).disposed(by: disposeBag)
 
     // Update CheckOutIn with placeUpdates
     let checkOutInAdditions = placesUpdates
@@ -621,6 +636,7 @@ public class SetSDK {
                                                 forPrimaryKey: "SetArrivalStatus")?.status ?? false
 
     checkOutIn = SetCheckOutIn(lastKnownState: lastKnownState, uncertainState: uncertainState, arrivalStatus: lastArrivalStatus)
+    userState = UserState()
 
     // Create sketches
     let places: [Cluster] = realm.value?.objects(RealmPlace.self).map { Cluster(persisted: $0) } ?? []

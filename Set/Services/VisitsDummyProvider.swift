@@ -58,6 +58,24 @@ class VisitsDummyProvider: VisitsProvider {
         longitude: 2
       ),
       horizontalAccuray: 5
+    ),
+    VisitsEvent.init(
+      action: .arrive,
+      timestamp: Date().addingTimeInterval(60*60*6),
+      coordinate: CLLocationCoordinate2D(
+        latitude: 0,
+        longitude: 0
+      ),
+      horizontalAccuray: 5
+    ),
+    VisitsEvent.init(
+      action: .depart,
+      timestamp: Date().addingTimeInterval(60*60*7),
+      coordinate: CLLocationCoordinate2D(
+        latitude: 0,
+        longitude: 0
+      ),
+      horizontalAccuray: 5
     )
   ]
 
