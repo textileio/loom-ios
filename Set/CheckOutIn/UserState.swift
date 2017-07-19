@@ -1,15 +1,6 @@
 import Foundation
 import RxSwift
-
-class TripState: NSObject {
-
-  // THis thing will keep track of route and activity type and whatever else
-
-  func stopCollection() {
-
-  }
-
-}
+import CoreLocation
 
 struct TripSummary {
   let beginTimestamp: Date
@@ -35,7 +26,7 @@ class UserState {
 
   enum State {
     case place(cluster: Cluster, begin: Date)
-    case trip(beginning: Date, from: Cluster, tripState: TripState)
+    case trip(beginning: Date, from: Cluster, tripMonitor: TripMonitor)
     case unknown
   }
 
@@ -51,8 +42,8 @@ class UserState {
         return
       }
       // Check if we were on a trip and create a transition if so
-      if case .trip(let beginning, let beginPlace, let tripState) = currentState.value {
-        tripState.stopCollection()
+      if case .trip(let beginning, let beginPlace, let tripMonitor) = currentState.value {
+        tripMonitor.stopMonitoring()
         completedTrip.value = TripSummary(
           beginTimestamp: beginning,
           beginPlace: beginPlace,
@@ -74,7 +65,10 @@ class UserState {
           endTimestamp: event.timestamp
         )
       }
-      currentState.value = .trip(beginning: event.timestamp, from: place, tripState: TripState())
+      let coord = CLLocationCoordinate2D(latitude: place.median[1], longitude: place.median[0])
+      let location = CLLocation(coordinate: coord, altitude: 0, horizontalAccuracy: event.horizontalAccuray, verticalAccuracy: 0, timestamp: event.timestamp)
+      let tripMonitor = TripMonitor(location: location)
+      currentState.value = .trip(beginning: event.timestamp, from: place, tripMonitor: tripMonitor)
     }
   }
 
