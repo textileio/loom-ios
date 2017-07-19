@@ -18,7 +18,11 @@ extension EncodableEnum where T == Int {
   }
 
   func encode() -> FeatureVector {
-    return Array(repeating: 0, count: length).map { value == $0 ? 1 : 0 }
+    var vector = [Double](repeating: 0.0, count: length)
+    for (i, _) in vector.enumerated() where i == value {
+      vector[i] = 1.0
+    }
+    return vector
   }
 
 }

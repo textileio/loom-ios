@@ -37,7 +37,7 @@ internal final class DurationFF5BinNetConfig: SetNetConfiguration {
     .currentTime,
     .transitionStateStart, .transitionStateDuration, .transitionStateKnown,
     .checkInOccurrences, .checkOutOccurrences,
-    .batteryState, .wifiState, .wwanState, .nineToFiveProportion,
+    .batteryState, .reachabilityState, .nineToFiveProportion,
     .medianDwellTime
   ]
 
@@ -47,8 +47,7 @@ internal final class DurationFF5BinNetConfig: SetNetConfiguration {
     (name: "transition_state_start", mask: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]),
     (name: "transition_state_known", mask: [0]),
     (name: "battery_state", mask: [0, 0, 0, 0, 0]),
-    (name: "wifi_state", mask: [0]),
-    (name: "wwan_state", mask: [0]),
+    (name: "reachability_state", mask: [0, 0]),
     (name: "nine_to_five_proportion", mask: [0]),
     (name: "median_dwell_time", mask: [0])
   ]

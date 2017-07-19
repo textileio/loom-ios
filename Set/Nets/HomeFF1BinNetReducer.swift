@@ -22,8 +22,8 @@ internal class HomeFF1BinNetReducer: SetNetReducer {
       if home.id == placeId {
         existingBin = 1.0
       } else {
-        let result = set.featureState.generate(coreTypes: set.homeFF1BinNet.config.coreFeatureTypes,
-                                               placeId: home.id)
+        let result = set.featureManager.generate(coreTypes: set.homeFF1BinNet.config.coreFeatureTypes,
+                                                 placeId: home.id)
         var features: [SetFeature] = []
         for (_, feature) in result.state {
           features.append(feature)

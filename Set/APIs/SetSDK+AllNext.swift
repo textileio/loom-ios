@@ -14,13 +14,14 @@ public extension SetSDK {
       return ([], Date())
     default: break
     }
+    guard let boundsEnd = fromState.bounds.rawBounds.end else {
+      return ([], Date())
+    }
     var nextStates: [State] = []
 
-    // Try to get predictions from our semi-Markov model
-    //    let predictions = Markov(places: placesSketch, transitions: transitionsSketch, durations: durationsSketch)
-    //      .allNext(leftId: fromState.id, duration: fromState.bounds.duration)
-
-    let predictions = allNextFromMarkov(leftId: fromState.id, duration: fromState.bounds.duration, time: fromState.bounds.rawBounds.end)
+    let predictions = allNextFromMarkov(leftId: fromState.id,
+                                        duration: fromState.bounds.duration,
+                                        time: boundsEnd)
 
     let predictionLimit = limit ?? Int.max
     for i in 0..<min(predictions.count, predictionLimit) {
@@ -75,7 +76,10 @@ public extension SetSDK {
                              label: label)
 
     var nextBounds = TimePrediction(prediction.arrival.date, window: 15 * 60.0, confidence: 0.0)
-    if let p = nextFromMarkov(leftId: prediction.rightId, duration: 0.0, time: prediction.arrival.date, knownEndTime: false).first {
+    if let p = nextFromMarkov(leftId: prediction.rightId,
+                              duration: 0.0,
+                              time: prediction.arrival.date,
+                              knownEndTime: false).first {
       nextBounds = TimePrediction(p.leftEnd, window: 15 * 60.0, confidence: p.probability)
     }
     // went with using an extrat nextFromMarkov over using getDeparture anymore
@@ -87,9 +91,9 @@ public extension SetSDK {
 
     // Finally, make the next state
     return .place(data: (
-                    place: nextPlace,
-                    bounds: nextStateBounds,
-                    confidence: fromState.confidence * prediction.probability))
+      place: nextPlace,
+      bounds: nextStateBounds,
+      confidence: fromState.confidence * prediction.probability))
   }
 
 }

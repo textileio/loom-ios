@@ -16,9 +16,12 @@ public extension SetSDK {
    */
 
   public func getDestination(from: CLLocationCoordinate2D, atTime time: Date = Date(), minDistance: Double? = nil, maxDistance: Double? = 50000, depth: Int = 3) -> [TripData]? {
-
-    var predictions = allNextFromMarkovPoint(location: from, time: time, knownEndTime: true, forcePrediction: false, minDistanceInMeters: minDistance, maxDistanceInMeters: maxDistance)
-
+    var predictions = allNextFromMarkovPoint(location: from,
+                                             time: time,
+                                             knownEndTime: true,
+                                             forcePrediction: false,
+                                             minDistanceInMeters: minDistance,
+                                             maxDistanceInMeters: maxDistance)
     var results = [TripData]()
     for i in 0..<predictions.count {
       let best = predictions[i]
@@ -40,18 +43,13 @@ public extension SetSDK {
           nextLabel = works.first?.label
         }
 
-        let startPlace = Place(id: best.leftId!,
-                                  location: from,
-                                  label: startLabel)
-
+        let startPlace = Place(id: best.leftId!, location: from, label: startLabel)
         let nextPlace = Place(id: existingSketchPlace.id,
-                                 location: CLLocationCoordinate2D(
-                                  latitude: existingSketchPlace.median[1],
-                                  longitude: existingSketchPlace.median[0]),
-                                 label: nextLabel)
+                              location: CLLocationCoordinate2D(latitude: existingSketchPlace.median[1],
+                                                               longitude: existingSketchPlace.median[0]),
+                              label: nextLabel)
 
         let tripId = transitionsSketch.getId(leftId: best.leftId!, rightId: existingSketchPlace.id)
-
         let trip = Trip(id: tripId, start: startPlace, startTime: time, end: nextPlace, endTime: best.arrival.date, mode: .unknown)
 
         results.append((trip: trip, bounds: .current(start: time, end: best.arrival), confidence: best.probability))

@@ -3,10 +3,9 @@ import UIKit
 
 internal struct FeatureGenerator {
 
-  static func activityState(name: String, currentHotBinIndex current: Int?) -> SetFeature? {
+  static func activityState(name: String) -> SetFeature? {
     let currentActivity = SetSDK.instance.location.value?.activityType
     guard let activity = currentActivity else { return nil }
-    let changed = activity.hotBinIndex != current
     let vector = activity.encode()
 
     return SetFeature(name: name,
@@ -14,15 +13,7 @@ internal struct FeatureGenerator {
                       header: ["stationary", "walking", "running", "auto", "cycling"],
                       values: vector,
                       vector: vector,
-                      version: 1,
-                      changed: changed)
-  }
-
-  static func arrival(name: String, currentFeature current: SetFeature?) -> SetFeature? {
-    let currentArrival = SetSDK.instance.checkOutIn.arrival.value
-    guard let arrival = currentArrival else { return nil }
-    let changed = !(arrival.id == current?.association && arrival.start.timeIntervalSince1970 == current?.values[0])
-    return BasicFeatureGenerator.feature(fromDate: arrival.start, name: name, association: arrival.id, changed: changed)
+                      version: 1)
   }
 
   // Returns 4 one-hot columns and a 5th double
@@ -81,19 +72,11 @@ internal struct FeatureGenerator {
                       association: placeId)
   }
 
-  static func departure(name: String, currentFeature current: SetFeature?) -> SetFeature? {
-    let currentDeparture = SetSDK.instance.checkOutIn.departure.value
-    guard let departure = currentDeparture else { return nil }
-    let changed = !(departure.id == current?.association && departure.end.timeIntervalSince1970 == current?.values[0])
-    return BasicFeatureGenerator.feature(fromDate: departure.end, name: name, association: departure.id, changed: changed)
-  }
-
   static func elevenToThreeProportion(withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard
       let placeId = placeId,
       let hist = SetSDK.instance.occurrencesSketch.find(byAssociation: placeId)
       else { return nil }
-
     let proportion = hist.probWindow(3600 * 11.0, withWindow: 3600 * 4.0,
                                      isCentered: false, withWrap: false)
     return BasicFeatureGenerator.feature(fromDoubles: [proportion],
@@ -117,28 +100,11 @@ internal struct FeatureGenerator {
                          association: placeId)
   }
 
-  static func movingState(name: String, currentFeature current: SetFeature?) -> SetFeature? {
-    let currentActivity = SetSDK.instance.location.value?.activityType
-    guard let activity = currentActivity else { return nil }
-    let value = activity.rawValue == 0 ? 0 : 1
-    let changed = value != current?.intVector[0]
-    let vector = [Double(value)]
-
-    return SetFeature(name: name,
-                      created: Date(),
-                      header: ["moving"],
-                      values: vector,
-                      vector: vector,
-                      version: 1,
-                      changed: changed)
-  }
-
   static func nineToFiveProportion(withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard
       let placeId = placeId,
       let hist = SetSDK.instance.occurrencesSketch.find(byAssociation: placeId)
       else { return nil }
-
     let proportion = hist.probWindow(3600 * 9.0, withWindow: 3600 * 8.0,
                                      isCentered: false, withWrap: false)
     return BasicFeatureGenerator.feature(fromDoubles: [proportion],
@@ -180,19 +146,20 @@ internal struct FeatureGenerator {
                                          association: placeId)
   }
 
-  static func pluggedInState(name: String, batteryState: SetFeature?, currentFeature current: SetFeature?) -> SetFeature? {
-    guard let battery = batteryState else { return nil }
-    let value = battery.intVector[2] == 1 || battery.intVector[3] == 1 ? 1 : 0
-    let changed = value != current?.intVector[0]
-    let vector = [Double(value)]
+  // Returns 2 one-hot columns: wifi 0/1, cell 0/1
+  static func reachabilityState(withPlaceId placeId: String?, name: String) -> SetFeature? {
+    guard
+      let reachabilityService = try? DefaultReachabilityService()
+      else { return nil }
+    let oneHot: [Double] = [
+      reachabilityService._reachability.isReachableViaWiFi ? 1 : 0,
+      reachabilityService._reachability.isReachableViaWWAN ? 1 : 0
+    ]
+    return BasicFeatureGenerator.feature(fromDoubles: oneHot,
+                                         name: name,
+                                         header: ["wifi", "wwan"],
+                                         association: placeId)
 
-    return SetFeature(name: name,
-                      created: Date(),
-                      header: ["pluggedIn"],
-                      values: vector,
-                      vector: vector,
-                      version: 1,
-                      changed: changed)
   }
 
   static func transitionStateDuration(withTransitionState transitionState: SetTransitionState?, withPlaceId placeId: String?, name: String) -> SetFeature? {
@@ -222,8 +189,9 @@ internal struct FeatureGenerator {
   }
 
   static func transitionStateKnown(withTransitionState transitionState: SetTransitionState?, withPlaceId placeId: String?, name: String) -> SetFeature? {
-    guard let placeId = placeId,
-          let transitionState = transitionState
+    guard
+      let placeId = placeId,
+      let transitionState = transitionState
       else { return nil }
     return BasicFeatureGenerator.feature(fromBool: transitionState.type == .known,
                                          name: name,
@@ -231,8 +199,9 @@ internal struct FeatureGenerator {
   }
 
   static func transitionStateStart(withTransitionState transitionState: SetTransitionState?, withPlaceId placeId: String?, name: String) -> SetFeature? {
-    guard let placeId = placeId,
-          let transitionState = transitionState
+    guard
+      let placeId = placeId,
+      let transitionState = transitionState
       else { return nil }
     return BasicFeatureGenerator.feature(fromDate: transitionState.end,
                                          name: name,
@@ -247,14 +216,12 @@ internal struct FeatureGenerator {
       let placeId = placeId,
       let weekdays = SetSDK.instance.weekDaySketch.find(byAssociation: placeId)
       else { return nil }
-
     var counts = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     for bin in weekdays.bins where bin.center <= 7.0 {
       counts[Int(bin.center) - 1] += Double(bin.count)
     }
     let total = Double(counts.reduce(0) { $0 + $1 })
     let props = counts.map { $0 / total }
-
     return SetFeature(name: name,
                       created: Date(),
                       header: ["weekday_proportion"],
@@ -262,49 +229,6 @@ internal struct FeatureGenerator {
                       vector: props,
                       version: 1,
                       association: placeId)
-  }
-
-  static func wifiState(withPlaceId placeId: String?, name: String, reachabilityService: DefaultReachabilityService?, currentFeature current: SetFeature?) -> SetFeature? {
-    guard
-      let placeId = placeId,
-      let reachabilityService = reachabilityService
-      else { return nil }
-
-    let state: Int = reachabilityService._reachability.isReachableViaWiFi ? 1 : 0
-    let changed = state != current?.intVector[0]
-
-    return BasicFeatureGenerator.feature(fromDoubles: [Double(state)],
-                                         name: name,
-                                         version: 2,
-                                         header: ["wifi", "wwan"],
-                                         association: placeId,
-                                         changed: changed)
-  }
-
-  static func wwanState(name: String, reachabilityService: DefaultReachabilityService?, currentFeature current: SetFeature?) -> SetFeature? {
-    guard
-      let reachabilityService = reachabilityService
-      else { return nil }
-
-    let state: Int = reachabilityService._reachability.isReachableViaWWAN ? 1 : 0
-    let changed = state != current?.intVector[0]
-
-    return BasicFeatureGenerator.feature(fromDoubles: [Double(state)],
-                                         name: name,
-                                         version: 1,
-                                         header: ["wwan"],
-                                         changed: changed)
-  }
-
-  static func connectivityState(name: String, wifiState: SetFeature?, wwanState: SetFeature?, currentFeature current: SetFeature?) -> SetFeature? {
-    let state = wifiState?.intVector[0] == 1 || wwanState?.intVector[0] == 1 ? 1 : 0
-    let changed = state != current?.intVector[0]
-
-    return BasicFeatureGenerator.feature(fromDoubles: [Double(state)],
-                                         name: name,
-                                         version: 1,
-                                         header: ["connectivity"],
-                                         changed: changed)
   }
 
 }

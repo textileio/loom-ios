@@ -1,6 +1,15 @@
 import Foundation
 
 internal struct ContextData: Sketchable {
+
+  static func ==(lhs: ContextData, rhs: ContextData) -> Bool {
+    return lhs.id == rhs.id
+  }
+
+  static func !=(lhs: ContextData, rhs: ContextData) -> Bool {
+    return !(lhs.id == rhs.id)
+  }
+
   let id: String
   let matchCount: Int
   let latestMatch: Date?
@@ -24,16 +33,4 @@ internal struct ContextData: Sketchable {
   func update(validAfter: Date?) -> ContextData {
     return ContextData(id: id, matchCount: matchCount, latestMatch: latestMatch, validAfter: validAfter)
   }
-}
-
-// MARK: Hashable
-
-/// Hashable: Equal operator
-internal func == (lhs: ContextData, rhs: ContextData) -> Bool {
-  return lhs.id == rhs.id
-}
-
-/// Hashable: Not-equal operator
-internal func != (lhs: ContextData, rhs: ContextData) -> Bool {
-  return !(lhs.id == rhs.id)
 }

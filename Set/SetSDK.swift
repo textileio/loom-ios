@@ -74,8 +74,6 @@ public class SetSDK {
   internal var configuration: Configuration!
   internal var apiClient: SetAPIClient!
 
-  internal var contextManager: ContextManager!
-
   internal var checkOutIn: SetCheckOutIn!
   internal var placesSketch: Clusters!
   internal var transitionsSketch: Transitions!
@@ -87,10 +85,12 @@ public class SetSDK {
   internal var checkInSketch: Occurrences!
   internal var transitionLogsSketch: TransitionLogs!
 
-  internal var featureState: FeatureState!
+  internal var featureManager: FeatureManager!
   internal var durationFF5BinNet: SetNet!
   internal var homeFF1BinNet: SetNet!
   internal var workFF1BinNet: SetNet!
+
+  internal var contextManager: ContextManager!
 
   internal var latestUserInfo: Variable<UserInfo?> = Variable(nil)
   internal var location: Variable<SetPoint?> = Variable(nil)
@@ -268,7 +268,7 @@ public class SetSDK {
     apiClient = nil
     syncPoints = nil
     syncSketches = nil
-    featureState = nil
+    featureManager = nil
     disposeBag = DisposeBag()
     running = false
   }
@@ -491,7 +491,7 @@ public class SetSDK {
       durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist feature state updates to local storage
-      featureState.stateCollection.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      featureManager.stateCollection.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist net updates to local storage
       durationFF5BinNet.layerData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -555,7 +555,7 @@ public class SetSDK {
     rawLocationData
       .subscribe(onNext: { [weak self] _ in
         guard let `self` = self else { return }
-        self.featureState.next()
+        self.featureManager.next()
 
         // Update current dwell time
         self.currentDwellTime.value = self.getDwellTimeDuration()
@@ -582,8 +582,8 @@ public class SetSDK {
     //--------------------------------------------------------------------------------------
     configuration.locationService.start()
 
-    featureState.onNext { [weak self] state in
-      self?.contextManager.processState(state)
+    featureManager.onNext { [weak self] state in
+      self?.contextManager.next(state)
     }
   }
 
@@ -665,9 +665,9 @@ public class SetSDK {
 
     // Create feature state
     if let featureStateCollection = realm.value?.object(ofType: RealmFeatureCollection.self, forPrimaryKey: "feature_state") {
-      featureState = FeatureState(featureCollection: SetFeatureCollection(persisted: featureStateCollection))
+      featureManager = FeatureManager(featureCollection: SetFeatureCollection(persisted: featureStateCollection))
     } else {
-      featureState = FeatureState()
+      featureManager = FeatureManager()
     }
 
     // Create nets
@@ -696,8 +696,8 @@ public class SetSDK {
     workFF1BinNet = SetNet(configuration: workFF1BinNetConfig, logs: workFF1BinNetLogs)
 
     // Register nets
-    featureState.register(net: durationFF5BinNet)
-    featureState.register(net: homeFF1BinNet)
-    featureState.register(net: workFF1BinNet)
+    featureManager.register(net: durationFF5BinNet)
+    featureManager.register(net: homeFF1BinNet)
+    featureManager.register(net: workFF1BinNet)
   }
 }

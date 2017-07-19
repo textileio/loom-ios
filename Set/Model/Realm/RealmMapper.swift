@@ -267,7 +267,6 @@ extension SetFeature: Persistable {
               vector: vector ?? [],
               version: persisted.version,
               association: persisted.association,
-              changed: persisted.changed.flatMap { Bool($0) },
               id: persisted.id)
   }
 
@@ -283,7 +282,6 @@ extension SetFeature: Persistable {
     model.vector = vectorData ?? Data()
     model.version = version
     model.association = association
-    model.changed = changed.flatMap { String($0) }
     model.id = id
     return model
   }
