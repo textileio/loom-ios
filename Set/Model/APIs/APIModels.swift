@@ -292,13 +292,14 @@ public enum DurationConstraint {
 }
 
 public enum NotificationTimingDuration: TimeInterval {
+  case fiveSeconds = 5
   case fiveMinutes = 300
   case fifteenMinutes = 900
   case oneHour = 3600
 
-  static var all: [NotificationTimingDuration] {
-    return [.fiveMinutes, .fifteenMinutes, .oneHour]
-  }
+//  static var all: [NotificationTimingDuration] {
+//    return [.fiveMinutes, .fifteenMinutes, .oneHour]
+//  }
 }
 
 public enum NotificationTiming {

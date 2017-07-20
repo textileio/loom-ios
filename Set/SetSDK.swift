@@ -463,7 +463,7 @@ public class SetSDK {
       latestUserInfo.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist context data to local storage
-      contextManager.contextDataUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      contextManager.contextDataUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist place updates to local storage
       allPlacesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -595,9 +595,9 @@ public class SetSDK {
     }
 
     // Create context manager
-    let contextData: [ContextData] = realm.value?.objects(RealmContextData.self)
-      .map { ContextData(persisted: $0) } ?? []
-    contextManager = ContextManager(contextData: contextData)
+//    let contextData: [ContextData] = realm.value?.objects(RealmContextData.self)
+//      .map { ContextData(persisted: $0) } ?? []
+    contextManager = ContextManager(handlers: [])
 
     // Create check out/in
     let lastKnownRealmState = realm.value?.object(ofType: RealmSetTransitionState.self,

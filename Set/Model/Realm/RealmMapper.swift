@@ -418,28 +418,28 @@ extension SetOptimizerData: Persistable {
   }
 }
 
-extension ContextData: Persistable {
-
-  internal init(persisted: RealmContextData) {
-    self.init(id: persisted.id,
-              matchCount: persisted.matchCount,
-              latestMatch: persisted.latestMatch,
-              validAfter: persisted.validAfter)
-  }
-
-  var persistableRepresentation: RealmContextData {
-    let model = RealmContextData()
-    model.id = id
-    model.matchCount = matchCount
-    model.latestMatch = latestMatch
-    model.validAfter = validAfter
-    return model
-  }
-
-  func delete(persisted: RealmContextData) {
-    persisted.realm?.delete(persisted)
-  }
-}
+//extension ContextData: Persistable {
+//
+//  internal init(persisted: RealmContextData) {
+//    self.init(id: persisted.id,
+//              matchCount: persisted.matchCount,
+//              latestMatch: persisted.latestMatch,
+//              validAfter: persisted.validAfter)
+//  }
+//
+//  var persistableRepresentation: RealmContextData {
+//    let model = RealmContextData()
+//    model.id = id
+//    model.matchCount = matchCount
+//    model.latestMatch = latestMatch
+//    model.validAfter = validAfter
+//    return model
+//  }
+//
+//  func delete(persisted: RealmContextData) {
+//    persisted.realm?.delete(persisted)
+//  }
+//}
 
 struct RealmMapper {
   var realm: Realm

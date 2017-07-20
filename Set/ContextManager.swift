@@ -2,12 +2,6 @@ import Foundation
 import RxSwift
 import CoreLocation
 
-internal struct ContextHandler {
-  let id: String
-  let context: [Context]
-  let timing: NotificationTiming
-}
-
 internal final class ContextManager {
 
   private(set) var state: [String : State] = [:]
@@ -18,19 +12,19 @@ internal final class ContextManager {
     .share()
   let latestStateCollection: Variable<StateCollection?> = Variable(nil)
 
-  private var registry: [String : (ContextHandler, () -> Void)] = [:]
+  private var registry: [String : (() -> Void)] = [:]
 
-  private(set) var contextData: [String : ContextData] = [:]
-  lazy private(set) var contextDataUpdates: Observable<SketchUpdate<ContextData>> = self.latestContextDataUpdate
+  private(set) var handlers: [String : ContextHandler] = [:]
+  lazy private(set) var handlerUpdates: Observable<SketchUpdate<ContextHandler>> = self.latestHandlerUpdate
     .asObservable()
     .filter { $0 != nil }
     .map { $0! }
     .share()
-  private let latestContextDataUpdate: Variable<SketchUpdate<ContextData>?> = Variable(nil)
+  private let latestHandlerUpdate: Variable<SketchUpdate<ContextHandler>?> = Variable(nil)
 
-  init(contextData: [ContextData]) {
-    for data in contextData {
-      self.contextData[data.id] = data
+  init(handlers: [ContextHandler]) {
+    for handler in handlers {
+      self.handlers[handler.id] = handler
     }
   }
 
@@ -43,17 +37,17 @@ internal final class ContextManager {
   ///   - handler: A ContextHandler
   ///   - callback: Closure that will be called when the ContextHandler's context is matched
   func registerHandler(withId id: String, handler: ContextHandler, with callback: @escaping () -> Void) {
-    registry[id] = (handler, callback)
+    registry[id] = callback
 
-    // Handle context data
-    if contextData[id] == nil {
-      let data = ContextData(id: id)
-      contextData[id] = data
+    // Add the handler if it hasn't already been added from init
+    // (This allows us to maintain history for this context via realm)
+    if handlers[id] == nil {
+      handlers[id] = handler
 
-      // Send an update
-      var update = SketchUpdate<ContextData>()
-      update.added.insert(data)
-      latestContextDataUpdate.value = update
+      // Send addition update
+      var update = SketchUpdate<ContextHandler>()
+      update.added.insert(handler)
+      latestHandlerUpdate.value = update
     }
   }
 
@@ -64,28 +58,30 @@ internal final class ContextManager {
   func unregisterHandler(withId id: String) {
     registry.removeValue(forKey: id)
 
-    // Handle context data
-    guard let data = contextData[id] else { return }
-    contextData.removeValue(forKey: id)
+    guard let handler = handlers[id] else { return }
 
-    // Send an update
-    var update = SketchUpdate<ContextData>()
-    update.removed.insert(data)
-    latestContextDataUpdate.value = update
+    // Send removal update
+    var update = SketchUpdate<ContextHandler>()
+    update.removed.insert(handler)
+    latestHandlerUpdate.value = update
+
+    // Finally, remove the handler
+    handlers.removeValue(forKey: id)
   }
 
   /// Unregisters all registered ContextHandlers and their associatecd callbacks
   func unregisterAllHandlers() {
     registry.removeAll()
 
-    // Handle context data
-    for (_, data) in contextData {
-      // Send an update
-      var update = SketchUpdate<ContextData>()
-      update.removed.insert(data)
-      latestContextDataUpdate.value = update
+    // Send removal updates
+    for (_, handler) in handlers {
+      var update = SketchUpdate<ContextHandler>()
+      update.removed.insert(handler)
+      latestHandlerUpdate.value = update
     }
-    contextData.removeAll()
+
+    // Finally, remove all handlers
+    handlers.removeAll()
   }
 
   /// Returns a Bool indicating whether or not the provides contexts are currenty matched.
@@ -174,21 +170,16 @@ internal final class ContextManager {
 
   /// Generate current state from core and model output features.
   func next(_ features: [String : SetFeature]) {
-    let now = Date()
 
     // Handle place states
     if let arrival = SetSDK.instance.checkOutIn.arrival.value,
        let arriveId = arrival.id,
        let place = SetSDK.instance.placesSketch.find(byId: arriveId) {
-      var start: Date = Date()
-      if state["arrival"]?.id == place.id {
-        start = state["arrival"]?.bounds.rawBounds.start ?? Date()
-      }
       let place = Place(id: place.id,
                         location: CLLocationCoordinate2D(latitude: place.median[1],
                                                          longitude: place.median[0]),
                         label: place.label)
-      state["arrival"] = .place(data: (place: place, bounds: .current(start: start, end: nil), confidence: 1))
+      state["arrival"] = .place(data: (place: place, bounds: .current(start: arrival.start, end: nil), confidence: 1))
     } else {
       state.removeValue(forKey: "arrival")
     }
@@ -196,15 +187,11 @@ internal final class ContextManager {
     if let departure = SetSDK.instance.checkOutIn.departure.value,
        let departureId = departure.id,
        let place = SetSDK.instance.placesSketch.find(byId: departureId) {
-      var start: Date = now
-      if state["departure"]?.id == place.id {
-        start = state["departure"]?.bounds.rawBounds.start ?? now
-      }
       let place = Place(id: place.id,
                         location: CLLocationCoordinate2D(latitude: place.median[1],
                                                          longitude: place.median[0]),
                         label: place.label)
-      state["departure"] = .place(data: (place: place, bounds: .current(start: start, end: nil), confidence: 1))
+      state["departure"] = .place(data: (place: place, bounds: .current(start: departure.start, end: nil), confidence: 1))
     } else {
       state.removeValue(forKey: "departure")
     }
@@ -360,62 +347,55 @@ internal final class ContextManager {
 
   private func matchHandlers() {
     let now = Date()
-    var matching: [(ContextHandler, () -> Void)] = []
+    var matching: [String] = []
 
-    // Check each registered context for a current or delayed match
-    for (id, registration) in registry {
-      guard let data = contextData[id] else { continue }
-      let handler = registration.0
+    // Check each handler for a current or delayed match
+    for (id, handler) in handlers {
+      var updated = handler
       let isMatch = match(context: handler.context)
       switch handler.timing {
       case .upon:
         if isMatch {
-          matching.append(registration)
+          matching.append(id)
         }
       case let .after(delay):
         if isMatch {
-          // First time match or got another match before delay expired. Reset.
-          let updatedData = data.update(validAfter: now.addingTimeInterval(delay.rawValue))
-          contextData[id] = updatedData
+          matching.append(id)
 
-          // Send an update
-          var update = SketchUpdate<ContextData>()
-          update.changed.insert(updatedData)
-          latestContextDataUpdate.value = update
-
-          continue
-        }
-
-        // If an old match, check to see if enough time has passed
-        if let validAfter = data.validAfter, now.timeIntervalSince(validAfter) >= 0 {
-          // Reset after date
-          let updatedData = data.update(validAfter: nil)
-          contextData[id] = updatedData
-
-          // Send an update
-          var update = SketchUpdate<ContextData>()
-          update.changed.insert(updatedData)
-          latestContextDataUpdate.value = update
-
-          matching.append(registration)
+          // Check if this is a first time match
+          if handler.notifyAfter == nil {
+            updated = updated.update(notifyAfter: now.addingTimeInterval(delay.rawValue))
+          }
         }
       }
+
+      if matching.contains(id) {
+        // Mark handler as matched
+        updated = updated.match(true)
+
+        if updated.notifyAfter == nil || now.timeIntervalSince(updated.notifyAfter ?? now) > 0 {
+          notify(handler: updated)
+          updated = updated.update(notified: true)
+        }
+
+      } else {
+        // Mark handler as not matched
+        updated = updated.match(false)
+      }
+
+      // Send change update
+      var update = SketchUpdate<ContextHandler>()
+      update.changed.insert(updated)
+      latestHandlerUpdate.value = update
+
+      handlers[id] = updated
     }
+  }
 
-    // For each match, update it's match count and call it's handler
-    for match in matching {
-      guard let data = contextData[match.0.id] else { continue }
-      let updatedData = data.incrementMatchCount()
-      contextData[match.0.id] = updatedData
-
-      // Send an update
-      var update = SketchUpdate<ContextData>()
-      update.changed.insert(updatedData)
-      latestContextDataUpdate.value = update
-
-      // TODO: send a matched event to remote?
-
-      match.1()
-    }
+  private func notify(handler: ContextHandler) {
+    guard
+      let callback = registry[handler.id],
+      !handler.notified else { return }
+    callback()
   }
 }
