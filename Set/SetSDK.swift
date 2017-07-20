@@ -558,7 +558,7 @@ public class SetSDK {
         self.featureManager.next()
 
         // Update current dwell time
-        self.currentDwellTime.value = self.getDwellTimeDuration()
+        self.currentDwellTime.value = SetSDK.getDwellTimeDuration()
       })
       .addDisposableTo(disposeBag)
 

@@ -2,6 +2,7 @@ import Foundation
 import CoreLocation
 
 public extension SetSDK {
+
   internal func getPlaceLabel(fromPlaceId id: String) -> String? {
     return SetSDK.instance.placesSketch.find(byId: id)?.label
   }
