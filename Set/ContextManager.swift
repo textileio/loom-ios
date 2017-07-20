@@ -347,40 +347,44 @@ internal final class ContextManager {
 
   private func matchHandlers() {
     let now = Date()
-    var matching: [String] = []
 
     // Check each handler for a current or delayed match
     for (id, handler) in handlers {
       var updated = handler
-      let isMatch = match(context: handler.context)
-      switch handler.timing {
-      case .upon:
-        if isMatch {
-          matching.append(id)
-        }
-      case let .after(delay):
-        if isMatch {
-          matching.append(id)
 
-          // Check if this is a first time match
-          if handler.notifyAfter == nil {
+      if match(context: handler.context) {
+        // Update handler date matched
+        updated = updated.update(matched: now)
+
+        // Handle timing
+        switch handler.timing {
+        case .upon:
+
+          // Check if we've already notified
+          if !handler.notified {
+            // All clear, notify
+            notify(handler: updated)
+            updated = updated.update(notified: true)
+          }
+
+        case let .after(delay):
+
+          // Check if this is the first match
+          if let notifyAfter = handler.notifyAfter {
+            // If we haven't already notified and enough time has passed, notify
+            if !handler.notified && now.timeIntervalSince(notifyAfter) > 0 {
+              notify(handler: updated)
+              updated = updated.update(notified: true)
+            }
+          } else {
+            // Set notify after
             updated = updated.update(notifyAfter: now.addingTimeInterval(delay.rawValue))
           }
         }
-      }
-
-      if matching.contains(id) {
-        // Mark handler as matched
-        updated = updated.match(true)
-
-        if updated.notifyAfter == nil || now.timeIntervalSince(updated.notifyAfter ?? now) > 0 {
-          notify(handler: updated)
-          updated = updated.update(notified: true)
-        }
-
       } else {
-        // Mark handler as not matched
-        updated = updated.match(false)
+
+        // Not / no longer a match, reset notified status
+        updated = updated.update(notified: false).update(notifyAfter: nil)
       }
 
       // Send change update

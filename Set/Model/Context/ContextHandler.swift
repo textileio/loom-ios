@@ -32,19 +32,15 @@ internal struct ContextHandler: Sketchable {
     self.notifyAfter = notifyAfter
   }
 
-  func match(_ match: Bool) -> ContextHandler {
-    if match {
-      return ContextHandler(id: id, context: context, timing: timing, matched: Date(), matchCount: matchCount + 1, notified: notified, notifyAfter: notifyAfter)
-    } else {
-      return ContextHandler(id: id, context: context, timing: timing, matched: matched, matchCount: matchCount, notified: false, notifyAfter: nil)
-    }
+  func update(matched: Date) -> ContextHandler {
+    return ContextHandler(id: id, context: context, timing: timing, matched: matched, matchCount: matchCount + 1, notified: notified, notifyAfter: notifyAfter)
   }
 
-  func update(notifyAfter: Date) -> ContextHandler {
-    return ContextHandler(id: id, context: context, timing: timing, matched: matched, matchCount: matchCount, notified: false, notifyAfter: notifyAfter)
+  func update(notifyAfter: Date?) -> ContextHandler {
+    return ContextHandler(id: id, context: context, timing: timing, matched: matched, matchCount: matchCount, notified: notified, notifyAfter: notifyAfter)
   }
 
   func update(notified: Bool) -> ContextHandler {
-    return ContextHandler(id: id, context: context, timing: timing, matched: matched, matchCount: matchCount, notified: true, notifyAfter: notifyAfter)
+    return ContextHandler(id: id, context: context, timing: timing, matched: matched, matchCount: matchCount, notified: notified, notifyAfter: notifyAfter)
   }
 }
