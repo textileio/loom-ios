@@ -33,8 +33,8 @@ class TripMonitor: NSObject {
 
     process(location: location, withRadius: 1000)
 
-    locationManager.allowsBackgroundLocationUpdates = true
-    locationManager.pausesLocationUpdatesAutomatically = false
+    //locationManager.allowsBackgroundLocationUpdates = true
+    //locationManager.pausesLocationUpdatesAutomatically = false
     locationManager.delegate = self
 
     locationManager.startMonitoringSignificantLocationChanges()
