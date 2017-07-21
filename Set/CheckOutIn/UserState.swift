@@ -23,6 +23,7 @@ struct DwellSummary {
 class UserState {
 
   // TODO: Handle merges and deletions!!!
+  // TODO: Should there be a max limit on trip durtation/dwell time?
 
   enum State {
     case place(cluster: Cluster, begin: Date)
@@ -69,6 +70,28 @@ class UserState {
       let location = CLLocation(coordinate: coord, altitude: 0, horizontalAccuracy: event.horizontalAccuray, verticalAccuracy: 0, timestamp: event.timestamp)
       let tripMonitor = TripMonitor(location: location)
       currentState.value = .trip(beginning: event.timestamp, from: place, tripMonitor: tripMonitor)
+    }
+  }
+
+  // We'll leave the completed trip and well states alone for now. Anyone interested in
+  // that data has already consumed it by now, and should handle cluster removals and merges on their own.
+
+  // TODO: Verify that Cluster being a reference type guarantees that updates to a Cluster upstream are visible
+  // in our references to the same cluster here.
+
+  func handleMerge(_ merged: SketchUpdate<Cluster>.MergedItems) {
+    if case .place(let currentPlace, let currentBegin) = currentState.value, currentPlace.id == merged.removed.id {
+      currentState.value = .place(cluster: merged.updated, begin: currentBegin)
+    } else if case .trip(let beginning, let from, let monitor) = currentState.value, from.id == merged.removed.id {
+      currentState.value = .trip(beginning: beginning, from: merged.updated, tripMonitor: monitor)
+    }
+  }
+
+  func handleRemove(place: Cluster) {
+    if case .place(let currentPlace, _) = currentState.value, currentPlace.id == place.id {
+      currentState.value = .unknown
+    } else if case .trip(_, let from, _) = currentState.value, from.id == place.id {
+      currentState.value = .unknown
     }
   }
 
