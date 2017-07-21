@@ -6,7 +6,7 @@ extension ObservableType where Self.E == SketchUpdate<Cluster> {
     return self
       .flatMap { placesSketchUpdate -> Observable<SketchUpdate<Transition>> in
         let transitionsMerges = placesSketchUpdate.merged.map { merge -> SketchUpdate<Transition> in
-          return transitionsSketch.merge(merge.0.id, with: merge.1.id)
+          return transitionsSketch.merge(merge.updated.id, with: merge.removed.id)
         }
         return Observable.from(transitionsMerges)
       }

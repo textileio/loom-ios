@@ -12,8 +12,8 @@ extension ObservableType where Self.E == SketchUpdate<Transition> {
         // i can't tell yet...
         } else if let merged = update.merged.first,
           let currentLatest = currentLatest,
-          (currentLatest.0.id == merged.0.id || currentLatest.0.id == merged.1.id) {
-          transition = merged.0
+          (currentLatest.0.id == merged.updated.id || currentLatest.0.id == merged.removed.id) {
+          transition = merged.updated
         }
 
         guard

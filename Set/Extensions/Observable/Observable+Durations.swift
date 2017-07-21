@@ -15,7 +15,7 @@ extension ObservableType where Self.E == SketchUpdate<Transition> {
         }
 
         let mergeDurationUpdates = transitionsUpdate.merged.map { merge -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) in
-          let result = durationsSketch.merge(merge.0.id, withId: merge.1.id)
+          let result = durationsSketch.merge(merge.updated.id, withId: merge.removed.id)
           return result
         }
         
@@ -39,7 +39,7 @@ extension ObservableType where Self.E == SketchUpdate<Cluster> {
     return self
       .flatMap { placesSketchUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
         let mergeDurationUpdates = placesSketchUpdate.merged.map { merge in
-          return sketch.merge(merge.0.id, withId: merge.1.id)
+          return sketch.merge(merge.updated.id, withId: merge.removed.id)
         }
         return Observable.from(mergeDurationUpdates)
       }

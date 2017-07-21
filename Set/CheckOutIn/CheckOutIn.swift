@@ -251,10 +251,10 @@ class SetCheckOutIn {
     }
   }
 
-  func handleMerge(_ merged: (Cluster, Cluster)) {
+  func handleMerge(_ merged: SketchUpdate<Cluster>.MergedItems) {
 
-    if let lastKnown = lastKnownState.value, lastKnown.id == merged.1.id {
-      lastKnownState.value = lastKnown.update(id: merged.0.id)
+    if let lastKnown = lastKnownState.value, lastKnown.id == merged.removed.id {
+      lastKnownState.value = lastKnown.update(id: merged.updated.id)
       // make sure we weren't tracking two of the same state
       if let uncertain = uncertainState.value, lastKnownState.value?.id == uncertain.id {
         // Calculate the time passed since we left the last known place and returned to there
@@ -268,8 +268,8 @@ class SetCheckOutIn {
       }
     }
 
-    if let uncertain = uncertainState.value, uncertain.id == merged.1.id {
-      uncertainState.value = uncertain.update(id: merged.0.id)
+    if let uncertain = uncertainState.value, uncertain.id == merged.removed.id {
+      uncertainState.value = uncertain.update(id: merged.updated.id)
       if let lastKnown = lastKnownState.value, uncertainState.value?.id == lastKnown.id {
         let timeGap = calendar.dateComponents([.minute], from: lastKnown.end, to: uncertain.start).minute!
         if timeGap < maximumStateGapThreshold {
@@ -281,12 +281,12 @@ class SetCheckOutIn {
       }
     }
 
-    if lastState.value?.id == merged.1.id {
-      lastState.value = lastState.value?.update(id: merged.0.id)
+    if lastState.value?.id == merged.removed.id {
+      lastState.value = lastState.value?.update(id: merged.updated.id)
     }
 
-    if let arrived = arrival.value, arrived.id == merged.1.id {
-      arrival.value = arrival.value?.update(id: merged.0.id)
+    if let arrived = arrival.value, arrived.id == merged.removed.id {
+      arrival.value = arrival.value?.update(id: merged.updated.id)
     }
   }
 
