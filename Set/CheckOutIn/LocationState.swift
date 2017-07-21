@@ -20,7 +20,7 @@ struct DwellSummary {
   }
 }
 
-class UserState {
+class LocationState {
 
   // TODO: Handle merges and deletions!!!
   // TODO: Should there be a max limit on trip durtation/dwell time?

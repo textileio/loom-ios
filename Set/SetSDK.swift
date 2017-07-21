@@ -93,7 +93,7 @@ public class SetSDK {
 
   internal let contextManager = ContextManager()
 
-  internal var userState: UserState!
+  internal var locationState: LocationState!
   internal var checkOutIn: SetCheckOutIn!
   internal var placesSketch: Clusters!
   internal var transitionsSketch: Transitions!
@@ -326,7 +326,15 @@ public class SetSDK {
       }
     }
 
-    foo.bind(onNext: userState.update).disposed(by: disposeBag)
+    foo.bind(onNext: locationState.update).disposed(by: disposeBag)
+
+    locationState.completedTrip.asObservable()
+      .filter { $0 != nil }
+      .map { $0! }
+      .subscribe(onNext: { summary in
+        print(summary)
+      })
+      .disposed(by: disposeBag)
 
     // Update CheckOutIn with placeUpdates
     let checkOutInAdditions = placesUpdates
@@ -636,7 +644,7 @@ public class SetSDK {
                                                 forPrimaryKey: "SetArrivalStatus")?.status ?? false
 
     checkOutIn = SetCheckOutIn(lastKnownState: lastKnownState, uncertainState: uncertainState, arrivalStatus: lastArrivalStatus)
-    userState = UserState()
+    locationState = LocationState()
 
     // Create sketches
     let places: [Cluster] = realm.value?.objects(RealmPlace.self).map { Cluster(persisted: $0) } ?? []
