@@ -3,8 +3,8 @@ import CoreLocation
 
 public extension SetSDK {
 
-  internal func getNow() -> (state: State, timestamp: Date) {
-    var state: State = .unknown
+  internal func getNow() -> (state: PlaceContextState?, timestamp: Date) {
+    var state: PlaceContextState?
     guard checkOutIn != nil else { return (state, Date()) }
 
     let currentStates = checkOutIn.getCurrent()
@@ -26,17 +26,19 @@ public extension SetSDK {
                                                          longitude: lastKnownPlace.median[0]),
                         label: label)
 
-      state = .place(data: (place: place, bounds: stateBounds, confidence: 1.0))
+      state = PlaceContextState(bounds: stateBounds, confidence: 1.0, place: place)
 
       // Check for recent data to see if we are still here
-      if let end = state.bounds.rawBounds.end, lastKnownTransitionState.end.timeIntervalSinceNow < 60 * 10.0 {
+      if let end = state?.bounds.rawBounds.end,
+         let id = state?.place.id,
+         lastKnownTransitionState.end.timeIntervalSinceNow < 60 * 10.0 {
 
         // If we are here, use the predicted next to guess when we leave
-        let prediction = nextFromMarkov(leftId: state.id, duration: state.bounds.duration, time: end, knownEndTime: false)
+        let prediction = nextFromMarkov(leftId: id, duration: state?.bounds.duration, time: end, knownEndTime: false)
         if prediction.count > 0 {
-          let endPrediction = TimePrediction(prediction[0].leftEnd, window: 3600, confidence: prediction[0].probability)
+          let endPrediction = DatePrediction(prediction[0].leftEnd, window: 3600, confidence: prediction[0].probability)
           stateBounds = .current(start: lastKnownTransitionState.start, end: endPrediction)
-          state = .place(data: (place: place, bounds: stateBounds, confidence: 1.0))
+          state = PlaceContextState(bounds: stateBounds, confidence: 1.0, place: place)
         }
       }
     }

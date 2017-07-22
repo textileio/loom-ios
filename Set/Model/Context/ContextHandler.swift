@@ -12,35 +12,25 @@ internal struct ContextHandler: Sketchable {
 
   let id: String
   let context: [Context]
-  let timing: NotificationTiming
-  let matched: Date?
-  let matchCount: Int
-  let notified: Bool
-  let notifyAfter: Date?
+  let timing: EventTiming
+  var start: Date?
+  var end: Date?
+  var matched: Bool
+  var matchCount: Int
+  var notifyStartAfter: Date?
 
   public var hashValue: Int {
     return id.hashValue
   }
 
-  init(id: String, context: [Context], timing: NotificationTiming = .upon, matched: Date? = nil, matchCount: Int = 0, notified: Bool = false, notifyAfter: Date? = nil) {
+  init(id: String, context: [Context], timing: EventTiming = .upon, start: Date? = nil, end: Date? = nil, matched: Bool = false, matchCount: Int = 0, notifyStartAfter: Date? = nil) {
     self.id = id
     self.context = context
     self.timing = timing
+    self.start = start
+    self.end = end
     self.matched = matched
     self.matchCount = matchCount
-    self.notified = notified
-    self.notifyAfter = notifyAfter
-  }
-
-  func update(matched: Date) -> ContextHandler {
-    return ContextHandler(id: id, context: context, timing: timing, matched: matched, matchCount: matchCount + 1, notified: notified, notifyAfter: notifyAfter)
-  }
-
-  func update(notifyAfter: Date?) -> ContextHandler {
-    return ContextHandler(id: id, context: context, timing: timing, matched: matched, matchCount: matchCount, notified: notified, notifyAfter: notifyAfter)
-  }
-
-  func update(notified: Bool) -> ContextHandler {
-    return ContextHandler(id: id, context: context, timing: timing, matched: matched, matchCount: matchCount, notified: notified, notifyAfter: notifyAfter)
+    self.notifyStartAfter = notifyStartAfter
   }
 }

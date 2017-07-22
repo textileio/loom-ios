@@ -175,7 +175,7 @@ extension SetSDK {
           finalResults.append(
             MarkovPrediction(leftId: row.leftId,
                              rightId: row.rightId,
-                             arrival: TimePrediction(
+                             arrival: DatePrediction(
                               row.arrivalTime,
                               confidence: row.rightTemporalP),
                              probability: pRL,
@@ -186,7 +186,7 @@ extension SetSDK {
         finalResults.append(
           MarkovPrediction(leftId: row.leftId,
                            rightId: row.rightId,
-                           arrival: TimePrediction(
+                           arrival: DatePrediction(
                             row.arrivalTime,
                             confidence: row.rightTemporalP),
                            probability: pRL,

@@ -6,10 +6,17 @@ public extension SetSDK {
   /// registered will replace the previous registration and event handler.
   ///
   /// - Parameters:
+  ///   - context: A list of Context to match
+  ///   - delay: Delay the delivery of the start ContextEvent
   ///   - id: A string identifier
-  ///   - context: Context list
-  ///   - callback: Closure that will be called when context is matched
-  public static func on(_ id: String, context: Context..., timing: NotificationTiming = .upon, eventHandler: @escaping () -> Void) {
+  ///   - callback: Closure that will be called with ContextEvent(s)
+  public static func on(_ context: Context..., delay: EventDelay? = nil, id: String, eventHandler: @escaping (ContextEvent) -> Void) {
+    let timing: EventTiming
+    if let delay = delay {
+      timing = .after(delay: delay)
+    } else {
+      timing = .upon
+    }
     let handler = ContextHandler(id: id, context: context, timing: timing)
     SetSDK.instance.contextManager.registerHandler(withId: id, handler: handler, with: eventHandler)
   }
@@ -18,7 +25,7 @@ public extension SetSDK {
   /// After unregistering, the event handler will no longer be called.
   ///
   /// - Parameter id: An id corresponding to the event handler to be unregistered
-  public static func remove(_ id: String) {
+  public static func remove(byId id: String) {
     SetSDK.instance.contextManager.unregisterHandler(withId: id)
   }
 

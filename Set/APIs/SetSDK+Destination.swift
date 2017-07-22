@@ -10,11 +10,11 @@ public extension SetSDK {
    - parameter minDistance: (Optional) meters to closest possible destination in response
    - parameter maxDistance: (Optional) meters to most distant possible destination in response
    - parameter depth: (Optional) number of possible destinations to return (default: 3)
-   - returns: Array<TripData> orderd by their a ranked likelihood
+   - returns: Array<TripContextState> ordered by their a ranked likelihood
    Example:
    let nextDestinations = SetSDK.getDestination(from: currentLocation, atTime: Date())
    */
-  public static func getDestination(from: CLLocationCoordinate2D, atTime time: Date = Date(), minDistance: Double? = nil, maxDistance: Double? = 50000, depth: Int = 3) -> [TripData]? {
+  public static func getDestination(from: CLLocationCoordinate2D, atTime time: Date = Date(), minDistance: Double? = nil, maxDistance: Double? = 50000, depth: Int = 3) -> [TripContextState]? {
     let set = SetSDK.instance
     var predictions = set.allNextFromMarkovPoint(location: from,
                                                  time: time,
@@ -22,7 +22,7 @@ public extension SetSDK {
                                                  forcePrediction: false,
                                                  minDistanceInMeters: minDistance,
                                                  maxDistanceInMeters: maxDistance)
-    var results = [TripData]()
+    var results = [TripContextState]()
     for i in 0..<predictions.count {
       let best = predictions[i]
       if let existingSketchPlace = set.placesSketch.find(byId: best.rightId) {
@@ -50,9 +50,9 @@ public extension SetSDK {
                               label: nextLabel)
 
         let tripId = set.transitionsSketch.getId(leftId: best.leftId!, rightId: existingSketchPlace.id)
-        let trip = Trip(id: tripId, start: startPlace, startTime: time, end: nextPlace, endTime: best.arrival.date, mode: .unknown)
-
-        results.append((trip: trip, bounds: .current(start: time, end: best.arrival), confidence: best.probability))
+        let trip = Trip(id: tripId, start: startPlace, end: nextPlace, mode: .unknown)
+        let state = TripContextState(bounds: .current(start: time, end: best.arrival), confidence: best.probability, trip: trip)
+        results.append(state)
         // limits the options we send back
         if results.count == depth {
           return results

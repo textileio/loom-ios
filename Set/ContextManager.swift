@@ -4,15 +4,14 @@ import CoreLocation
 
 internal final class ContextManager {
 
-  private(set) var state: [String : State] = [:]
-  lazy private(set) var stateCollection: Observable<StateCollection> = self.latestStateCollection
+  lazy private(set) var state: Observable<ContextStateCollection> = self.latestState
     .asObservable()
     .filter { $0 != nil }
     .map { $0! }
     .share()
-  let latestStateCollection: Variable<StateCollection?> = Variable(nil)
+  let latestState: Variable<ContextStateCollection?> = Variable(nil)
 
-  private var registry: [String : (() -> Void)] = [:]
+  private var registry: [String : ((ContextEvent) -> Void)] = [:]
 
   private(set) var handlers: [String : ContextHandler] = [:]
   lazy private(set) var handlerUpdates: Observable<SketchUpdate<ContextHandler>> = self.latestHandlerUpdate
@@ -35,8 +34,8 @@ internal final class ContextManager {
   /// - Parameters:
   ///   - id: A string identifier
   ///   - handler: A ContextHandler
-  ///   - callback: Closure that will be called when the ContextHandler's context is matched
-  func registerHandler(withId id: String, handler: ContextHandler, with callback: @escaping () -> Void) {
+  ///   - callback: Closure that will be called with ContextEvent(s)
+  func registerHandler(withId id: String, handler: ContextHandler, with callback: @escaping (ContextEvent) -> Void) {
     registry[id] = callback
 
     // Add the handler if it hasn't already been added from init
@@ -88,80 +87,82 @@ internal final class ContextManager {
   ///
   /// - Parameter context: Context list to match against
   func match(context: [Context]) -> Bool {
+    guard let state = latestState.value else { return false }
+
     for entry in context {
       switch entry {
 
       case .arrivedAt(let type):
         guard
-          let place = state["arrival"],
-          match(placeType: type, state: place)
+          let place = state.arrival?.place,
+          match(placeType: type, place: place)
           else { return false }
 
       case .departedFrom(let type):
         guard
-          let place = state["departure"],
-          match(placeType: type, state: place)
+          let place = state.departure?.place,
+          match(placeType: type, place: place)
           else { return false }
 
       case let .onTrip(type, from, to):
         guard
-          let trip = state["trip"],
-          match(tripType: type, from: from, to: to, state: trip)
+          let trip = state.trip?.trip,
+          match(tripType: type, from: from, to: to, trip: trip)
           else { return false }
 
       case .onWifi:
-        guard state["wifi"] != nil else { return false }
+        guard state.wifi != nil else { return false }
 
       case .notOnWifi:
-        guard state["wifi"] == nil else { return false }
+        guard state.wifi == nil else { return false }
 
       case .onCell:
-        guard state["cell"] != nil else { return false }
+        guard state.cell != nil else { return false }
 
       case .notOnCell:
-        guard state["cell"] == nil else { return false }
+        guard state.cell == nil else { return false }
 
       case .reachable:
-        guard state["reachable"] != nil else { return false }
+        guard state.reachable != nil else { return false }
 
       case .notReachable:
-        guard state["reachable"] == nil else { return false }
+        guard state.reachable == nil else { return false }
 
       case .pluggedIn:
-        guard state["pluggedIn"] != nil else { return false }
+        guard state.pluggedIn != nil else { return false }
 
       case .notPluggedIn:
-        guard state["pluggedIn"] == nil else { return false }
+        guard state.pluggedIn == nil else { return false }
 
       case .moving:
-        guard state["moving"] != nil else { return false }
+        guard state.moving != nil else { return false }
 
       case .notMoving:
-        guard state["moving"] == nil else { return false }
+        guard state.moving == nil else { return false }
 
       case .walking:
-        guard state["walking"] != nil else { return false }
+        guard state.walking != nil else { return false }
 
       case .notWalking:
-        guard state["walking"] == nil else { return false }
+        guard state.walking == nil else { return false }
 
       case .running:
-        guard state["running"] != nil else { return false }
+        guard state.running != nil else { return false }
 
       case .notRunning:
-        guard state["running"] == nil else { return false }
+        guard state.running == nil else { return false }
 
       case .cycling:
-        guard state["cycling"] != nil else { return false }
+        guard state.cycling != nil else { return false }
 
       case .notCycling:
-        guard state["cycling"] == nil else { return false }
+        guard state.cycling == nil else { return false }
 
       case .automotive:
-        guard state["automotive"] != nil else { return false }
+        guard state.automotive != nil else { return false }
 
       case .notAutomotive:
-        guard state["automotive"] == nil else { return false }
+        guard state.automotive == nil else { return false }
 
       }
     }
@@ -170,30 +171,40 @@ internal final class ContextManager {
 
   /// Generate current state from core and model output features.
   func next(_ features: [String : SetFeature]) {
+    let lastState = latestState.value
+    var arrival: PlaceContextState?
+    var departure: PlaceContextState?
+    var trip: TripContextState?
+    var wifi: ContextState?
+    var cell: ContextState?
+    var reachable: ContextState?
+    var pluggedIn: ContextState?
+    var stationary: ContextState?
+    var moving: ContextState?
+    var walking: ContextState?
+    var running: ContextState?
+    var cycling: ContextState?
+    var automotive: ContextState?
 
     // Handle place states
-    if let arrival = SetSDK.instance.checkOutIn.arrival.value,
-       let arriveId = arrival.id,
+    if let setArrival = SetSDK.instance.checkOutIn.arrival.value,
+       let arriveId = setArrival.id,
        let place = SetSDK.instance.placesSketch.find(byId: arriveId) {
       let place = Place(id: place.id,
                         location: CLLocationCoordinate2D(latitude: place.median[1],
                                                          longitude: place.median[0]),
                         label: place.label)
-      state["arrival"] = .place(data: (place: place, bounds: .current(start: arrival.start, end: nil), confidence: 1))
-    } else {
-      state.removeValue(forKey: "arrival")
+      arrival = PlaceContextState(bounds: .current(start: setArrival.start, end: nil), confidence: 1, place: place)
     }
 
-    if let departure = SetSDK.instance.checkOutIn.departure.value,
-       let departureId = departure.id,
+    if let setDeparture = SetSDK.instance.checkOutIn.departure.value,
+       let departureId = setDeparture.id,
        let place = SetSDK.instance.placesSketch.find(byId: departureId) {
       let place = Place(id: place.id,
                         location: CLLocationCoordinate2D(latitude: place.median[1],
                                                          longitude: place.median[0]),
                         label: place.label)
-      state["departure"] = .place(data: (place: place, bounds: .current(start: departure.start, end: nil), confidence: 1))
-    } else {
-      state.removeValue(forKey: "departure")
+      departure = PlaceContextState(bounds: .current(start: setDeparture.start, end: nil), confidence: 1, place: place)
     }
 
     // TODO: Handle trip state
@@ -203,26 +214,20 @@ internal final class ContextManager {
 
     // Update wifi
     if let reachability = reachability, reachability.intVector[0] == 1 {
-      let start: Date = state["wifi"]?.bounds.rawBounds.start ?? Date()
-      state["wifi"] = .wifi(bounds: .current(start: start, end: nil))
-    } else {
-      state.removeValue(forKey: "wifi")
+      let start: Date = lastState?.wifi?.bounds.rawBounds.start ?? Date()
+      wifi = ContextState(bounds: .current(start: start, end: nil), confidence: 1)
     }
 
     // Update cell
     if let reachability = reachability, reachability.intVector[1] == 1 {
-      let start: Date = state["cell"]?.bounds.rawBounds.start ?? Date()
-      state["cell"] = .cell(bounds: .current(start: start, end: nil))
-    } else {
-      state.removeValue(forKey: "cell")
+      let start: Date = lastState?.cell?.bounds.rawBounds.start ?? Date()
+      cell = ContextState(bounds: .current(start: start, end: nil), confidence: 1)
     }
 
     // Update reachable
     if let reachability = reachability, reachability.intVector[0] == 1 || reachability.intVector[1] == 1 {
-      let start: Date = state["reachable"]?.bounds.rawBounds.start ?? Date()
-      state["reachable"] = .reachable(bounds: .current(start: start, end: nil))
-    } else {
-      state.removeValue(forKey: "reachable")
+      let start: Date = lastState?.reachable?.bounds.rawBounds.start ?? Date()
+      reachable = ContextState(bounds: .current(start: start, end: nil), confidence: 1)
     }
 
     // Handle battery states
@@ -230,10 +235,8 @@ internal final class ContextManager {
 
     // Update pluggedIn
     if let battery = battery, battery.intVector[2] == 1 || battery.intVector[3] == 1 {
-      let start: Date = state["plugged_in"]?.bounds.rawBounds.start ?? Date()
-      state["plugged_in"] = .pluggedIn(bounds: .current(start: start, end: nil))
-    } else {
-      state.removeValue(forKey: "plugged_in")
+      let start: Date = lastState?.pluggedIn?.bounds.rawBounds.start ?? Date()
+      pluggedIn = ContextState(bounds: .current(start: start, end: nil), confidence: 1)
     }
 
     // Handle activity states
@@ -241,51 +244,53 @@ internal final class ContextManager {
 
     // Update stationary
     if let activity = activity, activity.intVector[0] == 1 {
-      let start: Date = state["stationary"]?.bounds.rawBounds.start ?? Date()
-      state["stationary"] = .stationary(bounds: .current(start: start, end: nil))
-    } else {
-      state.removeValue(forKey: "stationary")
+      let start: Date = lastState?.stationary?.bounds.rawBounds.start ?? Date()
+      stationary = ContextState(bounds: .current(start: start, end: nil), confidence: 1)
     }
 
     // Update moving
     if let activity = activity, activity.intVector[0] == 0 {
-      let start: Date = state["moving"]?.bounds.rawBounds.start ?? Date()
-      state["moving"] = .moving(bounds: .current(start: start, end: nil))
-    } else {
-      state.removeValue(forKey: "moving")
+      let start: Date = lastState?.moving?.bounds.rawBounds.start ?? Date()
+      moving = ContextState(bounds: .current(start: start, end: nil), confidence: 1)
     }
 
     // Update walking
     if let activity = activity, activity.intVector[1] == 1 {
-      let start: Date = state["walking"]?.bounds.rawBounds.start ?? Date()
-      state["walking"] = .walking(bounds: .current(start: start, end: nil))
-    } else {
-      state.removeValue(forKey: "walking")
+      let start: Date = lastState?.walking?.bounds.rawBounds.start ?? Date()
+      walking = ContextState(bounds: .current(start: start, end: nil), confidence: 1)
     }
 
     // Update running
     if let activity = activity, activity.intVector[2] == 1 {
-      let start: Date = state["running"]?.bounds.rawBounds.start ?? Date()
-      state["running"] = .running(bounds: .current(start: start, end: nil))
-    } else {
-      state.removeValue(forKey: "running")
+      let start: Date = lastState?.running?.bounds.rawBounds.start ?? Date()
+      running = ContextState(bounds: .current(start: start, end: nil), confidence: 1)
     }
 
     // Update automotive
     if let activity = activity, activity.intVector[3] == 1 {
-      let start: Date = state["automotive"]?.bounds.rawBounds.start ?? Date()
-      state["automotive"] = .automotive(bounds: .current(start: start, end: nil))
-    } else {
-      state.removeValue(forKey: "automotive")
+      let start: Date = lastState?.automotive?.bounds.rawBounds.start ?? Date()
+      automotive = ContextState(bounds: .current(start: start, end: nil), confidence: 1)
     }
 
     // Update cycling
     if let activity = activity, activity.intVector[4] == 1 {
-      let start: Date = state["cycling"]?.bounds.rawBounds.start ?? Date()
-      state["cycling"] = .cycling(bounds: .current(start: start, end: nil))
-    } else {
-      state.removeValue(forKey: "cycling")
+      let start: Date = lastState?.cycling?.bounds.rawBounds.start ?? Date()
+      cycling = ContextState(bounds: .current(start: start, end: nil), confidence: 1)
     }
+
+    latestState.value = ContextStateCollection(arrival: arrival,
+                                               departure: departure,
+                                               trip: trip,
+                                               wifi: wifi,
+                                               cell: cell,
+                                               reachable: reachable,
+                                               pluggedIn: pluggedIn,
+                                               stationary: stationary,
+                                               moving: moving,
+                                               walking: walking,
+                                               running: running,
+                                               cycling: cycling,
+                                               automotive: automotive)
 
     matchHandlers()
   }
@@ -310,42 +315,27 @@ internal final class ContextManager {
     return true
   }
 
-  private func match(placeType: PlaceType, state: State) -> Bool {
-    switch state {
-    case .place(let data):
-      guard match(placeType: placeType, place: data.place) else {
-        return false
-      }
-    default: return false
-    }
-    return true
-  }
-
-  private func match(tripType: TripType, from: PlaceType, to: PlaceType, state: State) -> Bool {
-    switch state {
-    case .trip(let data):
-      guard
-        match(placeType: from, place: data.trip.start),
-        match(placeType: to, place: data.trip.end) else {
-        return false
-      }
-      switch tripType {
-      case .any: break
-      case .walking:
-        guard data.trip.mode == .walking else { return false }
-      case .running:
-        guard data.trip.mode == .running else { return false }
-      case .cycling:
-        guard data.trip.mode == .cycling else { return false }
-      case .automotive:
-        guard data.trip.mode == .automotive else { return false }
-      }
-    default: return false
+  private func match(tripType: TripType, from: PlaceType, to: PlaceType, trip: Trip) -> Bool {
+    guard
+      match(placeType: from, place: trip.start),
+      match(placeType: to, place: trip.end)
+      else { return false }
+    switch tripType {
+    case .any: break
+    case .walking:
+      guard trip.mode == .walking else { return false }
+    case .running:
+      guard trip.mode == .running else { return false }
+    case .cycling:
+      guard trip.mode == .cycling else { return false }
+    case .automotive:
+      guard trip.mode == .automotive else { return false }
     }
     return true
   }
 
   private func matchHandlers() {
+    guard let state = latestState.value else { return }
     let now = Date()
 
     // Check each handler for a current or delayed match
@@ -353,38 +343,49 @@ internal final class ContextManager {
       var updated = handler
 
       if match(context: handler.context) {
-        // Update handler date matched
-        updated = updated.update(matched: now)
+        updated.matched = true
+        updated.matchCount += 1
 
         // Handle timing
         switch handler.timing {
         case .upon:
-
-          // Check if we've already notified
-          if !handler.notified {
-            // All clear, notify
-            notify(handler: updated)
-            updated = updated.update(notified: true)
+          if updated.start == nil {
+            // Start: Trigger start
+            updated.start = now
+            trigger(eventType: .start, handler: updated)
           }
+          // Ongoing: Trigger data
+          trigger(eventType: .data(bounds: .current(start: updated.start!, end: nil), state: state), handler: updated)
 
         case let .after(delay):
-
-          // Check if this is the first match
-          if let notifyAfter = handler.notifyAfter {
-            // If we haven't already notified and enough time has passed, notify
-            if !handler.notified && now.timeIntervalSince(notifyAfter) > 0 {
-              notify(handler: updated)
-              updated = updated.update(notified: true)
+          if let notifyStartAfter = handler.notifyStartAfter, updated.start == nil {
+            if now.timeIntervalSince(notifyStartAfter) > 0 {
+              // Started: Trigger start
+              updated.start = now
+              trigger(eventType: .start, handler: updated)
             }
           } else {
-            // Set notify after
-            updated = updated.update(notifyAfter: now.addingTimeInterval(delay.rawValue))
+            // Set start notify after date
+            updated.notifyStartAfter = now.addingTimeInterval(delay.rawValue)
+          }
+          if let start = updated.start {
+            // Ongoing: Trigger data
+            trigger(eventType: .data(bounds: .current(start: start, end: nil), state: state), handler: updated)
           }
         }
       } else {
+        if let start = updated.start {
+          // Ended: Trigger end
+          trigger(eventType: .end, handler: updated)
+          // Send final data
+          trigger(eventType: .data(bounds: .past(start: start, end: now), state: state), handler: updated)
+        }
 
-        // Not / no longer a match, reset notified status
-        updated = updated.update(notified: false).update(notifyAfter: nil)
+        // Reset
+        updated.matched = false
+        updated.start = nil
+        updated.end = nil
+        updated.notifyStartAfter = nil
       }
 
       // Send change update
@@ -396,10 +397,8 @@ internal final class ContextManager {
     }
   }
 
-  private func notify(handler: ContextHandler) {
-    guard
-      let callback = registry[handler.id],
-      !handler.notified else { return }
-    callback()
+  private func trigger(eventType: EventType, handler: ContextHandler) {
+    guard let callback = registry[handler.id] else { return }
+    callback(ContextEvent(type: eventType, created: Date()))
   }
 }
