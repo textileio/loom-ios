@@ -81,7 +81,7 @@ public enum Bounds {
   public var duration: TimeInterval? {
     switch self {
     case .unknown:
-      return 0
+      return nil
     case let .past(start, end):
       return end.timeIntervalSince(start)
     case let .current(start, end):
@@ -121,6 +121,8 @@ public enum DurationPrediction: TimeInterval {
 
   func description() -> String {
     switch self {
+    case .verySoon:
+      return "1 minute"
     case .fiveMinutes:
       return "5 minutes"
     case .fifteenMinutes:
@@ -224,8 +226,8 @@ public enum StateDepth: Int {
 }
 
 public enum EventType {
-  case start
-  case end
+  case start(state: ContextStateCollection)
+  case end(state: ContextStateCollection)
   case data(bounds: Bounds, state: ContextStateCollection)
 }
 
@@ -271,6 +273,6 @@ public enum Context {
 }
 
 public struct ContextEvent {
-  var type: EventType { get }
-  var created: Date { get }
+  let type: EventType
+  let created: Date
 }

@@ -96,7 +96,7 @@ public class SetSDK {
   internal var location: Variable<SetPoint?> = Variable(nil)
   internal var places: Variable<(Set<Cluster>, SketchUpdate<Cluster>)?> = Variable(nil)
   internal var latestTransition: Variable<(Transition, (Cluster, Cluster))?> = Variable(nil)
-  internal var currentDwellTime: Variable<DurationConstraint?> = Variable(nil)
+  internal var currentDwellTime: Variable<DurationPredictionBounds?> = Variable(nil)
 
   internal var realm: Variable<Realm?> = Variable(nil)
 
@@ -269,6 +269,7 @@ public class SetSDK {
     syncPoints = nil
     syncSketches = nil
     featureManager = nil
+    contextManager = nil
     disposeBag = DisposeBag()
     running = false
   }

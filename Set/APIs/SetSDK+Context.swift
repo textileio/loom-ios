@@ -8,9 +8,9 @@ public extension SetSDK {
   /// - Parameters:
   ///   - context: A list of Context to match
   ///   - delay: Delay the delivery of the start ContextEvent
-  ///   - id: A string identifier
+  ///   - id: A string identifier (will be auto-assigned if absent)
   ///   - callback: Closure that will be called with ContextEvent(s)
-  public static func on(_ context: Context..., delay: EventDelay? = nil, id: String, eventHandler: @escaping (ContextEvent) -> Void) {
+  public static func on(_ context: Context..., delay: EventDelay? = nil, withId id: String = UUID().uuidString, eventHandler: @escaping (ContextEvent) -> Void) {
     let timing: EventTiming
     if let delay = delay {
       timing = .after(delay: delay)
@@ -18,7 +18,7 @@ public extension SetSDK {
       timing = .upon
     }
     let handler = ContextHandler(id: id, context: context, timing: timing)
-    SetSDK.instance.contextManager.registerHandler(withId: id, handler: handler, with: eventHandler)
+    SetSDK.instance.contextManager.registerHandler(handler: handler, withId: id, with: eventHandler)
   }
 
   /// Unregisters a context event handler corresponding to an identifier.

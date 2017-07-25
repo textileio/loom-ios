@@ -32,10 +32,10 @@ internal final class ContextManager {
   /// been registered will replace the previously registered ContextHandler and callback.
   ///
   /// - Parameters:
-  ///   - id: A string identifier
   ///   - handler: A ContextHandler
+  ///   - id: A string identifier
   ///   - callback: Closure that will be called with ContextEvent(s)
-  func registerHandler(withId id: String, handler: ContextHandler, with callback: @escaping (ContextEvent) -> Void) {
+  func registerHandler(handler: ContextHandler, withId id: String, with callback: @escaping (ContextEvent) -> Void) {
     registry[id] = callback
 
     // Add the handler if it hasn't already been added from init
@@ -352,7 +352,7 @@ internal final class ContextManager {
           if updated.start == nil {
             // Start: Trigger start
             updated.start = now
-            trigger(eventType: .start, handler: updated)
+            trigger(eventType: .start(state: state), handler: updated)
           }
           // Ongoing: Trigger data
           trigger(eventType: .data(bounds: .current(start: updated.start!, end: nil), state: state), handler: updated)
@@ -362,7 +362,7 @@ internal final class ContextManager {
             if now.timeIntervalSince(notifyStartAfter) > 0 {
               // Started: Trigger start
               updated.start = now
-              trigger(eventType: .start, handler: updated)
+              trigger(eventType: .start(state: state), handler: updated)
             }
           } else {
             // Set start notify after date
@@ -376,7 +376,7 @@ internal final class ContextManager {
       } else {
         if let start = updated.start {
           // Ended: Trigger end
-          trigger(eventType: .end, handler: updated)
+          trigger(eventType: .end(state: state), handler: updated)
           // Send final data
           trigger(eventType: .data(bounds: .past(start: start, end: now), state: state), handler: updated)
         }
