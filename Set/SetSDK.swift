@@ -686,7 +686,7 @@ public class SetSDK {
     homeWorkFF3BinNet = SetNet(configuration: homeWorkFF3BinNetConfig, logs: homeWorkFF3BinNetLogs)
 
     // Register nets
-    featureState.register(net: durationFF5BinNet)
-    featureState.register(net: homeWorkFF3BinNet)
+    featureManager.register(net: durationFF5BinNet)
+    featureManager.register(net: homeWorkFF3BinNet)
   }
 }

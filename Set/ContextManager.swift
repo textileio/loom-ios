@@ -218,15 +218,6 @@ internal final class ContextManager {
       } else {
         arrival = nil
       }
-//      switch (newArrival.bounds, newDeparture.bounds) {
-//      case (.current(let arrivalStart, _), .current(let departureStart, _)):
-//        if arrivalStart.timeIntervalSince(departureStart) > 0 {
-//          departure = nil
-//        } else {
-//          arrival = nil
-//        }
-//      default: break
-//      }
     }
 
     // TODO: Handle trip state
