@@ -187,9 +187,11 @@ internal final class ContextManager {
     var automotive: ContextState?
 
     // Handle place states
+    var arrivalEnd: Date?
     if let setArrival = SetSDK.instance.checkOutIn.arrival.value,
        let arriveId = setArrival.id,
        let place = SetSDK.instance.placesSketch.find(byId: arriveId) {
+      arrivalEnd = setArrival.end
       let place = Place(id: place.id,
                         location: CLLocationCoordinate2D(latitude: place.median[1],
                                                          longitude: place.median[0]),
@@ -197,14 +199,34 @@ internal final class ContextManager {
       arrival = PlaceContextState(bounds: .current(start: setArrival.start, end: nil), confidence: 1, place: place)
     }
 
+    var departureEnd: Date?
     if let setDeparture = SetSDK.instance.checkOutIn.departure.value,
        let departureId = setDeparture.id,
        let place = SetSDK.instance.placesSketch.find(byId: departureId) {
+      departureEnd = setDeparture.end
       let place = Place(id: place.id,
                         location: CLLocationCoordinate2D(latitude: place.median[1],
                                                          longitude: place.median[0]),
                         label: place.label)
       departure = PlaceContextState(bounds: .current(start: setDeparture.start, end: nil), confidence: 1, place: place)
+    }
+
+    // Ensure only either arrival or departure are present
+    if let arrivalEnd = arrivalEnd, let departureEnd = departureEnd {
+      if arrivalEnd.timeIntervalSince(departureEnd) > 0 {
+        departure = nil
+      } else {
+        arrival = nil
+      }
+//      switch (newArrival.bounds, newDeparture.bounds) {
+//      case (.current(let arrivalStart, _), .current(let departureStart, _)):
+//        if arrivalStart.timeIntervalSince(departureStart) > 0 {
+//          departure = nil
+//        } else {
+//          arrival = nil
+//        }
+//      default: break
+//      }
     }
 
     // TODO: Handle trip state
