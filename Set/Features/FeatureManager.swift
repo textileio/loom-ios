@@ -18,6 +18,7 @@ internal enum FeatureType: String {
   case transitionStateEnd = "transition_state_end"
   case transitionStateKnown = "transition_state_known"
   case transitionStateStart = "transition_state_start"
+  case daytimeOccurrenceProp = "daytime_proportion"
   case weekdayOccurrenceProp = "weekday_occurrence_proportion"
 
   // Features will be evaluated in this order (alphabetical)
@@ -27,6 +28,7 @@ internal enum FeatureType: String {
     checkInOccurrences,
     checkOutOccurrences,
     currentTime,
+    daytimeOccurrenceProp,
     elevenToThreeProportion,
     medianDwellTime,
     nineToFiveProportion,
@@ -53,6 +55,8 @@ internal enum FeatureType: String {
       return 5
     case .currentTime:
       return 38
+    case .daytimeOccurrenceProp:
+      return 8
     case .elevenToThreeProportion:
       return 1
     case .medianDwellTime:
@@ -191,6 +195,9 @@ internal final class FeatureManager {
       case .currentTime:
         feature = BasicFeatureGenerator.feature(fromDate: updated,
                                                 name: coreType.rawValue)
+
+      case .daytimeOccurrenceProp:
+        feature = FeatureGenerator.daytimeOccurrenceProp(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
 
       case .elevenToThreeProportion:
         feature = FeatureGenerator.elevenToThreeProportion(withPlaceId: lastArrivalPlaceId,

@@ -72,6 +72,29 @@ internal struct FeatureGenerator {
                       association: placeId)
   }
 
+  // Returns the relative frequency for 3-hour bin in the day
+  // e.g. [0.0, 0.0, 0.0, 0.6, 0.4, 0.0, 0.0, 0.0] indicates that
+  // 60% of occurrences happen between 9-12, 40% between 12-3
+  static func daytimeOccurrenceProp(withPlaceId placeId: String?, name: String) -> SetFeature? {
+    guard
+      let placeId = placeId,
+      let daytime = SetSDK.instance.occurrencesSketch.find(byAssociation: placeId)
+      else { return nil }
+
+    let values = (0..<8).map { Double( $0 * 3) * 3600 }
+    let probs = values.map { value in
+      return daytime.probWindow(value, withWindow: 3.0 * 3600, isCentered: false, withWrap: false, withSpan: (0.0, 24.0 * 3600))
+    }
+
+    return SetFeature(name: name,
+                      created: Date(),
+                      header: ["daytime_proportion"],
+                      values: values,
+                      vector: probs,
+                      version: 1,
+                      association: placeId)
+  }
+
   static func elevenToThreeProportion(withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard
       let placeId = placeId,

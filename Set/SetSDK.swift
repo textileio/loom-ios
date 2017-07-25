@@ -87,8 +87,7 @@ public class SetSDK {
 
   internal var featureManager: FeatureManager!
   internal var durationFF5BinNet: SetNet!
-  internal var homeFF1BinNet: SetNet!
-  internal var workFF1BinNet: SetNet!
+  internal var homeWorkFF3BinNet: SetNet!
 
   internal var contextManager: ContextManager!
 
@@ -420,14 +419,11 @@ public class SetSDK {
       .validate(net: durationFF5BinNet)
       .share()
 
-    let homeFF1BinNetFeedback = homeFF1BinNet.localLogUpdates
-      .reduce(with: AnySetNetReducer<Cluster>(HomeFF1BinNetReducer()))
-
-    let workFF1BinNetFeedback = workFF1BinNet.localLogUpdates
-      .reduce(with: AnySetNetReducer<Cluster>(WorkFF1BinNetReducer()))
+    let homeWorkFF3BinNetFeedback = homeWorkFF3BinNet.localLogUpdates
+      .reduce(with: AnySetNetReducer<Cluster>(HomeWorkFF3BinNetReducer()))
 
     // 🍁
-    let allPlacesUpdates = Observable.of(placesUpdates, homeFF1BinNetFeedback, workFF1BinNetFeedback)
+    let allPlacesUpdates = Observable.of(placesUpdates, homeWorkFF3BinNetFeedback)
       .merge()
       .share()
 
@@ -518,8 +514,7 @@ public class SetSDK {
       transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
       allPlacesUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
       durationFF5BinNet.remoteLogUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-      homeFF1BinNet.remoteLogUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-      workFF1BinNet.remoteLogUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+      homeWorkFF3BinNet.remoteLogUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
 
       // Persist sketches to remote storage, only synced remotely if config says to
       syncSketches = SyncSketches(configuration: configuration)
@@ -684,21 +679,14 @@ public class SetSDK {
       .map { SetNetLog(persisted: $0) } ?? []
     durationFF5BinNet = SetNet(configuration: durationFF5BinNetConfig, layerData: durationFF5BinNetLayerData, optimizerData: durationFF5BinNetOptimizerData, logs: durationFF5BinNetLogs)
 
-    let homeFF1BinNetConfig = HomeFF1BinNetConfig()
-    let homeFF1BinNetLogs: [SetNetLog] = realm.value?.objects(RealmNetLog.self)
-      .filter("name == %@", homeFF1BinNetConfig.name)
+    let homeWorkFF3BinNetConfig = HomeWorkFF3BinNetConfig()
+    let homeWorkFF3BinNetLogs: [SetNetLog] = realm.value?.objects(RealmNetLog.self)
+      .filter("name == %@", homeWorkFF3BinNetConfig.name)
       .map { SetNetLog(persisted: $0) } ?? []
-    homeFF1BinNet = SetNet(configuration: homeFF1BinNetConfig, logs: homeFF1BinNetLogs)
-
-    let workFF1BinNetConfig = WorkFF1BinNetConfig()
-    let workFF1BinNetLogs: [SetNetLog] = realm.value?.objects(RealmNetLog.self)
-      .filter("name == %@", workFF1BinNetConfig.name)
-      .map { SetNetLog(persisted: $0) } ?? []
-    workFF1BinNet = SetNet(configuration: workFF1BinNetConfig, logs: workFF1BinNetLogs)
+    homeWorkFF3BinNet = SetNet(configuration: homeWorkFF3BinNetConfig, logs: homeWorkFF3BinNetLogs)
 
     // Register nets
-    featureManager.register(net: durationFF5BinNet)
-    featureManager.register(net: homeFF1BinNet)
-    featureManager.register(net: workFF1BinNet)
+    featureState.register(net: durationFF5BinNet)
+    featureState.register(net: homeWorkFF3BinNet)
   }
 }
