@@ -3,8 +3,13 @@ import UIKit
 
 internal struct FeatureGenerator {
 
-  // Returns 4 one-hot columns and a 5th double
-  // .unknown, .unplugged, .charging, .full, raw percent-full
+  /**
+   SetFeature generator: different state of battery,
+   - returns: [Double] 5 count long. 4 one-hot columns and a 5th double.
+     first 4 bins indicate the battery states of,
+     unknown, unplugged, charging, full
+     the 5th bin indicates the 0.0-1.0 charge level
+   */
   static func batteryState(withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard let placeId = placeId else { return nil }
     let originalStatus = UIDevice.current.isBatteryMonitoringEnabled
@@ -78,12 +83,16 @@ internal struct FeatureGenerator {
     return SetFeature(name: name,
                          created: Date(),
                          header: ["median", "fraction_of_median"],
-                         values: [rawMedian, fraction],
+                         values: [rawMedian, rawMedianProp, transitionState.duration],
                          vector: [rawMedianProp, scaled],
                          version: 2,
                          association: placeId)
   }
 
+  /**
+   SetFeature Generator
+   - returns rankInboundPercentile: rank of inbound transtions relative to all other places
+   */
   static func placeRankInboundTransitionsPercentile(withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard
       let placeId = placeId,
@@ -117,7 +126,12 @@ internal struct FeatureGenerator {
                                          header: ["percentile"])
   }
 
-  // Returns 2 one-hot columns: wifi 0/1, cell 0/1
+
+  /**
+   SetFeature Generator
+   - returns wifi: 0 if no wifi, 1 if wifi connection
+   - returns cell: 0 if no cell, 1 if cell connection
+   */
   static func reachabilityState(withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard
       let placeId = placeId,
@@ -180,9 +194,12 @@ internal struct FeatureGenerator {
                                          association: placeId)
   }
 
-  // Returns the relative frequency for 3-hour bin in the day
-  // e.g. [0.0, 0.0, 0.0, 0.6, 0.4, 0.0, 0.0, 0.0] indicates that
-  // 60% of occurrences happen between 9-12, 40% between 12-3
+  /**
+   SetFeature Generator: relative frequency for 3-hour bin in the day
+   - returns: [Double] 8 count in size, each bin is a 3 hour segment
+   e.g. [0.0, 0.0, 0.0, 0.6, 0.4, 0.0, 0.0, 0.0] indicates that
+   60% of occurrences happen between 9-12, 40% between 12-3
+   */
   static func daytimeOccurrenceProp(withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard
       let placeId = placeId,
@@ -203,9 +220,12 @@ internal struct FeatureGenerator {
                       association: placeId)
   }
 
-  // Returns the relative frequency for each day-bin
-  // e.g. [0.0, 0.0, 0.3, 0.6, 0.1, 0.0, 0.0] indicates that
-  // 30% of visits happen on Tue, 60% on Wed, 10% on Thur
+  /**
+   SetFeature Generator: relative frequency for each day-bin
+   - returns: [Double] 7 count in size, each bin is a single day of week, sunday first
+   e.g. [0.0, 0.0, 0.3, 0.6, 0.1, 0.0, 0.0] indicates that
+   30% of visits happen on Tue, 60% on Wed, 10% on Thur
+   */
   static func weekdayOccurrenceProp(withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard
       let placeId = placeId,
