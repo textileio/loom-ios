@@ -49,7 +49,7 @@ internal final class HomeWorkFF3BinNetConfig: SetNetConfiguration {
   ]
   let outputVectorSize = 2
 
-  let version = 5
+  let version = 6
   let capabilities: [SetNetCapability] = [.log]
 
   func interpret(collection: SetFeatureCollection, output: FeatureVector) -> (association: String?, values: [Double])? {

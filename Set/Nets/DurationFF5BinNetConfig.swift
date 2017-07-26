@@ -53,7 +53,7 @@ internal final class DurationFF5BinNetConfig: SetNetConfiguration {
   ]
   let outputVectorSize = 5
 
-  let version = 6
+  let version = 7
   let capabilities: [SetNetCapability] = [.learn, .log]
 
   func interpret(collection: SetFeatureCollection, output: FeatureVector) -> (association: String?, values: [Double])? {
