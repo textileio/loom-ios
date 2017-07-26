@@ -78,7 +78,8 @@ let baseRealmConfig = Realm.Configuration(
     RealmNetLog.self,
     RealmLayerData.self,
     RealmOptimizerData.self,
-    RealmContextData.self,
+    RealmContext.self,
+    RealmContextHandler.self,
     SyncAction.self
   ]
 )
@@ -410,23 +411,33 @@ class RealmOptimizerData: Object {
   }
 }
 
-//class RealmContext: Object {
-//  dynamic var id: String = ""
-//
-//  override static func primaryKey() -> String? {
-//    return "id"
-//  }
-//
-//  override class func shouldIncludeInDefaultSchema() -> Bool {
-//    return false
-//  }
-//}
-
-class RealmContextData: Object {
+class RealmContext: Object {
   dynamic var id: String = ""
+  dynamic var typeA: String = ""
+  dynamic var typeB: String = ""
+  dynamic var typeC: String = ""
+  dynamic var typeD: String = ""
+  dynamic var locationAX: Double = 0
+  dynamic var locationAY: Double = 0
+  dynamic var locationBX: Double = 0
+  dynamic var locationBY: Double = 0
+
+  override static func primaryKey() -> String? {
+    return "id"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+}
+
+class RealmContextHandler: Object {
+  dynamic var id: String = ""
+  var context = List<RealmContext>()
+  dynamic var delay: Double = 0
+  dynamic var start: Date?
   dynamic var matchCount: Int = 0
-  dynamic var latestMatch: Date?
-  dynamic var validAfter: Date?
+  dynamic var notifyStartAfter: Date?
 
   override static func primaryKey() -> String? {
     return "id"

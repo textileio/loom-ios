@@ -92,6 +92,9 @@ internal final class ContextManager {
     for entry in context {
       switch entry {
 
+      case .any:
+        break
+
       case .arrivedAt(let type):
         guard
           let place = state.arrival?.place,
@@ -356,7 +359,6 @@ internal final class ContextManager {
       var updated = handler
 
       if match(context: handler.context) {
-        updated.matched = true
         updated.matchCount += 1
 
         // Handle timing
@@ -395,9 +397,7 @@ internal final class ContextManager {
         }
 
         // Reset
-        updated.matched = false
         updated.start = nil
-        updated.end = nil
         updated.notifyStartAfter = nil
       }
 
