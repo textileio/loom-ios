@@ -59,18 +59,28 @@ internal struct FeatureGenerator {
                       association: placeId)
   }
 
-  // Returns the fraction, Median Dwell / 24h
-  static func medianDwellTime(withPlaceId placeId: String?, name: String) -> SetFeature? {
+  /**
+ Returns the fraction,
+ - parameter withTransitionState: current arrival state containing current duration
+ - parameter withPlaceId: current checked in place
+ - returns: SetFeature containing 1. Median Known Dwell / 24h and 2. Current Dwell / Median Known Dwell
+ */
+  static func medianDwellTime(withTransitionState transitionState: SetTransitionState?, withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard
       let placeId = placeId,
-      let median = SetSDK.instance.dwellTimesSketch.median(id: placeId)
+      let transitionState = transitionState,
+      let median = SetSDK.instance.dwellTimesSketch.median(id: placeId),
+      let rawMedian = median.0.first,
+      let rawMedianProp = median.1.first
       else { return nil }
+    let fraction = transitionState.duration / rawMedian
+    let scaled = fraction > 1.0 ? 1.0 : fraction
     return SetFeature(name: name,
                          created: Date(),
-                         header: ["median"],
-                         values: median.0,
-                         vector: median.1,
-                         version: 1,
+                         header: ["median", "fraction_of_median"],
+                         values: [rawMedian, fraction],
+                         vector: [rawMedianProp, scaled],
+                         version: 2,
                          association: placeId)
   }
 

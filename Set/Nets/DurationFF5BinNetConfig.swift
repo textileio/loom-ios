@@ -49,7 +49,7 @@ internal final class DurationFF5BinNetConfig: SetNetConfiguration {
     (name: "battery_state", mask: [0, 0, 0, 0, 0]),
     (name: "reachability_state", mask: [0, 0]),
     (name: "nine_to_five_proportion", mask: [0]),
-    (name: "median_dwell_time", mask: [0])
+    (name: "median_dwell_time", mask: [0, 0])
   ]
   let outputVectorSize = 5
 
