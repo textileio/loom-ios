@@ -126,12 +126,14 @@ internal struct FeatureGenerator {
 
   }
 
-  static func transitionStateDuration(withTransitionState transitionState: SetTransitionState?, withPlaceId placeId: String?, name: String) -> SetFeature? {
+  // TODO: Create similar features to the following three using LocationState
+
+  static func transitionStateDuration(_ duration: TimeInterval?, withPlaceId placeId: String?, name: String) -> SetFeature? {
     let bins = [0.0, 900.0, 3600.0, 28800.0, 57600.0]
     guard
       let placeId = placeId,
-      let transitionState = transitionState,
-      let encoded = SetSDK.instance.dwellTimesSketch.encode(id: placeId, duration: transitionState.duration, bins: bins)
+      let duration = duration,
+      let encoded = SetSDK.instance.dwellTimesSketch.encode(id: placeId, duration: duration, bins: bins)
       else { return nil }
     return SetFeature(name: name,
                       created: Date(),
@@ -142,30 +144,22 @@ internal struct FeatureGenerator {
                       association: placeId)
   }
 
-  static func transitionStateEnd(withTransitionState transitionState: SetTransitionState?, withPlaceId placeId: String?, name: String) -> SetFeature? {
+  // FIXME: This is really the same as current time
+  static func transitionStateEnd(_ end: Date?, withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard
       let placeId = placeId,
-      let transitionState = transitionState
+      let end = end
       else { return nil }
-    return BasicFeatureGenerator.feature(fromDate: transitionState.end,
+    return BasicFeatureGenerator.feature(fromDate: end,
                                          name: name,
                                          association: placeId)
   }
 
-  static func transitionStateKnown(withTransitionState transitionState: SetTransitionState?, withPlaceId placeId: String?, name: String) -> SetFeature? {
+  static func transitionStateStart(_ start: Date?, withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard let placeId = placeId,
-          let transitionState = transitionState
+          let start = start
       else { return nil }
-    return BasicFeatureGenerator.feature(fromBool: transitionState.type == .known,
-                                         name: name,
-                                         association: placeId)
-  }
-
-  static func transitionStateStart(withTransitionState transitionState: SetTransitionState?, withPlaceId placeId: String?, name: String) -> SetFeature? {
-    guard let placeId = placeId,
-          let transitionState = transitionState
-      else { return nil }
-    return BasicFeatureGenerator.feature(fromDate: transitionState.end,
+    return BasicFeatureGenerator.feature(fromDate: start,
                                          name: name,
                                          association: placeId)
   }
@@ -195,26 +189,28 @@ internal struct FeatureGenerator {
                       association: placeId)
   }
 
-  static var lastArrival: SetTransitionState?
+  // TODO: Should arrival and departure feature be calculated with LocationState.currentState?
+
+  static var lastArrival: TripSummary?
 
   static func arrival(name: String) -> SetFeature? {
-    let currentArrival = SetSDK.instance.checkOutIn.arrival.value
+    let currentArrival = SetSDK.instance.locationState.completedTrip.value
     defer {
       lastArrival = currentArrival
     }
-    guard let arrival = currentArrival, lastArrival == nil else { return nil }
-    return BasicFeatureGenerator.feature(fromDate: arrival.start, name: name, association: arrival.id)
+    guard let arrival = currentArrival, arrival.endPlace.id != lastArrival?.endPlace.id || arrival.endTimestamp != lastArrival?.endTimestamp else { return nil }
+    return BasicFeatureGenerator.feature(fromDate: arrival.endTimestamp, name: name, association: arrival.endPlace.id)
   }
 
-  static var lastDeparture: SetTransitionState?
+  static var lastDeparture: DwellSummary?
 
   static func departure(name: String) -> SetFeature? {
-    let currentDeparture = SetSDK.instance.checkOutIn.departure.value
+    let currentDeparture = SetSDK.instance.locationState.completedDwell.value
     defer {
       lastDeparture = currentDeparture
     }
-    guard let departure = currentDeparture, departure.id != lastDeparture?.id || departure.end != lastDeparture?.end else { return nil }
-    return BasicFeatureGenerator.feature(fromDate: departure.end, name: name, association: departure.id)
+    guard let departure = currentDeparture, departure.place.id != lastDeparture?.place.id || departure.endTimestamp != lastDeparture?.endTimestamp else { return nil }
+    return BasicFeatureGenerator.feature(fromDate: departure.endTimestamp, name: name, association: departure.place.id)
   }
 
   /* Begin Work features */

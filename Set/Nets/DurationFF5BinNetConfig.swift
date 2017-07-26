@@ -35,7 +35,7 @@ internal final class DurationFF5BinNetConfig: SetNetConfiguration {
 
   let coreFeatureTypes: [FeatureType] = [
     .currentTime,
-    .transitionStateStart, .transitionStateDuration, .transitionStateKnown,
+    .dwellStart, .dwellDuration,
     .checkInOccurrences, .checkOutOccurrences,
     .batteryState, .reachabilityState, .nineToFiveProportion,
     .medianDwellTime

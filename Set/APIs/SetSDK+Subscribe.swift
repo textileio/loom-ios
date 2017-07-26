@@ -19,57 +19,69 @@ public extension SetSDK {
        SetSDK.onArrival(to: SetPlaceType) { event in print("New arrival") }
    */
   public func onArrival(to: PlaceType, eventHandler: @escaping (StateEvent) -> Void) {
-    self.checkOutIn.arrivals.subscribe(onNext: { [weak self] arrival in
-      if let arriveId = arrival.id, let place = self?.placesSketch.find(byId: arriveId) {
+    locationState.completedTrips
+      .bind { [weak self] tripSummary in
+        let place = tripSummary.endPlace
+        let arriveId = place.id
+        let time = tripSummary.endTimestamp
+
         switch(to) {
         case(.any):
-          let stateEvent = StateEvent(id: place.id,
-                                         location: CLLocationCoordinate2D(latitude: place.median[1],
-                                                                          longitude: place.median[0]),
-                                         date: arrival.start,
-                                         eventAction: .enter,
-                                         label: nil)
+          let stateEvent = StateEvent(
+            id: arriveId,
+            location: CLLocationCoordinate2D(
+              latitude: place.median[1],
+              longitude: place.median[0]
+            ),
+            date: time,
+            eventAction: .enter,
+            label: nil
+          )
           eventHandler(stateEvent)
         case(.home):
-          if let home = self?.getNamedPlace(type: .home).first, home.id == arriveId {
-            let stateEvent = StateEvent(id: place.id,
-                                       location: CLLocationCoordinate2D(
-                                        latitude: place.median[1],
-                                        longitude: place.median[0]),
-                                       date: arrival.start,
-                                       eventAction: .enter,
-                                       label: home.label)
-            eventHandler(stateEvent)
-          }
+          guard let home = self?.getNamedPlace(type: .home).first, home.id == arriveId else { return }
+          let stateEvent = StateEvent(
+            id: place.id,
+            location: CLLocationCoordinate2D(
+              latitude: place.median[1],
+              longitude: place.median[0]
+            ),
+            date: time,
+            eventAction: .enter,
+            label: home.label
+          )
+          eventHandler(stateEvent)
         case(.work):
-          if let works = self?.getNamedPlace(type: .work).map({ $0.id }), works.contains(arriveId) {
-            let stateEvent = StateEvent(id: place.id,
-                                       location: CLLocationCoordinate2D(
-                                        latitude: place.median[1],
-                                        longitude: place.median[0]),
-                                       date: arrival.start,
-                                       eventAction: .enter,
-                                       label: place.label)
-            eventHandler(stateEvent)
-          }
+          guard let works = self?.getNamedPlace(type: .work).map({ $0.id }), works.contains(arriveId) else { return }
+          let stateEvent = StateEvent(
+            id: place.id,
+            location: CLLocationCoordinate2D(
+              latitude: place.median[1],
+              longitude: place.median[0]
+            ),
+            date: time,
+            eventAction: .enter,
+            label: place.label
+          )
+          eventHandler(stateEvent)
         case(.location(let location)):
           let arrivalLocation = CLLocation(latitude: place.median[1], longitude: place.median[0])
-          if arrivalLocation.distance(from: location) < 100.0 {
-            var label: String? = nil
-            if let home = self?.getNamedPlace(type: .home).first, home.id == arriveId {
-              label = home.label
-            }
-            let stateEvent = StateEvent(id: place.id,
-                                           location: arrivalLocation.coordinate,
-                                           date: arrival.start,
-                                           eventAction: .enter,
-                                           label: label)
-            eventHandler(stateEvent)
+          guard arrivalLocation.distance(from: location) < 100.0 else { return }
+          var label: String? = nil
+          if let home = self?.getNamedPlace(type: .home).first, home.id == arriveId {
+            label = home.label
           }
+          let stateEvent = StateEvent(
+            id: place.id,
+            location: arrivalLocation.coordinate,
+            date: time,
+            eventAction: .enter,
+            label: label
+          )
+          eventHandler(stateEvent)
         }
       }
-    })
-    .addDisposableTo(disposeBag)
+      .disposed(by: disposeBag)
   }
 
   /**
@@ -88,58 +100,66 @@ public extension SetSDK {
        SetSDK.onDeparture(from: SetPlaceType) { event in print("New departure") }
   */
   public func onDeparture(from: PlaceType, eventHandler: @escaping (StateEvent) -> Void) {
-    self.checkOutIn.departures.subscribe(onNext: { [weak self] departure in
-      if let departId = departure.id, let place = self?.placesSketch.find(byId: departId) {
+    locationState.completedDwells
+      .bind { [weak self] dwellSummary in
+        let place = dwellSummary.place
+        let departId = place.id
         switch(from) {
         case(.any):
-          let stateEvent = StateEvent(id: place.id,
-                                         location: CLLocationCoordinate2D(
-                                          latitude: place.median[1],
-                                          longitude: place.median[0]),
-                                         date: departure.end,
-                                         eventAction: .exit,
-                                         label: place.label)
+          let stateEvent = StateEvent(
+            id: place.id,
+            location: CLLocationCoordinate2D(
+              latitude: place.median[1],
+              longitude: place.median[0]
+            ),
+            date: dwellSummary.endTimestamp,
+            eventAction: .exit,
+            label: place.label
+          )
           eventHandler(stateEvent)
         case(.home):
-          if let home = self?.getNamedPlace(type: .home).first, home.id == departId {
-            let stateEvent = StateEvent(id: place.id,
-                                         location: CLLocationCoordinate2D(
-                                          latitude: place.median[1],
-                                          longitude: place.median[0]),
-                                         date: departure.end,
-                                         eventAction: .exit,
-                                         label: home.label)
-            eventHandler(stateEvent)
-          }
+          guard let home = self?.getNamedPlace(type: .home).first, home.id == departId else { return }
+          let stateEvent = StateEvent(
+            id: place.id,
+            location: CLLocationCoordinate2D(
+              latitude: place.median[1],
+              longitude: place.median[0]
+            ),
+            date: dwellSummary.endTimestamp,
+            eventAction: .exit,
+            label: home.label
+          )
+          eventHandler(stateEvent)
         case(.work):
-          if let works = self?.getNamedPlace(type: .work).map({ $0.id }), works.contains(departId) {
-            let stateEvent = StateEvent(
-                              id: place.id,
-                              location: CLLocationCoordinate2D(
-                                latitude: place.median[1],
-                                longitude: place.median[0]),
-                              date: departure.end,
-                              eventAction: .exit,
-                              label: place.label)
-            eventHandler(stateEvent)
-          }
+          guard let works = self?.getNamedPlace(type: .work).map({ $0.id }), works.contains(departId) else { return }
+          let stateEvent = StateEvent(
+            id: place.id,
+            location: CLLocationCoordinate2D(
+              latitude: place.median[1],
+              longitude: place.median[0]
+            ),
+            date: dwellSummary.endTimestamp,
+            eventAction: .exit,
+            label: place.label
+          )
+          eventHandler(stateEvent)
         case(.location(let location)):
           let departureLocation = CLLocation(latitude: place.median[1], longitude: place.median[0])
-          if departureLocation.distance(from: location) < 100.0 {
-            var label: String? = nil
-            if let home = self?.getNamedPlace(type: .home).first, home.id == departId {
-              label = home.label
-            }
-            let stateEvent = StateEvent(id: place.id,
-                                           location: departureLocation.coordinate,
-                                           date: departure.end,
-                                           eventAction: .exit,
-                                           label: label)
-            eventHandler(stateEvent)
+          guard departureLocation.distance(from: location) < 100.0 else { return }
+          var label: String? = nil
+          if let home = self?.getNamedPlace(type: .home).first, home.id == departId {
+            label = home.label
           }
+          let stateEvent = StateEvent(
+            id: place.id,
+            location: departureLocation.coordinate,
+            date: dwellSummary.endTimestamp,
+            eventAction: .exit,
+            label: label
+          )
+          eventHandler(stateEvent)
         }
       }
-    })
-    .addDisposableTo(disposeBag)
+      .disposed(by: disposeBag)
   }
 }

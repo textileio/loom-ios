@@ -181,7 +181,7 @@ class SetLocationService: NSObject, LocationService {
 
   private func timeInterval(forActivityType activityType: SetActivityType) -> TimeInterval {
     switch activityType {
-    case .stationary, .walking:
+    case .stationary, .walking, .unknown:
       return 150
     case .automotive, .cycling, .running:
       return 60

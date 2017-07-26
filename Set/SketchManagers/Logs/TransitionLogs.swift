@@ -1,15 +1,6 @@
 import Foundation
 import RxSwift
 
-struct TransitionLogsInput {
-  let left: SetTransitionState
-  let right: SetTransitionState
-  init(left: SetTransitionState, right: SetTransitionState) {
-    self.left = left
-    self.right = right
-  }
-}
-
 class TransitionLogs: Sketch {
 
   var id: String
@@ -29,32 +20,29 @@ class TransitionLogs: Sketch {
     self.logs = logs
   }
 
-  func add(_ input: TransitionLogsInput) -> SketchUpdate<TransitionLog> {
+  func add(_ input: TripSummary) -> SketchUpdate<TransitionLog> {
     var update = SketchUpdate<TransitionLog>()
 
-    guard
-      let leftId = input.left.id,
-      let rightId = input.right.id
-      else { return update }
+    guard let prevoiusDwell = input.previousDwell else { return update }
 
     var predictedId: String?
     var predictedStart: Date?
 
-    let prediction = SetSDK.instance.nextFromMarkov(leftId: leftId,
-                                                       duration: input.left.duration,
-                                                       time: input.left.end,
+    let prediction = SetSDK.instance.nextFromMarkov(leftId: input.beginPlace.id,
+                                                       duration: prevoiusDwell.duration,
+                                                       time: prevoiusDwell.endTimestamp,
                                                        knownEndTime: true)
       if prediction.count > 0 {
         predictedId = prediction[0].rightId
         predictedStart = prediction[0].arrival.date
       }
 
-    let log = TransitionLog(leftId: leftId,
-                            leftStart: input.left.start,
-                            leftEnd: input.left.end,
-                            leftDuration: Int(input.left.duration),
-                            rightId: rightId,
-                            rightStart: input.right.start,
+    let log = TransitionLog(leftId: input.beginPlace.id,
+                            leftStart: prevoiusDwell.beginTimestamp,
+                            leftEnd: prevoiusDwell.endTimestamp,
+                            leftDuration: Int(prevoiusDwell.duration),
+                            rightId: input.endPlace.id,
+                            rightStart: input.endTimestamp,
                             predictedId: predictedId,
                             predictedStart: predictedStart)
     logs.append(log)

@@ -170,7 +170,7 @@ class OriginalSetLocationService: NSObject, LocationService {
 
   private func getNextCheckLocationInterval() -> SetLocationBackgroundInterval {
     switch currentActivityType {
-    case .stationary, .walking:
+    case .stationary, .walking, .unknown:
       return .long
     case .running, .cycling, .automotive:
       return .short

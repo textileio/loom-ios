@@ -1,4 +1,5 @@
 public enum SetActivityType: Int {
+  case unknown = -1
   case stationary = 0
   case walking = 1
   case running = 2
@@ -7,6 +8,8 @@ public enum SetActivityType: Int {
 
   var displayString: String {
     switch self {
+    case .unknown:
+      return "unknown"
     case .stationary:
       return "stationary"
     case .walking:

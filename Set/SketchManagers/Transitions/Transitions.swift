@@ -8,13 +8,6 @@ struct TransitionsInput {
   let value: Double
   let between: TimeInterval
   let created: Date
-  init(leftId: String, rightId: String, value: Double, between: TimeInterval, created: Date) {
-    self.leftId = leftId
-    self.rightId = rightId
-    self.value = value
-    self.between = between
-    self.created = created
-  }
 }
 
 /// Transitions is a set of Transitions from any Id -> Id pair

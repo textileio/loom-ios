@@ -1,11 +1,11 @@
 import Foundation
 import RxSwift
 
-extension ObservableType where Self.E == SetTransitionState {
+extension ObservableType where Self.E == DwellSummary {
   func validate(net: SetNet) -> Observable<Void> {
     return self
-      .flatMap { state in
-        return Observable.just(net.validate(value: state.duration, date: state.end, association: state.id))
+      .flatMap { dwellSummary in
+        return Observable.just(net.validate(value: dwellSummary.duration, date: dwellSummary.endTimestamp, association: dwellSummary.place.id))
       }
   }
 }

@@ -3,7 +3,7 @@ import RealmSwift
 import Realm
 
 let baseRealmConfig = Realm.Configuration(
-  schemaVersion: 9,
+  schemaVersion: 10,
   migrationBlock: { migration, oldSchemaVersion in
     if oldSchemaVersion < 1 {
       migration.deleteData(forType: RealmSetTransitionState.className())
@@ -60,6 +60,15 @@ let baseRealmConfig = Realm.Configuration(
     if oldSchemaVersion < 9 {
       migration.enumerateObjects(ofType: RealmPlace.className(), { _, new in
         new!["label"] = nil
+      })
+    }
+    if oldSchemaVersion < 10 {
+      // TODO: Do we try to migrate this data to LocationState?
+      migration.deleteData(forType: RealmSetTransitionState.className())
+      migration.enumerateObjects(ofType: RealmHistogram.className(), { old, new in
+        let offset = old!["offset"] as! Int
+        let timeZone = TimeZone(secondsFromGMT: offset)!
+        new!["timeZone"] = timeZone.identifier
       })
     }
   },
@@ -268,7 +277,7 @@ class RealmHistogram: Object {
   dynamic var isWeighted: Bool = false
   dynamic var isGrowable: Bool = true
   dynamic var type: Int = 0
-  dynamic var offset: Int = TimeZone.current.secondsFromGMT()
+  dynamic var timeZone: String = "GMT"
 
   override static func primaryKey() -> String? {
     return "id"

@@ -23,13 +23,11 @@ extension ObservableType where Self.E == SketchUpdate<Cluster> {
   }
 }
 
-extension ObservableType where Self.E == (SetTransitionState, SetTransitionState) {
+extension ObservableType where Self.E == TripSummary {
   func updateSketch(transitionLogs transitionLogsSketch: TransitionLogs) -> Observable<SketchUpdate<TransitionLog>> {
     return self
-      .flatMap { stateChangeUpdate -> Observable<SketchUpdate<TransitionLog>> in
-        let input = TransitionLogsInput(left: stateChangeUpdate.0, right: stateChangeUpdate.1)
-        let stateChangeTransitionLog: Observable<SketchUpdate<TransitionLog>> = transitionLogsSketch.add(input)
-        return stateChangeTransitionLog
+      .flatMap { tripSummary -> Observable<SketchUpdate<TransitionLog>> in
+        return transitionLogsSketch.add(tripSummary)
       }
   }
 }

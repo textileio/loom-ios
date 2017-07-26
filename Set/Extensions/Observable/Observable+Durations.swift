@@ -57,12 +57,11 @@ extension ObservableType where Self.E == SketchUpdate<Cluster> {
   }
 }
 
-extension ObservableType where Self.E == SetTransitionState {
-  func syncDuration(to sketch: Durations, forType type: Histogram.ContainerType) -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
+extension ObservableType where Self.E == DwellSummary {
+  func syncDuration(to sketch: Durations) -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
     return self
-      .flatMap { state -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
-        guard let id = state.id  else { return Observable.empty() }
-        return sketch.add(DurationsInput(id: id, duration: state.duration, type: .dwelltimes))
-      }
+      .flatMap { dwellSummary in
+        return sketch.add(DurationsInput(id: dwellSummary.place.id, duration: dwellSummary.duration, type: .dwelltimes))
+    }
   }
 }
