@@ -7,6 +7,7 @@ internal enum FeatureType: String {
   case checkInOccurrences = "check_in_occurrences"
   case checkOutOccurrences = "check_out_occurrences"
   case currentTime = "current_time"
+  case daytimeOccurrenceProp = "daytime_proportion"
   case elevenToThreeProportion = "eleven_to_three_proportion"
   case medianDwellTime = "median_dwell_time"
   case nineToFiveProportion = "nine_to_five_proportion"
@@ -18,7 +19,6 @@ internal enum FeatureType: String {
   case transitionStateEnd = "transition_state_end"
   case transitionStateKnown = "transition_state_known"
   case transitionStateStart = "transition_state_start"
-  case daytimeOccurrenceProp = "daytime_proportion"
   case weekdayOccurrenceProp = "weekday_occurrence_proportion"
 
   // Features will be evaluated in this order (alphabetical)
