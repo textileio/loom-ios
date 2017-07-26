@@ -127,11 +127,6 @@ internal final class FeatureManager {
 
   func register(net: SetNet) {
     nets.append(net)
-
-    guard state[net.config.name] == nil else {
-      fatalError("A net with that name already exits")
-    }
-    state[net.config.name] = nil
   }
 
   func onNext(handler: @escaping ([String: SetFeature]) -> Void) {
