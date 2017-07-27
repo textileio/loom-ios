@@ -1,9 +1,10 @@
 import Foundation
 import RxSwift
+import CoreLocation
 
 class MockLocationService: LocationService {
-  private var subject: PublishSubject<SetPoint> = PublishSubject()
-  var locationData: Observable<SetPoint> {
+  private var subject: PublishSubject<CLLocation> = PublishSubject()
+  var locationData: Observable<CLLocation> {
     return subject.asObservable()
   }
 
@@ -13,7 +14,7 @@ class MockLocationService: LocationService {
 
   func stop() {}
 
-  func publish(_ point: SetPoint) {
+  func publish(_ point: CLLocation) {
     subject.onNext(point)
   }
   
