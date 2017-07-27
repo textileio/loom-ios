@@ -172,7 +172,7 @@ internal final class SetNet {
   }
 
   func validate(value: Double, date: Date, association: String?) {
-    guard let optimizer = network.optimizer,
+    guard let _ = network.optimizer,
           config.capabilities.contains(.learn)
       else { return }
 

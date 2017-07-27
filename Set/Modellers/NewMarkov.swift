@@ -76,18 +76,19 @@ extension SetSDK {
 
   func allNextFromMarkovPoint(location: CLLocationCoordinate2D, duration: TimeInterval? = nil, time: Date, knownEndTime: Bool = false, forcePrediction: Bool = false, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = nil) -> [MarkovPrediction] {
 
-    // First, see if the point should actually be considered a known Place
+    // First, see if the point should actually be considered a known Place that we are currently at
+    // TODO: Do these updates even make sense?
     var leftId = "location"
-    if let parent = placesSketch.getClusterForPoint(toPoint: [location.longitude, location.latitude], toleranceInMeters: 100) {
+    if case .place(let cluster, let begin) = locationState.currentState.value,
+      let parent = placesSketch.getClusterForPoint(toPoint: [location.longitude, location.latitude], toleranceInMeters: 100),
+      cluster.id == parent.id {
       leftId = parent.id
       // If we know the place, lets see if we have information about dwell duration
       var duration = duration
       if duration == nil {
         let window: TimeInterval = 10.0 * 60
-        if let known = checkOutIn.lastKnownState.value, known.start < time && time < known.end + window {
-          duration = time.timeIntervalSince(known.start)
-        } else if let uncertain = checkOutIn.uncertainState.value, uncertain.start < time && time < uncertain.end + window {
-          duration = time.timeIntervalSince(uncertain.start)
+        if begin < time && time < Date() + window {
+          duration = time.timeIntervalSince(begin)
         }
       }
 

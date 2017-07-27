@@ -4,7 +4,7 @@ import CoreLocation
 public extension SetSDK {
 
   internal func getNow() -> (state: State, timestamp: Date) {
-    var state: State = .unknown
+    let state: State = .unknown
 
     // TODO: Re-implement using LocationState
 

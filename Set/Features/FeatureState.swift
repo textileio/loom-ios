@@ -150,7 +150,6 @@ internal final class FeatureState {
     var dwellDuration: TimeInterval?
     var dwellPlaceId: String?
 
-
     if case .place(let cluster, let begin) = set.locationState.currentState.value {
       dwellStart = begin
       dwellEnd = Date()
