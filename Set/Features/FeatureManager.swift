@@ -60,7 +60,7 @@ internal enum FeatureType: String {
     case .elevenToThreeProportion:
       return 1
     case .medianDwellTime:
-      return 1
+      return 2
     case .nineToFiveProportion:
       return 1
     case .placeRankInboundTransitionsPercentile:
@@ -199,7 +199,8 @@ internal final class FeatureManager {
                                                            name: coreType.rawValue)
 
       case .medianDwellTime:
-        feature = FeatureGenerator.medianDwellTime(withPlaceId: lastArrivalPlaceId,
+        feature = FeatureGenerator.medianDwellTime(withTransitionState: lastArrivalTransitionState,
+                                                   withPlaceId: lastArrivalPlaceId,
                                                    name: coreType.rawValue)
 
       case .nineToFiveProportion:

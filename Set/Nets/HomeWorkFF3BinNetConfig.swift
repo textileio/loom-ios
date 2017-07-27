@@ -45,11 +45,11 @@ internal final class HomeWorkFF3BinNetConfig: SetNetConfiguration {
   let dynamicFeatureTypes: [(String, Int)] = []
   let columnMasks: [FeatureVectorMask] = [
     (name: "daytime_proportion", mask: [0, 0, 0, 0, 0, 0, 0, 0]),
-    (name: "median_dwell_time", mask: [0])
+    (name: "median_dwell_time", mask: [0, 0])
   ]
   let outputVectorSize = 2
 
-  let version = 5
+  let version = 6
   let capabilities: [SetNetCapability] = [.log]
 
   func interpret(collection: SetFeatureCollection, output: FeatureVector) -> (association: String?, values: [Double])? {
