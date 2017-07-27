@@ -57,7 +57,7 @@ internal final class HomeWorkFF3BinNetConfig: SetNetConfiguration {
       let placeRankMassPercentile = collection.get(byName: "place_rank_mass_percentile"),
       let placeId = placeRankMassPercentile.association
       else { return nil }
-    
+
     let homeBin: Double = output[0] < 0.50 ? 0: 1
     let workBin: Double = output[1] < 0.50 ? 0: 1
     
