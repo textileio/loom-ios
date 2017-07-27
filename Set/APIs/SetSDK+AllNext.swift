@@ -4,18 +4,13 @@ import CoreLocation
 public extension SetSDK {
 
   internal func getAllNext(fromState: PlaceContextState?, limit: Int? = 3) -> (states: [PlaceContextState?], timestamp: Date) {
-    guard let fromState = fromState else { return ([nil], Date()) }
+    guard
+      let fromState = fromState,
+      let boundsEnd = fromState.bounds.rawBounds.end
+      else { return ([nil], Date()) }
+    if case .unknown = fromState.bounds { return ([], Date()) }
 
-    switch fromState.bounds {
-    case .unknown:
-      return ([], Date())
-    default: break
-    }
-    guard let boundsEnd = fromState.bounds.rawBounds.end else {
-      return ([], Date())
-    }
     var nextStates: [PlaceContextState?] = []
-
     let predictions = allNextFromMarkov(leftId: fromState.place.id,
                                         duration: fromState.bounds.duration,
                                         time: boundsEnd)

@@ -18,7 +18,7 @@ public extension SetSDK {
       timing = .upon
     }
     let handler = ContextHandler(id: id, context: context, timing: timing)
-    SetSDK.instance.contextManager.registerHandler(handler: handler, withId: id, with: eventHandler)
+    SetSDK.instance.contextManager.registerHandler(handler: handler, with: eventHandler)
   }
 
   /// Unregisters a context event handler corresponding to an identifier.

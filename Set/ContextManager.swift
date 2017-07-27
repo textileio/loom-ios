@@ -34,15 +34,14 @@ internal final class ContextManager {
   ///
   /// - Parameters:
   ///   - handler: A ContextHandler
-  ///   - id: A string identifier
   ///   - callback: Closure that will be called with ContextEvent(s)
-  func registerHandler(handler: ContextHandler, withId id: String, with callback: @escaping (ContextEvent) -> Void) {
-    registry[id] = callback
+  func registerHandler(handler: ContextHandler, with callback: @escaping (ContextEvent) -> Void) {
+    registry[handler.id] = callback
 
     // Add the handler if it hasn't already been added from init
     // (This allows us to maintain history for this context via realm)
-    if handlers[id] == nil {
-      handlers[id] = handler
+    if handlers[handler.id] == nil {
+      handlers[handler.id] = handler
 
       // Send addition update
       var update = SketchUpdate<ContextHandler>()

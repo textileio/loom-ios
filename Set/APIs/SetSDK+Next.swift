@@ -4,29 +4,24 @@ import CoreLocation
 public extension SetSDK {
   
   internal func getNext(fromState: PlaceContextState?, knownEndTime knownEnd: Bool? = nil) -> (state: PlaceContextState?, prediction: MarkovPrediction)? {
-    guard let fromState = fromState else { return nil }
-    // knownEndTime restricts the predictive methods from looking into the future. 
+    guard
+      let fromState = fromState,
+      let boundsEnd = fromState.bounds.rawBounds.end
+      else { return nil }
+    if case .unknown = fromState.bounds { return  nil }
+
+    // knownEndTime restricts the predictive methods from looking into the future.
     // in the case that we know you DID just leave (.past), this will try to find the
     // best target given that known.
     var knownEndTime = false
-
-    switch fromState.bounds {
-    case .unknown:
-      return nil
-    case .past:
+    if case .past = fromState.bounds {
       knownEndTime = true
-    default: break
     }
-    guard let boundsEnd = fromState.bounds.rawBounds.end else { return nil }
-    
-    if let k = knownEnd {
-      knownEndTime = k
-    }
-    
+
     let prediction = nextFromMarkov(leftId: fromState.place.id,
                                     duration: fromState.bounds.duration,
                                     time: boundsEnd,
-                                    knownEndTime: knownEndTime)
+                                    knownEndTime: knownEnd ?? knownEndTime)
 
     // if it has values in the array, we have a prediction
     if prediction.count > 0 {
@@ -42,22 +37,17 @@ public extension SetSDK {
 
   internal func getNext(fromState: PlaceContextState?, withDepth depth: StateDepth, knownEndTime knownEnd: Bool? = nil) -> (states: [PlaceContextState?], timestamp: Date) {
     guard let state = fromState else { return ([nil], Date()) }
+    if case .unknown = state.bounds { return  ([nil], Date()) }
+
     // to store our results
     var nextStates = [PlaceContextState?]()
+
     // figure out what we know of our starting state
     var knownEndTime = false
-
-    switch state.bounds {
-    case .unknown:
-      return ([nil], Date())
-    case .past:
+    if case .past = state.bounds {
       knownEndTime = true
-    default: break
     }
-
-    if let k = knownEnd {
-      knownEndTime = k
-    }
+    knownEndTime = knownEnd ?? knownEndTime
 
     var lastState = fromState
     outerLoop: for _ in 0...depth.rawValue {
