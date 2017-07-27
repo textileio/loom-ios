@@ -49,11 +49,11 @@ internal final class DurationFF5BinNetConfig: SetNetConfiguration {
     (name: "battery_state", mask: [0, 0, 0, 0, 0]),
     (name: "reachability_state", mask: [0, 0]),
     (name: "nine_to_five_proportion", mask: [0]),
-    (name: "median_dwell_time", mask: [0])
+    (name: "median_dwell_time", mask: [0, 0])
   ]
   let outputVectorSize = 5
 
-  let version = 6
+  let version = 7
   let capabilities: [SetNetCapability] = [.learn, .log]
 
   func interpret(collection: SetFeatureCollection, output: FeatureVector) -> (association: String?, values: [Double])? {

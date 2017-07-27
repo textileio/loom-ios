@@ -60,7 +60,7 @@ internal enum FeatureType: String {
     case .departure:
       return 38
     case .medianDwellTime:
-      return 1
+      return 2
     case .reachabilityState:
       return 2
     case .placeRankInboundTransitionsPercentile:
@@ -179,7 +179,7 @@ internal final class FeatureState {
         feature = FeatureGenerator.departure(name: coreType.rawValue)
 
       case .medianDwellTime:
-        feature = FeatureGenerator.medianDwellTime(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
+        feature = FeatureGenerator.medianDwellTime(withTransitionState: lastArrivalTransitionState, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
 
       case .placeRankInboundTransitionsPercentile:
         feature = FeatureGenerator.placeRankInboundTransitionsPercentile(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
