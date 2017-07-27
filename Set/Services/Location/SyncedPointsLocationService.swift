@@ -1,7 +1,7 @@
 import RxSwift
 import CoreLocation
 
-class SyncedPointsLocationService: LocationService {
+class SyncedPointsLocationService: RouteProvider {
 
   var apiClient: SetAPIClient!
 
@@ -15,8 +15,8 @@ class SyncedPointsLocationService: LocationService {
   
   private let calendar = Calendar.current
   
-  func start()  {
-    
+  func start(location: CLLocation?) {
+
   }
   
   func stop() {

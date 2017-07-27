@@ -2,7 +2,7 @@ import Foundation
 import RxSwift
 import CoreLocation
 
-class MockLocationService: LocationService {
+class MockLocationService: RouteProvider {
   private var subject: PublishSubject<CLLocation> = PublishSubject()
   var locationData: Observable<CLLocation> {
     return subject.asObservable()
@@ -10,7 +10,7 @@ class MockLocationService: LocationService {
 
   init() {}
 
-  func start() {}
+  func start(location: CLLocation?) {}
 
   func stop() {}
 

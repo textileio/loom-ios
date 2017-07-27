@@ -13,6 +13,8 @@ public struct Configuration {
   internal let bundleId: String?
   internal let countryCode: String?
   internal let visitsProvider: VisitsProvider
+  internal let routeProvider: RouteProvider
+  internal let activityRecordProvider: ActivityRecordProvider
   internal let network: Network
   internal let usePersistence: Bool
   internal let inMemoryRealm: Bool
@@ -46,6 +48,8 @@ public struct Configuration {
       bundleId: bundleId,
       countryCode: countryCode,
       visitsProvider: Visits(),
+      routeProvider: ProductionRouteProvider(),
+      activityRecordProvider: ProductionActivityRecordProvider(),
       network: Network(),
       usePersistence: true,
       inMemoryRealm: false,
@@ -53,7 +57,7 @@ public struct Configuration {
     )
   }
   
-  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, visitsProvider: VisitsProvider = Visits(), network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
+  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, visitsProvider: VisitsProvider, routeProvider: RouteProvider , activityRecordProvider: ActivityRecordProvider, network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
     self.clientId = clientId
     self.clientSecret = clientSecret
     self.userId = userId
@@ -61,6 +65,8 @@ public struct Configuration {
     self.bundleId = bundleId
     self.countryCode = countryCode
     self.visitsProvider = visitsProvider
+    self.routeProvider = routeProvider
+    self.activityRecordProvider = activityRecordProvider
     self.network = network
     self.usePersistence = usePersistence
     self.inMemoryRealm = inMemoryRealm
@@ -590,23 +596,23 @@ public class SetSDK {
       self.latestUserInfo.value = UserInfo(persisted: userInfo)
     }
 
-    // Create CheckOutIn
-//    let lastKnownRealmState = realm.value?.object(ofType: RealmSetTransitionState.self,
-//                                                  forPrimaryKey: SetTransitionState.StateType.known.rawValue)
-//    var lastKnownState: SetTransitionState? = nil
-//    if let lastKnownRealmState = lastKnownRealmState {
-//      lastKnownState = SetTransitionState(persisted: lastKnownRealmState)
-//    }
-//    let uncertainRealmState = realm.value?.object(ofType: RealmSetTransitionState.self,
-//                                                  forPrimaryKey: SetTransitionState.StateType.uncertain.rawValue)
-//    var uncertainState: SetTransitionState? = nil
-//    if let uncertainRealmState = uncertainRealmState {
-//      uncertainState = SetTransitionState(persisted: uncertainRealmState)
-//    }
-//    let lastArrivalStatus = realm.value?.object(ofType: RealmSetBooleanStatus.self,
-//                                                forPrimaryKey: "SetArrivalStatus")?.status ?? false
+    // Create LocationState
 
-    locationState = LocationState()
+    // TODO: Query realm to see if we're on a trip and if so, query for the route and activity records to build the TripMonitor that the .trip State needs
+    // let tripMonitor = TripMonitor(
+    //   route: persistedRouteData,
+    //   activities: persistedActivityData,
+    //   routeProvider: configuration.routeProvider,
+    //   activityRecordProvider: configuration.activityRecordProvider
+    // )
+    // let persistedState = LocationState.State.trip(
+    //   begin: persistedBegin,
+    //   from: persistedCluster,
+    //   dwellSummary: persistedDwellSummary,
+    //   tripMonitor: tripMonitor
+    // )
+    let persistedState = LocationState.State.unknown
+    locationState = LocationState(persistedtState: persistedState, configuration: configuration)
 
     // Create sketches
     let places: [Cluster] = realm.value?.objects(RealmPlace.self).map { Cluster(persisted: $0) } ?? []

@@ -50,6 +50,8 @@ class LocationState {
   let completedTrip: Variable<TripSummary?> = Variable(nil)
   let completedDwell: Variable<DwellSummary?> = Variable(nil)
 
+  private let tripMonitor: TripMonitor
+
   lazy private(set) var completedTrips: Observable<TripSummary> = self.completedTrip
     .asObservable()
     .filter { $0 != nil }
@@ -59,6 +61,21 @@ class LocationState {
     .asObservable()
     .filter { $0 != nil }
     .map { $0! }
+
+  init(persistedtState: State, configuration: Configuration) {
+    self.currentState.value = persistedtState
+    if case .trip(_, _, _, let tripMonitor) = currentState.value {
+      self.tripMonitor = tripMonitor
+      tripMonitor.startMonitoring(fromLocation: nil)
+    } else {
+      tripMonitor = TripMonitor(
+        route: [],
+        activities: [],
+        routeProvider: configuration.routeProvider,
+        activityRecordProvider: configuration.activityRecordProvider
+      )
+    }
+  }
 
   func update(withEvent event: VisitsEvent, onPlace place: Cluster) {
     switch event.action {
@@ -96,8 +113,8 @@ class LocationState {
       completedDwell.value = dwellSummary
       let coord = CLLocationCoordinate2D(latitude: place.median[1], longitude: place.median[0])
       let location = CLLocation(coordinate: coord, altitude: 0, horizontalAccuracy: event.horizontalAccuray, verticalAccuracy: 0, timestamp: event.timestamp)
-      let tripMonitor = TripMonitor(location: location)
       currentState.value = .trip(begin: event.timestamp, from: place, dwellSummary: dwellSummary, tripMonitor: tripMonitor)
+      tripMonitor.startMonitoring(fromLocation: location)
     }
   }
 
