@@ -1,124 +1,419 @@
 import Foundation
+import RxSwift
 import CoreLocation
 
-class ContextManager {
+internal final class ContextManager {
 
-  private var registry: [String : (Context, () -> Void)] = [:]
-  private var timers: [FeatureType : [Timer]] = [:]
+  lazy private(set) var stateCollection: Observable<ContextStateCollection> = self.latestStateCollection
+    .asObservable()
+    .filter { $0 != nil }
+    .map { $0! }
+    .share()
+  let latestStateCollection: Variable<ContextStateCollection?> = Variable(nil)
 
-  /// Registeres a Context describing conditions when met, will notify the caller
-  /// by calling callback. Registering a Context with an id that has already
-  /// been regiesterd will replace the previously registered Context and callback.
+  private var registry: [String : ((ContextEvent) -> Void)] = [:]
+
+  private(set) var handlers: [String : ContextHandler] = [:]
+  lazy private(set) var handlerUpdates: Observable<SketchUpdate<ContextHandler>> = self.latestHandlerUpdate
+    .asObservable()
+    .filter { $0 != nil }
+    .map { $0! }
+    .share()
+  private let latestHandlerUpdate: Variable<SketchUpdate<ContextHandler>?> = Variable(nil)
+
+  init(stateCollection collection: ContextStateCollection? = nil, handlers: [ContextHandler] = []) {
+    latestStateCollection.value = collection
+    for handler in handlers {
+      self.handlers[handler.id] = handler
+    }
+  }
+
+  /// Registers a ContextHandler describing conditions when met, will notify the caller
+  /// by calling callback. Registering a ContextHandler with an id that has already
+  /// been registered will replace the previously registered ContextHandler and callback.
   ///
   /// - Parameters:
-  ///   - context: A configured Context
-  ///   - callback: Closure that will be called when the Context is matched
-  func register(context: Context, with callback: @escaping () -> Void) {
-    registry[context.id] = (context, callback)
+  ///   - handler: A ContextHandler
+  ///   - callback: Closure that will be called with ContextEvent(s)
+  func registerHandler(handler: ContextHandler, with callback: @escaping (ContextEvent) -> Void) {
+    registry[handler.id] = callback
+
+    // Add the handler if it hasn't already been added from init
+    // (This allows us to maintain history for this context via realm)
+    if handlers[handler.id] == nil {
+      handlers[handler.id] = handler
+
+      // Send addition update
+      var update = SketchUpdate<ContextHandler>()
+      update.added.insert(handler)
+      latestHandlerUpdate.value = update
+    }
   }
 
-  /// Unregisters a Context. After unregistering, the associated callback will
+  /// Unregisters a ContextHandler. After unregistering, the associated callback will
   /// no longer be called.
   ///
-  /// - Parameter context: A previously registered Context
-  func unregister(context: Context) {
-    registry.removeValue(forKey: context.id)
-  }
-
-  /// Unregisters a Context. After unregistering, the associated callback will
-  /// no longer be called.
-  ///
-  /// - Parameter id: An id corresponding to the Context to be unregistered
-  func unregisterContext(withId id: String) {
+  /// - Parameter id: An id corresponding to the ContextHandler to be unregistered
+  func unregisterHandler(withId id: String) {
     registry.removeValue(forKey: id)
+
+    guard let handler = handlers[id] else { return }
+
+    // Send removal update
+    var update = SketchUpdate<ContextHandler>()
+    update.removed.insert(handler)
+    latestHandlerUpdate.value = update
+
+    // Finally, remove the handler
+    handlers.removeValue(forKey: id)
   }
 
-  /// Unregisters all registered Contexts and their associatecd callbacks
-  func unregisterAllContexts() {
+  /// Unregisters all registered ContextHandlers and their associatecd callbacks
+  func unregisterAllHandlers() {
     registry.removeAll()
+
+    // Send removal updates
+    for (_, handler) in handlers {
+      var update = SketchUpdate<ContextHandler>()
+      update.removed.insert(handler)
+      latestHandlerUpdate.value = update
+    }
+
+    // Finally, remove all handlers
+    handlers.removeAll()
   }
 
-  func processState(_ state: [String : SetFeature]) {
+  /// Returns a Bool indicating whether or not the provides contexts are currenty matched.
+  ///
+  /// - Parameter context: Context list to match against
+  func match(context: [Context]) -> Bool {
+    guard let state = latestStateCollection.value else { return false }
 
-    var prototypeContexts = [Context]()
+    for entry in context {
+      switch entry {
 
-    if let arrival = state[FeatureType.arrival.rawValue] {
-      // upon enter place(any) -- every arrival
-      // upon enter place(home) -- only if arrival to home
-      // upon enter place(location) -- every arrival
-      prototypeContexts.append(contentsOf: contextsFor(timing: .upon, action: .enter, feature: arrival))
+      case .any:
+        break
 
-      // after(delay) enter place(any)
-      // after(delay) enter place(home)
-      // after(delay) enter place(location)
-      clearTimers(featureType: .departure)
-      createTimers(featureType: .arrival, action: .enter, feature: arrival)
-    }
+      case .arrivedAt(let type):
+        guard
+          let place = state.arrival?.place,
+          match(placeType: type, place: place)
+          else { return false }
 
-    if let departure = state[FeatureType.departure.rawValue] {
-      // upon exit place(any) -- every departure
-      // upon exit place(home) -- only if departing from home
-      // upon exit place(location) -- every departure
-      prototypeContexts.append(contentsOf: contextsFor(timing: .upon, action: .exit, feature: departure))
+      case .departedFrom(let type):
+        guard
+          let place = state.departure?.place,
+          match(placeType: type, place: place)
+          else { return false }
 
-      // after(delay) exit place(any)
-      // after(delay) exit place(home)
-      // after(delay) exit place(location)
-      clearTimers(featureType: .arrival)
-      createTimers(featureType: .departure, action: .exit, feature: departure)
-    }
+      case let .onTrip(type, from, to):
+        guard
+          let trip = state.trip?.trip,
+          match(tripType: type, from: from, to: to, trip: trip)
+          else { return false }
 
-    // before(leadtime) enter place -- Can we support this yet????
+      case .onWifi:
+        guard state.wifi != nil else { return false }
 
-    // before(leadtime) exit place(any) -- every departure
-    // before(leadtime) exit place(home) -- only if departing from home
-    // before(leadtime) exit place(location) -- every departure
+      case .notOnWifi:
+        guard state.wifi == nil else { return false }
 
-    matchAndNotify(prototypes: prototypeContexts)
+      case .onCell:
+        guard state.cell != nil else { return false }
 
-  }
+      case .notOnCell:
+        guard state.cell == nil else { return false }
 
-  private func contextsFor(timing: NotificationTiming, action: EventAction, feature: SetFeature) -> [Context] {
+      case .reachable:
+        guard state.reachable != nil else { return false }
 
-    func context(forTiming timing: NotificationTiming, andAction action: EventAction, andPlaceType type: PlaceType) -> Context {
-      return Context(id: "prototype", notificationTiming: timing, eventAction: action, eventState: .place(type: type))
-    }
+      case .notReachable:
+        guard state.reachable == nil else { return false }
 
-    var prototypeContexts = [Context]()
-    if let placeId = feature.association,
-      let place = SetSDK.instance.placesSketch.find(byId: placeId) {
+      case .pluggedIn:
+        guard state.pluggedIn != nil else { return false }
 
-      let location = CLLocation(latitude: place.median[1], longitude: place.median[0])
+      case .notPluggedIn:
+        guard state.pluggedIn == nil else { return false }
 
-      prototypeContexts.append(context(forTiming: timing, andAction: action, andPlaceType: .any))
-      prototypeContexts.append(context(forTiming: timing, andAction: action, andPlaceType: .location(location: location)))
+      case .moving:
+        guard state.moving != nil else { return false }
 
-      if place.label == "home" {
-        prototypeContexts.append(context(forTiming: timing, andAction: action, andPlaceType: .home))
+      case .notMoving:
+        guard state.moving == nil else { return false }
+
+      case .walking:
+        guard state.walking != nil else { return false }
+
+      case .notWalking:
+        guard state.walking == nil else { return false }
+
+      case .running:
+        guard state.running != nil else { return false }
+
+      case .notRunning:
+        guard state.running == nil else { return false }
+
+      case .cycling:
+        guard state.cycling != nil else { return false }
+
+      case .notCycling:
+        guard state.cycling == nil else { return false }
+
+      case .automotive:
+        guard state.automotive != nil else { return false }
+
+      case .notAutomotive:
+        guard state.automotive == nil else { return false }
+
       }
     }
-    return prototypeContexts
+    return true
   }
 
-  private func clearTimers(featureType: FeatureType) {
-    timers[featureType]?.forEach { $0.invalidate() }
-    timers[featureType]?.removeAll()
-  }
+  /// Generate current state from core and model output features.
+  func next(_ features: [String : SetFeature]) {
+    let lastState = latestStateCollection.value
+    var arrival: PlaceContextState?
+    var departure: PlaceContextState?
+    var trip: TripContextState?
+    var wifi: ContextState?
+    var cell: ContextState?
+    var reachable: ContextState?
+    var pluggedIn: ContextState?
+    var stationary: ContextState?
+    var moving: ContextState?
+    var walking: ContextState?
+    var running: ContextState?
+    var cycling: ContextState?
+    var automotive: ContextState?
 
-  private func createTimers(featureType: FeatureType, action: EventAction, feature: SetFeature) {
-    clearTimers(featureType: featureType)
-    timers[featureType] = NotificationTimingDuration.all.map { duration in
-      return Timer.scheduledTimer(withTimeInterval: duration.rawValue, repeats: false) { [unowned self] _ in
-        let prototypeContexts = self.contextsFor(timing: .after(delay: duration), action: action, feature: feature)
-        self.matchAndNotify(prototypes: prototypeContexts)
+    // Handle place states
+    var arrivalEnd: Date?
+    if let setArrival = SetSDK.instance.checkOutIn.arrival.value,
+       let arriveId = setArrival.id,
+       let place = SetSDK.instance.placesSketch.find(byId: arriveId) {
+      arrivalEnd = setArrival.end
+      let place = Place(id: place.id,
+                        location: CLLocationCoordinate2D(latitude: place.median[1],
+                                                         longitude: place.median[0]),
+                        label: place.label)
+      arrival = PlaceContextState(name: "arrival", bounds: .current(start: setArrival.start, end: nil), confidence: 1, place: place)
+    }
+
+    var departureEnd: Date?
+    if let setDeparture = SetSDK.instance.checkOutIn.departure.value,
+       let departureId = setDeparture.id,
+       let place = SetSDK.instance.placesSketch.find(byId: departureId) {
+      departureEnd = setDeparture.end
+      let place = Place(id: place.id,
+                        location: CLLocationCoordinate2D(latitude: place.median[1],
+                                                         longitude: place.median[0]),
+                        label: place.label)
+      departure = PlaceContextState(name: "departure", bounds: .current(start: setDeparture.start, end: nil), confidence: 1, place: place)
+    }
+
+    // Ensure only either arrival or departure are present
+    if let arrivalEnd = arrivalEnd, let departureEnd = departureEnd {
+      if arrivalEnd.timeIntervalSince(departureEnd) > 0 {
+        departure = nil
+      } else {
+        arrival = nil
       }
     }
+
+    // TODO: Handle trip state
+
+    // Handle network states
+    let reachability = features[FeatureType.reachabilityState.rawValue]
+
+    // Update wifi
+    if let reachability = reachability, reachability.intVector[0] == 1 {
+      let start: Date = lastState?.wifi?.bounds.rawBounds.start ?? Date()
+      wifi = ContextState(name: "wifi", bounds: .current(start: start, end: nil), confidence: 1)
+    }
+
+    // Update cell
+    if let reachability = reachability, reachability.intVector[1] == 1 {
+      let start: Date = lastState?.cell?.bounds.rawBounds.start ?? Date()
+      cell = ContextState(name: "cell", bounds: .current(start: start, end: nil), confidence: 1)
+    }
+
+    // Update reachable
+    if let reachability = reachability, reachability.intVector[0] == 1 || reachability.intVector[1] == 1 {
+      let start: Date = lastState?.reachable?.bounds.rawBounds.start ?? Date()
+      reachable = ContextState(name: "reachable", bounds: .current(start: start, end: nil), confidence: 1)
+    }
+
+    // Handle battery states
+    let battery = features[FeatureType.batteryState.rawValue]
+
+    // Update pluggedIn
+    if let battery = battery, battery.intVector[2] == 1 || battery.intVector[3] == 1 {
+      let start: Date = lastState?.pluggedIn?.bounds.rawBounds.start ?? Date()
+      pluggedIn = ContextState(name: "pluggedIn", bounds: .current(start: start, end: nil), confidence: 1)
+    }
+
+    // Handle activity states
+    let activity = features[FeatureType.activityState.rawValue]
+
+    // Update stationary
+    if let activity = activity, activity.intVector[0] == 1 {
+      let start: Date = lastState?.stationary?.bounds.rawBounds.start ?? Date()
+      stationary = ContextState(name: "stationary", bounds: .current(start: start, end: nil), confidence: 1)
+    }
+
+    // Update moving
+    if let activity = activity, activity.intVector[0] == 0 {
+      let start: Date = lastState?.moving?.bounds.rawBounds.start ?? Date()
+      moving = ContextState(name: "moving", bounds: .current(start: start, end: nil), confidence: 1)
+    }
+
+    // Update walking
+    if let activity = activity, activity.intVector[1] == 1 {
+      let start: Date = lastState?.walking?.bounds.rawBounds.start ?? Date()
+      walking = ContextState(name: "walking", bounds: .current(start: start, end: nil), confidence: 1)
+    }
+
+    // Update running
+    if let activity = activity, activity.intVector[2] == 1 {
+      let start: Date = lastState?.running?.bounds.rawBounds.start ?? Date()
+      running = ContextState(name: "running", bounds: .current(start: start, end: nil), confidence: 1)
+    }
+
+    // Update automotive
+    if let activity = activity, activity.intVector[3] == 1 {
+      let start: Date = lastState?.automotive?.bounds.rawBounds.start ?? Date()
+      automotive = ContextState(name: "automotive", bounds: .current(start: start, end: nil), confidence: 1)
+    }
+
+    // Update cycling
+    if let activity = activity, activity.intVector[4] == 1 {
+      let start: Date = lastState?.cycling?.bounds.rawBounds.start ?? Date()
+      cycling = ContextState(name: "cycling", bounds: .current(start: start, end: nil), confidence: 1)
+    }
+
+    latestStateCollection.value = ContextStateCollection(id: "context_state",
+                                                         created: Date(),
+                                                         arrival: arrival,
+                                                         departure: departure,
+                                                         trip: trip,
+                                                         wifi: wifi,
+                                                         cell: cell,
+                                                         reachable: reachable,
+                                                         pluggedIn: pluggedIn,
+                                                         stationary: stationary,
+                                                         moving: moving,
+                                                         walking: walking,
+                                                         running: running,
+                                                         cycling: cycling,
+                                                         automotive: automotive)
+
+    matchHandlers()
   }
 
-  private func matchAndNotify(prototypes: [Context]) {
-    let matching: [(Context, () -> Void)] = registry.values.filter { context, _ in
-      prototypes.contains(context)
+  private func match(placeType: PlaceType, place: Place) -> Bool {
+    switch placeType {
+    case .any: break
+    case .location(let location):
+      let coordinate = CLLocation(latitude: place.location.latitude, longitude: place.location.longitude)
+      if location.distance(from: coordinate) > 100 {
+        return false
+      }
+    case .home:
+      if place.label != "home" {
+        return false
+      }
+    case .work:
+      if place.label != "work" {
+        return false
+      }
     }
-    matching.forEach { $0.1() }
+    return true
+  }
+
+  private func match(tripType: TripType, from: PlaceType, to: PlaceType, trip: Trip) -> Bool {
+    guard
+      match(placeType: from, place: trip.start),
+      match(placeType: to, place: trip.end)
+      else { return false }
+    switch tripType {
+    case .any: break
+    case .walking:
+      guard trip.mode == .walking else { return false }
+    case .running:
+      guard trip.mode == .running else { return false }
+    case .cycling:
+      guard trip.mode == .cycling else { return false }
+    case .automotive:
+      guard trip.mode == .automotive else { return false }
+    }
+    return true
+  }
+
+  private func matchHandlers() {
+    guard let state = latestStateCollection.value else { return }
+    let now = Date()
+
+    // Check each handler for a current or delayed match
+    for (id, handler) in handlers {
+      var updated = handler
+
+      if match(context: handler.context) {
+        updated.matchCount += 1
+
+        // Handle timing
+        switch handler.timing {
+        case .upon:
+          if updated.start == nil {
+            // Start: Trigger start
+            updated.start = now
+            trigger(eventType: .start(state: state), handler: updated)
+          }
+          // Ongoing: Trigger data
+          trigger(eventType: .data(bounds: .current(start: updated.start!, end: nil), state: state), handler: updated)
+
+        case let .after(delay):
+          if let notifyStartAfter = handler.notifyStartAfter, updated.start == nil {
+            if now.timeIntervalSince(notifyStartAfter) > 0 {
+              // Started: Trigger start
+              updated.start = now
+              trigger(eventType: .start(state: state), handler: updated)
+            }
+          } else {
+            // Set start notify after date
+            updated.notifyStartAfter = now.addingTimeInterval(delay.rawValue)
+          }
+          if let start = updated.start {
+            // Ongoing: Trigger data
+            trigger(eventType: .data(bounds: .current(start: start, end: nil), state: state), handler: updated)
+          }
+        }
+      } else {
+        if let start = updated.start {
+          // Ended: Trigger end
+          trigger(eventType: .end(state: state), handler: updated)
+          // Send final data
+          trigger(eventType: .data(bounds: .past(start: start, end: now), state: state), handler: updated)
+        }
+
+        // Reset
+        updated.start = nil
+        updated.notifyStartAfter = nil
+      }
+
+      // Send change update
+      var update = SketchUpdate<ContextHandler>()
+      update.changed.insert(updated)
+      latestHandlerUpdate.value = update
+
+      handlers[id] = updated
+    }
+  }
+
+  private func trigger(eventType: EventType, handler: ContextHandler) {
+    guard let callback = registry[handler.id] else { return }
+    callback(ContextEvent(type: eventType, created: Date()))
   }
 }

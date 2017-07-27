@@ -74,8 +74,6 @@ public class SetSDK {
   internal var configuration: Configuration!
   internal var apiClient: SetAPIClient!
 
-  internal let contextManager = ContextManager()
-
   internal var checkOutIn: SetCheckOutIn!
   internal var placesSketch: Clusters!
   internal var transitionsSketch: Transitions!
@@ -87,15 +85,17 @@ public class SetSDK {
   internal var checkInSketch: Occurrences!
   internal var transitionLogsSketch: TransitionLogs!
 
-  internal var featureState: FeatureState!
+  internal var featureManager: FeatureManager!
   internal var durationFF5BinNet: SetNet!
   internal var homeWorkFF3BinNet: SetNet!
+
+  internal var contextManager: ContextManager!
 
   internal var latestUserInfo: Variable<UserInfo?> = Variable(nil)
   internal var location: Variable<SetPoint?> = Variable(nil)
   internal var places: Variable<(Set<Cluster>, SketchUpdate<Cluster>)?> = Variable(nil)
   internal var latestTransition: Variable<(Transition, (Cluster, Cluster))?> = Variable(nil)
-  internal var currentDwellTime: Variable<DurationConstraint?> = Variable(nil)
+  internal var currentDwellTime: Variable<DurationPredictionBounds?> = Variable(nil)
 
   internal var realm: Variable<Realm?> = Variable(nil)
 
@@ -267,9 +267,8 @@ public class SetSDK {
     apiClient = nil
     syncPoints = nil
     syncSketches = nil
-    featureState = nil
-    FeatureGenerator.lastArrival = nil
-    FeatureGenerator.lastDeparture = nil
+    featureManager = nil
+    contextManager = nil
     disposeBag = DisposeBag()
     running = false
   }
@@ -457,9 +456,13 @@ public class SetSDK {
       //--------------------------------------------------------------------------------------
       let mapper = RealmMapper(realm: realm)
 
-      // Persist state to local storage
+      // Persist user info to local storage
       latestUserInfo.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
+      // Persist place updates to local storage
       allPlacesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
+      // Persist check out/in updates to local storage
       checkOutIn.arrivalStatuses.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutIn.lastKnownState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutIn.uncertainState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -471,6 +474,8 @@ public class SetSDK {
         }
       })
       .addDisposableTo(disposeBag)
+
+      // Persist histogram updates to local storage
       occurrencesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       weekDayUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkInUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -478,9 +483,18 @@ public class SetSDK {
       dwellTimeUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       transitionsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
+      // Persist feature state updates to local storage
+      featureManager.stateCollection.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
+      // Persist net updates to local storage
       durationFF5BinNet.layerData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       durationFF5BinNet.optimizerData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       durationFF5BinNet.localLogUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
+      // Persist context data to local storage
+      contextManager.stateCollection.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      contextManager.handlerUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Write points to Realm for syncing and create SyncPoints to do the syncing to server,
       // only synced remotely if config says to
@@ -538,10 +552,10 @@ public class SetSDK {
     rawLocationData
       .subscribe(onNext: { [weak self] _ in
         guard let `self` = self else { return }
-        self.featureState.next()
+        self.featureManager.next()
 
         // Update current dwell time
-        self.currentDwellTime.value = self.getDwellTimeDuration()
+        self.currentDwellTime.value = SetSDK.getDwellTimeDuration()
       })
       .addDisposableTo(disposeBag)
 
@@ -565,8 +579,8 @@ public class SetSDK {
     //--------------------------------------------------------------------------------------
     configuration.locationService.start()
 
-    featureState.onNext { [weak self] state in
-      self?.contextManager.processState(state)
+    featureManager.onNext { [weak self] state in
+      self?.contextManager.next(state)
     }
   }
 
@@ -577,7 +591,7 @@ public class SetSDK {
       self.latestUserInfo.value = UserInfo(persisted: userInfo)
     }
 
-    // Create CheckOutIn
+    // Create check out/in
     let lastKnownRealmState = realm.value?.object(ofType: RealmSetTransitionState.self,
                                                   forPrimaryKey: SetTransitionState.StateType.known.rawValue)
     var lastKnownState: SetTransitionState? = nil
@@ -642,7 +656,9 @@ public class SetSDK {
     transitionLogsSketch = TransitionLogs()
 
     // Create feature state
-    featureState = FeatureState()
+    let featureCollection = realm.value?.object(ofType: RealmFeatureCollection.self, forPrimaryKey: "feature_state")
+      .flatMap { SetFeatureCollection(persisted: $0) }
+    featureManager = FeatureManager(featureCollection: featureCollection)
 
     // Create nets
     let durationFF5BinNetConfig = DurationFF5BinNetConfig()
@@ -664,7 +680,14 @@ public class SetSDK {
     homeWorkFF3BinNet = SetNet(configuration: homeWorkFF3BinNetConfig, logs: homeWorkFF3BinNetLogs)
 
     // Register nets
-    featureState.register(net: durationFF5BinNet)
-    featureState.register(net: homeWorkFF3BinNet)
+    featureManager.register(net: durationFF5BinNet)
+    featureManager.register(net: homeWorkFF3BinNet)
+
+    // Create context manager
+    let stateCollection = realm.value?.object(ofType: RealmContextStateCollection.self, forPrimaryKey: "context_state")
+      .flatMap { ContextStateCollection(persisted: $0) }
+    let handlers: [ContextHandler] = realm.value?.objects(RealmContextHandler.self)
+      .map { ContextHandler(persisted: $0) } ?? []
+    contextManager = ContextManager(stateCollection: stateCollection, handlers: handlers)
   }
 }

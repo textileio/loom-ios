@@ -11,11 +11,13 @@ internal class HomeWorkFF3BinNetReducer: SetNetReducer {
       let placeId = feature.association
       else { return update }
     let set = SetSDK.instance
-    // Place is Work and is NOT Home
+
     if feature.values[1] == 1.0 && feature.values[0] != 1.0 {
+      // Place is Work and is NOT Home
       update = set.placesSketch.add(label: "work", id: placeId, unique: true)
     }
     else if let homeVector = feature.vector.first, feature.values[0] == 1.0 {
+
       // If there's an existing home place, re-execute the model with it
       // to see if the result is still more homeish
       let homes = set.placesSketch.find(byLabel: "home")
@@ -24,10 +26,8 @@ internal class HomeWorkFF3BinNetReducer: SetNetReducer {
         if home.id == placeId {
           existingBin = 1.0
         } else {
-          let result = set.featureState.generate(
-            coreTypes: set.homeWorkFF3BinNet.config.coreFeatureTypes,
-            placeId: home.id
-          )
+          let result = set.featureManager.generate(coreTypes: set.homeWorkFF3BinNet.config.coreFeatureTypes,
+                                                   placeId: home.id)
           var features: [SetFeature] = []
           for (_, feature) in result.state {
             features.append(feature)
@@ -37,9 +37,11 @@ internal class HomeWorkFF3BinNetReducer: SetNetReducer {
           }
         }
       }
+
       if homeVector > existingBin {
         update = set.placesSketch.add(label: "home", id: placeId, unique: true)
       }
+
     }
     return update
   }

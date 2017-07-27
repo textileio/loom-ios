@@ -13,36 +13,56 @@ public struct Place {
   }
 }
 
-public enum TripMode {
-  case unknown
-  case walking
-  case running
-  case biking
-  case automotive
-  case driving
-  case bus
-  case train
+public enum PlaceType {
+  case home
+  case work
+  case any
+  case location(location: CLLocation)
 }
 
 public struct Trip {
   public let id: String
   public let start: Place
-  public let startTime: Date
   public let end: Place
-  public let endTime: Date
   public let mode: TripMode
+  public let label: String?
 
-  init(id: String, start: Place, startTime: Date, end: Place, endTime: Date, mode: TripMode) {
+  init(id: String, start: Place, end: Place, mode: TripMode, label: String? = nil) {
     self.id = id
     self.start = start
-    self.startTime = startTime
     self.end = end
-    self.endTime = endTime
     self.mode = mode
+    self.label = label
   }
 }
 
-public struct TimePrediction {
+public enum TripType: String {
+  case any
+  case walking
+  case running
+  case cycling
+  case automotive
+}
+
+public enum TripMode: String {
+  case unknown
+  case walking
+  case running
+  case cycling
+  case automotive
+
+  static func from(string: String) -> TripMode {
+    switch string {
+    case "walking": return .walking
+    case "running": return .running
+    case "cycling": return .cycling
+    case "automotive": return .automotive
+    default: return .unknown
+    }
+  }
+}
+
+public struct DatePrediction {
   public let date: Date
   public var confidence: Double
   public let window: TimeInterval
@@ -65,148 +85,40 @@ public struct TimePrediction {
 public enum Bounds {
   case unknown
   case past(start: Date, end: Date)
-  case current(start: Date, end: TimePrediction)
-  case future(start: TimePrediction, end: TimePrediction)
+  case current(start: Date, end: DatePrediction?)
+  case future(start: DatePrediction?, end: DatePrediction?)
 
-  public var duration: TimeInterval {
+  public var duration: TimeInterval? {
     switch self {
     case .unknown:
-      return 0
+      return nil
     case let .past(start, end):
-      return end.timeIntervalSince1970 - start.timeIntervalSince1970
+      return end.timeIntervalSince(start)
     case let .current(start, end):
-      return end.date.timeIntervalSince1970 - start.timeIntervalSince1970
+      guard let end = end else { return nil }
+      return end.date.timeIntervalSince(start)
     case let .future(start, end):
-      return end.date.timeIntervalSince1970 - start.date.timeIntervalSince1970
+      guard let start = start, let end = end else { return nil }
+      return end.date.timeIntervalSince(start.date)
     }
   }
 
-  public var rawBounds: (start: Date, end: Date) {
+  public var rawBounds: (start: Date?, end: Date?) {
     switch self {
     case .unknown:
-      return (Date(timeIntervalSince1970: 0.0), Date(timeIntervalSince1970: 0.0))
+      return (nil, nil)
     case let .past(start, end):
       return (start, end)
     case let .current(start, end):
-      return (start, end.date)
+      return (start, end?.date)
     case let .future(start, end):
-      return (start.date, end.date)
+      return (start?.date, end?.date)
     }
   }
 }
 
-public typealias PlaceData = (place: Place, bounds: Bounds, confidence: Double)
-public typealias TripData = (trip: Trip, bounds: Bounds, confidence: Double)
-
-public enum State {
-
-  case unknown
-  case place(data: PlaceData)
-  case trip(data: TripData)
-
-  public var id: String {
-    switch self {
-    case .unknown:
-      return ""
-    case let .place(data):
-      return data.place.id
-    case let .trip(data):
-      return data.trip.id
-    }
-  }
-
-  public var bounds: Bounds {
-    switch self {
-    case .unknown:
-      return .unknown
-    case let .place(data):
-      return data.bounds
-    case let .trip(data):
-      return data.bounds
-    }
-  }
-
-  public var confidence: Double {
-    switch self {
-    case .unknown:
-      return 0
-    case let .place(data):
-      return data.confidence
-    case let .trip(data):
-      return data.confidence
-    }
-  }
-
-  func update(bounds newBounds: Bounds) -> State {
-    switch self {
-    case .unknown:
-      return State.unknown
-    case let .place(data):
-      return State.place(data: (place: data.place, bounds: newBounds, confidence: data.confidence))
-    case let .trip(data):
-      return State.trip(data: (trip: data.trip, bounds: newBounds, confidence: data.confidence))
-    }
-  }
-}
-
-public enum NextDepth: Int {
-  case one = 1, two, three, four, five
-}
-
-/// Subscription method for user departure to known locations and stopovers
-///
-/// .home, .any 
-public enum PlaceType: Equatable {
-  case home
-  case work
-  case any
-  case location(location: CLLocation)
-
-  public static func ==(lhs: PlaceType, rhs: PlaceType) -> Bool {
-    switch (lhs, rhs) {
-    case (.home, .home):
-      return true
-    case (.work, .work):
-      return true
-    case (.any, .any):
-      return true
-    case (.location(let location1), .location(let location2)):
-      return location1.distance(from: location2) <= 100
-    default:
-      return false
-    }
-  }
-}
-
-public struct StateEvent {
-  public let id: String
-  public let location: CLLocationCoordinate2D
-  public let date: Date
-  public let eventAction: EventAction
-  public let label: String?
-
-  init(id: String, location: CLLocationCoordinate2D, date: Date, eventAction: EventAction, label: String? = nil) {
-    self.id = id
-    self.location = location
-    self.date = date
-    self.eventAction = eventAction
-    self.label = label
-  }
-}
-
-// MARK - New Context stuff
-
-public enum NotificationTimingDuration: TimeInterval {
-  case fiveMinutes = 300
-  case fifteenMinutes = 900
-  case oneHour = 3600
-
-  static var all: [NotificationTimingDuration] {
-    return [.fiveMinutes, .fifteenMinutes, .oneHour]
-  }
-}
-
-public enum StateDuration: TimeInterval, Comparable {
+public enum DurationPrediction: TimeInterval {
+  case verySoon = 60
   case fiveMinutes = 300
   case fifteenMinutes = 900
   case thirtyMinutes = 1800
@@ -217,29 +129,10 @@ public enum StateDuration: TimeInterval, Comparable {
   case oneDay = 86400
   case veryLongTime = 604800 // 1 week
 
-  static var all: [StateDuration] {
-    return [.fiveMinutes, .fifteenMinutes, .thirtyMinutes,
-            .oneHour, .fourHours, .eightHours, .sixteenHours, .oneDay, .veryLongTime]
-  }
-
-  public static func <(lhs: StateDuration, rhs: StateDuration) -> Bool {
-    return lhs.rawValue < rhs.rawValue
-  }
-
-  public static func <=(lhs: StateDuration, rhs: StateDuration) -> Bool {
-    return lhs.rawValue <= rhs.rawValue
-  }
-
-  public static func >=(lhs: StateDuration, rhs: StateDuration) -> Bool {
-    return lhs.rawValue >= rhs.rawValue
-  }
-
-  public static func >(lhs: StateDuration, rhs: StateDuration) -> Bool {
-    return lhs.rawValue > rhs.rawValue
-  }
-
   func description() -> String {
     switch self {
+    case .verySoon:
+      return "1 minute"
     case .fiveMinutes:
       return "5 minutes"
     case .fifteenMinutes:
@@ -262,110 +155,186 @@ public enum StateDuration: TimeInterval, Comparable {
   }
 }
 
-public enum DurationConstraint: Equatable {
-  case min(value: StateDuration)
-  case max(value: StateDuration)
-  case minMax(minValue: StateDuration, maxValue: StateDuration)
-  case exactly(value: StateDuration)
+public enum DurationPredictionBounds {
+  case min(value: DurationPrediction, confidence: Double)
+  case max(value: DurationPrediction, confidence: Double)
+  case minMax(minValue: DurationPrediction, maxValue: DurationPrediction, confidence: Double)
+  case exactly(value: DurationPrediction, confidence: Double)
   case none
-
-  public static func ==(lhs: DurationConstraint, rhs: DurationConstraint) -> Bool {
-    switch (lhs, rhs) {
-    case (.none, _), (_, .none):
-      return true
-    case (.exactly(let exactly), .min(let min)):
-      return exactly >= min
-    case (.min(let min), .exactly(let exactly)):
-      return exactly >= min
-    case (.exactly(let exactly), .max(let max)):
-      return exactly <= max
-    case (.max(let max), .exactly(let exactly)):
-      return exactly <= max
-    case (.exactly(let exactly), .minMax(let min, let max)):
-      return exactly >= min && exactly <= max
-    case (.minMax(let min, let max), .exactly(let exactly)):
-      return exactly >= min && exactly <= max
-    default:
-      return false
-    }
-  }
 
   func description() -> String {
     switch self {
-    case let .min(value):
+    case let .min(value, _):
       return "at least \(value.description())"
-    case let .max(value):
+    case let .max(value, _):
       return "less than \(value.description())"
-    case let .minMax(minValue, maxValue):
+    case let .minMax(minValue, maxValue, _):
       return "between \(minValue.description()) and \(maxValue.description())"
-    case let .exactly(value):
+    case let .exactly(value, _):
       return value.description()
     case .none:
       return "unknown"
     }
   }
-}
 
-public enum NotificationTiming: Equatable {
-//  case before(leadTime: NotificationTimingDuration)
-  case after(delay: NotificationTimingDuration)
-  case upon
-
-  public static func ==(lhs: NotificationTiming, rhs: NotificationTiming) -> Bool {
-    switch (lhs, rhs) {
-//    case (.before(let leadTime1), .before(let leadTime2)):
-//      return leadTime1 == leadTime2
-    case (.after(let trailTime1), .after(let trailTime2)):
-      return trailTime1 == trailTime2
-    case (.upon, .upon):
-      return true
-    default:
-      return false
+  func confidence() -> Double {
+    switch self {
+    case let .min(_, confidence):
+      return confidence
+    case let .max(_, confidence):
+      return confidence
+    case let .minMax(_, _, confidence):
+      return confidence
+    case let .exactly(_, confidence):
+      return confidence
+    case .none:
+      return 0
     }
   }
 }
 
-public enum EventAction {
-  case enter
-  case exit
+public protocol State {
+  var name: String { get }
+  var bounds: Bounds { get }
+  var confidence: Double { get }
 }
 
-public enum EventState: Equatable {
-  case place(type: PlaceType)
-//  case trip(from: PlaceType, to: PlaceType)
+public struct ContextState: State {
+  public let name: String
+  public let bounds: Bounds
+  public let confidence: Double
 
-  public static func ==(lhs: EventState, rhs: EventState) -> Bool {
-    switch (lhs, rhs) {
-    case (.place(let type1), .place(let type2)):
-      return type1 == type2
-//    case (let .trip(fromType1, toType1), let .trip(fromType2, toType2)):
-//      return fromType1 == fromType2 && toType1 == toType2
-//    default:
-//      return false
-    }
+  init(name: String = "", bounds: Bounds, confidence: Double) {
+    self.name = name
+    self.bounds = bounds
+    self.confidence = confidence
   }
 }
 
-public struct Context: Equatable {
+public struct PlaceContextState: State {
+  public let name: String
+  public let bounds: Bounds
+  public let confidence: Double
+  public let place: Place
+
+  init(name: String = "", bounds: Bounds, confidence: Double, place: Place) {
+    self.name = name
+    self.bounds = bounds
+    self.confidence = confidence
+    self.place = place
+  }
+}
+
+public struct TripContextState: State {
+  public let name: String
+  public let bounds: Bounds
+  public let confidence: Double
+  public let trip: Trip
+
+  init(name: String = "", bounds: Bounds, confidence: Double, trip: Trip) {
+    self.name = name
+    self.bounds = bounds
+    self.confidence = confidence
+    self.trip = trip
+  }
+}
+
+public struct ContextStateCollection {
   let id: String
-  let notificationTiming: NotificationTiming
-  let eventAction: EventAction
-  let eventState: EventState
-  let durationConstraint: DurationConstraint
+  let created: Date
+  let arrival: PlaceContextState?
+  let departure: PlaceContextState?
+  let trip: TripContextState?
+  let wifi: ContextState?
+  let cell: ContextState?
+  let reachable: ContextState?
+  let pluggedIn: ContextState?
+  let stationary: ContextState?
+  let moving: ContextState?
+  let walking: ContextState?
+  let running: ContextState?
+  let cycling: ContextState?
+  let automotive: ContextState?
+}
 
-  init(id: String, notificationTiming: NotificationTiming, eventAction: EventAction, eventState: EventState, durationConstraint: DurationConstraint = .none) {
-    self.id = id
-    self.notificationTiming = notificationTiming
-    self.eventAction = eventAction
-    self.eventState = eventState
-    self.durationConstraint = durationConstraint
-  }
+public enum StateDepth: Int {
+  case one = 1, two, three, four, five
+}
 
-  // Ignoring id since this is primarily used for matching Context constraints, unrelated to id
-  public static func ==(lhs: Context, rhs: Context) -> Bool {
-    return lhs.notificationTiming == rhs.notificationTiming
-      && lhs.eventAction == rhs.eventAction
-      && lhs.eventState == rhs.eventState
-      && lhs.durationConstraint == rhs.durationConstraint
+public enum EventType {
+  case start(state: ContextStateCollection)
+  case end(state: ContextStateCollection)
+  case data(bounds: Bounds, state: ContextStateCollection)
+}
+
+public enum EventDelay: TimeInterval {
+  case fiveSeconds = 5
+  case fifteenSeconds = 15
+  case thirtySeconds = 30
+  case oneMinute = 60
+  case fiveMinutes = 300
+  case fifteenMinutes = 900
+  case thirtyMinutes = 1800
+  case oneHour = 3600
+
+  static func nearestCeil(toDelay delay: TimeInterval) -> EventDelay {
+    if delay <= 5 {
+      return .fiveSeconds
+    }
+    if delay <= 15 {
+      return .fifteenSeconds
+    }
+    if delay <= 30 {
+      return .thirtySeconds
+    }
+    if delay <= 60 {
+      return .oneMinute
+    }
+    if delay <= 300 {
+      return .fiveMinutes
+    }
+    if delay <= 900 {
+      return .fifteenMinutes
+    }
+    if delay <= 1800 {
+      return .thirtyMinutes
+    }
+    return .oneHour
   }
+}
+
+public enum EventTiming {
+  case after(delay: EventDelay)
+  case upon
+}
+
+public enum Context {
+  case any
+  case arrivedAt(type: PlaceType)
+  case departedFrom(type: PlaceType)
+//  case beforeDepartFrom(type: PlaceType)
+  case onTrip(type: TripType, from: PlaceType, to: PlaceType)
+  case onWifi
+  case notOnWifi
+  case onCell
+  case notOnCell
+  case reachable
+  case notReachable
+  case pluggedIn
+  case notPluggedIn
+  case moving
+  case notMoving
+  case walking
+  case notWalking
+  case running
+  case notRunning
+  case cycling
+  case notCycling
+  case automotive
+  case notAutomotive
+}
+
+public struct ContextEvent {
+  let type: EventType
+  let created: Date
 }
