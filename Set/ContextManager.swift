@@ -4,12 +4,12 @@ import CoreLocation
 
 internal final class ContextManager {
 
-  lazy private(set) var state: Observable<ContextStateCollection> = self.latestState
+  lazy private(set) var stateCollection: Observable<ContextStateCollection> = self.latestStateCollection
     .asObservable()
     .filter { $0 != nil }
     .map { $0! }
     .share()
-  let latestState: Variable<ContextStateCollection?> = Variable(nil)
+  let latestStateCollection: Variable<ContextStateCollection?> = Variable(nil)
 
   private var registry: [String : ((ContextEvent) -> Void)] = [:]
 
@@ -21,7 +21,8 @@ internal final class ContextManager {
     .share()
   private let latestHandlerUpdate: Variable<SketchUpdate<ContextHandler>?> = Variable(nil)
 
-  init(handlers: [ContextHandler]) {
+  init(stateCollection collection: ContextStateCollection? = nil, handlers: [ContextHandler] = []) {
+    latestStateCollection.value = collection
     for handler in handlers {
       self.handlers[handler.id] = handler
     }
@@ -87,7 +88,7 @@ internal final class ContextManager {
   ///
   /// - Parameter context: Context list to match against
   func match(context: [Context]) -> Bool {
-    guard let state = latestState.value else { return false }
+    guard let state = latestStateCollection.value else { return false }
 
     for entry in context {
       switch entry {
@@ -174,7 +175,7 @@ internal final class ContextManager {
 
   /// Generate current state from core and model output features.
   func next(_ features: [String : SetFeature]) {
-    let lastState = latestState.value
+    let lastState = latestStateCollection.value
     var arrival: PlaceContextState?
     var departure: PlaceContextState?
     var trip: TripContextState?
@@ -199,7 +200,7 @@ internal final class ContextManager {
                         location: CLLocationCoordinate2D(latitude: place.median[1],
                                                          longitude: place.median[0]),
                         label: place.label)
-      arrival = PlaceContextState(bounds: .current(start: setArrival.start, end: nil), confidence: 1, place: place)
+      arrival = PlaceContextState(name: "arrival", bounds: .current(start: setArrival.start, end: nil), confidence: 1, place: place)
     }
 
     var departureEnd: Date?
@@ -211,7 +212,7 @@ internal final class ContextManager {
                         location: CLLocationCoordinate2D(latitude: place.median[1],
                                                          longitude: place.median[0]),
                         label: place.label)
-      departure = PlaceContextState(bounds: .current(start: setDeparture.start, end: nil), confidence: 1, place: place)
+      departure = PlaceContextState(name: "departure", bounds: .current(start: setDeparture.start, end: nil), confidence: 1, place: place)
     }
 
     // Ensure only either arrival or departure are present
@@ -231,19 +232,19 @@ internal final class ContextManager {
     // Update wifi
     if let reachability = reachability, reachability.intVector[0] == 1 {
       let start: Date = lastState?.wifi?.bounds.rawBounds.start ?? Date()
-      wifi = ContextState(bounds: .current(start: start, end: nil), confidence: 1)
+      wifi = ContextState(name: "wifi", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
     // Update cell
     if let reachability = reachability, reachability.intVector[1] == 1 {
       let start: Date = lastState?.cell?.bounds.rawBounds.start ?? Date()
-      cell = ContextState(bounds: .current(start: start, end: nil), confidence: 1)
+      cell = ContextState(name: "cell", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
     // Update reachable
     if let reachability = reachability, reachability.intVector[0] == 1 || reachability.intVector[1] == 1 {
       let start: Date = lastState?.reachable?.bounds.rawBounds.start ?? Date()
-      reachable = ContextState(bounds: .current(start: start, end: nil), confidence: 1)
+      reachable = ContextState(name: "reachable", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
     // Handle battery states
@@ -252,7 +253,7 @@ internal final class ContextManager {
     // Update pluggedIn
     if let battery = battery, battery.intVector[2] == 1 || battery.intVector[3] == 1 {
       let start: Date = lastState?.pluggedIn?.bounds.rawBounds.start ?? Date()
-      pluggedIn = ContextState(bounds: .current(start: start, end: nil), confidence: 1)
+      pluggedIn = ContextState(name: "pluggedIn", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
     // Handle activity states
@@ -261,52 +262,54 @@ internal final class ContextManager {
     // Update stationary
     if let activity = activity, activity.intVector[0] == 1 {
       let start: Date = lastState?.stationary?.bounds.rawBounds.start ?? Date()
-      stationary = ContextState(bounds: .current(start: start, end: nil), confidence: 1)
+      stationary = ContextState(name: "stationary", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
     // Update moving
     if let activity = activity, activity.intVector[0] == 0 {
       let start: Date = lastState?.moving?.bounds.rawBounds.start ?? Date()
-      moving = ContextState(bounds: .current(start: start, end: nil), confidence: 1)
+      moving = ContextState(name: "moving", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
     // Update walking
     if let activity = activity, activity.intVector[1] == 1 {
       let start: Date = lastState?.walking?.bounds.rawBounds.start ?? Date()
-      walking = ContextState(bounds: .current(start: start, end: nil), confidence: 1)
+      walking = ContextState(name: "walking", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
     // Update running
     if let activity = activity, activity.intVector[2] == 1 {
       let start: Date = lastState?.running?.bounds.rawBounds.start ?? Date()
-      running = ContextState(bounds: .current(start: start, end: nil), confidence: 1)
+      running = ContextState(name: "running", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
     // Update automotive
     if let activity = activity, activity.intVector[3] == 1 {
       let start: Date = lastState?.automotive?.bounds.rawBounds.start ?? Date()
-      automotive = ContextState(bounds: .current(start: start, end: nil), confidence: 1)
+      automotive = ContextState(name: "automotive", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
     // Update cycling
     if let activity = activity, activity.intVector[4] == 1 {
       let start: Date = lastState?.cycling?.bounds.rawBounds.start ?? Date()
-      cycling = ContextState(bounds: .current(start: start, end: nil), confidence: 1)
+      cycling = ContextState(name: "cycling", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
-    latestState.value = ContextStateCollection(arrival: arrival,
-                                               departure: departure,
-                                               trip: trip,
-                                               wifi: wifi,
-                                               cell: cell,
-                                               reachable: reachable,
-                                               pluggedIn: pluggedIn,
-                                               stationary: stationary,
-                                               moving: moving,
-                                               walking: walking,
-                                               running: running,
-                                               cycling: cycling,
-                                               automotive: automotive)
+    latestStateCollection.value = ContextStateCollection(id: "context_state",
+                                                         created: Date(),
+                                                         arrival: arrival,
+                                                         departure: departure,
+                                                         trip: trip,
+                                                         wifi: wifi,
+                                                         cell: cell,
+                                                         reachable: reachable,
+                                                         pluggedIn: pluggedIn,
+                                                         stationary: stationary,
+                                                         moving: moving,
+                                                         walking: walking,
+                                                         running: running,
+                                                         cycling: cycling,
+                                                         automotive: automotive)
 
     matchHandlers()
   }
@@ -351,7 +354,7 @@ internal final class ContextManager {
   }
 
   private func matchHandlers() {
-    guard let state = latestState.value else { return }
+    guard let state = latestStateCollection.value else { return }
     let now = Date()
 
     // Check each handler for a current or delayed match

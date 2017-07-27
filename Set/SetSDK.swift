@@ -459,9 +459,6 @@ public class SetSDK {
       // Persist user info to local storage
       latestUserInfo.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
-      // Persist context data to local storage
-      contextManager.handlerUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-
       // Persist place updates to local storage
       allPlacesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
@@ -494,6 +491,10 @@ public class SetSDK {
       durationFF5BinNet.layerData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       durationFF5BinNet.optimizerData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       durationFF5BinNet.localLogUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
+      // Persist context data to local storage
+      contextManager.stateCollection.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      contextManager.handlerUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Write points to Realm for syncing and create SyncPoints to do the syncing to server,
       // only synced remotely if config says to
@@ -590,11 +591,6 @@ public class SetSDK {
       self.latestUserInfo.value = UserInfo(persisted: userInfo)
     }
 
-    // Create context manager
-    let handlers: [ContextHandler] = realm.value?.objects(RealmContextHandler.self)
-      .map { ContextHandler(persisted: $0) } ?? []
-    contextManager = ContextManager(handlers: handlers)
-
     // Create check out/in
     let lastKnownRealmState = realm.value?.object(ofType: RealmSetTransitionState.self,
                                                   forPrimaryKey: SetTransitionState.StateType.known.rawValue)
@@ -660,11 +656,9 @@ public class SetSDK {
     transitionLogsSketch = TransitionLogs()
 
     // Create feature state
-    if let featureStateCollection = realm.value?.object(ofType: RealmFeatureCollection.self, forPrimaryKey: "feature_state") {
-      featureManager = FeatureManager(featureCollection: SetFeatureCollection(persisted: featureStateCollection))
-    } else {
-      featureManager = FeatureManager()
-    }
+    let featureCollection = realm.value?.object(ofType: RealmFeatureCollection.self, forPrimaryKey: "feature_state")
+      .flatMap { SetFeatureCollection(persisted: $0) }
+    featureManager = FeatureManager(featureCollection: featureCollection)
 
     // Create nets
     let durationFF5BinNetConfig = DurationFF5BinNetConfig()
@@ -688,5 +682,12 @@ public class SetSDK {
     // Register nets
     featureManager.register(net: durationFF5BinNet)
     featureManager.register(net: homeWorkFF3BinNet)
+
+    // Create context manager
+    let stateCollection = realm.value?.object(ofType: RealmContextStateCollection.self, forPrimaryKey: "context_state")
+      .flatMap { ContextStateCollection(persisted: $0) }
+    let handlers: [ContextHandler] = realm.value?.objects(RealmContextHandler.self)
+      .map { ContextHandler(persisted: $0) } ?? []
+    contextManager = ContextManager(stateCollection: stateCollection, handlers: handlers)
   }
 }

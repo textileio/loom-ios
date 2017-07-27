@@ -44,12 +44,22 @@ public enum TripType: String {
   case automotive
 }
 
-public enum TripMode {
+public enum TripMode: String {
   case unknown
   case walking
   case running
   case cycling
   case automotive
+
+  static func from(string: String) -> TripMode {
+    switch string {
+    case "walking": return .walking
+    case "running": return .running
+    case "cycling": return .cycling
+    case "automotive": return .automotive
+    default: return .unknown
+    }
+  }
 }
 
 public struct DatePrediction {
@@ -184,28 +194,54 @@ public enum DurationPredictionBounds {
 }
 
 public protocol State {
+  var name: String { get }
   var bounds: Bounds { get }
   var confidence: Double { get }
 }
 
+public struct ContextState: State {
+  public let name: String
+  public let bounds: Bounds
+  public let confidence: Double
+
+  init(name: String = "", bounds: Bounds, confidence: Double) {
+    self.name = name
+    self.bounds = bounds
+    self.confidence = confidence
+  }
+}
+
 public struct PlaceContextState: State {
+  public let name: String
   public let bounds: Bounds
   public let confidence: Double
   public let place: Place
+
+  init(name: String = "", bounds: Bounds, confidence: Double, place: Place) {
+    self.name = name
+    self.bounds = bounds
+    self.confidence = confidence
+    self.place = place
+  }
 }
 
 public struct TripContextState: State {
+  public let name: String
   public let bounds: Bounds
   public let confidence: Double
   public let trip: Trip
-}
 
-public struct ContextState: State {
-  public let bounds: Bounds
-  public let confidence: Double
+  init(name: String = "", bounds: Bounds, confidence: Double, trip: Trip) {
+    self.name = name
+    self.bounds = bounds
+    self.confidence = confidence
+    self.trip = trip
+  }
 }
 
 public struct ContextStateCollection {
+  let id: String
+  let created: Date
   let arrival: PlaceContextState?
   let departure: PlaceContextState?
   let trip: TripContextState?

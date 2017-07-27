@@ -78,6 +78,10 @@ let baseRealmConfig = Realm.Configuration(
     RealmNetLog.self,
     RealmLayerData.self,
     RealmOptimizerData.self,
+    RealmContextState.self,
+    RealmPlaceContextState.self,
+    RealmTripContextState.self,
+    RealmContextStateCollection.self,
     RealmContext.self,
     RealmContextHandler.self,
     SyncAction.self
@@ -404,6 +408,73 @@ class RealmOptimizerData: Object {
 
   override static func primaryKey() -> String? {
     return "name"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+}
+
+class RealmContextState: Object {
+  dynamic var name: String = ""
+  dynamic var boundsType: String = ""
+  dynamic var boundsStart: Date?
+  dynamic var boundsStartWindow: Double = 0
+  dynamic var boundsStartCondifence: Double = 0
+  dynamic var boundsEnd: Date?
+  dynamic var boundsEndWindow: Double = 0
+  dynamic var boundsEndCondifence: Double = 0
+  dynamic var confidence: Double = 0
+
+  override static func primaryKey() -> String? {
+    return "name"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+}
+
+class RealmPlaceContextState: RealmContextState {
+  dynamic var placeId: String = ""
+  dynamic var placeLocationX: Double = 0
+  dynamic var placeLocationY: Double = 0
+  dynamic var placeLabel: String?
+}
+
+class RealmTripContextState: RealmContextState {
+  dynamic var tripId: String = ""
+  dynamic var tripMode: String = ""
+  dynamic var tripLabel: String?
+  dynamic var startId: String = ""
+  dynamic var startLocationX: Double = 0
+  dynamic var startLocationY: Double = 0
+  dynamic var startLabel: String?
+  dynamic var endId: String = ""
+  dynamic var endLocationX: Double = 0
+  dynamic var endLocationY: Double = 0
+  dynamic var endLabel: String?
+}
+
+class RealmContextStateCollection: Object {
+  dynamic var id: String = ""
+  dynamic var created: Date = Date()
+  dynamic var arrival: RealmPlaceContextState?
+  dynamic var departure: RealmPlaceContextState?
+  dynamic var trip: RealmTripContextState?
+  dynamic var wifi: RealmContextState?
+  dynamic var cell: RealmContextState?
+  dynamic var reachable: RealmContextState?
+  dynamic var pluggedIn: RealmContextState?
+  dynamic var stationary: RealmContextState?
+  dynamic var moving: RealmContextState?
+  dynamic var walking: RealmContextState?
+  dynamic var running: RealmContextState?
+  dynamic var cycling: RealmContextState?
+  dynamic var automotive: RealmContextState?
+
+  override static func primaryKey() -> String? {
+    return "id"
   }
 
   override class func shouldIncludeInDefaultSchema() -> Bool {
