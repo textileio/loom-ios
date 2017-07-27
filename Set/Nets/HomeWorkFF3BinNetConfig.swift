@@ -8,7 +8,7 @@ internal final class HomeWorkFF3BinNetConfig: SetNetConfiguration {
   let layers: [Layer] = [
     Dense(units: 32,
           activation: Tanh(),
-          kernelInitializer: External(external: Matrix<Double>(rows: 11,
+          kernelInitializer: External(external: Matrix<Double>(rows: 12,
                                                                columns: 32,
                                                                elements: HomeWorkFF3BinNetNeuronProperties.layer1Weights)),
           biasInitializer: External(external: Matrix<Double>(rows: 1,
