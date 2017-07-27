@@ -171,7 +171,10 @@ internal final class SetNet {
   }
 
   func validate(value: Double, date: Date, association: String?) {
-    guard let optimizer = network.optimizer,
+    guard
+          /* Not needed until we add learning back in
+          let optimizer = network.optimizer,
+          */
           config.capabilities.contains(.learn)
       else { return }
 
