@@ -14,7 +14,9 @@ internal class HomeWorkFF3BinNetReducer: SetNetReducer {
 
     if feature.values[1] == 1.0 && feature.values[0] != 1.0 {
       // Place is Work and is NOT Home
+      /** skip setting work label for now
       update = set.placesSketch.add(label: "work", id: placeId, unique: true)
+      */
     }
     else if let homeVector = feature.vector.first, feature.values[0] == 1.0 {
 
