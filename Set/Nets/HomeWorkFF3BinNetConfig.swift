@@ -45,7 +45,7 @@ internal final class HomeWorkFF3BinNetConfig: SetNetConfiguration {
   let dynamicFeatureTypes: [(String, Int)] = []
   let columnMasks: [FeatureVectorMask] = [
     (name: "daytime_proportion", mask: [0, 0, 0, 0, 0, 0, 0, 0]),
-    (name: "median_dwell_time", mask: [0, 0])
+    (name: "median_dwell_time", mask: [1, 0])
   ]
   let outputVectorSize = 2
 
