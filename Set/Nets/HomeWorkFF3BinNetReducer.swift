@@ -12,11 +12,13 @@ internal class HomeWorkFF3BinNetReducer: SetNetReducer {
       else { return update }
     let set = SetSDK.instance
 
+    /** skip setting work label for now
     if feature.values[1] == 1.0 && feature.values[0] != 1.0 {
       // Place is Work and is NOT Home
       update = set.placesSketch.add(label: "work", id: placeId, unique: true)
     }
-    else if let homeVector = feature.vector.first, feature.values[0] == 1.0 {
+    else */
+    if let homeVector = feature.vector.first, feature.values[0] == 1.0 {
 
       // If there's an existing home place, re-execute the model with it
       // to see if the result is still more homeish
