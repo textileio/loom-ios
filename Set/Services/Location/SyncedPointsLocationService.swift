@@ -1,12 +1,12 @@
 import RxSwift
 import CoreLocation
 
-class SyncedPointsLocationService: RouteProvider {
+class SyncedPointsLocationService: VisitsProvider {
 
   var apiClient: SetAPIClient!
 
-  lazy var locationData: Observable<CLLocation> = self.locationsSubject.asObservable()
-  private let locationsSubject = PublishSubject<CLLocation>()
+  lazy var events: Observable<VisitsEvent> = self.visitsSubject.asObservable()
+  private let visitsSubject = PublishSubject<VisitsEvent>()
 
   private let begin: Date
   private let end: Date
@@ -15,7 +15,7 @@ class SyncedPointsLocationService: RouteProvider {
   
   private let calendar = Calendar.current
   
-  func start(location: CLLocation?) {
+  func start() {
 
   }
   
