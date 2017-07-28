@@ -1,4 +1,4 @@
-public enum SetActivityType: Int {
+public enum SetActivityType: Int, EncodableEnum {
   case unknown = -1
   case stationary = 0
   case walking = 1
@@ -22,4 +22,7 @@ public enum SetActivityType: Int {
       return "cycling"
     }
   }
+
+  var length: Int { return 5 }
+  var value: Int { return self.rawValue }
 }

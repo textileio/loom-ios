@@ -15,6 +15,10 @@ internal struct SetFeature {
   let association: String?
   let id: String
 
+  var intVector: [Int] {
+    return vector.map { Int($0) }
+  }
+
   init(name: String, created: Date, header: [String], values: [Double], vector: FeatureVector, version: Int, association: String? = nil, id: String = UUID().uuidString) {
     self.name = name
     self.created = created
@@ -24,5 +28,9 @@ internal struct SetFeature {
     self.version = version
     self.association = association
     self.id = id
+  }
+
+  func copy(withId id: String) -> SetFeature {
+    return SetFeature(name: name, created: created, header: header, values: values, vector: vector, version: version, association: association, id: id)
   }
 }

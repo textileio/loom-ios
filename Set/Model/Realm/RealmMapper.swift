@@ -286,6 +286,9 @@ extension SetFeatureCollection: Persistable {
   }
 
   func delete(persisted: RealmFeatureCollection) {
+    persisted.features.forEach { feature in
+      feature.realm?.delete(feature)
+    }
     persisted.realm?.delete(persisted)
   }
 }
@@ -389,6 +392,473 @@ extension SetOptimizerData: Persistable {
   }
 
   func delete(persisted: RealmOptimizerData) {
+    persisted.realm?.delete(persisted)
+  }
+}
+
+extension State {
+
+  static func baseState(persisted: RealmContextState) -> ContextState {
+    let now = Date()
+    let bounds: Bounds
+    switch persisted.boundsType {
+    case "unknown":
+      bounds = .unknown
+    case "past":
+      bounds = .past(start: persisted.boundsStart ?? now, end: persisted.boundsEnd ?? now)
+    case "current":
+      var end: DatePrediction?
+      if let boundsEnd = persisted.boundsEnd {
+        end = DatePrediction(boundsEnd, window: persisted.boundsEndWindow, confidence: persisted.boundsEndCondifence)
+      }
+      bounds = .current(start: persisted.boundsStart ?? now, end: end)
+    case "future":
+      var start: DatePrediction?
+      if let boundsStart = persisted.boundsStart {
+        start = DatePrediction(boundsStart, window: persisted.boundsStartWindow, confidence: persisted.boundsStartCondifence)
+      }
+      var end: DatePrediction?
+      if let boundsEnd = persisted.boundsEnd {
+        end = DatePrediction(boundsEnd, window: persisted.boundsEndWindow, confidence: persisted.boundsEndCondifence)
+      }
+      bounds = .future(start: start, end: end)
+    default:
+      bounds = .unknown
+    }
+    return ContextState(name: persisted.name, bounds: bounds, confidence: persisted.confidence)
+  }
+
+  var basePersistableRepresentation: RealmContextState {
+    let model = RealmContextState()
+    model.name = name
+    switch bounds {
+    case .unknown:
+      model.boundsType = "unknown"
+    case let .past(start, end):
+      model.boundsType = "past"
+      model.boundsStart = start
+      model.boundsEnd = end
+    case let .current(start, end):
+      model.boundsType = "current"
+      model.boundsStart = start
+      if let end = end {
+        model.boundsEnd = end.date
+        model.boundsEndWindow = end.window
+        model.boundsEndCondifence = end.confidence
+      }
+    case let .future(start, end):
+      model.boundsType = "future"
+      if let start = start {
+        model.boundsStart = start.date
+        model.boundsStartWindow = start.window
+        model.boundsStartCondifence = start.confidence
+      }
+      if let end = end {
+        model.boundsEnd = end.date
+        model.boundsEndWindow = end.window
+        model.boundsEndCondifence = end.confidence
+      }
+    }
+    model.confidence = confidence
+    return model
+  }
+
+}
+
+extension ContextState: Persistable {
+
+  internal init(persisted: RealmContextState) {
+    self = ContextState.baseState(persisted: persisted)
+  }
+
+  var persistableRepresentation: RealmContextState {
+    return basePersistableRepresentation
+  }
+
+  func delete(persisted: RealmContextState) {
+    persisted.realm?.delete(persisted)
+  }
+}
+
+extension PlaceContextState: Persistable {
+
+  internal init(persisted: RealmPlaceContextState) {
+    let base = ContextState.baseState(persisted: persisted)
+    let place = Place(id: persisted.placeId,
+                      location: CLLocationCoordinate2D(latitude: persisted.placeLocationY,
+                                                       longitude: persisted.placeLocationX),
+                      label: persisted.placeLabel)
+    self.init(name: base.name, bounds: base.bounds, confidence: base.confidence, place: place)
+  }
+
+  var persistableRepresentation: RealmPlaceContextState {
+    let model = RealmPlaceContextState()
+    let baseModel = basePersistableRepresentation
+    model.name = baseModel.name
+    model.boundsType = baseModel.boundsType
+    model.boundsStart = baseModel.boundsStart
+    model.boundsStartWindow = baseModel.boundsStartWindow
+    model.boundsStartCondifence = baseModel.boundsStartCondifence
+    model.boundsEnd = baseModel.boundsEnd
+    model.boundsEndWindow = baseModel.boundsEndWindow
+    model.boundsEndCondifence = baseModel.boundsEndCondifence
+    model.confidence = baseModel.confidence
+    model.placeId = place.id
+    model.placeLocationX = place.location.longitude
+    model.placeLocationY = place.location.latitude
+    model.placeLabel = place.label
+    return model
+  }
+
+  func delete(persisted: RealmPlaceContextState) {
+    persisted.realm?.delete(persisted)
+  }
+}
+
+extension TripContextState: Persistable {
+
+  internal init(persisted: RealmTripContextState) {
+    let base = ContextState.baseState(persisted: persisted)
+    let start = Place(id: persisted.startId,
+                      location: CLLocationCoordinate2D(latitude: persisted.startLocationY,
+                                                       longitude: persisted.startLocationX),
+                      label: persisted.startLabel)
+    let end = Place(id: persisted.endId,
+                    location: CLLocationCoordinate2D(latitude: persisted.endLocationY,
+                                                     longitude: persisted.endLocationX),
+                    label: persisted.endLabel)
+    let trip = Trip(id: persisted.tripId,
+                    start: start,
+                    end: end,
+                    mode: TripMode.from(string: persisted.tripMode),
+                    label: persisted.tripLabel)
+    self.init(name: base.name, bounds: base.bounds, confidence: base.confidence, trip: trip)
+  }
+
+  var persistableRepresentation: RealmTripContextState {
+    let model = RealmTripContextState()
+    let baseModel = basePersistableRepresentation
+    model.name = baseModel.name
+    model.boundsType = baseModel.boundsType
+    model.boundsStart = baseModel.boundsStart
+    model.boundsStartWindow = baseModel.boundsStartWindow
+    model.boundsStartCondifence = baseModel.boundsStartCondifence
+    model.boundsEnd = baseModel.boundsEnd
+    model.boundsEndWindow = baseModel.boundsEndWindow
+    model.boundsEndCondifence = baseModel.boundsEndCondifence
+    model.confidence = baseModel.confidence
+    model.tripId = trip.id
+    model.tripMode = trip.mode.rawValue
+    model.startId = trip.start.id
+    model.startLocationX = trip.start.location.longitude
+    model.startLocationY = trip.start.location.latitude
+    model.startLabel = trip.start.label
+    model.endId = trip.end.id
+    model.endLocationX = trip.end.location.longitude
+    model.endLocationY = trip.end.location.latitude
+    model.endLabel = trip.end.label
+    model.tripLabel = trip.label
+    return model
+  }
+
+  func delete(persisted: RealmTripContextState) {
+    persisted.realm?.delete(persisted)
+  }
+}
+
+extension ContextStateCollection: Persistable {
+
+  internal init(persisted: RealmContextStateCollection) {
+    self.init(id: persisted.id,
+              created: persisted.created,
+              arrival: persisted.arrival.flatMap { PlaceContextState.init(persisted: $0) },
+              departure: persisted.departure.flatMap { PlaceContextState.init(persisted: $0) },
+              trip: persisted.trip.flatMap { TripContextState.init(persisted: $0) },
+              wifi: persisted.wifi.flatMap { ContextState.init(persisted: $0) },
+              cell: persisted.cell.flatMap { ContextState.init(persisted: $0) },
+              reachable: persisted.reachable.flatMap { ContextState.init(persisted: $0) },
+              pluggedIn: persisted.pluggedIn.flatMap { ContextState.init(persisted: $0) },
+              stationary: persisted.stationary.flatMap { ContextState.init(persisted: $0) },
+              moving: persisted.moving.flatMap { ContextState.init(persisted: $0) },
+              walking: persisted.walking.flatMap { ContextState.init(persisted: $0) },
+              running: persisted.running.flatMap { ContextState.init(persisted: $0) },
+              cycling: persisted.cycling.flatMap { ContextState.init(persisted: $0) },
+              automotive: persisted.automotive.flatMap { ContextState.init(persisted: $0) })
+  }
+
+  var persistableRepresentation: RealmContextStateCollection {
+    let model = RealmContextStateCollection()
+    model.id = id
+    model.created = created
+    model.arrival = arrival.flatMap { $0.persistableRepresentation }
+    model.departure = departure.flatMap { $0.persistableRepresentation }
+    model.trip = trip.flatMap { $0.persistableRepresentation }
+    model.wifi = wifi.flatMap { $0.persistableRepresentation }
+    model.cell = cell.flatMap { $0.persistableRepresentation }
+    model.reachable = reachable.flatMap { $0.persistableRepresentation }
+    model.pluggedIn = pluggedIn.flatMap { $0.persistableRepresentation }
+    model.stationary = stationary.flatMap { $0.persistableRepresentation }
+    model.moving = moving.flatMap { $0.persistableRepresentation }
+    model.walking = walking.flatMap { $0.persistableRepresentation }
+    model.running = running.flatMap { $0.persistableRepresentation }
+    model.cycling = cycling.flatMap { $0.persistableRepresentation }
+    model.automotive = automotive.flatMap { $0.persistableRepresentation }
+    return model
+  }
+
+  func delete(persisted: RealmContextStateCollection) {
+    persisted.realm?.delete(persisted)
+  }
+}
+
+extension Context: Persistable {
+
+  internal init(persisted: RealmContext) {
+    switch persisted.typeA {
+    case "any":
+      self = .any
+    case "arrivedAt":
+      switch persisted.typeB {
+      case "home":
+        self = .arrivedAt(type: .home)
+      case "work":
+        self = .arrivedAt(type: .work)
+      case "any":
+        self = .arrivedAt(type: .any)
+      case "location":
+        self = .arrivedAt(type: .location(location: CLLocation(latitude: persisted.locationAY, longitude: persisted.locationAX)))
+      default:
+        self = .any
+      }
+    case "departedFrom":
+      switch persisted.typeB {
+      case "home":
+        self = .departedFrom(type: .home)
+      case "work":
+        self = .departedFrom(type: .work)
+      case "any":
+        self = .departedFrom(type: .any)
+      case "location":
+        self = .departedFrom(type: .location(location: CLLocation(latitude: persisted.locationAY, longitude: persisted.locationAX)))
+      default:
+        self = .any
+      }
+    case "onTrip":
+      var fromPlace: PlaceType?
+      switch persisted.typeC {
+      case "home":
+        fromPlace = .home
+      case "work":
+        fromPlace = .work
+      case "any":
+        fromPlace = .any
+      case "location":
+        fromPlace = .location(location: CLLocation(latitude: persisted.locationAY, longitude: persisted.locationAX))
+      default: break
+      }
+      var toPlace: PlaceType?
+      switch persisted.typeD {
+      case "home":
+        toPlace = .home
+      case "work":
+        toPlace = .work
+      case "any":
+        toPlace = .any
+      case "location":
+        toPlace = .location(location: CLLocation(latitude: persisted.locationBY, longitude: persisted.locationBX))
+      default: break
+      }
+      if let tripType = TripType(rawValue: persisted.typeB),
+         let from = fromPlace,
+         let to = toPlace {
+        self = .onTrip(type: tripType, from: from, to: to)
+      } else {
+        self = .any
+      }
+    case "onWifi":
+      self = .onWifi
+    case "notOnWifi":
+      self = .notOnWifi
+    case "onCell":
+      self = .onCell
+    case "notOnCell":
+      self = .notOnCell
+    case "reachable":
+      self = .reachable
+    case "notReachable":
+      self = .notReachable
+    case "pluggedIn":
+      self = .pluggedIn
+    case "notPluggedIn":
+      self = .notPluggedIn
+    case "moving":
+      self = .moving
+    case "notMoving":
+      self = .notMoving
+    case "walking":
+      self = .walking
+    case "notWalking":
+      self = .notWalking
+    case "running":
+      self = .running
+    case "notRunning":
+      self = .notRunning
+    case "cycling":
+      self = .cycling
+    case "notCycling":
+      self = .notCycling
+    case "automotive":
+      self = .automotive
+    case "notAutomotive":
+      self = .notAutomotive
+    default:
+      self = .any
+    }
+  }
+
+  var persistableRepresentation: RealmContext {
+    let model = RealmContext()
+    switch self {
+    case .any:
+      model.typeA = "any"
+    case let .arrivedAt(type):
+      model.typeA = "arrivedAt"
+      switch type {
+      case .home:
+        model.typeB = "home"
+      case .work:
+        model.typeB = "work"
+      case .any:
+        model.typeB = "any"
+      case .location(let location):
+        model.typeB = "location"
+        model.locationAX = location.coordinate.longitude
+        model.locationAY = location.coordinate.latitude
+      }
+    case let .departedFrom(type):
+      model.typeA = "departedFrom"
+      switch type {
+      case .home:
+        model.typeB = "home"
+      case .work:
+        model.typeB = "work"
+      case .any:
+        model.typeB = "any"
+      case .location(let location):
+        model.typeB = "location"
+        model.locationAX = location.coordinate.longitude
+        model.locationAY = location.coordinate.latitude
+      }
+    case let .onTrip(type, from, to):
+      model.typeA = "onTrip"
+      model.typeB = type.rawValue
+      switch from {
+      case .home:
+        model.typeC = "home"
+      case .work:
+        model.typeC = "work"
+      case .any:
+        model.typeC = "any"
+      case .location(let location):
+        model.typeC = "location"
+        model.locationAX = location.coordinate.longitude
+        model.locationAY = location.coordinate.latitude
+      }
+      switch to {
+      case .home:
+        model.typeD = "home"
+      case .work:
+        model.typeD = "work"
+      case .any:
+        model.typeD = "any"
+      case .location(let location):
+        model.typeD = "location"
+        model.locationBX = location.coordinate.longitude
+        model.locationBY = location.coordinate.latitude
+      }
+    case .onWifi:
+      model.typeA = "onWifi"
+    case .notOnWifi:
+      model.typeA = "notOnWifi"
+    case .onCell:
+      model.typeA = "onCell"
+    case .notOnCell:
+      model.typeA = "notOnCell"
+    case .reachable:
+      model.typeA = "reachable"
+    case .notReachable:
+      model.typeA = "notReachable"
+    case .pluggedIn:
+      model.typeA = "pluggedIn"
+    case .notPluggedIn:
+      model.typeA = "notPluggedIn"
+    case .moving:
+      model.typeA = "moving"
+    case .notMoving:
+      model.typeA = "notMoving"
+    case .walking:
+      model.typeA = "walking"
+    case .notWalking:
+      model.typeA = "notWalking"
+    case .running:
+      model.typeA = "running"
+    case .notRunning:
+      model.typeA = "notRunning"
+    case .cycling:
+      model.typeA = "cycling"
+    case .notCycling:
+      model.typeA = "notCycling"
+    case .automotive:
+      model.typeA = "automotive"
+    case .notAutomotive:
+      model.typeA = "notAutomotive"
+    }
+    return model
+  }
+
+  func delete(persisted: RealmContext) {
+    persisted.realm?.delete(persisted)
+  }
+}
+
+extension ContextHandler: Persistable {
+
+  internal init(persisted: RealmContextHandler) {
+    let context: [Context] = persisted.context.map { Context.init(persisted: $0) }
+    let timing: EventTiming = persisted.delay > 0 ?
+      .after(delay: EventDelay.nearestCeil(toDelay: persisted.delay)) : .upon
+    self.init(id: persisted.id,
+              context: context,
+              timing: timing,
+              start: persisted.start,
+              matchCount: persisted.matchCount,
+              notifyStartAfter: persisted.notifyStartAfter)
+  }
+
+  var persistableRepresentation: RealmContextHandler {
+    let model = RealmContextHandler()
+    model.id = id
+    let contextList = List<RealmContext>()
+    for (i, entry) in context.enumerated() {
+      let model = entry.persistableRepresentation
+      model.id = id + "-" + String(i)
+      contextList.append(model)
+    }
+    model.context = contextList
+    switch timing {
+    case .upon:
+      model.delay = 0
+    case .after(let delay):
+      model.delay = delay.rawValue
+    }
+    model.start = start
+    model.matchCount = matchCount
+    model.notifyStartAfter = notifyStartAfter
+    return model
+  }
+
+  func delete(persisted: RealmContextHandler) {
+    persisted.context.forEach { $0.realm?.delete($0) }
     persisted.realm?.delete(persisted)
   }
 }

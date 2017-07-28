@@ -22,13 +22,13 @@ internal struct BasicFeatureGenerator {
                       association: association)
   }
 
-  static func feature(fromDoubles doubles: [Double], name: String, association: String? = nil, header: [String]?) -> SetFeature? {
+  static func feature(fromDoubles doubles: [Double], name: String, version: Int = 1, header: [String]? = nil, association: String? = nil) -> SetFeature? {
     return SetFeature(name: name,
                       created: Date(),
                       header: header ?? ["double"],
                       values: doubles,
                       vector: doubles,
-                      version: 1,
+                      version: version,
                       association: association)
   }
 }

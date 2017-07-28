@@ -94,7 +94,6 @@ internal final class SetNet {
     let mask: [Int] = self.config.mask()
     self.vectorMask = mask
     self.inputVectorLength = mask.filter { $0 == 1 }.count
-
     guard config.layers.count > 0 else {
       fatalError("Net missing layers")
     }
@@ -172,7 +171,10 @@ internal final class SetNet {
   }
 
   func validate(value: Double, date: Date, association: String?) {
-    guard network.optimizer != nil,
+    guard
+          /* Not needed until we add learning back in
+          let optimizer = network.optimizer,
+          */
           config.capabilities.contains(.learn)
       else { return }
 
