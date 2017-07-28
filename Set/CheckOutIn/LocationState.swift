@@ -8,8 +8,8 @@ struct TripSummary {
   let beginPlace: Cluster
   let endTimestamp: Date
   let endPlace: Cluster
-  // route
-  // mode
+  let route: [CLLocation]
+  let primaryMode: SetActivityType
 
   var tripDuration: TimeInterval {
     return endTimestamp.timeIntervalSince(beginTimestamp)
@@ -66,11 +66,8 @@ class LocationState {
     self.currentState.value = persistedtState
     if case .trip(_, _, _, let tripMonitor) = currentState.value {
       self.tripMonitor = tripMonitor
-      tripMonitor.startMonitoring(fromLocation: nil)
     } else {
       tripMonitor = TripMonitor(
-        route: [],
-        activities: [],
         routeProvider: configuration.routeProvider,
         activityRecordProvider: configuration.activityRecordProvider
       )
@@ -80,19 +77,23 @@ class LocationState {
   func update(withEvent event: VisitsEvent, onPlace place: Cluster) {
     switch event.action {
     case .arrive:
+      defer {
+        tripMonitor.stopMonitoring()
+      }
       // If were were already at a place and it is the same as the new arrival, ignore the new arrival
       if case .place(let existingPlace, _) = currentState.value, existingPlace.id == place.id {
         return
       }
       // Check if we were on a trip and create a transition if so
       if case .trip(let begin, let beginPlace, let dwellSummary, let tripMonitor) = currentState.value {
-        tripMonitor.stopMonitoring()
         completedTrip.value = TripSummary(
           previousDwell: dwellSummary,
           beginTimestamp: begin,
           beginPlace: beginPlace,
           endTimestamp: event.timestamp,
-          endPlace: place
+          endPlace: place,
+          route: tripMonitor.route,
+          primaryMode: tripMonitor.pimaryMode
         )
       }
       currentState.value = .place(cluster: place, begin: event.timestamp)
@@ -114,7 +115,7 @@ class LocationState {
       let coord = CLLocationCoordinate2D(latitude: place.median[1], longitude: place.median[0])
       let location = CLLocation(coordinate: coord, altitude: 0, horizontalAccuracy: event.horizontalAccuray, verticalAccuracy: 0, timestamp: event.timestamp)
       currentState.value = .trip(begin: event.timestamp, from: place, dwellSummary: dwellSummary, tripMonitor: tripMonitor)
-      tripMonitor.startMonitoring(fromLocation: location)
+      tripMonitor.startMonitoring(fromRoute: [location])
     }
   }
 

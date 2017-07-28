@@ -45,12 +45,10 @@ class TripMonitor {
   private let routeProvider: RouteProvider
   private let activityRecordProvider: ActivityRecordProvider
 
-  fileprivate var route: [CLLocation]
-  private var activities: [ActivityRecord]
+  var route: [CLLocation] = []
+  private var activities: [ActivityRecord] = []
 
-  init(route: [CLLocation], activities: [ActivityRecord], routeProvider: RouteProvider, activityRecordProvider: ActivityRecordProvider) {
-    self.route = route
-    self.activities = activities
+  init(routeProvider: RouteProvider, activityRecordProvider: ActivityRecordProvider) {
     self.routeProvider = routeProvider
     self.activityRecordProvider = activityRecordProvider
   }
@@ -59,8 +57,10 @@ class TripMonitor {
     stopMonitoring()
   }
 
-  func startMonitoring(fromLocation location: CLLocation?) {
-    routeProvider.start(location: location)
+  func startMonitoring(fromRoute route: [CLLocation] = [], andActivities activities: [ActivityRecord] = []) {
+    self.route = route
+    self.activities = activities
+    routeProvider.start(location: route.last)
     // TODO: Bind to the route provider data and query the activity record provider whenever we get a next
   }
 

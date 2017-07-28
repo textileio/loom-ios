@@ -600,11 +600,12 @@ public class SetSDK {
 
     // TODO: Query realm to see if we're on a trip and if so, query for the route and activity records to build the TripMonitor that the .trip State needs
     // let tripMonitor = TripMonitor(
-    //   route: persistedRouteData,
-    //   activities: persistedActivityData,
     //   routeProvider: configuration.routeProvider,
     //   activityRecordProvider: configuration.activityRecordProvider
     // )
+    //
+    // tripMonitor.startMonitoring(fromRoute: persistedRouteData, andActivities: persistedActivityData)
+    //
     // let persistedState = LocationState.State.trip(
     //   begin: persistedBegin,
     //   from: persistedCluster,
