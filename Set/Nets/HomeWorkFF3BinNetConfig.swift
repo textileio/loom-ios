@@ -44,8 +44,8 @@ internal final class HomeWorkFF3BinNetConfig: SetNetConfiguration {
   ]
   let dynamicFeatureTypes: [(String, Int)] = []
   let columnMasks: [FeatureVectorMask] = [
-    (name: "daytime_proportion", mask: [0, 0, 0, 0, 0, 0, 0, 0]),
-    (name: "median_dwell_time", mask: [1, 0])
+    (type: .daytimeOccurrenceProp, mask: [0, 0, 0, 0, 0, 0, 0, 0]),
+    (type: .medianDwellTime, mask: [1, 0])
   ]
   let outputVectorSize = 2
 
@@ -54,7 +54,7 @@ internal final class HomeWorkFF3BinNetConfig: SetNetConfiguration {
 
   func interpret(collection: SetFeatureCollection, output: FeatureVector) -> (association: String?, values: [Double])? {
     guard
-      let placeRankMassPercentile = collection.get(byName: "place_rank_mass_percentile"),
+      let placeRankMassPercentile = collection.get(byName: FeatureType.placeRankMassPercentile.rawValue),
       let placeId = placeRankMassPercentile.association
       else { return nil }
     let homeBin: Double = output[0] < 0.50 ? 0: 1
