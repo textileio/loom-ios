@@ -4,16 +4,20 @@ import UIKit
 internal struct FeatureGenerator {
 
   static func activityState(name: String) -> SetFeature? {
-    let currentActivity = SetSDK.instance.location.value?.activityType
-    guard let activity = currentActivity else { return nil }
-    let vector = activity.encode()
 
-    return SetFeature(name: name,
-                      created: Date(),
-                      header: ["stationary", "walking", "running", "auto", "cycling"],
-                      values: vector,
-                      vector: vector,
-                      version: 1)
+    // TODO: let's discuss how to do this with LocationState
+
+//    let currentActivity = SetSDK.instance.location.value?.activityType
+//    guard let activity = currentActivity else { return nil }
+//    let vector = activity.encode()
+//
+//    return SetFeature(name: name,
+//                      created: Date(),
+//                      header: ["stationary", "walking", "running", "auto", "cycling"],
+//                      values: vector,
+//                      vector: vector,
+//                      version: 1)
+    return nil
   }
 
   /**
@@ -122,20 +126,20 @@ internal struct FeatureGenerator {
  - parameter withPlaceId: current checked in place
  - returns: SetFeature containing 1. Median Known Dwell / 24h and 2. Current Dwell / Median Known Dwell
  */
-  static func medianDwellTime(withTransitionState transitionState: SetTransitionState?, withPlaceId placeId: String?, name: String) -> SetFeature? {
+  static func medianDwellTime(withDuration duration: TimeInterval?, withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard
       let placeId = placeId,
-      let transitionState = transitionState,
+      let duration = duration,
       let median = SetSDK.instance.dwellTimesSketch.median(id: placeId),
       let rawMedian = median.0.first,
       let rawMedianProp = median.1.first
       else { return nil }
-    let fraction = transitionState.duration / rawMedian
+    let fraction = duration / rawMedian
     let scaled = fraction > 1.0 ? 1.0 : fraction
     return SetFeature(name: name,
                       created: Date(),
                       header: ["median", "fraction_of_median"],
-                      values: [rawMedian, rawMedianProp, transitionState.duration],
+                      values: [rawMedian, rawMedianProp, duration],
                       vector: [rawMedianProp, scaled],
                       version: 2,
                       association: placeId)
@@ -219,12 +223,12 @@ internal struct FeatureGenerator {
 
   }
 
-  static func transitionStateDuration(withTransitionState transitionState: SetTransitionState?, withPlaceId placeId: String?, name: String) -> SetFeature? {
+  static func dwellDuration(_ duration: TimeInterval?, withPlaceId placeId: String?, name: String) -> SetFeature? {
     let bins = [0.0, 900.0, 3600.0, 28800.0, 57600.0]
     guard
       let placeId = placeId,
-      let transitionState = transitionState,
-      let encoded = SetSDK.instance.dwellTimesSketch.encode(id: placeId, duration: transitionState.duration, bins: bins)
+      let duration = duration,
+      let encoded = SetSDK.instance.dwellTimesSketch.encode(id: placeId, duration: duration, bins: bins)
       else { return nil }
     return SetFeature(name: name,
                       created: Date(),
@@ -235,32 +239,22 @@ internal struct FeatureGenerator {
                       association: placeId)
   }
 
-  static func transitionStateEnd(withTransitionState transitionState: SetTransitionState?, withPlaceId placeId: String?, name: String) -> SetFeature? {
+  static func dwellEnd(_ end: Date?, withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard
       let placeId = placeId,
-      let transitionState = transitionState
+      let end = end
       else { return nil }
-    return BasicFeatureGenerator.feature(fromDate: transitionState.end,
+    return BasicFeatureGenerator.feature(fromDate: end,
                                          name: name,
                                          association: placeId)
   }
 
-  static func transitionStateKnown(withTransitionState transitionState: SetTransitionState?, withPlaceId placeId: String?, name: String) -> SetFeature? {
+  static func dwellStart(_ start: Date?, withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard
       let placeId = placeId,
-      let transitionState = transitionState
+      let start = start
       else { return nil }
-    return BasicFeatureGenerator.feature(fromBool: transitionState.type == .known,
-                                         name: name,
-                                         association: placeId)
-  }
-
-  static func transitionStateStart(withTransitionState transitionState: SetTransitionState?, withPlaceId placeId: String?, name: String) -> SetFeature? {
-    guard
-      let placeId = placeId,
-      let transitionState = transitionState
-      else { return nil }
-    return BasicFeatureGenerator.feature(fromDate: transitionState.end,
+    return BasicFeatureGenerator.feature(fromDate: start,
                                          name: name,
                                          association: placeId)
   }

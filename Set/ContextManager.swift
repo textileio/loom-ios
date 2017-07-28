@@ -191,29 +191,28 @@ internal final class ContextManager {
 
     // Handle place states
     var arrivalEnd: Date?
-    if let setArrival = SetSDK.instance.checkOutIn.arrival.value,
-       let arriveId = setArrival.id,
-       let place = SetSDK.instance.placesSketch.find(byId: arriveId) {
-      arrivalEnd = setArrival.end
+    if case .place(let place, let start) = SetSDK.instance.locationState.currentState.value {
+      // TODO: Check this - if you are currenly at a place, the end time of that state is the current time?
+      arrivalEnd = Date()
       let place = Place(id: place.id,
                         location: CLLocationCoordinate2D(latitude: place.median[1],
                                                          longitude: place.median[0]),
                         label: place.label)
-      arrival = PlaceContextState(name: "arrival", bounds: .current(start: setArrival.start, end: nil), confidence: 1, place: place)
+      arrival = PlaceContextState(name: "arrival", bounds: .current(start: start, end: nil), confidence: 1, place: place)
     }
 
     var departureEnd: Date?
-    if let setDeparture = SetSDK.instance.checkOutIn.departure.value,
-       let departureId = setDeparture.id,
-       let place = SetSDK.instance.placesSketch.find(byId: departureId) {
-      departureEnd = setDeparture.end
+    if case .trip(let start, let place, _, _) = SetSDK.instance.locationState.currentState.value {
+      // TODO: Check this - if you are currently on a trip, the end time of that state is the current time?
+      departureEnd = Date()
       let place = Place(id: place.id,
                         location: CLLocationCoordinate2D(latitude: place.median[1],
                                                          longitude: place.median[0]),
                         label: place.label)
-      departure = PlaceContextState(name: "departure", bounds: .current(start: setDeparture.start, end: nil), confidence: 1, place: place)
+      departure = PlaceContextState(name: "departure", bounds: .current(start: start, end: nil), confidence: 1, place: place)
     }
 
+    // TODO: Check this - They way LocationState models things, you can only be at a place or on a trip, never both, so this shouldn't be necessary
     // Ensure only either arrival or departure are present
     if let arrivalEnd = arrivalEnd, let departureEnd = departureEnd {
       if arrivalEnd.timeIntervalSince(departureEnd) > 0 {

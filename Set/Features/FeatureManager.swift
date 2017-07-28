@@ -206,7 +206,7 @@ internal final class FeatureManager {
                                                            name: coreType.rawValue)
 
       case .medianDwellTime:
-        feature = FeatureGenerator.medianDwellTime(withTransitionState: lastArrivalTransitionState,
+        feature = FeatureGenerator.medianDwellTime(withDuration: dwellDuration,
                                                    withPlaceId: lastArrivalPlaceId,
                                                    name: coreType.rawValue)
 
@@ -230,13 +230,13 @@ internal final class FeatureManager {
         feature = FeatureGenerator.reachabilityState(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
 
       case .dwellDuration:
-        feature = FeatureGenerator.transitionStateDuration(dwellDuration, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
+        feature = FeatureGenerator.dwellDuration(dwellDuration, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
 
       case .dwellEnd:
-        feature = FeatureGenerator.transitionStateEnd(dwellEnd, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
+        feature = FeatureGenerator.dwellEnd(dwellEnd, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
 
       case .dwellStart:
-        feature = FeatureGenerator.transitionStateStart(dwellStart, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
+        feature = FeatureGenerator.dwellStart(dwellStart, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
 
 
       case .weekdayOccurrenceProp:
