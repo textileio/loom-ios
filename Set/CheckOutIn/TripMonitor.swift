@@ -1,5 +1,6 @@
 import Foundation
 import CoreLocation
+import RxSwift
 
 class TripMonitor {
 
@@ -48,6 +49,8 @@ class TripMonitor {
   var route: [CLLocation] = []
   private var activities: [ActivityRecord] = []
 
+  private var disposeBag = DisposeBag()
+
   init(routeProvider: RouteProvider, activityRecordProvider: ActivityRecordProvider) {
     self.routeProvider = routeProvider
     self.activityRecordProvider = activityRecordProvider
@@ -60,13 +63,27 @@ class TripMonitor {
   func start(fromRoute route: [CLLocation] = [], andActivities activities: [ActivityRecord] = []) {
     self.route = route
     self.activities = activities
+    queryActivities()
     routeProvider.start(location: route.last)
-    // TODO: Bind to the route provider data and query the activity record provider whenever we get a next
+    routeProvider.locationData
+      .bind { [weak self] location in
+        self?.route.append(location)
+        self?.queryActivities()
+      }
+      .disposed(by: disposeBag)
   }
 
   func stop() {
     routeProvider.stop()
     route.removeAll()
     activities.removeAll()
+    disposeBag = DisposeBag()
+  }
+
+  private func queryActivities() {
+    guard let startDate = route.last?.timestamp else { return }
+    activityRecordProvider.queryActivityStarting(from: startDate, to: Date(), to: OperationQueue.main) { [weak self] activities in
+      self?.activities.append(contentsOf: activities)
+    }
   }
 }
