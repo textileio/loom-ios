@@ -1,24 +1,8 @@
-import Foundation
 import CoreMotion
 
-class ProductionActivityRecordProvider: ActivityRecordProvider {
-
-  private let activityManager = CMMotionActivityManager()
-
-  init() {
-//    guard CMMotionActivityManager.isActivityAvailable() else { return }
-//    activityManager.queryActivityStarting(from: location.timestamp, to: Date(), to: OperationQueue.main) { [weak self] activities in
-//      self?.activities.append(contentsOf: activities)
-//    }
-  }
-
+extension CMMotionActivityManager: ActivityRecordProvider {
   func queryActivityStarting(from start: Date, to end: Date, to queue: OperationQueue, withHandler handler: @escaping ([ActivityRecord]) -> Void) {
-
-  }
-}
-
-extension CMMotionActivityManager {
-  func queryActivityStarting(from start: Date, to end: Date, to queue: OperationQueue, withHandler handler: @escaping ([ActivityRecord]) -> Void) {
+    guard CMMotionActivityManager.isActivityAvailable() else { return }
     queryActivityStarting(from: start, to: end, to: queue) { activities, error in
       guard error == nil, let activities = activities else {
         handler([])
@@ -48,6 +32,6 @@ extension CMMotionActivity {
     } else {
       activityType = .unknown
     }
-    return ActivityRecord(activity: activityType, startDate: self.startDate)
+    return ActivityRecord(activity: activityType, startDate: startDate)
   }
 }
