@@ -34,6 +34,17 @@ class LocationState {
     case trip(begin: Date, from: Cluster, dwellSummary: DwellSummary?, tripMonitor: TripMonitor)
     case unknown
 
+    var begin: Date? {
+      switch self {
+      case .place(_, let begin):
+        return begin
+      case .trip(let begin, _, _, _):
+        return begin
+      case .unknown:
+        return nil
+      }
+    }
+
     var duration: TimeInterval {
       switch self {
       case .place(_, let begin):
@@ -42,6 +53,17 @@ class LocationState {
         return Date().timeIntervalSince(begin)
       case .unknown:
         return 0
+      }
+    }
+
+    var associatedCluster: Cluster? {
+      switch self {
+      case .place(let cluster, _):
+        return cluster
+      case .trip(_, let from, _, _):
+        return from
+      case .unknown:
+        return nil
       }
     }
   }
