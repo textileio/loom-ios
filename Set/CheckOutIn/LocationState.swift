@@ -38,7 +38,7 @@ class LocationState {
 
     var begin: Date? {
       switch self {
-      case .place(_, let begin):
+      case .place(_, let begin, _):
         return begin
       case .trip(let begin, _, _, _):
         return begin
@@ -60,7 +60,7 @@ class LocationState {
 
     var associatedCluster: Cluster? {
       switch self {
-      case .place(let cluster, _):
+      case .place(let cluster, _, _):
         return cluster
       case .trip(_, let from, _, _):
         return from
