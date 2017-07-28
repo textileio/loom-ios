@@ -1,8 +1,15 @@
 import Foundation
 
 struct ActivityRecord {
-  let activity: SetActivityType
+  let id: String
+  let activity: ActivityType
   let startDate: Date
+
+  init(id: String = UUID().uuidString, activity: ActivityType, startDate: Date) {
+    self.id = id
+    self.activity = activity
+    self.startDate = startDate
+  }
 }
 
 protocol ActivityRecordProvider {

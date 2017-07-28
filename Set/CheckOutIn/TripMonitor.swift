@@ -2,18 +2,28 @@ import Foundation
 import CoreLocation
 import RxSwift
 
+internal struct TripMonitorStartData {
+  let route: [Point]
+  let activities: [ActivityRecord]
+
+  init(route: [Point] = [], activities: [ActivityRecord] = []) {
+    self.route = route
+    self.activities = activities
+  }
+}
+
 class TripMonitor {
 
   var distance: CLLocationDistance {
     return route.enumerated().reduce(CLLocationDistance(0)) { distance, offsetAndElement in
       let nextOffset = UInt(offsetAndElement.offset + 1)
       guard let nextLocation = route[safe: nextOffset] else { return distance }
-      return distance + offsetAndElement.element.distance(from: nextLocation)
+      return distance + offsetAndElement.element.location.distance(from: nextLocation.location)
     }
   }
 
-  var pimaryMode: SetActivityType {
-    let results = activities.enumerated().reduce([SetActivityType : TimeInterval]()) { results, offsetAndElement in
+  var pimaryMode: ActivityType {
+    let results = activities.enumerated().reduce([ActivityType : TimeInterval]()) { results, offsetAndElement in
       var results = results
       let nextOffset = UInt(offsetAndElement.offset + 1)
       // FIXME: The last activity duration is calculated relative to the current time. Since 
@@ -36,7 +46,7 @@ class TripMonitor {
   }
 
   var startTime: Date {
-    return route.first!.timestamp
+    return route.first!.location.timestamp
   }
 
   var duration: TimeInterval {
@@ -46,7 +56,7 @@ class TripMonitor {
   private let routeProvider: RouteProvider
   private let activityRecordProvider: ActivityRecordProvider
 
-  var route: [CLLocation] = []
+  var route: [Point] = []
   private var activities: [ActivityRecord] = []
 
   private var disposeBag = DisposeBag()
@@ -60,9 +70,9 @@ class TripMonitor {
     stop()
   }
 
-  func start(fromRoute route: [CLLocation] = [], andActivities activities: [ActivityRecord] = []) {
-    self.route = route
-    self.activities = activities
+  func start(withData data: TripMonitorStartData? = nil) {
+    self.route = data?.route ?? []
+    self.activities = data?.activities ?? []
     queryActivities()
     routeProvider.start(location: route.last)
     routeProvider.locationData
@@ -81,7 +91,7 @@ class TripMonitor {
   }
 
   private func queryActivities() {
-    guard let startDate = route.last?.timestamp else { return }
+    guard let startDate = route.last?.location.timestamp else { return }
     activityRecordProvider.queryActivityStarting(from: startDate, to: Date(), to: OperationQueue.main) { [weak self] activities in
       self?.activities.append(contentsOf: activities)
     }

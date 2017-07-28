@@ -131,7 +131,7 @@ public class SetSDK {
 
   fileprivate init() {}
 
-  internal func getPoints() -> Observable<([SetPoint], RealmChangeset?)> {
+  internal func getPoints() -> Observable<([Point], RealmChangeset?)> {
     return realm.asObservable()
       .filter { $0 != nil }
       .map { $0! }
@@ -139,7 +139,7 @@ public class SetSDK {
         Observable.changeset(ofCollection: realm.objects(RealmPoint.self))
       }
       .map { (points, changeset) in
-        return (points.map { SetPoint(persisted: $0) }, changeset)
+        return (points.map { Point(persisted: $0) }, changeset)
       }
   }
 
@@ -431,6 +431,8 @@ public class SetSDK {
       // Persist place updates to local storage
       allPlacesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
+      // TODO: Persist LocationState data
+      locationState.currentState.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // TODO: Persist LocationState data
       // Persist check out/in updates to local storage
@@ -578,8 +580,15 @@ public class SetSDK {
     //   dwellSummary: persistedDwellSummary,
     //   tripMonitor: tripMonitor
     // )
-    let persistedState = LocationState.State.unknown
-    locationState = LocationState(persistedtState: persistedState, configuration: configuration)
+    var state: LocationState.State = .unknown
+    if let loadedState = realm.value?.object(ofType: RealmState.self, forPrimaryKey: RealmState.keyValue)
+      .flatMap({ LocationState.State(persisted: $0,
+                                     routeProvider: configuration.routeProvider,
+                                     activityRecordProvider: configuration.activityRecordProvider) }) {
+      state = loadedState
+    }
+
+    locationState = LocationState(state: state, configuration: configuration)
 
     // Create sketches
     let places: [Cluster] = realm.value?.objects(RealmPlace.self).map { Cluster(persisted: $0) } ?? []
