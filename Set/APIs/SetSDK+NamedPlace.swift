@@ -10,18 +10,18 @@ public extension SetSDK {
   internal func getNamedPlace(type: PlaceType) -> [Place] {
     switch type {
     case .home:
-      return SetSDK.instance.placesSketch.find(byLabel: "home").map {
-        Place(id: $0.id,
-              location: CLLocationCoordinate2D(latitude: $0.median[1],
-                                               longitude: $0.median[0]),
-              label: $0.label)
+      return SetSDK.instance.placesSketch.find(byLabel: "home").map { setplace in
+        return Place(id: setplace.id,
+              location: CLLocationCoordinate2D(latitude: setplace.median[1],
+                                               longitude: setplace.median[0]),
+              label: setplace.label)
       }
     case .work:
-      return SetSDK.instance.placesSketch.find(byLabel: "work").map {
-        Place(id: $0.id,
-              location: CLLocationCoordinate2D(latitude: $0.median[1],
-                                               longitude: $0.median[0]),
-              label: $0.label)
+      return SetSDK.instance.placesSketch.find(byLabel: "work").map { setplace in
+        return Place(id: setplace.id,
+              location: CLLocationCoordinate2D(latitude: setplace.median[1],
+                                               longitude: setplace.median[0]),
+              label: setplace.label)
       }
     default:
       return []
