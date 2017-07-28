@@ -54,17 +54,17 @@ class TripMonitor {
   }
 
   deinit {
-    stopMonitoring()
+    stop()
   }
 
-  func startMonitoring(fromRoute route: [CLLocation] = [], andActivities activities: [ActivityRecord] = []) {
+  func start(fromRoute route: [CLLocation] = [], andActivities activities: [ActivityRecord] = []) {
     self.route = route
     self.activities = activities
     routeProvider.start(location: route.last)
     // TODO: Bind to the route provider data and query the activity record provider whenever we get a next
   }
 
-  func stopMonitoring() {
+  func stop() {
     routeProvider.stop()
     route.removeAll()
     activities.removeAll()

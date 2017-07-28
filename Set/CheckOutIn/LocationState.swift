@@ -78,7 +78,7 @@ class LocationState {
     switch event.action {
     case .arrive:
       defer {
-        tripMonitor.stopMonitoring()
+        tripMonitor.stop()
       }
       // If were were already at a place and it is the same as the new arrival, ignore the new arrival
       if case .place(let existingPlace, _) = currentState.value, existingPlace.id == place.id {
@@ -115,7 +115,7 @@ class LocationState {
       let coord = CLLocationCoordinate2D(latitude: place.median[1], longitude: place.median[0])
       let location = CLLocation(coordinate: coord, altitude: 0, horizontalAccuracy: event.horizontalAccuray, verticalAccuracy: 0, timestamp: event.timestamp)
       currentState.value = .trip(begin: event.timestamp, from: place, dwellSummary: dwellSummary, tripMonitor: tripMonitor)
-      tripMonitor.startMonitoring(fromRoute: [location])
+      tripMonitor.start(fromRoute: [location])
     }
   }
 

@@ -28,6 +28,8 @@ class ProductionRouteProvider: NSObject, RouteProvider {
     if let region = currentlyMonitoredRegion {
       locationManager.stopMonitoring(for: region)
     }
+    lastLocation = nil
+    currentlyMonitoredRegion = nil
   }
 
   fileprivate func process(location: CLLocation?, withRadius radius: CLLocationDistance = 500) {
