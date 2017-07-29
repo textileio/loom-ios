@@ -379,9 +379,9 @@ extension TripSummary: Persistable {
     self.init(id: persisted.id,
               previousDwell: persisted.previousDwell.flatMap { DwellSummary(persisted: $0) },
               beginTimestamp: persisted.beginTimestamp,
-              beginPlace: Cluster(persisted: persisted.beginPlace),
+              beginPlace: Cluster(persisted: persisted.beginPlace ?? RealmPlace()),
               endTimestamp: persisted.endTimestamp,
-              endPlace: Cluster(persisted: persisted.endPlace),
+              endPlace: Cluster(persisted: persisted.endPlace ?? RealmPlace()),
               route: persisted.route.map { Point(persisted: $0) },
               primaryMode: ActivityType.from(int: persisted.primaryMode))
   }
@@ -413,7 +413,7 @@ extension DwellSummary: Persistable {
   internal init(persisted: RealmDwellSummary) {
     self.init(id: persisted.id,
               beginTimestamp: persisted.beginTimestamp,
-              place: Cluster(persisted: persisted.place),
+              place: Cluster(persisted: persisted.place ?? RealmPlace()),
               endTimestamp: persisted.endTimestamp)
   }
 
@@ -489,14 +489,14 @@ extension LocationState.State: Persistable {
     switch persisted.type {
     case "place":
       let tripSummary = persisted.tripSummary.flatMap { TripSummary(persisted: $0) }
-      self = .place(cluster: Cluster(persisted: persisted.cluster), begin: persisted.begin, tripSummary: tripSummary)
+      self = .place(cluster: Cluster(persisted: persisted.cluster ?? RealmPlace()), begin: persisted.begin, tripSummary: tripSummary)
     case "trip":
       let dwellSummary = persisted.dwellSummary.flatMap { DwellSummary(persisted: $0) }
       let tripMonitorStartData = persisted.tripMonitorStartData.flatMap { TripMonitorStartData(persisted: $0) }
       let tripMonitor = TripMonitor(routeProvider: routeProvider,
                                     activityRecordProvider: activityRecordProvider)
       tripMonitor.start(withData: tripMonitorStartData)
-      self = .trip(begin: persisted.begin, from: Cluster(persisted: persisted.cluster), dwellSummary: dwellSummary, tripMonitor: tripMonitor)
+      self = .trip(begin: persisted.begin, from: Cluster(persisted: persisted.cluster ?? RealmPlace()), dwellSummary: dwellSummary, tripMonitor: tripMonitor)
     default:
       self = .unknown
     }

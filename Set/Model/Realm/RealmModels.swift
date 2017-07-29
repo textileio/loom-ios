@@ -422,9 +422,9 @@ class RealmTripSummary: Object {
   dynamic var id: String = ""
   dynamic var previousDwell: RealmDwellSummary?
   dynamic var beginTimestamp: Date = Date()
-  dynamic var beginPlace = RealmPlace()
+  dynamic var beginPlace: RealmPlace?
   dynamic var endTimestamp: Date = Date()
-  dynamic var endPlace = RealmPlace()
+  dynamic var endPlace: RealmPlace?
   var route = List<RealmPoint>()
   dynamic var primaryMode: Int = -1
 
@@ -440,7 +440,7 @@ class RealmTripSummary: Object {
 class RealmDwellSummary: Object {
   dynamic var id: String = ""
   dynamic var beginTimestamp: Date = Date()
-  dynamic var place = RealmPlace()
+  dynamic var place: RealmPlace?
   dynamic var endTimestamp: Date = Date()
 
   override static func primaryKey() -> String? {
@@ -486,7 +486,7 @@ class RealmState: Object {
   dynamic var key: String = RealmState.keyValue
   dynamic var type: String = ""
   dynamic var begin: Date = Date()
-  dynamic var cluster = RealmPlace()
+  dynamic var cluster: RealmPlace?
   dynamic var tripSummary: RealmTripSummary?
   dynamic var dwellSummary: RealmDwellSummary?
   dynamic var tripMonitorStartData: RealmTripMonitorStartData?
