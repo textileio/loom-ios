@@ -1,4 +1,4 @@
-public enum SetActivityType: Int, EncodableEnum {
+public enum SetActivityType: Int, CustomStringConvertible, EncodableEnum {
   case unknown = -1
   case stationary = 0
   case walking = 1
@@ -6,7 +6,7 @@ public enum SetActivityType: Int, EncodableEnum {
   case automotive = 3
   case cycling = 4
 
-  var displayString: String {
+  public var description: String {
     switch self {
     case .unknown:
       return "unknown"

@@ -2,26 +2,35 @@ import Foundation
 import RxSwift
 import CoreLocation
 
-struct TripSummary {
+struct TripSummary: CustomStringConvertible {
   let previousDwell: DwellSummary?
   let beginTimestamp: Date
   let beginPlace: Cluster
   let endTimestamp: Date
   let endPlace: Cluster
   let route: [CLLocation]
+  let distance: CLLocationDistance
   let primaryMode: SetActivityType
 
   var tripDuration: TimeInterval {
     return endTimestamp.timeIntervalSince(beginTimestamp)
   }
+
+  var description: String {
+    return "start: \(Globals.dateFormatter.string(from: beginTimestamp)), duration: \(Globals.durationFormatter.string(from: tripDuration)!), distance: \(distance), mode: \(primaryMode.description)"
+  }
 }
 
-struct DwellSummary {
+struct DwellSummary: CustomStringConvertible {
   let beginTimestamp: Date
   let place: Cluster
   let endTimestamp: Date
   var duration: TimeInterval {
     return endTimestamp.timeIntervalSince(beginTimestamp)
+  }
+
+  var description: String {
+    return "start: \(Globals.dateFormatter.string(from: beginTimestamp)), duration: \(Globals.durationFormatter.string(from: duration)!)"
   }
 }
 
@@ -106,17 +115,23 @@ class LocationState {
       if case .place(let existingPlace, _) = currentState.value, existingPlace.id == place.id {
         return
       }
+
+      SetSDK.instance.notifier.displayNotification(title: "Arrived", body: place.label ?? place.id)
+
       // Check if we were on a trip and create a transition if so
       if case .trip(let begin, let beginPlace, let dwellSummary, let tripMonitor) = currentState.value {
-        completedTrip.value = TripSummary(
+        let summary = TripSummary(
           previousDwell: dwellSummary,
           beginTimestamp: begin,
           beginPlace: beginPlace,
           endTimestamp: event.timestamp,
           endPlace: place,
           route: tripMonitor.route,
+          distance: tripMonitor.distance,
           primaryMode: tripMonitor.pimaryMode
         )
+        completedTrip.value = summary
+        SetSDK.instance.notifier.displayNotification(title: "Trip Summary", body: summary.description)
       }
       currentState.value = .place(cluster: place, begin: event.timestamp)
     case .depart:
@@ -124,19 +139,24 @@ class LocationState {
       if case .trip(_, let existingPlace, _, _) = currentState.value, existingPlace.id == place.id {
         return
       }
+
+      SetSDK.instance.notifier.displayNotification(title: "Departed", body: place.label ?? place.id)
+
       // If we were dwelling and our departure is from the same place as we were dwelling, create a dwell summary
-      var dwellSummary: DwellSummary?
       if case .place(let dwellingPlace, let begin) = currentState.value, dwellingPlace.id == place.id {
-        dwellSummary = DwellSummary(
+        let summary = DwellSummary(
           beginTimestamp: begin,
           place: dwellingPlace,
           endTimestamp: event.timestamp
         )
+        completedDwell.value = summary
+        SetSDK.instance.notifier.displayNotification(title: "Dwell Summary", body: summary.description)
+      } else {
+        completedDwell.value = nil
       }
-      completedDwell.value = dwellSummary
       let coord = CLLocationCoordinate2D(latitude: place.median[1], longitude: place.median[0])
       let location = CLLocation(coordinate: coord, altitude: 0, horizontalAccuracy: event.horizontalAccuray, verticalAccuracy: 0, timestamp: event.timestamp)
-      currentState.value = .trip(begin: event.timestamp, from: place, dwellSummary: dwellSummary, tripMonitor: tripMonitor)
+      currentState.value = .trip(begin: event.timestamp, from: place, dwellSummary: completedDwell.value, tripMonitor: tripMonitor)
       tripMonitor.start(fromRoute: [location])
     }
   }

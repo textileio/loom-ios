@@ -40,11 +40,13 @@ extension Visits: CLLocationManagerDelegate {
       d = visit.arrivalDate
     }
     guard let action = a, let date = d else { return }
-    eventsVariable.value = VisitsEvent(
+    let event = VisitsEvent(
       action: action,
       timestamp: date,
       coordinate: visit.coordinate,
       horizontalAccuray: visit.horizontalAccuracy
     )
+    eventsVariable.value = event
+    SetSDK.instance.notifier.displayNotification(body: event.description)
   }
 }

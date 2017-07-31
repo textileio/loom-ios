@@ -39,22 +39,27 @@ class ProductionRouteProvider: NSObject, RouteProvider {
     let lastLocationTimestamp = lastLocation?.timestamp ?? Date.distantPast
     guard let location = location else { return }
     if location.timestamp > lastLocationTimestamp { // TODO: Accuracy etc?
+      SetSDK.instance.notifier.displayNotification(body: "processing location")
       lastLocation = location
       locationSubject.onNext(location)
+      let region = CLCircularRegion(center: location.coordinate, radius: radius, identifier: "trip-region")
+      region.notifyOnExit = true
+      region.notifyOnEntry = false
+      locationManager.startMonitoring(for: region)
+      currentlyMonitoredRegion = region
     }
-    let region = CLCircularRegion(center: location.coordinate, radius: radius, identifier: "trip-region")
-    locationManager.startMonitoring(for: region)
-    currentlyMonitoredRegion = region
   }
 }
 
 extension ProductionRouteProvider: CLLocationManagerDelegate {
 
   func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+    SetSDK.instance.notifier.displayNotification(body: "sig location update")
     process(location: locations.last)
   }
 
   func locationManager(_ manager: CLLocationManager, didExitRegion region: CLRegion) {
+    SetSDK.instance.notifier.displayNotification(body: "geofence exit")
     process(location: manager.location)
   }
 }

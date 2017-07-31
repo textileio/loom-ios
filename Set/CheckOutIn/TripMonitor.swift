@@ -68,6 +68,7 @@ class TripMonitor {
     routeProvider.locationData
       .bind { [weak self] location in
         self?.route.append(location)
+        SetSDK.instance.notifier.displayNotification(body: "Distance: \(String(describing: self?.distance))")
         self?.queryActivities()
       }
       .disposed(by: disposeBag)
@@ -84,6 +85,7 @@ class TripMonitor {
     guard let startDate = route.last?.timestamp else { return }
     activityRecordProvider.queryActivityStarting(from: startDate, to: Date(), to: OperationQueue.main) { [weak self] activities in
       self?.activities.append(contentsOf: activities)
+      SetSDK.instance.notifier.displayNotification(title: "Updated Activities", body: "Primary mode: \(String(describing: self?.pimaryMode))")
     }
   }
 }

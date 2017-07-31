@@ -120,6 +120,8 @@ public class SetSDK {
 
   internal var disposeBag = DisposeBag()
 
+  internal let notifier = Notifier()
+
   // TODO: Come up with points/arrival/depature sync approach
 //  private var syncPoints: SyncPoints!
   private var syncSketches: SyncSketches!
