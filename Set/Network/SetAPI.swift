@@ -15,7 +15,6 @@ extension SetAPI {
 
   var baseURL: URL {
     for bundle in Bundle.allBundles {
-      print(bundle.description)
       if let url = bundle.object(forInfoDictionaryKey: "SetAPIUrl") as? String {
         return URL(string: url)!
       }
