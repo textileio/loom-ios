@@ -605,7 +605,14 @@ extension ContextStateCollection: Persistable {
               walking: persisted.walking.flatMap { ContextState.init(persisted: $0) },
               running: persisted.running.flatMap { ContextState.init(persisted: $0) },
               cycling: persisted.cycling.flatMap { ContextState.init(persisted: $0) },
-              automotive: persisted.automotive.flatMap { ContextState.init(persisted: $0) })
+              automotive: persisted.automotive.flatMap { ContextState.init(persisted: $0) },
+              weekend: persisted.weekend.flatMap { ContextState.init(persisted: $0) },
+              morning: persisted.morning.flatMap { ContextState.init(persisted: $0) },
+              afternoon: persisted.afternoon.flatMap { ContextState.init(persisted: $0) },
+              evening: persisted.evening.flatMap { ContextState.init(persisted: $0) },
+              night: persisted.night.flatMap { ContextState.init(persisted: $0) },
+              foreground: persisted.foreground.flatMap { ContextState.init(persisted: $0) },
+              background: persisted.background.flatMap { ContextState.init(persisted: $0) })
   }
 
   var persistableRepresentation: RealmContextStateCollection {
@@ -625,6 +632,13 @@ extension ContextStateCollection: Persistable {
     model.running = running.flatMap { $0.persistableRepresentation }
     model.cycling = cycling.flatMap { $0.persistableRepresentation }
     model.automotive = automotive.flatMap { $0.persistableRepresentation }
+    model.weekend = weekend.flatMap { $0.persistableRepresentation }
+    model.morning = morning.flatMap { $0.persistableRepresentation }
+    model.afternoon = afternoon.flatMap { $0.persistableRepresentation }
+    model.evening = evening.flatMap { $0.persistableRepresentation }
+    model.night = night.flatMap { $0.persistableRepresentation }
+    model.foreground = foreground.flatMap { $0.persistableRepresentation }
+    model.background = background.flatMap { $0.persistableRepresentation }
     return model
   }
 
@@ -733,6 +747,30 @@ extension Context: Persistable {
       self = .automotive
     case "notAutomotive":
       self = .notAutomotive
+    case "weekend":
+      self = .weekend
+    case "notWeekend":
+      self = .notWeekend
+    case "morning":
+      self = .morning
+    case "notMorning":
+      self = .notMorning
+    case "afternoon":
+      self = .afternoon
+    case "notAfternoon":
+      self = .notAfternoon
+    case "evening":
+      self = .evening
+    case "notEvening":
+      self = .notEvening
+    case "night":
+      self = .night
+    case "notNight":
+      self = .notNight
+    case "foreground":
+      self = .foreground
+    case "background":
+      self = .background
     default:
       self = .any
     }
@@ -834,6 +872,30 @@ extension Context: Persistable {
       model.typeA = "automotive"
     case .notAutomotive:
       model.typeA = "notAutomotive"
+    case .weekend:
+      model.typeA = "weekend"
+    case .notWeekend:
+      model.typeA = "notWeekend"
+    case .morning:
+      model.typeA = "morning"
+    case .notMorning:
+      model.typeA = "notMorning"
+    case .afternoon:
+      model.typeA = "afternoon"
+    case .notAfternoon:
+      model.typeA = "notAfternoon"
+    case .evening:
+      model.typeA = "evening"
+    case .notEvening:
+      model.typeA = "notEvening"
+    case .night:
+      model.typeA = "night"
+    case .notNight:
+      model.typeA = "notNight"
+    case .foreground:
+      model.typeA = "foreground"
+    case .background:
+      model.typeA = "background"
     }
     return model
   }

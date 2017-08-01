@@ -167,6 +167,42 @@ internal final class ContextManager {
       case .notAutomotive:
         guard state.automotive == nil else { return false }
 
+      case .weekend:
+        guard state.weekend != nil else { return false }
+
+      case .notWeekend:
+        guard state.weekend == nil else { return false }
+
+      case .morning:
+        guard state.morning != nil else { return false }
+
+      case .notMorning:
+        guard state.morning == nil else { return false }
+
+      case .afternoon:
+        guard state.afternoon != nil else { return false }
+
+      case .notAfternoon:
+        guard state.afternoon == nil else { return false }
+
+      case .evening:
+        guard state.evening != nil else { return false }
+
+      case .notEvening:
+        guard state.evening == nil else { return false }
+
+      case .night:
+        guard state.night != nil else { return false }
+
+      case .notNight:
+        guard state.night == nil else { return false }
+
+      case .foreground:
+        guard state.foreground != nil else { return false }
+
+      case .background:
+        guard state.background != nil else { return false }
+
       }
     }
     return true
@@ -188,6 +224,13 @@ internal final class ContextManager {
     var running: ContextState?
     var cycling: ContextState?
     var automotive: ContextState?
+    var weekend: ContextState?
+    var morning: ContextState?
+    var afternoon: ContextState?
+    var evening: ContextState?
+    var night: ContextState?
+    var foreground: ContextState?
+    var background: ContextState?
 
     // Handle place states
     var arrivalEnd: Date?
@@ -294,6 +337,57 @@ internal final class ContextManager {
       cycling = ContextState(name: "cycling", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
+    // Handle day of week states
+    let isWeekend = features[FeatureType.isWeekend.rawValue]
+
+    // Update weekend
+    if let isWeekend = isWeekend, isWeekend.intVector[0] == 1 {
+      let start: Date = lastState?.weekend?.bounds.rawBounds.start ?? Date()
+      weekend = ContextState(name: "weekend", bounds: .current(start: start, end: nil), confidence: 1)
+    }
+
+    // Handle day of week states
+    let partOfDay = features[FeatureType.partOfDay.rawValue]
+
+    // Update morning
+    if let partOfDay = partOfDay, partOfDay.intVector[0] == 1 {
+      let start: Date = lastState?.morning?.bounds.rawBounds.start ?? Date()
+      morning = ContextState(name: "morning", bounds: .current(start: start, end: nil), confidence: 1)
+    }
+
+    // Update afternoon
+    if let partOfDay = partOfDay, partOfDay.intVector[1] == 1 {
+      let start: Date = lastState?.afternoon?.bounds.rawBounds.start ?? Date()
+      afternoon = ContextState(name: "afternoon", bounds: .current(start: start, end: nil), confidence: 1)
+    }
+
+    // Update morning
+    if let partOfDay = partOfDay, partOfDay.intVector[2] == 1 {
+      let start: Date = lastState?.evening?.bounds.rawBounds.start ?? Date()
+      evening = ContextState(name: "evening", bounds: .current(start: start, end: nil), confidence: 1)
+    }
+
+    // Update morning
+    if let partOfDay = partOfDay, partOfDay.intVector[3] == 1 {
+      let start: Date = lastState?.night?.bounds.rawBounds.start ?? Date()
+      night = ContextState(name: "night", bounds: .current(start: start, end: nil), confidence: 1)
+    }
+
+    // Handle app state states
+    let appInForeground = features[FeatureType.appInForeground.rawValue]
+
+    // Update foreground
+    if let appInForeground = appInForeground, appInForeground.intVector[0] == 1 {
+      let start: Date = lastState?.foreground?.bounds.rawBounds.start ?? Date()
+      foreground = ContextState(name: "foreground", bounds: .current(start: start, end: nil), confidence: 1)
+    }
+
+    // Update background
+    if let appInForeground = appInForeground, appInForeground.intVector[0] == 0 {
+      let start: Date = lastState?.background?.bounds.rawBounds.start ?? Date()
+      background = ContextState(name: "background", bounds: .current(start: start, end: nil), confidence: 1)
+    }
+
     latestStateCollection.value = ContextStateCollection(id: "context_state",
                                                          created: Date(),
                                                          arrival: arrival,
@@ -308,7 +402,14 @@ internal final class ContextManager {
                                                          walking: walking,
                                                          running: running,
                                                          cycling: cycling,
-                                                         automotive: automotive)
+                                                         automotive: automotive,
+                                                         weekend: weekend,
+                                                         morning: morning,
+                                                         afternoon: afternoon,
+                                                         evening: evening,
+                                                         night: night,
+                                                         foreground: foreground,
+                                                         background: background)
 
     matchHandlers()
   }

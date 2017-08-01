@@ -3,7 +3,7 @@ import RealmSwift
 import Realm
 
 let baseRealmConfig = Realm.Configuration(
-  schemaVersion: 9,
+  schemaVersion: 10,
   migrationBlock: { migration, oldSchemaVersion in
     if oldSchemaVersion < 1 {
       migration.deleteData(forType: RealmSetTransitionState.className())
@@ -60,6 +60,17 @@ let baseRealmConfig = Realm.Configuration(
     if oldSchemaVersion < 9 {
       migration.enumerateObjects(ofType: RealmPlace.className(), { _, new in
         new!["label"] = nil
+      })
+    }
+    if oldSchemaVersion < 10 {
+      migration.enumerateObjects(ofType: RealmContextStateCollection.className(), { _, new in
+        new!["weekend"] = nil
+        new!["morning"] = nil
+        new!["afternoon"] = nil
+        new!["evening"] = nil
+        new!["night"] = nil
+        new!["foreground"] = nil
+        new!["background"] = nil
       })
     }
   },
@@ -472,6 +483,13 @@ class RealmContextStateCollection: Object {
   dynamic var running: RealmContextState?
   dynamic var cycling: RealmContextState?
   dynamic var automotive: RealmContextState?
+  dynamic var weekend: RealmContextState?
+  dynamic var morning: RealmContextState?
+  dynamic var afternoon: RealmContextState?
+  dynamic var evening: RealmContextState?
+  dynamic var night: RealmContextState?
+  dynamic var foreground: RealmContextState?
+  dynamic var background: RealmContextState?
 
   override static func primaryKey() -> String? {
     return "id"

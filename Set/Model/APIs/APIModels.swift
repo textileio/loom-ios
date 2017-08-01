@@ -257,6 +257,13 @@ public struct ContextStateCollection {
   let running: ContextState?
   let cycling: ContextState?
   let automotive: ContextState?
+  let weekend: ContextState?
+  let morning: ContextState?
+  let afternoon: ContextState?
+  let evening: ContextState?
+  let night: ContextState?
+  let foreground: ContextState?
+  let background: ContextState?
 
   func toDictionary() -> [String : Any] {
     var dict: [String : Any] = [
@@ -313,6 +320,34 @@ public struct ContextStateCollection {
     dict["automotive"] = automotive != nil
     if let automotive = automotive {
       dict["automotiveDuration"] = automotive.bounds.duration ?? 0
+    }
+    dict["weekend"] = weekend != nil
+    if let weekend = weekend {
+      dict["weekendDuration"] = weekend.bounds.duration ?? 0
+    }
+    dict["morning"] = morning != nil
+    if let morning = morning {
+      dict["morningDuration"] = morning.bounds.duration ?? 0
+    }
+    dict["afternoon"] = afternoon != nil
+    if let afternoon = afternoon {
+      dict["afternoonDuration"] = afternoon.bounds.duration ?? 0
+    }
+    dict["evening"] = evening != nil
+    if let evening = evening {
+      dict["eveningDuration"] = evening.bounds.duration ?? 0
+    }
+    dict["night"] = night != nil
+    if let night = night {
+      dict["nightDuration"] = night.bounds.duration ?? 0
+    }
+    dict["foreground"] = foreground != nil
+    if let foreground = foreground {
+      dict["foregroundDuration"] = foreground.bounds.duration ?? 0
+    }
+    dict["background"] = background != nil
+    if let background = background {
+      dict["backgroundDuration"] = background.bounds.duration ?? 0
     }
     return dict
   }
@@ -393,6 +428,18 @@ public enum Context {
   case notCycling
   case automotive
   case notAutomotive
+  case weekend
+  case notWeekend
+  case morning
+  case notMorning
+  case afternoon
+  case notAfternoon
+  case evening
+  case notEvening
+  case night
+  case notNight
+  case foreground
+  case background
 }
 
 public struct ContextEvent {
