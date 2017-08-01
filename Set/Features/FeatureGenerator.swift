@@ -202,6 +202,35 @@ internal struct FeatureGenerator {
   }
 
   /**
+   SetFeature Generator: returns 1-hot for each 4 parts of day,
+   - returns: [Double] 1 hot encoded, Morning, Afternoon, Evening, Night
+   e.g. [1.0, 0.0, 0.0, 0.0] indicates that current datetime is Morning
+   */
+  static func partOfDay(fromDate date: Date, name: String) -> SetFeature? {
+    guard
+      let calendar = NSCalendar(calendarIdentifier: NSCalendar.Identifier.gregorian),
+      let hour = calendar.components([.hour], from: date).hour
+      else { return nil }
+    // Morning, Afternoon, Evening, Night
+    var oneHot = [0.0, 0.0, 0.0, 0.0]
+    if hour < 5 || 21 <= hour {
+      oneHot[3] = 1.0 // Night
+    } else if hour < 12 {
+      oneHot[0] = 1.0 // Morning
+    } else if hour < 17 {
+      oneHot[0] = 1.0 // Afternoon
+    } else {
+      oneHot[0] = 1.0 // Evening
+    }
+    return SetFeature(name: name,
+                      created: Date(),
+                      header: ["morning, afternoon, evening, night"],
+                      values: [Double(hour)],
+                      vector: oneHot,
+                      version: 1)
+  }
+
+  /**
    SetFeature Generator
    - returns rankInboundPercentile: rank of inbound transtions relative to all other places
    */
