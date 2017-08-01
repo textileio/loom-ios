@@ -6,8 +6,7 @@ class VisitsDummyProvider: VisitsProvider {
 
   let data = [
     VisitsEvent.init(
-      action: .arrive,
-      timestamp: Date().addingTimeInterval(60*60*0),
+      action: .arrive(time: Date().addingTimeInterval(60*60*0)),
       coordinate: CLLocationCoordinate2D(
         latitude: 0,
         longitude: 0
@@ -15,8 +14,7 @@ class VisitsDummyProvider: VisitsProvider {
       horizontalAccuray: 5
     ),
     VisitsEvent.init(
-      action: .depart,
-      timestamp: Date().addingTimeInterval(60*60*1),
+      action: .depart(arrivalTime: Date().addingTimeInterval(60*60*0), departureTime: Date().addingTimeInterval(60*60*1)),
       coordinate: CLLocationCoordinate2D(
         latitude: 0,
         longitude: 0
@@ -24,8 +22,7 @@ class VisitsDummyProvider: VisitsProvider {
       horizontalAccuray: 5
     ),
     VisitsEvent.init(
-      action: .arrive,
-      timestamp: Date().addingTimeInterval(60*60*2),
+      action: .arrive(time: Date().addingTimeInterval(60*60*2)),
       coordinate: CLLocationCoordinate2D(
         latitude: 1,
         longitude: 1
@@ -33,8 +30,7 @@ class VisitsDummyProvider: VisitsProvider {
       horizontalAccuray: 5
     ),
     VisitsEvent.init(
-      action: .depart,
-      timestamp: Date().addingTimeInterval(60*60*3),
+      action: .depart(arrivalTime: Date().addingTimeInterval(60*60*2), departureTime: Date().addingTimeInterval(60*60*3)),
       coordinate: CLLocationCoordinate2D(
         latitude: 1,
         longitude: 1
@@ -42,8 +38,7 @@ class VisitsDummyProvider: VisitsProvider {
       horizontalAccuray: 5
     ),
     VisitsEvent.init(
-      action: .arrive,
-      timestamp: Date().addingTimeInterval(60*60*4),
+      action: .arrive(time: Date().addingTimeInterval(60*60*4)),
       coordinate: CLLocationCoordinate2D(
         latitude: 2,
         longitude: 2
@@ -51,8 +46,7 @@ class VisitsDummyProvider: VisitsProvider {
       horizontalAccuray: 5
     ),
     VisitsEvent.init(
-      action: .depart,
-      timestamp: Date().addingTimeInterval(60*60*5),
+      action: .depart(arrivalTime: Date().addingTimeInterval(60*60*4), departureTime: Date().addingTimeInterval(60*60*5)),
       coordinate: CLLocationCoordinate2D(
         latitude: 2,
         longitude: 2
@@ -60,8 +54,7 @@ class VisitsDummyProvider: VisitsProvider {
       horizontalAccuray: 5
     ),
     VisitsEvent.init(
-      action: .arrive,
-      timestamp: Date().addingTimeInterval(60*60*6),
+      action: .arrive(time: Date().addingTimeInterval(60*60*6)),
       coordinate: CLLocationCoordinate2D(
         latitude: 0,
         longitude: 0
@@ -69,8 +62,7 @@ class VisitsDummyProvider: VisitsProvider {
       horizontalAccuray: 5
     ),
     VisitsEvent.init(
-      action: .depart,
-      timestamp: Date().addingTimeInterval(60*60*7),
+      action: .depart(arrivalTime: Date().addingTimeInterval(60*60*6), departureTime: Date().addingTimeInterval(60*60*7)),
       coordinate: CLLocationCoordinate2D(
         latitude: 0,
         longitude: 0

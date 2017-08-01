@@ -124,7 +124,7 @@ class LocationState {
           previousDwell: dwellSummary,
           beginTimestamp: begin,
           beginPlace: beginPlace,
-          endTimestamp: event.timestamp,
+          endTimestamp: event.primaryTimestamp,
           endPlace: place,
           route: tripMonitor.route,
           distance: tripMonitor.distance,
@@ -133,7 +133,7 @@ class LocationState {
         completedTrip.value = summary
         SetSDK.instance.notifier.displayNotification(title: "Trip Summary", body: summary.description)
       }
-      currentState.value = .place(cluster: place, begin: event.timestamp)
+      currentState.value = .place(cluster: place, begin: event.primaryTimestamp)
     case .depart:
       // If we somehow get another departure for a trip we're already on, ignore the new departure
       if case .trip(_, let existingPlace, _, _) = currentState.value, existingPlace.id == place.id {
@@ -147,7 +147,7 @@ class LocationState {
         let summary = DwellSummary(
           beginTimestamp: begin,
           place: dwellingPlace,
-          endTimestamp: event.timestamp
+          endTimestamp: event.primaryTimestamp
         )
         completedDwell.value = summary
         SetSDK.instance.notifier.displayNotification(title: "Dwell Summary", body: summary.description)
@@ -155,8 +155,8 @@ class LocationState {
         completedDwell.value = nil
       }
       let coord = CLLocationCoordinate2D(latitude: place.median[1], longitude: place.median[0])
-      let location = CLLocation(coordinate: coord, altitude: 0, horizontalAccuracy: event.horizontalAccuray, verticalAccuracy: 0, timestamp: event.timestamp)
-      currentState.value = .trip(begin: event.timestamp, from: place, dwellSummary: completedDwell.value, tripMonitor: tripMonitor)
+      let location = CLLocation(coordinate: coord, altitude: 0, horizontalAccuracy: event.horizontalAccuray, verticalAccuracy: 0, timestamp: event.primaryTimestamp)
+      currentState.value = .trip(begin: event.primaryTimestamp, from: place, dwellSummary: completedDwell.value, tripMonitor: tripMonitor)
       tripMonitor.start(fromRoute: [location])
     }
   }

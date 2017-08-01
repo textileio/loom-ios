@@ -3,26 +3,34 @@ import RxSwift
 
 struct VisitsEvent: CustomStringConvertible {
   enum Action: CustomStringConvertible {
-    case arrive
-    case depart
+    case arrive(time: Date)
+    case depart(arrivalTime: Date?, departureTime: Date)
 
     var description: String {
       switch  self {
-      case .arrive:
-        return "Arrive"
-      case .depart:
-        return "Depart"
+      case .arrive(let time):
+        return "Arrive at \(Globals.dateFormatter.string(from: time))"
+      case .depart(_, let time):
+        return "Depart at \(Globals.dateFormatter.string(from: time))"
       }
     }
   }
 
   let action: Action
-  let timestamp: Date
   let coordinate: CLLocationCoordinate2D
   let horizontalAccuray: CLLocationAccuracy
 
+  var primaryTimestamp: Date {
+    switch action {
+    case .arrive(let time):
+      return time
+    case .depart(_, let departureTime):
+      return departureTime
+    }
+  }
+
   var description: String {
-    return "\(String(describing: action)), \(Globals.dateFormatter.string(from: timestamp)), acc: \(horizontalAccuray)"
+    return "\(String(describing: action)), acc: \(horizontalAccuray)"
   }
 }
 

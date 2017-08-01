@@ -26,7 +26,7 @@ extension ObservableType where Self.E == VisitsEvent {
         return ClustersInput(
           x: event.coordinate.longitude,
           y: event.coordinate.latitude,
-          date: event.timestamp
+          date: event.primaryTimestamp
         )
       }
       .flatMap { clustersInput in

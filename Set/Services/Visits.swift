@@ -31,18 +31,15 @@ class Visits: NSObject, VisitsProvider {
 extension Visits: CLLocationManagerDelegate {
   func locationManager(_ manager: CLLocationManager, didVisit visit: CLVisit) {
     var a: VisitsEvent.Action?
-    var d: Date?
     if visit.departureDate != Date.distantFuture {
-      a = .depart
-      d = visit.departureDate
+      let arrivalTime: Date? = visit.arrivalDate != .distantPast ? visit.arrivalDate : nil
+      a = .depart(arrivalTime: arrivalTime, departureTime: visit.departureDate)
     } else if visit.arrivalDate != .distantPast {
-      a = .arrive
-      d = visit.arrivalDate
+      a = .arrive(time: visit.arrivalDate)
     }
-    guard let action = a, let date = d else { return }
+    guard let action = a else { return }
     let event = VisitsEvent(
       action: action,
-      timestamp: date,
       coordinate: visit.coordinate,
       horizontalAccuray: visit.horizontalAccuracy
     )
