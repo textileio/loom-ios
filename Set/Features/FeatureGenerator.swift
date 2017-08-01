@@ -17,6 +17,25 @@ internal struct FeatureGenerator {
   }
 
   /**
+   SetFeature Generator: returns single 1-hot if app is currently open
+   - returns: [Double] 1 count in size
+   e.g. [1.0] indicates that current date is Sat or Sun
+   */
+  static func appInForeground(name: String) -> SetFeature? {
+    let state: UIApplicationState = UIApplication.shared.applicationState // or use  let state =  UIApplication.sharedApplication().applicationState
+    var value = 0.0
+    if state == .active {
+      value = 1.0
+    }
+    return SetFeature(name: name,
+                      created: Date(),
+                      header: ["appInForeground"],
+                      values: [value],
+                      vector: [value],
+                      version: 1)
+  }
+
+  /**
    SetFeature generator: different state of battery,
    - returns: [Double] 5 count long. 4 one-hot columns and a 5th double.
      first 4 bins indicate the battery states of,
