@@ -218,9 +218,9 @@ internal struct FeatureGenerator {
     } else if hour < 12 {
       oneHot[0] = 1.0 // Morning
     } else if hour < 17 {
-      oneHot[0] = 1.0 // Afternoon
+      oneHot[1] = 1.0 // Afternoon
     } else {
-      oneHot[0] = 1.0 // Evening
+      oneHot[2] = 1.0 // Evening
     }
     return SetFeature(name: name,
                       created: Date(),
