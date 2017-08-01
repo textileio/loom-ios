@@ -3,14 +3,17 @@ import RxSwift
 
 internal enum FeatureType: String {
   case activityState = "activity_state"
+  case appInForeground = "app_foreground"
   case batteryState = "battery_state"
   case checkInOccurrences = "check_in_occurrences"
   case checkOutOccurrences = "check_out_occurrences"
   case currentTime = "current_time"
   case daytimeOccurrenceProp = "daytime_proportion"
   case elevenToThreeProportion = "eleven_to_three_proportion"
+  case isWeekend = "is_weekend"
   case medianDwellTime = "median_dwell_time"
   case nineToFiveProportion = "nine_to_five_proportion"
+  case partOfDay = "part_of_day"
   case placeRankInboundTransitionsPercentile = "place_rank_inbound_transitions_percentile"
   case placeRankMassPercentile = "place_rank_mass_percentile"
   case placeRankOutboundTransitionsPercentile = "place_rank_outbound_transitions_percentile"
@@ -24,14 +27,17 @@ internal enum FeatureType: String {
   // Features will be evaluated in this order (alphabetical)
   static let all = [
     activityState,
+    appInForeground,
     batteryState,
     checkInOccurrences,
     checkOutOccurrences,
     currentTime,
     daytimeOccurrenceProp,
     elevenToThreeProportion,
+    isWeekend,
     medianDwellTime,
     nineToFiveProportion,
+    partOfDay,
     placeRankInboundTransitionsPercentile,
     placeRankMassPercentile,
     placeRankOutboundTransitionsPercentile,
@@ -47,6 +53,8 @@ internal enum FeatureType: String {
     switch self {
     case .activityState:
       return 5
+    case .appInForeground:
+      return 2
     case .batteryState:
       return 5
     case .checkInOccurrences:
@@ -59,9 +67,13 @@ internal enum FeatureType: String {
       return 8
     case .elevenToThreeProportion:
       return 1
+    case .isWeekend:
+      return 1
     case .medianDwellTime:
       return 2
     case .nineToFiveProportion:
+      return 1
+    case .partOfDay:
       return 1
     case .placeRankInboundTransitionsPercentile:
       return 1
@@ -173,6 +185,9 @@ internal final class FeatureManager {
       case .activityState:
         feature = FeatureGenerator.activityState(name: coreType.rawValue)
 
+      case .appInForeground:
+        feature = FeatureGenerator.appInForeground(name: coreType.rawValue)
+
       case .batteryState:
         feature = FeatureGenerator.batteryState(withPlaceId: lastArrivalPlaceId,
                                                 name: coreType.rawValue)
@@ -198,6 +213,10 @@ internal final class FeatureManager {
         feature = FeatureGenerator.elevenToThreeProportion(withPlaceId: lastArrivalPlaceId,
                                                            name: coreType.rawValue)
 
+      case .isWeekend:
+        feature = FeatureGenerator.isWeekend(fromDate: updated,
+                                             name: coreType.rawValue)
+
       case .medianDwellTime:
         feature = FeatureGenerator.medianDwellTime(withTransitionState: lastArrivalTransitionState,
                                                    withPlaceId: lastArrivalPlaceId,
@@ -206,6 +225,10 @@ internal final class FeatureManager {
       case .nineToFiveProportion:
         feature = FeatureGenerator.nineToFiveProportion(withPlaceId: lastArrivalPlaceId,
                                                         name: coreType.rawValue)
+
+      case .partOfDay:
+        feature = FeatureGenerator.partOfDay(fromDate: updated,
+                                             name: coreType.rawValue)
 
       case .placeRankInboundTransitionsPercentile:
         feature = FeatureGenerator.placeRankInboundTransitionsPercentile(withPlaceId: lastArrivalPlaceId,
