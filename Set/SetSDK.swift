@@ -4,7 +4,6 @@ import RxCocoa
 import RealmSwift
 import CoreLocation
 import CoreMotion
-import Analytics
 
 public struct Configuration {
   public let clientId: String
