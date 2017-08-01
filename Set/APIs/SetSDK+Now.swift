@@ -5,7 +5,7 @@ public extension SetSDK {
 
   internal func getNow() -> (state: PlaceContextState?, timestamp: Date) {
     // TODO: Reimplement this with LocationState
-    var state: PlaceContextState?
+//    var state: PlaceContextState?
 //    guard checkOutIn != nil else { return (state, Date()) }
 //
 //    let currentStates = checkOutIn.getCurrent()
@@ -44,7 +44,7 @@ public extension SetSDK {
 //      }
 //    }
 
-    return (state, Date())
+    return (nil, Date())
   }
 
 }

@@ -73,21 +73,21 @@ class SetAPIClient {
       }
   }
 
-  func getSyncedPoints(start: Date, stop: Date) -> Observable<[SetPoint]> {
+  func getSyncedPoints(start: Date, stop: Date) -> Observable<[Point]> {
     return configuration.network.request(.getPoints(clientId: configuration.clientId, userId: configuration.userId, start: start, stop: stop))
       .filterSuccessfulStatusCodes()
       .mapJSON()
-      .map { json -> [SetPoint] in
+      .map { json -> [Point] in
         guard let dict = json as? [String: Any],
           let featuresArray = dict["features"] as? [Any]
         else { return [] }
         return featuresArray
-          .map { feature -> SetPoint? in
+          .map { feature -> Point? in
             guard let coordinates = ((feature as? [String : Any])?["geometry"] as? [String : Any])?["coordinates"] as? [Double],
               let properties = ((feature as? [String : Any])?["properties"] as? [String : Any]),
               let timestamp = properties["timestamp"] as? Double,
-              let activityTypeRawValue = properties["activity_type"] as? Int,
-              let activityType = SetActivityType(rawValue: activityTypeRawValue),
+//              let activityTypeRawValue = properties["activity_type"] as? Int,
+//              let activityType = ActivityType(rawValue: activityTypeRawValue),
               let horizontalAccuracy = properties["horizontal_accuracy"] as? Double,
               let verticalAccuracy = properties["vertical_accuracy"] as? Double,
               let course = properties["course"] as? Double,
@@ -102,7 +102,8 @@ class SetAPIClient {
             let coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
             let location = CLLocation(coordinate: coordinate, altitude: altitude, horizontalAccuracy: horizontalAccuracy, verticalAccuracy: verticalAccuracy, course: course, speed: speed, timestamp: date)
 
-            return SetPoint(location: location, activityType: activityType)
+//            return Point(location: location, activityType: activityType)
+            return Point(location: location)
           }
           .flatMap { $0 }
       }

@@ -2,24 +2,34 @@ import Foundation
 import CoreLocation
 import RxSwift
 
-class TripMonitor {
+internal struct TripMonitorData {
+  var route: [Point]
+  var activities: [ActivityRecord]
+
+  init(route: [Point] = [], activities: [ActivityRecord] = []) {
+    self.route = route
+    self.activities = activities
+  }
+}
+
+internal final class TripMonitor {
 
   var distance: CLLocationDistance {
-    return route.enumerated().reduce(CLLocationDistance(0)) { distance, offsetAndElement in
+    return data.value.route.enumerated().reduce(CLLocationDistance(0)) { distance, offsetAndElement in
       let nextOffset = UInt(offsetAndElement.offset + 1)
-      guard let nextLocation = route[safe: nextOffset] else { return distance }
-      return distance + offsetAndElement.element.distance(from: nextLocation)
+      guard let nextLocation = data.value.route[safe: nextOffset] else { return distance }
+      return distance + offsetAndElement.element.location.distance(from: nextLocation.location)
     }
   }
 
-  var pimaryMode: SetActivityType {
-    let results = activities.enumerated().reduce([SetActivityType : TimeInterval]()) { results, offsetAndElement in
+  var pimaryMode: ActivityType {
+    let results = data.value.activities.enumerated().reduce([ActivityType : TimeInterval]()) { results, offsetAndElement in
       var results = results
       let nextOffset = UInt(offsetAndElement.offset + 1)
       // FIXME: The last activity duration is calculated relative to the current time. Since 
       // there can be a delay in queried motion activity data, this could mean that the activity
       // of the last logged ActivityRecord is getting too much duration.
-      let nextActivityRecordStartDate = activities[safe: nextOffset]?.startDate ?? Date()
+      let nextActivityRecordStartDate = data.value.activities[safe: nextOffset]?.startDate ?? Date()
       let duration = nextActivityRecordStartDate.timeIntervalSince(offsetAndElement.element.startDate)
       let currentDuration = results[offsetAndElement.element.activity] ?? 0
       results[offsetAndElement.element.activity] = currentDuration + duration
@@ -36,7 +46,7 @@ class TripMonitor {
   }
 
   var startTime: Date {
-    return route.first!.timestamp
+    return data.value.route.first!.location.timestamp
   }
 
   var duration: TimeInterval {
@@ -46,8 +56,7 @@ class TripMonitor {
   private let routeProvider: RouteProvider
   private let activityRecordProvider: ActivityRecordProvider
 
-  var route: [CLLocation] = []
-  private var activities: [ActivityRecord] = []
+  let data: Variable<TripMonitorData> = Variable(TripMonitorData())
 
   private var disposeBag = DisposeBag()
 
@@ -60,14 +69,14 @@ class TripMonitor {
     stop()
   }
 
-  func start(fromRoute route: [CLLocation] = [], andActivities activities: [ActivityRecord] = []) {
-    self.route = route
-    self.activities = activities
+  func start(withData data: TripMonitorData? = nil) {
+    self.data.value.route = data?.route ?? []
+    self.data.value.activities = data?.activities ?? []
     queryActivities()
-    routeProvider.start(location: route.last)
+    routeProvider.start(location: self.data.value.route.last)
     routeProvider.locationData
       .bind { [weak self] location in
-        self?.route.append(location)
+        self?.data.value.route.append(location)
         SetSDK.instance.notifier.displayNotification(body: "Distance: \(String(describing: self?.distance))")
         self?.queryActivities()
       }
@@ -76,15 +85,15 @@ class TripMonitor {
 
   func stop() {
     routeProvider.stop()
-    route.removeAll()
-    activities.removeAll()
+    data.value.route.removeAll()
+    data.value.activities.removeAll()
     disposeBag = DisposeBag()
   }
 
   private func queryActivities() {
-    guard let startDate = route.last?.timestamp else { return }
+    guard let startDate = data.value.route.last?.location.timestamp else { return }
     activityRecordProvider.queryActivityStarting(from: startDate, to: Date(), to: OperationQueue.main) { [weak self] activities in
-      self?.activities.append(contentsOf: activities)
+      self?.data.value.activities.append(contentsOf: activities)
       SetSDK.instance.notifier.displayNotification(title: "Updated Activities", body: "Primary mode: \(String(describing: self?.pimaryMode))")
     }
   }

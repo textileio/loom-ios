@@ -163,7 +163,7 @@ internal final class FeatureManager {
     var dwellDuration: TimeInterval?
     var dwellPlaceId: String?
 
-    if case .place(let cluster, let begin) = set.locationState.currentState.value {
+    if case .place(let cluster, let begin, _) = set.locationState.currentState.value {
       dwellStart = begin
       dwellEnd = Date()
       dwellDuration = set.locationState.currentState.value.duration

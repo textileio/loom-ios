@@ -27,55 +27,32 @@ extension UserInfo: Persistable {
   }
 }
 
-extension SetPoint: Persistable {
+extension Point: Persistable {
 
-  internal convenience init(persisted: RealmPoint) {
-    let location = CLLocation(
-      coordinate: CLLocationCoordinate2D(latitude: persisted.latitude, longitude: persisted.longitude),
-      altitude: persisted.altitude,
-      horizontalAccuracy: persisted.horizontalAccuracy,
-      verticalAccuracy: persisted.verticalAccuracy,
-      course: persisted.course,
-      speed: persisted.speed,
-      timestamp: persisted.datetime
-    )
-    let activityType = SetActivityType(rawValue: persisted.activityType) ?? .stationary
-    self.init(location: location, activityType: activityType)
-    filteredLocation = CLLocation(
-      coordinate: CLLocationCoordinate2D(latitude: persisted.filteredLatitude, longitude: persisted.filteredLongitude),
-      altitude: persisted.altitude,
-      horizontalAccuracy: sqrt(persisted.covariance),
-      verticalAccuracy: persisted.verticalAccuracy,
-      course: persisted.course,
-      speed: persisted.speed,
-      timestamp: persisted.datetime
-    )
-    covariance = persisted.covariance
-    activityOrigin = CLLocationCoordinate2D(latitude: persisted.activityOriginLatitude, longitude: persisted.activityOriginLongitude)
-    activityLength = persisted.activityLength
-    suitability = SetPoint.Suitability(rawValue: persisted.suitability) ?? .nonplace
+  internal init(persisted: RealmPoint) {
+    let coordinate = CLLocationCoordinate2D(latitude: persisted.latitude, longitude: persisted.longitude)
+    let location = CLLocation(coordinate: coordinate,
+                              altitude: persisted.altitude,
+                              horizontalAccuracy: persisted.horizontalAccuracy,
+                              verticalAccuracy: persisted.verticalAccuracy,
+                              course: persisted.course,
+                              speed: persisted.speed,
+                              timestamp: persisted.timestamp)
+    self.init(id: persisted.id, location: location)
   }
 
   var persistableRepresentation: RealmPoint {
-    let point = RealmPoint()
-    point.latitude = location.coordinate.latitude
-    point.longitude = location.coordinate.longitude
-    point.altitude = location.altitude
-    point.horizontalAccuracy = location.horizontalAccuracy
-    point.verticalAccuracy = location.verticalAccuracy
-    point.course = location.course
-    point.speed = location.speed
-    point.datetime = location.timestamp
-    point.timestamp = location.timestamp.iso8601
-    point.activityType = activityType.rawValue
-    point.filteredLatitude = filteredLocation.coordinate.latitude
-    point.filteredLongitude = filteredLocation.coordinate.longitude
-    point.covariance = covariance
-    point.activityOriginLatitude = activityOrigin.latitude
-    point.activityOriginLongitude = activityOrigin.longitude
-    point.activityLength = activityLength
-    point.suitability = suitability.rawValue
-    return point
+    let model = RealmPoint()
+    model.id = id
+    model.latitude = location.coordinate.latitude
+    model.longitude = location.coordinate.longitude
+    model.altitude = location.altitude
+    model.horizontalAccuracy = location.horizontalAccuracy
+    model.verticalAccuracy = location.verticalAccuracy
+    model.course = location.course
+    model.speed = location.speed
+    model.timestamp = location.timestamp
+    return model
   }
 
   func delete(persisted: RealmPoint) {
@@ -396,6 +373,137 @@ extension SetOptimizerData: Persistable {
   }
 }
 
+extension TripSummary: Persistable {
+
+  internal init(persisted: RealmTripSummary) {
+    self.init(id: persisted.id,
+              previousDwell: persisted.previousDwell.flatMap { DwellSummary(persisted: $0) },
+              beginTimestamp: persisted.beginTimestamp,
+              beginPlace: Cluster(persisted: persisted.beginPlace ?? RealmPlace()),
+              endTimestamp: persisted.endTimestamp,
+              endPlace: Cluster(persisted: persisted.endPlace ?? RealmPlace()),
+              route: persisted.route.map { Point(persisted: $0) },
+              primaryMode: ActivityType.from(int: persisted.primaryMode))
+  }
+
+  var persistableRepresentation: RealmTripSummary {
+    let model = RealmTripSummary()
+    model.id = id
+    model.previousDwell = previousDwell.flatMap { $0.persistableRepresentation }
+    model.beginTimestamp = beginTimestamp
+    model.beginPlace = beginPlace.persistableRepresentation
+    model.endTimestamp = endTimestamp
+    model.endPlace = endPlace.persistableRepresentation
+    let routeList = List<RealmPoint>()
+    route.forEach {
+      routeList.append($0.persistableRepresentation)
+    }
+    model.route = routeList
+    model.primaryMode = primaryMode.rawValue
+    return model
+  }
+
+  func delete(persisted: RealmTripSummary) {
+    persisted.realm?.delete(persisted)
+  }
+}
+
+extension DwellSummary: Persistable {
+
+  internal init(persisted: RealmDwellSummary) {
+    self.init(id: persisted.id,
+              beginTimestamp: persisted.beginTimestamp,
+              place: Cluster(persisted: persisted.place ?? RealmPlace()),
+              endTimestamp: persisted.endTimestamp)
+  }
+
+  var persistableRepresentation: RealmDwellSummary {
+    let model = RealmDwellSummary()
+    model.id = id
+    model.beginTimestamp = beginTimestamp
+    model.place = place.persistableRepresentation
+    model.endTimestamp = endTimestamp
+    return model
+  }
+
+  func delete(persisted: RealmDwellSummary) {
+    persisted.realm?.delete(persisted)
+  }
+}
+
+extension ActivityRecord: Persistable {
+
+  internal init(persisted: RealmActivityRecord) {
+    self.init(id: persisted.id,
+              activity: ActivityType.from(int: persisted.activity),
+              startDate: persisted.startDate)
+  }
+
+  var persistableRepresentation: RealmActivityRecord {
+    let model = RealmActivityRecord()
+    model.id = id
+    model.activity = activity.rawValue
+    model.startDate = startDate
+    return model
+  }
+
+  func delete(persisted: RealmActivityRecord) {
+    persisted.realm?.delete(persisted)
+  }
+}
+
+extension TripMonitorData: Persistable {
+
+  internal init(persisted: RealmTripMonitorData) {
+    self.init(route: persisted.route.map { Point(persisted: $0) },
+              activities: persisted.activities.map { ActivityRecord(persisted: $0) })
+  }
+
+  var persistableRepresentation: RealmTripMonitorData {
+    let model = RealmTripMonitorData()
+    let routeList = List<RealmPoint>()
+    route.forEach {
+      routeList.append($0.persistableRepresentation)
+    }
+    model.route = routeList
+    let activitiesList = List<RealmActivityRecord>()
+    activities.forEach {
+      activitiesList.append($0.persistableRepresentation)
+    }
+    model.activities = activitiesList
+    return model
+  }
+
+  func delete(persisted: RealmTripMonitorData) {
+    persisted.realm?.delete(persisted)
+  }
+}
+
+extension LocationState.State: Persistable {
+
+  internal init(persisted: RealmState) {
+    switch persisted.type {
+    case "place":
+      let tripSummary = persisted.tripSummary.flatMap { TripSummary(persisted: $0) }
+      self = .place(cluster: Cluster(persisted: persisted.cluster ?? RealmPlace()), begin: persisted.begin, tripSummary: tripSummary)
+    case "trip":
+      let dwellSummary = persisted.dwellSummary.flatMap { DwellSummary(persisted: $0) }
+      self = .trip(begin: persisted.begin, from: Cluster(persisted: persisted.cluster ?? RealmPlace()), dwellSummary: dwellSummary)
+    default:
+      self = .unknown
+    }
+  }
+
+  var persistableRepresentation: RealmState {
+    let model = RealmState()
+    return model
+  }
+
+  func delete(persisted: RealmState) {
+    persisted.realm?.delete(persisted)
+  }
+}
+
 extension State {
 
   static func baseState(persisted: RealmContextState) -> ContextState {
@@ -523,13 +631,17 @@ extension TripContextState: Persistable {
                       location: CLLocationCoordinate2D(latitude: persisted.startLocationY,
                                                        longitude: persisted.startLocationX),
                       label: persisted.startLabel)
-    let end = Place(id: persisted.endId,
-                    location: CLLocationCoordinate2D(latitude: persisted.endLocationY,
-                                                     longitude: persisted.endLocationX),
-                    label: persisted.endLabel)
+    var end: Place?
+    if let endId = persisted.endId {
+      end = Place(id: endId,
+                  location: CLLocationCoordinate2D(latitude: persisted.endLocationY,
+                                                   longitude: persisted.endLocationX),
+                  label: persisted.endLabel)
+    }
     let trip = Trip(id: persisted.tripId,
                     start: start,
                     end: end,
+                    distance: persisted.tripDistance,
                     mode: TripMode.from(string: persisted.tripMode),
                     label: persisted.tripLabel)
     self.init(name: base.name, bounds: base.bounds, confidence: base.confidence, trip: trip)
@@ -549,15 +661,16 @@ extension TripContextState: Persistable {
     model.confidence = baseModel.confidence
     model.tripId = trip.id
     model.tripMode = trip.mode.rawValue
+    model.tripDistance = trip.distance
+    model.tripLabel = trip.label
     model.startId = trip.start.id
     model.startLocationX = trip.start.location.longitude
     model.startLocationY = trip.start.location.latitude
     model.startLabel = trip.start.label
-    model.endId = trip.end.id
-    model.endLocationX = trip.end.location.longitude
-    model.endLocationY = trip.end.location.latitude
-    model.endLabel = trip.end.label
-    model.tripLabel = trip.label
+    model.endId = trip.end?.id
+    model.endLocationX = trip.end?.location.longitude ?? 0
+    model.endLocationY = trip.end?.location.latitude ?? 0
+    model.endLabel = trip.end?.label
     return model
   }
 

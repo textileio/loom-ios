@@ -1,4 +1,4 @@
-public enum SetActivityType: Int, CustomStringConvertible, EncodableEnum {
+public enum ActivityType: Int, CustomStringConvertible, EncodableEnum {
   case unknown = -1
   case stationary = 0
   case walking = 1
@@ -25,4 +25,15 @@ public enum SetActivityType: Int, CustomStringConvertible, EncodableEnum {
 
   var length: Int { return 5 }
   var value: Int { return self.rawValue }
+
+  static func from(int: Int) -> ActivityType {
+    switch int {
+    case 0: return .stationary
+    case 1: return .walking
+    case 2: return .running
+    case 3: return .automotive
+    case 4: return .cycling
+    default: return .unknown
+    }
+  }
 }

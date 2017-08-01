@@ -87,6 +87,11 @@ let baseRealmConfig = Realm.Configuration(
     RealmNetLog.self,
     RealmLayerData.self,
     RealmOptimizerData.self,
+    RealmTripSummary.self,
+    RealmDwellSummary.self,
+    RealmActivityRecord.self,
+    RealmTripMonitorData.self,
+    RealmState.self,
     RealmContextState.self,
     RealmPlaceContextState.self,
     RealmTripContextState.self,
@@ -168,9 +173,7 @@ class TokenData {
 }
 
 class RealmUserInfo: Object {
-
   static let keyValue = "user_info"
-
   dynamic var key: String = RealmUserInfo.keyValue
   dynamic var lastSeen: Date = Date()
 
@@ -192,16 +195,7 @@ class RealmPoint: Object {
   dynamic var verticalAccuracy: Double = 0
   dynamic var course: Double = 0
   dynamic var speed: Double = 0
-  dynamic var activityType: Int = 0
-  dynamic var datetime: Date = Date()
-  dynamic var timestamp: String = ""
-  dynamic var filteredLongitude: Double = 0
-  dynamic var filteredLatitude: Double = 0
-  dynamic var covariance: Double = 0
-  dynamic var activityOriginLongitude: Double = 0
-  dynamic var activityOriginLatitude: Double = 0
-  dynamic var activityLength: Double = 0
-  dynamic var suitability: Int = 0
+  dynamic var timestamp: Date = Date()
 
   override static func primaryKey() -> String? {
     return "id"
@@ -218,8 +212,8 @@ class RealmPoint: Object {
         "type": "Point"
       ],
       "properties": [
-        "activity_type": activityType,
-        "timestamp": datetime.milliseconds,
+//        "activity_type": activityType,
+        "timestamp": timestamp.milliseconds,
         "altitude": altitude,
         "horizontal_accuracy": horizontalAccuracy,
         "vertical_accuracy": verticalAccuracy,
@@ -424,6 +418,87 @@ class RealmOptimizerData: Object {
   }
 }
 
+class RealmTripSummary: Object {
+  dynamic var id: String = ""
+  dynamic var previousDwell: RealmDwellSummary?
+  dynamic var beginTimestamp: Date = Date()
+  dynamic var beginPlace: RealmPlace?
+  dynamic var endTimestamp: Date = Date()
+  dynamic var endPlace: RealmPlace?
+  var route = List<RealmPoint>()
+  dynamic var primaryMode: Int = -1
+
+  override static func primaryKey() -> String? {
+    return "id"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+}
+
+class RealmDwellSummary: Object {
+  dynamic var id: String = ""
+  dynamic var beginTimestamp: Date = Date()
+  dynamic var place: RealmPlace?
+  dynamic var endTimestamp: Date = Date()
+
+  override static func primaryKey() -> String? {
+    return "id"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+}
+
+class RealmActivityRecord: Object {
+  dynamic var id: String = ""
+  dynamic var activity: Int = -1
+  dynamic var startDate: Date = Date()
+
+  override static func primaryKey() -> String? {
+    return "id"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+}
+
+class RealmTripMonitorData: Object {
+  static let keyValue = "trip_monitor_data"
+  dynamic var key: String = RealmState.keyValue
+  var route = List<RealmPoint>()
+  var activities = List<RealmActivityRecord>()
+
+  override static func primaryKey() -> String? {
+    return "key"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+}
+
+class RealmState: Object {
+  static let keyValue = "user_state"
+  dynamic var key: String = RealmState.keyValue
+  dynamic var type: String = ""
+  dynamic var begin: Date = Date()
+  dynamic var cluster: RealmPlace?
+  dynamic var tripSummary: RealmTripSummary?
+  dynamic var dwellSummary: RealmDwellSummary?
+
+  override static func primaryKey() -> String? {
+    return "key"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+}
+
 class RealmContextState: Object {
   dynamic var name: String = ""
   dynamic var boundsType: String = ""
@@ -455,11 +530,12 @@ class RealmTripContextState: RealmContextState {
   dynamic var tripId: String = ""
   dynamic var tripMode: String = ""
   dynamic var tripLabel: String?
+  dynamic var tripDistance: Double = 0
   dynamic var startId: String = ""
   dynamic var startLocationX: Double = 0
   dynamic var startLocationY: Double = 0
   dynamic var startLabel: String?
-  dynamic var endId: String = ""
+  dynamic var endId: String?
   dynamic var endLocationX: Double = 0
   dynamic var endLocationY: Double = 0
   dynamic var endLabel: String?

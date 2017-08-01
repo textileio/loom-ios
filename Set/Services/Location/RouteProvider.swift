@@ -2,7 +2,7 @@ import RxSwift
 import CoreLocation
 
 public protocol RouteProvider {
-  var locationData: Observable<CLLocation> { get }
-  func start(location: CLLocation?)
+  var locationData: Observable<Point> { get }
+  func start(location: Point?)
   func stop()
 }

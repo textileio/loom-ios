@@ -18,7 +18,7 @@ extension CMMotionActivityManager: ActivityRecordProvider {
 
 extension CMMotionActivity {
   func toActivityRecord() -> ActivityRecord {
-    let activityType: SetActivityType
+    let activityType: ActivityType
     if walking {
       activityType = .walking
     } else if running {
