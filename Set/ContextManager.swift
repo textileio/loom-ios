@@ -177,7 +177,7 @@ internal final class ContextManager {
     let lastState = latestStateCollection.value
     var arrival: PlaceContextState?
     var departure: PlaceContextState?
-    var trip: TripContextState?
+    let trip: TripContextState? = nil
     var wifi: ContextState?
     var cell: ContextState?
     var reachable: ContextState?
