@@ -117,6 +117,28 @@ internal struct FeatureGenerator {
   }
 
   /**
+   SetFeature Generator: returns single 1-hot if it is the weekend
+   - returns: [Double] 1 count in size
+   e.g. [1.0] indicates that current date is Sat or Sun
+   */
+  static func isWeekend(fromDate date: Date, name: String) -> SetFeature? {
+    guard
+      let calendar = NSCalendar(calendarIdentifier: NSCalendar.Identifier.gregorian),
+      let weekday = calendar.components([.weekday], from: date).weekday
+      else { return nil }
+    var value = 0.0
+    if weekday == 1 || weekday == 7 {
+      value = 1.0
+    }
+    return SetFeature(name: name,
+                      created: Date(),
+                      header: ["isWeekend"],
+                      values: [Double(weekday)],
+                      vector: [value],
+                      version: 1)
+  }
+
+  /**
  Returns the fraction,
  - parameter withTransitionState: current arrival state containing current duration
  - parameter withPlaceId: current checked in place
@@ -290,5 +312,4 @@ internal struct FeatureGenerator {
                       version: 1,
                       association: placeId)
   }
-
 }
