@@ -17,6 +17,31 @@ internal struct FeatureGenerator {
   }
 
   /**
+   SetFeature Generator: returns two wide 1-hot if app is currently open
+   - returns: [Double] 2 count in size. First element is active = 1.0 vs background = 0.0.
+   second element is a catch for possible state of .inactive
+   e.g. [1.0, 0.0] indicates that the app is in the foreground
+   almost every case should simply track the first value.
+   */
+  static func appInForeground(name: String) -> SetFeature? {
+    // we can update this function in the future to be driven by app foregrounding event listener
+    let state: UIApplicationState = UIApplication.shared.applicationState
+    var firstValue = 0.0 // active = 1.0, background = 0.0
+    var secondValue = 0.0 // inactive = 1.0, all else = 0.0
+    if state == .active {
+      firstValue = 1.0
+    } else if state == .inactive {
+      secondValue = 1.0
+    }
+    return SetFeature(name: name,
+                      created: Date(),
+                      header: ["appInForeground"],
+                      values: [firstValue, secondValue],
+                      vector: [firstValue, secondValue],
+                      version: 1)
+  }
+
+  /**
    SetFeature generator: different state of battery,
    - returns: [Double] 5 count long. 4 one-hot columns and a 5th double.
      first 4 bins indicate the battery states of,
@@ -117,6 +142,28 @@ internal struct FeatureGenerator {
   }
 
   /**
+   SetFeature Generator: returns single 1-hot if it is the weekend
+   - returns: [Double] 1 count in size
+   e.g. [1.0] indicates that current date is Sat or Sun
+   */
+  static func isWeekend(fromDate date: Date, name: String) -> SetFeature? {
+    guard
+      let calendar = NSCalendar(calendarIdentifier: NSCalendar.Identifier.gregorian),
+      let weekday = calendar.components([.weekday], from: date).weekday
+      else { return nil }
+    var value = 0.0
+    if weekday == 1 || weekday == 7 {
+      value = 1.0
+    }
+    return SetFeature(name: name,
+                      created: Date(),
+                      header: ["isWeekend"],
+                      values: [Double(weekday)],
+                      vector: [value],
+                      version: 1)
+  }
+
+  /**
  Returns the fraction,
  - parameter withTransitionState: current arrival state containing current duration
  - parameter withPlaceId: current checked in place
@@ -152,6 +199,35 @@ internal struct FeatureGenerator {
                                          name: name,
                                          header: ["nine_to_five"],
                                          association: placeId)
+  }
+
+  /**
+   SetFeature Generator: returns 1-hot for each 4 parts of day,
+   - returns: [Double] 1 hot encoded, Morning, Afternoon, Evening, Night
+   e.g. [1.0, 0.0, 0.0, 0.0] indicates that current datetime is Morning
+   */
+  static func partOfDay(fromDate date: Date, name: String) -> SetFeature? {
+    guard
+      let calendar = NSCalendar(calendarIdentifier: NSCalendar.Identifier.gregorian),
+      let hour = calendar.components([.hour], from: date).hour
+      else { return nil }
+    // Morning, Afternoon, Evening, Night
+    var oneHot = [0.0, 0.0, 0.0, 0.0]
+    if hour < 5 || 21 <= hour {
+      oneHot[3] = 1.0 // Night
+    } else if hour < 12 {
+      oneHot[0] = 1.0 // Morning
+    } else if hour < 17 {
+      oneHot[0] = 1.0 // Afternoon
+    } else {
+      oneHot[0] = 1.0 // Evening
+    }
+    return SetFeature(name: name,
+                      created: Date(),
+                      header: ["morning, afternoon, evening, night"],
+                      values: [Double(hour)],
+                      vector: oneHot,
+                      version: 1)
   }
 
   /**
@@ -290,5 +366,4 @@ internal struct FeatureGenerator {
                       version: 1,
                       association: placeId)
   }
-
 }
