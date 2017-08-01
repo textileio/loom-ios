@@ -17,21 +17,27 @@ internal struct FeatureGenerator {
   }
 
   /**
-   SetFeature Generator: returns single 1-hot if app is currently open
-   - returns: [Double] 1 count in size
-   e.g. [1.0] indicates that current date is Sat or Sun
+   SetFeature Generator: returns two wide 1-hot if app is currently open
+   - returns: [Double] 2 count in size. First element is active = 1.0 vs background = 0.0.
+   second element is a catch for possible state of .inactive
+   e.g. [1.0, 0.0] indicates that the app is in the foreground
+   almost every case should simply track the first value.
    */
   static func appInForeground(name: String) -> SetFeature? {
-    let state: UIApplicationState = UIApplication.shared.applicationState // or use  let state =  UIApplication.sharedApplication().applicationState
-    var value = 0.0
+    // we can update this function in the future to be driven by app foregrounding event listener
+    let state: UIApplicationState = UIApplication.shared.applicationState
+    var firstValue = 0.0 // active = 1.0, background = 0.0
+    var secondValue = 0.0 // inactive = 1.0, all else = 0.0
     if state == .active {
-      value = 1.0
+      firstValue = 1.0
+    } else if state == .inactive {
+      secondValue = 1.0
     }
     return SetFeature(name: name,
                       created: Date(),
                       header: ["appInForeground"],
-                      values: [value],
-                      vector: [value],
+                      values: [firstValue, secondValue],
+                      vector: [firstValue, secondValue],
                       version: 1)
   }
 
