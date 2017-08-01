@@ -426,6 +426,7 @@ class RealmTripSummary: Object {
   dynamic var endTimestamp: Date = Date()
   dynamic var endPlace: RealmPlace?
   var route = List<RealmPoint>()
+  dynamic var distance: Double = 0
   dynamic var primaryMode: Int = -1
 
   override static func primaryKey() -> String? {

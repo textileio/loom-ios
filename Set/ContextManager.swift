@@ -205,7 +205,7 @@ internal final class ContextManager {
                         label: place.label)
       departure = PlaceContextState(name: "departure", bounds: .current(start: start, end: nil), confidence: 1, place: place)
 
-      let tripMode: TripMode = TripMode(rawValue: SetSDK.instance.locationState.tripMonitor.pimaryMode.displayString) ?? .unknown
+      let tripMode: TripMode = TripMode(rawValue: SetSDK.instance.locationState.tripMonitor.pimaryMode.description) ?? .unknown
       let tripDistance = SetSDK.instance.locationState.tripMonitor.distance
       let currentTrip = Trip(id: UUID().uuidString, start: place, distance: tripDistance, mode: tripMode)
       trip = TripContextState(name: "trip", bounds: .current(start: start, end: nil), confidence: 1, trip: currentTrip)

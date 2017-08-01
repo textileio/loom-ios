@@ -383,6 +383,7 @@ extension TripSummary: Persistable {
               endTimestamp: persisted.endTimestamp,
               endPlace: Cluster(persisted: persisted.endPlace ?? RealmPlace()),
               route: persisted.route.map { Point(persisted: $0) },
+              distance: persisted.distance,
               primaryMode: ActivityType.from(int: persisted.primaryMode))
   }
 
@@ -399,6 +400,7 @@ extension TripSummary: Persistable {
       routeList.append($0.persistableRepresentation)
     }
     model.route = routeList
+    model.distance = distance
     model.primaryMode = primaryMode.rawValue
     return model
   }
