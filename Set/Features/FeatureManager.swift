@@ -74,7 +74,7 @@ internal enum FeatureType: String {
     case .nineToFiveProportion:
       return 1
     case .partOfDay:
-      return 1
+      return 4
     case .placeRankInboundTransitionsPercentile:
       return 1
     case .placeRankMassPercentile:
