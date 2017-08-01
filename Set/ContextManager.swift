@@ -177,7 +177,7 @@ internal final class ContextManager {
     let lastState = latestStateCollection.value
     var arrival: PlaceContextState?
     var departure: PlaceContextState?
-    let trip: TripContextState? = nil
+    var trip: TripContextState?
     var wifi: ContextState?
     var cell: ContextState?
     var reachable: ContextState?
@@ -198,12 +198,17 @@ internal final class ContextManager {
       arrival = PlaceContextState(name: "arrival", bounds: .current(start: start, end: nil), confidence: 1, place: place)
     }
 
-    if case .trip(let start, let place, _, _) = SetSDK.instance.locationState.currentState.value {
+    if case .trip(let start, let place, _) = SetSDK.instance.locationState.currentState.value {
       let place = Place(id: place.id,
                         location: CLLocationCoordinate2D(latitude: place.median[1],
                                                          longitude: place.median[0]),
                         label: place.label)
       departure = PlaceContextState(name: "departure", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+
+      let tripMode: TripMode = TripMode(rawValue: SetSDK.instance.locationState.tripMonitor.pimaryMode.displayString) ?? .unknown
+      let tripDistance = SetSDK.instance.locationState.tripMonitor.distance
+      let currentTrip = Trip(id: UUID().uuidString, start: place, distance: tripDistance, mode: tripMode)
+      trip = TripContextState(name: "trip", bounds: .current(start: start, end: nil), confidence: 1, trip: currentTrip)
     }
 
     // TODO: Handle trip state
@@ -296,20 +301,21 @@ internal final class ContextManager {
     matchHandlers()
   }
 
-  private func match(placeType: PlaceType, place: Place) -> Bool {
+  private func match(placeType: PlaceType, place: Place?) -> Bool {
     switch placeType {
     case .any: break
     case .location(let location):
+      guard let place = place else { return false }
       let coordinate = CLLocation(latitude: place.location.latitude, longitude: place.location.longitude)
       if location.distance(from: coordinate) > 100 {
         return false
       }
     case .home:
-      if place.label != "home" {
+      if place?.label != "home" {
         return false
       }
     case .work:
-      if place.label != "work" {
+      if place?.label != "work" {
         return false
       }
     }

@@ -23,14 +23,16 @@ public enum PlaceType {
 public struct Trip {
   public let id: String
   public let start: Place
-  public let end: Place
+  public let end: Place?
+  public let distance: Double
   public let mode: TripMode
   public let label: String?
 
-  init(id: String, start: Place, end: Place, mode: TripMode, label: String? = nil) {
+  init(id: String, start: Place, end: Place? = nil, distance: Double, mode: TripMode, label: String? = nil) {
     self.id = id
     self.start = start
     self.end = end
+    self.distance = distance
     self.mode = mode
     self.label = label
   }
@@ -95,7 +97,9 @@ public enum Bounds {
     case let .past(start, end):
       return end.timeIntervalSince(start)
     case let .current(start, end):
-      guard let end = end else { return nil }
+      guard let end = end else {
+        return Date().timeIntervalSince(start)
+      }
       return end.date.timeIntervalSince(start)
     case let .future(start, end):
       guard let start = start, let end = end else { return nil }

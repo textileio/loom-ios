@@ -452,15 +452,15 @@ extension ActivityRecord: Persistable {
   }
 }
 
-extension TripMonitorStartData: Persistable {
+extension TripMonitorData: Persistable {
 
-  internal init(persisted: RealmTripMonitorStartData) {
+  internal init(persisted: RealmTripMonitorData) {
     self.init(route: persisted.route.map { Point(persisted: $0) },
               activities: persisted.activities.map { ActivityRecord(persisted: $0) })
   }
 
-  var persistableRepresentation: RealmTripMonitorStartData {
-    let model = RealmTripMonitorStartData()
+  var persistableRepresentation: RealmTripMonitorData {
+    let model = RealmTripMonitorData()
     let routeList = List<RealmPoint>()
     route.forEach {
       routeList.append($0.persistableRepresentation)
@@ -474,7 +474,7 @@ extension TripMonitorStartData: Persistable {
     return model
   }
 
-  func delete(persisted: RealmTripMonitorStartData) {
+  func delete(persisted: RealmTripMonitorData) {
     persisted.realm?.delete(persisted)
   }
 }
@@ -482,21 +482,13 @@ extension TripMonitorStartData: Persistable {
 extension LocationState.State: Persistable {
 
   internal init(persisted: RealmState) {
-    self = .unknown
-  }
-
-  internal init(persisted: RealmState, routeProvider: RouteProvider, activityRecordProvider: ActivityRecordProvider) {
     switch persisted.type {
     case "place":
       let tripSummary = persisted.tripSummary.flatMap { TripSummary(persisted: $0) }
       self = .place(cluster: Cluster(persisted: persisted.cluster ?? RealmPlace()), begin: persisted.begin, tripSummary: tripSummary)
     case "trip":
       let dwellSummary = persisted.dwellSummary.flatMap { DwellSummary(persisted: $0) }
-      let tripMonitorStartData = persisted.tripMonitorStartData.flatMap { TripMonitorStartData(persisted: $0) }
-      let tripMonitor = TripMonitor(routeProvider: routeProvider,
-                                    activityRecordProvider: activityRecordProvider)
-      tripMonitor.start(withData: tripMonitorStartData)
-      self = .trip(begin: persisted.begin, from: Cluster(persisted: persisted.cluster ?? RealmPlace()), dwellSummary: dwellSummary, tripMonitor: tripMonitor)
+      self = .trip(begin: persisted.begin, from: Cluster(persisted: persisted.cluster ?? RealmPlace()), dwellSummary: dwellSummary)
     default:
       self = .unknown
     }
@@ -639,13 +631,17 @@ extension TripContextState: Persistable {
                       location: CLLocationCoordinate2D(latitude: persisted.startLocationY,
                                                        longitude: persisted.startLocationX),
                       label: persisted.startLabel)
-    let end = Place(id: persisted.endId,
-                    location: CLLocationCoordinate2D(latitude: persisted.endLocationY,
-                                                     longitude: persisted.endLocationX),
-                    label: persisted.endLabel)
+    var end: Place?
+    if let endId = persisted.endId {
+      end = Place(id: endId,
+                  location: CLLocationCoordinate2D(latitude: persisted.endLocationY,
+                                                   longitude: persisted.endLocationX),
+                  label: persisted.endLabel)
+    }
     let trip = Trip(id: persisted.tripId,
                     start: start,
                     end: end,
+                    distance: persisted.tripDistance,
                     mode: TripMode.from(string: persisted.tripMode),
                     label: persisted.tripLabel)
     self.init(name: base.name, bounds: base.bounds, confidence: base.confidence, trip: trip)
@@ -665,15 +661,16 @@ extension TripContextState: Persistable {
     model.confidence = baseModel.confidence
     model.tripId = trip.id
     model.tripMode = trip.mode.rawValue
+    model.tripDistance = trip.distance
+    model.tripLabel = trip.label
     model.startId = trip.start.id
     model.startLocationX = trip.start.location.longitude
     model.startLocationY = trip.start.location.latitude
     model.startLabel = trip.start.label
-    model.endId = trip.end.id
-    model.endLocationX = trip.end.location.longitude
-    model.endLocationY = trip.end.location.latitude
-    model.endLabel = trip.end.label
-    model.tripLabel = trip.label
+    model.endId = trip.end?.id
+    model.endLocationX = trip.end?.location.longitude ?? 0
+    model.endLocationY = trip.end?.location.latitude ?? 0
+    model.endLabel = trip.end?.label
     return model
   }
 

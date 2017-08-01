@@ -431,22 +431,9 @@ public class SetSDK {
       // Persist place updates to local storage
       allPlacesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
-      // TODO: Persist LocationState data
+      // Persist LocationState data
       locationState.currentState.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
-
-      // TODO: Persist LocationState data
-      // Persist check out/in updates to local storage
-//      checkOutIn.arrivalStatuses.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
-//      checkOutIn.lastKnownState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-//      checkOutIn.uncertainState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-//      checkOutIn.uncertainState.asObservable().filter { $0 == nil }.subscribe(onNext: { _ in
-//        try! self.realm.value?.write {
-//          self.realm.value?.objects(RealmSetTransitionState.self).filter("type == %@", SetTransitionState.StateType.uncertain.rawValue).forEach {
-//            self.realm.value?.delete($0)
-//          }
-//        }
-//      })
-//      .addDisposableTo(disposeBag)
+      locationState.tripMonitor.data.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist histogram updates to local storage
       occurrencesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -565,30 +552,11 @@ public class SetSDK {
     }
 
     // Create LocationState
-
-    // TODO: Query realm to see if we're on a trip and if so, query for the route and activity records to build the TripMonitor that the .trip State needs
-    // let tripMonitor = TripMonitor(
-    //   routeProvider: configuration.routeProvider,
-    //   activityRecordProvider: configuration.activityRecordProvider
-    // )
-    //
-    // tripMonitor.startMonitoring(fromRoute: persistedRouteData, andActivities: persistedActivityData)
-    //
-    // let persistedState = LocationState.State.trip(
-    //   begin: persistedBegin,
-    //   from: persistedCluster,
-    //   dwellSummary: persistedDwellSummary,
-    //   tripMonitor: tripMonitor
-    // )
-    var state: LocationState.State = .unknown
-    if let loadedState = realm.value?.object(ofType: RealmState.self, forPrimaryKey: RealmState.keyValue)
-      .flatMap({ LocationState.State(persisted: $0,
-                                     routeProvider: configuration.routeProvider,
-                                     activityRecordProvider: configuration.activityRecordProvider) }) {
-      state = loadedState
-    }
-
-    locationState = LocationState(state: state, configuration: configuration)
+    let tripMonitorData: TripMonitorData? = realm.value?.object(ofType: RealmTripMonitorData.self, forPrimaryKey: RealmTripMonitorData.keyValue)
+      .flatMap({ TripMonitorData(persisted: $0) })
+    let state: LocationState.State = realm.value?.object(ofType: RealmState.self, forPrimaryKey: RealmState.keyValue)
+      .flatMap({ LocationState.State(persisted: $0) }) ?? .unknown
+    locationState = LocationState(state: state, configuration: configuration, tripMonitorData: tripMonitorData)
 
     // Create sketches
     let places: [Cluster] = realm.value?.objects(RealmPlace.self).map { Cluster(persisted: $0) } ?? []

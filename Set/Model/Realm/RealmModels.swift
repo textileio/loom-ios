@@ -90,7 +90,7 @@ let baseRealmConfig = Realm.Configuration(
     RealmTripSummary.self,
     RealmDwellSummary.self,
     RealmActivityRecord.self,
-    RealmTripMonitorStartData.self,
+    RealmTripMonitorData.self,
     RealmState.self,
     RealmContextState.self,
     RealmPlaceContextState.self,
@@ -466,8 +466,8 @@ class RealmActivityRecord: Object {
   }
 }
 
-class RealmTripMonitorStartData: Object {
-  static let keyValue = "trip_monitor"
+class RealmTripMonitorData: Object {
+  static let keyValue = "trip_monitor_data"
   dynamic var key: String = RealmState.keyValue
   var route = List<RealmPoint>()
   var activities = List<RealmActivityRecord>()
@@ -489,7 +489,6 @@ class RealmState: Object {
   dynamic var cluster: RealmPlace?
   dynamic var tripSummary: RealmTripSummary?
   dynamic var dwellSummary: RealmDwellSummary?
-  dynamic var tripMonitorStartData: RealmTripMonitorStartData?
 
   override static func primaryKey() -> String? {
     return "key"
@@ -531,11 +530,12 @@ class RealmTripContextState: RealmContextState {
   dynamic var tripId: String = ""
   dynamic var tripMode: String = ""
   dynamic var tripLabel: String?
+  dynamic var tripDistance: Double = 0
   dynamic var startId: String = ""
   dynamic var startLocationX: Double = 0
   dynamic var startLocationY: Double = 0
   dynamic var startLabel: String?
-  dynamic var endId: String = ""
+  dynamic var endId: String?
   dynamic var endLocationX: Double = 0
   dynamic var endLocationY: Double = 0
   dynamic var endLabel: String?

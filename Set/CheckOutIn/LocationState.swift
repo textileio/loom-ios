@@ -33,14 +33,14 @@ class LocationState {
 
   enum State {
     case place(cluster: Cluster, begin: Date, tripSummary: TripSummary?)
-    case trip(begin: Date, from: Cluster, dwellSummary: DwellSummary?, tripMonitor: TripMonitor)
+    case trip(begin: Date, from: Cluster, dwellSummary: DwellSummary?)
     case unknown
 
     var begin: Date? {
       switch self {
       case .place(_, let begin, _):
         return begin
-      case .trip(let begin, _, _, _):
+      case .trip(let begin, _, _):
         return begin
       case .unknown:
         return nil
@@ -51,7 +51,7 @@ class LocationState {
       switch self {
       case .place(_, let begin, _):
         return Date().timeIntervalSince(begin)
-      case .trip(let begin, _, _, _):
+      case .trip(let begin, _, _):
         return Date().timeIntervalSince(begin)
       case .unknown:
         return 0
@@ -62,7 +62,7 @@ class LocationState {
       switch self {
       case .place(let cluster, _, _):
         return cluster
-      case .trip(_, let from, _, _):
+      case .trip(_, let from, _):
         return from
       case .unknown:
         return nil
@@ -74,7 +74,7 @@ class LocationState {
   let completedTrip: Variable<TripSummary?> = Variable(nil)
   let completedDwell: Variable<DwellSummary?> = Variable(nil)
 
-  private let tripMonitor: TripMonitor
+  let tripMonitor: TripMonitor
 
   lazy private(set) var completedTrips: Observable<TripSummary> = self.completedTrip
     .asObservable()
@@ -86,15 +86,14 @@ class LocationState {
     .filter { $0 != nil }
     .map { $0! }
 
-  init(state: State, configuration: Configuration) {
+  init(state: State, configuration: Configuration, tripMonitorData: TripMonitorData? = nil) {
     self.currentState.value = state
-    if case .trip(_, _, _, let tripMonitor) = currentState.value {
-      self.tripMonitor = tripMonitor
-    } else {
-      tripMonitor = TripMonitor(
-        routeProvider: configuration.routeProvider,
-        activityRecordProvider: configuration.activityRecordProvider
-      )
+    self.tripMonitor = TripMonitor(
+      routeProvider: configuration.routeProvider,
+      activityRecordProvider: configuration.activityRecordProvider
+    )
+    if case .trip = currentState.value {
+      tripMonitor.start(withData: tripMonitorData)
     }
   }
 
@@ -110,7 +109,7 @@ class LocationState {
       }
       // Check if we were on a trip and create a transition if so
       var tripSummary: TripSummary?
-      if case .trip(let begin, let beginPlace, let dwellSummary, let tripMonitor) = currentState.value {
+      if case .trip(let begin, let beginPlace, let dwellSummary) = currentState.value {
         tripSummary = TripSummary(
           id: UUID().uuidString,
           previousDwell: dwellSummary,
@@ -118,7 +117,7 @@ class LocationState {
           beginPlace: beginPlace,
           endTimestamp: event.timestamp,
           endPlace: place,
-          route: tripMonitor.route,
+          route: tripMonitor.data.value.route,
           primaryMode: tripMonitor.pimaryMode
         )
         completedTrip.value = tripSummary
@@ -126,7 +125,7 @@ class LocationState {
       currentState.value = .place(cluster: place, begin: event.timestamp, tripSummary: tripSummary)
     case .depart:
       // If we somehow get another departure for a trip we're already on, ignore the new departure
-      if case .trip(_, let existingPlace, _, _) = currentState.value, existingPlace.id == place.id {
+      if case .trip(_, let existingPlace, _) = currentState.value, existingPlace.id == place.id {
         return
       }
       // If we were dwelling and our departure is from the same place as we were dwelling, create a dwell summary
@@ -142,8 +141,8 @@ class LocationState {
       completedDwell.value = dwellSummary
       let coord = CLLocationCoordinate2D(latitude: place.median[1], longitude: place.median[0])
       let location = CLLocation(coordinate: coord, altitude: 0, horizontalAccuracy: event.horizontalAccuray, verticalAccuracy: 0, timestamp: event.timestamp)
-      currentState.value = .trip(begin: event.timestamp, from: place, dwellSummary: dwellSummary, tripMonitor: tripMonitor)
-      tripMonitor.start(withData: TripMonitorStartData(route: [Point(location: location)]))
+      currentState.value = .trip(begin: event.timestamp, from: place, dwellSummary: dwellSummary)
+      tripMonitor.start(withData: TripMonitorData(route: [Point(location: location)]))
     }
   }
 
@@ -156,15 +155,15 @@ class LocationState {
   func handleMerge(_ merged: SketchUpdate<Cluster>.MergedItems) {
     if case .place(let currentPlace, let currentBegin, let currentTripSummary) = currentState.value, currentPlace.id == merged.removed.id {
       currentState.value = .place(cluster: merged.updated, begin: currentBegin, tripSummary: currentTripSummary)
-    } else if case .trip(let begin, let from, let dwellSummary, let monitor) = currentState.value, from.id == merged.removed.id {
-      currentState.value = .trip(begin: begin, from: merged.updated, dwellSummary: dwellSummary, tripMonitor: monitor)
+    } else if case .trip(let begin, let from, let dwellSummary) = currentState.value, from.id == merged.removed.id {
+      currentState.value = .trip(begin: begin, from: merged.updated, dwellSummary: dwellSummary)
     }
   }
 
   func handleRemove(place: Cluster) {
     if case .place(let currentPlace, _, _) = currentState.value, currentPlace.id == place.id {
       currentState.value = .unknown
-    } else if case .trip(_, let from, _, _) = currentState.value, from.id == place.id {
+    } else if case .trip(_, let from, _) = currentState.value, from.id == place.id {
       currentState.value = .unknown
     }
   }
