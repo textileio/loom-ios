@@ -15,8 +15,8 @@ internal enum FeatureType: String {
   case placeRankMassPercentile = "place_rank_mass_percentile"
   case placeRankOutboundTransitionsPercentile = "place_rank_outbound_transitions_percentile"
   case reachabilityState = "reachability_state"
-  case dwellDuration = "dwell_duration"  // FIXME: What needs to change since I updated these names???
-  case dwellEnd = "dwell_end"  // FIXME: Is this the same as current time now?
+  case dwellDuration = "dwell_duration"  // FIXME: What needs to change since I updated these names??? Issue #175
+  case dwellEnd = "dwell_end"  // FIXME: Is this the same as current time now? Issue #176
   case dwellStart = "dwell_start"
   case weekdayOccurrenceProp = "weekday_occurrence_proportion"
 
@@ -237,7 +237,6 @@ internal final class FeatureManager {
 
       case .dwellStart:
         feature = FeatureGenerator.dwellStart(dwellStart, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
-
 
       case .weekdayOccurrenceProp:
         feature = FeatureGenerator.weekdayOccurrenceProp(withPlaceId: lastArrivalPlaceId,

@@ -211,8 +211,6 @@ internal final class ContextManager {
       trip = TripContextState(name: "trip", bounds: .current(start: start, end: nil), confidence: 1, trip: currentTrip)
     }
 
-    // TODO: Handle trip state
-
     // Handle network states
     let reachability = features[FeatureType.reachabilityState.rawValue]
 

@@ -40,6 +40,7 @@ struct DwellSummary: CustomStringConvertible {
 class LocationState {
 
   // TODO: Should there be a max limit on trip durtation/dwell time?
+  // Issue #173
 
   enum State {
     case place(cluster: Cluster, begin: Date, tripSummary: TripSummary?)
@@ -170,6 +171,7 @@ class LocationState {
 
   // TODO: Verify that Cluster being a reference type guarantees that updates to a Cluster upstream are visible
   // in our references to the same cluster here.
+  // Issue #174
 
   func handleMerge(_ merged: SketchUpdate<Cluster>.MergedItems) {
     if case .place(let currentPlace, let currentBegin, let currentTripSummary) = currentState.value, currentPlace.id == merged.removed.id {

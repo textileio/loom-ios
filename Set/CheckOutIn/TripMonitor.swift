@@ -29,6 +29,7 @@ internal final class TripMonitor {
       // FIXME: The last activity duration is calculated relative to the current time. Since 
       // there can be a delay in queried motion activity data, this could mean that the activity
       // of the last logged ActivityRecord is getting too much duration.
+      // Issue #172
       let nextActivityRecordStartDate = data.value.activities[safe: nextOffset]?.startDate ?? Date()
       let duration = nextActivityRecordStartDate.timeIntervalSince(offsetAndElement.element.startDate)
       let currentDuration = results[offsetAndElement.element.activity] ?? 0

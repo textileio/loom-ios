@@ -123,6 +123,7 @@ public class SetSDK {
   internal let notifier = Notifier()
 
   // TODO: Come up with points/arrival/depature sync approach
+  // Issue #180
 //  private var syncPoints: SyncPoints!
   private var syncSketches: SyncSketches!
 
@@ -463,6 +464,7 @@ public class SetSDK {
       //--------------------------------------------------------------------------------------
 
       // TODO: Come up with raw data sync approach
+      // Issue #180
 //      rawLocationData
 //        .subscribe(mapper.writer())
 //        .addDisposableTo(disposeBag)
@@ -508,6 +510,7 @@ public class SetSDK {
     //--------------------------------------------------------------------------------------
 
     // TODO: Figure out how to update everything
+    // Issue #181
 //    rawLocationData
 //      .subscribe(onNext: { [weak self] _ in
 //        guard let `self` = self else { return }
@@ -522,6 +525,7 @@ public class SetSDK {
     //--------------------------------------------------------------------------------------
 
     // TODO: Figure out how to touch the server side user
+    // Issue #182
 
 //    rawLocationData
 //      .filter { [weak self] _ in

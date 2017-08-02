@@ -64,6 +64,7 @@ let baseRealmConfig = Realm.Configuration(
     }
     if oldSchemaVersion < 10 {
       // TODO: Do we try to migrate this data to LocationState?
+      // Issue #178
       migration.deleteData(forType: RealmSetTransitionState.className())
       migration.enumerateObjects(ofType: RealmHistogram.className(), { old, new in
         let offset = old!["offset"] as! Int

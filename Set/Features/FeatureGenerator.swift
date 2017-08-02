@@ -6,6 +6,7 @@ internal struct FeatureGenerator {
   static func activityState(name: String) -> SetFeature? {
 
     // TODO: let's discuss how to do this with LocationState
+    // Issue #177
 
 //    let currentActivity = SetSDK.instance.location.value?.activityType
 //    guard let activity = currentActivity else { return nil }

@@ -38,7 +38,7 @@ class ProductionRouteProvider: NSObject, RouteProvider {
     }
     let lastLocationTimestamp = lastLocation?.location.timestamp ?? Date.distantPast
     guard let point = point else { return }
-    if point.location.timestamp > lastLocationTimestamp { // TODO: Accuracy etc?
+    if point.location.timestamp > lastLocationTimestamp { // TODO: Accuracy etc? Issue #179
       SetSDK.instance.notifier.displayNotification(body: "processing location")
       lastLocation = point
       locationSubject.onNext(point)

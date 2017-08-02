@@ -1,6 +1,5 @@
 import Foundation
 
-// TODO. this should just be made to match the above ???????
 public struct MarkovPrediction {
   let leftId: String?
   let rightId: String
