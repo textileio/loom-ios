@@ -214,20 +214,25 @@ class RealmPoint: Object {
   }
 
   func toJSON() -> [String: Any] {
+    var properties: [String : Any] = [
+      "id": id,
+      "type": type,
+      "altitude": altitude,
+      "horizontal_accuracy": horizontalAccuracy,
+      "vertical_accuracy": verticalAccuracy,
+      "course": course,
+      "speed": speed,
+      "timestamp": timestamp.milliseconds
+    ]
+    if let timestamp2 = timestamp2 {
+      properties["timestamp2"] = timestamp2.milliseconds
+    }
     return [
       "geometry": [
         "coordinates": [longitude, latitude],
         "type": "Point"
       ],
-      "properties": [
-//        "activity_type": activityType,
-        "timestamp": timestamp.milliseconds,
-        "altitude": altitude,
-        "horizontal_accuracy": horizontalAccuracy,
-        "vertical_accuracy": verticalAccuracy,
-        "course": course,
-        "speed": speed
-      ],
+      "properties": properties,
       "type": "Feature"
     ]
   }

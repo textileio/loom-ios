@@ -55,11 +55,11 @@ extension ProductionRouteProvider: CLLocationManagerDelegate {
 
   func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
     SetSDK.instance.notifier.displayNotification(body: "sig location update")
-    process(point: locations.last.flatMap { Point(location: $0) })
+    process(point: locations.last.flatMap { Point(type: .trip, location: $0) })
   }
 
   func locationManager(_ manager: CLLocationManager, didExitRegion region: CLRegion) {
     SetSDK.instance.notifier.displayNotification(body: "geofence exit")
-    process(point: manager.location.flatMap { Point(location: $0) })
+    process(point: manager.location.flatMap { Point(type: .trip, location: $0) })
   }
 }
