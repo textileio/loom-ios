@@ -420,7 +420,8 @@ class RealmOptimizerData: Object {
 }
 
 class RealmTripSummary: Object {
-  dynamic var id: String = ""
+  static let keyValue = "trip_summary"
+  dynamic var key: String = RealmState.keyValue
   dynamic var previousDwell: RealmDwellSummary?
   dynamic var beginTimestamp: Date = Date()
   dynamic var beginPlace: RealmPlace?
@@ -431,7 +432,7 @@ class RealmTripSummary: Object {
   dynamic var primaryMode: Int = -1
 
   override static func primaryKey() -> String? {
-    return "id"
+    return "key"
   }
 
   override class func shouldIncludeInDefaultSchema() -> Bool {
@@ -440,13 +441,14 @@ class RealmTripSummary: Object {
 }
 
 class RealmDwellSummary: Object {
-  dynamic var id: String = ""
+  static let keyValue = "dwell_summary"
+  dynamic var key: String = RealmState.keyValue
   dynamic var beginTimestamp: Date = Date()
   dynamic var place: RealmPlace?
   dynamic var endTimestamp: Date = Date()
 
   override static func primaryKey() -> String? {
-    return "id"
+    return "key"
   }
 
   override class func shouldIncludeInDefaultSchema() -> Bool {
@@ -490,10 +492,10 @@ class RealmTripMonitorData: Object {
 }
 
 class RealmState: Object {
-  static let keyValue = "user_state"
+  static let keyValue = "location_state"
   dynamic var key: String = RealmState.keyValue
   dynamic var type: String = ""
-  dynamic var begin: Date = Date()
+  dynamic var begin: Date?
   dynamic var cluster: RealmPlace?
   dynamic var tripSummary: RealmTripSummary?
   dynamic var dwellSummary: RealmDwellSummary?

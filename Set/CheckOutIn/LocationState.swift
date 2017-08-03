@@ -3,7 +3,6 @@ import RxSwift
 import CoreLocation
 
 struct TripSummary: CustomStringConvertible {
-  let id: String
   let previousDwell: DwellSummary?
   let beginTimestamp: Date
   let beginPlace: Cluster
@@ -23,7 +22,6 @@ struct TripSummary: CustomStringConvertible {
 }
 
 struct DwellSummary: CustomStringConvertible {
-  let id: String
   let beginTimestamp: Date
   let place: Cluster
   let endTimestamp: Date
@@ -125,7 +123,6 @@ class LocationState {
       var tripSummary: TripSummary?
       if case .trip(let begin, let beginPlace, let dwellSummary) = currentState.value {
         tripSummary = TripSummary(
-          id: UUID().uuidString,
           previousDwell: dwellSummary,
           beginTimestamp: begin,
           beginPlace: beginPlace,
@@ -151,7 +148,6 @@ class LocationState {
       var dwellSummary: DwellSummary?
       if case .place(let dwellingPlace, let begin, _) = currentState.value, dwellingPlace.id == place.id {
         dwellSummary = DwellSummary(
-          id: UUID().uuidString,
           beginTimestamp: begin,
           place: dwellingPlace,
           endTimestamp: event.primaryTimestamp
