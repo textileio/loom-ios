@@ -95,6 +95,7 @@ public class SetSDK {
   internal var apiClient: SetAPIClient!
 
   internal var locationState: LocationState!
+  internal var activityRecordProvider: ActivityRecordProvider!
   internal var placesSketch: Clusters!
   internal var transitionsSketch: Transitions!
   internal var occurrencesSketch: Occurrences!
@@ -563,6 +564,50 @@ public class SetSDK {
     let state: LocationState.State = realm.value?.object(ofType: RealmState.self, forPrimaryKey: RealmState.keyValue)
       .flatMap({ LocationState.State(persisted: $0) }) ?? .unknown
     locationState = LocationState(state: state, configuration: configuration, tripMonitorData: tripMonitorData)
+
+    // Create ActivityRecordProvider
+    let foo = ProductionActivityRecordProvider(activityRecords: [])
+    activityRecordProvider = foo
+
+//    foo.tick()
+//      .observeOn(MainScheduler.instance)
+//      .subscribe(onNext: { records in
+//        print("got first")
+////        records.enumerated().forEach({ offset, record in
+////          print("\(offset): \(record.startDate), \(record.activity)")
+////        })
+//      })
+//      .disposed(by: disposeBag)
+//
+//    foo.tick()
+//      .observeOn(MainScheduler.instance)
+//      .subscribe(onNext: { records in
+//        print("got second")
+//      })
+//      .disposed(by: disposeBag)
+//
+//    foo.tick()
+//      .observeOn(MainScheduler.instance)
+//      .subscribe(onNext: { records in
+//        print("got third")
+//      })
+//      .disposed(by: disposeBag)
+
+    foo.handleJobA(input: "hi")
+      .observeOn(MainScheduler.instance)
+      .subscribe(onNext:{
+        print("result " + $0)
+      })
+      .disposed(by: disposeBag)
+
+    foo.handleJobA(input: "there")
+      .observeOn(MainScheduler.instance)
+      .subscribe(onNext:{
+        print("result " + $0)
+      })
+      .disposed(by: disposeBag)
+
+
 
     // Create sketches
     let places: [Cluster] = realm.value?.objects(RealmPlace.self).map { Cluster(persisted: $0) } ?? []

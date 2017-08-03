@@ -1,6 +1,12 @@
 import CoreMotion
+import RxSwift
 
 extension CMMotionActivityManager: ActivityRecordProvider {
+
+  func update() -> Observable<[ActivityRecord]> {
+    return Observable.just([])
+  }
+
   func queryActivityStarting(from start: Date, to end: Date, to queue: OperationQueue, withHandler handler: @escaping ([ActivityRecord]) -> Void) {
     guard CMMotionActivityManager.isActivityAvailable() else { return }
     queryActivityStarting(from: start, to: end, to: queue) { activities, error in
@@ -9,7 +15,6 @@ extension CMMotionActivityManager: ActivityRecordProvider {
         return
       }
       let activityRecords = activities
-        .filter { $0.confidence == .high }
         .map { $0.toActivityRecord() }
       handler(activityRecords)
     }
@@ -18,20 +23,15 @@ extension CMMotionActivityManager: ActivityRecordProvider {
 
 extension CMMotionActivity {
   func toActivityRecord() -> ActivityRecord {
-    let activityType: ActivityType
-    if walking {
-      activityType = .walking
-    } else if running {
-      activityType = .running
-    } else if cycling {
-      activityType = .cycling
-    } else if automotive {
-      activityType = .automotive // Should be before stationary since both may be true, i.e., let's not get stop lights
-    } else if stationary {
-      activityType = .stationary
-    } else {
-      activityType = .unknown
-    }
-    return ActivityRecord(activity: activityType, startDate: startDate)
+    return ActivityRecord(
+      stationary: stationary,
+      walking: walking,
+      running: running,
+      automotive: automotive,
+      cycling: cycling,
+      unknown: unknown,
+      startDate: startDate,
+      confidence: confidence
+    )
   }
 }
