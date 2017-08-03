@@ -31,6 +31,7 @@ extension UserInfo: Persistable {
 extension Point: Persistable {
 
   internal init(persisted: RealmPoint) {
+    let type: PointType = PointType(rawValue: persisted.type) ?? .unknown
     let coordinate = CLLocationCoordinate2D(latitude: persisted.latitude, longitude: persisted.longitude)
     let location = CLLocation(coordinate: coordinate,
                               altitude: persisted.altitude,
@@ -39,12 +40,13 @@ extension Point: Persistable {
                               course: persisted.course,
                               speed: persisted.speed,
                               timestamp: persisted.timestamp)
-    self.init(id: persisted.id, location: location)
+    self.init(id: persisted.id, type: type, location: location, secondaryTimestamp: persisted.timestamp2)
   }
 
   var persistableRepresentation: RealmPoint {
     let model = RealmPoint()
     model.id = id
+    model.type = type.rawValue
     model.latitude = location.coordinate.latitude
     model.longitude = location.coordinate.longitude
     model.altitude = location.altitude
@@ -53,6 +55,7 @@ extension Point: Persistable {
     model.course = location.course
     model.speed = location.speed
     model.timestamp = location.timestamp
+    model.timestamp2 = secondaryTimestamp
     return model
   }
 

@@ -63,6 +63,11 @@ let baseRealmConfig = Realm.Configuration(
       })
     }
     if oldSchemaVersion < 10 {
+      migration.enumerateObjects(ofType: RealmPoint.className(), { _, new in
+        new!["type"] = "unknown"
+        new!["timestamp2"] = nil
+      })
+
       // TODO: Do we try to migrate this data to LocationState?
       // Issue #178
       migration.deleteData(forType: RealmSetTransitionState.className())
@@ -188,7 +193,8 @@ class RealmUserInfo: Object {
 }
 
 class RealmPoint: Object {
-  dynamic var id: String = UUID().uuidString
+  dynamic var id: String = ""
+  dynamic var type: String = ""
   dynamic var longitude: Double = 0
   dynamic var latitude: Double = 0
   dynamic var altitude: Double = 0
@@ -197,6 +203,7 @@ class RealmPoint: Object {
   dynamic var course: Double = 0
   dynamic var speed: Double = 0
   dynamic var timestamp: Date = Date()
+  dynamic var timestamp2: Date?
 
   override static func primaryKey() -> String? {
     return "id"

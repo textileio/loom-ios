@@ -124,7 +124,7 @@ public class SetSDK {
 
   // TODO: Come up with points/arrival/depature sync approach
   // Issue #180
-//  private var syncPoints: SyncPoints!
+  private var syncPoints: SyncPoints!
   private var syncSketches: SyncSketches!
 
   // Need to hang onto a reference so that the permissions dialog remains on the screen
@@ -248,7 +248,7 @@ public class SetSDK {
     realm.value = nil
     configuration = nil
     apiClient = nil
-//    syncPoints = nil
+    syncPoints = nil
     syncSketches = nil
     featureManager = nil
     contextManager = nil
@@ -465,10 +465,8 @@ public class SetSDK {
 
       // TODO: Come up with raw data sync approach
       // Issue #180
-//      rawLocationData
-//        .subscribe(mapper.writer())
-//        .addDisposableTo(disposeBag)
-//      syncPoints = SyncPoints(configuration: configuration)
+      configuration.visitsProvider.events.toPoints().subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      syncPoints = SyncPoints(configuration: configuration)
 
       // Subscribe sync writers to the sketches we are interested in persisting
       //--------------------------------------------------------------------------------------
