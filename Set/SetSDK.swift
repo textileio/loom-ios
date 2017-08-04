@@ -571,8 +571,8 @@ public class SetSDK {
 
     foo.update()
     foo.update()
-    foo.queryActivityStarting(from: Date().addingTimeInterval(-60*60), to: Date()) { (records) in
-      print("got some records - \(records)")
+    foo.queryActivityStarting(from: Date().addingTimeInterval(-60*60), to: Date()) { _ in
+      print("got some records")
     }
 
     // Create sketches

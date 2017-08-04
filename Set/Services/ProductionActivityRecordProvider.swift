@@ -29,23 +29,6 @@ class ProductionActivityRecordProvider: ActivityRecordProvider {
     query()
   }
 
-  func query(completion: (() -> Void)? = nil) {
-    dispatchQueue.async { [unowned self] in
-      let start = self.activityRecords.last?.startDate.addingTimeInterval(1) ?? Date().addingTimeInterval(-60*60*24)
-      self.activityManager.queryActivityStarting(from: start, to: Date(), to: self.resultsHanderQueue) { activities, error in
-        defer {
-          self.semaphore.signal()
-        }
-        guard error == nil, let activities = activities else { return }
-        let newActivities = activities.map { $0.toActivityRecord() }
-        self.updatesSubject.onNext(newActivities)
-        self.activityRecords.append(contentsOf: newActivities)
-      }
-      self.semaphore.wait()
-      completion?()
-    }
-  }
-
   func queryActivityStarting(from start: Date, to end: Date, withHandler handler: @escaping (ArraySlice<ActivityRecord>) -> Void) {
     guard start < end else {
       handler([])
@@ -62,6 +45,23 @@ class ProductionActivityRecordProvider: ActivityRecordProvider {
         record.startDate > end
       }) ?? self.activityRecords.count - 1
       handler(self.activityRecords[startIndex...endIndex])
+    }
+  }
+
+  private func query(completion: (() -> Void)? = nil) {
+    dispatchQueue.async { [unowned self] in
+      let start = self.activityRecords.last?.startDate.addingTimeInterval(1) ?? Date().addingTimeInterval(-60*60*24)
+      self.activityManager.queryActivityStarting(from: start, to: Date(), to: self.resultsHanderQueue) { activities, error in
+        defer {
+          self.semaphore.signal()
+        }
+        guard error == nil, let activities = activities else { return }
+        let newActivities = activities.map { $0.toActivityRecord() }
+        self.updatesSubject.onNext(newActivities)
+        self.activityRecords.append(contentsOf: newActivities)
+      }
+      self.semaphore.wait()
+      completion?()
     }
   }
 }
