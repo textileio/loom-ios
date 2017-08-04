@@ -41,4 +41,11 @@ public extension SetSDK {
     return SetSDK.instance.contextManager.match(context: context)
   }
 
+  /// Returns the latest context collection.
+  ///
+  /// - Returns: An optional ContextStateCollection
+  public static func getLatest() -> ContextStateCollection? {
+    return SetSDK.instance.contextManager.latestStateCollection.value
+  }
+
 }

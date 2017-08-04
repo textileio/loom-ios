@@ -95,7 +95,9 @@ public enum Bounds {
     case let .past(start, end):
       return end.timeIntervalSince(start)
     case let .current(start, end):
-      guard let end = end else { return nil }
+      guard let end = end else {
+        return Date().timeIntervalSince(start)
+      }
       return end.date.timeIntervalSince(start)
     case let .future(start, end):
       guard let start = start, let end = end else { return nil }
@@ -255,6 +257,100 @@ public struct ContextStateCollection {
   let running: ContextState?
   let cycling: ContextState?
   let automotive: ContextState?
+  let weekend: ContextState?
+  let morning: ContextState?
+  let afternoon: ContextState?
+  let evening: ContextState?
+  let night: ContextState?
+  let foreground: ContextState?
+  let background: ContextState?
+
+  func toDictionary() -> [String : Any] {
+    var dict: [String : Any] = [
+      "created": created.iso8601
+    ]
+    if let arrival = arrival {
+      dict["atPlace"] = true
+      dict["placeDuration"] = arrival.bounds.duration ?? 0
+      dict["placeLocation"] = "\(arrival.place.location.latitude),\(arrival.place.location.longitude)"
+      dict["placeLabel"] = arrival.place.label ?? "unknown"
+    }
+    if let departure = departure {
+      dict["onTrip"] = true
+      dict["tripDuration"] = departure.bounds.duration ?? 0
+      dict["tripFromPlaceLocation"] = "\(departure.place.location.latitude),\(departure.place.location.longitude)"
+      dict["tripFromPlaceLabel"] = departure.place.label ?? "unknown"
+    }
+    dict["onWifi"] = wifi != nil
+    if let wifi = wifi {
+      dict["wifiDuration"] = wifi.bounds.duration ?? 0
+    }
+    dict["onCell"] = cell != nil
+    if let cell = cell {
+      dict["cellDuration"] = cell.bounds.duration ?? 0
+    }
+    dict["reachable"] = reachable != nil
+    if let reachable = reachable {
+      dict["reachableDuration"] = reachable.bounds.duration ?? 0
+    }
+    dict["pluggedIn"] = pluggedIn != nil
+    if let pluggedIn = pluggedIn {
+      dict["pluggedInDuration"] = pluggedIn.bounds.duration ?? 0
+    }
+    dict["stationary"] = stationary != nil
+    if let stationary = stationary {
+      dict["stationaryDuration"] = stationary.bounds.duration ?? 0
+    }
+    dict["moving"] = moving != nil
+    if let moving = moving {
+      dict["movingDuration"] = moving.bounds.duration ?? 0
+    }
+    dict["walking"] = walking != nil
+    if let walking = walking {
+      dict["walkingDuration"] = walking.bounds.duration ?? 0
+    }
+    dict["running"] = running != nil
+    if let running = running {
+      dict["runningDuration"] = running.bounds.duration ?? 0
+    }
+    dict["cycling"] = cycling != nil
+    if let cycling = cycling {
+      dict["cyclingDuration"] = cycling.bounds.duration ?? 0
+    }
+    dict["automotive"] = automotive != nil
+    if let automotive = automotive {
+      dict["automotiveDuration"] = automotive.bounds.duration ?? 0
+    }
+    dict["weekend"] = weekend != nil
+    if let weekend = weekend {
+      dict["weekendDuration"] = weekend.bounds.duration ?? 0
+    }
+    dict["morning"] = morning != nil
+    if let morning = morning {
+      dict["morningDuration"] = morning.bounds.duration ?? 0
+    }
+    dict["afternoon"] = afternoon != nil
+    if let afternoon = afternoon {
+      dict["afternoonDuration"] = afternoon.bounds.duration ?? 0
+    }
+    dict["evening"] = evening != nil
+    if let evening = evening {
+      dict["eveningDuration"] = evening.bounds.duration ?? 0
+    }
+    dict["night"] = night != nil
+    if let night = night {
+      dict["nightDuration"] = night.bounds.duration ?? 0
+    }
+    dict["foreground"] = foreground != nil
+    if let foreground = foreground {
+      dict["foregroundDuration"] = foreground.bounds.duration ?? 0
+    }
+    dict["background"] = background != nil
+    if let background = background {
+      dict["backgroundDuration"] = background.bounds.duration ?? 0
+    }
+    return dict
+  }
 }
 
 public enum StateDepth: Int {
@@ -332,6 +428,18 @@ public enum Context {
   case notCycling
   case automotive
   case notAutomotive
+  case weekend
+  case notWeekend
+  case morning
+  case notMorning
+  case afternoon
+  case notAfternoon
+  case evening
+  case notEvening
+  case night
+  case notNight
+  case foreground
+  case background
 }
 
 public struct ContextEvent {
