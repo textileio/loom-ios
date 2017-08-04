@@ -4,6 +4,8 @@ import RxSwift
 
 class ProductionActivityRecordProvider: ActivityRecordProvider {
 
+  var updates: Observable<[ActivityRecord]> = Observable.just([])
+
   private let activityManager = CMMotionActivityManager()
   private var activityRecords: [ActivityRecord]
 
@@ -11,12 +13,14 @@ class ProductionActivityRecordProvider: ActivityRecordProvider {
     let queue = DispatchQueue(label: "ActivitiesDispatchQueue")
     return queue
   }()
+
   private lazy var queryScheduler: SerialDispatchQueueScheduler = SerialDispatchQueueScheduler(internalSerialQueueName: "ActivitiesQueryScheduler")
+
   private lazy var resultsHanderQueue: OperationQueue = {
     let queue = OperationQueue()
     queue.name = "ActivitiesOperationQueue"
     queue.maxConcurrentOperationCount = 1
-    queue.underlyingQueue = self.dispatchQueue
+//    queue.underlyingQueue = self.dispatchQueue
     queue.qualityOfService = .background
     return queue
   }()
@@ -25,12 +29,20 @@ class ProductionActivityRecordProvider: ActivityRecordProvider {
     self.activityRecords = activityRecords
   }
 
-  func tick() -> Observable<[ActivityRecord]> {
-    return self.update()
+  func update() {
+    
+  }
+
+  func handle() -> Observable<[ActivityRecord]> {
+    return self.query()
+      .observeOn(queryScheduler)
+      .flatMap { [unowned self] results in
+        return self.updateActivities(withResults: results)
+      }
+      .subscribeOn(queryScheduler)
   }
 
   func handleJobA(input: String) -> Observable<String> {
-
     return Observable.create { observer in
       print("start job a")
       sleep(3)
@@ -52,6 +64,36 @@ class ProductionActivityRecordProvider: ActivityRecordProvider {
       }.subscribeOn(queryScheduler)
   }
 
+  func query() -> Observable<[ActivityRecord]> {
+    return Observable.create { [weak self] observer in
+      print("start query")
+      guard let `self` = self else { return Disposables.create() }
+      self.activityManager.queryActivityStarting(from: Date().addingTimeInterval(-60*60), to: Date(), to: self.resultsHanderQueue, withHandler: { activities, error in
+        if let error = error {
+          observer.onError(error)
+          return
+        }
+        let activities: [ActivityRecord] = activities?.map { $0.toActivityRecord() } ?? []
+        observer.onNext(activities)
+        print("complete query")
+        observer.onCompleted()
+      })
+      return Disposables.create()
+    }
+  }
+
+  func updateActivities(withResults results: [ActivityRecord]) -> Observable<[ActivityRecord]> {
+    return Observable.create { [weak self] observer in
+      print("start update")
+      self?.activityRecords.append(contentsOf: results)
+      observer.onNext(results)
+      print("complete update")
+      observer.onCompleted()
+      return Disposables.create()
+    }
+  }
+
+
   func dates() -> Observable<(Date, Date)> {
     return Observable.deferred { [weak self] () -> Observable<(Date, Date)> in
       let start = self?.activityRecords.last?.startDate.addingTimeInterval(1) ?? Date().addingTimeInterval(-60*60*24)
@@ -60,25 +102,22 @@ class ProductionActivityRecordProvider: ActivityRecordProvider {
     .subscribeOn(queryScheduler)
   }
 
-  func update() -> Observable<[ActivityRecord]> {
-    return Observable.create { [weak self] observer -> Disposable in
-      let start = self?.activityRecords.last?.startDate.addingTimeInterval(1) ?? Date().addingTimeInterval(-60*60*24)
-      let end = Date()
-      print("start - \(start), end - \(end)")
-      guard let `self` = self else { return Disposables.create() }
-      self.activityManager.queryActivityStarting(from: start, to: end, to: self.resultsHanderQueue, withHandler: { (records: [ActivityRecord]) in
-        observer.onNext(records)
-        observer.onCompleted()
-      })
-      return Disposables.create()
-    }
-    .subscribeOn(queryScheduler)
-//    .do(onNext: { [weak self] records in
-//      self?.activityRecords.append(contentsOf: records)
-//    })
-  }
-
   func queryActivityStarting(from start: Date, to end: Date, to queue: OperationQueue, withHandler handler: @escaping ([ActivityRecord]) -> Void) {
 
+  }
+}
+
+extension CMMotionActivity {
+  func toActivityRecord() -> ActivityRecord {
+    return ActivityRecord(
+      stationary: stationary,
+      walking: walking,
+      running: running,
+      automotive: automotive,
+      cycling: cycling,
+      unknown: unknown,
+      startDate: startDate,
+      confidence: confidence
+    )
   }
 }

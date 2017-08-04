@@ -49,7 +49,7 @@ public struct Configuration {
       countryCode: countryCode,
       visitsProvider: Visits(),
       routeProvider: ProductionRouteProvider(),
-      activityRecordProvider: CMMotionActivityManager(),
+      activityRecordProvider: ProductionActivityRecordProvider(activityRecords: []),
       network: Network(),
       usePersistence: true,
       inMemoryRealm: false,
@@ -593,17 +593,17 @@ public class SetSDK {
 //      })
 //      .disposed(by: disposeBag)
 
-    foo.handleJobA(input: "hi")
+    foo.handle()
       .observeOn(MainScheduler.instance)
-      .subscribe(onNext:{
-        print("result " + $0)
+      .subscribe(onNext:{ _ in
+        print("result one")
       })
       .disposed(by: disposeBag)
 
-    foo.handleJobA(input: "there")
+    foo.handle()
       .observeOn(MainScheduler.instance)
-      .subscribe(onNext:{
-        print("result " + $0)
+      .subscribe(onNext:{ _ in
+        print("result two")
       })
       .disposed(by: disposeBag)
 
