@@ -93,7 +93,7 @@ internal final class TripMonitor {
 
   private func queryActivities() {
     guard let startDate = data.value.route.last?.location.timestamp else { return }
-    activityRecordProvider.queryActivityStarting(from: startDate, to: Date(), to: OperationQueue.main) { [weak self] activities in
+    activityRecordProvider.queryActivityStarting(from: startDate, to: Date()) { [weak self] activities in
       self?.data.value.activities.append(contentsOf: activities)
       SetSDK.instance.notifier.displayNotification(title: "Updated Activities", body: "Primary mode: \(String(describing: self?.pimaryMode))")
     }

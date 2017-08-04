@@ -569,45 +569,11 @@ public class SetSDK {
     let foo = ProductionActivityRecordProvider(activityRecords: [])
     activityRecordProvider = foo
 
-//    foo.tick()
-//      .observeOn(MainScheduler.instance)
-//      .subscribe(onNext: { records in
-//        print("got first")
-////        records.enumerated().forEach({ offset, record in
-////          print("\(offset): \(record.startDate), \(record.activity)")
-////        })
-//      })
-//      .disposed(by: disposeBag)
-//
-//    foo.tick()
-//      .observeOn(MainScheduler.instance)
-//      .subscribe(onNext: { records in
-//        print("got second")
-//      })
-//      .disposed(by: disposeBag)
-//
-//    foo.tick()
-//      .observeOn(MainScheduler.instance)
-//      .subscribe(onNext: { records in
-//        print("got third")
-//      })
-//      .disposed(by: disposeBag)
-
-    foo.handle()
-      .observeOn(MainScheduler.instance)
-      .subscribe(onNext:{ _ in
-        print("result one")
-      })
-      .disposed(by: disposeBag)
-
-    foo.handle()
-      .observeOn(MainScheduler.instance)
-      .subscribe(onNext:{ _ in
-        print("result two")
-      })
-      .disposed(by: disposeBag)
-
-
+    foo.update()
+    foo.update()
+    foo.queryActivityStarting(from: Date().addingTimeInterval(-60*60), to: Date()) { (records) in
+      print("got some records - \(records)")
+    }
 
     // Create sketches
     let places: [Cluster] = realm.value?.objects(RealmPlace.self).map { Cluster(persisted: $0) } ?? []

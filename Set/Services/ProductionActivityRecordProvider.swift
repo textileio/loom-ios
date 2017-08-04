@@ -4,24 +4,20 @@ import RxSwift
 
 class ProductionActivityRecordProvider: ActivityRecordProvider {
 
-  var updates: Observable<[ActivityRecord]> = Observable.just([])
+  lazy private(set) var updates: Observable<[ActivityRecord]> = self.updatesSubject.asObservable()
+
+  private let updatesSubject = PublishSubject<[ActivityRecord]>()
 
   private let activityManager = CMMotionActivityManager()
   private var activityRecords: [ActivityRecord]
 
-  private lazy var dispatchQueue: DispatchQueue = {
-    let queue = DispatchQueue(label: "ActivitiesDispatchQueue")
-    return queue
-  }()
-
-  private lazy var queryScheduler: SerialDispatchQueueScheduler = SerialDispatchQueueScheduler(internalSerialQueueName: "ActivitiesQueryScheduler")
-
-  private lazy var resultsHanderQueue: OperationQueue = {
+  private let semaphore = DispatchSemaphore(value: 0)
+  private let dispatchQueue = DispatchQueue(label: "ActivitiesDispatchQueue")
+  private var resultsHanderQueue: OperationQueue = {
     let queue = OperationQueue()
     queue.name = "ActivitiesOperationQueue"
     queue.maxConcurrentOperationCount = 1
-//    queue.underlyingQueue = self.dispatchQueue
-    queue.qualityOfService = .background
+    queue.qualityOfService = .default
     return queue
   }()
 
@@ -30,80 +26,43 @@ class ProductionActivityRecordProvider: ActivityRecordProvider {
   }
 
   func update() {
-    
+    query()
   }
 
-  func handle() -> Observable<[ActivityRecord]> {
-    return self.query()
-      .observeOn(queryScheduler)
-      .flatMap { [unowned self] results in
-        return self.updateActivities(withResults: results)
-      }
-      .subscribeOn(queryScheduler)
-  }
-
-  func handleJobA(input: String) -> Observable<String> {
-    return Observable.create { observer in
-      print("start job a")
-      sleep(3)
-      observer.onNext(input)
-      print("complete job a")
-      observer.onCompleted()
-      return Disposables.create()
-      }.subscribeOn(queryScheduler)
-  }
-
-  func handleJobB(input: String) -> Observable<String> {
-    return Observable.create { observer in
-      print("start job b")
-      sleep(3)
-      observer.onNext(input)
-      print("complete job b")
-      observer.onCompleted()
-      return Disposables.create()
-      }.subscribeOn(queryScheduler)
-  }
-
-  func query() -> Observable<[ActivityRecord]> {
-    return Observable.create { [weak self] observer in
-      print("start query")
-      guard let `self` = self else { return Disposables.create() }
-      self.activityManager.queryActivityStarting(from: Date().addingTimeInterval(-60*60), to: Date(), to: self.resultsHanderQueue, withHandler: { activities, error in
-        if let error = error {
-          observer.onError(error)
-          return
+  func query(completion: (() -> Void)? = nil) {
+    dispatchQueue.async { [unowned self] in
+      let start = self.activityRecords.last?.startDate.addingTimeInterval(1) ?? Date().addingTimeInterval(-60*60*24)
+      self.activityManager.queryActivityStarting(from: start, to: Date(), to: self.resultsHanderQueue) { activities, error in
+        defer {
+          self.semaphore.signal()
         }
-        let activities: [ActivityRecord] = activities?.map { $0.toActivityRecord() } ?? []
-        observer.onNext(activities)
-        print("complete query")
-        observer.onCompleted()
-      })
-      return Disposables.create()
+        guard error == nil, let activities = activities else { return }
+        let newActivities = activities.map { $0.toActivityRecord() }
+        self.updatesSubject.onNext(newActivities)
+        self.activityRecords.append(contentsOf: newActivities)
+      }
+      self.semaphore.wait()
+      completion?()
     }
   }
 
-  func updateActivities(withResults results: [ActivityRecord]) -> Observable<[ActivityRecord]> {
-    return Observable.create { [weak self] observer in
-      print("start update")
-      self?.activityRecords.append(contentsOf: results)
-      observer.onNext(results)
-      print("complete update")
-      observer.onCompleted()
-      return Disposables.create()
+  func queryActivityStarting(from start: Date, to end: Date, withHandler handler: @escaping (ArraySlice<ActivityRecord>) -> Void) {
+    guard start < end else {
+      handler([])
+      return
     }
-  }
-
-
-  func dates() -> Observable<(Date, Date)> {
-    return Observable.deferred { [weak self] () -> Observable<(Date, Date)> in
-      let start = self?.activityRecords.last?.startDate.addingTimeInterval(1) ?? Date().addingTimeInterval(-60*60*24)
-      return Observable.just((start, Date()))
+    query { [unowned self] in
+      guard let startIndex: Int = self.activityRecords.index(where: { record in
+        record.startDate >= start
+      }) else {
+        handler([])
+        return
+      }
+      let endIndex: Int = self.activityRecords.index(where: { record in
+        record.startDate > end
+      }) ?? self.activityRecords.count - 1
+      handler(self.activityRecords[startIndex...endIndex])
     }
-    .subscribeOn(queryScheduler)
-  }
-
-  func queryActivityStarting(from start: Date, to end: Date, to queue: OperationQueue, withHandler handler: @escaping ([ActivityRecord]) -> Void) {
-
   }
 }
 

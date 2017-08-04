@@ -45,5 +45,5 @@ struct ActivityRecord {
 protocol ActivityRecordProvider {
   var updates: Observable<[ActivityRecord]> { get }
   func update()
-  func queryActivityStarting(from start: Date, to end: Date, to queue: OperationQueue, withHandler handler: @escaping ([ActivityRecord]) -> Void)
+  func queryActivityStarting(from start: Date, to end: Date, withHandler handler: @escaping (ArraySlice<ActivityRecord>) -> Void)
 }
