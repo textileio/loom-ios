@@ -95,7 +95,7 @@ class LocationState {
     .filter { $0 != nil }
     .map { $0! }
 
-  init(state: State, configuration: Configuration, tripRoute: TripRoute? = nil, tripActivities: TripActivities? = nil) {
+  init(state: State, configuration: Configuration, tripRoute: [Point] = [], tripActivities: [ActivityRecord] = []) {
     self.currentState.value = state
     self.tripMonitor = TripMonitor(
       routeProvider: configuration.routeProvider,
@@ -122,17 +122,30 @@ class LocationState {
       // Check if we were on a trip and create a transition if so
       var tripSummary: TripSummary?
       if case .trip(let begin, let beginPlace, let dwellSummary) = currentState.value {
+
+        // Mark current route points as not on route and in summary
+        tripMonitor.summarizeCurrentRoute()
+
+        // Create new trip summary
         tripSummary = TripSummary(
           previousDwell: dwellSummary,
           beginTimestamp: begin,
           beginPlace: beginPlace,
           endTimestamp: event.primaryTimestamp,
           endPlace: place,
-          route: tripMonitor.route.value.points,
+          route: tripMonitor.route,
           distance: tripMonitor.distance,
           primaryMode: tripMonitor.pimaryMode
         )
+
+        if let lastTripSummary = completedTrip.value {
+          // Mark old route points as not in summary
+          tripMonitor.clear(route: lastTripSummary.route)
+        }
+
+        // Finally, update current trip summary
         completedTrip.value = tripSummary
+
         SetSDK.instance.notifier.displayNotification(title: "Trip Summary", body: tripSummary!.description)
       }
       currentState.value = .place(cluster: place, begin: event.primaryTimestamp, tripSummary: tripSummary)
@@ -158,7 +171,7 @@ class LocationState {
       let coord = CLLocationCoordinate2D(latitude: place.median[1], longitude: place.median[0])
       let location = CLLocation(coordinate: coord, altitude: 0, horizontalAccuracy: event.horizontalAccuray, verticalAccuracy: 0, timestamp: event.primaryTimestamp)
       currentState.value = .trip(begin: event.primaryTimestamp, from: place, dwellSummary: dwellSummary)
-      tripMonitor.start(withRoute: TripRoute(points: [Point(type: .trip, location: location)]))
+      tripMonitor.start(withRoute: [Point(type: .trip, location: location, onRoute: true)])
     }
   }
 

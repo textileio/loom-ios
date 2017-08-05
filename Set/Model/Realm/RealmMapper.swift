@@ -40,7 +40,13 @@ extension Point: Persistable {
                               course: persisted.course,
                               speed: persisted.speed,
                               timestamp: persisted.timestamp)
-    self.init(id: persisted.id, type: type, location: location, secondaryTimestamp: persisted.timestamp2, synced: persisted.synced)
+    self.init(id: persisted.id,
+              type: type,
+              location: location,
+              secondaryTimestamp: persisted.timestamp2,
+              onRoute: persisted.onRoute,
+              inSummary: persisted.inSummary,
+              synced: persisted.synced)
   }
 
   var persistableRepresentation: RealmPoint {
@@ -56,6 +62,8 @@ extension Point: Persistable {
     model.speed = location.speed
     model.timestamp = location.timestamp
     model.timestamp2 = secondaryTimestamp
+    model.onRoute = onRoute
+    model.inSummary = inSummary
     model.synced = synced
     return model
   }
@@ -381,12 +389,15 @@ extension SetOptimizerData: Persistable {
 extension TripSummary: Persistable {
 
   internal init(persisted: RealmTripSummary) {
+    let route = persisted.realm?.objects(RealmPoint.self)
+      .filter("inSummary == %@", true)
+      .map { Point(persisted: $0) } ?? [Point]()
     self.init(previousDwell: persisted.previousDwell.flatMap { DwellSummary(persisted: $0) },
               beginTimestamp: persisted.beginTimestamp,
               beginPlace: Cluster(persisted: persisted.beginPlace ?? RealmPlace()),
               endTimestamp: persisted.endTimestamp,
               endPlace: Cluster(persisted: persisted.endPlace ?? RealmPlace()),
-              route: persisted.route.map { Point(persisted: $0) },
+              route: route,
               distance: persisted.distance,
               primaryMode: ActivityType.from(int: persisted.primaryMode))
   }
@@ -398,11 +409,6 @@ extension TripSummary: Persistable {
     model.beginPlace = beginPlace.persistableRepresentation
     model.endTimestamp = endTimestamp
     model.endPlace = endPlace.persistableRepresentation
-    let routeList = List<RealmPoint>()
-    route.forEach {
-      routeList.append($0.persistableRepresentation)
-    }
-    model.route = routeList
     model.distance = distance
     model.primaryMode = primaryMode.rawValue
     return model
@@ -467,48 +473,6 @@ extension ActivityRecord: Persistable {
   }
 
   func delete(persisted: RealmActivityRecord) {
-    persisted.realm?.delete(persisted)
-  }
-}
-
-extension TripRoute: Persistable {
-
-  internal init(persisted: RealmTripRoute) {
-    self.init(points: persisted.points.map { Point(persisted: $0) })
-  }
-
-  var persistableRepresentation: RealmTripRoute {
-    let model = RealmTripRoute()
-    let pointList = List<RealmPoint>()
-    points.forEach {
-      pointList.append($0.persistableRepresentation)
-    }
-    model.points = pointList
-    return model
-  }
-
-  func delete(persisted: RealmTripRoute) {
-    persisted.realm?.delete(persisted)
-  }
-}
-
-extension TripActivities: Persistable {
-
-  internal init(persisted: RealmTripActivities) {
-    self.init(records: persisted.records.map { ActivityRecord(persisted: $0) })
-  }
-
-  var persistableRepresentation: RealmTripActivities {
-    let model = RealmTripActivities()
-    let recordList = List<RealmActivityRecord>()
-    records.forEach {
-      recordList.append($0.persistableRepresentation)
-    }
-    model.records = recordList
-    return model
-  }
-
-  func delete(persisted: RealmTripActivities) {
     persisted.realm?.delete(persisted)
   }
 }
@@ -1101,6 +1065,21 @@ struct RealmMapper {
             self.realm.objects(D.PersistableType.self).filter(predicate).forEach {
               view.delete(persisted: $0)
             }
+          }
+        }
+      default:
+        break
+      }
+    }
+  }
+
+  func bulkWriter<C>() -> AnyObserver<[C]> where C: Persistable {
+    return AnyObserver<[C]> { event in
+      switch event {
+      case .next(let values):
+        try! self.realm.write {
+          for value in values {
+            self.realm.add(value.persistableRepresentation, update: true)
           }
         }
       default:

@@ -2,25 +2,46 @@ import CoreLocation
 
 // TODO: Review public status of this and other objects. Don't think this needs to be public.
 
-public enum PointType: String {
+internal enum PointType: String {
   case arrival
   case departure
   case trip
   case unknown
 }
 
-public struct Point {
+internal struct Point: Sketchable {
+
+  static func ==(lhs: Point, rhs: Point) -> Bool {
+    return lhs.id == rhs.id
+  }
+
+  static func !=(lhs: Point, rhs: Point) -> Bool {
+    return !(lhs.id == rhs.id)
+  }
+
   let id: String
   let type: PointType
   let location: CLLocation
   let secondaryTimestamp: Date?
-  var synced: Bool
+  let onRoute: Bool
+  let inSummary: Bool
+  let synced: Bool
 
-  init(id: String = UUID().uuidString, type: PointType, location: CLLocation, secondaryTimestamp: Date? = nil, synced: Bool = false) {
+  var hashValue: Int {
+    return id.hashValue
+  }
+
+  init(id: String = UUID().uuidString, type: PointType, location: CLLocation, secondaryTimestamp: Date? = nil, onRoute: Bool = false, inSummary: Bool = false, synced: Bool = false) {
     self.id = id
     self.type = type
     self.location = location
     self.secondaryTimestamp = secondaryTimestamp
+    self.onRoute = onRoute
+    self.inSummary = inSummary
     self.synced = synced
+  }
+
+  func update(onRoute: Bool? = nil, inSummary: Bool? = nil, synced: Bool? = nil) -> Point {
+    return Point(id: id, type: type, location: location, secondaryTimestamp: secondaryTimestamp, onRoute: onRoute ?? self.onRoute, inSummary: inSummary ?? self.inSummary, synced: synced ?? self.synced)
   }
 }

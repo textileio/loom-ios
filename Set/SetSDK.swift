@@ -434,10 +434,15 @@ public class SetSDK {
       // Persist place updates to local storage
       allPlacesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
-      // Persist LocationState data
+      // Persist visits provider data (Points)
+      configuration.visitsProvider.events.toPoints().subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
+      // Persist trip monitor data (Points and ActivityRecords)
+      locationState.tripMonitor.routeUpdates.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      configuration.activityRecordProvider.updates.subscribe(mapper.bulkWriter()).addDisposableTo(disposeBag)
+
+      // Persist location state (LocationState.State)
       locationState.currentState.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      locationState.tripMonitor.route.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      locationState.tripMonitor.activities.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist histogram updates to local storage
       occurrencesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -460,13 +465,11 @@ public class SetSDK {
       contextManager.stateCollection.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       contextManager.handlerUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
-      // Write points to Realm for syncing and create SyncPoints to do the syncing to server,
-      // only synced remotely if config says to
+      // Create SyncPoints to do the syncing to server (only synced remotely if config says to)
       //--------------------------------------------------------------------------------------
 
       // TODO: Come up with raw data sync approach
       // Issue #180
-      configuration.visitsProvider.events.toPoints().subscribe(mapper.writer()).addDisposableTo(disposeBag)
       syncPoints = SyncPoints(configuration: configuration)
 
       // Subscribe sync writers to the sketches we are interested in persisting
@@ -556,11 +559,11 @@ public class SetSDK {
       self.latestUserInfo.value = UserInfo(persisted: userInfo)
     }
 
-    // Create LocationState
-    let tripRoute: TripRoute? = realm.value?.object(ofType: RealmTripRoute.self, forPrimaryKey: RealmTripRoute.keyValue)
-      .flatMap({ TripRoute(persisted: $0) })
-    let tripActivities: TripActivities? = realm.value?.object(ofType: RealmTripActivities.self, forPrimaryKey: RealmTripActivities.keyValue)
-      .flatMap({ TripActivities(persisted: $0) })
+    // Create location state
+    let tripRoute: [Point] = realm.value?.objects(RealmPoint.self)
+      .filter("onRoute == %@", true).map { Point(persisted: $0) } ?? []
+    let tripActivities: [ActivityRecord] = realm.value?.objects(RealmActivityRecord.self)
+      .filter("onRoute == %@", true).map { ActivityRecord(persisted: $0) } ?? []
     let state: LocationState.State = realm.value?.object(ofType: RealmState.self, forPrimaryKey: RealmState.keyValue)
       .flatMap({ LocationState.State(persisted: $0) }) ?? .unknown
     locationState = LocationState(state: state, configuration: configuration, tripRoute: tripRoute, tripActivities: tripActivities)

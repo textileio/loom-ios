@@ -96,8 +96,6 @@ let baseRealmConfig = Realm.Configuration(
     RealmTripSummary.self,
     RealmDwellSummary.self,
     RealmActivityRecord.self,
-    RealmTripRoute.self,
-    RealmTripActivities.self,
     RealmState.self,
     RealmContextState.self,
     RealmPlaceContextState.self,
@@ -205,6 +203,8 @@ class RealmPoint: Object {
   dynamic var speed: Double = 0
   dynamic var timestamp: Date = Date()
   dynamic var timestamp2: Date?
+  dynamic var onRoute: Bool = false
+  dynamic var inSummary: Bool = false
   dynamic var synced: Bool = false
 
   override static func primaryKey() -> String? {
@@ -441,7 +441,6 @@ class RealmTripSummary: Object {
   dynamic var beginPlace: RealmPlace?
   dynamic var endTimestamp: Date = Date()
   dynamic var endPlace: RealmPlace?
-  var route = List<RealmPoint>()
   dynamic var distance: Double = 0
   dynamic var primaryMode: Int = -1
 
@@ -484,34 +483,6 @@ class RealmActivityRecord: Object {
 
   override static func primaryKey() -> String? {
     return "id"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
-  }
-}
-
-class RealmTripRoute: Object {
-  static let keyValue = "trip_route"
-  dynamic var key: String = RealmTripRoute.keyValue
-  var points = List<RealmPoint>()
-
-  override static func primaryKey() -> String? {
-    return "key"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
-  }
-}
-
-class RealmTripActivities: Object {
-  static let keyValue = "trip_activities"
-  dynamic var key: String = RealmTripActivities.keyValue
-  var records = List<RealmActivityRecord>()
-
-  override static func primaryKey() -> String? {
-    return "key"
   }
 
   override class func shouldIncludeInDefaultSchema() -> Bool {

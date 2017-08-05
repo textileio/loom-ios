@@ -83,6 +83,9 @@ class SyncPoints {
         return self.markSynced(points)
       }
       .flatMap { [unowned self] _ in
+        return self.cleanUp()
+      }
+      .flatMap { [unowned self] _ in
         return self.syncPoints()
       }
   }
@@ -103,4 +106,26 @@ class SyncPoints {
       return Disposables.create()
     }
   }
+
+  private func cleanUp() -> Observable<Void> {
+    return Observable.create { [weak self] observer in
+      if let objects = self?.realm.objects(RealmPoint.self)
+        .filter("synced == true AND onRoute = false AND inSummary = false") {
+        do {
+          try self?.realm.safeWrite {
+            self?.realm.delete(objects)
+            observer.onNext()
+            observer.onCompleted()
+          }
+        } catch {
+          observer.onError(error)
+        }
+      } else {
+        observer.onNext()
+        observer.onCompleted()
+      }
+      return Disposables.create()
+    }
+  }
+
 }
