@@ -2,6 +2,7 @@ import Foundation
 import CoreLocation
 import RealmSwift
 import RxSwift
+import CoreMotion
 
 protocol Persistable {
   associatedtype PersistableType: Object
@@ -432,16 +433,30 @@ extension DwellSummary: Persistable {
 extension ActivityRecord: Persistable {
 
   internal init(persisted: RealmActivityRecord) {
-    self.init(id: persisted.id,
-              activity: ActivityType.from(int: persisted.activity),
-              startDate: persisted.startDate)
+    self.init(
+      id: persisted.id,
+      stationary: persisted.stationary,
+      walking: persisted.walking,
+      running: persisted.running,
+      automotive: persisted.automotive,
+      cycling: persisted.cycling,
+      unknown: persisted.unknown,
+      startDate: persisted.startDate,
+      confidence: CMMotionActivityConfidence(rawValue: persisted.confidence)!
+    )
   }
 
   var persistableRepresentation: RealmActivityRecord {
     let model = RealmActivityRecord()
     model.id = id
-    model.activity = activity.rawValue
+    model.stationary = stationary
+    model.walking = walking
+    model.running = running
+    model.automotive = automotive
+    model.cycling = cycling
+    model.unknown = unknown
     model.startDate = startDate
+    model.confidence = confidence.rawValue
     return model
   }
 

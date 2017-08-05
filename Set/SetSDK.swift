@@ -49,7 +49,7 @@ public struct Configuration {
       countryCode: countryCode,
       visitsProvider: Visits(),
       routeProvider: ProductionRouteProvider(),
-      activityRecordProvider: CMMotionActivityManager(),
+      activityRecordProvider: ProductionActivityRecordProvider(activityRecords: []),
       network: Network(),
       usePersistence: true,
       inMemoryRealm: false,

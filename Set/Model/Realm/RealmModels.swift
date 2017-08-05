@@ -458,8 +458,14 @@ class RealmDwellSummary: Object {
 
 class RealmActivityRecord: Object {
   dynamic var id: String = ""
-  dynamic var activity: Int = -1
+  dynamic var stationary = false
+  dynamic var walking = false
+  dynamic var running = false
+  dynamic var automotive = false
+  dynamic var cycling = false
+  dynamic var unknown = false
   dynamic var startDate: Date = Date()
+  dynamic var confidence: Int = -1
 
   override static func primaryKey() -> String? {
     return "id"
