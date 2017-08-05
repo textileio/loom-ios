@@ -13,13 +13,15 @@ class ProductionActivityRecordProvider: ActivityRecordProvider {
 
   private let semaphore = DispatchSemaphore(value: 0)
   private let dispatchQueue = DispatchQueue(label: "ActivitiesDispatchQueue")
-  private var resultsHanderQueue: OperationQueue = {
+  private let resultsHanderQueue: OperationQueue = {
     let queue = OperationQueue()
     queue.name = "ActivitiesOperationQueue"
     queue.maxConcurrentOperationCount = 1
     queue.qualityOfService = .default
     return queue
   }()
+
+  private let keepInterval: TimeInterval = -60 * 60 * 24
 
   init(activityRecords: [ActivityRecord]) {
     self.activityRecords = activityRecords
@@ -59,10 +61,20 @@ class ProductionActivityRecordProvider: ActivityRecordProvider {
         let newActivities = activities.map { $0.toActivityRecord() }
         self.updatesSubject.onNext(newActivities)
         self.activityRecords.append(contentsOf: newActivities)
+        self.purge()
       }
       self.semaphore.wait()
       completion?()
     }
+  }
+
+  private func purge() {
+    guard let index: Int = activityRecords.index(where: { record in
+      record.startDate >= Date().addingTimeInterval(keepInterval)
+    }) else {
+      return
+    }
+    activityRecords.removeSubrange(0..<index)
   }
 }
 

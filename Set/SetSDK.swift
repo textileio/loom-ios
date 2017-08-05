@@ -95,7 +95,6 @@ public class SetSDK {
   internal var apiClient: SetAPIClient!
 
   internal var locationState: LocationState!
-  internal var activityRecordProvider: ActivityRecordProvider!
   internal var placesSketch: Clusters!
   internal var transitionsSketch: Transitions!
   internal var occurrencesSketch: Occurrences!
@@ -564,16 +563,6 @@ public class SetSDK {
     let state: LocationState.State = realm.value?.object(ofType: RealmState.self, forPrimaryKey: RealmState.keyValue)
       .flatMap({ LocationState.State(persisted: $0) }) ?? .unknown
     locationState = LocationState(state: state, configuration: configuration, tripMonitorData: tripMonitorData)
-
-    // Create ActivityRecordProvider
-    let foo = ProductionActivityRecordProvider(activityRecords: [])
-    activityRecordProvider = foo
-
-    foo.update()
-    foo.update()
-    foo.queryActivityStarting(from: Date().addingTimeInterval(-60*60), to: Date()) { _ in
-      print("got some records")
-    }
 
     // Create sketches
     let places: [Cluster] = realm.value?.objects(RealmPlace.self).map { Cluster(persisted: $0) } ?? []
