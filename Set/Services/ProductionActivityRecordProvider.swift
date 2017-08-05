@@ -13,7 +13,7 @@ class ProductionActivityRecordProvider: ActivityRecordProvider {
 
   private let semaphore = DispatchSemaphore(value: 0)
   private let dispatchQueue = DispatchQueue(label: "ActivitiesDispatchQueue")
-  private var resultsHanderQueue: OperationQueue = {
+  private let resultsHanderQueue: OperationQueue = {
     let queue = OperationQueue()
     queue.name = "ActivitiesOperationQueue"
     queue.maxConcurrentOperationCount = 1
