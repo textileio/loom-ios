@@ -19,7 +19,7 @@ class ProductionWifiRecordProvider: WifiRecordProvider {
     query()
   }
 
-  func queryActivityStarting(from start: Date, to end: Date, withHandler handler: @escaping (ArraySlice<WifiRecord>) -> Void) {
+  func queryWifiStarting(from start: Date, to end: Date, withHandler handler: @escaping (ArraySlice<WifiRecord>) -> Void) {
     guard start < end else {
       handler([])
       return
