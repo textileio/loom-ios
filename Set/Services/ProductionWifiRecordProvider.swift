@@ -9,10 +9,10 @@ class ProductionWifiRecordProvider: WifiRecordProvider {
   private let updatesSubject = PublishSubject<[WifiRecord]>()
 
   private let wifiManager:NSArray = CNCopySupportedInterfaces()
-  private var WifiRecords: [WifiRecord]
+  private var wifiRecords: [WifiRecord]
 
-  init(WifiRecords: [WifiRecord]) {
-    self.WifiRecords = WifiRecords
+  init(wifiRecords: [WifiRecord]) {
+    self.wifiRecords = wifiRecords
   }
 
   func update() {
@@ -25,16 +25,16 @@ class ProductionWifiRecordProvider: WifiRecordProvider {
       return
     }
     query { [unowned self] in
-      guard let startIndex: Int = self.WifiRecords.index(where: { record in
+      guard let startIndex: Int = self.wifiRecords.index(where: { record in
         record.startDate >= start
       }) else {
         handler([])
         return
       }
-      let endIndex: Int = self.WifiRecords.index(where: { record in
+      let endIndex: Int = self.wifiRecords.index(where: { record in
         record.startDate > end
-      }) ?? self.WifiRecords.count - 1
-      handler(self.WifiRecords[startIndex...endIndex])
+      }) ?? self.wifiRecords.count - 1
+      handler(self.wifiRecords[startIndex...endIndex])
     }
   }
 
@@ -49,11 +49,20 @@ class ProductionWifiRecordProvider: WifiRecordProvider {
       
       let wifiRecord = WifiRecord(bssid: bssid, ssid: ssid, startDate: Date())
       self.updatesSubject.onNext(wifiRecord)
-      self.WifiRecords.append(contentsOf: wifiRecord)
+      self.wifiRecords.append(contentsOf: wifiRecord)
       break
     }
     completion?()
     return
+  }
+
+  private func purge() {
+    guard let index: Int = wifiRecords.index(where: { record in
+      record.startDate >= Date().addingTimeInterval(keepInterval)
+    }) else {
+      return
+    }
+    wifiRecords.removeSubrange(0..<index)
   }
 }
 
