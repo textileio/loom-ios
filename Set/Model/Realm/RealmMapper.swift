@@ -453,6 +453,7 @@ extension ActivityRecord: Persistable {
       unknown: persisted.unknown,
       timestamp: persisted.timestamp,
       confidence: CMMotionActivityConfidence(rawValue: persisted.confidence)!,
+      onRoute: persisted.onRoute,
       synced: persisted.synced
     )
   }
@@ -468,6 +469,7 @@ extension ActivityRecord: Persistable {
     model.unknown = unknown
     model.timestamp = timestamp
     model.confidence = confidence.rawValue
+    model.onRoute = onRoute
     model.synced = synced
     return model
   }

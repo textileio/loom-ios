@@ -122,9 +122,8 @@ public class SetSDK {
 
   internal let notifier = Notifier()
 
-  // TODO: Come up with points/arrival/depature sync approach
-  // Issue #180
   private var syncPoints: SyncPoints!
+  private var syncActivities: SyncActivities!
   private var syncSketches: SyncSketches!
 
   // Need to hang onto a reference so that the permissions dialog remains on the screen
@@ -437,9 +436,15 @@ public class SetSDK {
       // Persist visits provider data (Points)
       configuration.visitsProvider.events.toPoints().subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
-      // Persist trip monitor data (Points and ActivityRecords)
-      locationState.tripMonitor.routeUpdates.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      // Persist route provider data (Points)
+      configuration.routeProvider.locationData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
+      // Persist activity record provider data (new ActivityRecords)
       configuration.activityRecordProvider.updates.subscribe(mapper.bulkWriter()).addDisposableTo(disposeBag)
+
+      // Persist trip monitor route and activity updates (new and changed Points, changed ActivityRecords)
+      locationState.tripMonitor.routeUpdates.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      locationState.tripMonitor.activityUpdates.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist location state (LocationState.State)
       locationState.currentState.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -465,12 +470,11 @@ public class SetSDK {
       contextManager.stateCollection.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       contextManager.handlerUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
-      // Create SyncPoints to do the syncing to server (only synced remotely if config says to)
+      // Create sync objects to sync raw data to server (only synced remotely if config says to)
       //--------------------------------------------------------------------------------------
 
-      // TODO: Come up with raw data sync approach
-      // Issue #180
       syncPoints = SyncPoints(configuration: configuration)
+      syncActivities = SyncActivities(configuration: configuration)
 
       // Subscribe sync writers to the sketches we are interested in persisting
       //--------------------------------------------------------------------------------------

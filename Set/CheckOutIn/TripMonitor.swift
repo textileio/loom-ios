@@ -56,6 +56,12 @@ internal final class TripMonitor {
   let latestRouteUpdate: Variable<SketchUpdate<Point>?> = Variable(nil)
 
   var activities: [ActivityRecord] = []
+  lazy private(set) var activityUpdates: Observable<SketchUpdate<ActivityRecord>> = self.latestActivityUpdate
+    .asObservable()
+    .filter { $0 != nil }
+    .map { $0! }
+    .share()
+  let latestActivityUpdate: Variable<SketchUpdate<ActivityRecord>?> = Variable(nil)
 
   private var disposeBag = DisposeBag()
 
@@ -69,12 +75,17 @@ internal final class TripMonitor {
   }
 
   func start(withPoint point: Point? = nil, withRoute route: [Point] = [], withActivities activities: [ActivityRecord] = []) {
-    if let point = point {
-      addPointToRoute(point: point)
-    }
+    // point -> new point not yet stored in realm
+    //       -> will be passed to routeProvider which will publish it
+    //       -> will arrive back here via locationData subscription at which point it will be added to the route
+    // route -> points loaded from realm -> already onRoute, shove them in
+    self.route.append(contentsOf: route)
+    // activities -> activities loaded from realm -> already onRoute, shove them in
     self.activities.append(contentsOf: activities)
     queryActivities()
-    routeProvider.start(location: self.route.last)
+    // if no point -> use last known point already onRoute
+    //             -> will end up re-persisting it via SketchUpdate changed, but that's ok
+    routeProvider.start(location: point ?? self.route.last)
     routeProvider.locationData
       .bind { [weak self] point in
         self?.addPointToRoute(point: point)
@@ -85,17 +96,27 @@ internal final class TripMonitor {
   }
 
   func addPointToRoute(point: Point) {
-    guard point.onRoute == true else { return }
-    route.append(point)
+    let updated = point.update(onRoute: true)
+    route.append(updated)
     var routeUpdate = SketchUpdate<Point>()
-    routeUpdate.added.insert(point)
+    routeUpdate.changed.insert(updated)
     latestRouteUpdate.value = routeUpdate
   }
 
+  func addActivitysToRoute(records: [ActivityRecord]) {
+    let updated = records.map { $0.update(onRoute: true) }
+    activities.append(contentsOf: updated)
+    var activityUpdate = SketchUpdate<ActivityRecord>()
+    for record in updated {
+      activityUpdate.changed.insert(record)
+    }
+    latestActivityUpdate.value = activityUpdate
+  }
+
   func summarizeCurrentRoute() {
-    let cleared = route.map { $0.update(onRoute: false, inSummary: true) }
+    let summarized = route.map { $0.update(onRoute: false, inSummary: true) }
     var routeUpdate = SketchUpdate<Point>()
-    for point in cleared {
+    for point in summarized {
       routeUpdate.changed.insert(point)
     }
     latestRouteUpdate.value = routeUpdate
@@ -103,11 +124,20 @@ internal final class TripMonitor {
 
   func clear(route: [Point]) {
     let cleared = route.map { $0.update(onRoute: false, inSummary: false) }
-    var routeUpdate = SketchUpdate<Point>()
+    var update = SketchUpdate<Point>()
     for point in cleared {
-      routeUpdate.changed.insert(point)
+      update.changed.insert(point)
     }
-    latestRouteUpdate.value = routeUpdate
+    latestRouteUpdate.value = update
+  }
+
+  func clearCurrentActivities() {
+    let cleared = activities.map { $0.update(onRoute: false) }
+    var update = SketchUpdate<ActivityRecord>()
+    for record in cleared {
+      update.changed.insert(record)
+    }
+    latestActivityUpdate.value = update
   }
 
   func stop() {
@@ -120,7 +150,7 @@ internal final class TripMonitor {
   private func queryActivities() {
     guard let startDate = route.last?.location.timestamp else { return }
     activityRecordProvider.queryActivityStarting(from: startDate, to: Date()) { [weak self] activities in
-      self?.activities.append(contentsOf: activities)
+      self?.addActivitysToRoute(records: Array(activities))
       SetSDK.instance.notifier.displayNotification(title: "Updated Activities", body: "Primary mode: \(String(describing: self?.pimaryMode))")
     }
   }

@@ -63,6 +63,21 @@ class SetAPIClient {
       }
   }
 
+  func uploadActivities(_ records: [RealmActivityRecord]) -> Observable<[RealmActivityRecord]> {
+    let recordsJSON = records.map { $0.toJSON() }
+    return configuration.network.request(.uploadActivities(clientId: configuration.clientId, userId: configuration.userId, recordsJSON: recordsJSON))
+      .filterSuccessfulStatusCodes()
+      .map { _ in return records }
+      .catchError { error -> Observable<[RealmActivityRecord]> in
+        if case NetworkError.statusCode(let response, _) = error, response.statusCode == 409 {
+          // The data already exists on the server
+          return Observable.just(records)
+        } else {
+          throw error
+        }
+      }
+  }
+
   func syncSketches(_ actions: [SyncAction]) -> Observable<[SyncAction]> {
     let actionsJSON = actions.map { $0.toJSON() }
     return configuration.network.request(.syncSketches(clientId: configuration.clientId, userId: configuration.userId, actionsJSON: actionsJSON))

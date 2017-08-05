@@ -3,81 +3,7 @@ import RealmSwift
 import Realm
 
 let baseRealmConfig = Realm.Configuration(
-  schemaVersion: 10,
-  migrationBlock: { migration, oldSchemaVersion in
-    if oldSchemaVersion < 1 {
-      migration.deleteData(forType: RealmSetTransitionState.className())
-    }
-    if oldSchemaVersion < 2 {
-      migration.deleteData(forType: Token.className())
-    }
-    if oldSchemaVersion < 3 {
-      migration.deleteData(forType: RealmHistogram.className())
-    }
-    if oldSchemaVersion < 4 {
-      migration.deleteData(forType: RealmSetTransitionState.className())
-      migration.deleteData(forType: RealmBin.className())
-      migration.deleteData(forType: RealmHistogram.className())
-      migration.deleteData(forType: RealmPlace.className())
-      migration.deleteData(forType: RealmTransition.className())
-    }
-    if oldSchemaVersion < 5 {
-      migration.enumerateObjects(ofType: RealmPlace.className(), { old, new in
-        let lastUpdate = old!["lastUpdate"] as! Date
-        new!["createdAt"] = lastUpdate
-      })
-    }
-    if oldSchemaVersion < 6 {
-      migration.enumerateObjects(ofType: RealmPoint.className(), { _, new in
-        new!["altitude"] = 0.0
-        new!["horizontalAccuracy"] = 0.0
-        new!["verticalAccuracy"] = 0.0
-        new!["course"] = 0.0
-        new!["speed"] = 0.0
-      })
-    }
-    if oldSchemaVersion < 7 {
-      migration.enumerateObjects(ofType: SyncAction.className(), { _, new in
-        new!["created"] = Date()
-      })
-    }
-    if oldSchemaVersion < 8 {
-      migration.enumerateObjects(ofType: RealmPlace.className(), { _, new in
-        new!["varianceX"] = 0.0
-        new!["varianceY"] = 0.0
-        new!["latestPointCovariance"] = 0.0
-      })
-      migration.enumerateObjects(ofType: RealmPoint.className(), { _, new in
-        new!["filteredLongitude"] = 0.0
-        new!["filteredLatitude"] = 0.0
-        new!["covariance"] = 0.0
-        new!["activityOriginLongitude"] = 0.0
-        new!["activityOriginLatitude"] = 0.0
-        new!["activityLength"] = 0.0
-        new!["suitability"] = 0
-      })
-    }
-    if oldSchemaVersion < 9 {
-      migration.enumerateObjects(ofType: RealmPlace.className(), { _, new in
-        new!["label"] = nil
-      })
-    }
-    if oldSchemaVersion < 10 {
-      migration.enumerateObjects(ofType: RealmPoint.className(), { _, new in
-        new!["type"] = "unknown"
-        new!["timestamp2"] = nil
-      })
-
-      // TODO: Do we try to migrate this data to LocationState?
-      // Issue #178
-      migration.deleteData(forType: RealmSetTransitionState.className())
-      migration.enumerateObjects(ofType: RealmHistogram.className(), { old, new in
-        let offset = old!["offset"] as! Int
-        let timeZone = TimeZone(secondsFromGMT: offset)!
-        new!["timeZone"] = timeZone.identifier
-      })
-    }
-  },
+  deleteRealmIfMigrationNeeded: true,
   objectTypes: [
     Token.self,
     RealmUserInfo.self,
@@ -479,6 +405,7 @@ class RealmActivityRecord: Object {
   dynamic var unknown = false
   dynamic var timestamp: Date = Date()
   dynamic var confidence: Int = -1
+  dynamic var onRoute: Bool = false
   dynamic var synced: Bool = false
 
   override static func primaryKey() -> String? {
@@ -487,6 +414,20 @@ class RealmActivityRecord: Object {
 
   override class func shouldIncludeInDefaultSchema() -> Bool {
     return false
+  }
+
+  func toJSON() -> [String: Any] {
+    return [
+      "id": id,
+      "stationary": stationary,
+      "walking": walking,
+      "running": running,
+      "automotive": automotive,
+      "cycling": cycling,
+      "unknown": unknown,
+      "timestamp": timestamp.milliseconds,
+      "confidence": confidence
+    ]
   }
 }
 
