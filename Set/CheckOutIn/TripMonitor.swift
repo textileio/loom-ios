@@ -103,7 +103,7 @@ internal final class TripMonitor {
     latestRouteUpdate.value = routeUpdate
   }
 
-  func addActivitysToRoute(records: [ActivityRecord]) {
+  func addActivitiesToRoute(records: [ActivityRecord]) {
     let updated = records.map { $0.update(onRoute: true) }
     activities.append(contentsOf: updated)
     var activityUpdate = SketchUpdate<ActivityRecord>()
@@ -113,7 +113,7 @@ internal final class TripMonitor {
     latestActivityUpdate.value = activityUpdate
   }
 
-  func summarizeCurrentRoute() {
+  func removeOnRouteFlagAndAddInSummaryFlagToCurrentRoute() {
     let summarized = route.map { $0.update(onRoute: false, inSummary: true) }
     var routeUpdate = SketchUpdate<Point>()
     for point in summarized {
@@ -122,7 +122,7 @@ internal final class TripMonitor {
     latestRouteUpdate.value = routeUpdate
   }
 
-  func clear(route: [Point]) {
+  func removeAllFlagsFromCurrentRoute() {
     let cleared = route.map { $0.update(onRoute: false, inSummary: false) }
     var update = SketchUpdate<Point>()
     for point in cleared {
@@ -131,7 +131,16 @@ internal final class TripMonitor {
     latestRouteUpdate.value = update
   }
 
-  func clearCurrentActivities() {
+  func removeAllFlags(fromRoute route: [Point]) {
+    let cleared = route.map { $0.update(onRoute: false, inSummary: false) }
+    var update = SketchUpdate<Point>()
+    for point in cleared {
+      update.changed.insert(point)
+    }
+    latestRouteUpdate.value = update
+  }
+
+  func removeAllFlagsFromCurrentActivities() {
     let cleared = activities.map { $0.update(onRoute: false) }
     var update = SketchUpdate<ActivityRecord>()
     for record in cleared {
@@ -150,7 +159,7 @@ internal final class TripMonitor {
   private func queryActivities() {
     guard let startDate = route.last?.location.timestamp else { return }
     activityRecordProvider.queryActivityStarting(from: startDate, to: Date()) { [weak self] activities in
-      self?.addActivitysToRoute(records: Array(activities))
+      self?.addActivitiesToRoute(records: Array(activities))
       SetSDK.instance.notifier.displayNotification(title: "Updated Activities", body: "Primary mode: \(String(describing: self?.pimaryMode))")
     }
   }

@@ -124,10 +124,10 @@ class LocationState {
       if case .trip(let begin, let beginPlace, let dwellSummary) = currentState.value {
 
         // Mark current route points as not on route and in summary
-        tripMonitor.summarizeCurrentRoute()
+        tripMonitor.removeOnRouteFlagAndAddInSummaryFlagToCurrentRoute()
 
         // Mark current activities as not on route
-        tripMonitor.clearCurrentActivities()
+        tripMonitor.removeAllFlagsFromCurrentActivities()
 
         // Create new trip summary
         tripSummary = TripSummary(
@@ -143,7 +143,7 @@ class LocationState {
 
         if let lastTripSummary = completedTrip.value {
           // Mark old route points as not in summary
-          tripMonitor.clear(route: lastTripSummary.route)
+          tripMonitor.removeAllFlags(fromRoute: lastTripSummary.route)
         }
 
         // Finally, update current trip summary
@@ -174,7 +174,13 @@ class LocationState {
       let coord = CLLocationCoordinate2D(latitude: place.median[1], longitude: place.median[0])
       let location = CLLocation(coordinate: coord, altitude: 0, horizontalAccuracy: event.horizontalAccuray, verticalAccuracy: 0, timestamp: event.primaryTimestamp)
       currentState.value = .trip(begin: event.primaryTimestamp, from: place, dwellSummary: dwellSummary)
-      tripMonitor.start(withRoute: [Point(type: .trip, location: location)])
+
+      // Clear existing trip data just to be safe
+      tripMonitor.removeAllFlagsFromCurrentRoute()
+      tripMonitor.removeAllFlagsFromCurrentActivities()
+      tripMonitor.stop()
+
+      tripMonitor.start(withPoint: Point(type: .trip, location: location))
     }
   }
 

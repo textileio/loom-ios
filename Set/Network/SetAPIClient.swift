@@ -1,5 +1,6 @@
 import RxSwift
 import CoreLocation
+import CoreMotion
 
 class SetAPIClient {
   
@@ -125,6 +126,44 @@ class SetAPIClient {
                                       timestamp: timestamp)
 
             return Point(id: id, type: type, location: location, secondaryTimestamp: timestamp2)
+          }
+          .flatMap { $0 }
+      }
+  }
+
+  func getSyncedActivities(start: Date, stop: Date) -> Observable<[ActivityRecord]> {
+    return configuration.network.request(.getActivities(clientId: configuration.clientId, userId: configuration.userId, start: start, stop: stop))
+      .filterSuccessfulStatusCodes()
+      .mapJSON()
+      .map { json -> [ActivityRecord] in
+        guard let dict = json as? [String: Any],
+              let activitiesArray = dict["activities"] as? [Any]
+          else { return [] }
+        return activitiesArray
+          .map { activity -> ActivityRecord? in
+            guard let record = activity as? [String : Any],
+                  let id = record["id"] as? String,
+                  let timestampMilliseconds = record["timestamp"] as? Double,
+                  let stationary = record["stationary"] as? Bool,
+                  let walking = record["walking"] as? Bool,
+                  let running = record["running"] as? Bool,
+                  let automotive = record["automotive"] as? Bool,
+                  let cycling = record["cycling"] as? Bool,
+                  let unknown = record["unknown"] as? Bool,
+                  let confidenceInt = record["confidence"] as? Int
+              else { return nil }
+
+            let confidence = CMMotionActivityConfidence(rawValue: confidenceInt)!
+            let timestamp = Date(timeIntervalSince1970: timestampMilliseconds / 1000.0)
+            return ActivityRecord(id: id,
+                                  stationary: stationary,
+                                  walking: walking,
+                                  running: running,
+                                  automotive: automotive,
+                                  cycling: cycling,
+                                  unknown: unknown,
+                                  timestamp: timestamp,
+                                  confidence: confidence)
           }
           .flatMap { $0 }
       }
