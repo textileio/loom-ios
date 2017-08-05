@@ -70,7 +70,7 @@ class ProductionActivityRecordProvider: ActivityRecordProvider {
 
   private func purge() {
     guard let index: Int = activityRecords.index(where: { record in
-      record.startDate >= Date().addingTimeInterval(keepInterval)
+      record.timestamp >= Date().addingTimeInterval(keepInterval)
     }) else {
       return
     }
@@ -87,7 +87,7 @@ extension CMMotionActivity {
       automotive: automotive,
       cycling: cycling,
       unknown: unknown,
-      startDate: startDate,
+      timestamp: startDate,
       confidence: confidence
     )
   }

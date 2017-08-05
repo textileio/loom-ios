@@ -436,7 +436,8 @@ public class SetSDK {
 
       // Persist LocationState data
       locationState.currentState.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      locationState.tripMonitor.data.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      locationState.tripMonitor.route.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      locationState.tripMonitor.activities.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist histogram updates to local storage
       occurrencesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -556,11 +557,13 @@ public class SetSDK {
     }
 
     // Create LocationState
-    let tripMonitorData: TripMonitorData? = realm.value?.object(ofType: RealmTripMonitorData.self, forPrimaryKey: RealmTripMonitorData.keyValue)
-      .flatMap({ TripMonitorData(persisted: $0) })
+    let tripRoute: TripRoute? = realm.value?.object(ofType: RealmTripRoute.self, forPrimaryKey: RealmTripRoute.keyValue)
+      .flatMap({ TripRoute(persisted: $0) })
+    let tripActivities: TripActivities? = realm.value?.object(ofType: RealmTripActivities.self, forPrimaryKey: RealmTripActivities.keyValue)
+      .flatMap({ TripActivities(persisted: $0) })
     let state: LocationState.State = realm.value?.object(ofType: RealmState.self, forPrimaryKey: RealmState.keyValue)
       .flatMap({ LocationState.State(persisted: $0) }) ?? .unknown
-    locationState = LocationState(state: state, configuration: configuration, tripMonitorData: tripMonitorData)
+    locationState = LocationState(state: state, configuration: configuration, tripRoute: tripRoute, tripActivities: tripActivities)
 
     // Create sketches
     let places: [Cluster] = realm.value?.objects(RealmPlace.self).map { Cluster(persisted: $0) } ?? []

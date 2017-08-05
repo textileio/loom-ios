@@ -10,8 +10,9 @@ struct ActivityRecord {
   let automotive: Bool
   let cycling: Bool
   let unknown: Bool
-  let startDate: Date
+  let timestamp: Date
   let confidence: CMMotionActivityConfidence
+  var synced: Bool
 
   var activity: ActivityType {
     if walking {
@@ -29,7 +30,7 @@ struct ActivityRecord {
     }
   }
 
-  init(id: String = UUID().uuidString, stationary: Bool, walking: Bool, running: Bool, automotive: Bool, cycling: Bool, unknown: Bool, startDate: Date, confidence: CMMotionActivityConfidence) {
+  init(id: String = UUID().uuidString, stationary: Bool, walking: Bool, running: Bool, automotive: Bool, cycling: Bool, unknown: Bool, timestamp: Date, confidence: CMMotionActivityConfidence, synced: Bool = false) {
     self.id = id
     self.stationary = stationary
     self.walking = walking
@@ -37,8 +38,9 @@ struct ActivityRecord {
     self.automotive = automotive
     self.cycling = cycling
     self.unknown = unknown
-    self.startDate = startDate
+    self.timestamp = timestamp
     self.confidence = confidence
+    self.synced = synced
   }
 }
 

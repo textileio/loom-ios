@@ -95,14 +95,14 @@ class LocationState {
     .filter { $0 != nil }
     .map { $0! }
 
-  init(state: State, configuration: Configuration, tripMonitorData: TripMonitorData? = nil) {
+  init(state: State, configuration: Configuration, tripRoute: TripRoute? = nil, tripActivities: TripActivities? = nil) {
     self.currentState.value = state
     self.tripMonitor = TripMonitor(
       routeProvider: configuration.routeProvider,
       activityRecordProvider: configuration.activityRecordProvider
     )
     if case .trip = currentState.value {
-      tripMonitor.start(withData: tripMonitorData)
+      tripMonitor.start(withRoute: tripRoute, withActivities: tripActivities)
     }
   }
 
@@ -128,7 +128,7 @@ class LocationState {
           beginPlace: beginPlace,
           endTimestamp: event.primaryTimestamp,
           endPlace: place,
-          route: tripMonitor.data.value.route,
+          route: tripMonitor.route.value.points,
           distance: tripMonitor.distance,
           primaryMode: tripMonitor.pimaryMode
         )
@@ -158,7 +158,7 @@ class LocationState {
       let coord = CLLocationCoordinate2D(latitude: place.median[1], longitude: place.median[0])
       let location = CLLocation(coordinate: coord, altitude: 0, horizontalAccuracy: event.horizontalAccuray, verticalAccuracy: 0, timestamp: event.primaryTimestamp)
       currentState.value = .trip(begin: event.primaryTimestamp, from: place, dwellSummary: dwellSummary)
-      tripMonitor.start(withData: TripMonitorData(route: [Point(type: .trip, location: location)]))
+      tripMonitor.start(withRoute: TripRoute(points: [Point(type: .trip, location: location)]))
     }
   }
 

@@ -40,7 +40,7 @@ extension Point: Persistable {
                               course: persisted.course,
                               speed: persisted.speed,
                               timestamp: persisted.timestamp)
-    self.init(id: persisted.id, type: type, location: location, secondaryTimestamp: persisted.timestamp2)
+    self.init(id: persisted.id, type: type, location: location, secondaryTimestamp: persisted.timestamp2, synced: persisted.synced)
   }
 
   var persistableRepresentation: RealmPoint {
@@ -56,6 +56,7 @@ extension Point: Persistable {
     model.speed = location.speed
     model.timestamp = location.timestamp
     model.timestamp2 = secondaryTimestamp
+    model.synced = synced
     return model
   }
 
@@ -444,8 +445,9 @@ extension ActivityRecord: Persistable {
       automotive: persisted.automotive,
       cycling: persisted.cycling,
       unknown: persisted.unknown,
-      startDate: persisted.startDate,
-      confidence: CMMotionActivityConfidence(rawValue: persisted.confidence)!
+      timestamp: persisted.timestamp,
+      confidence: CMMotionActivityConfidence(rawValue: persisted.confidence)!,
+      synced: persisted.synced
     )
   }
 
@@ -458,8 +460,9 @@ extension ActivityRecord: Persistable {
     model.automotive = automotive
     model.cycling = cycling
     model.unknown = unknown
-    model.startDate = startDate
+    model.timestamp = timestamp
     model.confidence = confidence.rawValue
+    model.synced = synced
     return model
   }
 
@@ -468,29 +471,44 @@ extension ActivityRecord: Persistable {
   }
 }
 
-extension TripMonitorData: Persistable {
+extension TripRoute: Persistable {
 
-  internal init(persisted: RealmTripMonitorData) {
-    self.init(route: persisted.route.map { Point(persisted: $0) },
-              activities: persisted.activities.map { ActivityRecord(persisted: $0) })
+  internal init(persisted: RealmTripRoute) {
+    self.init(points: persisted.points.map { Point(persisted: $0) })
   }
 
-  var persistableRepresentation: RealmTripMonitorData {
-    let model = RealmTripMonitorData()
-    let routeList = List<RealmPoint>()
-    route.forEach {
-      routeList.append($0.persistableRepresentation)
+  var persistableRepresentation: RealmTripRoute {
+    let model = RealmTripRoute()
+    let pointList = List<RealmPoint>()
+    points.forEach {
+      pointList.append($0.persistableRepresentation)
     }
-    model.route = routeList
-    let activitiesList = List<RealmActivityRecord>()
-    activities.forEach {
-      activitiesList.append($0.persistableRepresentation)
-    }
-    model.activities = activitiesList
+    model.points = pointList
     return model
   }
 
-  func delete(persisted: RealmTripMonitorData) {
+  func delete(persisted: RealmTripRoute) {
+    persisted.realm?.delete(persisted)
+  }
+}
+
+extension TripActivities: Persistable {
+
+  internal init(persisted: RealmTripActivities) {
+    self.init(records: persisted.records.map { ActivityRecord(persisted: $0) })
+  }
+
+  var persistableRepresentation: RealmTripActivities {
+    let model = RealmTripActivities()
+    let recordList = List<RealmActivityRecord>()
+    records.forEach {
+      recordList.append($0.persistableRepresentation)
+    }
+    model.records = recordList
+    return model
+  }
+
+  func delete(persisted: RealmTripActivities) {
     persisted.realm?.delete(persisted)
   }
 }
