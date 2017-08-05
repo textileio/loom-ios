@@ -8,7 +8,7 @@ class ProductionWifiRecordProvider: WifiRecordProvider {
 
   private let updatesSubject = PublishSubject<[WifiRecord]>()
 
-  private let wifiManager:NSArray = CNCopySupportedInterfaces()
+  private let wifiManager:NSArray = CNCopySupportedInterfaces()?
   private var wifiRecords: [WifiRecord]
 
   init(wifiRecords: [WifiRecord]) {
