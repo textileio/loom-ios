@@ -21,6 +21,8 @@ class ProductionActivityRecordProvider: ActivityRecordProvider {
     return queue
   }()
 
+  private let keepInterval: TimeInterval = -60 * 60 * 24
+
   init(activityRecords: [ActivityRecord]) {
     self.activityRecords = activityRecords
   }
@@ -59,10 +61,20 @@ class ProductionActivityRecordProvider: ActivityRecordProvider {
         let newActivities = activities.map { $0.toActivityRecord() }
         self.updatesSubject.onNext(newActivities)
         self.activityRecords.append(contentsOf: newActivities)
+        self.purge()
       }
       self.semaphore.wait()
       completion?()
     }
+  }
+
+  private func purge() {
+    guard let index: Int = activityRecords.index(where: { record in
+      record.startDate >= Date().addingTimeInterval(keepInterval)
+    }) else {
+      return
+    }
+    activityRecords.removeSubrange(0..<index)
   }
 }
 
