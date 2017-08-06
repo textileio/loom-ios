@@ -32,7 +32,7 @@ class ProductionActivityRecordProvider: ActivityRecordProvider {
   }
 
   func queryActivityStarting(from start: Date, to end: Date, withHandler handler: @escaping (ArraySlice<ActivityRecord>) -> Void) {
-    guard start < end else {
+    guard start <= end else {
       handler([])
       return
     }
