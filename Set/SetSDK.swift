@@ -523,6 +523,7 @@ public class SetSDK {
     // Add any Updatable things from the Configuration to updatables
     //--------------------------------------------------------------------------------------
     updatables.append(configuration.activityRecordProvider)
+    updatables.append(configuration.wifiVisitsProvider)
 
     // Trigger features and models
     //--------------------------------------------------------------------------------------
