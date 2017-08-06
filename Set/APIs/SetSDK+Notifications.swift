@@ -12,11 +12,11 @@ public extension SetSDK {
     print("Device Token: \(token)")
   }
 
-  public func failedToRegisteredForPushNotifications(withError error: Error) {
+  public func failedToRegisterForPushNotifications(withError error: Error) {
     print("Failed to register: \(error)")
   }
 
-  public func didReceiveRemoteNotification(userInfo: [AnyHashable : Any], fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
+  public func receivedRemoteNotification(userInfo: [AnyHashable : Any], fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
     guard let aps = userInfo["aps"] as? [String: AnyObject], aps["content-available"] as? Int == 1 else {
       completionHandler(.noData)
       return
