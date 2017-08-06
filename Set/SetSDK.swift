@@ -13,6 +13,7 @@ public struct Configuration {
   internal let bundleId: String?
   internal let countryCode: String?
   internal let visitsProvider: VisitsProvider
+  internal let wifiVisitsProvider: WifiVisitsProvider
   internal let routeProvider: RouteProvider
   internal let activityRecordProvider: ActivityRecordProvider
   internal let network: Network
@@ -48,6 +49,7 @@ public struct Configuration {
       bundleId: bundleId,
       countryCode: countryCode,
       visitsProvider: Visits(),
+      wifiVisitsProvider: WifiVisits(),
       routeProvider: ProductionRouteProvider(),
       activityRecordProvider: ProductionActivityRecordProvider(activityRecords: []),
       network: Network(),
@@ -57,7 +59,7 @@ public struct Configuration {
     )
   }
   
-  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, visitsProvider: VisitsProvider, routeProvider: RouteProvider , activityRecordProvider: ActivityRecordProvider, network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
+  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, visitsProvider: VisitsProvider, wifiVisitsProvider: WifiVisitsProvider, routeProvider: RouteProvider , activityRecordProvider: ActivityRecordProvider, network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
     self.clientId = clientId
     self.clientSecret = clientSecret
     self.userId = userId
@@ -65,6 +67,7 @@ public struct Configuration {
     self.bundleId = bundleId
     self.countryCode = countryCode
     self.visitsProvider = visitsProvider
+    self.wifiVisitsProvider = wifiVisitsProvider
     self.routeProvider = routeProvider
     self.activityRecordProvider = activityRecordProvider
     self.network = network
@@ -248,6 +251,7 @@ public class SetSDK {
    */
   public func shutDown() {
     configuration?.visitsProvider.stop()
+    configuration?.wifiVisitsProvider.stop()
     realm.value = nil
     configuration = nil
     apiClient = nil
@@ -559,6 +563,7 @@ public class SetSDK {
     // Start the visits provider
     //--------------------------------------------------------------------------------------
     configuration.visitsProvider.start()
+    configuration.wifiVisitsProvider.start()
 
     featureManager.onNext { [weak self] state in
       self?.contextManager.next(state)
