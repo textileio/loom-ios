@@ -63,7 +63,7 @@ struct ActivityRecord: Sketchable {
   }
 }
 
-protocol ActivityRecordProvider {
+protocol ActivityRecordProvider: Updatable {
 
   /// A stream of ActivityRecord updates, can be used for persistence
   var updates: Observable<[ActivityRecord]> { get }
