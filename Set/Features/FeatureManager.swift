@@ -19,6 +19,7 @@ internal enum FeatureType: String {
   case dwellEnd = "dwell_end"  // FIXME: Is this the same as current time now? Issue #176
   case dwellStart = "dwell_start"
   case weekdayOccurrenceProp = "weekday_occurrence_proportion"
+  case isNormalTime = "is_normal_time"
 
   // Features will be evaluated in this order (alphabetical)
   static let all = [
@@ -38,7 +39,8 @@ internal enum FeatureType: String {
     dwellDuration,
     dwellEnd,
     dwellStart,
-    weekdayOccurrenceProp
+    weekdayOccurrenceProp,
+    isNormalTime
   ]
 
   var vectorLength: Int {
@@ -77,6 +79,8 @@ internal enum FeatureType: String {
       return 38
     case .weekdayOccurrenceProp:
       return 7
+    case .isNormalTime:
+      return 3
     }
   }
 }
@@ -241,6 +245,9 @@ internal final class FeatureManager: Updatable {
       case .weekdayOccurrenceProp:
         feature = FeatureGenerator.weekdayOccurrenceProp(withPlaceId: lastArrivalPlaceId,
                                                          name: coreType.rawValue)
+
+      case .isNormalTime:
+        feature = FeatureGenerator.isNormalTime(fromDate: updated, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
 
       }
 

@@ -507,6 +507,9 @@ class RealmContextStateCollection: Object {
   dynamic var running: RealmContextState?
   dynamic var cycling: RealmContextState?
   dynamic var automotive: RealmContextState?
+  dynamic var normalTime: RealmContextState?
+  dynamic var earlierTime: RealmContextState?
+  dynamic var laterTime: RealmContextState?
 
   override static func primaryKey() -> String? {
     return "id"

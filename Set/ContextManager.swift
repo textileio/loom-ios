@@ -167,6 +167,15 @@ internal final class ContextManager {
       case .notAutomotive:
         guard state.automotive == nil else { return false }
 
+      case .earlierTime:
+        guard state.earlierTime != nil else { return false }
+
+      case .normalTime:
+        guard state.normalTime != nil else { return false }
+
+      case .laterTime:
+        guard state.laterTime != nil else { return false }
+
       }
     }
     return true
@@ -188,6 +197,9 @@ internal final class ContextManager {
     var running: ContextState?
     var cycling: ContextState?
     var automotive: ContextState?
+    var normalTime: ContextState?
+    var earlierTime: ContextState?
+    var laterTime: ContextState?
 
     // Handle place states
     if case .place(let place, let start, _) = SetSDK.instance.locationState.currentState.value {
@@ -280,6 +292,21 @@ internal final class ContextManager {
       cycling = ContextState(name: "cycling", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
+    // Handle occurences within normal, earlier, or later times at the current location
+    let isNormalTime = features[FeatureType.isNormalTime.rawValue]
+    if let isNormalTime = isNormalTime {
+      if isNormalTime.intVector[0] == 1 {
+        let start: Date = lastState?.earlierTime?.bounds.rawBounds.start ?? Date()
+        earlierTime = ContextState(name: "earlierTime", bounds: .current(start: start, end: nil), confidence: 1)
+      } else if isNormalTime.intVector[1] == 1 {
+        let start: Date = lastState?.normalTime?.bounds.rawBounds.start ?? Date()
+        normalTime = ContextState(name: "normalTime", bounds: .current(start: start, end: nil), confidence: 1)
+      } else if isNormalTime.intVector[1] == 1 {
+        let start: Date = lastState?.laterTime?.bounds.rawBounds.start ?? Date()
+        laterTime = ContextState(name: "laterTime", bounds: .current(start: start, end: nil), confidence: 1)
+      }
+    }
+
     latestStateCollection.value = ContextStateCollection(id: "context_state",
                                                          created: Date(),
                                                          arrival: arrival,
@@ -294,7 +321,10 @@ internal final class ContextManager {
                                                          walking: walking,
                                                          running: running,
                                                          cycling: cycling,
-                                                         automotive: automotive)
+                                                         automotive: automotive,
+                                                         earlierTime: earlierTime,
+                                                         normalTime: normalTime,
+                                                         laterTime: laterTime)
 
     matchHandlers()
   }

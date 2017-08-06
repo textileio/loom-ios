@@ -259,6 +259,9 @@ public struct ContextStateCollection {
   let running: ContextState?
   let cycling: ContextState?
   let automotive: ContextState?
+  let earlierTime: ContextState?
+  let normalTime: ContextState?
+  let laterTime: ContextState?
 }
 
 public enum StateDepth: Int {
@@ -336,6 +339,9 @@ public enum Context {
   case notCycling
   case automotive
   case notAutomotive
+  case earlierTime
+  case normalTime
+  case laterTime
 }
 
 public struct ContextEvent {

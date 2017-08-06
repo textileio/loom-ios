@@ -715,7 +715,10 @@ extension ContextStateCollection: Persistable {
               walking: persisted.walking.flatMap { ContextState.init(persisted: $0) },
               running: persisted.running.flatMap { ContextState.init(persisted: $0) },
               cycling: persisted.cycling.flatMap { ContextState.init(persisted: $0) },
-              automotive: persisted.automotive.flatMap { ContextState.init(persisted: $0) })
+              automotive: persisted.automotive.flatMap { ContextState.init(persisted: $0) },
+              earlierTime: persisted.earlierTime.flatMap { ContextState.init(persisted: $0) },
+              normalTime: persisted.normalTime.flatMap { ContextState.init(persisted: $0) },
+              laterTime: persisted.laterTime.flatMap { ContextState.init(persisted: $0) })
   }
 
   var persistableRepresentation: RealmContextStateCollection {
@@ -735,6 +738,9 @@ extension ContextStateCollection: Persistable {
     model.running = running.flatMap { $0.persistableRepresentation }
     model.cycling = cycling.flatMap { $0.persistableRepresentation }
     model.automotive = automotive.flatMap { $0.persistableRepresentation }
+    model.normalTime = normalTime.flatMap { $0.persistableRepresentation }
+    model.earlierTime = earlierTime.flatMap { $0.persistableRepresentation }
+    model.laterTime = laterTime.flatMap { $0.persistableRepresentation }
     return model
   }
 
@@ -843,6 +849,12 @@ extension Context: Persistable {
       self = .automotive
     case "notAutomotive":
       self = .notAutomotive
+    case "normalTime":
+      self = .normalTime
+    case "earlierTime":
+      self = .earlierTime
+    case "laterTime":
+      self = .laterTime
     default:
       self = .any
     }
@@ -944,6 +956,12 @@ extension Context: Persistable {
       model.typeA = "automotive"
     case .notAutomotive:
       model.typeA = "notAutomotive"
+    case .normalTime:
+      model.typeA = "normalTime"
+    case .earlierTime:
+      model.typeA = "earlierTime"
+    case .laterTime:
+      model.typeA = "laterTime"
     }
     return model
   }

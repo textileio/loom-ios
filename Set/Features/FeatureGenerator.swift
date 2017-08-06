@@ -286,4 +286,27 @@ internal struct FeatureGenerator {
                       association: placeId)
   }
 
+  /**
+  SetFeature Generator: Categorical feature that encodes if user is at a place outside their normal times
+  - returns: [Double] 3 count in size
+  e.g. [1.0, 0.0, 0.0] indicates that the user is currently dwelling at a place earlier than normal, with normal being
+  [0.0, 1.0, 0.0] and later than normal being [0.0, 0.0, 1.0].
+   */
+  static func isNormalTime(fromDate date: Date, withPlaceId placeId: String?, name: String) -> SetFeature? {
+    guard let occurrencesSketch = SetSDK.instance.occurrencesSketch else { return nil }
+    guard let placeId = placeId, let occurrences = occurrencesSketch.find(byAssociation: placeId) else { return nil }
+    var prob = 0.0
+    let X = occurrencesSketch.valueOf(date, inTimeZone: occurrences.timeZone)
+    prob = occurrences.probWindow(X, withWindow: 15 * 60.0, isCentered: true, withWrap: false)
+    return SetFeature(name: name,
+            created: Date(),
+            header: ["is_normal_time"],
+            values: [X, prob],
+            vector: [prob <= 0.05 ? 1.0 : 0.0, // less than 5% of times
+                     0.05 < prob && prob < 0.95 ? 1.0 : 0.0, // between 5% and 95% of times
+                     prob >= 0.95 ? 1.0 : 0.0], // greater than 95% of times
+            version: 1,
+            association: placeId)
+  }
+
 }
