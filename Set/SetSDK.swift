@@ -122,9 +122,8 @@ public class SetSDK {
 
   internal let notifier = Notifier()
 
-  // TODO: Come up with points/arrival/depature sync approach
-  // Issue #180
-//  private var syncPoints: SyncPoints!
+  private var syncPoints: SyncPoints!
+  private var syncActivities: SyncActivities!
   private var syncSketches: SyncSketches!
 
   // Need to hang onto a reference so that the permissions dialog remains on the screen
@@ -248,7 +247,7 @@ public class SetSDK {
     realm.value = nil
     configuration = nil
     apiClient = nil
-//    syncPoints = nil
+    syncPoints = nil
     syncSketches = nil
     featureManager = nil
     contextManager = nil
@@ -434,9 +433,21 @@ public class SetSDK {
       // Persist place updates to local storage
       allPlacesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
-      // Persist LocationState data
+      // Persist visits provider data (Points)
+      configuration.visitsProvider.events.toPoints().subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
+      // Persist route provider data (Points)
+      configuration.routeProvider.locationData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
+      // Persist activity record provider data (new ActivityRecords)
+      configuration.activityRecordProvider.updates.subscribe(mapper.bulkWriter()).addDisposableTo(disposeBag)
+
+      // Persist trip monitor route and activity updates (new and changed Points, changed ActivityRecords)
+      locationState.tripMonitor.routeUpdates.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      locationState.tripMonitor.activityUpdates.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
+      // Persist location state (LocationState.State)
       locationState.currentState.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      locationState.tripMonitor.data.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist histogram updates to local storage
       occurrencesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -459,16 +470,11 @@ public class SetSDK {
       contextManager.stateCollection.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       contextManager.handlerUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
-      // Write points to Realm for syncing and create SyncPoints to do the syncing to server,
-      // only synced remotely if config says to
+      // Create sync objects to sync raw data to server (only synced remotely if config says to)
       //--------------------------------------------------------------------------------------
 
-      // TODO: Come up with raw data sync approach
-      // Issue #180
-//      rawLocationData
-//        .subscribe(mapper.writer())
-//        .addDisposableTo(disposeBag)
-//      syncPoints = SyncPoints(configuration: configuration)
+      syncPoints = SyncPoints(configuration: configuration)
+      syncActivities = SyncActivities(configuration: configuration)
 
       // Subscribe sync writers to the sketches we are interested in persisting
       //--------------------------------------------------------------------------------------
@@ -557,12 +563,14 @@ public class SetSDK {
       self.latestUserInfo.value = UserInfo(persisted: userInfo)
     }
 
-    // Create LocationState
-    let tripMonitorData: TripMonitorData? = realm.value?.object(ofType: RealmTripMonitorData.self, forPrimaryKey: RealmTripMonitorData.keyValue)
-      .flatMap({ TripMonitorData(persisted: $0) })
+    // Create location state
+    let tripRoute: [Point] = realm.value?.objects(RealmPoint.self)
+      .filter("onRoute == %@", true).map { Point(persisted: $0) } ?? []
+    let tripActivities: [ActivityRecord] = realm.value?.objects(RealmActivityRecord.self)
+      .filter("onRoute == %@", true).map { ActivityRecord(persisted: $0) } ?? []
     let state: LocationState.State = realm.value?.object(ofType: RealmState.self, forPrimaryKey: RealmState.keyValue)
       .flatMap({ LocationState.State(persisted: $0) }) ?? .unknown
-    locationState = LocationState(state: state, configuration: configuration, tripMonitorData: tripMonitorData)
+    locationState = LocationState(state: state, configuration: configuration, tripRoute: tripRoute, tripActivities: tripActivities)
 
     // Create sketches
     let places: [Cluster] = realm.value?.objects(RealmPlace.self).map { Cluster(persisted: $0) } ?? []

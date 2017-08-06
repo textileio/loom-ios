@@ -38,13 +38,13 @@ class ProductionActivityRecordProvider: ActivityRecordProvider {
     }
     query { [unowned self] in
       guard let startIndex: Int = self.activityRecords.index(where: { record in
-        record.startDate >= start
+        record.timestamp >= start
       }) else {
         handler([])
         return
       }
       let endIndex: Int = self.activityRecords.index(where: { record in
-        record.startDate > end
+        record.timestamp > end
       }) ?? self.activityRecords.count - 1
       handler(self.activityRecords[startIndex...endIndex])
     }
@@ -52,7 +52,7 @@ class ProductionActivityRecordProvider: ActivityRecordProvider {
 
   private func query(completion: (() -> Void)? = nil) {
     dispatchQueue.async { [unowned self] in
-      let start = self.activityRecords.last?.startDate.addingTimeInterval(1) ?? Date().addingTimeInterval(-60*60*24)
+      let start = self.activityRecords.last?.timestamp.addingTimeInterval(1) ?? Date().addingTimeInterval(-60*60*24)
       self.activityManager.queryActivityStarting(from: start, to: Date(), to: self.resultsHanderQueue) { activities, error in
         defer {
           self.semaphore.signal()
@@ -70,7 +70,7 @@ class ProductionActivityRecordProvider: ActivityRecordProvider {
 
   private func purge() {
     guard let index: Int = activityRecords.index(where: { record in
-      record.startDate >= Date().addingTimeInterval(keepInterval)
+      record.timestamp >= Date().addingTimeInterval(keepInterval)
     }) else {
       return
     }
@@ -87,7 +87,7 @@ extension CMMotionActivity {
       automotive: automotive,
       cycling: cycling,
       unknown: unknown,
-      startDate: startDate,
+      timestamp: startDate,
       confidence: confidence
     )
   }

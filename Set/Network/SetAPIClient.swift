@@ -1,5 +1,6 @@
 import RxSwift
 import CoreLocation
+import CoreMotion
 
 class SetAPIClient {
   
@@ -63,6 +64,21 @@ class SetAPIClient {
       }
   }
 
+  func uploadActivities(_ records: [RealmActivityRecord]) -> Observable<[RealmActivityRecord]> {
+    let recordsJSON = records.map { $0.toJSON() }
+    return configuration.network.request(.uploadActivities(clientId: configuration.clientId, userId: configuration.userId, recordsJSON: recordsJSON))
+      .filterSuccessfulStatusCodes()
+      .map { _ in return records }
+      .catchError { error -> Observable<[RealmActivityRecord]> in
+        if case NetworkError.statusCode(let response, _) = error, response.statusCode == 409 {
+          // The data already exists on the server
+          return Observable.just(records)
+        } else {
+          throw error
+        }
+      }
+  }
+
   func syncSketches(_ actions: [SyncAction]) -> Observable<[SyncAction]> {
     let actionsJSON = actions.map { $0.toJSON() }
     return configuration.network.request(.syncSketches(clientId: configuration.clientId, userId: configuration.userId, actionsJSON: actionsJSON))
@@ -84,26 +100,70 @@ class SetAPIClient {
         return featuresArray
           .map { feature -> Point? in
             guard let coordinates = ((feature as? [String : Any])?["geometry"] as? [String : Any])?["coordinates"] as? [Double],
-              let properties = ((feature as? [String : Any])?["properties"] as? [String : Any]),
-              let timestamp = properties["timestamp"] as? Double,
-//              let activityTypeRawValue = properties["activity_type"] as? Int,
-//              let activityType = ActivityType(rawValue: activityTypeRawValue),
-              let horizontalAccuracy = properties["horizontal_accuracy"] as? Double,
-              let verticalAccuracy = properties["vertical_accuracy"] as? Double,
-              let course = properties["course"] as? Double,
-              let speed = properties["speed"] as? Double,
-              let altitude = properties["altitude"] as? Double
+                  let properties = ((feature as? [String : Any])?["properties"] as? [String : Any]),
+                  let id = properties["id"] as? String,
+                  let typeString = properties["type"] as? String,
+                  let timestampMilliseconds = properties["timestamp"] as? Double,
+                  let horizontalAccuracy = properties["horizontal_accuracy"] as? Double,
+                  let verticalAccuracy = properties["vertical_accuracy"] as? Double,
+                  let course = properties["course"] as? Double,
+                  let speed = properties["speed"] as? Double,
+                  let altitude = properties["altitude"] as? Double
               else { return nil }
 
+            let type: PointType = PointType(rawValue: typeString) ?? .unknown
             let longitude = coordinates[0]
             let latitude = coordinates[1]
-
-            let date = Date(timeIntervalSince1970: timestamp / 1000.0)
+            let timestamp = Date(timeIntervalSince1970: timestampMilliseconds / 1000.0)
+            let timestamp2: Date? = (properties["timestamp"] as? Double).flatMap { Date(timeIntervalSince1970: $0 / 1000.0) }
             let coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
-            let location = CLLocation(coordinate: coordinate, altitude: altitude, horizontalAccuracy: horizontalAccuracy, verticalAccuracy: verticalAccuracy, course: course, speed: speed, timestamp: date)
+            let location = CLLocation(coordinate: coordinate,
+                                      altitude: altitude,
+                                      horizontalAccuracy: horizontalAccuracy,
+                                      verticalAccuracy: verticalAccuracy,
+                                      course: course,
+                                      speed: speed,
+                                      timestamp: timestamp)
 
-//            return Point(location: location, activityType: activityType)
-            return Point(location: location)
+            return Point(id: id, type: type, location: location, secondaryTimestamp: timestamp2)
+          }
+          .flatMap { $0 }
+      }
+  }
+
+  func getSyncedActivities(start: Date, stop: Date) -> Observable<[ActivityRecord]> {
+    return configuration.network.request(.getActivities(clientId: configuration.clientId, userId: configuration.userId, start: start, stop: stop))
+      .filterSuccessfulStatusCodes()
+      .mapJSON()
+      .map { json -> [ActivityRecord] in
+        guard let dict = json as? [String: Any],
+              let activitiesArray = dict["activities"] as? [Any]
+          else { return [] }
+        return activitiesArray
+          .map { activity -> ActivityRecord? in
+            guard let record = activity as? [String : Any],
+                  let id = record["id"] as? String,
+                  let timestampMilliseconds = record["timestamp"] as? Double,
+                  let stationary = record["stationary"] as? Bool,
+                  let walking = record["walking"] as? Bool,
+                  let running = record["running"] as? Bool,
+                  let automotive = record["automotive"] as? Bool,
+                  let cycling = record["cycling"] as? Bool,
+                  let unknown = record["unknown"] as? Bool,
+                  let confidenceInt = record["confidence"] as? Int
+              else { return nil }
+
+            let confidence = CMMotionActivityConfidence(rawValue: confidenceInt)!
+            let timestamp = Date(timeIntervalSince1970: timestampMilliseconds / 1000.0)
+            return ActivityRecord(id: id,
+                                  stationary: stationary,
+                                  walking: walking,
+                                  running: running,
+                                  automotive: automotive,
+                                  cycling: cycling,
+                                  unknown: unknown,
+                                  timestamp: timestamp,
+                                  confidence: confidence)
           }
           .flatMap { $0 }
       }

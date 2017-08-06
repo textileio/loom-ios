@@ -2,7 +2,16 @@ import Foundation
 import RxSwift
 import CoreMotion
 
-struct ActivityRecord {
+struct ActivityRecord: Sketchable {
+
+  static func ==(lhs: ActivityRecord, rhs: ActivityRecord) -> Bool {
+    return lhs.id == rhs.id
+  }
+
+  static func !=(lhs: ActivityRecord, rhs: ActivityRecord) -> Bool {
+    return !(lhs.id == rhs.id)
+  }
+
   let id: String
   let stationary: Bool
   let walking: Bool
@@ -10,8 +19,10 @@ struct ActivityRecord {
   let automotive: Bool
   let cycling: Bool
   let unknown: Bool
-  let startDate: Date
+  let timestamp: Date
   let confidence: CMMotionActivityConfidence
+  let onRoute: Bool
+  let synced: Bool
 
   var activity: ActivityType {
     if walking {
@@ -29,7 +40,11 @@ struct ActivityRecord {
     }
   }
 
-  init(id: String = UUID().uuidString, stationary: Bool, walking: Bool, running: Bool, automotive: Bool, cycling: Bool, unknown: Bool, startDate: Date, confidence: CMMotionActivityConfidence) {
+  var hashValue: Int {
+    return id.hashValue
+  }
+
+  init(id: String = UUID().uuidString, stationary: Bool, walking: Bool, running: Bool, automotive: Bool, cycling: Bool, unknown: Bool, timestamp: Date, confidence: CMMotionActivityConfidence, onRoute: Bool = false, synced: Bool = false) {
     self.id = id
     self.stationary = stationary
     self.walking = walking
@@ -37,8 +52,14 @@ struct ActivityRecord {
     self.automotive = automotive
     self.cycling = cycling
     self.unknown = unknown
-    self.startDate = startDate
+    self.timestamp = timestamp
     self.confidence = confidence
+    self.onRoute = onRoute
+    self.synced = synced
+  }
+
+  func update(onRoute: Bool? = nil, synced: Bool? = nil) -> ActivityRecord {
+    return ActivityRecord(id: id, stationary: stationary, walking: walking, running: running, automotive: automotive, cycling: cycling, unknown: unknown, timestamp: timestamp, confidence: confidence, onRoute: onRoute ?? self.onRoute, synced: synced ?? self.synced)
   }
 }
 
