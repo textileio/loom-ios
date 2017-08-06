@@ -81,7 +81,7 @@ internal enum FeatureType: String {
   }
 }
 
-internal final class FeatureManager {
+internal final class FeatureManager: Updatable {
 
   static func vectorLength(types: [FeatureType]) -> Int {
     var length = 0
@@ -132,7 +132,7 @@ internal final class FeatureManager {
     .addDisposableTo(disposeBag)
   }
 
-  func next() {
+  func update() {
     // Generate all core types
     let result = generate(coreTypes: FeatureType.all)
 
