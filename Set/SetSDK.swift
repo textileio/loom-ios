@@ -131,6 +131,8 @@ public class SetSDK {
 
   private var running = false
 
+  internal let pushReceived = PublishSubject<Void>()
+
   fileprivate init() {}
 
   internal func getPoints() -> Observable<([Point], RealmChangeset?)> {

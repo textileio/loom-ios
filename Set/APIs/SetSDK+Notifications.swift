@@ -17,7 +17,11 @@ public extension SetSDK {
   }
 
   public func didReceiveRemoteNotification(userInfo: [AnyHashable : Any], fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
-    // TODO: Tick the SDK
+    guard let aps = userInfo["aps"] as? [String: AnyObject], aps["content-available"] as? Int == 1 else {
+      completionHandler(.noData)
+      return
+    }
+    pushReceived.onNext(())
     completionHandler(.newData)
   }
 
