@@ -53,7 +53,13 @@ class ProductionActivityRecordProvider: ActivityRecordProvider {
     let endIndex: Int = self.activityRecords.index(where: { record in
       record.startDate > end
     }) ?? self.activityRecords.count - 1
-    return self.activityRecords[startIndex...endIndex]
+
+    let endRecord = activityRecords[endIndex]
+    if end >= endRecord.startDate {
+      return self.activityRecords[startIndex...endIndex]
+    } else {
+      return self.activityRecords[startIndex..<endIndex]
+    }
   }
 
   private func query(completion: (() -> Void)? = nil) {
