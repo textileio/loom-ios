@@ -22,6 +22,30 @@ internal struct FeatureGenerator {
   }
 
   /**
+  SetFeature Generator: Categorical feature that encodes if a user has arrived earlier, as usual, or later than usual
+  e.g. [1.0, 0.0, 0.0] indicates that the user arrived at a place earlier than normal, with normal being
+  [0.0, 1.0, 0.0] and later than normal being [0.0, 0.0, 1.0].
+   */
+  static func arrivalTiming(_ date: Date?, withPlaceId placeId: String?, name: String) -> SetFeature? {
+    // TODO: Should probably test this for edge cases that might wraparound?
+    guard
+      let placeId = placeId,
+      let checkIn = SetSDK.instance.checkInSketch.find(byAssociation: placeId),
+      let date = date
+      else { return nil }
+    let X = SetSDK.instance.checkInSketch.valueOf(date, inTimeZone: checkIn.timeZone)
+    let cdf = checkIn.cdf(X) // Cumulative probability
+
+    return SetFeature(name: name,
+                      created: Date(),
+                      header: ["arrival_timing"],
+                      values: [X, cdf],
+                      vector: [cdf <= 0.05 ? 1.0 : 0.0, 0.05 < cdf && cdf < 0.95 ? 1.0 : 0.0, cdf >= 0.95 ? 1.0 : 0.0],
+                      version: 1,
+                      association: placeId)
+  }
+
+  /**
    SetFeature generator: different state of battery,
    - returns: [Double] 5 count long. 4 one-hot columns and a 5th double.
      first 4 bins indicate the battery states of,
@@ -78,6 +102,30 @@ internal struct FeatureGenerator {
                       header: ["date"],
                       values: encoded.0,
                       vector: encoded.1,
+                      version: 1,
+                      association: placeId)
+  }
+
+  /**
+  SetFeature Generator: Categorical feature that encodes if a user has left earlier, as usual, or later than normal
+  e.g. [1.0, 0.0, 0.0] indicates that the user departed a place earlier than normal, with normal being
+  [0.0, 1.0, 0.0] and later than normal being [0.0, 0.0, 1.0].
+   */
+  static func departureTiming(_ date: Date?, withPlaceId placeId: String?, name: String) -> SetFeature? {
+    // TODO: Should probably test this for edge cases that might wraparound?
+    guard
+      let placeId = placeId,
+      let checkOut = SetSDK.instance.checkOutSketch.find(byAssociation: placeId),
+      let date = date
+      else { return nil }
+    let X = SetSDK.instance.checkOutSketch.valueOf(date, inTimeZone: checkOut.timeZone)
+    let cdf = checkOut.cdf(X) // Cumulative probability
+
+    return SetFeature(name: name,
+                      created: Date(),
+                      header: ["departure_timing"],
+                      values: [X, cdf],
+                      vector: [cdf <= 0.05 ? 1.0 : 0.0, 0.05 < cdf && cdf < 0.95 ? 1.0 : 0.0, cdf >= 0.95 ? 1.0 : 0.0],
                       version: 1,
                       association: placeId)
   }
@@ -276,54 +324,6 @@ internal struct FeatureGenerator {
     return SetFeature(name: name,
                       created: Date(),
                       header: ["place_time_normality"],
-                      values: [X, cdf],
-                      vector: [cdf <= 0.05 ? 1.0 : 0.0, 0.05 < cdf && cdf < 0.95 ? 1.0 : 0.0, cdf >= 0.95 ? 1.0 : 0.0],
-                      version: 1,
-                      association: placeId)
-  }
-
-  /**
-  SetFeature Generator: Categorical feature that encodes if a user has arrived earlier, as usual, or later than usual
-  e.g. [1.0, 0.0, 0.0] indicates that the user arrived at a place earlier than normal, with normal being
-  [0.0, 1.0, 0.0] and later than normal being [0.0, 0.0, 1.0].
-   */
-  static func arrivalTiming(_ date: Date?, withPlaceId placeId: String?, name: String) -> SetFeature? {
-    // TODO: Should probably test this for edge cases that might wraparound?
-    guard
-      let placeId = placeId,
-      let checkIn = SetSDK.instance.checkInSketch.find(byAssociation: placeId),
-      let date = date
-      else { return nil }
-    let X = SetSDK.instance.checkInSketch.valueOf(date, inTimeZone: checkIn.timeZone)
-    let cdf = checkIn.cdf(X) // Cumulative probability
-
-    return SetFeature(name: name,
-                      created: Date(),
-                      header: ["arrival_timing"],
-                      values: [X, cdf],
-                      vector: [cdf <= 0.05 ? 1.0 : 0.0, 0.05 < cdf && cdf < 0.95 ? 1.0 : 0.0, cdf >= 0.95 ? 1.0 : 0.0],
-                      version: 1,
-                      association: placeId)
-  }
-
-  /**
-  SetFeature Generator: Categorical feature that encodes if a user has left earlier, as usual, or later than normal
-  e.g. [1.0, 0.0, 0.0] indicates that the user departed a place earlier than normal, with normal being
-  [0.0, 1.0, 0.0] and later than normal being [0.0, 0.0, 1.0].
-   */
-  static func departureTiming(_ date: Date?, withPlaceId placeId: String?, name: String) -> SetFeature? {
-    // TODO: Should probably test this for edge cases that might wraparound?
-    guard
-      let placeId = placeId,
-      let checkOut = SetSDK.instance.checkOutSketch.find(byAssociation: placeId),
-      let date = date
-      else { return nil }
-    let X = SetSDK.instance.checkOutSketch.valueOf(date, inTimeZone: checkOut.timeZone)
-    let cdf = checkOut.cdf(X) // Cumulative probability
-
-    return SetFeature(name: name,
-                      created: Date(),
-                      header: ["departure_timing"],
                       values: [X, cdf],
                       vector: [cdf <= 0.05 ? 1.0 : 0.0, 0.05 < cdf && cdf < 0.95 ? 1.0 : 0.0, cdf >= 0.95 ? 1.0 : 0.0],
                       version: 1,

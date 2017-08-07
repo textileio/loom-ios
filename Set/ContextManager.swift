@@ -278,11 +278,29 @@ internal final class ContextManager {
                         location: CLLocationCoordinate2D(latitude: place.median[1],
                                                          longitude: place.median[0]),
                         label: place.label)
-      arrival = PlaceContextState(name: "arrival", bounds: .current(start: start, end: nil), confidence: 1, place: place)
-      atPlace = PlaceContextState(name: "atPlace", bounds: .current(start: start, end: nil), confidence: 1, place: place)
 
-      // TODO: Handle arrival time normality, update arrival time normality types
-      // Issue 205
+      // Update arrival
+      arrival = PlaceContextState(name: "arrival", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+
+      // Handle arrival time normality
+      let arrivalTiming = features[FeatureType.arrivalTiming.rawValue]
+
+      // Update arrival time normality types
+      if let arrivalTiming = arrivalTiming {
+        if arrivalTiming.intVector[0] == 1 {
+          let start: Date = lastState?.earlyArrival?.bounds.rawBounds.start ?? Date()
+          earlyArrival = PlaceContextState(name: "earlyArrival", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+        } else if arrivalTiming.intVector[1] == 1 {
+          let start: Date = lastState?.normalArrival?.bounds.rawBounds.start ?? Date()
+          normalArrival = PlaceContextState(name: "normalArrival", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+        } else if arrivalTiming.intVector[2] == 1 {
+          let start: Date = lastState?.lateArrival?.bounds.rawBounds.start ?? Date()
+          lateArrival = PlaceContextState(name: "lateArrival", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+        }
+      }
+
+      // Update at place
+      atPlace = PlaceContextState(name: "atPlace", bounds: .current(start: start, end: nil), confidence: 1, place: place)
 
       // Handle at place time normality
       let placeTimeNormality = features[FeatureType.placeTimeNormality.rawValue]
@@ -320,11 +338,28 @@ internal final class ContextManager {
                         location: CLLocationCoordinate2D(latitude: place.median[1],
                                                          longitude: place.median[0]),
                         label: place.label)
+
+      // Update departure
       departure = PlaceContextState(name: "departure", bounds: .current(start: start, end: nil), confidence: 1, place: place)
 
-      // TODO: Handle departure time normality, update departure time normality types
-      // Issue 205
+      // Handle departure time normality
+      let departureTiming = features[FeatureType.departureTiming.rawValue]
 
+      // Update departure time normality types
+      if let departureTiming = departureTiming {
+        if departureTiming.intVector[0] == 1 {
+          let start: Date = lastState?.earlyDeparture?.bounds.rawBounds.start ?? Date()
+          earlyDeparture = PlaceContextState(name: "earlyDeparture", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+        } else if departureTiming.intVector[1] == 1 {
+          let start: Date = lastState?.normalDeparture?.bounds.rawBounds.start ?? Date()
+          normalDeparture = PlaceContextState(name: "normalDeparture", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+        } else if departureTiming.intVector[2] == 1 {
+          let start: Date = lastState?.lateDeparture?.bounds.rawBounds.start ?? Date()
+          lateDeparture = PlaceContextState(name: "lateDeparture", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+        }
+      }
+
+      // Update trip
       let tripMode: TripMode = TripMode(rawValue: SetSDK.instance.locationState.tripMonitor.pimaryMode.description) ?? .unknown
       let tripDistance = SetSDK.instance.locationState.tripMonitor.distance
       let currentTrip = Trip(id: UUID().uuidString, start: place, distance: tripDistance, mode: tripMode)

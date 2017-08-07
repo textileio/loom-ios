@@ -196,6 +196,9 @@ internal final class FeatureManager: Updatable {
       case .activityState:
         feature = FeatureGenerator.activityState(name: coreType.rawValue)
 
+      case .arrivalTiming:
+        feature = FeatureGenerator.arrivalTiming(dwellStart, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
+
       case .batteryState:
         feature = FeatureGenerator.batteryState(withPlaceId: lastArrivalPlaceId,
                                                 name: coreType.rawValue)
@@ -217,6 +220,9 @@ internal final class FeatureManager: Updatable {
       case .daytimeOccurrenceProp:
         feature = FeatureGenerator.daytimeOccurrenceProp(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
 
+      case .departureTiming:
+        feature = FeatureGenerator.departureTiming(dwellEnd, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
+
       case .dwellDuration:
         feature = FeatureGenerator.dwellDuration(dwellDuration, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
 
@@ -232,12 +238,6 @@ internal final class FeatureManager: Updatable {
 
       case .isDwellingLonger:
         feature = FeatureGenerator.dwellDuration(dwellDuration, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
-
-      case .arrivalTiming:
-        feature = FeatureGenerator.arrivalTiming(dwellStart, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
-
-      case .departureTiming:
-        feature = FeatureGenerator.departureTiming(dwellEnd, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
 
       case .medianDwellTime:
         feature = FeatureGenerator.medianDwellTime(withDuration: dwellDuration,
