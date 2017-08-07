@@ -46,16 +46,16 @@ class ProductionActivityRecordProvider: ActivityRecordProvider {
       return []
     }
     guard let startIndex: Int = self.activityRecords.index(where: { record in
-      record.startDate >= start
+      record.timestamp >= start
     }) else {
       return []
     }
     let endIndex: Int = self.activityRecords.index(where: { record in
-      record.startDate > end
+      record.timestamp > end
     }) ?? self.activityRecords.count - 1
 
     let endRecord = activityRecords[endIndex]
-    if end >= endRecord.startDate {
+    if end >= endRecord.timestamp {
       return self.activityRecords[startIndex...endIndex]
     } else {
       return self.activityRecords[startIndex..<endIndex]
