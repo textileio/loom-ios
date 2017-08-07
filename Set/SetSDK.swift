@@ -438,7 +438,9 @@ public class SetSDK {
       // Persist user info to local storage
       latestUserInfo.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
-      // Persist wifi visit state to local storage
+      /* Wifi Persistence
+         Persist wifi visit state to local storage
+      */
       wifiVisitsProvider.arrivalWifiRecord.asObservable()
         .filter { $0 != nil }.map { $0! }
         .subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -450,11 +452,13 @@ public class SetSDK {
       // Anytime latestWifiRecord goes nil, it will drop all records (incl. arrival)
       wifiVisitsProvider.latestWifiRecord.asObservable()
         .filter { $0 == nil }
-        .map { _ in
+        .subscribe(onNext: { _ in
           try! mapper.realm.write {
             mapper.realm.delete(mapper.realm.objects(RealmWifiRecord))
           }
-        }.addDisposableTo(disposeBag)
+        }).addDisposableTo(disposeBag)
+      /* End Wifi PErsistence */
+
 
       // Persist place updates to local storage
       allPlacesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
