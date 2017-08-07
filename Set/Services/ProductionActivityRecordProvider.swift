@@ -45,8 +45,8 @@ class ProductionActivityRecordProvider: ActivityRecordProvider {
       }
       let endIndex: Int = self.activityRecords.index(where: { record in
         record.startDate > end
-      }) ?? self.activityRecords.count// - 1
-      handler(self.activityRecords[startIndex..<endIndex])
+      }) ?? self.activityRecords.count - 1
+      handler(self.activityRecords[startIndex...endIndex])
     }
   }
 
