@@ -324,14 +324,14 @@ public enum EventTiming {
   case upon
 }
 
-public enum TimeNormality {
+public enum TimeNormality: String {
   case any
   case normal
   case earlierThanNormal
   case laterThanNormal
 }
 
-public enum DurationNormality {
+public enum DurationNormality: String {
   case any
   case normal
   case longerThanNormal
