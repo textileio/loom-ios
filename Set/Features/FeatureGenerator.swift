@@ -165,6 +165,7 @@ internal struct FeatureGenerator {
   static func isDwellingLonger(_ duration: TimeInterval?, withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard let durationsSketch = SetSDK.instance.durationsSketch else { return nil }
     guard let placeId = placeId, let durations = durationsSketch.find(byAssociation: placeId) else { return nil }
+    // TODO: Test to see if using cdf is more appropriate?
     let quant = durations.quantiles(0.95) ?? 0.0
     let duration = duration ?? 0.0
 
@@ -267,18 +268,64 @@ internal struct FeatureGenerator {
   [0.0, 1.0, 0.0] and later than normal being [0.0, 0.0, 1.0].
    */
   static func placeTimeNormality(fromDate date: Date, withPlaceId placeId: String?, name: String) -> SetFeature? {
+    // TODO: Should probably test this for edge cases that might wraparound?
     guard let occurrencesSketch = SetSDK.instance.occurrencesSketch else { return nil }
     guard let placeId = placeId, let occurrences = occurrencesSketch.find(byAssociation: placeId) else { return nil }
-    var prob = 0.0
     let X = occurrencesSketch.valueOf(date, inTimeZone: occurrences.timeZone)
-    prob = occurrences.probWindow(X, withWindow: 15 * 60.0, isCentered: true, withWrap: false)
+    let cdf = occurrences.cdf(X) // Cumulative probability
     return SetFeature(name: name,
                       created: Date(),
                       header: ["place_time_normality"],
-                      values: [X, prob],
-                      vector: [prob <= 0.05 ? 1.0 : 0.0, // less than 5% of times
-                               0.05 < prob && prob < 0.95 ? 1.0 : 0.0, // between 5% and 95% of times
-                               prob >= 0.95 ? 1.0 : 0.0], // greater than 95% of times
+                      values: [X, cdf],
+                      vector: [cdf <= 0.05 ? 1.0 : 0.0, 0.05 < cdf && cdf < 0.95 ? 1.0 : 0.0, cdf >= 0.95 ? 1.0 : 0.0],
+                      version: 1,
+                      association: placeId)
+  }
+
+  /**
+  SetFeature Generator: Categorical feature that encodes if a user has arrived earlier, as usual, or later than usual
+  e.g. [1.0, 0.0, 0.0] indicates that the user arrived at a place earlier than normal, with normal being
+  [0.0, 1.0, 0.0] and later than normal being [0.0, 0.0, 1.0].
+   */
+  static func arrivalTiming(_ date: Date?, withPlaceId placeId: String?, name: String) -> SetFeature? {
+    // TODO: Should probably test this for edge cases that might wraparound?
+    guard
+      let placeId = placeId,
+      let checkIn = SetSDK.instance.checkInSketch.find(byAssociation: placeId),
+      let date = date
+      else { return nil }
+    let X = SetSDK.instance.checkInSketch.valueOf(date, inTimeZone: checkIn.timeZone)
+    let cdf = checkIn.cdf(X) // Cumulative probability
+
+    return SetFeature(name: name,
+                      created: Date(),
+                      header: ["arrival_timing"],
+                      values: [X, cdf],
+                      vector: [cdf <= 0.05 ? 1.0 : 0.0, 0.05 < cdf && cdf < 0.95 ? 1.0 : 0.0, cdf >= 0.95 ? 1.0 : 0.0],
+                      version: 1,
+                      association: placeId)
+  }
+
+  /**
+  SetFeature Generator: Categorical feature that encodes if a user has left earlier, as usual, or later than normal
+  e.g. [1.0, 0.0, 0.0] indicates that the user departed a place earlier than normal, with normal being
+  [0.0, 1.0, 0.0] and later than normal being [0.0, 0.0, 1.0].
+   */
+  static func departureTiming(_ date: Date?, withPlaceId placeId: String?, name: String) -> SetFeature? {
+    // TODO: Should probably test this for edge cases that might wraparound?
+    guard
+      let placeId = placeId,
+      let checkOut = SetSDK.instance.checkOutSketch.find(byAssociation: placeId),
+      let date = date
+      else { return nil }
+    let X = SetSDK.instance.checkOutSketch.valueOf(date, inTimeZone: checkOut.timeZone)
+    let cdf = checkOut.cdf(X) // Cumulative probability
+
+    return SetFeature(name: name,
+                      created: Date(),
+                      header: ["departure_timing"],
+                      values: [X, cdf],
+                      vector: [cdf <= 0.05 ? 1.0 : 0.0, 0.05 < cdf && cdf < 0.95 ? 1.0 : 0.0, cdf >= 0.95 ? 1.0 : 0.0],
                       version: 1,
                       association: placeId)
   }

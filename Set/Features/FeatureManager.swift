@@ -13,6 +13,8 @@ internal enum FeatureType: String {
   case dwellStart = "dwell_start"
   case elevenToThreeProportion = "eleven_to_three_proportion"
   case isDwellingLonger = "is_dwelling_longer"
+  case arrivalTiming = "arrival_timing"
+  case departureTiming = "departure_timing"
   case medianDwellTime = "median_dwell_time"
   case nineToFiveProportion = "nine_to_five_proportion"
   case placeRankInboundTransitionsPercentile = "place_rank_inbound_transitions_percentile"
@@ -35,6 +37,8 @@ internal enum FeatureType: String {
     dwellStart,
     elevenToThreeProportion,
     isDwellingLonger,
+    arrivalTiming,
+    departureTiming,
     medianDwellTime,
     nineToFiveProportion,
     placeRankInboundTransitionsPercentile,
@@ -69,6 +73,10 @@ internal enum FeatureType: String {
       return 1
     case .isDwellingLonger:
       return 1
+    case .arrivalTiming:
+      return 3
+    case .departureTiming:
+      return 3
     case .medianDwellTime:
       return 2
     case .nineToFiveProportion:
@@ -224,6 +232,12 @@ internal final class FeatureManager: Updatable {
 
       case .isDwellingLonger:
         feature = FeatureGenerator.dwellDuration(dwellDuration, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
+
+      case .arrivalTiming:
+        feature = FeatureGenerator.arrivalTiming(dwellStart, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
+
+      case .departureTiming:
+        feature = FeatureGenerator.departureTiming(dwellEnd, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
 
       case .medianDwellTime:
         feature = FeatureGenerator.medianDwellTime(withDuration: dwellDuration,
