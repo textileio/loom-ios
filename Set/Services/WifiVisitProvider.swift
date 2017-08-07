@@ -1,13 +1,15 @@
 import CoreLocation
 import RxSwift
 
-class WifiRecord {
+struct WifiRecord {
+  var key:        String
   let id:         String
   let bssid:      String
   let ssid:       String
   let recordDate:  Date
 
-  init(bssid: String, ssid: String, recordDate: Date) {
+  init(bssid: String, ssid: String, recordDate: Date, persistanceKey: String = "wifi_record_latest") {
+    self.key          = persistanceKey
     self.id           = bssid
     self.bssid        = bssid
     self.ssid         = ssid
@@ -51,6 +53,8 @@ struct WifiVisitsEvent: CustomStringConvertible {
 
 protocol WifiVisitsProvider: Updatable {
   var events: Observable<WifiVisitsEvent> { get }
+  var arrivalWifiRecord: Variable<WifiRecord?> { get set }
+  var latestWifiRecord: Variable<WifiRecord?> { get set }
   func start()
   func stop()
   func update()

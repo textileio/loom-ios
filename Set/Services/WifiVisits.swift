@@ -48,7 +48,8 @@ class WifiVisits: NSObject, WifiVisitsProvider {
     )
     self.emit(event: event)
     // Set our arrival value
-    self.arrivalWifiRecord.value = arrival
+    let persistableArrival = WifiRecord(bssid: arrival.bssid, ssid: arrival.ssid, recordDate: arrival.recordDate, persistanceKey: "wifi_record_arrival")
+    self.arrivalWifiRecord.value = persistableArrival
   }
 
   func emit(event: WifiVisitsEvent) {

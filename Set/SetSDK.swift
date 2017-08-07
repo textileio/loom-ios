@@ -122,12 +122,12 @@ public class SetSDK {
 
   internal let notifier = Notifier()
 
+  // our visits provider for Wifi
+  internal let wifiVisitsProvider: WifiVisitsProvider = WifiVisits()
+
   private var syncPoints: SyncPoints!
   private var syncActivities: SyncActivities!
   private var syncSketches: SyncSketches!
-
-  // our visits provider for Wifi
-  internal let wifiVisitsProvider: WifiVisitsProvider = WifiVisits()
 
   // Need to hang onto a reference so that the permissions dialog remains on the screen
   private let dummyLocationManager = CLLocationManager()
@@ -438,6 +438,24 @@ public class SetSDK {
       // Persist user info to local storage
       latestUserInfo.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
+      // Persist wifi visit state to local storage
+      wifiVisitsProvider.arrivalWifiRecord.asObservable()
+        .filter { $0 != nil }.map { $0! }
+        .subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
+      wifiVisitsProvider.latestWifiRecord.asObservable()
+        .filter { $0 != nil }.map { $0! }
+        .subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
+      // Anytime latestWifiRecord goes nil, it will drop all records (incl. arrival)
+      wifiVisitsProvider.latestWifiRecord.asObservable()
+        .filter { $0 == nil }
+        .map { _ in
+          try! mapper.realm.write {
+            mapper.realm.delete(mapper.realm.objects(RealmWifiRecord))
+          }
+        }.addDisposableTo(disposeBag)
+
       // Persist place updates to local storage
       allPlacesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
@@ -576,6 +594,15 @@ public class SetSDK {
     // Load last user info
     if let userInfo = realm.value?.object(ofType: RealmUserInfo.self, forPrimaryKey: RealmUserInfo.keyValue) {
       self.latestUserInfo.value = UserInfo(persisted: userInfo)
+    }
+
+    // Load active wifi visits
+    if let wifiRecordLatest = realm.value?.object(ofType: RealmWifiRecord.self, forPrimaryKey: "wifi_record_latest") {
+      self.wifiVisitsProvider.latestWifiRecord.value = WifiRecord(persisted: wifiRecordLatest)
+      // If a latest doesn't exist neither would an arrival, so nested IFs
+      if let wifiRecordArrival = realm.value?.object(ofType: RealmWifiRecord.self, forPrimaryKey: "wifi_record_arrival") {
+        self.wifiVisitsProvider.arrivalWifiRecord.value = WifiRecord(persisted: wifiRecordArrival)
+      }
     }
 
     // Create location state
