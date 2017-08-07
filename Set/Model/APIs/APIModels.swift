@@ -247,14 +247,19 @@ public struct ContextStateCollection {
   let id: String
   let created: Date
   let arrival: PlaceContextState?
-  let earlyArrival: ContextState?
-  let normalArrival: ContextState?
-  let lateArrival: ContextState?
-  let longerArrival: ContextState?
+  let earlyArrival: PlaceContextState?
+  let normalArrival: PlaceContextState?
+  let lateArrival: PlaceContextState?
   let departure: PlaceContextState?
-  let earlyDeparture: ContextState?
-  let normalDeparture: ContextState?
-  let lateDeparture: ContextState?
+  let earlyDeparture: PlaceContextState?
+  let normalDeparture: PlaceContextState?
+  let lateDeparture: PlaceContextState?
+  let atPlace: PlaceContextState?
+  let atPlaceEarly: PlaceContextState?
+  let atPlaceNormalTime: PlaceContextState?
+  let atPlaceLate: PlaceContextState?
+  let atPlaceNormalDuration: PlaceContextState?
+  let atPlaceLonger: PlaceContextState?
   let trip: TripContextState?
   let wifi: ContextState?
   let cell: ContextState?
@@ -319,22 +324,24 @@ public enum EventTiming {
   case upon
 }
 
-public enum ContextTimeNormality {
+public enum TimeNormality {
   case any
+  case normal
   case earlierThanNormal
   case laterThanNormal
 }
 
-public enum ContextDurationNormality {
+public enum DurationNormality {
   case any
+  case normal
   case longerThanNormal
 }
 
 public enum Context {
   case any
-  case arrivedAt(type: PlaceType, normality: ContextTimeNormality)
-  case departedFrom(type: PlaceType, normality: ContextTimeNormality)
-  case atPlace(type: PlaceType, timeNormality: ContextTimeNormality, durationNormality: ContextTimeNormality)
+  case arrivedAt(type: PlaceType, normality: TimeNormality)
+  case departedFrom(type: PlaceType, normality: TimeNormality)
+  case atPlace(type: PlaceType, timeNormality: TimeNormality, durationNormality: DurationNormality)
 //  case beforeDepartFrom(type: PlaceType)
   case onTrip(type: TripType, from: PlaceType, to: PlaceType)
   case onWifi
