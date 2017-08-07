@@ -13,6 +13,7 @@ public struct Configuration {
   internal let bundleId: String?
   internal let countryCode: String?
   internal let visitsProvider: VisitsProvider
+  internal let wifiVisitsProvider: WifiVisitsProvider
   internal let routeProvider: RouteProvider
   internal let activityRecordProvider: ActivityRecordProvider
   internal let network: Network
@@ -48,6 +49,7 @@ public struct Configuration {
       bundleId: bundleId,
       countryCode: countryCode,
       visitsProvider: Visits(),
+      wifiVisitsProvider: WifiVisits(),
       routeProvider: ProductionRouteProvider(),
       activityRecordProvider: ProductionActivityRecordProvider(activityRecords: []),
       network: Network(),
@@ -57,7 +59,7 @@ public struct Configuration {
     )
   }
   
-  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, visitsProvider: VisitsProvider, routeProvider: RouteProvider , activityRecordProvider: ActivityRecordProvider, network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
+  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, visitsProvider: VisitsProvider, wifiVisitsProvider: WifiVisitsProvider, routeProvider: RouteProvider , activityRecordProvider: ActivityRecordProvider, network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
     self.clientId = clientId
     self.clientSecret = clientSecret
     self.userId = userId
@@ -65,6 +67,7 @@ public struct Configuration {
     self.bundleId = bundleId
     self.countryCode = countryCode
     self.visitsProvider = visitsProvider
+    self.wifiVisitsProvider = wifiVisitsProvider
     self.routeProvider = routeProvider
     self.activityRecordProvider = activityRecordProvider
     self.network = network
@@ -122,15 +125,18 @@ public class SetSDK {
 
   internal let notifier = Notifier()
 
-  // TODO: Come up with points/arrival/depature sync approach
-  // Issue #180
-//  private var syncPoints: SyncPoints!
+  private var syncPoints: SyncPoints!
+  private var syncActivities: SyncActivities!
   private var syncSketches: SyncSketches!
 
   // Need to hang onto a reference so that the permissions dialog remains on the screen
   private let dummyLocationManager = CLLocationManager()
 
   private var running = false
+
+  internal let pushReceived = PublishSubject<Void>()
+
+  fileprivate var updatables: [Updatable] = []
 
   fileprivate init() {}
 
@@ -245,10 +251,11 @@ public class SetSDK {
    */
   public func shutDown() {
     configuration?.visitsProvider.stop()
+    configuration?.wifiVisitsProvider.stop()
     realm.value = nil
     configuration = nil
     apiClient = nil
-//    syncPoints = nil
+    syncPoints = nil
     syncSketches = nil
     featureManager = nil
     contextManager = nil
@@ -434,9 +441,21 @@ public class SetSDK {
       // Persist place updates to local storage
       allPlacesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
-      // Persist LocationState data
+      // Persist visits provider data (Points)
+      configuration.visitsProvider.events.toPoints().subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
+      // Persist route provider data (Points)
+      configuration.routeProvider.locationData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
+      // Persist activity record provider data (new ActivityRecords)
+      configuration.activityRecordProvider.updates.subscribe(mapper.bulkWriter()).addDisposableTo(disposeBag)
+
+      // Persist trip monitor route and activity updates (new and changed Points, changed ActivityRecords)
+      locationState.tripMonitor.routeUpdates.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      locationState.tripMonitor.activityUpdates.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
+      // Persist location state (LocationState.State)
       locationState.currentState.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      locationState.tripMonitor.data.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist histogram updates to local storage
       occurrencesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -459,16 +478,11 @@ public class SetSDK {
       contextManager.stateCollection.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       contextManager.handlerUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
-      // Write points to Realm for syncing and create SyncPoints to do the syncing to server,
-      // only synced remotely if config says to
+      // Create sync objects to sync raw data to server (only synced remotely if config says to)
       //--------------------------------------------------------------------------------------
 
-      // TODO: Come up with raw data sync approach
-      // Issue #180
-//      rawLocationData
-//        .subscribe(mapper.writer())
-//        .addDisposableTo(disposeBag)
-//      syncPoints = SyncPoints(configuration: configuration)
+      syncPoints = SyncPoints(configuration: configuration)
+      syncActivities = SyncActivities(configuration: configuration)
 
       // Subscribe sync writers to the sketches we are interested in persisting
       //--------------------------------------------------------------------------------------
@@ -506,20 +520,26 @@ public class SetSDK {
       })
       .addDisposableTo(disposeBag)
 
+    // Add any Updatable things from the Configuration to updatables
+    //--------------------------------------------------------------------------------------
+    updatables.append(configuration.activityRecordProvider)
+    updatables.append(configuration.wifiVisitsProvider)
+
     // Trigger features and models
     //--------------------------------------------------------------------------------------
+    let triggers = [
+      configuration.visitsProvider.events.map { _ in () },
+      configuration.routeProvider.locationData.map { _ in () },
+      pushReceived.asObservable()
+    ]
+    Observable.merge(triggers)
+      .bind { [unowned self] _ in
+        self.updatables.forEach { $0.update() }
 
-    // TODO: Figure out how to update everything
-    // Issue #181
-//    rawLocationData
-//      .subscribe(onNext: { [weak self] _ in
-//        guard let `self` = self else { return }
-//        self.featureManager.next()
-//
-//        // Update current dwell time
-//        self.currentDwellTime.value = SetSDK.getDwellTimeDuration()
-//      })
-//      .addDisposableTo(disposeBag)
+        // Update current dwell time
+        self.currentDwellTime.value = SetSDK.getDwellTimeDuration()
+      }
+      .disposed(by: disposeBag)
 
     // Touch user server-side every hour
     //--------------------------------------------------------------------------------------
@@ -544,6 +564,7 @@ public class SetSDK {
     // Start the visits provider
     //--------------------------------------------------------------------------------------
     configuration.visitsProvider.start()
+    configuration.wifiVisitsProvider.start()
 
     featureManager.onNext { [weak self] state in
       self?.contextManager.next(state)
@@ -557,12 +578,14 @@ public class SetSDK {
       self.latestUserInfo.value = UserInfo(persisted: userInfo)
     }
 
-    // Create LocationState
-    let tripMonitorData: TripMonitorData? = realm.value?.object(ofType: RealmTripMonitorData.self, forPrimaryKey: RealmTripMonitorData.keyValue)
-      .flatMap({ TripMonitorData(persisted: $0) })
+    // Create location state
+    let tripRoute: [Point] = realm.value?.objects(RealmPoint.self)
+      .filter("onRoute == %@", true).map { Point(persisted: $0) } ?? []
+    let tripActivities: [ActivityRecord] = realm.value?.objects(RealmActivityRecord.self)
+      .filter("onRoute == %@", true).map { ActivityRecord(persisted: $0) } ?? []
     let state: LocationState.State = realm.value?.object(ofType: RealmState.self, forPrimaryKey: RealmState.keyValue)
       .flatMap({ LocationState.State(persisted: $0) }) ?? .unknown
-    locationState = LocationState(state: state, configuration: configuration, tripMonitorData: tripMonitorData)
+    locationState = LocationState(state: state, configuration: configuration, tripRoute: tripRoute, tripActivities: tripActivities)
 
     // Create sketches
     let places: [Cluster] = realm.value?.objects(RealmPlace.self).map { Cluster(persisted: $0) } ?? []
@@ -614,6 +637,7 @@ public class SetSDK {
     let featureCollection = realm.value?.object(ofType: RealmFeatureCollection.self, forPrimaryKey: "feature_state")
       .flatMap { SetFeatureCollection(persisted: $0) }
     featureManager = FeatureManager(featureCollection: featureCollection)
+    updatables.append(featureManager)
 
     // Create nets
     let durationFF5BinNetConfig = DurationFF5BinNetConfig()

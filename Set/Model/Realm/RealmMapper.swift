@@ -31,6 +31,7 @@ extension UserInfo: Persistable {
 extension Point: Persistable {
 
   internal init(persisted: RealmPoint) {
+    let type: PointType = PointType(rawValue: persisted.type) ?? .unknown
     let coordinate = CLLocationCoordinate2D(latitude: persisted.latitude, longitude: persisted.longitude)
     let location = CLLocation(coordinate: coordinate,
                               altitude: persisted.altitude,
@@ -39,12 +40,19 @@ extension Point: Persistable {
                               course: persisted.course,
                               speed: persisted.speed,
                               timestamp: persisted.timestamp)
-    self.init(id: persisted.id, location: location)
+    self.init(id: persisted.id,
+              type: type,
+              location: location,
+              secondaryTimestamp: persisted.timestamp2,
+              onRoute: persisted.onRoute,
+              inSummary: persisted.inSummary,
+              synced: persisted.synced)
   }
 
   var persistableRepresentation: RealmPoint {
     let model = RealmPoint()
     model.id = id
+    model.type = type.rawValue
     model.latitude = location.coordinate.latitude
     model.longitude = location.coordinate.longitude
     model.altitude = location.altitude
@@ -53,6 +61,10 @@ extension Point: Persistable {
     model.course = location.course
     model.speed = location.speed
     model.timestamp = location.timestamp
+    model.timestamp2 = secondaryTimestamp
+    model.onRoute = onRoute
+    model.inSummary = inSummary
+    model.synced = synced
     return model
   }
 
@@ -377,12 +389,15 @@ extension SetOptimizerData: Persistable {
 extension TripSummary: Persistable {
 
   internal init(persisted: RealmTripSummary) {
+    let route = persisted.realm?.objects(RealmPoint.self)
+      .filter("inSummary == %@", true)
+      .map { Point(persisted: $0) } ?? [Point]()
     self.init(previousDwell: persisted.previousDwell.flatMap { DwellSummary(persisted: $0) },
               beginTimestamp: persisted.beginTimestamp,
               beginPlace: Cluster(persisted: persisted.beginPlace ?? RealmPlace()),
               endTimestamp: persisted.endTimestamp,
               endPlace: Cluster(persisted: persisted.endPlace ?? RealmPlace()),
-              route: persisted.route.map { Point(persisted: $0) },
+              route: route,
               distance: persisted.distance,
               primaryMode: ActivityType.from(int: persisted.primaryMode))
   }
@@ -394,11 +409,6 @@ extension TripSummary: Persistable {
     model.beginPlace = beginPlace.persistableRepresentation
     model.endTimestamp = endTimestamp
     model.endPlace = endPlace.persistableRepresentation
-    let routeList = List<RealmPoint>()
-    route.forEach {
-      routeList.append($0.persistableRepresentation)
-    }
-    model.route = routeList
     model.distance = distance
     model.primaryMode = primaryMode.rawValue
     return model
@@ -441,8 +451,10 @@ extension ActivityRecord: Persistable {
       automotive: persisted.automotive,
       cycling: persisted.cycling,
       unknown: persisted.unknown,
-      startDate: persisted.startDate,
-      confidence: CMMotionActivityConfidence(rawValue: persisted.confidence)!
+      timestamp: persisted.timestamp,
+      confidence: CMMotionActivityConfidence(rawValue: persisted.confidence)!,
+      onRoute: persisted.onRoute,
+      synced: persisted.synced
     )
   }
 
@@ -455,39 +467,14 @@ extension ActivityRecord: Persistable {
     model.automotive = automotive
     model.cycling = cycling
     model.unknown = unknown
-    model.startDate = startDate
+    model.timestamp = timestamp
     model.confidence = confidence.rawValue
+    model.onRoute = onRoute
+    model.synced = synced
     return model
   }
 
   func delete(persisted: RealmActivityRecord) {
-    persisted.realm?.delete(persisted)
-  }
-}
-
-extension TripMonitorData: Persistable {
-
-  internal init(persisted: RealmTripMonitorData) {
-    self.init(route: persisted.route.map { Point(persisted: $0) },
-              activities: persisted.activities.map { ActivityRecord(persisted: $0) })
-  }
-
-  var persistableRepresentation: RealmTripMonitorData {
-    let model = RealmTripMonitorData()
-    let routeList = List<RealmPoint>()
-    route.forEach {
-      routeList.append($0.persistableRepresentation)
-    }
-    model.route = routeList
-    let activitiesList = List<RealmActivityRecord>()
-    activities.forEach {
-      activitiesList.append($0.persistableRepresentation)
-    }
-    model.activities = activitiesList
-    return model
-  }
-
-  func delete(persisted: RealmTripMonitorData) {
     persisted.realm?.delete(persisted)
   }
 }
@@ -1080,6 +1067,21 @@ struct RealmMapper {
             self.realm.objects(D.PersistableType.self).filter(predicate).forEach {
               view.delete(persisted: $0)
             }
+          }
+        }
+      default:
+        break
+      }
+    }
+  }
+
+  func bulkWriter<C>() -> AnyObserver<[C]> where C: Persistable {
+    return AnyObserver<[C]> { event in
+      switch event {
+      case .next(let values):
+        try! self.realm.write {
+          for value in values {
+            self.realm.add(value.persistableRepresentation, update: true)
           }
         }
       default:
