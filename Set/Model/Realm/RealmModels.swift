@@ -119,7 +119,7 @@ class RealmUserInfo: Object {
 }
 
 class RealmWifiRecord: Object {
-  dynamic var key: String = "wifi_record"
+  dynamic var key: String = ""
   dynamic var id: String = ""
   dynamic var bssid: String = ""
   dynamic var ssid: String = ""
