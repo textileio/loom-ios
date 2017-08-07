@@ -25,7 +25,7 @@ class ActivityDummyProvider: ActivityRecordProvider {
     ///   - start: Begin time of the query time range
     ///   - end: End time of the query time range, must be greater than start
     ///   - handler: A closure that will be called with the query results. This handler may be called on a background thread, so you may have to dispatch your code to the appropriate thread.
-    func queryActivityStarting(from start: Date, to end: Date, withHandler handler: @escaping (ArraySlice<ActivityRecord>) -> Void) {
+  func queryActivityStarting(from start: Date, to end: Date, forceUpdate: Bool, withHandler handler: @escaping (ArraySlice<ActivityRecord>) -> Void) {
         handler([])
         return
     }
