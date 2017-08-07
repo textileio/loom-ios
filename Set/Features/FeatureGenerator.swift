@@ -108,6 +108,42 @@ internal struct FeatureGenerator {
                       association: placeId)
   }
 
+  static func dwellDuration(_ duration: TimeInterval?, withPlaceId placeId: String?, name: String) -> SetFeature? {
+    let bins = [0.0, 900.0, 3600.0, 28800.0, 57600.0]
+    guard
+      let placeId = placeId,
+      let duration = duration,
+      let encoded = SetSDK.instance.dwellTimesSketch.encode(id: placeId, duration: duration, bins: bins)
+      else { return nil }
+    return SetFeature(name: name,
+                      created: Date(),
+                      header: bins.map { String($0) },
+                      values: encoded.0,
+                      vector: encoded.1,
+                      version: 1,
+                      association: placeId)
+  }
+
+  static func dwellEnd(_ end: Date?, withPlaceId placeId: String?, name: String) -> SetFeature? {
+    guard
+      let placeId = placeId,
+      let end = end
+      else { return nil }
+    return BasicFeatureGenerator.feature(fromDate: end,
+                                         name: name,
+                                         association: placeId)
+  }
+
+  static func dwellStart(_ start: Date?, withPlaceId placeId: String?, name: String) -> SetFeature? {
+    guard
+      let placeId = placeId,
+      let start = start
+      else { return nil }
+    return BasicFeatureGenerator.feature(fromDate: start,
+                                         name: name,
+                                         association: placeId)
+  }
+
   static func elevenToThreeProportion(withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard
       let placeId = placeId,
@@ -119,6 +155,26 @@ internal struct FeatureGenerator {
                                          name: name,
                                          header: ["eleven_to_three"],
                                          association: placeId)
+  }
+
+  /**
+  SetFeature Generator: Categorical feature that encodes if user is at a place longer than their normal dwell times
+  - returns: [Double] 1 count in size
+  e.g. [1.0] indicates that the user is currently dwelling at a place longer than 95% of previous dwell times
+  */
+  static func isDwellingLonger(_ duration: TimeInterval?, withPlaceId placeId: String?, name: String) -> SetFeature? {
+    guard let durationsSketch = SetSDK.instance.durationsSketch else { return nil }
+    guard let placeId = placeId, let durations = durationsSketch.find(byAssociation: placeId) else { return nil }
+    let quant = durations.quantiles(0.95) ?? 0.0
+    let duration = duration ?? 0.0
+
+    return SetFeature(name: name,
+                      created: Date(),
+                      header: ["is_dwellling_longer"],
+                      values: [duration],
+                      vector: [duration > quant ? 1.0 : 0.0],
+                      version: 1,
+                      association: placeId)
   }
 
   /**
@@ -205,6 +261,29 @@ internal struct FeatureGenerator {
   }
 
   /**
+  SetFeature Generator: Categorical feature that encodes if user is at a place outside their normal times
+  - returns: [Double] 3 count in size
+  e.g. [1.0, 0.0, 0.0] indicates that the user is currently dwelling at a place earlier than normal, with normal being
+  [0.0, 1.0, 0.0] and later than normal being [0.0, 0.0, 1.0].
+   */
+  static func placeTimeNormality(fromDate date: Date, withPlaceId placeId: String?, name: String) -> SetFeature? {
+    guard let occurrencesSketch = SetSDK.instance.occurrencesSketch else { return nil }
+    guard let placeId = placeId, let occurrences = occurrencesSketch.find(byAssociation: placeId) else { return nil }
+    var prob = 0.0
+    let X = occurrencesSketch.valueOf(date, inTimeZone: occurrences.timeZone)
+    prob = occurrences.probWindow(X, withWindow: 15 * 60.0, isCentered: true, withWrap: false)
+    return SetFeature(name: name,
+                      created: Date(),
+                      header: ["place_time_normality"],
+                      values: [X, prob],
+                      vector: [prob <= 0.05 ? 1.0 : 0.0, // less than 5% of times
+                               0.05 < prob && prob < 0.95 ? 1.0 : 0.0, // between 5% and 95% of times
+                               prob >= 0.95 ? 1.0 : 0.0], // greater than 95% of times
+                      version: 1,
+                      association: placeId)
+  }
+
+  /**
    SetFeature Generator
    - returns wifi: 0 if no wifi, 1 if wifi connection
    - returns cell: 0 if no cell, 1 if cell connection
@@ -222,42 +301,6 @@ internal struct FeatureGenerator {
                                          header: ["wifi", "wwan"],
                                          association: placeId)
 
-  }
-
-  static func dwellDuration(_ duration: TimeInterval?, withPlaceId placeId: String?, name: String) -> SetFeature? {
-    let bins = [0.0, 900.0, 3600.0, 28800.0, 57600.0]
-    guard
-      let placeId = placeId,
-      let duration = duration,
-      let encoded = SetSDK.instance.dwellTimesSketch.encode(id: placeId, duration: duration, bins: bins)
-      else { return nil }
-    return SetFeature(name: name,
-                      created: Date(),
-                      header: bins.map { String($0) },
-                      values: encoded.0,
-                      vector: encoded.1,
-                      version: 1,
-                      association: placeId)
-  }
-
-  static func dwellEnd(_ end: Date?, withPlaceId placeId: String?, name: String) -> SetFeature? {
-    guard
-      let placeId = placeId,
-      let end = end
-      else { return nil }
-    return BasicFeatureGenerator.feature(fromDate: end,
-                                         name: name,
-                                         association: placeId)
-  }
-
-  static func dwellStart(_ start: Date?, withPlaceId placeId: String?, name: String) -> SetFeature? {
-    guard
-      let placeId = placeId,
-      let start = start
-      else { return nil }
-    return BasicFeatureGenerator.feature(fromDate: start,
-                                         name: name,
-                                         association: placeId)
   }
 
   /**
@@ -284,29 +327,6 @@ internal struct FeatureGenerator {
                       vector: props,
                       version: 1,
                       association: placeId)
-  }
-
-  /**
-  SetFeature Generator: Categorical feature that encodes if user is at a place outside their normal times
-  - returns: [Double] 3 count in size
-  e.g. [1.0, 0.0, 0.0] indicates that the user is currently dwelling at a place earlier than normal, with normal being
-  [0.0, 1.0, 0.0] and later than normal being [0.0, 0.0, 1.0].
-   */
-  static func isNormalTime(fromDate date: Date, withPlaceId placeId: String?, name: String) -> SetFeature? {
-    guard let occurrencesSketch = SetSDK.instance.occurrencesSketch else { return nil }
-    guard let placeId = placeId, let occurrences = occurrencesSketch.find(byAssociation: placeId) else { return nil }
-    var prob = 0.0
-    let X = occurrencesSketch.valueOf(date, inTimeZone: occurrences.timeZone)
-    prob = occurrences.probWindow(X, withWindow: 15 * 60.0, isCentered: true, withWrap: false)
-    return SetFeature(name: name,
-            created: Date(),
-            header: ["is_normal_time"],
-            values: [X, prob],
-            vector: [prob <= 0.05 ? 1.0 : 0.0, // less than 5% of times
-                     0.05 < prob && prob < 0.95 ? 1.0 : 0.0, // between 5% and 95% of times
-                     prob >= 0.95 ? 1.0 : 0.0], // greater than 95% of times
-            version: 1,
-            association: placeId)
   }
 
 }

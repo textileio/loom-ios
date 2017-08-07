@@ -247,7 +247,14 @@ public struct ContextStateCollection {
   let id: String
   let created: Date
   let arrival: PlaceContextState?
+  let earlyArrival: ContextState?
+  let normalArrival: ContextState?
+  let lateArrival: ContextState?
+  let longerArrival: ContextState?
   let departure: PlaceContextState?
+  let earlyDeparture: ContextState?
+  let normalDeparture: ContextState?
+  let lateDeparture: ContextState?
   let trip: TripContextState?
   let wifi: ContextState?
   let cell: ContextState?
@@ -259,9 +266,6 @@ public struct ContextStateCollection {
   let running: ContextState?
   let cycling: ContextState?
   let automotive: ContextState?
-  let earlierTime: ContextState?
-  let normalTime: ContextState?
-  let laterTime: ContextState?
 }
 
 public enum StateDepth: Int {
@@ -315,10 +319,22 @@ public enum EventTiming {
   case upon
 }
 
+public enum ContextTimeNormality {
+  case any
+  case earlierThanNormal
+  case laterThanNormal
+}
+
+public enum ContextDurationNormality {
+  case any
+  case longerThanNormal
+}
+
 public enum Context {
   case any
-  case arrivedAt(type: PlaceType)
-  case departedFrom(type: PlaceType)
+  case arrivedAt(type: PlaceType, normality: ContextTimeNormality)
+  case departedFrom(type: PlaceType, normality: ContextTimeNormality)
+  case atPlace(type: PlaceType, timeNormality: ContextTimeNormality, durationNormality: ContextTimeNormality)
 //  case beforeDepartFrom(type: PlaceType)
   case onTrip(type: TripType, from: PlaceType, to: PlaceType)
   case onWifi
@@ -339,9 +355,6 @@ public enum Context {
   case notCycling
   case automotive
   case notAutomotive
-  case earlierTime
-  case normalTime
-  case laterTime
 }
 
 public struct ContextEvent {
