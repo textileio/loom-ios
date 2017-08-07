@@ -49,7 +49,7 @@ struct WifiVisitsEvent: CustomStringConvertible {
   }
 }
 
-protocol WifiVisitsProvider {
+protocol WifiVisitsProvider: Updatable {
   var events: Observable<WifiVisitsEvent> { get }
   func start()
   func stop()

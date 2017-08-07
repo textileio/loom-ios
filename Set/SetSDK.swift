@@ -134,6 +134,10 @@ public class SetSDK {
 
   private var running = false
 
+  internal let pushReceived = PublishSubject<Void>()
+
+  fileprivate var updatables: [Updatable] = []
+
   fileprivate init() {}
 
   internal func getPoints() -> Observable<([Point], RealmChangeset?)> {
@@ -516,20 +520,26 @@ public class SetSDK {
       })
       .addDisposableTo(disposeBag)
 
+    // Add any Updatable things from the Configuration to updatables
+    //--------------------------------------------------------------------------------------
+    updatables.append(configuration.activityRecordProvider)
+    updatables.append(configuration.wifiVisitsProvider)
+
     // Trigger features and models
     //--------------------------------------------------------------------------------------
+    let triggers = [
+      configuration.visitsProvider.events.map { _ in () },
+      configuration.routeProvider.locationData.map { _ in () },
+      pushReceived.asObservable()
+    ]
+    Observable.merge(triggers)
+      .bind { [unowned self] _ in
+        self.updatables.forEach { $0.update() }
 
-    // TODO: Figure out how to update everything
-    // Issue #181
-//    rawLocationData
-//      .subscribe(onNext: { [weak self] _ in
-//        guard let `self` = self else { return }
-//        self.featureManager.next()
-//
-//        // Update current dwell time
-//        self.currentDwellTime.value = SetSDK.getDwellTimeDuration()
-//      })
-//      .addDisposableTo(disposeBag)
+        // Update current dwell time
+        self.currentDwellTime.value = SetSDK.getDwellTimeDuration()
+      }
+      .disposed(by: disposeBag)
 
     // Touch user server-side every hour
     //--------------------------------------------------------------------------------------
@@ -627,6 +637,7 @@ public class SetSDK {
     let featureCollection = realm.value?.object(ofType: RealmFeatureCollection.self, forPrimaryKey: "feature_state")
       .flatMap { SetFeatureCollection(persisted: $0) }
     featureManager = FeatureManager(featureCollection: featureCollection)
+    updatables.append(featureManager)
 
     // Create nets
     let durationFF5BinNetConfig = DurationFF5BinNetConfig()
