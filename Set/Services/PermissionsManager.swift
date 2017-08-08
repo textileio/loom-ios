@@ -8,6 +8,8 @@ class PermissionsManager {
   private let activityManager = CMMotionActivityManager()
   private let queue = OperationQueue()
 
+  private let locationManager = CLLocationManager()
+
   func check() {
 
     // Background app refresh (can we process silent push?)
