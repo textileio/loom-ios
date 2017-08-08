@@ -31,22 +31,34 @@ class ProductionActivityRecordProvider: ActivityRecordProvider {
     query()
   }
 
-  func queryActivityStarting(from start: Date, to end: Date, withHandler handler: @escaping (ArraySlice<ActivityRecord>) -> Void) {
-    guard start < end else {
-      handler([])
-      return
-    }
-    query { [unowned self] in
-      guard let startIndex: Int = self.activityRecords.index(where: { record in
-        record.timestamp >= start
-      }) else {
-        handler([])
-        return
+  func queryActivityStarting(from start: Date, to end: Date, forceUpdate: Bool = false, withHandler handler: @escaping (ArraySlice<ActivityRecord>) -> Void) {
+    if forceUpdate {
+      query { [unowned self] in
+        handler(self.getResults(from: start, to: end))
       }
-      let endIndex: Int = self.activityRecords.index(where: { record in
-        record.timestamp > end
-      }) ?? self.activityRecords.count - 1
-      handler(self.activityRecords[startIndex...endIndex])
+    } else {
+      handler(getResults(from: start, to: end))
+    }
+  }
+
+  private func getResults(from start: Date, to end: Date) -> ArraySlice<ActivityRecord> {
+    guard start <= end else {
+      return []
+    }
+    guard let startIndex: Int = self.activityRecords.index(where: { record in
+      record.timestamp >= start
+    }) else {
+      return []
+    }
+    let endIndex: Int = self.activityRecords.index(where: { record in
+      record.timestamp > end
+    }) ?? self.activityRecords.count - 1
+
+    let endRecord = activityRecords[endIndex]
+    if end >= endRecord.timestamp {
+      return self.activityRecords[startIndex...endIndex]
+    } else {
+      return self.activityRecords[startIndex..<endIndex]
     }
   }
 
