@@ -448,7 +448,7 @@ public class SetSDK {
       configuration.routeProvider.locationData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist activity record provider data (new ActivityRecords)
-      configuration.activityRecordProvider.updates.subscribe(mapper.bulkWriter()).addDisposableTo(disposeBag)
+      configuration.activityRecordProvider.updates.observeOn(MainScheduler.asyncInstance).subscribe(mapper.bulkWriter()).addDisposableTo(disposeBag)
 
       // Persist trip monitor route and activity updates (new and changed Points, changed ActivityRecords)
       locationState.tripMonitor.routeUpdates.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
