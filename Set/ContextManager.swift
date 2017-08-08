@@ -95,17 +95,88 @@ internal final class ContextManager {
       case .any:
         break
 
-      case .arrivedAt(let type):
-        guard
-          let place = state.arrival?.place,
-          match(placeType: type, place: place)
-          else { return false }
+      case .arrivedAt(let type, let normality):
+        switch normality {
+        case .any:
+          guard
+            let place = state.arrival?.place,
+            match(placeType: type, place: place)
+            else { return false }
+        case .normal:
+          guard
+            let place = state.normalArrival?.place,
+            match(placeType: type, place: place)
+            else { return false }
+        case .earlierThanNormal:
+          guard
+            let place = state.earlyArrival?.place,
+            match(placeType: type, place: place)
+            else { return false }
+        case .laterThanNormal:
+          guard
+            let place = state.lateArrival?.place,
+            match(placeType: type, place: place)
+            else { return false }
+        }
 
-      case .departedFrom(let type):
-        guard
-          let place = state.departure?.place,
-          match(placeType: type, place: place)
-          else { return false }
+      case .departedFrom(let type, let normality):
+        switch normality {
+        case .any:
+          guard
+            let place = state.departure?.place,
+            match(placeType: type, place: place)
+            else { return false }
+        case .normal:
+          guard
+            let place = state.normalDeparture?.place,
+            match(placeType: type, place: place)
+            else { return false }
+        case .earlierThanNormal:
+          guard
+            let place = state.earlyDeparture?.place,
+            match(placeType: type, place: place)
+            else { return false }
+        case .laterThanNormal:
+          guard
+            let place = state.lateDeparture?.place,
+            match(placeType: type, place: place)
+            else { return false }
+        }
+
+      case .atPlace(let type, let timeNormality, let durationNormality):
+        var timeOkay: Bool = false
+        var durationOkay: Bool = false
+        switch durationNormality {
+        case .any:
+          durationOkay = true
+        case .normal:
+          if let place = state.atPlaceNormalDuration?.place, match(placeType: type, place: place) {
+            durationOkay = true
+          }
+        case .longerThanNormal:
+          if let place = state.atPlaceLonger?.place, match(placeType: type, place: place) {
+            durationOkay = true
+          }
+        }
+        switch timeNormality {
+        case .any:
+          if let place = state.atPlace?.place, match(placeType: type, place: place) {
+            timeOkay = true
+          }
+        case .normal:
+          if let place = state.atPlaceNormalTime?.place, match(placeType: type, place: place) {
+            timeOkay = true
+          }
+        case .earlierThanNormal:
+          if let place = state.atPlaceEarly?.place, match(placeType: type, place: place) {
+            timeOkay = true
+          }
+        case .laterThanNormal:
+          if let place = state.atPlaceLate?.place, match(placeType: type, place: place) {
+            timeOkay = true
+          }
+        }
+        guard timeOkay && durationOkay else { return false }
 
       case let .onTrip(type, from, to):
         guard
@@ -176,7 +247,19 @@ internal final class ContextManager {
   func next(_ features: [String : SetFeature]) {
     let lastState = latestStateCollection.value
     var arrival: PlaceContextState?
+    var earlyArrival: PlaceContextState?
+    var normalArrival: PlaceContextState?
+    var lateArrival: PlaceContextState?
     var departure: PlaceContextState?
+    var earlyDeparture: PlaceContextState?
+    var normalDeparture: PlaceContextState?
+    var lateDeparture: PlaceContextState?
+    var atPlace: PlaceContextState?
+    var atPlaceEarly: PlaceContextState?
+    var atPlaceNormalTime: PlaceContextState?
+    var atPlaceLate: PlaceContextState?
+    var atPlaceNormalDuration: PlaceContextState?
+    var atPlaceLonger: PlaceContextState?
     var trip: TripContextState?
     var wifi: ContextState?
     var cell: ContextState?
@@ -195,7 +278,59 @@ internal final class ContextManager {
                         location: CLLocationCoordinate2D(latitude: place.median[1],
                                                          longitude: place.median[0]),
                         label: place.label)
+
+      // Update arrival
       arrival = PlaceContextState(name: "arrival", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+
+      // Handle arrival time normality
+      let arrivalTiming = features[FeatureType.arrivalTiming.rawValue]
+
+      // Update arrival time normality types
+      if let arrivalTiming = arrivalTiming {
+        if arrivalTiming.intVector[0] == 1 {
+          let start: Date = lastState?.earlyArrival?.bounds.rawBounds.start ?? Date()
+          earlyArrival = PlaceContextState(name: "earlyArrival", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+        } else if arrivalTiming.intVector[1] == 1 {
+          let start: Date = lastState?.normalArrival?.bounds.rawBounds.start ?? Date()
+          normalArrival = PlaceContextState(name: "normalArrival", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+        } else if arrivalTiming.intVector[2] == 1 {
+          let start: Date = lastState?.lateArrival?.bounds.rawBounds.start ?? Date()
+          lateArrival = PlaceContextState(name: "lateArrival", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+        }
+      }
+
+      // Update at place
+      atPlace = PlaceContextState(name: "atPlace", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+
+      // Handle at place time normality
+      let placeTimeNormality = features[FeatureType.placeTimeNormality.rawValue]
+
+      // Update at place time normality types
+      if let placeTimeNormality = placeTimeNormality {
+        if placeTimeNormality.intVector[0] == 1 {
+          let start: Date = lastState?.atPlaceEarly?.bounds.rawBounds.start ?? Date()
+          atPlaceEarly = PlaceContextState(name: "atPlaceEarly", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+        } else if placeTimeNormality.intVector[1] == 1 {
+          let start: Date = lastState?.atPlaceNormalTime?.bounds.rawBounds.start ?? Date()
+          atPlaceNormalTime = PlaceContextState(name: "atPlaceNormalTime", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+        } else if placeTimeNormality.intVector[2] == 1 {
+          let start: Date = lastState?.atPlaceLate?.bounds.rawBounds.start ?? Date()
+          atPlaceLate = PlaceContextState(name: "atPlaceLate", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+        }
+      }
+
+      // Handle at place duration normality
+      let isDwellingLonger = features[FeatureType.isDwellingLonger.rawValue]
+
+      // Update at place duration normality types
+      if let isDwellingLonger = isDwellingLonger, isDwellingLonger.intVector[0] == 0 {
+        let start: Date = lastState?.atPlaceNormalDuration?.bounds.rawBounds.start ?? Date()
+        atPlaceNormalDuration = PlaceContextState(name: "atPlaceNormalDuration", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+      } else {
+        let start: Date = lastState?.atPlaceLonger?.bounds.rawBounds.start ?? Date()
+        atPlaceLonger = PlaceContextState(name: "atPlaceLonger", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+      }
+
     }
 
     if case .trip(let start, let place, _) = SetSDK.instance.locationState.currentState.value {
@@ -203,8 +338,28 @@ internal final class ContextManager {
                         location: CLLocationCoordinate2D(latitude: place.median[1],
                                                          longitude: place.median[0]),
                         label: place.label)
+
+      // Update departure
       departure = PlaceContextState(name: "departure", bounds: .current(start: start, end: nil), confidence: 1, place: place)
 
+      // Handle departure time normality
+      let departureTiming = features[FeatureType.departureTiming.rawValue]
+
+      // Update departure time normality types
+      if let departureTiming = departureTiming {
+        if departureTiming.intVector[0] == 1 {
+          let start: Date = lastState?.earlyDeparture?.bounds.rawBounds.start ?? Date()
+          earlyDeparture = PlaceContextState(name: "earlyDeparture", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+        } else if departureTiming.intVector[1] == 1 {
+          let start: Date = lastState?.normalDeparture?.bounds.rawBounds.start ?? Date()
+          normalDeparture = PlaceContextState(name: "normalDeparture", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+        } else if departureTiming.intVector[2] == 1 {
+          let start: Date = lastState?.lateDeparture?.bounds.rawBounds.start ?? Date()
+          lateDeparture = PlaceContextState(name: "lateDeparture", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+        }
+      }
+
+      // Update trip
       let tripMode: TripMode = TripMode(rawValue: SetSDK.instance.locationState.tripMonitor.pimaryMode.description) ?? .unknown
       let tripDistance = SetSDK.instance.locationState.tripMonitor.distance
       let currentTrip = Trip(id: UUID().uuidString, start: place, distance: tripDistance, mode: tripMode)
@@ -283,7 +438,19 @@ internal final class ContextManager {
     latestStateCollection.value = ContextStateCollection(id: "context_state",
                                                          created: Date(),
                                                          arrival: arrival,
+                                                         earlyArrival: earlyArrival,
+                                                         normalArrival: normalArrival,
+                                                         lateArrival: lateArrival,
                                                          departure: departure,
+                                                         earlyDeparture: earlyDeparture,
+                                                         normalDeparture: normalDeparture,
+                                                         lateDeparture: lateDeparture,
+                                                         atPlace: atPlace,
+                                                         atPlaceEarly: atPlaceEarly,
+                                                         atPlaceNormalTime: atPlaceNormalTime,
+                                                         atPlaceLate: atPlaceLate,
+                                                         atPlaceNormalDuration: atPlaceNormalDuration,
+                                                         atPlaceLonger: atPlaceLonger,
                                                          trip: trip,
                                                          wifi: wifi,
                                                          cell: cell,

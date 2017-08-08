@@ -22,6 +22,30 @@ internal struct FeatureGenerator {
   }
 
   /**
+  SetFeature Generator: Categorical feature that encodes if a user has arrived earlier, as usual, or later than usual
+  e.g. [1.0, 0.0, 0.0] indicates that the user arrived at a place earlier than normal, with normal being
+  [0.0, 1.0, 0.0] and later than normal being [0.0, 0.0, 1.0].
+   */
+  static func arrivalTiming(_ date: Date?, withPlaceId placeId: String?, name: String) -> SetFeature? {
+    // TODO: Should probably test this for edge cases that might wraparound?
+    guard
+      let placeId = placeId,
+      let checkIn = SetSDK.instance.checkInSketch.find(byAssociation: placeId),
+      let date = date
+      else { return nil }
+    let X = SetSDK.instance.checkInSketch.valueOf(date, inTimeZone: checkIn.timeZone)
+    let cdf = checkIn.cdf(X) // Cumulative probability
+
+    return SetFeature(name: name,
+                      created: Date(),
+                      header: ["arrival_timing"],
+                      values: [X, cdf],
+                      vector: [cdf <= 0.05 ? 1.0 : 0.0, 0.05 < cdf && cdf < 0.95 ? 1.0 : 0.0, cdf >= 0.95 ? 1.0 : 0.0],
+                      version: 1,
+                      association: placeId)
+  }
+
+  /**
    SetFeature generator: different state of battery,
    - returns: [Double] 5 count long. 4 one-hot columns and a 5th double.
      first 4 bins indicate the battery states of,
@@ -83,6 +107,30 @@ internal struct FeatureGenerator {
   }
 
   /**
+  SetFeature Generator: Categorical feature that encodes if a user has left earlier, as usual, or later than normal
+  e.g. [1.0, 0.0, 0.0] indicates that the user departed a place earlier than normal, with normal being
+  [0.0, 1.0, 0.0] and later than normal being [0.0, 0.0, 1.0].
+   */
+  static func departureTiming(_ date: Date?, withPlaceId placeId: String?, name: String) -> SetFeature? {
+    // TODO: Should probably test this for edge cases that might wraparound?
+    guard
+      let placeId = placeId,
+      let checkOut = SetSDK.instance.checkOutSketch.find(byAssociation: placeId),
+      let date = date
+      else { return nil }
+    let X = SetSDK.instance.checkOutSketch.valueOf(date, inTimeZone: checkOut.timeZone)
+    let cdf = checkOut.cdf(X) // Cumulative probability
+
+    return SetFeature(name: name,
+                      created: Date(),
+                      header: ["departure_timing"],
+                      values: [X, cdf],
+                      vector: [cdf <= 0.05 ? 1.0 : 0.0, 0.05 < cdf && cdf < 0.95 ? 1.0 : 0.0, cdf >= 0.95 ? 1.0 : 0.0],
+                      version: 1,
+                      association: placeId)
+  }
+
+  /**
    SetFeature Generator: relative frequency for 3-hour bin in the day
    - returns: [Double] 8 count in size, each bin is a 3 hour segment
    e.g. [0.0, 0.0, 0.0, 0.6, 0.4, 0.0, 0.0, 0.0] indicates that
@@ -108,6 +156,42 @@ internal struct FeatureGenerator {
                       association: placeId)
   }
 
+  static func dwellDuration(_ duration: TimeInterval?, withPlaceId placeId: String?, name: String) -> SetFeature? {
+    let bins = [0.0, 900.0, 3600.0, 28800.0, 57600.0]
+    guard
+      let placeId = placeId,
+      let duration = duration,
+      let encoded = SetSDK.instance.dwellTimesSketch.encode(id: placeId, duration: duration, bins: bins)
+      else { return nil }
+    return SetFeature(name: name,
+                      created: Date(),
+                      header: bins.map { String($0) },
+                      values: encoded.0,
+                      vector: encoded.1,
+                      version: 1,
+                      association: placeId)
+  }
+
+  static func dwellEnd(_ end: Date?, withPlaceId placeId: String?, name: String) -> SetFeature? {
+    guard
+      let placeId = placeId,
+      let end = end
+      else { return nil }
+    return BasicFeatureGenerator.feature(fromDate: end,
+                                         name: name,
+                                         association: placeId)
+  }
+
+  static func dwellStart(_ start: Date?, withPlaceId placeId: String?, name: String) -> SetFeature? {
+    guard
+      let placeId = placeId,
+      let start = start
+      else { return nil }
+    return BasicFeatureGenerator.feature(fromDate: start,
+                                         name: name,
+                                         association: placeId)
+  }
+
   static func elevenToThreeProportion(withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard
       let placeId = placeId,
@@ -119,6 +203,27 @@ internal struct FeatureGenerator {
                                          name: name,
                                          header: ["eleven_to_three"],
                                          association: placeId)
+  }
+
+  /**
+  SetFeature Generator: Categorical feature that encodes if user is at a place longer than their normal dwell times
+  - returns: [Double] 1 count in size
+  e.g. [1.0] indicates that the user is currently dwelling at a place longer than 95% of previous dwell times
+  */
+  static func isDwellingLonger(_ duration: TimeInterval?, withPlaceId placeId: String?, name: String) -> SetFeature? {
+    guard let durationsSketch = SetSDK.instance.durationsSketch else { return nil }
+    guard let placeId = placeId, let durations = durationsSketch.find(byAssociation: placeId) else { return nil }
+    // TODO: Test to see if using cdf is more appropriate?
+    let quant = durations.quantiles(0.95) ?? 0.0
+    let duration = duration ?? 0.0
+
+    return SetFeature(name: name,
+                      created: Date(),
+                      header: ["is_dwellling_longer"],
+                      values: [duration],
+                      vector: [duration > quant ? 1.0 : 0.0],
+                      version: 1,
+                      association: placeId)
   }
 
   /**
@@ -205,6 +310,27 @@ internal struct FeatureGenerator {
   }
 
   /**
+  SetFeature Generator: Categorical feature that encodes if user is at a place outside their normal times
+  - returns: [Double] 3 count in size
+  e.g. [1.0, 0.0, 0.0] indicates that the user is currently dwelling at a place earlier than normal, with normal being
+  [0.0, 1.0, 0.0] and later than normal being [0.0, 0.0, 1.0].
+   */
+  static func placeTimeNormality(fromDate date: Date, withPlaceId placeId: String?, name: String) -> SetFeature? {
+    // TODO: Should probably test this for edge cases that might wraparound?
+    guard let occurrencesSketch = SetSDK.instance.occurrencesSketch else { return nil }
+    guard let placeId = placeId, let occurrences = occurrencesSketch.find(byAssociation: placeId) else { return nil }
+    let X = occurrencesSketch.valueOf(date, inTimeZone: occurrences.timeZone)
+    let cdf = occurrences.cdf(X) // Cumulative probability
+    return SetFeature(name: name,
+                      created: Date(),
+                      header: ["place_time_normality"],
+                      values: [X, cdf],
+                      vector: [cdf <= 0.05 ? 1.0 : 0.0, 0.05 < cdf && cdf < 0.95 ? 1.0 : 0.0, cdf >= 0.95 ? 1.0 : 0.0],
+                      version: 1,
+                      association: placeId)
+  }
+
+  /**
    SetFeature Generator
    - returns wifi: 0 if no wifi, 1 if wifi connection
    - returns cell: 0 if no cell, 1 if cell connection
@@ -222,42 +348,6 @@ internal struct FeatureGenerator {
                                          header: ["wifi", "wwan"],
                                          association: placeId)
 
-  }
-
-  static func dwellDuration(_ duration: TimeInterval?, withPlaceId placeId: String?, name: String) -> SetFeature? {
-    let bins = [0.0, 900.0, 3600.0, 28800.0, 57600.0]
-    guard
-      let placeId = placeId,
-      let duration = duration,
-      let encoded = SetSDK.instance.dwellTimesSketch.encode(id: placeId, duration: duration, bins: bins)
-      else { return nil }
-    return SetFeature(name: name,
-                      created: Date(),
-                      header: bins.map { String($0) },
-                      values: encoded.0,
-                      vector: encoded.1,
-                      version: 1,
-                      association: placeId)
-  }
-
-  static func dwellEnd(_ end: Date?, withPlaceId placeId: String?, name: String) -> SetFeature? {
-    guard
-      let placeId = placeId,
-      let end = end
-      else { return nil }
-    return BasicFeatureGenerator.feature(fromDate: end,
-                                         name: name,
-                                         association: placeId)
-  }
-
-  static func dwellStart(_ start: Date?, withPlaceId placeId: String?, name: String) -> SetFeature? {
-    guard
-      let placeId = placeId,
-      let start = start
-      else { return nil }
-    return BasicFeatureGenerator.feature(fromDate: start,
-                                         name: name,
-                                         association: placeId)
   }
 
   /**
