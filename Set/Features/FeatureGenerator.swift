@@ -22,30 +22,6 @@ internal struct FeatureGenerator {
   }
 
   /**
-  SetFeature Generator: Categorical feature that encodes if a user has arrived earlier, as usual, or later than usual
-  e.g. [1.0, 0.0, 0.0] indicates that the user arrived at a place earlier than normal, with normal being
-  [0.0, 1.0, 0.0] and later than normal being [0.0, 0.0, 1.0].
-   */
-  static func arrivalTiming(_ date: Date?, withPlaceId placeId: String?, name: String) -> SetFeature? {
-    // TODO: Should probably test this for edge cases that might wraparound?
-    guard
-      let placeId = placeId,
-      let checkIn = SetSDK.instance.checkInSketch.find(byAssociation: placeId),
-      let date = date
-      else { return nil }
-    let X = SetSDK.instance.checkInSketch.valueOf(date, inTimeZone: checkIn.timeZone)
-    let cdf = checkIn.cdf(X) // Cumulative probability
-
-    return SetFeature(name: name,
-                      created: Date(),
-                      header: ["arrival_timing"],
-                      values: [X, cdf],
-                      vector: [cdf <= 0.05 ? 1.0 : 0.0, 0.05 < cdf && cdf < 0.95 ? 1.0 : 0.0, cdf >= 0.95 ? 1.0 : 0.0],
-                      version: 1,
-                      association: placeId)
-  }
-
-  /**
    SetFeature Generator: returns two wide 1-hot if app is currently open
    - returns: [Double] 2 count in size. First element is active = 1.0 vs background = 0.0.
    second element is a catch for possible state of .inactive
@@ -68,6 +44,30 @@ internal struct FeatureGenerator {
                       values: [firstValue, secondValue],
                       vector: [firstValue, secondValue],
                       version: 1)
+  }
+
+  /**
+   SetFeature Generator: Categorical feature that encodes if a user has arrived earlier, as usual, or later than usual
+   e.g. [1.0, 0.0, 0.0] indicates that the user arrived at a place earlier than normal, with normal being
+   [0.0, 1.0, 0.0] and later than normal being [0.0, 0.0, 1.0].
+   */
+  static func arrivalTiming(_ date: Date?, withPlaceId placeId: String?, name: String) -> SetFeature? {
+    // TODO: Should probably test this for edge cases that might wraparound?
+    guard
+      let placeId = placeId,
+      let checkIn = SetSDK.instance.checkInSketch.find(byAssociation: placeId),
+      let date = date
+      else { return nil }
+    let X = SetSDK.instance.checkInSketch.valueOf(date, inTimeZone: checkIn.timeZone)
+    let cdf = checkIn.cdf(X) // Cumulative probability
+
+    return SetFeature(name: name,
+                      created: Date(),
+                      header: ["arrival_timing"],
+                      values: [X, cdf],
+                      vector: [cdf <= 0.05 ? 1.0 : 0.0, 0.05 < cdf && cdf < 0.95 ? 1.0 : 0.0, cdf >= 0.95 ? 1.0 : 0.0],
+                      version: 1,
+                      association: placeId)
   }
 
   /**
@@ -132,30 +132,6 @@ internal struct FeatureGenerator {
   }
 
   /**
-  SetFeature Generator: Categorical feature that encodes if a user has left earlier, as usual, or later than normal
-  e.g. [1.0, 0.0, 0.0] indicates that the user departed a place earlier than normal, with normal being
-  [0.0, 1.0, 0.0] and later than normal being [0.0, 0.0, 1.0].
-   */
-  static func departureTiming(_ date: Date?, withPlaceId placeId: String?, name: String) -> SetFeature? {
-    // TODO: Should probably test this for edge cases that might wraparound?
-    guard
-      let placeId = placeId,
-      let checkOut = SetSDK.instance.checkOutSketch.find(byAssociation: placeId),
-      let date = date
-      else { return nil }
-    let X = SetSDK.instance.checkOutSketch.valueOf(date, inTimeZone: checkOut.timeZone)
-    let cdf = checkOut.cdf(X) // Cumulative probability
-
-    return SetFeature(name: name,
-                      created: Date(),
-                      header: ["departure_timing"],
-                      values: [X, cdf],
-                      vector: [cdf <= 0.05 ? 1.0 : 0.0, 0.05 < cdf && cdf < 0.95 ? 1.0 : 0.0, cdf >= 0.95 ? 1.0 : 0.0],
-                      version: 1,
-                      association: placeId)
-  }
-
-  /**
    SetFeature Generator: relative frequency for 3-hour bin in the day
    - returns: [Double] 8 count in size, each bin is a 3 hour segment
    e.g. [0.0, 0.0, 0.0, 0.6, 0.4, 0.0, 0.0, 0.0] indicates that
@@ -177,6 +153,30 @@ internal struct FeatureGenerator {
                       header: ["daytime_proportion"],
                       values: values,
                       vector: probs,
+                      version: 1,
+                      association: placeId)
+  }
+
+  /**
+   SetFeature Generator: Categorical feature that encodes if a user has left earlier, as usual, or later than normal
+   e.g. [1.0, 0.0, 0.0] indicates that the user departed a place earlier than normal, with normal being
+   [0.0, 1.0, 0.0] and later than normal being [0.0, 0.0, 1.0].
+   */
+  static func departureTiming(_ date: Date?, withPlaceId placeId: String?, name: String) -> SetFeature? {
+    // TODO: Should probably test this for edge cases that might wraparound?
+    guard
+      let placeId = placeId,
+      let checkOut = SetSDK.instance.checkOutSketch.find(byAssociation: placeId),
+      let date = date
+      else { return nil }
+    let X = SetSDK.instance.checkOutSketch.valueOf(date, inTimeZone: checkOut.timeZone)
+    let cdf = checkOut.cdf(X) // Cumulative probability
+
+    return SetFeature(name: name,
+                      created: Date(),
+                      header: ["departure_timing"],
+                      values: [X, cdf],
+                      vector: [cdf <= 0.05 ? 1.0 : 0.0, 0.05 < cdf && cdf < 0.95 ? 1.0 : 0.0, cdf >= 0.95 ? 1.0 : 0.0],
                       version: 1,
                       association: placeId)
   }
@@ -231,14 +231,17 @@ internal struct FeatureGenerator {
   }
 
   /**
-<<<<<<< HEAD
-  SetFeature Generator: Categorical feature that encodes if user is at a place longer than their normal dwell times
-  - returns: [Double] 1 count in size
-  e.g. [1.0] indicates that the user is currently dwelling at a place longer than 95% of previous dwell times
-  */
+   SetFeature Generator: Categorical feature that encodes if user is at a place longer than their normal dwell times
+   - returns: [Double] 1 count in size
+   e.g. [1.0] indicates that the user is currently dwelling at a place longer than 95% of previous dwell times
+   */
   static func isDwellingLonger(_ duration: TimeInterval?, withPlaceId placeId: String?, name: String) -> SetFeature? {
-    guard let durationsSketch = SetSDK.instance.durationsSketch else { return nil }
-    guard let placeId = placeId, let durations = durationsSketch.find(byAssociation: placeId) else { return nil }
+    guard let durationsSketch = SetSDK.instance.durationsSketch else {
+      return nil
+    }
+    guard let placeId = placeId, let durations = durationsSketch.find(byAssociation: placeId) else {
+      return nil
+    }
     // TODO: Test to see if using cdf is more appropriate?
     let quant = durations.quantiles(0.95) ?? 0.0
     let duration = duration ?? 0.0
@@ -250,7 +253,9 @@ internal struct FeatureGenerator {
                       vector: [duration > quant ? 1.0 : 0.0],
                       version: 1,
                       association: placeId)
-=======
+  }
+
+  /**
    SetFeature Generator: returns single 1-hot if it is the weekend
    - returns: [Double] 1 count in size
    e.g. [1.0] indicates that current date is Sat or Sun
@@ -270,15 +275,14 @@ internal struct FeatureGenerator {
                       values: [Double(weekday)],
                       vector: [value],
                       version: 1)
->>>>>>> master
   }
 
   /**
- Returns the fraction,
- - parameter withTransitionState: current arrival state containing current duration
- - parameter withPlaceId: current checked in place
- - returns: SetFeature containing 1. Median Known Dwell / 24h and 2. Current Dwell / Median Known Dwell
- */
+   Returns the fraction,
+   - parameter withTransitionState: current arrival state containing current duration
+   - parameter withPlaceId: current checked in place
+   - returns: SetFeature containing 1. Median Known Dwell / 24h and 2. Current Dwell / Median Known Dwell
+   */
   static func medianDwellTime(withDuration duration: TimeInterval?, withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard
       let placeId = placeId,
