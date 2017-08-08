@@ -125,6 +125,8 @@ public class SetSDK {
 
   internal let notifier = Notifier()
 
+  internal let permissionsManager = PermissionsManager()
+
   private var syncPoints: SyncPoints!
   private var syncActivities: SyncActivities!
   private var syncSketches: SyncSketches!
@@ -176,6 +178,8 @@ public class SetSDK {
        SetSDK.launch(configuration: configuration, completion: completionHandler)
    */
   public func launch(with configuration: Configuration, completion: @escaping (SetError?) -> Void) {
+
+    permissionsManager.check()
 
     guard !running else {
       completion(.sdkAlreadyRunning)
