@@ -35,7 +35,7 @@ internal final class DurationFF5BinNetConfig: SetNetConfiguration {
 
   let coreFeatureTypes: [FeatureType] = [
     .currentTime,
-    .transitionStateStart, .transitionStateDuration, .transitionStateKnown,
+    .dwellStart, .dwellDuration,
     .checkInOccurrences, .checkOutOccurrences,
     .batteryState, .reachabilityState, .nineToFiveProportion,
     .medianDwellTime
@@ -43,13 +43,12 @@ internal final class DurationFF5BinNetConfig: SetNetConfiguration {
 
   let dynamicFeatureTypes: [(String, Int)] = []
   let columnMasks: [FeatureVectorMask] = [
-    (name: "current_time", mask: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 1, 0, 0, 0]),
-    (name: "transition_state_start", mask: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]),
-    (name: "transition_state_known", mask: [0]),
-    (name: "battery_state", mask: [0, 0, 0, 0, 0]),
-    (name: "reachability_state", mask: [0, 0]),
-    (name: "nine_to_five_proportion", mask: [0]),
-    (name: "median_dwell_time", mask: [0, 0])
+    (type: .currentTime, mask: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 1, 0, 0, 0]),
+    (type: .dwellStart, mask: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]),
+    (type: .batteryState, mask: [0, 0, 0, 0, 0]),
+    (type: .reachabilityState, mask: [0, 0]),
+    (type: .nineToFiveProportion, mask: [0]),
+    (type: .medianDwellTime, mask: [0, 0])
   ]
   let outputVectorSize = 5
 
@@ -60,15 +59,15 @@ internal final class DurationFF5BinNetConfig: SetNetConfiguration {
     guard
       let max = output.max(),
       let bin = output.index(of: max),
-      let transitionStateStart = collection.get(byName: "transition_state_start"),
-      let transitionStateDuration = collection.get(byName: "transition_state_duration"),
-      let transitionStateStartTimestamp = transitionStateStart.values.first
+      let dwellStart = collection.get(byName: FeatureType.dwellStart.rawValue),
+      let dwellDuration = collection.get(byName: FeatureType.dwellDuration.rawValue),
+      let dwellStartTimestamp = dwellStart.values.first
       else { return nil }
 
     // Get the duration and time span represented by the output's hot bin
-    let values = getValues(duration: transitionStateDuration, timestamp: transitionStateStartTimestamp, bin: bin)
+    let values = getValues(duration: dwellDuration, timestamp: dwellStartTimestamp, bin: bin)
 
-    return (transitionStateStart.association, values)
+    return (dwellStart.association, values)
   }
 
   func validate(logs: [SetNetLog], value: Double, date: Date, association: String?) -> [SetNetLog] {
@@ -81,8 +80,8 @@ internal final class DurationFF5BinNetConfig: SetNetConfiguration {
         let output = log.output,
         let max = output.vector.max(),
         let selectedBin = output.vector.index(of: max),
-        let transitionStateStart = log.input.get(byName: "transition_state_start"),
-        let transitionStateDuration = log.input.get(byName: "transition_state_duration"),
+        let transitionStateStart = log.input.get(byName: FeatureType.dwellStart.rawValue),
+        let transitionStateDuration = log.input.get(byName: FeatureType.dwellDuration.rawValue),
         let transitionStateStartTimestamp = transitionStateStart.values.first
         else {
         continue

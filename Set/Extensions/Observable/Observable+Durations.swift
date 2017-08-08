@@ -15,7 +15,7 @@ extension ObservableType where Self.E == SketchUpdate<Transition> {
         }
 
         let mergeDurationUpdates = transitionsUpdate.merged.map { merge -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) in
-          let result = durationsSketch.merge(merge.0.id, withId: merge.1.id)
+          let result = durationsSketch.merge(merge.updated.id, withId: merge.removed.id)
           return result
         }
         
@@ -39,7 +39,7 @@ extension ObservableType where Self.E == SketchUpdate<Cluster> {
     return self
       .flatMap { placesSketchUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
         let mergeDurationUpdates = placesSketchUpdate.merged.map { merge in
-          return sketch.merge(merge.0.id, withId: merge.1.id)
+          return sketch.merge(merge.updated.id, withId: merge.removed.id)
         }
         return Observable.from(mergeDurationUpdates)
       }
@@ -57,12 +57,11 @@ extension ObservableType where Self.E == SketchUpdate<Cluster> {
   }
 }
 
-extension ObservableType where Self.E == SetTransitionState {
-  func syncDuration(to sketch: Durations, forType type: Histogram.ContainerType) -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
+extension ObservableType where Self.E == DwellSummary {
+  func syncDuration(to sketch: Durations) -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
     return self
-      .flatMap { state -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
-        guard let id = state.id  else { return Observable.empty() }
-        return sketch.add(DurationsInput(id: id, duration: state.duration, type: .dwelltimes))
-      }
+      .flatMap { dwellSummary in
+        return sketch.add(DurationsInput(id: dwellSummary.place.id, duration: dwellSummary.duration, type: .dwelltimes))
+    }
   }
 }

@@ -5,14 +5,11 @@ import RxSwift
 struct OccurrencesInput {
   let id: String
   let date: Date
-  // The Seconds offset from GMT, used for converting to and from the X axis based on Place localtime
-  let offset: Int
   let type: Histogram.ContainerType
 
-  init(id: String, date: Date, offset: Int, type: Histogram.ContainerType) {
+  init(id: String, date: Date, type: Histogram.ContainerType) {
     self.id = id
     self.date = date
-    self.offset = offset
     self.type = type
   }
 }
@@ -23,27 +20,25 @@ enum OccurrencesBasis {
   case weekday
 }
 
-private func getSecondOfWeek(_ fromDate: Date, withOffset offset: Int) -> Double {
-  let interval = fromDate.timeIntervalSince1970
-  var calendar = Calendar.current
-  calendar.timeZone = TimeZone(secondsFromGMT: offset)!
-  let startOfWeek = calendar.date(from: calendar.dateComponents([.yearForWeekOfYear,
-                                                                 .weekOfYear],
-                                                                from: fromDate))?.timeIntervalSince1970
-  return interval - (startOfWeek ?? 0)
+private func getSecondOfWeek(fromDate date: Date, inTimeZone timeZone: TimeZone) -> Double {
+  var cal = Calendar(identifier: .gregorian)
+  cal.timeZone = timeZone
+  let components = cal.dateComponents([.yearForWeekOfYear, .weekOfYear], from: date)
+  let beginningOfWeek = cal.date(from: components)!
+  return date.timeIntervalSince(beginningOfWeek)
 }
 
-private func getSecondOfDay(_ fromDate: Date, withOffset offset: Int) -> Double {
-  var calendar = Calendar.current
-  calendar.timeZone = TimeZone(secondsFromGMT: offset)!
-  let start = calendar.startOfDay(for: fromDate)
-  return fromDate.timeIntervalSince(start)
+private func getSecondOfDay(fromDate date: Date, inTimeZone timeZone: TimeZone) -> Double {
+  var calendar = Calendar(identifier: .gregorian)
+  calendar.timeZone = timeZone
+  let beginningOfDay = calendar.startOfDay(for: date)
+  return date.timeIntervalSince(beginningOfDay)
 }
 
-private func getWeekday(_ fromDate: Date, withOffset offset: Int) -> Double {
-  var calendar = Calendar.current
-  calendar.timeZone = TimeZone(secondsFromGMT: offset)!
-  let weekday = calendar.component(.weekday, from: fromDate)
+private func getWeekday(fromDate date: Date, inTimeZone timeZone: TimeZone) -> Double {
+  var calendar = Calendar(identifier: .gregorian)
+  calendar.timeZone = timeZone
+  let weekday = calendar.component(.weekday, from: date)
   return Double(weekday)
 }
 
@@ -78,36 +73,34 @@ class Occurrences: Histograms {
     var update = SketchUpdate<Histogram>()
     var binUpdates = SketchUpdate<Bin>()
 
-    if let histogram = find(byAssociation: input.id) {
+    let histogram: Histogram
+
+    if let h = find(byAssociation: input.id) {
+      histogram = h
       update.changed.insert(histogram)
-      histogram.offset = input.offset
-      binUpdates = histogram.add(valueOf(input.date, withOffset: input.offset))
     } else {
-      var isGrowable = true
-      var kmax = 48
-      if basis == .weekday {
-        // for our day of the week histogram, we force it to just be a histogram
-        kmax = 7
-        isGrowable = false
-      }
-      let histogram = Histogram(association: input.id, kmax: kmax, isGrowable: isGrowable, type: input.type)
+      // for our day of the week histogram, we force it to just be a histogram
+      let isGrowable = basis == .weekday ? false : true
+      let kmax = basis == .weekday ? 7 : 48
+      histogram = Histogram(association: input.id, kmax: kmax, isGrowable: isGrowable, type: input.type)
+      histogram.timeZone = TimeZone.current
       histograms.insert(histogram)
       update.added.insert(histogram)
-      histogram.offset = input.offset
-      binUpdates = histogram.add(valueOf(input.date, withOffset: input.offset))
     }
+
+    binUpdates = histogram.add(valueOf(input.date, inTimeZone: histogram.timeZone))
 
     return (update.distinct(), binUpdates.distinct())
   }
 
-  func valueOf(_ date: Date, withOffset offset: Int) -> Double {
+  func valueOf(_ date: Date, inTimeZone timeZone: TimeZone) -> Double {
     switch basis {
     case .day:
-      return getSecondOfDay(date, withOffset: offset)
+      return getSecondOfDay(fromDate: date, inTimeZone: timeZone)
     case .weekday:
-      return getWeekday(date, withOffset: offset)
+      return getWeekday(fromDate: date, inTimeZone: timeZone)
     default:
-      return getSecondOfWeek(date, withOffset: offset)
+      return getSecondOfWeek(fromDate: date, inTimeZone: timeZone)
     }
   }
 }

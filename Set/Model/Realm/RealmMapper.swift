@@ -2,6 +2,7 @@ import Foundation
 import CoreLocation
 import RealmSwift
 import RxSwift
+import CoreMotion
 
 protocol Persistable {
   associatedtype PersistableType: Object
@@ -27,55 +28,44 @@ extension UserInfo: Persistable {
   }
 }
 
-extension SetPoint: Persistable {
+extension Point: Persistable {
 
-  internal convenience init(persisted: RealmPoint) {
-    let location = CLLocation(
-      coordinate: CLLocationCoordinate2D(latitude: persisted.latitude, longitude: persisted.longitude),
-      altitude: persisted.altitude,
-      horizontalAccuracy: persisted.horizontalAccuracy,
-      verticalAccuracy: persisted.verticalAccuracy,
-      course: persisted.course,
-      speed: persisted.speed,
-      timestamp: persisted.datetime
-    )
-    let activityType = SetActivityType(rawValue: persisted.activityType) ?? .stationary
-    self.init(location: location, activityType: activityType)
-    filteredLocation = CLLocation(
-      coordinate: CLLocationCoordinate2D(latitude: persisted.filteredLatitude, longitude: persisted.filteredLongitude),
-      altitude: persisted.altitude,
-      horizontalAccuracy: sqrt(persisted.covariance),
-      verticalAccuracy: persisted.verticalAccuracy,
-      course: persisted.course,
-      speed: persisted.speed,
-      timestamp: persisted.datetime
-    )
-    covariance = persisted.covariance
-    activityOrigin = CLLocationCoordinate2D(latitude: persisted.activityOriginLatitude, longitude: persisted.activityOriginLongitude)
-    activityLength = persisted.activityLength
-    suitability = SetPoint.Suitability(rawValue: persisted.suitability) ?? .nonplace
+  internal init(persisted: RealmPoint) {
+    let type: PointType = PointType(rawValue: persisted.type) ?? .unknown
+    let coordinate = CLLocationCoordinate2D(latitude: persisted.latitude, longitude: persisted.longitude)
+    let location = CLLocation(coordinate: coordinate,
+                              altitude: persisted.altitude,
+                              horizontalAccuracy: persisted.horizontalAccuracy,
+                              verticalAccuracy: persisted.verticalAccuracy,
+                              course: persisted.course,
+                              speed: persisted.speed,
+                              timestamp: persisted.timestamp)
+    self.init(id: persisted.id,
+              type: type,
+              location: location,
+              secondaryTimestamp: persisted.timestamp2,
+              onRoute: persisted.onRoute,
+              inSummary: persisted.inSummary,
+              synced: persisted.synced)
   }
 
   var persistableRepresentation: RealmPoint {
-    let point = RealmPoint()
-    point.latitude = location.coordinate.latitude
-    point.longitude = location.coordinate.longitude
-    point.altitude = location.altitude
-    point.horizontalAccuracy = location.horizontalAccuracy
-    point.verticalAccuracy = location.verticalAccuracy
-    point.course = location.course
-    point.speed = location.speed
-    point.datetime = location.timestamp
-    point.timestamp = location.timestamp.iso8601
-    point.activityType = activityType.rawValue
-    point.filteredLatitude = filteredLocation.coordinate.latitude
-    point.filteredLongitude = filteredLocation.coordinate.longitude
-    point.covariance = covariance
-    point.activityOriginLatitude = activityOrigin.latitude
-    point.activityOriginLongitude = activityOrigin.longitude
-    point.activityLength = activityLength
-    point.suitability = suitability.rawValue
-    return point
+    let model = RealmPoint()
+    model.id = id
+    model.type = type.rawValue
+    model.latitude = location.coordinate.latitude
+    model.longitude = location.coordinate.longitude
+    model.altitude = location.altitude
+    model.horizontalAccuracy = location.horizontalAccuracy
+    model.verticalAccuracy = location.verticalAccuracy
+    model.course = location.course
+    model.speed = location.speed
+    model.timestamp = location.timestamp
+    model.timestamp2 = secondaryTimestamp
+    model.onRoute = onRoute
+    model.inSummary = inSummary
+    model.synced = synced
+    return model
   }
 
   func delete(persisted: RealmPoint) {
@@ -159,7 +149,7 @@ extension Histogram: Persistable {
       .map { Bin(persisted: $0) } ?? [Bin]()
     let type = Histogram.ContainerType(rawValue: persisted.type) ?? .occurrences
     self.init(id: persisted.id, association: persisted.association, kmax: persisted.kmax, isWeighted: persisted.isWeighted, isGrowable: persisted.isGrowable, bins: bins, type: type)
-    self.offset = persisted.offset
+    timeZone = TimeZone(identifier: persisted.timeZone)!
     domainMin = persisted.domainMin
     domainMax = persisted.domainMax
   }
@@ -174,7 +164,7 @@ extension Histogram: Persistable {
     model.isWeighted = isWeighted
     model.isGrowable = isGrowable
     model.type = type.rawValue
-    model.offset = offset
+    model.timeZone = timeZone.identifier
     return model
   }
 
@@ -201,28 +191,6 @@ extension Bin: Persistable {
   }
 
   func delete(persisted: RealmBin) {
-    persisted.realm?.delete(persisted)
-  }
-}
-
-extension SetTransitionState: Persistable {
-
-  internal init(persisted: RealmSetTransitionState) {
-    let stateType = SetTransitionState.StateType(rawValue: persisted.type) ?? .unknown
-    self.init(type: stateType, id: persisted.id, start: persisted.start, end: persisted.end, offset: persisted.offset)
-  }
-
-  var persistableRepresentation: RealmSetTransitionState {
-    let model = RealmSetTransitionState()
-    model.id = id
-    model.type = type.rawValue
-    model.start = start
-    model.end = end
-    model.offset = offset
-    return model
-  }
-
-  func delete(persisted: RealmSetTransitionState) {
     persisted.realm?.delete(persisted)
   }
 }
@@ -418,6 +386,143 @@ extension SetOptimizerData: Persistable {
   }
 }
 
+extension TripSummary: Persistable {
+
+  internal init(persisted: RealmTripSummary) {
+    let route = persisted.realm?.objects(RealmPoint.self)
+      .filter("inSummary == %@", true)
+      .map { Point(persisted: $0) } ?? [Point]()
+    self.init(previousDwell: persisted.previousDwell.flatMap { DwellSummary(persisted: $0) },
+              beginTimestamp: persisted.beginTimestamp,
+              beginPlace: Cluster(persisted: persisted.beginPlace ?? RealmPlace()),
+              endTimestamp: persisted.endTimestamp,
+              endPlace: Cluster(persisted: persisted.endPlace ?? RealmPlace()),
+              route: route,
+              distance: persisted.distance,
+              primaryMode: ActivityType.from(int: persisted.primaryMode))
+  }
+
+  var persistableRepresentation: RealmTripSummary {
+    let model = RealmTripSummary()
+    model.previousDwell = previousDwell.flatMap { $0.persistableRepresentation }
+    model.beginTimestamp = beginTimestamp
+    model.beginPlace = beginPlace.persistableRepresentation
+    model.endTimestamp = endTimestamp
+    model.endPlace = endPlace.persistableRepresentation
+    model.distance = distance
+    model.primaryMode = primaryMode.rawValue
+    return model
+  }
+
+  func delete(persisted: RealmTripSummary) {
+    persisted.realm?.delete(persisted)
+  }
+}
+
+extension DwellSummary: Persistable {
+
+  internal init(persisted: RealmDwellSummary) {
+    self.init(beginTimestamp: persisted.beginTimestamp,
+              place: Cluster(persisted: persisted.place ?? RealmPlace()),
+              endTimestamp: persisted.endTimestamp)
+  }
+
+  var persistableRepresentation: RealmDwellSummary {
+    let model = RealmDwellSummary()
+    model.beginTimestamp = beginTimestamp
+    model.place = place.persistableRepresentation
+    model.endTimestamp = endTimestamp
+    return model
+  }
+
+  func delete(persisted: RealmDwellSummary) {
+    persisted.realm?.delete(persisted)
+  }
+}
+
+extension ActivityRecord: Persistable {
+
+  internal init(persisted: RealmActivityRecord) {
+    self.init(
+      id: persisted.id,
+      stationary: persisted.stationary,
+      walking: persisted.walking,
+      running: persisted.running,
+      automotive: persisted.automotive,
+      cycling: persisted.cycling,
+      unknown: persisted.unknown,
+      timestamp: persisted.timestamp,
+      confidence: CMMotionActivityConfidence(rawValue: persisted.confidence)!,
+      onRoute: persisted.onRoute,
+      synced: persisted.synced
+    )
+  }
+
+  var persistableRepresentation: RealmActivityRecord {
+    let model = RealmActivityRecord()
+    model.id = id
+    model.stationary = stationary
+    model.walking = walking
+    model.running = running
+    model.automotive = automotive
+    model.cycling = cycling
+    model.unknown = unknown
+    model.timestamp = timestamp
+    model.confidence = confidence.rawValue
+    model.onRoute = onRoute
+    model.synced = synced
+    return model
+  }
+
+  func delete(persisted: RealmActivityRecord) {
+    persisted.realm?.delete(persisted)
+  }
+}
+
+extension LocationState.State: Persistable {
+
+  internal init(persisted: RealmState) {
+    switch persisted.type {
+    case "place":
+      let tripSummary = persisted.tripSummary.flatMap { TripSummary(persisted: $0) }
+      self = .place(cluster: Cluster(persisted: persisted.cluster ?? RealmPlace()), begin: persisted.begin ?? Date(), tripSummary: tripSummary)
+    case "trip":
+      let dwellSummary = persisted.dwellSummary.flatMap { DwellSummary(persisted: $0) }
+      self = .trip(begin: persisted.begin ?? Date(), from: Cluster(persisted: persisted.cluster ?? RealmPlace()), dwellSummary: dwellSummary)
+    default:
+      self = .unknown
+    }
+  }
+
+  var persistableRepresentation: RealmState {
+    let model = RealmState()
+    model.begin = begin
+    switch self {
+    case let .place(cluster, _, tripSummary):
+      model.type = "place"
+      model.cluster = cluster.persistableRepresentation
+      model.tripSummary = tripSummary.flatMap { $0.persistableRepresentation }
+    case let .trip(_, from, dwellSummary):
+      model.type = "trip"
+      model.cluster = from.persistableRepresentation
+      model.dwellSummary = dwellSummary.flatMap { $0.persistableRepresentation }
+    case .unknown:
+      model.type = "unknown"
+    }
+    return model
+  }
+
+  func delete(persisted: RealmState) {
+    if let tripSummary = persisted.tripSummary {
+      persisted.realm?.delete(tripSummary)
+    }
+    if let dwellSummary = persisted.dwellSummary {
+      persisted.realm?.delete(dwellSummary)
+    }
+    persisted.realm?.delete(persisted)
+  }
+}
+
 extension State {
 
   static func baseState(persisted: RealmContextState) -> ContextState {
@@ -545,13 +650,17 @@ extension TripContextState: Persistable {
                       location: CLLocationCoordinate2D(latitude: persisted.startLocationY,
                                                        longitude: persisted.startLocationX),
                       label: persisted.startLabel)
-    let end = Place(id: persisted.endId,
-                    location: CLLocationCoordinate2D(latitude: persisted.endLocationY,
-                                                     longitude: persisted.endLocationX),
-                    label: persisted.endLabel)
+    var end: Place?
+    if let endId = persisted.endId {
+      end = Place(id: endId,
+                  location: CLLocationCoordinate2D(latitude: persisted.endLocationY,
+                                                   longitude: persisted.endLocationX),
+                  label: persisted.endLabel)
+    }
     let trip = Trip(id: persisted.tripId,
                     start: start,
                     end: end,
+                    distance: persisted.tripDistance,
                     mode: TripMode.from(string: persisted.tripMode),
                     label: persisted.tripLabel)
     self.init(name: base.name, bounds: base.bounds, confidence: base.confidence, trip: trip)
@@ -571,15 +680,16 @@ extension TripContextState: Persistable {
     model.confidence = baseModel.confidence
     model.tripId = trip.id
     model.tripMode = trip.mode.rawValue
+    model.tripDistance = trip.distance
+    model.tripLabel = trip.label
     model.startId = trip.start.id
     model.startLocationX = trip.start.location.longitude
     model.startLocationY = trip.start.location.latitude
     model.startLabel = trip.start.label
-    model.endId = trip.end.id
-    model.endLocationX = trip.end.location.longitude
-    model.endLocationY = trip.end.location.latitude
-    model.endLabel = trip.end.label
-    model.tripLabel = trip.label
+    model.endId = trip.end?.id
+    model.endLocationX = trip.end?.location.longitude ?? 0
+    model.endLocationY = trip.end?.location.latitude ?? 0
+    model.endLabel = trip.end?.label
     return model
   }
 
@@ -594,7 +704,19 @@ extension ContextStateCollection: Persistable {
     self.init(id: persisted.id,
               created: persisted.created,
               arrival: persisted.arrival.flatMap { PlaceContextState.init(persisted: $0) },
+              earlyArrival: persisted.earlyArrival.flatMap { PlaceContextState.init(persisted: $0) },
+              normalArrival: persisted.normalArrival.flatMap { PlaceContextState.init(persisted: $0) },
+              lateArrival: persisted.lateArrival.flatMap { PlaceContextState.init(persisted: $0) },
               departure: persisted.departure.flatMap { PlaceContextState.init(persisted: $0) },
+              earlyDeparture: persisted.earlyDeparture.flatMap { PlaceContextState.init(persisted: $0) },
+              normalDeparture: persisted.normalDeparture.flatMap { PlaceContextState.init(persisted: $0) },
+              lateDeparture: persisted.lateDeparture.flatMap { PlaceContextState.init(persisted: $0) },
+              atPlace: persisted.atPlace.flatMap { PlaceContextState.init(persisted: $0) },
+              atPlaceEarly: persisted.atPlaceEarly.flatMap { PlaceContextState.init(persisted: $0) },
+              atPlaceNormalTime: persisted.atPlaceNormalTime.flatMap { PlaceContextState.init(persisted: $0) },
+              atPlaceLate: persisted.atPlaceLate.flatMap { PlaceContextState.init(persisted: $0) },
+              atPlaceNormalDuration: persisted.atPlaceNormalDuration.flatMap { PlaceContextState.init(persisted: $0) },
+              atPlaceLonger: persisted.atPlaceLonger.flatMap { PlaceContextState.init(persisted: $0) },
               trip: persisted.trip.flatMap { TripContextState.init(persisted: $0) },
               wifi: persisted.wifi.flatMap { ContextState.init(persisted: $0) },
               cell: persisted.cell.flatMap { ContextState.init(persisted: $0) },
@@ -620,7 +742,19 @@ extension ContextStateCollection: Persistable {
     model.id = id
     model.created = created
     model.arrival = arrival.flatMap { $0.persistableRepresentation }
+    model.earlyArrival = earlyArrival.flatMap { $0.persistableRepresentation }
+    model.normalArrival = normalArrival.flatMap { $0.persistableRepresentation }
+    model.lateArrival = lateArrival.flatMap { $0.persistableRepresentation }
     model.departure = departure.flatMap { $0.persistableRepresentation }
+    model.earlyDeparture = earlyDeparture.flatMap { $0.persistableRepresentation }
+    model.normalDeparture = normalDeparture.flatMap { $0.persistableRepresentation }
+    model.lateDeparture = lateDeparture.flatMap { $0.persistableRepresentation }
+    model.atPlace = atPlace.flatMap { $0.persistableRepresentation }
+    model.atPlaceEarly = atPlaceEarly.flatMap { $0.persistableRepresentation }
+    model.atPlaceNormalTime = atPlaceNormalTime.flatMap { $0.persistableRepresentation }
+    model.atPlaceLate = atPlaceLate.flatMap { $0.persistableRepresentation }
+    model.atPlaceNormalDuration = atPlaceNormalDuration.flatMap { $0.persistableRepresentation }
+    model.atPlaceLonger = atPlaceLonger.flatMap { $0.persistableRepresentation }
     model.trip = trip.flatMap { $0.persistableRepresentation }
     model.wifi = wifi.flatMap { $0.persistableRepresentation }
     model.cell = cell.flatMap { $0.persistableRepresentation }
@@ -654,28 +788,51 @@ extension Context: Persistable {
     case "any":
       self = .any
     case "arrivedAt":
+      let normality = TimeNormality(rawValue: persisted.typeC) ?? .any
       switch persisted.typeB {
       case "home":
-        self = .arrivedAt(type: .home)
+        self = .arrivedAt(type: .home, normality: normality)
       case "work":
-        self = .arrivedAt(type: .work)
+        self = .arrivedAt(type: .work, normality: normality)
       case "any":
-        self = .arrivedAt(type: .any)
+        self = .arrivedAt(type: .any, normality: normality)
       case "location":
-        self = .arrivedAt(type: .location(location: CLLocation(latitude: persisted.locationAY, longitude: persisted.locationAX)))
+        self = .arrivedAt(type: .location(location: CLLocation(latitude: persisted.locationAY,
+                                                               longitude: persisted.locationAX)),
+                          normality: normality)
       default:
         self = .any
       }
     case "departedFrom":
+      let normality = TimeNormality(rawValue: persisted.typeC) ?? .any
       switch persisted.typeB {
       case "home":
-        self = .departedFrom(type: .home)
+        self = .departedFrom(type: .home, normality: normality)
       case "work":
-        self = .departedFrom(type: .work)
+        self = .departedFrom(type: .work, normality: normality)
       case "any":
-        self = .departedFrom(type: .any)
+        self = .departedFrom(type: .any, normality: normality)
       case "location":
-        self = .departedFrom(type: .location(location: CLLocation(latitude: persisted.locationAY, longitude: persisted.locationAX)))
+        self = .departedFrom(type: .location(location: CLLocation(latitude: persisted.locationAY,
+                                                                  longitude: persisted.locationAX)),
+                             normality: normality)
+      default:
+        self = .any
+      }
+    case "atPlace":
+      let timeNormality = TimeNormality(rawValue: persisted.typeC) ?? .any
+      let durationNormality = DurationNormality(rawValue: persisted.typeD) ?? .any
+      switch persisted.typeB {
+      case "home":
+        self = .atPlace(type: .home, timeNormality: timeNormality, durationNormality: durationNormality)
+      case "work":
+        self = .atPlace(type: .work, timeNormality: timeNormality, durationNormality: durationNormality)
+      case "any":
+        self = .atPlace(type: .any, timeNormality: timeNormality, durationNormality: durationNormality)
+      case "location":
+        self = .atPlace(type: .location(location: CLLocation(latitude: persisted.locationAY,
+                                                             longitude: persisted.locationAX)),
+                        timeNormality: timeNormality, durationNormality: durationNormality)
       default:
         self = .any
       }
@@ -781,7 +938,7 @@ extension Context: Persistable {
     switch self {
     case .any:
       model.typeA = "any"
-    case let .arrivedAt(type):
+    case let .arrivedAt(type, normality):
       model.typeA = "arrivedAt"
       switch type {
       case .home:
@@ -795,7 +952,8 @@ extension Context: Persistable {
         model.locationAX = location.coordinate.longitude
         model.locationAY = location.coordinate.latitude
       }
-    case let .departedFrom(type):
+      model.typeC = normality.rawValue
+    case let .departedFrom(type, normality):
       model.typeA = "departedFrom"
       switch type {
       case .home:
@@ -809,6 +967,23 @@ extension Context: Persistable {
         model.locationAX = location.coordinate.longitude
         model.locationAY = location.coordinate.latitude
       }
+      model.typeC = normality.rawValue
+    case let .atPlace(type, timeNormality, durationNormality):
+      model.typeA = "departedFrom"
+      switch type {
+      case .home:
+        model.typeB = "home"
+      case .work:
+        model.typeB = "work"
+      case .any:
+        model.typeB = "any"
+      case .location(let location):
+        model.typeB = "location"
+        model.locationAX = location.coordinate.longitude
+        model.locationAY = location.coordinate.latitude
+      }
+      model.typeC = timeNormality.rawValue
+      model.typeD = durationNormality.rawValue
     case let .onTrip(type, from, to):
       model.typeA = "onTrip"
       model.typeB = type.rawValue
@@ -1019,6 +1194,21 @@ struct RealmMapper {
             self.realm.objects(D.PersistableType.self).filter(predicate).forEach {
               view.delete(persisted: $0)
             }
+          }
+        }
+      default:
+        break
+      }
+    }
+  }
+
+  func bulkWriter<C>() -> AnyObserver<[C]> where C: Persistable {
+    return AnyObserver<[C]> { event in
+      switch event {
+      case .next(let values):
+        try! self.realm.write {
+          for value in values {
+            self.realm.add(value.persistableRepresentation, update: true)
           }
         }
       default:

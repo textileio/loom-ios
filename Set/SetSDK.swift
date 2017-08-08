@@ -12,13 +12,21 @@ public struct Configuration {
   public let shareUserData: Bool
   internal let bundleId: String?
   internal let countryCode: String?
-  internal let locationService: LocationService
+  internal let visitsProvider: VisitsProvider
+  internal let wifiVisitsProvider: WifiVisitsProvider
+  internal let routeProvider: RouteProvider
+  internal let activityRecordProvider: ActivityRecordProvider
   internal let network: Network
   internal let usePersistence: Bool
   internal let inMemoryRealm: Bool
   internal let resetRealm: Bool
   internal var syncToServer: Bool {
-    return shareUserData && countryCode == "US" && (locationService is SetLocationService || locationService is MockLocationService)
+    return shareUserData
+      && countryCode == "US"
+      && (
+        visitsProvider is Visits
+        || visitsProvider is VisitsDummyProvider  // TODO: Fix this up, what should it be?
+      )
   }
   internal var realmConfig: Realm.Configuration {
     var config = baseRealmConfig
@@ -31,22 +39,37 @@ public struct Configuration {
   }
 
   public init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false) {
-
     let bundleId = Bundle.main.bundleIdentifier
-
     let countryCode = Locale.current.regionCode
-    
-    self.init(clientId: clientId, clientSecret: clientSecret, userId: userId, shareUserData: shareUserData, bundleId: bundleId, countryCode: countryCode, locationService: SetLocationService(), network: Network(), usePersistence: true, inMemoryRealm: false, resetRealm: false)
+    self.init(
+      clientId: clientId,
+      clientSecret: clientSecret,
+      userId: userId,
+      shareUserData: shareUserData,
+      bundleId: bundleId,
+      countryCode: countryCode,
+      visitsProvider: Visits(),
+      wifiVisitsProvider: WifiVisits(),
+      routeProvider: ProductionRouteProvider(),
+      activityRecordProvider: ProductionActivityRecordProvider(activityRecords: []),
+      network: Network(),
+      usePersistence: true,
+      inMemoryRealm: false,
+      resetRealm: false
+    )
   }
   
-  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, locationService: LocationService = SetLocationService(), network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
+  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, visitsProvider: VisitsProvider, wifiVisitsProvider: WifiVisitsProvider, routeProvider: RouteProvider , activityRecordProvider: ActivityRecordProvider, network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
     self.clientId = clientId
     self.clientSecret = clientSecret
     self.userId = userId
     self.shareUserData = shareUserData
     self.bundleId = bundleId
     self.countryCode = countryCode
-    self.locationService = locationService
+    self.visitsProvider = visitsProvider
+    self.wifiVisitsProvider = wifiVisitsProvider
+    self.routeProvider = routeProvider
+    self.activityRecordProvider = activityRecordProvider
     self.network = network
     self.usePersistence = usePersistence
     self.inMemoryRealm = inMemoryRealm
@@ -74,7 +97,7 @@ public class SetSDK {
   internal var configuration: Configuration!
   internal var apiClient: SetAPIClient!
 
-  internal var checkOutIn: SetCheckOutIn!
+  internal var locationState: LocationState!
   internal var placesSketch: Clusters!
   internal var transitionsSketch: Transitions!
   internal var occurrencesSketch: Occurrences!
@@ -92,7 +115,6 @@ public class SetSDK {
   internal var contextManager: ContextManager!
 
   internal var latestUserInfo: Variable<UserInfo?> = Variable(nil)
-  internal var location: Variable<SetPoint?> = Variable(nil)
   internal var places: Variable<(Set<Cluster>, SketchUpdate<Cluster>)?> = Variable(nil)
   internal var latestTransition: Variable<(Transition, (Cluster, Cluster))?> = Variable(nil)
   internal var currentDwellTime: Variable<DurationPredictionBounds?> = Variable(nil)
@@ -101,7 +123,10 @@ public class SetSDK {
 
   internal var disposeBag = DisposeBag()
 
+  internal let notifier = Notifier()
+
   private var syncPoints: SyncPoints!
+  private var syncActivities: SyncActivities!
   private var syncSketches: SyncSketches!
 
   // Need to hang onto a reference so that the permissions dialog remains on the screen
@@ -109,9 +134,13 @@ public class SetSDK {
 
   private var running = false
 
+  internal let pushReceived = PublishSubject<Void>()
+
+  fileprivate var updatables: [Updatable] = []
+
   fileprivate init() {}
 
-  internal func getPoints() -> Observable<([SetPoint], RealmChangeset?)> {
+  internal func getPoints() -> Observable<([Point], RealmChangeset?)> {
     return realm.asObservable()
       .filter { $0 != nil }
       .map { $0! }
@@ -119,48 +148,8 @@ public class SetSDK {
         Observable.changeset(ofCollection: realm.objects(RealmPoint.self))
       }
       .map { (points, changeset) in
-        return (points.map { SetPoint(persisted: $0) }, changeset)
+        return (points.map { Point(persisted: $0) }, changeset)
       }
-  }
-
-  internal func getCheckOutInData() -> (uncertainState: Observable<(SetTransitionState, Cluster)?>, knownState: Observable<(SetTransitionState, Cluster)?>, stateChanges: Observable<((SetTransitionState, Cluster), (SetTransitionState, Cluster))>) {
-    let uncertain = checkOutIn.uncertainState.asObservable()
-      .map { [weak self] state -> (SetTransitionState, Cluster)? in
-        guard
-          let `self` = self,
-          let state = state,
-          let stateId = state.id,
-          let place = self.placesSketch.find(byId: stateId)
-          else { return nil }
-        return (state, place)
-      }
-
-    let known = checkOutIn.lastKnownState.asObservable()
-      .map { [weak self] state -> (SetTransitionState, Cluster)? in
-        guard
-          let `self` = self,
-          let state = state,
-          let stateId = state.id,
-          let place = self.placesSketch.find(byId: stateId)
-          else { return nil }
-        return (state, place)
-      }
-
-    let changes = checkOutIn.stateChanges
-      .asObservable()
-      .map { beginningState, endState -> ((SetTransitionState, Cluster), (SetTransitionState, Cluster))? in
-        guard
-          let beginningStateId = beginningState.id,
-          let endStateId = endState.id,
-          let beginningPlace = self.placesSketch.find(byId: beginningStateId),
-          let endPlace = self.placesSketch.find(byId: endStateId)
-          else { return nil }
-        return ((beginningState, beginningPlace), (endState, endPlace))
-      }
-      .filter { $0 != nil }
-      .map { $0! }
-
-    return (uncertainState: uncertain, knownState: known, stateChanges: changes)
   }
 
   /// Trigger the promt for the user to allow location data access
@@ -261,7 +250,8 @@ public class SetSDK {
        SetSDK.shutDown()
    */
   public func shutDown() {
-    configuration?.locationService.stop()
+    configuration?.visitsProvider.stop()
+    configuration?.wifiVisitsProvider.stop()
     realm.value = nil
     configuration = nil
     apiClient = nil
@@ -279,40 +269,34 @@ public class SetSDK {
     // Wire together all the components via Observalbes
     //---------------------------------------------------------------------------------------
 
-    // This is our shared Observable of raw location data
-    let rawLocationData = configuration.locationService.locationData
-      .kalmanFilter()
-      .share()
-
-    // Maintain the places sketch
-    let placesUpdates = rawLocationData
-      .filterForPlaceness()
+    let placesUpdates = configuration.visitsProvider.events
       .updateSketch(places: placesSketch)
       .share()
 
-    // Update CheckOutIn with placeUpdates
-    let checkOutInAdditions = placesUpdates
-      .syncAdditions(to: checkOutIn)
-      .share()
-    let checkOutInMerges = placesUpdates
-      .syncMerges(to: checkOutIn)
-      .share()
-    let checkOutInRemovals = placesUpdates
-      .syncRemovals(to: checkOutIn)
-      .share()
-    // 🍁
-    let checkOutInUpdates = Observable.of(checkOutInAdditions, checkOutInMerges, checkOutInRemovals)
-      .merge()
-      .share()
+    // Combine visits arrive/depart with places additions
+    let foo = Observable.zip(configuration.visitsProvider.events, placesUpdates) { visitEvent, placeUpdate in
+      return (visitEvent, placeUpdate.added.first!)
+    }
+    .map { [unowned self] event, cluster -> (VisitsEvent, Cluster) in
+      if let parentId = cluster.predictedParent, let parent = self.placesSketch.find(byId: parentId) {
+        return (event, parent)
+      } else {
+        return (event, cluster)
+      }
+    }
 
-    // 🍁 Trigger departures in CheckOutIn with locations suitable for departures
-    let checkOutInDepartureTriggers = rawLocationData
-      .filterForDeparture()
-      .triggerDeparture(in: checkOutIn)
-      .share()
+    foo.bind(onNext: locationState.update).disposed(by: disposeBag)
+
+    locationState.completedTrip.asObservable()
+      .filter { $0 != nil }
+      .map { $0! }
+      .subscribe(onNext: { summary in
+        print(summary)
+      })
+      .disposed(by: disposeBag)
 
     // Maintain the transition logs sketch
-    let transitionLogsAdditions = checkOutIn.stateChanges
+    let transitionLogsAdditions = locationState.completedTrips
       .updateSketch(transitionLogs: transitionLogsSketch)
       .share()
     let transitionLogsMerges = placesUpdates
@@ -327,9 +311,8 @@ public class SetSDK {
       .share()
 
     // Maintain checkouts sketch
-    let checkOutAdditions = checkOutIn.stateChanges
-      .beginState()
-      .syncOccurrence(to: checkOutSketch, forType: .checkouts, dateSelector: { $0.end })
+    let checkOutAdditions = locationState.completedDwells
+      .syncOccurrence(to: checkOutSketch, forType: .checkouts)
       .share()
     let checkOutMerges = placesUpdates
       .syncMerges(to: checkOutSketch)
@@ -339,10 +322,9 @@ public class SetSDK {
       .merge()
       .share()
 
-    // Maintain the weekday sketch
-    let weekDayAdditions = checkOutIn.stateChanges
-      .endState()
-      .syncOccurrence(to: weekDaySketch, forType: .weekdays, dateSelector: { $0.end })
+    // Maintain the weekday sketch -- trip summary
+    let weekDayAdditions = locationState.completedTrips
+      .syncOccurrence(to: weekDaySketch, forType: .weekdays)
       .share()
     let weekDayMerges = placesUpdates
       .syncMerges(to: weekDaySketch)
@@ -353,9 +335,8 @@ public class SetSDK {
       .share()
 
     // Maintain checkins sketch
-    let checkInAdditions = checkOutIn.stateChanges
-      .endState()
-      .syncOccurrence(to: checkInSketch, forType: .checkins, dateSelector: { $0.start })
+    let checkInAdditions = locationState.completedTrips
+      .syncOccurrence(to: checkInSketch, forType: .checkins)
       .share()
     let checkInMerges = placesUpdates
       .syncMerges(to: checkInSketch)
@@ -366,8 +347,8 @@ public class SetSDK {
       .share()
 
     // Maintain dwelltimes sketch
-    let dwellTimeAdditions = checkOutIn.departures
-      .syncDuration(to: dwellTimesSketch, forType: .dwelltimes)
+    let dwellTimeAdditions = locationState.completedDwells
+      .syncDuration(to: dwellTimesSketch)
       .share()
     let dwellTimeMerges = placesUpdates
       .syncMerges(to: dwellTimesSketch)
@@ -381,7 +362,7 @@ public class SetSDK {
       .share()
 
     // Maintain transitions sketch
-    let transitionsAdditions = checkOutIn.stateChanges
+    let transitionsAdditions = locationState.completedTrips
       .updateSketch(transitions: transitionsSketch)
       .share()
     let transitionsMerges = placesUpdates
@@ -415,7 +396,7 @@ public class SetSDK {
       .share()
 
     // 🍁 Feed departure into the net as a correction
-    let durationFF5BinNetValidations = checkOutIn.departures
+    let durationFF5BinNetValidations = locationState.completedDwells
       .validate(net: durationFF5BinNet)
       .share()
 
@@ -428,8 +409,6 @@ public class SetSDK {
       .share()
 
     let allLeaves = [
-      checkOutInUpdates.map { _ in () },
-      checkOutInDepartureTriggers.map { _ in () },
       transitionLogsUpdates.map { _ in () },
       checkOutUpdates.map { _ in () },
       weekDayUpdates.map { _ in () },
@@ -462,18 +441,21 @@ public class SetSDK {
       // Persist place updates to local storage
       allPlacesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
-      // Persist check out/in updates to local storage
-      checkOutIn.arrivalStatuses.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      checkOutIn.lastKnownState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      checkOutIn.uncertainState.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      checkOutIn.uncertainState.asObservable().filter { $0 == nil }.subscribe(onNext: { _ in
-        try! self.realm.value?.write {
-          self.realm.value?.objects(RealmSetTransitionState.self).filter("type == %@", SetTransitionState.StateType.uncertain.rawValue).forEach {
-            self.realm.value?.delete($0)
-          }
-        }
-      })
-      .addDisposableTo(disposeBag)
+      // Persist visits provider data (Points)
+      configuration.visitsProvider.events.toPoints().subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
+      // Persist route provider data (Points)
+      configuration.routeProvider.locationData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
+      // Persist activity record provider data (new ActivityRecords)
+      configuration.activityRecordProvider.updates.subscribe(mapper.bulkWriter()).addDisposableTo(disposeBag)
+
+      // Persist trip monitor route and activity updates (new and changed Points, changed ActivityRecords)
+      locationState.tripMonitor.routeUpdates.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      locationState.tripMonitor.activityUpdates.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
+      // Persist location state (LocationState.State)
+      locationState.currentState.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist histogram updates to local storage
       occurrencesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -496,13 +478,11 @@ public class SetSDK {
       contextManager.stateCollection.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       contextManager.handlerUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
-      // Write points to Realm for syncing and create SyncPoints to do the syncing to server,
-      // only synced remotely if config says to
+      // Create sync objects to sync raw data to server (only synced remotely if config says to)
       //--------------------------------------------------------------------------------------
-      rawLocationData
-        .subscribe(mapper.writer())
-        .addDisposableTo(disposeBag)
+
       syncPoints = SyncPoints(configuration: configuration)
+      syncActivities = SyncActivities(configuration: configuration)
 
       // Subscribe sync writers to the sketches we are interested in persisting
       //--------------------------------------------------------------------------------------
@@ -524,13 +504,6 @@ public class SetSDK {
     // Feed some internal properties to expose data to the Dashboard app
     //--------------------------------------------------------------------------------------
 
-    // Make raw location data internally available
-    rawLocationData
-      .subscribe(onNext: { [weak self] point in
-        self?.location.value = point
-      })
-      .addDisposableTo(disposeBag)
-
     // Make places internally available
     placesUpdates
       .subscribe(onNext: { [weak self] update in
@@ -547,37 +520,51 @@ public class SetSDK {
       })
       .addDisposableTo(disposeBag)
 
+    // Add any Updatable things from the Configuration to updatables
+    //--------------------------------------------------------------------------------------
+    updatables.append(configuration.activityRecordProvider)
+    updatables.append(configuration.wifiVisitsProvider)
+
     // Trigger features and models
     //--------------------------------------------------------------------------------------
-    rawLocationData
-      .subscribe(onNext: { [weak self] _ in
-        guard let `self` = self else { return }
-        self.featureManager.next()
+    let triggers = [
+      configuration.visitsProvider.events.map { _ in () },
+      configuration.routeProvider.locationData.map { _ in () },
+      pushReceived.asObservable()
+    ]
+    Observable.merge(triggers)
+      .bind { [unowned self] _ in
+        self.updatables.forEach { $0.update() }
 
         // Update current dwell time
         self.currentDwellTime.value = SetSDK.getDwellTimeDuration()
-      })
-      .addDisposableTo(disposeBag)
+      }
+      .disposed(by: disposeBag)
 
     // Touch user server-side every hour
     //--------------------------------------------------------------------------------------
-    rawLocationData
-      .filter { [weak self] _ in
-        guard let lastSeen = self?.latestUserInfo.value?.lastSeen else { return true }
-        return Date().timeIntervalSince(lastSeen) > SetSDK.touchInterval
-      }
-      .flatMap { [weak self] _ -> Observable<Void> in
-        return self?.apiClient.touchUser() ?? Observable.empty()
-      }
-      .do(onNext: {
-        self.latestUserInfo.value = UserInfo(lastSeen: Date())
-      })
-      .subscribe()
-      .addDisposableTo(disposeBag)
 
-    // Start the location service which will feed the whole system
+    // TODO: Figure out how to touch the server side user
+    // Issue #182
+
+//    rawLocationData
+//      .filter { [weak self] _ in
+//        guard let lastSeen = self?.latestUserInfo.value?.lastSeen else { return true }
+//        return Date().timeIntervalSince(lastSeen) > SetSDK.touchInterval
+//      }
+//      .flatMap { [weak self] _ -> Observable<Void> in
+//        return self?.apiClient.touchUser() ?? Observable.empty()
+//      }
+//      .do(onNext: {
+//        self.latestUserInfo.value = UserInfo(lastSeen: Date())
+//      })
+//      .subscribe()
+//      .addDisposableTo(disposeBag)
+
+    // Start the visits provider
     //--------------------------------------------------------------------------------------
-    configuration.locationService.start()
+    configuration.visitsProvider.start()
+    configuration.wifiVisitsProvider.start()
 
     featureManager.onNext { [weak self] state in
       self?.contextManager.next(state)
@@ -591,23 +578,14 @@ public class SetSDK {
       self.latestUserInfo.value = UserInfo(persisted: userInfo)
     }
 
-    // Create check out/in
-    let lastKnownRealmState = realm.value?.object(ofType: RealmSetTransitionState.self,
-                                                  forPrimaryKey: SetTransitionState.StateType.known.rawValue)
-    var lastKnownState: SetTransitionState? = nil
-    if let lastKnownRealmState = lastKnownRealmState {
-      lastKnownState = SetTransitionState(persisted: lastKnownRealmState)
-    }
-    let uncertainRealmState = realm.value?.object(ofType: RealmSetTransitionState.self,
-                                                  forPrimaryKey: SetTransitionState.StateType.uncertain.rawValue)
-    var uncertainState: SetTransitionState? = nil
-    if let uncertainRealmState = uncertainRealmState {
-      uncertainState = SetTransitionState(persisted: uncertainRealmState)
-    }
-    let lastArrivalStatus = realm.value?.object(ofType: RealmSetBooleanStatus.self,
-                                                forPrimaryKey: "SetArrivalStatus")?.status ?? false
-
-    checkOutIn = SetCheckOutIn(lastKnownState: lastKnownState, uncertainState: uncertainState, arrivalStatus: lastArrivalStatus)
+    // Create location state
+    let tripRoute: [Point] = realm.value?.objects(RealmPoint.self)
+      .filter("onRoute == %@", true).map { Point(persisted: $0) } ?? []
+    let tripActivities: [ActivityRecord] = realm.value?.objects(RealmActivityRecord.self)
+      .filter("onRoute == %@", true).map { ActivityRecord(persisted: $0) } ?? []
+    let state: LocationState.State = realm.value?.object(ofType: RealmState.self, forPrimaryKey: RealmState.keyValue)
+      .flatMap({ LocationState.State(persisted: $0) }) ?? .unknown
+    locationState = LocationState(state: state, configuration: configuration, tripRoute: tripRoute, tripActivities: tripActivities)
 
     // Create sketches
     let places: [Cluster] = realm.value?.objects(RealmPlace.self).map { Cluster(persisted: $0) } ?? []
@@ -659,6 +637,7 @@ public class SetSDK {
     let featureCollection = realm.value?.object(ofType: RealmFeatureCollection.self, forPrimaryKey: "feature_state")
       .flatMap { SetFeatureCollection(persisted: $0) }
     featureManager = FeatureManager(featureCollection: featureCollection)
+    updatables.append(featureManager)
 
     // Create nets
     let durationFF5BinNetConfig = DurationFF5BinNetConfig()

@@ -6,7 +6,7 @@ extension ObservableType where Self.E == SketchUpdate<Cluster> {
     return self
       .flatMap { placesSketchUpdate -> Observable<SketchUpdate<TransitionLog>> in
         let placesTransitionLog = placesSketchUpdate.merged.map { merge -> SketchUpdate<TransitionLog> in
-          return transitionLogsSketch.merge(merge.0.id, with: merge.1.id)
+          return transitionLogsSketch.merge(merge.updated.id, with: merge.removed.id)
         }
         return Observable.from(placesTransitionLog)
       }
@@ -23,13 +23,11 @@ extension ObservableType where Self.E == SketchUpdate<Cluster> {
   }
 }
 
-extension ObservableType where Self.E == (SetTransitionState, SetTransitionState) {
+extension ObservableType where Self.E == TripSummary {
   func updateSketch(transitionLogs transitionLogsSketch: TransitionLogs) -> Observable<SketchUpdate<TransitionLog>> {
     return self
-      .flatMap { stateChangeUpdate -> Observable<SketchUpdate<TransitionLog>> in
-        let input = TransitionLogsInput(left: stateChangeUpdate.0, right: stateChangeUpdate.1)
-        let stateChangeTransitionLog: Observable<SketchUpdate<TransitionLog>> = transitionLogsSketch.add(input)
-        return stateChangeTransitionLog
+      .flatMap { tripSummary -> Observable<SketchUpdate<TransitionLog>> in
+        return transitionLogsSketch.add(tripSummary)
       }
   }
 }

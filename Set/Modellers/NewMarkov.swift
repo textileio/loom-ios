@@ -76,18 +76,19 @@ extension SetSDK {
 
   func allNextFromMarkovPoint(location: CLLocationCoordinate2D, duration: TimeInterval? = nil, time: Date, knownEndTime: Bool = false, forcePrediction: Bool = false, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = nil) -> [MarkovPrediction] {
 
-    // First, see if the point should actually be considered a known Place
+    // First, see if the point should actually be considered a known Place that we are currently at
+    // TODO: Do these updates even make sense?
     var leftId = "location"
-    if let parent = placesSketch.getClusterForPoint(toPoint: [location.longitude, location.latitude], toleranceInMeters: 100) {
+    if case .place(let cluster, let begin, _) = locationState.currentState.value,
+      let parent = placesSketch.getClusterForPoint(toPoint: [location.longitude, location.latitude], toleranceInMeters: 100),
+      cluster.id == parent.id {
       leftId = parent.id
       // If we know the place, lets see if we have information about dwell duration
       var duration = duration
       if duration == nil {
         let window: TimeInterval = 10.0 * 60
-        if let known = checkOutIn.lastKnownState.value, known.start < time && time < known.end + window {
-          duration = time.timeIntervalSince(known.start)
-        } else if let uncertain = checkOutIn.uncertainState.value, uncertain.start < time && time < uncertain.end + window {
-          duration = time.timeIntervalSince(uncertain.start)
+        if begin < time && time < Date() + window {
+          duration = time.timeIntervalSince(begin)
         }
       }
 
@@ -458,7 +459,7 @@ extension SetSDK {
     var occProb = 0.0
     // First find Prob of just being there *at all*
     if let occ = occurrencesSketch.find(byAssociation: byAssociation) {
-      let X = occurrencesSketch.valueOf(atTime, withOffset: occ.offset)
+      let X = occurrencesSketch.valueOf(atTime, inTimeZone: occ.timeZone)
       if occ.domainMin < 15.0 * 60 && 85500.0 < occ.domainMax {
         // histogram has enough data to do withWrap
         occProb = occ.probWindow(X, withWindow: 60.0 * 48, isCentered: true, withWrap: true)
@@ -475,7 +476,7 @@ extension SetSDK {
       seen = cin.count
       // check that we have ever seen evidence of a checkin near this time.
       // if only 1 checkin ever, it will create a 30min window at least
-      let X = checkInSketch.valueOf(atTime, withOffset: cin.offset)
+      let X = checkInSketch.valueOf(atTime, inTimeZone: cin.timeZone)
       if X < cin.domainMin || X > cin.domainMax {
         cinProb = 0.0
       } else {
@@ -491,7 +492,7 @@ extension SetSDK {
     if let cot = checkOutSketch.find(byAssociation: byAssociation) {
       // check that we have ever seen evidence of a checkin near this time.
       // if only 1 checkin ever, it will create a 30min window at least
-      let X = checkOutSketch.valueOf(atTime, withOffset: cot.offset)
+      let X = checkOutSketch.valueOf(atTime, inTimeZone: cot.timeZone)
       if X < cot.domainMin || X > cot.domainMax {
         cotProb = 0.0
       } else {
@@ -505,7 +506,7 @@ extension SetSDK {
 
     var weekDayProb = 0.1
     if let daily = weekDaySketch.find(byAssociation: byAssociation) {
-      let dayOfWeek = weekDaySketch.valueOf(atTime, withOffset: daily.offset)
+      let dayOfWeek = weekDaySketch.valueOf(atTime, inTimeZone: daily.timeZone)
       if dayOfWeek < daily.domainMin || dayOfWeek > daily.domainMax {
         weekDayProb = 0.05
       } else {

@@ -7,7 +7,7 @@ extension Occurrences {
     var results = Array.init(repeating: 0.0, count: bins.count-1)
 
     guard let hist = self.find(byAssociation: id) else { return nil }
-    let input = self.valueOf(date, withOffset: hist.offset)
+    let input = self.valueOf(date, inTimeZone: hist.timeZone)
     var start = input
     for i in 0..<bins.count-1 {
       start += bins[i]

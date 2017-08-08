@@ -3,77 +3,7 @@ import RealmSwift
 import Realm
 
 let baseRealmConfig = Realm.Configuration(
-  schemaVersion: 10,
-  migrationBlock: { migration, oldSchemaVersion in
-    if oldSchemaVersion < 1 {
-      migration.deleteData(forType: RealmSetTransitionState.className())
-    }
-    if oldSchemaVersion < 2 {
-      migration.deleteData(forType: Token.className())
-    }
-    if oldSchemaVersion < 3 {
-      migration.deleteData(forType: RealmHistogram.className())
-    }
-    if oldSchemaVersion < 4 {
-      migration.deleteData(forType: RealmSetTransitionState.className())
-      migration.deleteData(forType: RealmBin.className())
-      migration.deleteData(forType: RealmHistogram.className())
-      migration.deleteData(forType: RealmPlace.className())
-      migration.deleteData(forType: RealmTransition.className())
-    }
-    if oldSchemaVersion < 5 {
-      migration.enumerateObjects(ofType: RealmPlace.className(), { old, new in
-        let lastUpdate = old!["lastUpdate"] as! Date
-        new!["createdAt"] = lastUpdate
-      })
-    }
-    if oldSchemaVersion < 6 {
-      migration.enumerateObjects(ofType: RealmPoint.className(), { _, new in
-        new!["altitude"] = 0.0
-        new!["horizontalAccuracy"] = 0.0
-        new!["verticalAccuracy"] = 0.0
-        new!["course"] = 0.0
-        new!["speed"] = 0.0
-      })
-    }
-    if oldSchemaVersion < 7 {
-      migration.enumerateObjects(ofType: SyncAction.className(), { _, new in
-        new!["created"] = Date()
-      })
-    }
-    if oldSchemaVersion < 8 {
-      migration.enumerateObjects(ofType: RealmPlace.className(), { _, new in
-        new!["varianceX"] = 0.0
-        new!["varianceY"] = 0.0
-        new!["latestPointCovariance"] = 0.0
-      })
-      migration.enumerateObjects(ofType: RealmPoint.className(), { _, new in
-        new!["filteredLongitude"] = 0.0
-        new!["filteredLatitude"] = 0.0
-        new!["covariance"] = 0.0
-        new!["activityOriginLongitude"] = 0.0
-        new!["activityOriginLatitude"] = 0.0
-        new!["activityLength"] = 0.0
-        new!["suitability"] = 0
-      })
-    }
-    if oldSchemaVersion < 9 {
-      migration.enumerateObjects(ofType: RealmPlace.className(), { _, new in
-        new!["label"] = nil
-      })
-    }
-    if oldSchemaVersion < 10 {
-      migration.enumerateObjects(ofType: RealmContextStateCollection.className(), { _, new in
-        new!["weekend"] = nil
-        new!["morning"] = nil
-        new!["afternoon"] = nil
-        new!["evening"] = nil
-        new!["night"] = nil
-        new!["foreground"] = nil
-        new!["background"] = nil
-      })
-    }
-  },
+  deleteRealmIfMigrationNeeded: true,
   objectTypes: [
     Token.self,
     RealmUserInfo.self,
@@ -89,6 +19,10 @@ let baseRealmConfig = Realm.Configuration(
     RealmNetLog.self,
     RealmLayerData.self,
     RealmOptimizerData.self,
+    RealmTripSummary.self,
+    RealmDwellSummary.self,
+    RealmActivityRecord.self,
+    RealmState.self,
     RealmContextState.self,
     RealmPlaceContextState.self,
     RealmTripContextState.self,
@@ -170,9 +104,7 @@ class TokenData {
 }
 
 class RealmUserInfo: Object {
-
   static let keyValue = "user_info"
-
   dynamic var key: String = RealmUserInfo.keyValue
   dynamic var lastSeen: Date = Date()
 
@@ -186,7 +118,8 @@ class RealmUserInfo: Object {
 }
 
 class RealmPoint: Object {
-  dynamic var id: String = UUID().uuidString
+  dynamic var id: String = ""
+  dynamic var type: String = ""
   dynamic var longitude: Double = 0
   dynamic var latitude: Double = 0
   dynamic var altitude: Double = 0
@@ -194,16 +127,11 @@ class RealmPoint: Object {
   dynamic var verticalAccuracy: Double = 0
   dynamic var course: Double = 0
   dynamic var speed: Double = 0
-  dynamic var activityType: Int = 0
-  dynamic var datetime: Date = Date()
-  dynamic var timestamp: String = ""
-  dynamic var filteredLongitude: Double = 0
-  dynamic var filteredLatitude: Double = 0
-  dynamic var covariance: Double = 0
-  dynamic var activityOriginLongitude: Double = 0
-  dynamic var activityOriginLatitude: Double = 0
-  dynamic var activityLength: Double = 0
-  dynamic var suitability: Int = 0
+  dynamic var timestamp: Date = Date()
+  dynamic var timestamp2: Date?
+  dynamic var onRoute: Bool = false
+  dynamic var inSummary: Bool = false
+  dynamic var synced: Bool = false
 
   override static func primaryKey() -> String? {
     return "id"
@@ -214,20 +142,25 @@ class RealmPoint: Object {
   }
 
   func toJSON() -> [String: Any] {
+    var properties: [String : Any] = [
+      "id": id,
+      "type": type,
+      "altitude": altitude,
+      "horizontal_accuracy": horizontalAccuracy,
+      "vertical_accuracy": verticalAccuracy,
+      "course": course,
+      "speed": speed,
+      "timestamp": timestamp.milliseconds
+    ]
+    if let timestamp2 = timestamp2 {
+      properties["timestamp2"] = timestamp2.milliseconds
+    }
     return [
       "geometry": [
         "coordinates": [longitude, latitude],
         "type": "Point"
       ],
-      "properties": [
-        "activity_type": activityType,
-        "timestamp": datetime.milliseconds,
-        "altitude": altitude,
-        "horizontal_accuracy": horizontalAccuracy,
-        "vertical_accuracy": verticalAccuracy,
-        "course": course,
-        "speed": speed
-      ],
+      "properties": properties,
       "type": "Feature"
     ]
   }
@@ -285,7 +218,7 @@ class RealmHistogram: Object {
   dynamic var isWeighted: Bool = false
   dynamic var isGrowable: Bool = true
   dynamic var type: Int = 0
-  dynamic var offset: Int = TimeZone.current.secondsFromGMT()
+  dynamic var timeZone: String = "GMT"
 
   override static func primaryKey() -> String? {
     return "id"
@@ -426,6 +359,96 @@ class RealmOptimizerData: Object {
   }
 }
 
+class RealmTripSummary: Object {
+  static let keyValue = "trip_summary"
+  dynamic var key: String = RealmTripSummary.keyValue
+  dynamic var previousDwell: RealmDwellSummary?
+  dynamic var beginTimestamp: Date = Date()
+  dynamic var beginPlace: RealmPlace?
+  dynamic var endTimestamp: Date = Date()
+  dynamic var endPlace: RealmPlace?
+  dynamic var distance: Double = 0
+  dynamic var primaryMode: Int = -1
+
+  override static func primaryKey() -> String? {
+    return "key"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+}
+
+class RealmDwellSummary: Object {
+  static let keyValue = "dwell_summary"
+  dynamic var key: String = RealmDwellSummary.keyValue
+  dynamic var beginTimestamp: Date = Date()
+  dynamic var place: RealmPlace?
+  dynamic var endTimestamp: Date = Date()
+
+  override static func primaryKey() -> String? {
+    return "key"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+}
+
+class RealmActivityRecord: Object {
+  dynamic var id: String = ""
+  dynamic var stationary = false
+  dynamic var walking = false
+  dynamic var running = false
+  dynamic var automotive = false
+  dynamic var cycling = false
+  dynamic var unknown = false
+  dynamic var timestamp: Date = Date()
+  dynamic var confidence: Int = -1
+  dynamic var onRoute: Bool = false
+  dynamic var synced: Bool = false
+
+  override static func primaryKey() -> String? {
+    return "id"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+
+  func toJSON() -> [String: Any] {
+    return [
+      "id": id,
+      "stationary": stationary,
+      "walking": walking,
+      "running": running,
+      "automotive": automotive,
+      "cycling": cycling,
+      "unknown": unknown,
+      "timestamp": timestamp.milliseconds,
+      "confidence": confidence
+    ]
+  }
+}
+
+class RealmState: Object {
+  static let keyValue = "location_state"
+  dynamic var key: String = RealmState.keyValue
+  dynamic var type: String = ""
+  dynamic var begin: Date?
+  dynamic var cluster: RealmPlace?
+  dynamic var tripSummary: RealmTripSummary?
+  dynamic var dwellSummary: RealmDwellSummary?
+
+  override static func primaryKey() -> String? {
+    return "key"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+}
+
 class RealmContextState: Object {
   dynamic var name: String = ""
   dynamic var boundsType: String = ""
@@ -457,11 +480,12 @@ class RealmTripContextState: RealmContextState {
   dynamic var tripId: String = ""
   dynamic var tripMode: String = ""
   dynamic var tripLabel: String?
+  dynamic var tripDistance: Double = 0
   dynamic var startId: String = ""
   dynamic var startLocationX: Double = 0
   dynamic var startLocationY: Double = 0
   dynamic var startLabel: String?
-  dynamic var endId: String = ""
+  dynamic var endId: String?
   dynamic var endLocationX: Double = 0
   dynamic var endLocationY: Double = 0
   dynamic var endLabel: String?
@@ -471,7 +495,19 @@ class RealmContextStateCollection: Object {
   dynamic var id: String = ""
   dynamic var created: Date = Date()
   dynamic var arrival: RealmPlaceContextState?
+  dynamic var earlyArrival: RealmPlaceContextState?
+  dynamic var normalArrival: RealmPlaceContextState?
+  dynamic var lateArrival: RealmPlaceContextState?
   dynamic var departure: RealmPlaceContextState?
+  dynamic var earlyDeparture: RealmPlaceContextState?
+  dynamic var normalDeparture: RealmPlaceContextState?
+  dynamic var lateDeparture: RealmPlaceContextState?
+  dynamic var atPlace: RealmPlaceContextState?
+  dynamic var atPlaceEarly: RealmPlaceContextState?
+  dynamic var atPlaceNormalTime: RealmPlaceContextState?
+  dynamic var atPlaceLate: RealmPlaceContextState?
+  dynamic var atPlaceNormalDuration: RealmPlaceContextState?
+  dynamic var atPlaceLonger: RealmPlaceContextState?
   dynamic var trip: RealmTripContextState?
   dynamic var wifi: RealmContextState?
   dynamic var cell: RealmContextState?

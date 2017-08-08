@@ -50,7 +50,7 @@ public extension SetSDK {
                               label: nextLabel)
 
         let tripId = set.transitionsSketch.getId(leftId: best.leftId!, rightId: existingSketchPlace.id)
-        let trip = Trip(id: tripId, start: startPlace, end: nextPlace, mode: .unknown)
+        let trip = Trip(id: tripId, start: startPlace, end: nextPlace, distance: 0, mode: .unknown)
         let state = TripContextState(bounds: .current(start: time, end: best.arrival), confidence: best.probability, trip: trip)
         results.append(state)
         // limits the options we send back

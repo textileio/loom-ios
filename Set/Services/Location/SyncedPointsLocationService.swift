@@ -1,52 +1,28 @@
 import RxSwift
+import CoreLocation
 
-class SyncedPointsLocationService: LocationService {
+class SyncedPointsLocationService: VisitsProvider {
 
   var apiClient: SetAPIClient!
 
-  lazy var locationData: Observable<SetPoint> = self.locationsSubject.asObservable()
-  private let locationsSubject = PublishSubject<SetPoint>()
+  lazy var events: Observable<VisitsEvent> = self.visitsSubject.asObservable()
+  private let visitsSubject = PublishSubject<VisitsEvent>()
 
   private let begin: Date
   private let end: Date
-  
+
   private var disposeBag = DisposeBag()
-  
+
   private let calendar = Calendar.current
-  
-  func start()  {
-    apiClient.getSyncedPoints(start: begin, stop: end)
-      .do(onNext: { [weak self] points in
-        guard let `self` = self else { return }
-        print("Got \(points.count) points")
-        var i = 0
-        func publish(_ point: SetPoint, delay: Double, completion: @escaping () -> Void) {
-          DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-            self.locationsSubject.onNext(point)
-            if i % 100 == 0 {
-              print("published: \(i)")
-            }
-            completion()
-          }
-        }
-        func publishCompletion() {
-          if i < points.count {
-            publish(points[i], delay: 0.01, completion: publishCompletion)
-            i += 1
-          } else {
-            self.locationsSubject.onCompleted()
-          }
-        }
-        publishCompletion()
-      })
-      .subscribe {}
-      .addDisposableTo(disposeBag)
+
+  func start() {
+
   }
-  
+
   func stop() {
     disposeBag = DisposeBag()
   }
-  
+
   init(start: Date, stop: Date) {
     self.begin = start
     self.end = stop

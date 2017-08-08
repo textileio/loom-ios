@@ -7,8 +7,7 @@ extension ObservableType where Self.E == SketchUpdate<Cluster> {
     return self
       .flatMap { placesSketchUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
         guard let added = placesSketchUpdate.added.first else { return Observable.empty() }
-        let offset = TimeZone.current.secondsFromGMT()
-        let input = OccurrencesInput(id: added.id, date: added.lastUpdate, offset: offset, type: type)
+        let input = OccurrencesInput(id: added.id, date: added.lastUpdate, type: type)
         return occurrencesSketch.add(input)
       }
   }
@@ -18,7 +17,7 @@ extension ObservableType where Self.E == SketchUpdate<Cluster> {
     return self
       .flatMap { placesSketchUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
         let mergedUpdates = placesSketchUpdate.merged.map { merge in
-          return sketch.merge(merge.0.id, withId: merge.1.id)
+          return sketch.merge(merge.updated.id, withId: merge.removed.id)
         }
         return Observable.from(mergedUpdates)
       }
@@ -36,12 +35,20 @@ extension ObservableType where Self.E == SketchUpdate<Cluster> {
   }
 }
 
-extension ObservableType where Self.E == SetTransitionState {
-  func syncOccurrence(to sketch: Occurrences, forType type: Histogram.ContainerType, dateSelector: @escaping (SetTransitionState) -> Date) -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
+extension ObservableType where Self.E == DwellSummary {
+  func syncOccurrence(to sketch: Occurrences, forType type: Histogram.ContainerType) -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
     return self
-      .flatMap { state -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
-        guard let id = state.id  else { return Observable.empty() }
-        return sketch.add(OccurrencesInput(id: id, date: dateSelector(state), offset: state.offset, type: type))
+      .flatMap { dwellSummary -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
+        return sketch.add(OccurrencesInput(id: dwellSummary.place.id, date: dwellSummary.endTimestamp, type: type))
       }
+  }
+}
+
+extension ObservableType where Self.E == TripSummary {
+  func syncOccurrence(to sketch: Occurrences, forType type: Histogram.ContainerType) -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
+    return self
+      .flatMap { tripSummary -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
+        return sketch.add(OccurrencesInput(id: tripSummary.endPlace.id, date: tripSummary.endTimestamp, type: type))
+    }
   }
 }

@@ -3,7 +3,7 @@ import Foundation
 internal typealias FeatureVector = [Double]
 
 // A set of feature type names and their columns as 1 hot masks.
-internal typealias FeatureVectorMask = (name: String, mask: [Int])
+internal typealias FeatureVectorMask = (type: FeatureType, mask: [Int])
 
 internal struct SetFeature {
   let name: String
