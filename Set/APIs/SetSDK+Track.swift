@@ -9,10 +9,9 @@ import UserNotifications
 public typealias ClientEventName = String
 extension ClientEventName {
   var id: String {
-    get {
-      return sanitizeString(self.lowercased())
-    }
+    return sanitizeString(self.lowercased())
   }
+  // TODO: If we ask users to type their events into the Server-side dialog as well, we need to match this sanitization
   func sanitizeString(_ text: String) -> String {
     let targetCharacters : Set<Character> =
       Set("abcdefghijklmnopqrstuvwxyz1234567890_".characters)
