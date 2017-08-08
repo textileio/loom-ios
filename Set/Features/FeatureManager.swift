@@ -3,41 +3,55 @@ import RxSwift
 
 internal enum FeatureType: String {
   case activityState = "activity_state"
+  case appInForeground = "app_foreground"
+  case arrivalTiming = "arrival_timing"
   case batteryState = "battery_state"
   case checkInOccurrences = "check_in_occurrences"
   case checkOutOccurrences = "check_out_occurrences"
   case currentTime = "current_time"
   case daytimeOccurrenceProp = "daytime_proportion"
-  case elevenToThreeProportion = "eleven_to_three_proportion"
-  case medianDwellTime = "median_dwell_time"
-  case nineToFiveProportion = "nine_to_five_proportion"
-  case placeRankInboundTransitionsPercentile = "place_rank_inbound_transitions_percentile"
-  case placeRankMassPercentile = "place_rank_mass_percentile"
-  case placeRankOutboundTransitionsPercentile = "place_rank_outbound_transitions_percentile"
-  case reachabilityState = "reachability_state"
+  case departureTiming = "departure_timing"
   case dwellDuration = "dwell_duration"  // FIXME: What needs to change since I updated these names??? Issue #175
   case dwellEnd = "dwell_end"  // FIXME: Is this the same as current time now? Issue #176
   case dwellStart = "dwell_start"
+  case elevenToThreeProportion = "eleven_to_three_proportion"
+  case isDwellingLonger = "is_dwelling_longer"
+  case isWeekend = "is_weekend"
+  case medianDwellTime = "median_dwell_time"
+  case nineToFiveProportion = "nine_to_five_proportion"
+  case partOfDay = "part_of_day"
+  case placeRankInboundTransitionsPercentile = "place_rank_inbound_transitions_percentile"
+  case placeRankMassPercentile = "place_rank_mass_percentile"
+  case placeRankOutboundTransitionsPercentile = "place_rank_outbound_transitions_percentile"
+  case placeTimeNormality = "place_time_normality"
+  case reachabilityState = "reachability_state"
   case weekdayOccurrenceProp = "weekday_occurrence_proportion"
 
   // Features will be evaluated in this order (alphabetical)
   static let all = [
     activityState,
+    appInForeground,
+    arrivalTiming,
     batteryState,
     checkInOccurrences,
     checkOutOccurrences,
     currentTime,
     daytimeOccurrenceProp,
-    elevenToThreeProportion,
-    medianDwellTime,
-    nineToFiveProportion,
-    placeRankInboundTransitionsPercentile,
-    placeRankMassPercentile,
-    placeRankOutboundTransitionsPercentile,
-    reachabilityState,
+    departureTiming,
     dwellDuration,
     dwellEnd,
     dwellStart,
+    elevenToThreeProportion,
+    isDwellingLonger,
+    isWeekend,
+    medianDwellTime,
+    nineToFiveProportion,
+    partOfDay,
+    placeRankInboundTransitionsPercentile,
+    placeRankMassPercentile,
+    placeRankOutboundTransitionsPercentile,
+    placeTimeNormality,
+    reachabilityState,
     weekdayOccurrenceProp
   ]
 
@@ -45,6 +59,10 @@ internal enum FeatureType: String {
     switch self {
     case .activityState:
       return 5
+    case .appInForeground:
+      return 2
+    case .arrivalTiming:
+      return 3
     case .batteryState:
       return 5
     case .checkInOccurrences:
@@ -55,26 +73,36 @@ internal enum FeatureType: String {
       return 38
     case .daytimeOccurrenceProp:
       return 8
+    case .departureTiming:
+      return 3
+    case .dwellDuration:
+      return 5
+    case .dwellEnd:
+      return 38
+    case .dwellStart:
+      return 38
     case .elevenToThreeProportion:
+      return 1
+    case .isDwellingLonger:
+      return 1
+    case .isWeekend:
       return 1
     case .medianDwellTime:
       return 2
     case .nineToFiveProportion:
       return 1
+    case .partOfDay:
+      return 4
     case .placeRankInboundTransitionsPercentile:
       return 1
     case .placeRankMassPercentile:
       return 1
     case .placeRankOutboundTransitionsPercentile:
       return 1
-    case .dwellDuration:
-      return 5
+    case .placeTimeNormality:
+      return 3
     case .reachabilityState:
       return 2
-    case .dwellEnd:
-      return 38
-    case .dwellStart:
-      return 38
     case .weekdayOccurrenceProp:
       return 7
     }
@@ -180,6 +208,12 @@ internal final class FeatureManager: Updatable {
       case .activityState:
         feature = FeatureGenerator.activityState(name: coreType.rawValue)
 
+      case .appInForeground:
+        feature = FeatureGenerator.appInForeground(name: coreType.rawValue)
+
+      case .arrivalTiming:
+        feature = FeatureGenerator.arrivalTiming(dwellStart, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
+
       case .batteryState:
         feature = FeatureGenerator.batteryState(withPlaceId: lastArrivalPlaceId,
                                                 name: coreType.rawValue)
@@ -201,9 +235,28 @@ internal final class FeatureManager: Updatable {
       case .daytimeOccurrenceProp:
         feature = FeatureGenerator.daytimeOccurrenceProp(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
 
+      case .departureTiming:
+        feature = FeatureGenerator.departureTiming(dwellEnd, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
+
+      case .dwellDuration:
+        feature = FeatureGenerator.dwellDuration(dwellDuration, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
+
+      case .dwellEnd:
+        feature = FeatureGenerator.dwellEnd(dwellEnd, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
+
+      case .dwellStart:
+        feature = FeatureGenerator.dwellStart(dwellStart, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
+
       case .elevenToThreeProportion:
         feature = FeatureGenerator.elevenToThreeProportion(withPlaceId: lastArrivalPlaceId,
                                                            name: coreType.rawValue)
+
+      case .isDwellingLonger:
+        feature = FeatureGenerator.dwellDuration(dwellDuration, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
+
+      case .isWeekend:
+        feature = FeatureGenerator.isWeekend(fromDate: updated,
+                                             name: coreType.rawValue)
 
       case .medianDwellTime:
         feature = FeatureGenerator.medianDwellTime(withDuration: dwellDuration,
@@ -213,6 +266,10 @@ internal final class FeatureManager: Updatable {
       case .nineToFiveProportion:
         feature = FeatureGenerator.nineToFiveProportion(withPlaceId: lastArrivalPlaceId,
                                                         name: coreType.rawValue)
+
+      case .partOfDay:
+        feature = FeatureGenerator.partOfDay(fromDate: updated,
+                                             name: coreType.rawValue)
 
       case .placeRankInboundTransitionsPercentile:
         feature = FeatureGenerator.placeRankInboundTransitionsPercentile(withPlaceId: lastArrivalPlaceId,
@@ -226,17 +283,11 @@ internal final class FeatureManager: Updatable {
         feature = FeatureGenerator.placeRankOutboundTransitionsPercentile(withPlaceId: lastArrivalPlaceId,
                                                                           name: coreType.rawValue)
 
+      case .placeTimeNormality:
+        feature = FeatureGenerator.placeTimeNormality(fromDate: updated, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
+
       case .reachabilityState:
         feature = FeatureGenerator.reachabilityState(withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
-
-      case .dwellDuration:
-        feature = FeatureGenerator.dwellDuration(dwellDuration, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
-
-      case .dwellEnd:
-        feature = FeatureGenerator.dwellEnd(dwellEnd, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
-
-      case .dwellStart:
-        feature = FeatureGenerator.dwellStart(dwellStart, withPlaceId: lastArrivalPlaceId, name: coreType.rawValue)
 
       case .weekdayOccurrenceProp:
         feature = FeatureGenerator.weekdayOccurrenceProp(withPlaceId: lastArrivalPlaceId,

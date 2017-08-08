@@ -2,7 +2,7 @@ import Foundation
 import RxSwift
 import CoreLocation
 
-class MockLocationService: RouteProvider {
+class RouteDummyProvider: RouteProvider {
   private var subject: PublishSubject<Point> = PublishSubject()
   var locationData: Observable<Point> {
     return subject.asObservable()

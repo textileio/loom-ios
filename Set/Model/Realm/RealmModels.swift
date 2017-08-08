@@ -512,7 +512,19 @@ class RealmContextStateCollection: Object {
   dynamic var id: String = ""
   dynamic var created: Date = Date()
   dynamic var arrival: RealmPlaceContextState?
+  dynamic var earlyArrival: RealmPlaceContextState?
+  dynamic var normalArrival: RealmPlaceContextState?
+  dynamic var lateArrival: RealmPlaceContextState?
   dynamic var departure: RealmPlaceContextState?
+  dynamic var earlyDeparture: RealmPlaceContextState?
+  dynamic var normalDeparture: RealmPlaceContextState?
+  dynamic var lateDeparture: RealmPlaceContextState?
+  dynamic var atPlace: RealmPlaceContextState?
+  dynamic var atPlaceEarly: RealmPlaceContextState?
+  dynamic var atPlaceNormalTime: RealmPlaceContextState?
+  dynamic var atPlaceLate: RealmPlaceContextState?
+  dynamic var atPlaceNormalDuration: RealmPlaceContextState?
+  dynamic var atPlaceLonger: RealmPlaceContextState?
   dynamic var trip: RealmTripContextState?
   dynamic var wifi: RealmContextState?
   dynamic var cell: RealmContextState?
@@ -524,6 +536,13 @@ class RealmContextStateCollection: Object {
   dynamic var running: RealmContextState?
   dynamic var cycling: RealmContextState?
   dynamic var automotive: RealmContextState?
+  dynamic var weekend: RealmContextState?
+  dynamic var morning: RealmContextState?
+  dynamic var afternoon: RealmContextState?
+  dynamic var evening: RealmContextState?
+  dynamic var night: RealmContextState?
+  dynamic var foreground: RealmContextState?
+  dynamic var background: RealmContextState?
 
   override static func primaryKey() -> String? {
     return "id"

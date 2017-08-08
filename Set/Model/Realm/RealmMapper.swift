@@ -725,7 +725,19 @@ extension ContextStateCollection: Persistable {
     self.init(id: persisted.id,
               created: persisted.created,
               arrival: persisted.arrival.flatMap { PlaceContextState.init(persisted: $0) },
+              earlyArrival: persisted.earlyArrival.flatMap { PlaceContextState.init(persisted: $0) },
+              normalArrival: persisted.normalArrival.flatMap { PlaceContextState.init(persisted: $0) },
+              lateArrival: persisted.lateArrival.flatMap { PlaceContextState.init(persisted: $0) },
               departure: persisted.departure.flatMap { PlaceContextState.init(persisted: $0) },
+              earlyDeparture: persisted.earlyDeparture.flatMap { PlaceContextState.init(persisted: $0) },
+              normalDeparture: persisted.normalDeparture.flatMap { PlaceContextState.init(persisted: $0) },
+              lateDeparture: persisted.lateDeparture.flatMap { PlaceContextState.init(persisted: $0) },
+              atPlace: persisted.atPlace.flatMap { PlaceContextState.init(persisted: $0) },
+              atPlaceEarly: persisted.atPlaceEarly.flatMap { PlaceContextState.init(persisted: $0) },
+              atPlaceNormalTime: persisted.atPlaceNormalTime.flatMap { PlaceContextState.init(persisted: $0) },
+              atPlaceLate: persisted.atPlaceLate.flatMap { PlaceContextState.init(persisted: $0) },
+              atPlaceNormalDuration: persisted.atPlaceNormalDuration.flatMap { PlaceContextState.init(persisted: $0) },
+              atPlaceLonger: persisted.atPlaceLonger.flatMap { PlaceContextState.init(persisted: $0) },
               trip: persisted.trip.flatMap { TripContextState.init(persisted: $0) },
               wifi: persisted.wifi.flatMap { ContextState.init(persisted: $0) },
               cell: persisted.cell.flatMap { ContextState.init(persisted: $0) },
@@ -736,7 +748,14 @@ extension ContextStateCollection: Persistable {
               walking: persisted.walking.flatMap { ContextState.init(persisted: $0) },
               running: persisted.running.flatMap { ContextState.init(persisted: $0) },
               cycling: persisted.cycling.flatMap { ContextState.init(persisted: $0) },
-              automotive: persisted.automotive.flatMap { ContextState.init(persisted: $0) })
+              automotive: persisted.automotive.flatMap { ContextState.init(persisted: $0) },
+              weekend: persisted.weekend.flatMap { ContextState.init(persisted: $0) },
+              morning: persisted.morning.flatMap { ContextState.init(persisted: $0) },
+              afternoon: persisted.afternoon.flatMap { ContextState.init(persisted: $0) },
+              evening: persisted.evening.flatMap { ContextState.init(persisted: $0) },
+              night: persisted.night.flatMap { ContextState.init(persisted: $0) },
+              foreground: persisted.foreground.flatMap { ContextState.init(persisted: $0) },
+              background: persisted.background.flatMap { ContextState.init(persisted: $0) })
   }
 
   var persistableRepresentation: RealmContextStateCollection {
@@ -744,7 +763,19 @@ extension ContextStateCollection: Persistable {
     model.id = id
     model.created = created
     model.arrival = arrival.flatMap { $0.persistableRepresentation }
+    model.earlyArrival = earlyArrival.flatMap { $0.persistableRepresentation }
+    model.normalArrival = normalArrival.flatMap { $0.persistableRepresentation }
+    model.lateArrival = lateArrival.flatMap { $0.persistableRepresentation }
     model.departure = departure.flatMap { $0.persistableRepresentation }
+    model.earlyDeparture = earlyDeparture.flatMap { $0.persistableRepresentation }
+    model.normalDeparture = normalDeparture.flatMap { $0.persistableRepresentation }
+    model.lateDeparture = lateDeparture.flatMap { $0.persistableRepresentation }
+    model.atPlace = atPlace.flatMap { $0.persistableRepresentation }
+    model.atPlaceEarly = atPlaceEarly.flatMap { $0.persistableRepresentation }
+    model.atPlaceNormalTime = atPlaceNormalTime.flatMap { $0.persistableRepresentation }
+    model.atPlaceLate = atPlaceLate.flatMap { $0.persistableRepresentation }
+    model.atPlaceNormalDuration = atPlaceNormalDuration.flatMap { $0.persistableRepresentation }
+    model.atPlaceLonger = atPlaceLonger.flatMap { $0.persistableRepresentation }
     model.trip = trip.flatMap { $0.persistableRepresentation }
     model.wifi = wifi.flatMap { $0.persistableRepresentation }
     model.cell = cell.flatMap { $0.persistableRepresentation }
@@ -756,6 +787,13 @@ extension ContextStateCollection: Persistable {
     model.running = running.flatMap { $0.persistableRepresentation }
     model.cycling = cycling.flatMap { $0.persistableRepresentation }
     model.automotive = automotive.flatMap { $0.persistableRepresentation }
+    model.weekend = weekend.flatMap { $0.persistableRepresentation }
+    model.morning = morning.flatMap { $0.persistableRepresentation }
+    model.afternoon = afternoon.flatMap { $0.persistableRepresentation }
+    model.evening = evening.flatMap { $0.persistableRepresentation }
+    model.night = night.flatMap { $0.persistableRepresentation }
+    model.foreground = foreground.flatMap { $0.persistableRepresentation }
+    model.background = background.flatMap { $0.persistableRepresentation }
     return model
   }
 
@@ -771,28 +809,51 @@ extension Context: Persistable {
     case "any":
       self = .any
     case "arrivedAt":
+      let normality = TimeNormality(rawValue: persisted.typeC) ?? .any
       switch persisted.typeB {
       case "home":
-        self = .arrivedAt(type: .home)
+        self = .arrivedAt(type: .home, normality: normality)
       case "work":
-        self = .arrivedAt(type: .work)
+        self = .arrivedAt(type: .work, normality: normality)
       case "any":
-        self = .arrivedAt(type: .any)
+        self = .arrivedAt(type: .any, normality: normality)
       case "location":
-        self = .arrivedAt(type: .location(location: CLLocation(latitude: persisted.locationAY, longitude: persisted.locationAX)))
+        self = .arrivedAt(type: .location(location: CLLocation(latitude: persisted.locationAY,
+                                                               longitude: persisted.locationAX)),
+                          normality: normality)
       default:
         self = .any
       }
     case "departedFrom":
+      let normality = TimeNormality(rawValue: persisted.typeC) ?? .any
       switch persisted.typeB {
       case "home":
-        self = .departedFrom(type: .home)
+        self = .departedFrom(type: .home, normality: normality)
       case "work":
-        self = .departedFrom(type: .work)
+        self = .departedFrom(type: .work, normality: normality)
       case "any":
-        self = .departedFrom(type: .any)
+        self = .departedFrom(type: .any, normality: normality)
       case "location":
-        self = .departedFrom(type: .location(location: CLLocation(latitude: persisted.locationAY, longitude: persisted.locationAX)))
+        self = .departedFrom(type: .location(location: CLLocation(latitude: persisted.locationAY,
+                                                                  longitude: persisted.locationAX)),
+                             normality: normality)
+      default:
+        self = .any
+      }
+    case "atPlace":
+      let timeNormality = TimeNormality(rawValue: persisted.typeC) ?? .any
+      let durationNormality = DurationNormality(rawValue: persisted.typeD) ?? .any
+      switch persisted.typeB {
+      case "home":
+        self = .atPlace(type: .home, timeNormality: timeNormality, durationNormality: durationNormality)
+      case "work":
+        self = .atPlace(type: .work, timeNormality: timeNormality, durationNormality: durationNormality)
+      case "any":
+        self = .atPlace(type: .any, timeNormality: timeNormality, durationNormality: durationNormality)
+      case "location":
+        self = .atPlace(type: .location(location: CLLocation(latitude: persisted.locationAY,
+                                                             longitude: persisted.locationAX)),
+                        timeNormality: timeNormality, durationNormality: durationNormality)
       default:
         self = .any
       }
@@ -864,6 +925,30 @@ extension Context: Persistable {
       self = .automotive
     case "notAutomotive":
       self = .notAutomotive
+    case "weekend":
+      self = .weekend
+    case "notWeekend":
+      self = .notWeekend
+    case "morning":
+      self = .morning
+    case "notMorning":
+      self = .notMorning
+    case "afternoon":
+      self = .afternoon
+    case "notAfternoon":
+      self = .notAfternoon
+    case "evening":
+      self = .evening
+    case "notEvening":
+      self = .notEvening
+    case "night":
+      self = .night
+    case "notNight":
+      self = .notNight
+    case "foreground":
+      self = .foreground
+    case "background":
+      self = .background
     default:
       self = .any
     }
@@ -874,7 +959,7 @@ extension Context: Persistable {
     switch self {
     case .any:
       model.typeA = "any"
-    case let .arrivedAt(type):
+    case let .arrivedAt(type, normality):
       model.typeA = "arrivedAt"
       switch type {
       case .home:
@@ -888,7 +973,8 @@ extension Context: Persistable {
         model.locationAX = location.coordinate.longitude
         model.locationAY = location.coordinate.latitude
       }
-    case let .departedFrom(type):
+      model.typeC = normality.rawValue
+    case let .departedFrom(type, normality):
       model.typeA = "departedFrom"
       switch type {
       case .home:
@@ -902,6 +988,23 @@ extension Context: Persistable {
         model.locationAX = location.coordinate.longitude
         model.locationAY = location.coordinate.latitude
       }
+      model.typeC = normality.rawValue
+    case let .atPlace(type, timeNormality, durationNormality):
+      model.typeA = "departedFrom"
+      switch type {
+      case .home:
+        model.typeB = "home"
+      case .work:
+        model.typeB = "work"
+      case .any:
+        model.typeB = "any"
+      case .location(let location):
+        model.typeB = "location"
+        model.locationAX = location.coordinate.longitude
+        model.locationAY = location.coordinate.latitude
+      }
+      model.typeC = timeNormality.rawValue
+      model.typeD = durationNormality.rawValue
     case let .onTrip(type, from, to):
       model.typeA = "onTrip"
       model.typeB = type.rawValue
@@ -965,6 +1068,30 @@ extension Context: Persistable {
       model.typeA = "automotive"
     case .notAutomotive:
       model.typeA = "notAutomotive"
+    case .weekend:
+      model.typeA = "weekend"
+    case .notWeekend:
+      model.typeA = "notWeekend"
+    case .morning:
+      model.typeA = "morning"
+    case .notMorning:
+      model.typeA = "notMorning"
+    case .afternoon:
+      model.typeA = "afternoon"
+    case .notAfternoon:
+      model.typeA = "notAfternoon"
+    case .evening:
+      model.typeA = "evening"
+    case .notEvening:
+      model.typeA = "notEvening"
+    case .night:
+      model.typeA = "night"
+    case .notNight:
+      model.typeA = "notNight"
+    case .foreground:
+      model.typeA = "foreground"
+    case .background:
+      model.typeA = "background"
     }
     return model
   }
