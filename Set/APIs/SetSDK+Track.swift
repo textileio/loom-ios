@@ -23,9 +23,10 @@ extension ClientEventName {
 
 public extension SetSDK {
 
-  public func track(event: ClientEventName) {
+  public func track(event: ClientEventName, date: Date = Date()) {
     print("Event happened: \(event)")
     print("Event id: \(event.id)")
+    self.customEventsSketch.add(event: event, date: date)
   }
 
 //  public func failedToRegisterForPushNotifications(withError error: Error) {
