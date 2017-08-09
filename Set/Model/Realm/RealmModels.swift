@@ -7,6 +7,7 @@ let baseRealmConfig = Realm.Configuration(
   objectTypes: [
     Token.self,
     RealmUserInfo.self,
+    RealmWifiRecord.self,
     RealmPoint.self,
     RealmPlace.self,
     RealmBin.self,
@@ -107,6 +108,22 @@ class RealmUserInfo: Object {
   static let keyValue = "user_info"
   dynamic var key: String = RealmUserInfo.keyValue
   dynamic var lastSeen: Date = Date()
+
+  override static func primaryKey() -> String? {
+    return "key"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+}
+
+class RealmWifiRecord: Object {
+  dynamic var key: String = ""
+  dynamic var id: String = ""
+  dynamic var bssid: String = ""
+  dynamic var ssid: String = ""
+  dynamic var recordDate: Date = Date()
 
   override static func primaryKey() -> String? {
     return "key"
