@@ -468,13 +468,6 @@ public enum Context {
   case notNight
   case foreground
   case background
-
-  static let all = [arrivedAt(type: .any, normality: .any), departedFrom(type: .any, normality: .any),
-                    atPlace(type: .any, timeNormality: .any, durationNormality: .any),
-                    onTrip(type: .any, from: .any, to: .any), onWifi, notOnWifi, onCell, notOnCell, reachable,
-                    notReachable, pluggedIn, notPluggedIn, moving, notMoving, walking, notWalking, running,
-                    notRunning, cycling, notCycling, automotive, notAutomotive, weekend, notWeekend, morning,
-                    notMorning, afternoon, notAfternoon, evening, notEvening, night, notNight, foreground, background]
 }
 
 public struct ContextEvent {
