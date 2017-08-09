@@ -9,6 +9,7 @@ public struct Configuration {
   public let clientId: String
   public let clientSecret: String
   public let userId: String
+  public let disableMotionActivity: Bool
   public let shareUserData: Bool
   internal let bundleId: String?
   internal let countryCode: String?
@@ -38,13 +39,14 @@ public struct Configuration {
     return config
   }
 
-  public init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false) {
+  public init(clientId: String, clientSecret: String, userId: String, disableMotionActivity: Bool = false, shareUserData: Bool = false) {
     let bundleId = Bundle.main.bundleIdentifier
     let countryCode = Locale.current.regionCode
     self.init(
       clientId: clientId,
       clientSecret: clientSecret,
       userId: userId,
+      disableMotionActivity: disableMotionActivity,
       shareUserData: shareUserData,
       bundleId: bundleId,
       countryCode: countryCode,
@@ -59,10 +61,11 @@ public struct Configuration {
     )
   }
   
-  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, visitsProvider: VisitsProvider, wifiVisitsProvider: WifiVisitsProvider, routeProvider: RouteProvider , activityRecordProvider: ActivityRecordProvider, network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
+  internal init(clientId: String, clientSecret: String, userId: String, disableMotionActivity: Bool = false, shareUserData: Bool = false, bundleId: String?, countryCode: String?, visitsProvider: VisitsProvider, wifiVisitsProvider: WifiVisitsProvider, routeProvider: RouteProvider , activityRecordProvider: ActivityRecordProvider, network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
     self.clientId = clientId
     self.clientSecret = clientSecret
     self.userId = userId
+    self.disableMotionActivity = disableMotionActivity
     self.shareUserData = shareUserData
     self.bundleId = bundleId
     self.countryCode = countryCode
