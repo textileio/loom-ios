@@ -3,12 +3,35 @@ import UIKit
 import CoreLocation
 import CoreMotion
 
-class PermissionsManager {
+public class PermissionsManager {
+
+  enum Permission {
+    case backgroundRefresh
+    case locationAlways
+    case locationWhileInUse
+    case motionActivity
+  }
 
   private let activityManager = CMMotionActivityManager()
   private let queue = OperationQueue()
 
   private let locationManager = CLLocationManager()
+
+  public func requestLocationWhileInUse() {
+    locationManager.requestWhenInUseAuthorization()
+  }
+
+  public func requestLocationAlways() {
+    locationManager.requestAlwaysAuthorization()
+  }
+
+  public func requestMotionActivityAccress() {
+    activityManager.queryActivityStarting(from: Date(), to: Date(), to: queue) { _, _ in }
+  }
+
+  var permissions: [Permission] {
+    return []
+  }
 
   func check() {
 
@@ -72,6 +95,9 @@ class PermissionsManager {
 
 //    let activityAuthStatus = CMMotionActivityManager.authorizationStatus() // iOS 11 only
 
+    let recordingAuthorized = CMSensorRecorder.isAuthorizedForRecording()
+    print("motion recording authorized - \(recordingAuthorized)")
+
     enum MotionActivityAuthorizationStatus: String {
       case authorized
       case notAuthorized
@@ -80,29 +106,29 @@ class PermissionsManager {
       case unknown
     }
 
-    var activityStatus: MotionActivityAuthorizationStatus = .unknown
-
-    let sem = DispatchSemaphore(value: 0)
-
-    activityManager.queryActivityStarting(from: Date(), to: Date(), to: queue) { _, error in
-      if let error = error as NSError? {
-        if error.code == Int(CMErrorMotionActivityNotAuthorized.rawValue) {
-          activityStatus = .notAuthorized
-        } else if error.code == Int(CMErrorMotionActivityNotEntitled.rawValue) {
-          activityStatus = .notEntitled
-        } else if error.code == Int(CMErrorMotionActivityNotAvailable.rawValue) {
-          activityStatus = .notAvailable
-        } else {
-          activityStatus = .unknown
-        }
-      } else {
-        activityStatus = .authorized
-      }
-      sem.signal()
-    }
-    sem.wait()
-
-    print("motion activity status - \(activityStatus.rawValue)")
+//    var activityStatus: MotionActivityAuthorizationStatus = .unknown
+//
+//    let sem = DispatchSemaphore(value: 0)
+//
+//    activityManager.queryActivityStarting(from: Date(), to: Date(), to: queue) { _, error in
+//      if let error = error as NSError? {
+//        if error.code == Int(CMErrorMotionActivityNotAuthorized.rawValue) {
+//          activityStatus = .notAuthorized
+//        } else if error.code == Int(CMErrorMotionActivityNotEntitled.rawValue) {
+//          activityStatus = .notEntitled
+//        } else if error.code == Int(CMErrorMotionActivityNotAvailable.rawValue) {
+//          activityStatus = .notAvailable
+//        } else {
+//          activityStatus = .unknown
+//        }
+//      } else {
+//        activityStatus = .authorized
+//      }
+//      sem.signal()
+//    }
+//    sem.wait()
+//
+//    print("motion activity status - \(activityStatus.rawValue)")
 
   }
 
