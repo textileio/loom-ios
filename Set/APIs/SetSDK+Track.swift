@@ -23,23 +23,8 @@ extension ClientEventName {
 
 public extension SetSDK {
 
-  public func track(event: ClientEventName, date: Date = Date()) {
-    print("Event happened: \(event)")
-    print("Event id: \(event.id)")
-    self.customEventsSketch.add(event: event, date: date)
+  public static func track(event: ClientEventName, date: Date = Date()) {
+    SetSDK.instance.customEventsSketch.add(event: event, date: date)
   }
-
-//  public func failedToRegisterForPushNotifications(withError error: Error) {
-//    print("Failed to register: \(error)")
-//  }
-//
-//  public func receivedRemoteNotification(userInfo: [AnyHashable : Any], fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
-//    guard let aps = userInfo["aps"] as? [String: AnyObject], aps["content-available"] as? Int == 1 else {
-//      completionHandler(.noData)
-//      return
-//    }
-//    pushReceived.onNext(())
-//    completionHandler(.newData)
-//  }
   
 }
