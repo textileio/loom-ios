@@ -38,9 +38,9 @@ class CustomEvents: Histograms {
     self.histograms = histograms
   }
 
-  func add(event: ClientEventName, date: Date) {
+  func add(event: String, date: Date) {
     // create an eventinput
-    let eventInput = CustomEventInput(id: event.id, date: date)
+    let eventInput = CustomEventInput(id: event, date: date)
     // add it to our histograms
     self.latestHistBins.value = self.add(eventInput)
   }
@@ -79,7 +79,7 @@ class CustomEvents: Histograms {
     return date.timeIntervalSince1970
   }
 
-  func find(byEventName name: ClientEventName) -> Histogram? {
-    return self.find(byAssociation: name.id)
+  func find(byEventName event: String) -> Histogram? {
+    return self.find(byAssociation: event)
   }
 }
