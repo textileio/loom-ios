@@ -65,7 +65,7 @@ class WifiVisits: NSObject, WifiVisitsProvider {
         let ssid = interfaceInfo[kCNNetworkInfoKeySSID as String] as? String,
         let bssid = interfaceInfo[kCNNetworkInfoKeyBSSID as String] as? String
         else { continue }
-      print(ssid, bssid)
+      
       let newRecord = WifiRecord(bssid: bssid, ssid: ssid, recordDate: Date())
 
       // If it doesn't match our last record:

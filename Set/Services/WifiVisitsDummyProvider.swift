@@ -3,6 +3,10 @@ import CoreLocation
 import RxSwift
 
 class WifiVisitsDummyProvider: WifiVisitsProvider {
+
+  var arrivalWifiRecord = Variable<WifiRecord?>(nil)
+  var latestWifiRecord = Variable<WifiRecord?>(nil)
+
   let data = [
     WifiVisitsEvent.init(
       action: .arrive(time: Date(timeIntervalSinceReferenceDate: 504576000.0).addingTimeInterval(60*60*0)),
@@ -61,12 +65,23 @@ class WifiVisitsDummyProvider: WifiVisitsProvider {
   let eventsVariable = Variable<WifiVisitsEvent?>(nil)
 
   func start() {
+
     data.forEach { event in
       eventsVariable.value = event
+      switch(event.action) {
+      case .arrive(let time):
+        arrivalWifiRecord.value = WifiRecord(bssid: event.bssid, ssid: event.ssid, recordDate: time)
+        latestWifiRecord.value  = WifiRecord(bssid: event.bssid, ssid: event.ssid, recordDate: time)
+      case .depart:
+        arrivalWifiRecord.value = nil
+        latestWifiRecord.value = nil
+      }
     }
   }
 
   func stop() {
-
+  }
+  
+  func update() {
   }
 }
