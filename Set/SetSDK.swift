@@ -9,7 +9,7 @@ public struct Configuration {
   public let clientId: String
   public let clientSecret: String
   public let userId: String
-  public let disableMotionActivity: Bool
+  public let desiredPermissions: [PermissionsManager.Permission]
   public let shareUserData: Bool
   internal let bundleId: String?
   internal let countryCode: String?
@@ -39,14 +39,14 @@ public struct Configuration {
     return config
   }
 
-  public init(clientId: String, clientSecret: String, userId: String, disableMotionActivity: Bool = false, shareUserData: Bool = false) {
+  public init(clientId: String, clientSecret: String, userId: String, desiredPermissions: [PermissionsManager.Permission] = [.location(always: true), .motionActivity], shareUserData: Bool = false) {
     let bundleId = Bundle.main.bundleIdentifier
     let countryCode = Locale.current.regionCode
     self.init(
       clientId: clientId,
       clientSecret: clientSecret,
       userId: userId,
-      disableMotionActivity: disableMotionActivity,
+      desiredPermissions: desiredPermissions,
       shareUserData: shareUserData,
       bundleId: bundleId,
       countryCode: countryCode,
@@ -61,11 +61,11 @@ public struct Configuration {
     )
   }
   
-  internal init(clientId: String, clientSecret: String, userId: String, disableMotionActivity: Bool = false, shareUserData: Bool = false, bundleId: String?, countryCode: String?, visitsProvider: VisitsProvider, wifiVisitsProvider: WifiVisitsProvider, routeProvider: RouteProvider , activityRecordProvider: ActivityRecordProvider, network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
+  internal init(clientId: String, clientSecret: String, userId: String, desiredPermissions: [PermissionsManager.Permission] = [.location(always: true), .motionActivity], shareUserData: Bool = false, bundleId: String?, countryCode: String?, visitsProvider: VisitsProvider, wifiVisitsProvider: WifiVisitsProvider, routeProvider: RouteProvider , activityRecordProvider: ActivityRecordProvider, network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
     self.clientId = clientId
     self.clientSecret = clientSecret
     self.userId = userId
-    self.disableMotionActivity = disableMotionActivity
+    self.desiredPermissions = desiredPermissions
     self.shareUserData = shareUserData
     self.bundleId = bundleId
     self.countryCode = countryCode
@@ -128,7 +128,7 @@ public class SetSDK {
 
   internal let notifier = Notifier()
 
-  internal let permissionsManager = PermissionsManager()
+  internal let permissionsManager = PermissionsManager(desiredPermissions: [])
 
   private var syncPoints: SyncPoints!
   private var syncActivities: SyncActivities!
@@ -181,9 +181,6 @@ public class SetSDK {
        SetSDK.launch(configuration: configuration, completion: completionHandler)
    */
   public func launch(with configuration: Configuration, completion: @escaping (SetError?) -> Void) {
-
-    permissionsManager.check()
-
     guard !running else {
       completion(.sdkAlreadyRunning)
       return

@@ -5,17 +5,40 @@ import CoreMotion
 
 public class PermissionsManager {
 
-  enum Permission {
-    case backgroundRefresh
-    case locationAlways
-    case locationWhileInUse
+  public enum Permission {
+    case location(always: Bool)
     case motionActivity
+  }
+
+  internal enum Authorization {
+    case backgroundRefresh
+    case item(permission: Permission)
+  }
+
+  internal var authorizations: [Authorization] {
+    var items = [Authorization]()
+    if permitsBackgroundRefresh() {
+      items.append(.backgroundRefresh)
+    }
+    let always = permitsLocationAlways()
+    let whileInUse = permitsLocationWhileInUse()
+    if locationSupported() && (always || whileInUse) {
+      items.append(.item(permission: .location(always: always)))
+    }
+    if activityAvailable() && permitsActivity() {
+      items.append(.item(permission: .motionActivity))
+    }
+    return items
   }
 
   private let activityManager = CMMotionActivityManager()
   private let queue = OperationQueue()
 
   private let locationManager = CLLocationManager()
+
+  init(desiredPermissions: [Permission]) {
+
+  }
 
   public func requestLocationWhileInUse() {
     locationManager.requestWhenInUseAuthorization()
@@ -29,112 +52,43 @@ public class PermissionsManager {
     activityManager.queryActivityStarting(from: Date(), to: Date(), to: queue) { _, _ in }
   }
 
-  var permissions: [Permission] {
-    return []
+  private func permitsBackgroundRefresh() -> Bool {
+    return UIApplication.shared.backgroundRefreshStatus == .available
   }
 
-  func check() {
+  private func locationSupported() -> Bool {
+    return CLLocationManager.locationServicesEnabled()
+      && CLLocationManager.significantLocationChangeMonitoringAvailable()
+      && CLLocationManager.isMonitoringAvailable(for: CLCircularRegion.self)
+  }
 
-    // Background app refresh (can we process silent push?)
+  private func permitsLocationWhileInUse() -> Bool {
+    return CLLocationManager.authorizationStatus() == .authorizedWhenInUse
+  }
 
-    let status = UIApplication.shared.backgroundRefreshStatus
-    switch status {
-    case .available:
-      print("background refresh available")
-    case .denied:
-      print("background refresh denied")
-    case .restricted:
-      print("background refresh restricted")
-    }
+  private func permitsLocationAlways() -> Bool {
+    return CLLocationManager.authorizationStatus() == .authorizedAlways
+  }
 
-    // Location
+  private func activityAvailable() -> Bool {
+    return CMMotionActivityManager.isActivityAvailable()
+  }
 
-    let enabled = CLLocationManager.locationServicesEnabled()
-    if enabled {
-      print("location services enabled")
-    } else {
-      print("location services disabled")
-    }
-
-    let sigChangesAvailable = CLLocationManager.significantLocationChangeMonitoringAvailable()
-    if sigChangesAvailable {
-      print("sig loc change available")
-    } else {
-      print("sig loc change not available")
-    }
-
-    let monitoringAvailable  = CLLocationManager.isMonitoringAvailable(for: CLCircularRegion.self)
-    if monitoringAvailable {
-      print("region monitoring available")
-    } else {
-      print("region monitoring unavailable")
-    }
-
-    let locationAuthStatus = CLLocationManager.authorizationStatus()
-    switch locationAuthStatus {
-    case .authorizedAlways:
-      print("location authorization - location always")
-    case .authorizedWhenInUse:
-      print("location authorization - location when in use")
-    case .denied:
-      print("location authorization - location denied")
-    case .restricted:
-      print("location authorization - location restricted")
-    case .notDetermined:
-      print("location authorization - location not detirmined")
-    }
-
-    // Motion
-
-    let activityAvailable = CMMotionActivityManager.isActivityAvailable()
-    if activityAvailable {
-      print("motion activity available")
-    } else {
-      print("motation activity unavailable")
-    }
-
-//    let activityAuthStatus = CMMotionActivityManager.authorizationStatus() // iOS 11 only
-
-
-    // Doesn't work
-    let recordingAuthorized = CMSensorRecorder.isAuthorizedForRecording()
-    print("motion recording authorized - \(recordingAuthorized)")
-
-
-    // No way to get motion authorization status wihout triggering permission prompt
-
-    enum MotionActivityAuthorizationStatus: String {
-      case authorized
-      case notAuthorized
-      case notEntitled
-      case notAvailable
-      case unknown
-    }
-
-    var activityStatus: MotionActivityAuthorizationStatus = .unknown
-
+  private func permitsActivity() -> Bool {
+    var permitsActivity = true
     let sem = DispatchSemaphore(value: 0)
-
     activityManager.queryActivityStarting(from: Date(), to: Date(), to: queue) { _, error in
       if let error = error as NSError? {
-        if error.code == Int(CMErrorMotionActivityNotAuthorized.rawValue) {
-          activityStatus = .notAuthorized
-        } else if error.code == Int(CMErrorMotionActivityNotEntitled.rawValue) {
-          activityStatus = .notEntitled
-        } else if error.code == Int(CMErrorMotionActivityNotAvailable.rawValue) {
-          activityStatus = .notAvailable
-        } else {
-          activityStatus = .unknown
+        if error.code == Int(CMErrorMotionActivityNotAuthorized.rawValue)
+          || error.code == Int(CMErrorMotionActivityNotEntitled.rawValue)
+          || error.code == Int(CMErrorMotionActivityNotAvailable.rawValue)
+        {
+          permitsActivity = false
         }
-      } else {
-        activityStatus = .authorized
       }
       sem.signal()
     }
     sem.wait()
-
-    print("motion activity status - \(activityStatus.rawValue)")
-
+    return permitsActivity
   }
-
 }
