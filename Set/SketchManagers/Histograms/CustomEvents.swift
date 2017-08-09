@@ -78,4 +78,8 @@ class CustomEvents: Histograms {
   func valueOf(_ date: Date) -> Double {
     return date.timeIntervalSince1970
   }
+
+  func find(byEventName name: ClientEventName) -> Histogram? {
+    return self.find(byAssociation: name.id)
+  }
 }
