@@ -13,7 +13,6 @@ public struct Configuration {
   internal let bundleId: String?
   internal let countryCode: String?
   internal let visitsProvider: VisitsProvider
-  internal let wifiVisitsProvider: WifiVisitsProvider
   internal let routeProvider: RouteProvider
   internal let activityRecordProvider: ActivityRecordProvider
   internal let network: Network
@@ -49,7 +48,6 @@ public struct Configuration {
       bundleId: bundleId,
       countryCode: countryCode,
       visitsProvider: Visits(),
-      wifiVisitsProvider: WifiVisits(),
       routeProvider: ProductionRouteProvider(),
       activityRecordProvider: ProductionActivityRecordProvider(activityRecords: []),
       network: Network(),
@@ -59,7 +57,7 @@ public struct Configuration {
     )
   }
   
-  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, visitsProvider: VisitsProvider, wifiVisitsProvider: WifiVisitsProvider, routeProvider: RouteProvider , activityRecordProvider: ActivityRecordProvider, network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
+  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, visitsProvider: VisitsProvider, routeProvider: RouteProvider , activityRecordProvider: ActivityRecordProvider, network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
     self.clientId = clientId
     self.clientSecret = clientSecret
     self.userId = userId
@@ -67,7 +65,6 @@ public struct Configuration {
     self.bundleId = bundleId
     self.countryCode = countryCode
     self.visitsProvider = visitsProvider
-    self.wifiVisitsProvider = wifiVisitsProvider
     self.routeProvider = routeProvider
     self.activityRecordProvider = activityRecordProvider
     self.network = network
@@ -125,6 +122,9 @@ public class SetSDK {
   internal var disposeBag = DisposeBag()
 
   internal let notifier = Notifier()
+
+  // our visits provider for Wifi
+  internal let wifiVisitsProvider: WifiVisitsProvider = WifiVisits()
 
   private var syncPoints: SyncPoints!
   private var syncActivities: SyncActivities!
@@ -252,7 +252,7 @@ public class SetSDK {
    */
   public func shutDown() {
     configuration?.visitsProvider.stop()
-    configuration?.wifiVisitsProvider.stop()
+    wifiVisitsProvider.stop()
     realm.value = nil
     configuration = nil
     apiClient = nil
@@ -444,6 +444,28 @@ public class SetSDK {
       // Persist user info to local storage
       latestUserInfo.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
+      /* Wifi Persistence
+         Persist wifi visit state to local storage
+      */
+      wifiVisitsProvider.arrivalWifiRecord.asObservable()
+        .filter { $0 != nil }.map { $0! }
+        .subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
+      wifiVisitsProvider.latestWifiRecord.asObservable()
+        .filter { $0 != nil }.map { $0! }
+        .subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
+      // Anytime latestWifiRecord goes nil, it will also drop any stored arrival
+      wifiVisitsProvider.latestWifiRecord.asObservable()
+        .filter { $0 == nil }
+        .subscribe(onNext: { _ in
+          try! mapper.realm.write {
+            mapper.realm.delete(mapper.realm.objects(RealmWifiRecord.self))
+          }
+        }).addDisposableTo(disposeBag)
+      /* End Wifi PErsistence */
+
+
       // Persist place updates to local storage
       allPlacesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
@@ -454,11 +476,11 @@ public class SetSDK {
       configuration.routeProvider.locationData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist activity record provider data (new ActivityRecords)
-      configuration.activityRecordProvider.updates.subscribe(mapper.bulkWriter()).addDisposableTo(disposeBag)
+      configuration.activityRecordProvider.updates.observeOn(MainScheduler.instance).subscribe(mapper.bulkWriter()).addDisposableTo(disposeBag)
 
       // Persist trip monitor route and activity updates (new and changed Points, changed ActivityRecords)
       locationState.tripMonitor.routeUpdates.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      locationState.tripMonitor.activityUpdates.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      locationState.tripMonitor.activityUpdates.asObservable().observeOn(MainScheduler.instance).subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist location state (LocationState.State)
       locationState.currentState.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -530,7 +552,7 @@ public class SetSDK {
     // Add any Updatable things from the Configuration to updatables
     //--------------------------------------------------------------------------------------
     updatables.append(configuration.activityRecordProvider)
-    updatables.append(configuration.wifiVisitsProvider)
+    updatables.append(wifiVisitsProvider)
 
     // Trigger features and models
     //--------------------------------------------------------------------------------------
@@ -571,7 +593,7 @@ public class SetSDK {
     // Start the visits provider
     //--------------------------------------------------------------------------------------
     configuration.visitsProvider.start()
-    configuration.wifiVisitsProvider.start()
+    wifiVisitsProvider.start()
 
     featureManager.onNext { [weak self] state in
       self?.contextManager.next(state)
@@ -585,11 +607,21 @@ public class SetSDK {
       self.latestUserInfo.value = UserInfo(persisted: userInfo)
     }
 
+    // Load custom events
     let customEventsHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
       .filter("type == %@", Histogram.ContainerType.customevents.rawValue)
       .map { Histogram(persisted: $0) } ?? []
 
     customEventsSketch = CustomEvents(histograms: Set(customEventsHistograms))
+
+    // Load active wifi visits
+    if let wifiRecordLatest = realm.value?.object(ofType: RealmWifiRecord.self, forPrimaryKey: "wifi_record_latest") {
+      self.wifiVisitsProvider.latestWifiRecord.value = WifiRecord(persisted: wifiRecordLatest)
+      // If a latest doesn't exist neither would an arrival, so nested IFs
+      if let wifiRecordArrival = realm.value?.object(ofType: RealmWifiRecord.self, forPrimaryKey: "wifi_record_arrival") {
+        self.wifiVisitsProvider.arrivalWifiRecord.value = WifiRecord(persisted: wifiRecordArrival)
+      }
+    }
 
     // Create location state
     let tripRoute: [Point] = realm.value?.objects(RealmPoint.self)

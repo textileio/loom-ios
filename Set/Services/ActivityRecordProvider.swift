@@ -65,7 +65,7 @@ struct ActivityRecord: Sketchable {
 
 protocol ActivityRecordProvider: Updatable {
 
-  /// A stream of ActivityRecord updates, can be used for persistence
+  /// A stream of ActivityRecord updates, can be used for persistence, possibly fulfilling subscriptions on a background thread
   var updates: Observable<[ActivityRecord]> { get }
 
   /// Called externally to force an update to the internal cache of ActivityRecords that can be queried.

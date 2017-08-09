@@ -28,6 +28,27 @@ extension UserInfo: Persistable {
   }
 }
 
+extension WifiRecord: Persistable {
+
+  internal init(persisted: RealmWifiRecord) {
+    self.init(bssid: persisted.bssid, ssid: persisted.ssid, recordDate: persisted.recordDate)
+  }
+  // TODO: make specific versions for persistable types
+  var persistableRepresentation: RealmWifiRecord {
+    let record = RealmWifiRecord()
+    record.key = key
+    record.id = id
+    record.bssid = bssid
+    record.ssid = ssid
+    record.recordDate = recordDate
+    return record
+  }
+
+  func delete(persisted: RealmWifiRecord) {
+    persisted.realm?.delete(persisted)
+  }
+}
+
 extension Point: Persistable {
 
   internal init(persisted: RealmPoint) {
@@ -700,7 +721,7 @@ extension TripContextState: Persistable {
 
 extension ContextStateCollection: Persistable {
 
-  internal init(persisted: RealmContextStateCollection) {
+  internal convenience init(persisted: RealmContextStateCollection) {
     self.init(id: persisted.id,
               created: persisted.created,
               arrival: persisted.arrival.flatMap { PlaceContextState.init(persisted: $0) },
