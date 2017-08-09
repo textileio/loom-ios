@@ -64,7 +64,7 @@ class CustomEvents: Histograms {
       update.changed.insert(histogram)
     } else {
       // for our day of the week histogram, we force it to just be a histogram
-      histogram = Histogram(association: input.id, kmax: 10000, isGrowable: false, type: input.type)
+      histogram = Histogram(association: input.id, kmax: 100000, isGrowable: false, type: input.type)
       histogram.timeZone = TimeZone.current
       histograms.insert(histogram)
       update.added.insert(histogram)
