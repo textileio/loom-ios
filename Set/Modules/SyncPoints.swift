@@ -30,7 +30,7 @@ class SyncPoints {
     self.apiClient = configuration.network.apiClient
     reachabilityService = try! DefaultReachabilityService()
     
-    let points = realm.objects(RealmPoint.self).filter("synced == false")
+    let points = realm.objects(RealmPoint.self)
     Observable.of(collection: points)
       .subscribe(onNext: { [weak self]  _ in
         self?.syncPointsAction.execute()

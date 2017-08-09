@@ -112,7 +112,8 @@ public class SetSDK {
 
   internal var contextManager: ContextManager!
 
-  internal var latestUserInfo: Variable<UserInfo?> = Variable(nil)
+  internal var pendingDeviceToken: Variable<String?> = Variable(nil)
+  internal var latestUserInfo: Variable<UserInfo> = Variable(UserInfo())
   internal var places: Variable<(Set<Cluster>, SketchUpdate<Cluster>)?> = Variable(nil)
   internal var latestTransition: Variable<(Transition, (Cluster, Cluster))?> = Variable(nil)
   internal var currentDwellTime: Variable<DurationPredictionBounds?> = Variable(nil)
@@ -123,9 +124,9 @@ public class SetSDK {
 
   internal let notifier = Notifier()
 
-  // our visits provider for Wifi
   internal let wifiVisitsProvider: WifiVisitsProvider = WifiVisits()
 
+  private var reachabilityService: ReachabilityService!
   private var syncPoints: SyncPoints!
   private var syncActivities: SyncActivities!
   private var syncSketches: SyncSketches!
@@ -140,6 +141,10 @@ public class SetSDK {
   fileprivate var updatables: [Updatable] = []
 
   fileprivate init() {}
+
+  internal func registeredForPushNotifications(withToken token: String) {
+    pendingDeviceToken.value = token
+  }
 
   internal func getPoints() -> Observable<([Point], RealmChangeset?)> {
     return realm.asObservable()
@@ -442,29 +447,23 @@ public class SetSDK {
       let mapper = RealmMapper(realm: realm)
 
       // Persist user info to local storage
-      latestUserInfo.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      latestUserInfo.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
-      /* Wifi Persistence
-         Persist wifi visit state to local storage
-      */
+      // Persist wifi visit state to local storage
       wifiVisitsProvider.arrivalWifiRecord.asObservable()
         .filter { $0 != nil }.map { $0! }
         .subscribe(mapper.writer()).addDisposableTo(disposeBag)
-
       wifiVisitsProvider.latestWifiRecord.asObservable()
         .filter { $0 != nil }.map { $0! }
         .subscribe(mapper.writer()).addDisposableTo(disposeBag)
-
-      // Anytime latestWifiRecord goes nil, it will also drop any stored arrival
       wifiVisitsProvider.latestWifiRecord.asObservable()
         .filter { $0 == nil }
         .subscribe(onNext: { _ in
+          // Anytime latestWifiRecord goes nil, it will also drop any stored arrival
           try! mapper.realm.write {
             mapper.realm.delete(mapper.realm.objects(RealmWifiRecord.self))
           }
         }).addDisposableTo(disposeBag)
-      /* End Wifi PErsistence */
-
 
       // Persist place updates to local storage
       allPlacesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -509,7 +508,6 @@ public class SetSDK {
 
       // Create sync objects to sync raw data to server (only synced remotely if config says to)
       //--------------------------------------------------------------------------------------
-
       syncPoints = SyncPoints(configuration: configuration)
       syncActivities = SyncActivities(configuration: configuration)
 
@@ -556,39 +554,65 @@ public class SetSDK {
 
     // Trigger features and models
     //--------------------------------------------------------------------------------------
-    let triggers = [
+    let triggers = Observable.merge([
       configuration.visitsProvider.events.map { _ in () },
       configuration.routeProvider.locationData.map { _ in () },
       pushReceived.asObservable()
-    ]
-    Observable.merge(triggers)
-      .bind { [unowned self] _ in
-        self.updatables.forEach { $0.update() }
+    ]).share()
 
-        // Update current dwell time
-        self.currentDwellTime.value = SetSDK.getDwellTimeDuration()
+    triggers.bind { [unowned self] _ in
+      self.updatables.forEach { $0.update() }
+
+      // Update current dwell time
+      self.currentDwellTime.value = SetSDK.getDwellTimeDuration()
+    }
+    .disposed(by: disposeBag)
+
+    // Handle post-trigger network work
+    //--------------------------------------------------------------------------------------
+    reachabilityService = try! DefaultReachabilityService()
+    let reachableAndTriggers = triggers
+      .withLatestFrom(reachabilityService.reachability) { $0 }
+      .map { _, reachabilityStatus -> Bool in
+        guard case .reachable = reachabilityStatus else { return false }
+        return true
       }
+      .share()
+
+    // Send device token changes to the server
+    Observable.combineLatest(reachableAndTriggers, pendingDeviceToken.asObservable())
+      .filter { [weak self] reachable, token in
+        guard let token = token,
+              token != self?.latestUserInfo.value.deviceToken,
+              reachable
+          else { return false }
+        return true
+      }
+      .map { _, token in
+        return token!
+      }
+      .flatMap { [weak self] token -> Observable<String> in
+        return (self?.apiClient.registerDeviceToken(token) ?? Observable.empty()).map { token }
+      }
+      .subscribe(onNext: { [unowned self] token in
+        self.latestUserInfo.value = self.latestUserInfo.value.update(deviceToken: token)
+      })
       .disposed(by: disposeBag)
 
-    // Touch user server-side every hour
-    //--------------------------------------------------------------------------------------
-
-    // TODO: Figure out how to touch the server side user
-    // Issue #182
-
-//    rawLocationData
-//      .filter { [weak self] _ in
-//        guard let lastSeen = self?.latestUserInfo.value?.lastSeen else { return true }
-//        return Date().timeIntervalSince(lastSeen) > SetSDK.touchInterval
-//      }
-//      .flatMap { [weak self] _ -> Observable<Void> in
-//        return self?.apiClient.touchUser() ?? Observable.empty()
-//      }
-//      .do(onNext: {
-//        self.latestUserInfo.value = UserInfo(lastSeen: Date())
-//      })
-//      .subscribe()
-//      .addDisposableTo(disposeBag)
+    // Touch the server-side user every hour
+    reachableAndTriggers
+      .filter { [weak self] reachable in
+        guard reachable else { return false }
+        guard let lastSeen = self?.latestUserInfo.value.lastSeen else { return true }
+        return Date().timeIntervalSince(lastSeen) > SetSDK.touchInterval
+      }
+      .flatMap { [weak self] _ -> Observable<Void> in
+        return self?.apiClient.touchUser() ?? Observable.empty()
+      }
+      .subscribe(onNext: { [unowned self] _ in
+        self.latestUserInfo.value = self.latestUserInfo.value.update(lastSeen: Date())
+      })
+      .disposed(by: disposeBag)
 
     // Start the visits provider
     //--------------------------------------------------------------------------------------
@@ -598,6 +622,9 @@ public class SetSDK {
     featureManager.onNext { [weak self] state in
       self?.contextManager.next(state)
     }
+
+    // Tick on launch
+    pushReceived.onNext(())
   }
 
   private func createModelComponents() {

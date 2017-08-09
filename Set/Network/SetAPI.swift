@@ -4,6 +4,7 @@ enum SetAPI {
   case registerClient(clientId: String, clientSecret: String, bundleId: String)
   case registerUser(clientId: String, userId: String)
   case createUser(clientId: String)
+  case registerDeviceToken(clientId: String, userId: String, deviceToken: String)
   case touchUser(clientId: String, userId: String)
   case refreshToken(expiredToken: String, refreshToken: String)
   case uploadPoints(clientId: String, userId: String, pointsJSON: [[String: Any]])
@@ -30,6 +31,8 @@ extension SetAPI {
       return "/applications/register"
     case .registerUser(let clientId, _), .createUser(let clientId):
       return "/applications/\(clientId)/users/register"
+    case .registerDeviceToken(let clientId, let userId, _):
+      return "/applications/\(clientId)/users/\(userId)/deviceToken"
     case .touchUser(let clientId, let userId):
       return "/applications/\(clientId)/users/\(userId)/touch"
     case .refreshToken:
@@ -45,7 +48,7 @@ extension SetAPI {
 
   var method: HTTPMethod {
     switch self {
-    case .registerUser, .uploadPoints, .uploadActivities:
+    case .registerUser, .registerDeviceToken, .uploadPoints, .uploadActivities:
       return .put
     case .registerClient, .createUser, .touchUser, .refreshToken, .syncSketches:
       return .post
@@ -72,6 +75,10 @@ extension SetAPI {
       return [
         "access_token" : expiredToken,
         "refresh_token": refreshToken
+      ]
+    case .registerDeviceToken(_, _, let deviceToken):
+      return [
+        "deviceToken": deviceToken
       ]
     case .uploadPoints(_, _, let pointsJSON):
       return [
@@ -114,7 +121,7 @@ extension SetAPI {
       return .none
     case .registerUser, .createUser:
       return .client
-    case .touchUser, .uploadPoints, .getPoints, .uploadActivities, .getActivities, .syncSketches:
+    case .registerDeviceToken, .touchUser, .uploadPoints, .getPoints, .uploadActivities, .getActivities, .syncSketches:
       return .user
     default:
       return .none
