@@ -449,12 +449,12 @@ public class SetSDK {
         .filter { $0 != nil }.map { $0! }
         .subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
-      // Anytime latestWifiRecord goes nil, it will drop all records (incl. arrival)
+      // Anytime latestWifiRecord goes nil, it will also drop any stored arrival
       wifiVisitsProvider.latestWifiRecord.asObservable()
         .filter { $0 == nil }
         .subscribe(onNext: { _ in
           try! mapper.realm.write {
-            mapper.realm.delete(mapper.realm.objects(RealmWifiRecord))
+            mapper.realm.delete(mapper.realm.objects(RealmWifiRecord.self))
           }
         }).addDisposableTo(disposeBag)
       /* End Wifi PErsistence */
