@@ -95,6 +95,7 @@ public class SetSDK {
   internal var apiClient: SetAPIClient!
 
   internal var locationState: LocationState!
+  internal var customEventsSketch: CustomEvents!
   internal var placesSketch: Clusters!
   internal var transitionsSketch: Transitions!
   internal var occurrencesSketch: Occurrences!
@@ -408,6 +409,10 @@ public class SetSDK {
       .merge()
       .share()
 
+    // 🍁
+    // Captures updates from custom Tracked events
+    let customEventsUpdates = customEventsSketch.sketchUpdates.share()
+
     let allLeaves = [
       transitionLogsUpdates.map { _ in () },
       checkOutUpdates.map { _ in () },
@@ -417,6 +422,7 @@ public class SetSDK {
       occurrencesUpdates.map { _ in () },
       durationsUpdates.map { _ in () },
       durationFF5BinNetValidations.map { _ in () },
+      customEventsUpdates.map { _ in () },
       allPlacesUpdates.map { _ in () }
     ]
 
@@ -480,6 +486,7 @@ public class SetSDK {
       locationState.currentState.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist histogram updates to local storage
+      customEventsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       occurrencesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       weekDayUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkInUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -599,6 +606,13 @@ public class SetSDK {
     if let userInfo = realm.value?.object(ofType: RealmUserInfo.self, forPrimaryKey: RealmUserInfo.keyValue) {
       self.latestUserInfo.value = UserInfo(persisted: userInfo)
     }
+
+    // Load custom events
+    let customEventsHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
+      .filter("type == %@", Histogram.ContainerType.customevents.rawValue)
+      .map { Histogram(persisted: $0) } ?? []
+
+    customEventsSketch = CustomEvents(histograms: Set(customEventsHistograms))
 
     // Load active wifi visits
     if let wifiRecordLatest = realm.value?.object(ofType: RealmWifiRecord.self, forPrimaryKey: "wifi_record_latest") {
