@@ -243,7 +243,7 @@ public struct TripContextState: State {
   }
 }
 
-public struct ContextStateCollection {
+public final class ContextStateCollection {
   let id: String
   let created: Date
   let arrival: PlaceContextState?
@@ -278,6 +278,76 @@ public struct ContextStateCollection {
   let night: ContextState?
   let foreground: ContextState?
   let background: ContextState?
+
+  init(id: String,
+       created: Date,
+       arrival: PlaceContextState?,
+       earlyArrival: PlaceContextState?,
+       normalArrival: PlaceContextState?,
+       lateArrival: PlaceContextState?,
+       departure: PlaceContextState?,
+       earlyDeparture: PlaceContextState?,
+       normalDeparture: PlaceContextState?,
+       lateDeparture: PlaceContextState?,
+       atPlace: PlaceContextState?,
+       atPlaceEarly: PlaceContextState?,
+       atPlaceNormalTime: PlaceContextState?,
+       atPlaceLate: PlaceContextState?,
+       atPlaceNormalDuration: PlaceContextState?,
+       atPlaceLonger: PlaceContextState?,
+       trip: TripContextState?,
+       wifi: ContextState?,
+       cell: ContextState?,
+       reachable: ContextState?,
+       pluggedIn: ContextState?,
+       stationary: ContextState?,
+       moving: ContextState?,
+       walking: ContextState?,
+       running: ContextState?,
+       cycling: ContextState?,
+       automotive: ContextState?,
+       weekend: ContextState?,
+       morning: ContextState?,
+       afternoon: ContextState?,
+       evening: ContextState?,
+       night: ContextState?,
+       foreground: ContextState?,
+       background: ContextState?) {
+    self.id = id
+    self.created = created
+    self.arrival = arrival
+    self.earlyArrival = earlyArrival
+    self.normalArrival = normalArrival
+    self.lateArrival = lateArrival
+    self.departure = departure
+    self.earlyDeparture = earlyDeparture
+    self.normalDeparture = normalArrival
+    self.lateDeparture = lateDeparture
+    self.atPlace = atPlace
+    self.atPlaceEarly = atPlaceEarly
+    self.atPlaceNormalTime = atPlaceNormalTime
+    self.atPlaceLate = atPlaceLate
+    self.atPlaceNormalDuration = atPlaceNormalDuration
+    self.atPlaceLonger = atPlaceLonger
+    self.trip = trip
+    self.wifi = wifi
+    self.cell = cell
+    self.reachable = reachable
+    self.pluggedIn = pluggedIn
+    self.stationary = stationary
+    self.moving = moving
+    self.walking = walking
+    self.running = running
+    self.cycling = cycling
+    self.automotive = automotive
+    self.weekend = weekend
+    self.morning = morning
+    self.afternoon = afternoon
+    self.evening = evening
+    self.night = night
+    self.foreground = foreground
+    self.background = background
+  }
 
   func toDictionary() -> [String : Any] {
     var dict: [String : Any] = [

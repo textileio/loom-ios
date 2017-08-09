@@ -700,7 +700,7 @@ extension TripContextState: Persistable {
 
 extension ContextStateCollection: Persistable {
 
-  internal init(persisted: RealmContextStateCollection) {
+  internal convenience init(persisted: RealmContextStateCollection) {
     self.init(id: persisted.id,
               created: persisted.created,
               arrival: persisted.arrival.flatMap { PlaceContextState.init(persisted: $0) },
