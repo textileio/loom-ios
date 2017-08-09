@@ -25,7 +25,7 @@ public class PermissionsManager {
     locationManager.requestAlwaysAuthorization()
   }
 
-  public func requestMotionActivityAccress() {
+  public func requestMotionActivityAccess() {
     activityManager.queryActivityStarting(from: Date(), to: Date(), to: queue) { _, _ in }
   }
 
@@ -95,8 +95,13 @@ public class PermissionsManager {
 
 //    let activityAuthStatus = CMMotionActivityManager.authorizationStatus() // iOS 11 only
 
+
+    // Doesn't work
     let recordingAuthorized = CMSensorRecorder.isAuthorizedForRecording()
     print("motion recording authorized - \(recordingAuthorized)")
+
+
+    // No way to get motion authorization status wihout triggering permission prompt
 
     enum MotionActivityAuthorizationStatus: String {
       case authorized
@@ -106,29 +111,29 @@ public class PermissionsManager {
       case unknown
     }
 
-//    var activityStatus: MotionActivityAuthorizationStatus = .unknown
-//
-//    let sem = DispatchSemaphore(value: 0)
-//
-//    activityManager.queryActivityStarting(from: Date(), to: Date(), to: queue) { _, error in
-//      if let error = error as NSError? {
-//        if error.code == Int(CMErrorMotionActivityNotAuthorized.rawValue) {
-//          activityStatus = .notAuthorized
-//        } else if error.code == Int(CMErrorMotionActivityNotEntitled.rawValue) {
-//          activityStatus = .notEntitled
-//        } else if error.code == Int(CMErrorMotionActivityNotAvailable.rawValue) {
-//          activityStatus = .notAvailable
-//        } else {
-//          activityStatus = .unknown
-//        }
-//      } else {
-//        activityStatus = .authorized
-//      }
-//      sem.signal()
-//    }
-//    sem.wait()
-//
-//    print("motion activity status - \(activityStatus.rawValue)")
+    var activityStatus: MotionActivityAuthorizationStatus = .unknown
+
+    let sem = DispatchSemaphore(value: 0)
+
+    activityManager.queryActivityStarting(from: Date(), to: Date(), to: queue) { _, error in
+      if let error = error as NSError? {
+        if error.code == Int(CMErrorMotionActivityNotAuthorized.rawValue) {
+          activityStatus = .notAuthorized
+        } else if error.code == Int(CMErrorMotionActivityNotEntitled.rawValue) {
+          activityStatus = .notEntitled
+        } else if error.code == Int(CMErrorMotionActivityNotAvailable.rawValue) {
+          activityStatus = .notAvailable
+        } else {
+          activityStatus = .unknown
+        }
+      } else {
+        activityStatus = .authorized
+      }
+      sem.signal()
+    }
+    sem.wait()
+
+    print("motion activity status - \(activityStatus.rawValue)")
 
   }
 
