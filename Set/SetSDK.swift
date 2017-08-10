@@ -2,8 +2,6 @@ import Foundation
 import RxSwift
 import RxCocoa
 import RealmSwift
-import CoreLocation
-import CoreMotion
 
 public struct Configuration {
   public let clientId: String
@@ -49,6 +47,7 @@ public struct Configuration {
       countryCode: countryCode,
       visitsProvider: Visits(),
       routeProvider: ProductionRouteProvider(),
+      // TODO: Init this thing with persisted data, issue #209
       activityRecordProvider: ProductionActivityRecordProvider(activityRecords: []),
       network: Network(),
       usePersistence: true,
@@ -56,7 +55,7 @@ public struct Configuration {
       resetRealm: false
     )
   }
-  
+
   internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, visitsProvider: VisitsProvider, routeProvider: RouteProvider , activityRecordProvider: ActivityRecordProvider, network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
     self.clientId = clientId
     self.clientSecret = clientSecret
@@ -124,15 +123,14 @@ public class SetSDK {
 
   internal let notifier = Notifier()
 
+  internal lazy private(set) var permissionsManager: PermissionsManager = PermissionsManager(userInfo: self.latestUserInfo)
+
   internal let wifiVisitsProvider: WifiVisitsProvider = WifiVisits()
 
   private var reachabilityService: ReachabilityService!
   private var syncPoints: SyncPoints!
   private var syncActivities: SyncActivities!
   private var syncSketches: SyncSketches!
-
-  // Need to hang onto a reference so that the permissions dialog remains on the screen
-  private let dummyLocationManager = CLLocationManager()
 
   private var running = false
 
@@ -158,19 +156,6 @@ public class SetSDK {
       }
   }
 
-  /// Trigger the promt for the user to allow location data access
-  public func promtForLocationAccess() {
-    dummyLocationManager.requestAlwaysAuthorization()
-  }
-
-  /// Trigger the promt for the user to allow motion data access
-  public func promptForMotionAccess() {
-    let motionActivityManager = CMMotionActivityManager()
-    motionActivityManager.startActivityUpdates(to: OperationQueue.main) { _ in
-    }
-    motionActivityManager.stopActivityUpdates()
-  }
-
   /**
    Start the SetSDK
 
@@ -182,7 +167,6 @@ public class SetSDK {
        SetSDK.launch(configuration: configuration, completion: completionHandler)
    */
   public func launch(with configuration: Configuration, completion: @escaping (SetError?) -> Void) {
-
     guard !running else {
       completion(.sdkAlreadyRunning)
       return
