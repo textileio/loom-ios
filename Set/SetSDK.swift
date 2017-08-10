@@ -290,18 +290,7 @@ public class SetSDK {
 
     foo.bind(onNext: locationState.update).disposed(by: disposeBag)
 
-
-
-//      TODO:
-//        (1)
-//        See if we are in a visit by looking at the variable in visits provider
-//        If we are still, grab our location from the locationState
-//        combine it with our input wifi
-//        (2)
-//        On arrivals, trigger the wifi arrival of known wifis
-//        On departures, trigger the wifi departures of known wifis
-//        (3)
-    //        ?
+    // BEGIN Ugly. Doing a lof of this inline for speed a the moment
     // 🍁
     let wifiLocationUpdates = Observable.combineLatest(self.locationState.currentState.asObservable(), wifiVisitsProvider.latestWifiRecord.asObservable())
       .filter { $0.1 != nil }
@@ -319,7 +308,7 @@ public class SetSDK {
 
     wifiVisitsProvider.events.asObservable()
       .map{ event in
-
+        // Create a fake cluster. Optimally we can create a different sig for a fake cluster. Maybe nil center?
         var cluster: Cluster = Cluster(center: [200, 200], createdAt: Date(), lastUpdate: Date(), id: "wifi+" + event.id)
 
         if let wifiLocation = self.wifiLocations.find(byBSSID: event.bssid), let association = wifiLocation.association, let place = self.placesSketch.find(byId: association) {
@@ -330,6 +319,9 @@ public class SetSDK {
       .bind(onNext: { (event, cluster) in
         self.locationState.update(withWifiEvent: event, onPlace: cluster)
       }).disposed(by: disposeBag)
+    // End Ugly
+
+
 
     locationState.completedTrip.asObservable()
       .filter { $0 != nil }
