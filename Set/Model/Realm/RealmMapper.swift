@@ -31,7 +31,7 @@ extension UserInfo: Persistable {
 extension WifiLocation: Persistable {
 
   internal convenience init(persisted: RealmWifiLocation) {
-    self.init(id: persisted.id, bssid: persisted.bssid, ssid: persisted.ssid, recordDate: persisted.recordDate, association: persisted.association)
+    self.init(bssid: persisted.bssid, ssid: persisted.ssid, recordDate: persisted.recordDate, association: persisted.association, id: persisted.id)
   }
   // TODO: make specific versions for persistable types
   var persistableRepresentation: RealmWifiLocation {
@@ -59,7 +59,6 @@ extension WifiRecord: Persistable {
   var persistableRepresentation: RealmWifiRecord {
     let record = RealmWifiRecord()
     record.key = key
-    record.id = id
     record.bssid = bssid
     record.ssid = ssid
     record.recordDate = recordDate

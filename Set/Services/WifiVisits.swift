@@ -26,7 +26,6 @@ class WifiVisits: NSObject, WifiVisitsProvider {
       let action: VisitsAction = .depart(arrivalTime: arrival.recordDate, departureTime: latest.recordDate)
       let event = WifiVisitsEvent(
         action: action,
-        id: arrival.id,
         bssid: arrival.bssid,
         ssid: arrival.ssid
       )
@@ -42,7 +41,6 @@ class WifiVisits: NSObject, WifiVisitsProvider {
     let action: VisitsAction = .arrive(time: arrival.recordDate)
     let event = WifiVisitsEvent(
       action: action,
-      id: arrival.id,
       bssid: arrival.bssid,
       ssid: arrival.ssid
     )
@@ -72,7 +70,7 @@ class WifiVisits: NSObject, WifiVisitsProvider {
       // Emit a Departure
       // Set our lastWifiRecord to nil (for simple next step)
       if let latest = self.latestWifiRecord.value,
-         latest.id != newRecord.bssid {
+         latest.bssid != newRecord.bssid {
         self.depart()
       }
 
