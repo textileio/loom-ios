@@ -291,8 +291,14 @@ public class SetSDK {
     foo.bind(onNext: locationState.update).disposed(by: disposeBag)
 
     // BEGIN Ugly. Doing a lof of this inline for speed a the moment
-    // 🍁
-    let wifiLocationUpdates = Observable.combineLatest(self.locationState.currentState.asObservable(), wifiVisitsProvider.latestWifiRecord.asObservable())
+    // this should go away when there is another way to tick it. I wanted to test it on my phone though
+    placesUpdates.asObservable()
+      .subscribe(onNext: { place in
+        self.wifiVisitsProvider.update()
+      })
+      .disposed(by: disposeBag)
+
+    let wifiLocationAdditions = Observable.combineLatest(self.locationState.currentState.asObservable(), wifiVisitsProvider.latestWifiRecord.asObservable())
       .filter { $0.1 != nil }
       .map { (currentState, wifiRecord) in
         var association: String?
@@ -305,6 +311,21 @@ public class SetSDK {
       }
       .updateSketch(wifiLocations: wifiLocations)
       .share()
+
+    let wifiLocationMerges = placesUpdates
+      .syncMerges(to: wifiLocations)
+      .share()
+
+    let wifiLocationRemovals = placesUpdates
+      .syncRemovals(to: wifiLocations)
+      .share()
+    // 🍁
+    let wifiLocationUpdates = Observable.of(wifiLocationAdditions, wifiLocationMerges, wifiLocationRemovals)
+      .merge()
+      .share()
+
+    // TODO: how to propogate wifiLocationUpdates without duplicating the work of placesUpdates...
+
 
     wifiVisitsProvider.events.asObservable()
       .map{ event in
