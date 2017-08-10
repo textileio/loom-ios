@@ -50,7 +50,7 @@ internal final class ContextManager {
     }
   }
 
-  /// Unregisters a ContextHandler. After unregistering, the associated callback will
+  /// Un-registers a ContextHandler. After un-registering, the associated callback will
   /// no longer be called.
   ///
   /// - Parameter id: An id corresponding to the ContextHandler to be unregistered
@@ -68,7 +68,7 @@ internal final class ContextManager {
     handlers.removeValue(forKey: id)
   }
 
-  /// Unregisters all registered ContextHandlers and their associatecd callbacks
+  /// Un-registers all registered ContextHandlers and their associated callbacks
   func unregisterAllHandlers() {
     registry.removeAll()
 
@@ -83,11 +83,22 @@ internal final class ContextManager {
     handlers.removeAll()
   }
 
-  /// Returns a Bool indicating whether or not the provides contexts are currenty matched.
+  /// Returns a Bool indicating whether or not the provided contexts are currently matched.
   ///
-  /// - Parameter context: Context list to match against
-  func match(context: [Context]) -> Bool {
+  /// - Parameters
+  ///   - context: Context list to match against
+  ///   - type: ContextHandlerType enum value specifying whether to match on _all_ or _any_ of the provided contexts
+  func match(context: [Context], type: ContextHandlerType = .all) -> Bool {
     guard let state = latestStateCollection.value else { return false }
+
+    // Boolean to allow us to easily short-circuit when type is .any
+    var matchAny: Bool
+    switch type {
+    case .any:
+      matchAny = true
+    default:
+      matchAny = false
+    }
 
     for entry in context {
       switch entry {
@@ -98,49 +109,41 @@ internal final class ContextManager {
       case .arrivedAt(let type, let normality):
         switch normality {
         case .any:
-          guard
-            let place = state.arrival?.place,
-            match(placeType: type, place: place)
-            else { return false }
+          guard let place = state.arrival?.place, match(placeType: type, place: place)
+            else { if matchAny { continue } else { return false } }
+          if matchAny { return true }
         case .normal:
-          guard
-            let place = state.normalArrival?.place,
-            match(placeType: type, place: place)
-            else { return false }
+          guard let place = state.normalArrival?.place, match(placeType: type, place: place)
+            else { if matchAny { continue } else { return false } }
+          if matchAny { return true }
         case .earlierThanNormal:
-          guard
-            let place = state.earlyArrival?.place,
-            match(placeType: type, place: place)
-            else { return false }
+          guard let place = state.earlyArrival?.place, match(placeType: type, place: place)
+            else { if matchAny { continue } else { return false } }
+          if matchAny { return true }
         case .laterThanNormal:
-          guard
-            let place = state.lateArrival?.place,
-            match(placeType: type, place: place)
-            else { return false }
+          guard let place = state.lateArrival?.place, match(placeType: type, place: place)
+            else { if matchAny { continue } else { return false } }
+          if matchAny { return true }
         }
 
       case .departedFrom(let type, let normality):
         switch normality {
         case .any:
-          guard
-            let place = state.departure?.place,
-            match(placeType: type, place: place)
-            else { return false }
+          guard let place = state.departure?.place, match(placeType: type, place: place)
+            else { if matchAny { continue } else { return false } }
+          if matchAny { return true }
         case .normal:
-          guard
-            let place = state.normalDeparture?.place,
-            match(placeType: type, place: place)
-            else { return false }
+          guard let place = state.normalDeparture?.place, match(placeType: type, place: place)
+            else { if matchAny { continue } else { return false } }
+          if matchAny { return true }
         case .earlierThanNormal:
-          guard
-            let place = state.earlyDeparture?.place,
-            match(placeType: type, place: place)
-            else { return false }
+          guard let place = state.earlyDeparture?.place, match(placeType: type, place: place)
+            else { if matchAny { continue } else { return false } }
+          if matchAny { return true }
         case .laterThanNormal:
-          guard
-            let place = state.lateDeparture?.place,
-            match(placeType: type, place: place)
-            else { return false }
+          guard let place = state.lateDeparture?.place, match(placeType: type, place: place)
+            else { if matchAny { continue } else { return false } }
+          if matchAny { return true }
         }
 
       case .atPlace(let type, let timeNormality, let durationNormality):
@@ -176,107 +179,141 @@ internal final class ContextManager {
             timeOkay = true
           }
         }
-        guard timeOkay && durationOkay else { return false }
+        guard (timeOkay && durationOkay) else { return false }
+        if matchAny { return true }
 
       case let .onTrip(type, from, to):
-        guard
-          let trip = state.trip?.trip,
-          match(tripType: type, from: from, to: to, trip: trip)
-          else { return false }
+        guard let trip = state.trip?.trip, match(tripType: type, from: from, to: to, trip: trip)
+          else { if matchAny { continue } else { return false } }
+        if matchAny { return true }
 
       case .onWifi:
-        guard state.wifi != nil else { return false }
+        guard state.wifi != nil else { if matchAny { continue } else { return false } }
+        if matchAny { return true }
 
       case .notOnWifi:
-        guard state.wifi == nil else { return false }
+        guard state.wifi == nil else { if matchAny { continue } else { return false } }
+        if matchAny { return true }
 
       case .onCell:
-        guard state.cell != nil else { return false }
+        guard state.cell != nil else { if matchAny { continue } else { return false } }
+        if matchAny { return true }
 
       case .notOnCell:
-        guard state.cell == nil else { return false }
+        guard state.cell == nil else { if matchAny { continue } else { return false } }
+        if matchAny { return true }
 
       case .reachable:
-        guard state.reachable != nil else { return false }
+        guard state.reachable != nil else { if matchAny { continue } else { return false } }
+        if matchAny { return true }
 
       case .notReachable:
-        guard state.reachable == nil else { return false }
+        guard state.reachable == nil else { if matchAny { continue } else { return false } }
+        if matchAny { return true }
 
       case .pluggedIn:
-        guard state.pluggedIn != nil else { return false }
+        guard state.pluggedIn != nil else { if matchAny { continue } else { return false } }
+        if matchAny { return true }
 
       case .notPluggedIn:
-        guard state.pluggedIn == nil else { return false }
+        guard state.pluggedIn == nil else { if matchAny { continue } else { return false } }
+        if matchAny { return true }
 
       case .moving:
-        guard state.moving != nil else { return false }
+        guard state.moving != nil else { if matchAny { continue } else { return false } }
+        if matchAny { return true }
 
       case .notMoving:
-        guard state.moving == nil else { return false }
+        guard state.moving == nil else { if matchAny { continue } else { return false } }
+        if matchAny { return true }
 
       case .walking:
-        guard state.walking != nil else { return false }
+        guard state.walking != nil else { if matchAny { continue } else { return false } }
+        if matchAny { return true }
 
       case .notWalking:
-        guard state.walking == nil else { return false }
+        guard state.walking == nil else { if matchAny { continue } else { return false } }
+        if matchAny { return true }
 
       case .running:
-        guard state.running != nil else { return false }
+        guard state.running != nil else { if matchAny { continue } else { return false } }
+        if matchAny { return true }
 
       case .notRunning:
-        guard state.running == nil else { return false }
+        guard state.running == nil else { if matchAny { continue } else { return false } }
+        if matchAny { return true }
 
       case .cycling:
-        guard state.cycling != nil else { return false }
+        guard state.cycling != nil else { if matchAny { continue } else { return false } }
+        if matchAny { return true }
 
       case .notCycling:
-        guard state.cycling == nil else { return false }
+        guard state.cycling == nil else { if matchAny { continue } else { return false } }
+        if matchAny { return true }
 
       case .automotive:
-        guard state.automotive != nil else { return false }
+        guard state.automotive != nil else { if matchAny { continue } else { return false } }
+        if matchAny { return true }
 
       case .notAutomotive:
-        guard state.automotive == nil else { return false }
+        guard state.automotive == nil else { if matchAny { continue } else { return false } }
+        if matchAny { return true }
 
       case .weekend:
-        guard state.weekend != nil else { return false }
+        guard state.weekend != nil else { if matchAny { continue } else { return false } }
+        if matchAny { return true }
 
       case .notWeekend:
-        guard state.weekend == nil else { return false }
+        guard state.weekend == nil else { if matchAny { continue } else { return false } }
+        if matchAny { return true }
 
       case .morning:
-        guard state.morning != nil else { return false }
+        guard state.morning != nil else { if matchAny { continue } else { return false } }
+        if matchAny { return true }
 
       case .notMorning:
-        guard state.morning == nil else { return false }
+        guard state.morning == nil else { if matchAny { continue } else { return false } }
+        if matchAny { return true }
 
       case .afternoon:
-        guard state.afternoon != nil else { return false }
+        guard state.afternoon != nil else { if matchAny { continue } else { return false } }
+        if matchAny { return true }
 
       case .notAfternoon:
-        guard state.afternoon == nil else { return false }
+        guard state.afternoon == nil else { if matchAny { continue } else { return false } }
+        if matchAny { return true }
 
       case .evening:
-        guard state.evening != nil else { return false }
+        guard state.evening != nil else { if matchAny { continue } else { return false } }
+        if matchAny { return true }
 
       case .notEvening:
-        guard state.evening == nil else { return false }
+        guard state.evening == nil else { if matchAny { continue } else { return false } }
+        if matchAny { return true }
 
       case .night:
-        guard state.night != nil else { return false }
+        guard state.night != nil else { if matchAny { continue } else { return false } }
+        if matchAny { return true }
 
       case .notNight:
-        guard state.night == nil else { return false }
+        guard state.night == nil else { if matchAny { continue } else { return false } }
+        if matchAny { return true }
 
       case .foreground:
-        guard state.foreground != nil else { return false }
+        guard state.foreground != nil else { if matchAny { continue } else { return false } }
+        if matchAny { return true }
 
       case .background:
-        guard state.background != nil else { return false }
-
+        guard state.background != nil else { if matchAny { continue } else { return false } }
+        if matchAny { return true }
       }
     }
-    return true
+    if matchAny {
+      // If we've made it here and we're matching anything, then we didn't match anything!
+      return false
+    } else {
+      return true
+    }
   }
 
   /// Generate current state from core and model output features.
@@ -502,13 +539,13 @@ internal final class ContextManager {
       afternoon = ContextState(name: "afternoon", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
-    // Update morning
+    // Update evening
     if let partOfDay = partOfDay, partOfDay.intVector[2] == 1 {
       let start: Date = lastState?.evening?.bounds.rawBounds.start ?? Date()
       evening = ContextState(name: "evening", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
-    // Update morning
+    // Update night
     if let partOfDay = partOfDay, partOfDay.intVector[3] == 1 {
       let start: Date = lastState?.night?.bounds.rawBounds.start ?? Date()
       night = ContextState(name: "night", bounds: .current(start: start, end: nil), confidence: 1)
@@ -615,7 +652,7 @@ internal final class ContextManager {
     for (id, handler) in handlers {
       var updated = handler
 
-      if match(context: handler.context) {
+      if match(context: handler.context, type: handler.type) {
         updated.matchCount += 1
 
         // Handle timing
