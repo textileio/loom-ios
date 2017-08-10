@@ -31,7 +31,7 @@ public extension SetSDK {
   ///   - delay: Delay the delivery of the start ContextEvent
   ///   - id: A string identifier (will be auto-assigned if absent)
   ///   - callback: Closure that will be called with each ContextEvent
-  public static func onEach(_ context: Context..., delay: EventDelay? = nil,
+  public static func onAny(_ context: Context..., delay: EventDelay? = nil,
                             withId id: String = UUID().uuidString,
                             eventHandler: @escaping (ContextEvent) -> Void) {
     let timing: EventTiming
@@ -57,9 +57,16 @@ public extension SetSDK {
     SetSDK.instance.contextManager.unregisterAllHandlers()
   }
 
-  /// Returns a Bool indicating whether or not the provided contexts are currently matched.
+  /// Returns a Bool indicating whether or not the _any_ of the provided contexts are matched.
   ///
-  /// - Parameter context: Context list to match against
+  /// - Parameter: context Context list to match against
+  public static func matchAny(context: Context...) -> Bool {
+    return SetSDK.instance.contextManager.matchAny(context: context)
+  }
+
+  /// Returns a Bool indicating whether or not _all_ of the provided contexts are matched.
+  ///
+  /// - Parameter: context Context list to match against
   public static func match(context: Context...) -> Bool {
     return SetSDK.instance.contextManager.match(context: context)
   }
