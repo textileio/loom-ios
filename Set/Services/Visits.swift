@@ -29,12 +29,10 @@ class Visits: NSObject, VisitsProvider {
   fileprivate func handleAuthorizationStatus(_ status: CLAuthorizationStatus? = nil) {
     let status = status ?? CLLocationManager.authorizationStatus()
     switch status {
-    case .restricted, .denied:
-      locationManager.stopMonitoringVisits()
     case .authorizedAlways:
       locationManager.startMonitoringVisits()
     default:
-      break
+      locationManager.stopMonitoringVisits()
     }
   }
 }
