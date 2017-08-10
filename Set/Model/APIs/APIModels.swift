@@ -311,39 +311,39 @@ public final class ContextStateCollection {
   let background: ContextState?
 
   init(id: String,
-       created: Date,
-       arrival: PlaceContextState?,
-       earlyArrival: PlaceContextState?,
-       normalArrival: PlaceContextState?,
-       lateArrival: PlaceContextState?,
-       departure: PlaceContextState?,
-       earlyDeparture: PlaceContextState?,
-       normalDeparture: PlaceContextState?,
-       lateDeparture: PlaceContextState?,
-       atPlace: PlaceContextState?,
-       atPlaceEarly: PlaceContextState?,
-       atPlaceNormalTime: PlaceContextState?,
-       atPlaceLate: PlaceContextState?,
-       atPlaceNormalDuration: PlaceContextState?,
-       atPlaceLonger: PlaceContextState?,
-       trip: TripContextState?,
-       wifi: ContextState?,
-       cell: ContextState?,
-       reachable: ContextState?,
-       pluggedIn: ContextState?,
-       stationary: ContextState?,
-       moving: ContextState?,
-       walking: ContextState?,
-       running: ContextState?,
-       cycling: ContextState?,
-       automotive: ContextState?,
-       weekend: ContextState?,
-       morning: ContextState?,
-       afternoon: ContextState?,
-       evening: ContextState?,
-       night: ContextState?,
-       foreground: ContextState?,
-       background: ContextState?) {
+       created: Date = Date(),
+       arrival: PlaceContextState? = nil,
+       earlyArrival: PlaceContextState? = nil,
+       normalArrival: PlaceContextState? = nil,
+       lateArrival: PlaceContextState? = nil,
+       departure: PlaceContextState? = nil,
+       earlyDeparture: PlaceContextState? = nil,
+       normalDeparture: PlaceContextState? = nil,
+       lateDeparture: PlaceContextState? = nil,
+       atPlace: PlaceContextState? = nil,
+       atPlaceEarly: PlaceContextState? = nil,
+       atPlaceNormalTime: PlaceContextState? = nil,
+       atPlaceLate: PlaceContextState? = nil,
+       atPlaceNormalDuration: PlaceContextState? = nil,
+       atPlaceLonger: PlaceContextState? = nil,
+       trip: TripContextState? = nil,
+       wifi: ContextState? = nil,
+       cell: ContextState? = nil,
+       reachable: ContextState? = nil,
+       pluggedIn: ContextState? = nil,
+       stationary: ContextState? = nil,
+       moving: ContextState? = nil,
+       walking: ContextState? = nil,
+       running: ContextState? = nil,
+       cycling: ContextState? = nil,
+       automotive: ContextState? = nil,
+       weekend: ContextState? = nil,
+       morning: ContextState? = nil,
+       afternoon: ContextState? = nil,
+       evening: ContextState? = nil,
+       night: ContextState? = nil,
+       foreground: ContextState? = nil,
+       background: ContextState? = nil) {
     self.id = id
     self.created = created
     self.arrival = arrival
@@ -352,7 +352,7 @@ public final class ContextStateCollection {
     self.lateArrival = lateArrival
     self.departure = departure
     self.earlyDeparture = earlyDeparture
-    self.normalDeparture = normalArrival
+    self.normalDeparture = normalDeparture
     self.lateDeparture = lateDeparture
     self.atPlace = atPlace
     self.atPlaceEarly = atPlaceEarly

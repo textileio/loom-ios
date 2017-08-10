@@ -1,6 +1,7 @@
 import Foundation
 
 public extension SetSDK {
+
   /// Registers a context event handler that will be called when one or more provided
   /// contexts are matched. Registering with an id that has already been
   /// registered will replace the previous registration and event handler.
@@ -17,26 +18,55 @@ public extension SetSDK {
     } else {
       timing = .upon
     }
-    let handler = ContextHandler(id: id, context: context, timing: timing)
+    let handler = ContextHandler(id: id, context: context, timing: timing, type: .all)
     SetSDK.instance.contextManager.registerHandler(handler: handler, with: eventHandler)
   }
 
-  /// Unregisters a context event handler corresponding to an identifier.
-  /// After unregistering, the event handler will no longer be called.
+  /// Registers a context event handler that will be called when any of the supplied
+  /// contexts are matched. Registering with an id that has already been
+  /// registered will replace the previous registration and event handler.
   ///
-  /// - Parameter id: An id corresponding to the event handler to be unregistered
+  /// - Parameters:
+  ///   - context: A list of Contexts, any of which may be matched
+  ///   - delay: Delay the delivery of the start ContextEvent
+  ///   - id: A string identifier (will be auto-assigned if absent)
+  ///   - callback: Closure that will be called with each ContextEvent
+  public static func onAny(_ context: Context..., delay: EventDelay? = nil,
+                            withId id: String = UUID().uuidString,
+                            eventHandler: @escaping (ContextEvent) -> Void) {
+    let timing: EventTiming
+    if let delay = delay {
+      timing = .after(delay: delay)
+    } else {
+      timing = .upon
+    }
+    let handler = ContextHandler(id: id, context: context, timing: timing, type: .any)
+    SetSDK.instance.contextManager.registerHandler(handler: handler, with: eventHandler)
+  }
+
+  /// Un-registers a context event handler corresponding to an identifier.
+  /// After un-registering, the event handler will no longer be called.
+  ///
+  /// - Parameter id: An id corresponding to the event handler to be un-registered
   public static func remove(byId id: String) {
     SetSDK.instance.contextManager.unregisterHandler(withId: id)
   }
 
-  /// Unregisters all registered context event handlers.
+  /// Un-registers all registered context event handlers.
   public static func removeAll() {
     SetSDK.instance.contextManager.unregisterAllHandlers()
   }
 
-  /// Returns a Bool indicating whether or not the provides contexts are currenty matched.
+  /// Returns a Bool indicating whether or not the _any_ of the provided contexts are matched.
   ///
-  /// - Parameter context: Context list to match against
+  /// - Parameter: context Context list to match against
+  public static func matchAny(context: Context...) -> Bool {
+    return SetSDK.instance.contextManager.matchAny(context: context)
+  }
+
+  /// Returns a Bool indicating whether or not _all_ of the provided contexts are matched.
+  ///
+  /// - Parameter: context Context list to match against
   public static func match(context: Context...) -> Bool {
     return SetSDK.instance.contextManager.match(context: context)
   }

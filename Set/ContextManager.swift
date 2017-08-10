@@ -50,7 +50,7 @@ internal final class ContextManager {
     }
   }
 
-  /// Unregisters a ContextHandler. After unregistering, the associated callback will
+  /// Un-registers a ContextHandler. After un-registering, the associated callback will
   /// no longer be called.
   ///
   /// - Parameter id: An id corresponding to the ContextHandler to be unregistered
@@ -68,7 +68,7 @@ internal final class ContextManager {
     handlers.removeValue(forKey: id)
   }
 
-  /// Unregisters all registered ContextHandlers and their associatecd callbacks
+  /// Un-registers all registered ContextHandlers and their associated callbacks
   func unregisterAllHandlers() {
     registry.removeAll()
 
@@ -83,9 +83,16 @@ internal final class ContextManager {
     handlers.removeAll()
   }
 
-  /// Returns a Bool indicating whether or not the provides contexts are currenty matched.
+  /// Returns a Bool indicating whether or not the _any_ of the provided contexts are matched.
   ///
-  /// - Parameter context: Context list to match against
+  /// - Parameter: context Context list to match against
+  func matchAny(context: [Context]) -> Bool {
+    return context.map { match(context: [$0]) }.contains(true)
+  }
+
+  /// Returns a Bool indicating whether or not _all_ of the provided contexts are matched.
+  ///
+  /// - Parameter: context Context list to match against
   func match(context: [Context]) -> Bool {
     guard let state = latestStateCollection.value else { return false }
 
@@ -98,48 +105,32 @@ internal final class ContextManager {
       case .arrivedAt(let type, let normality):
         switch normality {
         case .any:
-          guard
-            let place = state.arrival?.place,
-            match(placeType: type, place: place)
+          guard let place = state.arrival?.place, match(placeType: type, place: place)
             else { return false }
         case .normal:
-          guard
-            let place = state.normalArrival?.place,
-            match(placeType: type, place: place)
+          guard let place = state.normalArrival?.place, match(placeType: type, place: place)
             else { return false }
         case .earlierThanNormal:
-          guard
-            let place = state.earlyArrival?.place,
-            match(placeType: type, place: place)
+          guard let place = state.earlyArrival?.place, match(placeType: type, place: place)
             else { return false }
         case .laterThanNormal:
-          guard
-            let place = state.lateArrival?.place,
-            match(placeType: type, place: place)
+          guard let place = state.lateArrival?.place, match(placeType: type, place: place)
             else { return false }
         }
 
       case .departedFrom(let type, let normality):
         switch normality {
         case .any:
-          guard
-            let place = state.departure?.place,
-            match(placeType: type, place: place)
+          guard let place = state.departure?.place, match(placeType: type, place: place)
             else { return false }
         case .normal:
-          guard
-            let place = state.normalDeparture?.place,
-            match(placeType: type, place: place)
+          guard let place = state.normalDeparture?.place, match(placeType: type, place: place)
             else { return false }
         case .earlierThanNormal:
-          guard
-            let place = state.earlyDeparture?.place,
-            match(placeType: type, place: place)
+          guard let place = state.earlyDeparture?.place, match(placeType: type, place: place)
             else { return false }
         case .laterThanNormal:
-          guard
-            let place = state.lateDeparture?.place,
-            match(placeType: type, place: place)
+          guard let place = state.lateDeparture?.place, match(placeType: type, place: place)
             else { return false }
         }
 
@@ -176,12 +167,10 @@ internal final class ContextManager {
             timeOkay = true
           }
         }
-        guard timeOkay && durationOkay else { return false }
+        guard (timeOkay && durationOkay) else { return false }
 
       case let .onTrip(type, from, to):
-        guard
-          let trip = state.trip?.trip,
-          match(tripType: type, from: from, to: to, trip: trip)
+        guard let trip = state.trip?.trip, match(tripType: type, from: from, to: to, trip: trip)
           else { return false }
 
       case .onWifi:
@@ -273,7 +262,6 @@ internal final class ContextManager {
 
       case .background:
         guard state.background != nil else { return false }
-
       }
     }
     return true
@@ -502,13 +490,13 @@ internal final class ContextManager {
       afternoon = ContextState(name: "afternoon", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
-    // Update morning
+    // Update evening
     if let partOfDay = partOfDay, partOfDay.intVector[2] == 1 {
       let start: Date = lastState?.evening?.bounds.rawBounds.start ?? Date()
       evening = ContextState(name: "evening", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
-    // Update morning
+    // Update night
     if let partOfDay = partOfDay, partOfDay.intVector[3] == 1 {
       let start: Date = lastState?.night?.bounds.rawBounds.start ?? Date()
       night = ContextState(name: "night", bounds: .current(start: start, end: nil), confidence: 1)
@@ -615,7 +603,16 @@ internal final class ContextManager {
     for (id, handler) in handlers {
       var updated = handler
 
-      if match(context: handler.context) {
+      // Depending on if handler is checking for any or all matches, we need to switch our matching test
+      var hasMatch: Bool
+      switch handler.type {
+      case .any:
+        hasMatch = matchAny(context: handler.context)
+      default:
+        hasMatch = match(context: handler.context)
+      }
+
+      if hasMatch {
         updated.matchCount += 1
 
         // Handle timing
