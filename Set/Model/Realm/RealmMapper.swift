@@ -1153,7 +1153,7 @@ struct RealmMapper {
       case .next(let update):
         try! self.realm.write {
           update.added.forEach { view in
-            self.realm.add(view.persistableRepresentation)
+            self.realm.add(view.persistableRepresentation, update: true)
           }
           update.changed.forEach { view in
             self.realm.add(view.persistableRepresentation, update: true)
@@ -1177,10 +1177,10 @@ struct RealmMapper {
       case .next(let update):
         try! self.realm.write {
           update.0.added.forEach { view in
-            self.realm.add(view.persistableRepresentation)
+            self.realm.add(view.persistableRepresentation, update: true)
           }
           update.1.added.forEach { view in
-            self.realm.add(view.persistableRepresentation)
+            self.realm.add(view.persistableRepresentation, update: true)
           }
           update.0.changed.forEach { view in
             self.realm.add(view.persistableRepresentation, update: true)
