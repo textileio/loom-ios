@@ -309,7 +309,7 @@ public class SetSDK {
     wifiVisitsProvider.events.asObservable()
       .map{ event in
         // Create a fake cluster. Optimally we can create a different sig for a fake cluster. Maybe nil center?
-        var cluster: Cluster = Cluster(center: [200, 200], createdAt: Date(), lastUpdate: Date(), id: "wifi+" + event.id)
+        var cluster: Cluster = Cluster(center: [200, 200], createdAt: Date(), lastUpdate: Date(), id: "wifi+" + event.bssid)
 
         if let wifiLocation = self.wifiLocations.find(byBSSID: event.bssid), let association = wifiLocation.association, let place = self.placesSketch.find(byId: association) {
           cluster = place
@@ -317,6 +317,11 @@ public class SetSDK {
         return (event, cluster)
       }
       .bind(onNext: { (event, cluster) in
+        // This could cause a mess right now. In that, a wifi disconnect could trigger a departure from
+        // a location, when you are actually still arrived via geo. 
+        // wifi disconnects could happen for a lot of reasons. if we didn't have geo, we can just believe them
+        // if we do have geo though, we might want to take departure queues only from geo
+        // one solution is perhaps to add a var in locationState that just tells us who set the arrival, geo or not
         self.locationState.update(withWifiEvent: event, onPlace: cluster)
       }).disposed(by: disposeBag)
     // End Ugly

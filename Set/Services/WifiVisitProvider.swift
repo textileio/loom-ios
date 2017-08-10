@@ -3,14 +3,12 @@ import RxSwift
 
 struct WifiRecord {
   var key:        String
-  let id:         String
   let bssid:      String
   let ssid:       String
   let recordDate:  Date
 
   init(bssid: String, ssid: String, recordDate: Date, persistanceKey: String = "wifi_record_latest") {
     self.key          = persistanceKey
-    self.id           = bssid
     self.bssid        = bssid
     self.ssid         = ssid
     self.recordDate   = recordDate
@@ -34,7 +32,6 @@ struct WifiVisitsEvent: CustomStringConvertible {
 //
 //  let action: Action
   let action: VisitsAction
-  let id: String
   let bssid: String
   let ssid: String
 

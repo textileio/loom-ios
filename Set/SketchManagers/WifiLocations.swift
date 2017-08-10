@@ -23,7 +23,7 @@ class WifiLocations: Sketch {
 
   // Helper function to merge WifiRecord and Cluster Association into a WifiLocation
   func add(_ input: WifiRecord, association: String?) -> SketchUpdate<WifiLocation> {
-    let location = WifiLocation(id: input.id, bssid: input.bssid, ssid: input.ssid, recordDate: input.recordDate, association: association)
+    let location = WifiLocation(bssid: input.bssid, ssid: input.ssid, recordDate: input.recordDate, association: association)
     return self.add(location)
   }
 
@@ -31,16 +31,34 @@ class WifiLocations: Sketch {
     // TODO, update the primary key
     var update = SketchUpdate<WifiLocation>()
 
-    if let idx = wifiLocations.index(of: input) {
+
+    // TODO: Currently it will always just update to the latest observed location. check
+    // This would also want to trigger a merge if the previous Association was empty and the new one is a Cluster!
+    // if it has an association, just update it and move along
+    // if it is new to an association, send out a merge downstream to combine all Wifi only based transitions
+    // etc with the Cluster only based transitions into only Cluster based transitions
+    // this wifi location will forever be that cluster for now
+
+    // case where we've newly discovered the geo of a wifi, tell everything downstream that our id has changed
+
+    if let association = input.association, let primary = find(byAssociation: association), let idx = wifiLocations.index(of: primary) {
+      // Given an input with known Cluster assocation and we already knew that
       wifiLocations[idx].recordDate = input.recordDate
-      // TODO: Currently it will always just update to the latest observed location. check
-      // This would also want to trigger a merge if the previous Association was empty and the new one is a Cluster!
-      // if it has an association, just update it and move along
-      // if it is new to an association, send out a merge downstream to combine all Wifi only based transitions
-      // etc with the Cluster only based transitions into only Cluster based transitions
-      // this wifi location will forever be that cluster for now
+
+      // This line is suboptimal. It will just move the wifi to a new cluster association if that is every seen
       wifiLocations[idx].association = input.association
       update.changed.insert(wifiLocations[idx])
+    } else if input.association == nil, let primary = find(byBSSID: input.bssid), let idx = wifiLocations.index(of: primary) {
+      // Given an input without a known Cluster assocation and we've already seen that
+      wifiLocations[idx].recordDate = input.recordDate
+      update.changed.insert(wifiLocations[idx])
+    } else if input.association != nil, let with = find(byBSSID: input.bssid) {
+      // Given an input with a known Cluster but we've only ever seen it without before
+      update.added.insert(input)
+      update.merged.append((input, with))
+      wifiLocations.remove(with)
+      update.removed.insert(with)
+      wifiLocations.insert(input)
     } else {
       wifiLocations.insert(input)
       update.added.insert(input)
@@ -48,20 +66,23 @@ class WifiLocations: Sketch {
     return update.distinct()
   }
 
-  func merge(_ primaryId: String, withId: String, kmax: Int? = nil) -> SketchUpdate<WifiLocation> {
-    // TODO, update the primary key
+  func merge(_ primaryId: String, withId: String) -> SketchUpdate<WifiLocation> {
+    // TODO, update the primary key of second
+    // TODO, if both exist and both have wifi connects, just drop the second, but don't pass drop signal down since  (id == association already) it would have already been passed by the Cluster merge
     var update = SketchUpdate<WifiLocation>()
-    guard
-      let with = find(byAssociation: withId),
-      let primary = find(byAssociation: primaryId)
-    else {
-      return update
+    let with = find(byAssociation: withId)
+    let primary = find(byAssociation: primaryId)
+
+    if let primary = primary, let with = with {
+      update.merged.append((primary, with))
+      wifiLocations.remove(with)
+      update.removed.insert(with)
     }
-    // TODO: this shouldn't ever be run right now, check 
-    update.merged.append((primary, with))
-    update.changed.insert(primary)
-    wifiLocations.remove(with)
-    update.removed.insert(with)
+    else if let with = with, let idx = wifiLocations.index(of: with), primary == nil {
+      wifiLocations[idx].association = primaryId
+      update.changed.insert(wifiLocations[idx])
+    }
+    // TODO: this shouldn't ever be run right now, check
     return update.distinct()
   }
 
