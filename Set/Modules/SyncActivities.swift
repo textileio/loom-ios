@@ -3,7 +3,7 @@ import RxSwift
 import UIKit
 
 class SyncActivities {
-  
+
   private let configuration: Configuration
   private let realm: Realm
   private let apiClient: SetAPIClient
@@ -30,7 +30,7 @@ class SyncActivities {
     self.apiClient = configuration.network.apiClient
     reachabilityService = try! DefaultReachabilityService()
     
-    let activities = realm.objects(RealmActivityRecord.self).filter("synced == false")
+    let activities = realm.objects(RealmActivityRecord.self)
     Observable.of(collection: activities)
       .subscribe(onNext: { [weak self]  _ in
         self?.syncActivitiesAction.execute()
