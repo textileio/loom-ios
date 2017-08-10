@@ -127,7 +127,7 @@ public class SetSDK {
 
   internal lazy private(set) var permissionsManager: PermissionsManager = PermissionsManager(userInfo: self.latestUserInfo)
 
-  internal let wifiVisitsProvider: WifiVisitsProvider = WifiVisitsDummyProvider() // WifiVisits()
+  internal let wifiVisitsProvider: WifiVisitsProvider = WifiVisits() // WifiVisitsDummyProvider() // WifiVisits()
 
   private var reachabilityService: ReachabilityService!
   private var syncPoints: SyncPoints!
@@ -312,14 +312,14 @@ public class SetSDK {
     let wifiLocationUpdates = Observable.of(wifiLocationAdditions, wifiLocationMerges, wifiLocationRemovals)
       .merge()
       .share()
+    
+//    wifiLocationMerges.subscribe(onNext: locationState.handleMerge)
 
     // TODO: how to propogate wifiLocationUpdates without duplicating the work of placesUpdates...
-
-
     wifiVisitsProvider.events.asObservable()
       .map{ event in
         // Create a fake cluster. Optimally we can create a different sig for a fake cluster. Maybe nil center?
-        var cluster: Cluster = Cluster(center: [200, 200], createdAt: Date(), lastUpdate: Date(), id: "wifi+" + event.bssid)
+        var cluster: Cluster = Cluster(center: [0.0, 0.0], createdAt: Date(), lastUpdate: Date(), id: "wifi+" + event.bssid)
 
         if let wifiLocation = self.wifiLocations.find(byBSSID: event.bssid), let association = wifiLocation.association, let place = self.placesSketch.find(byId: association) {
           cluster = place
@@ -335,8 +335,6 @@ public class SetSDK {
         self.locationState.update(withWifiEvent: event, onPlace: cluster)
       }).disposed(by: disposeBag)
     // End Ugly
-
-
 
     locationState.completedTrip.asObservable()
       .filter { $0 != nil }

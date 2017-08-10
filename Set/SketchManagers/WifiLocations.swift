@@ -25,6 +25,7 @@ class WifiLocations: Sketch {
   }
 
   func add(_ input: WifiLocation) -> SketchUpdate<WifiLocation> {
+    SetSDK.instance.notifier.displayNotification(title: "Wifi Add", body: input.ssid)
     // TODO, update the primary key
     var update = SketchUpdate<WifiLocation>()
 

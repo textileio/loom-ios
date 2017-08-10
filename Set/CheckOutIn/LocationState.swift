@@ -220,15 +220,8 @@ extension LocationState {
   }
 
   func update(withWifiEvent event: WifiVisitsEvent, onPlace place: Cluster) {
-//    print("Wifi Event", event.ssid)
     print(event.action.description, event.bssid)
     SetSDK.instance.notifier.displayNotification(title: "Wifi Event", body: event.ssid)
     self.update(withEvent: convertEventType(event: event, place: place), onPlace: place)
   }
-
-//  func update(withEvent event: WifiVisitsEvent){
-//    let place = Cluster(center: [0.1, 0.3], createdAt: Date(), lastUpdate: Date(), id: event.bssid)
-//    place.predictedParent = event.bssid
-//    print(event.action.description, event.bssid)
-//  }
 }
