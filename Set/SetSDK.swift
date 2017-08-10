@@ -2,8 +2,6 @@ import Foundation
 import RxSwift
 import RxCocoa
 import RealmSwift
-import CoreLocation
-import CoreMotion
 
 public struct Configuration {
   public let clientId: String
@@ -134,9 +132,6 @@ public class SetSDK {
   private var syncActivities: SyncActivities!
   private var syncSketches: SyncSketches!
 
-  // Need to hang onto a reference so that the permissions dialog remains on the screen
-  private let dummyLocationManager = CLLocationManager()
-
   private var running = false
 
   internal let pushReceived = PublishSubject<Void>()
@@ -159,19 +154,6 @@ public class SetSDK {
       .map { (points, changeset) in
         return (points.map { Point(persisted: $0) }, changeset)
       }
-  }
-
-  /// Trigger the promt for the user to allow location data access
-  public func promtForLocationAccess() {
-    dummyLocationManager.requestAlwaysAuthorization()
-  }
-
-  /// Trigger the promt for the user to allow motion data access
-  public func promptForMotionAccess() {
-    let motionActivityManager = CMMotionActivityManager()
-    motionActivityManager.startActivityUpdates(to: OperationQueue.main) { _ in
-    }
-    motionActivityManager.stopActivityUpdates()
   }
 
   /**
