@@ -49,6 +49,7 @@ public struct Configuration {
       countryCode: countryCode,
       visitsProvider: Visits(),
       routeProvider: ProductionRouteProvider(),
+      // TODO: Init this thing with persisted data, issue #209
       activityRecordProvider: ProductionActivityRecordProvider(activityRecords: []),
       network: Network(),
       usePersistence: true,
@@ -124,7 +125,7 @@ public class SetSDK {
 
   internal let notifier = Notifier()
 
-  internal let permissionsManager = PermissionsManager(desiredPermissions: [])
+  internal lazy private(set) var permissionsManager: PermissionsManager = PermissionsManager(userInfo: self.latestUserInfo)
 
   internal let wifiVisitsProvider: WifiVisitsProvider = WifiVisits()
 

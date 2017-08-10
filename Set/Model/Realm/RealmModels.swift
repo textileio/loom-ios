@@ -108,6 +108,7 @@ class RealmUserInfo: Object {
 
   dynamic var deviceToken: String?
   dynamic var lastSeen: Date?
+  dynamic var motionActivityEnabled = false
 
   override static func primaryKey() -> String? {
     return "key"
