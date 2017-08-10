@@ -14,13 +14,14 @@ protocol Persistable {
 extension UserInfo: Persistable {
 
   internal init(persisted: RealmUserInfo) {
-    self.init(lastSeen: persisted.lastSeen)
+    self.init(deviceToken: persisted.deviceToken, lastSeen: persisted.lastSeen)
   }
 
   var persistableRepresentation: RealmUserInfo {
-    let info = RealmUserInfo()
-    info.lastSeen = lastSeen
-    return info
+    let model = RealmUserInfo()
+    model.deviceToken = deviceToken
+    model.lastSeen = lastSeen
+    return model
   }
 
   func delete(persisted: RealmUserInfo) {
@@ -212,24 +213,6 @@ extension Bin: Persistable {
   }
 
   func delete(persisted: RealmBin) {
-    persisted.realm?.delete(persisted)
-  }
-}
-
-extension SetBooleanStatus: Persistable {
-
-  internal init(persisted: RealmSetBooleanStatus) {
-    self.init(id: persisted.id, status: persisted.status)
-  }
-
-  var persistableRepresentation: RealmSetBooleanStatus {
-    let model = RealmSetBooleanStatus()
-    model.id = id
-    model.status = status
-    return model
-  }
-
-  func delete(persisted: RealmSetBooleanStatus) {
     persisted.realm?.delete(persisted)
   }
 }

@@ -39,6 +39,12 @@ class SetAPIClient {
       .filterSuccessfulStatusCodes()
       .map { _ in return }
   }
+
+  func registerDeviceToken(_ deviceToken: String) -> Observable<Void> {
+    return configuration.network.request(.registerDeviceToken(clientId: configuration.clientId, userId: configuration.userId, deviceToken: deviceToken))
+      .filterSuccessfulStatusCodes()
+      .map { _ in return }
+  }
   
   func refreshToken(_ token: Token, forScope scope: TokenScope) -> Observable<Token> {
     return configuration.network.request(.refreshToken(expiredToken: token.accessToken, refreshToken: token.refreshToken))

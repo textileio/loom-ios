@@ -13,8 +13,6 @@ let baseRealmConfig = Realm.Configuration(
     RealmBin.self,
     RealmHistogram.self,
     RealmTransition.self,
-    RealmSetTransitionState.self,
-    RealmSetBooleanStatus.self,
     RealmFeature.self,
     RealmFeatureCollection.self,
     RealmNetLog.self,
@@ -107,7 +105,9 @@ class TokenData {
 class RealmUserInfo: Object {
   static let keyValue = "user_info"
   dynamic var key: String = RealmUserInfo.keyValue
-  dynamic var lastSeen: Date = Date()
+
+  dynamic var deviceToken: String?
+  dynamic var lastSeen: Date?
 
   override static func primaryKey() -> String? {
     return "key"
@@ -254,36 +254,6 @@ class RealmTransition: Object {
   dynamic var between: Double = 0.0
   dynamic var lastObserved: Date = Date()
   dynamic var parentId: String = ""
-
-  override static func primaryKey() -> String? {
-    return "id"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
-  }
-}
-
-class RealmSetTransitionState: Object {
-  dynamic var id: String?
-  /// -1 == unknown, 0 == at known state, 1 == between known state
-  dynamic var type: Int = -1
-  dynamic var start: Date = Date()
-  dynamic var end: Date = Date()
-  dynamic var offset: Int = TimeZone.current.secondsFromGMT()
-
-  override static func primaryKey() -> String? {
-    return "type"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
-  }
-}
-
-class RealmSetBooleanStatus: Object {
-  dynamic var id: String = ""
-  dynamic var status: Bool = false
 
   override static func primaryKey() -> String? {
     return "id"
