@@ -243,7 +243,7 @@ public struct TripContextState: State {
   }
 }
 
-public struct ContextStateCollection {
+public final class ContextStateCollection {
   let id: String
   let created: Date
   let arrival: PlaceContextState?
