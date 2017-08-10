@@ -22,6 +22,10 @@ internal class PermissionsManager {
 
   internal func requestMotionActivityAccess() {
     activityManager.queryActivityStarting(from: Date(), to: Date(), to: queue) { _, _ in }
+    enableMotionActivity()
+  }
+
+  internal func enableMotionActivity() {
     userInfo.value = userInfo.value.update(motionActivityEnabled: true)
   }
 
