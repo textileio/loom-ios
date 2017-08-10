@@ -12,8 +12,7 @@ class Visits: NSObject, VisitsProvider {
   private let locationManager = CLLocationManager()
 
   func start() {
-    locationManager.requestAlwaysAuthorization()
-    locationManager.startMonitoringVisits()
+    handleAuthorizationStatus()
   }
 
   func stop() {
@@ -25,6 +24,16 @@ class Visits: NSObject, VisitsProvider {
     locationManager.delegate = self
     locationManager.allowsBackgroundLocationUpdates = true
     locationManager.pausesLocationUpdatesAutomatically = false
+  }
+
+  fileprivate func handleAuthorizationStatus(_ status: CLAuthorizationStatus? = nil) {
+    let status = status ?? CLLocationManager.authorizationStatus()
+    switch status {
+    case .authorizedAlways:
+      locationManager.startMonitoringVisits()
+    default:
+      locationManager.stopMonitoringVisits()
+    }
   }
 }
 
@@ -45,5 +54,9 @@ extension Visits: CLLocationManagerDelegate {
     )
     eventsVariable.value = event
     SetSDK.instance.notifier.displayNotification(body: event.description)
+  }
+
+  func locationManager(_ manager: CLLocationManager, didChangeAuthorization status: CLAuthorizationStatus) {
+    handleAuthorizationStatus(status)
   }
 }

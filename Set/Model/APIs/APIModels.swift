@@ -213,6 +213,14 @@ public struct ContextState: State {
     self.bounds = bounds
     self.confidence = confidence
   }
+
+  public static func toDict(_ state: ContextState?) -> [String : Any] {
+    var dict: [String : Any] = [:]
+    guard let state = state else { return dict }
+    dict["\(state.name)"] = true
+    dict["\(state.name)Duration"] = state.bounds.duration ?? 0
+    return dict
+  }
 }
 
 public struct PlaceContextState: State {
@@ -227,6 +235,16 @@ public struct PlaceContextState: State {
     self.confidence = confidence
     self.place = place
   }
+
+  public static func toDict(_ state: PlaceContextState?) -> [String : Any] {
+    var dict: [String : Any] = [:]
+    guard let state = state else { return dict }
+    dict["\(state.name)"] = true
+    dict["\(state.name)Duration"] = state.bounds.duration ?? 0
+    dict["\(state.name)Location"] = "\(state.place.location.latitude),\(state.place.location.longitude)"
+    dict["\(state.name)Label"] = state.place.label ?? "unknown"
+    return dict
+  }
 }
 
 public struct TripContextState: State {
@@ -240,6 +258,19 @@ public struct TripContextState: State {
     self.bounds = bounds
     self.confidence = confidence
     self.trip = trip
+  }
+
+  public static func toDict(_ state: TripContextState?) -> [String : Any] {
+    var dict: [String : Any] = [:]
+    guard let state = state else { return dict }
+    dict["\(state.name)"] = true
+    dict["\(state.name)Duration"] = state.bounds.duration ?? 0
+    dict["\(state.name)Distance"] = state.trip.distance
+    dict["\(state.name)Mode"] = state.trip.mode
+    dict["\(state.name)Label"] = state.trip.label ?? "unknown"
+    dict["\(state.name)FromLocation"] = "\(state.trip.start.location.latitude),\(state.trip.start.location.longitude)"
+    dict["\(state.name)FromLabel"] = state.trip.start.label ?? "unknown"
+    return dict
   }
 }
 
@@ -350,89 +381,39 @@ public final class ContextStateCollection {
   }
 
   func toDictionary() -> [String : Any] {
-    var dict: [String : Any] = [
-      "created": created.iso8601
-    ]
-    if let arrival = arrival {
-      dict["atPlace"] = true
-      dict["placeDuration"] = arrival.bounds.duration ?? 0
-      dict["placeLocation"] = "\(arrival.place.location.latitude),\(arrival.place.location.longitude)"
-      dict["placeLabel"] = arrival.place.label ?? "unknown"
-    }
-    if let departure = departure {
-      dict["onTrip"] = true
-      dict["tripDuration"] = departure.bounds.duration ?? 0
-      dict["tripFromPlaceLocation"] = "\(departure.place.location.latitude),\(departure.place.location.longitude)"
-      dict["tripFromPlaceLabel"] = departure.place.label ?? "unknown"
-    }
-    dict["onWifi"] = wifi != nil
-    if let wifi = wifi {
-      dict["wifiDuration"] = wifi.bounds.duration ?? 0
-    }
-    dict["onCell"] = cell != nil
-    if let cell = cell {
-      dict["cellDuration"] = cell.bounds.duration ?? 0
-    }
-    dict["reachable"] = reachable != nil
-    if let reachable = reachable {
-      dict["reachableDuration"] = reachable.bounds.duration ?? 0
-    }
-    dict["pluggedIn"] = pluggedIn != nil
-    if let pluggedIn = pluggedIn {
-      dict["pluggedInDuration"] = pluggedIn.bounds.duration ?? 0
-    }
-    dict["stationary"] = stationary != nil
-    if let stationary = stationary {
-      dict["stationaryDuration"] = stationary.bounds.duration ?? 0
-    }
-    dict["moving"] = moving != nil
-    if let moving = moving {
-      dict["movingDuration"] = moving.bounds.duration ?? 0
-    }
-    dict["walking"] = walking != nil
-    if let walking = walking {
-      dict["walkingDuration"] = walking.bounds.duration ?? 0
-    }
-    dict["running"] = running != nil
-    if let running = running {
-      dict["runningDuration"] = running.bounds.duration ?? 0
-    }
-    dict["cycling"] = cycling != nil
-    if let cycling = cycling {
-      dict["cyclingDuration"] = cycling.bounds.duration ?? 0
-    }
-    dict["automotive"] = automotive != nil
-    if let automotive = automotive {
-      dict["automotiveDuration"] = automotive.bounds.duration ?? 0
-    }
-    dict["weekend"] = weekend != nil
-    if let weekend = weekend {
-      dict["weekendDuration"] = weekend.bounds.duration ?? 0
-    }
-    dict["morning"] = morning != nil
-    if let morning = morning {
-      dict["morningDuration"] = morning.bounds.duration ?? 0
-    }
-    dict["afternoon"] = afternoon != nil
-    if let afternoon = afternoon {
-      dict["afternoonDuration"] = afternoon.bounds.duration ?? 0
-    }
-    dict["evening"] = evening != nil
-    if let evening = evening {
-      dict["eveningDuration"] = evening.bounds.duration ?? 0
-    }
-    dict["night"] = night != nil
-    if let night = night {
-      dict["nightDuration"] = night.bounds.duration ?? 0
-    }
-    dict["foreground"] = foreground != nil
-    if let foreground = foreground {
-      dict["foregroundDuration"] = foreground.bounds.duration ?? 0
-    }
-    dict["background"] = background != nil
-    if let background = background {
-      dict["backgroundDuration"] = background.bounds.duration ?? 0
-    }
+    var dict: [String : Any] = ["created": created.iso8601]
+    dict += PlaceContextState.toDict(arrival)
+    dict += PlaceContextState.toDict(earlyArrival)
+    dict += PlaceContextState.toDict(normalArrival)
+    dict += PlaceContextState.toDict(lateArrival)
+    dict += PlaceContextState.toDict(departure)
+    dict += PlaceContextState.toDict(earlyDeparture)
+    dict += PlaceContextState.toDict(normalDeparture)
+    dict += PlaceContextState.toDict(lateDeparture)
+    dict += PlaceContextState.toDict(atPlace)
+    dict += PlaceContextState.toDict(atPlaceEarly)
+    dict += PlaceContextState.toDict(atPlaceNormalTime)
+    dict += PlaceContextState.toDict(atPlaceLate)
+    dict += PlaceContextState.toDict(atPlaceNormalDuration)
+    dict += PlaceContextState.toDict(atPlaceLonger)
+    dict += TripContextState.toDict(trip)
+    dict += ContextState.toDict(wifi)
+    dict += ContextState.toDict(cell)
+    dict += ContextState.toDict(reachable)
+    dict += ContextState.toDict(pluggedIn)
+    dict += ContextState.toDict(stationary)
+    dict += ContextState.toDict(moving)
+    dict += ContextState.toDict(walking)
+    dict += ContextState.toDict(running)
+    dict += ContextState.toDict(cycling)
+    dict += ContextState.toDict(automotive)
+    dict += ContextState.toDict(weekend)
+    dict += ContextState.toDict(morning)
+    dict += ContextState.toDict(afternoon)
+    dict += ContextState.toDict(evening)
+    dict += ContextState.toDict(night)
+    dict += ContextState.toDict(foreground)
+    dict += ContextState.toDict(background)
     return dict
   }
 }
