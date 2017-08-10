@@ -106,6 +106,8 @@ public class SetSDK {
   internal var checkInSketch: Occurrences!
   internal var transitionLogsSketch: TransitionLogs!
 
+  internal var wifiLocations: WifiLocations!
+
   internal var featureManager: FeatureManager!
   internal var durationFF5BinNet: SetNet!
   internal var homeWorkFF3BinNet: SetNet!
@@ -124,7 +126,7 @@ public class SetSDK {
   internal let notifier = Notifier()
 
   // our visits provider for Wifi
-  internal let wifiVisitsProvider: WifiVisitsProvider = WifiVisits()
+  internal let wifiVisitsProvider: WifiVisitsProvider = WifiVisitsDummyProvider() // WifiVisits()
 
   private var syncPoints: SyncPoints!
   private var syncActivities: SyncActivities!
@@ -288,6 +290,47 @@ public class SetSDK {
 
     foo.bind(onNext: locationState.update).disposed(by: disposeBag)
 
+
+
+//      TODO:
+//        (1)
+//        See if we are in a visit by looking at the variable in visits provider
+//        If we are still, grab our location from the locationState
+//        combine it with our input wifi
+//        (2)
+//        On arrivals, trigger the wifi arrival of known wifis
+//        On departures, trigger the wifi departures of known wifis
+//        (3)
+    //        ?
+    // 🍁
+    let wifiLocationUpdates = Observable.combineLatest(self.locationState.currentState.asObservable(), wifiVisitsProvider.latestWifiRecord.asObservable())
+      .filter { $0.1 != nil }
+      .map { (currentState, wifiRecord) in
+        var association: String?
+        // Check if we are at a cluster that isn't a wifi-cluster (if it has "wifi" at front of ID it didn't have a areal location yet
+        // this could be split out as some kind of 'type' parameter on clusters, but didn't want to race before crawl :)
+        if case .place(let cluster, _, _) = currentState, let tag = cluster.id.components(separatedBy: "+").first, tag == "wifi" {
+          association = tag
+        }
+        return (wifiRecord!, association)
+      }
+      .updateSketch(wifiLocations: wifiLocations)
+      .share()
+
+    wifiVisitsProvider.events.asObservable()
+      .map{ event in
+
+        var cluster: Cluster = Cluster(center: [200, 200], createdAt: Date(), lastUpdate: Date(), id: "wifi+" + event.id)
+
+        if let wifiLocation = self.wifiLocations.find(byBSSID: event.bssid), let association = wifiLocation.association, let place = self.placesSketch.find(byId: association) {
+          cluster = place
+        }
+        return (event, cluster)
+      }
+      .bind(onNext: { (event, cluster) in
+        self.locationState.update(withWifiEvent: event, onPlace: cluster)
+      }).disposed(by: disposeBag)
+
     locationState.completedTrip.asObservable()
       .filter { $0 != nil }
       .map { $0! }
@@ -423,7 +466,8 @@ public class SetSDK {
       durationsUpdates.map { _ in () },
       durationFF5BinNetValidations.map { _ in () },
       customEventsUpdates.map { _ in () },
-      allPlacesUpdates.map { _ in () }
+      allPlacesUpdates.map { _ in () },
+      wifiLocationUpdates.map { _ in () }
     ]
 
     // 🍁 Subscribe to all leaf Observables 🍁
@@ -443,6 +487,9 @@ public class SetSDK {
 
       // Persist user info to local storage
       latestUserInfo.asObservable().filter { $0 != nil }.map { $0! }.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
+      // Persist wifiLocations
+      wifiLocationUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       /* Wifi Persistence
          Persist wifi visit state to local storage
@@ -464,7 +511,6 @@ public class SetSDK {
           }
         }).addDisposableTo(disposeBag)
       /* End Wifi PErsistence */
-
 
       // Persist place updates to local storage
       allPlacesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -613,6 +659,9 @@ public class SetSDK {
       .map { Histogram(persisted: $0) } ?? []
 
     customEventsSketch = CustomEvents(histograms: Set(customEventsHistograms))
+
+    let wifilocations: [WifiLocation] = realm.value?.objects(RealmWifiLocation.self).map { WifiLocation(persisted: $0) } ?? []
+    wifiLocations = WifiLocations(wifiLocations: Set(wifilocations))
 
     // Load active wifi visits
     if let wifiRecordLatest = realm.value?.object(ofType: RealmWifiRecord.self, forPrimaryKey: "wifi_record_latest") {

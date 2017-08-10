@@ -28,6 +28,28 @@ extension UserInfo: Persistable {
   }
 }
 
+extension WifiLocation: Persistable {
+
+  internal convenience init(persisted: RealmWifiLocation) {
+    self.init(id: persisted.id, bssid: persisted.bssid, ssid: persisted.ssid, recordDate: persisted.recordDate, association: persisted.association)
+  }
+  // TODO: make specific versions for persistable types
+  var persistableRepresentation: RealmWifiLocation {
+    let location = RealmWifiLocation()
+    location.id = id
+    location.bssid = bssid
+    location.ssid = ssid
+    location.recordDate = recordDate
+    location.association = association
+    return location
+  }
+
+  func delete(persisted: RealmWifiLocation) {
+    persisted.realm?.delete(persisted)
+  }
+}
+
+
 extension WifiRecord: Persistable {
 
   internal init(persisted: RealmWifiRecord) {

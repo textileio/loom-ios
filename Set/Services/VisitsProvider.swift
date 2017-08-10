@@ -1,22 +1,23 @@
 import CoreLocation
 import RxSwift
 
-struct VisitsEvent: CustomStringConvertible {
-  enum Action: CustomStringConvertible {
-    case arrive(time: Date)
-    case depart(arrivalTime: Date?, departureTime: Date)
 
-    var description: String {
-      switch  self {
-      case .arrive(let time):
-        return "Arrive at \(Globals.dateFormatter.string(from: time))"
-      case .depart(_, let time):
-        return "Depart at \(Globals.dateFormatter.string(from: time))"
-      }
+enum VisitsAction: CustomStringConvertible {
+  case arrive(time: Date)
+  case depart(arrivalTime: Date?, departureTime: Date)
+
+  var description: String {
+    switch  self {
+    case .arrive(let time):
+      return "Arrive at \(Globals.dateFormatter.string(from: time))"
+    case .depart(_, let time):
+      return "Depart at \(Globals.dateFormatter.string(from: time))"
     }
   }
+}
 
-  let action: Action
+struct VisitsEvent: CustomStringConvertible {
+  let action: VisitsAction
   let coordinate: CLLocationCoordinate2D
   let horizontalAccuray: CLLocationAccuracy
 

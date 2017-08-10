@@ -23,7 +23,7 @@ class WifiVisits: NSObject, WifiVisitsProvider {
   func depart() {
     if let arrival = self.arrivalWifiRecord.value, let latest = self.latestWifiRecord.value {
       // Emit departure
-      let action: WifiVisitsEvent.Action = .depart(arrivalTime: arrival.recordDate, departureTime: latest.recordDate)
+      let action: VisitsAction = .depart(arrivalTime: arrival.recordDate, departureTime: latest.recordDate)
       let event = WifiVisitsEvent(
         action: action,
         id: arrival.id,
@@ -39,7 +39,7 @@ class WifiVisits: NSObject, WifiVisitsProvider {
 
   func arrive(arrival: WifiRecord) {
     // Emit arrival
-    let action: WifiVisitsEvent.Action = .arrive(time: arrival.recordDate)
+    let action: VisitsAction = .arrive(time: arrival.recordDate)
     let event = WifiVisitsEvent(
       action: action,
       id: arrival.id,
