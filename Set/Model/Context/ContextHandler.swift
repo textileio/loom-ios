@@ -1,5 +1,11 @@
 import Foundation
 
+/// Enum describing whether to match _any_ or _all_ contexts
+enum ContextHandlerType {
+  case all
+  case any
+}
+
 internal struct ContextHandler: Sketchable {
 
   static func ==(lhs: ContextHandler, rhs: ContextHandler) -> Bool {
@@ -13,6 +19,7 @@ internal struct ContextHandler: Sketchable {
   let id: String
   let context: [Context]
   let timing: EventTiming
+  var type: ContextHandlerType
   var start: Date?
   var matchCount: Int
   var notifyStartAfter: Date?
@@ -21,10 +28,12 @@ internal struct ContextHandler: Sketchable {
     return id.hashValue
   }
 
-  init(id: String, context: [Context], timing: EventTiming = .upon, start: Date? = nil, matchCount: Int = 0, notifyStartAfter: Date? = nil) {
+  init(id: String, context: [Context], timing: EventTiming = .upon, type: ContextHandlerType = .all,
+       start: Date? = nil, matchCount: Int = 0, notifyStartAfter: Date? = nil) {
     self.id = id
     self.context = context
     self.timing = timing
+    self.type = type
     self.start = start
     self.matchCount = matchCount
     self.notifyStartAfter = notifyStartAfter
