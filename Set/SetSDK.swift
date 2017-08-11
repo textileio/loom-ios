@@ -47,7 +47,6 @@ public struct Configuration {
       countryCode: countryCode,
       visitsProvider: Visits(),
       routeProvider: ProductionRouteProvider(),
-      // TODO: Init this thing with persisted data, issue #209
       activityRecordProviderType: ProductionActivityRecordProvider.self,
       network: Network(),
       usePersistence: true,
