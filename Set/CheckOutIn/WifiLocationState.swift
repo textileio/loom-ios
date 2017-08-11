@@ -139,7 +139,7 @@ class WifiLocationState {
         )
 
         // Finally, update current trip summary
-        completeTrip(tripSummary)
+        completeTrip(tripSummary!)
 
         SetSDK.instance.notifier.displayNotification(title: "Trip Summary", body: tripSummary!.description)
       }
