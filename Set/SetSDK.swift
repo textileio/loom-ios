@@ -106,6 +106,7 @@ public class SetSDK {
   internal var transitionLogsSketch: TransitionLogs!
 
   internal var wifiLocations: WifiLocations!
+  internal var wifiLocationState: WifiLocationState!
 
   internal var featureManager: FeatureManager!
   internal var durationFF5BinNet: SetNet!
@@ -282,29 +283,30 @@ public class SetSDK {
     // BEGIN Ugly. Doing a lof of this inline for speed a the moment
     // this should go away when there is another way to tick it. I wanted to test it on my phone though
     placesUpdates.asObservable()
-      .subscribe(onNext: { place in
+      .subscribe(onNext: { _ in
         self.wifiVisitsProvider.update()
       })
       .disposed(by: disposeBag)
 
+    // This should run always. Since it will keep updating our WifiLocations with geo when available
     let wifiLocationAdditions = Observable.combineLatest(self.locationState.currentState.asObservable(), wifiVisitsProvider.latestWifiRecord.asObservable())
       .filter { $0.1 != nil }
       .map { (currentState, wifiRecord) in
         var association: String?
-        // Check if we are at a cluster that isn't a wifi-cluster (if it has "wifi" at front of ID it didn't have a areal location yet
-        // this could be split out as some kind of 'type' parameter on clusters, but didn't want to race before crawl :)
-        if case .place(let cluster, _, _) = currentState, let tag = cluster.id.components(separatedBy: "+").first, tag == "wifi" {
-          association = tag
+        if case .place(let cluster, _, _) = currentState {
+          association = cluster.id
         }
         return (wifiRecord!, association)
       }
       .updateSketch(wifiLocations: wifiLocations)
       .share()
 
+    // TODO: we should sync this all the time downstream
     let wifiLocationMerges = placesUpdates
       .syncMerges(to: wifiLocations)
       .share()
 
+    // TODO: we should sync this all the time downstream
     let wifiLocationRemovals = placesUpdates
       .syncRemovals(to: wifiLocations)
       .share()
@@ -314,27 +316,15 @@ public class SetSDK {
       .share()
     
 //    wifiLocationMerges.subscribe(onNext: locationState.handleMerge)
-
-    // TODO: how to propogate wifiLocationUpdates without duplicating the work of placesUpdates...
     wifiVisitsProvider.events.asObservable()
-      .map{ event in
-        // Create a fake cluster. Optimally we can create a different sig for a fake cluster. Maybe nil center?
-        var cluster: Cluster = Cluster(center: [0.0, 0.0], createdAt: Date(), lastUpdate: Date(), id: "wifi+" + event.bssid)
-
-        if let wifiLocation = self.wifiLocations.find(byBSSID: event.bssid), let association = wifiLocation.association, let place = self.placesSketch.find(byId: association) {
-          cluster = place
+      .bind(onNext: { event in
+        if let wifiLocation = self.wifiLocations.find(byBSSID: event.bssid) {
+          self.wifiLocationState.update(withEvent: event, onWifi: wifiLocation)
         }
-        return (event, cluster)
-      }
-      .bind(onNext: { (event, cluster) in
-        // This could cause a mess right now. In that, a wifi disconnect could trigger a departure from
-        // a location, when you are actually still arrived via geo. 
-        // wifi disconnects could happen for a lot of reasons. if we didn't have geo, we can just believe them
-        // if we do have geo though, we might want to take departure queues only from geo
-        // one solution is perhaps to add a var in locationState that just tells us who set the arrival, geo or not
-        self.locationState.update(withWifiEvent: event, onPlace: cluster)
       }).disposed(by: disposeBag)
     // End Ugly
+
+    // TODO: when corelocation isn't available, we should switch in wifiLocationState transitions to all the below
 
     locationState.completedTrip.asObservable()
       .filter { $0 != nil }
@@ -534,6 +524,8 @@ public class SetSDK {
 
       // Persist location state (LocationState.State)
       locationState.currentState.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      // Persist location state (LocationState.State)
+      wifiLocationState.currentState.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist histogram updates to local storage
       customEventsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -712,6 +704,10 @@ public class SetSDK {
     let state: LocationState.State = realm.value?.object(ofType: RealmState.self, forPrimaryKey: RealmState.keyValue)
       .flatMap({ LocationState.State(persisted: $0) }) ?? .unknown
     locationState = LocationState(state: state, configuration: configuration, tripRoute: tripRoute, tripActivities: tripActivities)
+
+    let wifiState: WifiLocationState.State = realm.value?.object(ofType: RealmWifiState.self, forPrimaryKey: RealmWifiState.keyValue)
+      .flatMap({ WifiLocationState.State(persisted: $0) }) ?? .unknown
+    wifiLocationState = WifiLocationState(state: wifiState)
 
     // Create sketches
     let places: [Cluster] = realm.value?.objects(RealmPlace.self).map { Cluster(persisted: $0) } ?? []

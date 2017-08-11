@@ -207,21 +207,3 @@ class LocationState {
     }
   }
 }
-
-extension LocationState {
-
-  func convertEventType(event: WifiVisitsEvent, place: Cluster) -> VisitsEvent {
-    let visitEvent = VisitsEvent.init(
-      action: event.action,
-      coordinate: CLLocationCoordinate2D(latitude: place.median[1], longitude: place.median[0]),
-      horizontalAccuray: 0
-    )
-    return visitEvent
-  }
-
-  func update(withWifiEvent event: WifiVisitsEvent, onPlace place: Cluster) {
-    print(event.action.description, event.bssid)
-    SetSDK.instance.notifier.displayNotification(title: "Wifi Event", body: event.ssid)
-    self.update(withEvent: convertEventType(event: event, place: place), onPlace: place)
-  }
-}
