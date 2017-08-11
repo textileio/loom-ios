@@ -6,8 +6,8 @@ class ActivityDummyProvider: ActivityRecordProvider {
 
     private var activityRecords: [ActivityRecord]
 
-    init(activityRecords: [ActivityRecord]) {
-        self.activityRecords = activityRecords
+    required init(records: [ActivityRecord]) {
+        self.activityRecords = records
     }
 
     /// A stream of ActivityRecord updates, can be used for persistence

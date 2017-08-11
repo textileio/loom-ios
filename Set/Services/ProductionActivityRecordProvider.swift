@@ -23,8 +23,8 @@ class ProductionActivityRecordProvider: ActivityRecordProvider {
 
   private let keepInterval: TimeInterval = -60 * 60 * 24
 
-  init(activityRecords: [ActivityRecord]) {
-    self.activityRecords = activityRecords
+  required init(records: [ActivityRecord]) {
+    self.activityRecords = records
   }
 
   func update() {
