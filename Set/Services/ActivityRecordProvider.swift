@@ -65,6 +65,12 @@ struct ActivityRecord: Sketchable {
 
 protocol ActivityRecordProvider: Updatable {
 
+
+  /// Initializes a ActivityRecordProvider with persisted records
+  ///
+  /// - Parameter records: A list of persisted records to initialize with
+  init(records: [ActivityRecord])
+
   /// A stream of ActivityRecord updates, can be used for persistence, possibly fulfilling subscriptions on a background thread
   var updates: Observable<[ActivityRecord]> { get }
 
