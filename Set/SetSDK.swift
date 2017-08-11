@@ -544,6 +544,7 @@ public class SetSDK {
     let triggers = Observable.merge([
       configuration.visitsProvider.events.map { _ in () },
       configuration.routeProvider.locationData.map { _ in () },
+      customEventsUpdates.map { _ in () },
       pushReceived.asObservable()
     ]).share()
 
