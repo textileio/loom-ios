@@ -263,8 +263,8 @@ public class SetSDK {
       .updateSketch(places: placesSketch)
       .share()
 
-    // Combine visits arrive/depart with places additions
-    let foo = Observable.zip(configuration.visitsProvider.events, placesUpdates) { visitEvent, placeUpdate in
+    // Combine visits arrive/depart with places additions, update LocationState
+    let visitsAndPlaces = Observable.zip(configuration.visitsProvider.events, placesUpdates) { visitEvent, placeUpdate in
       return (visitEvent, placeUpdate.added.first!)
     }
     .map { [unowned self] event, cluster -> (VisitsEvent, Cluster) in
@@ -274,15 +274,18 @@ public class SetSDK {
         return (event, cluster)
       }
     }
+    visitsAndPlaces.bind(onNext: locationState.update).disposed(by: disposeBag)
 
-    foo.bind(onNext: locationState.update).disposed(by: disposeBag)
+    // Update LocationState with Places merges
+    placesUpdates
+      .flatMap { Observable.from($0.merged) }
+      .bind(onNext: locationState.handleMerge)
+      .disposed(by: disposeBag)
 
-    locationState.completedTrip.asObservable()
-      .filter { $0 != nil }
-      .map { $0! }
-      .subscribe(onNext: { summary in
-        print(summary)
-      })
+    // Update LocationState with Places removals
+    placesUpdates
+      .flatMap { Observable.from($0.removed) }
+      .bind(onNext: locationState.handleRemove)
       .disposed(by: disposeBag)
 
     // Maintain the transition logs sketch
