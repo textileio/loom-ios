@@ -318,7 +318,7 @@ public class SetSDK {
       .syncMerges(to: wifiLocations)
       .share()
 
-    // TODO: we should sync this all the time downstream
+    // TODO: None of these will sync downstream, since a BSSID should never be removed, only merged with a place association
     let wifiLocationRemovals = placesUpdates
       .syncRemovals(to: wifiLocations)
       .share()
@@ -349,11 +349,16 @@ public class SetSDK {
         }
       }).disposed(by: disposeBag)
 
+    let genericTrips = Observable
+      .of(
+        locationState.completedTrips.map { $0.generic },
+        wifiLocationState.completedTrips.map { $0.generic }
+      )
+      .merge()
 
     // TODO: when corelocation isn't available, we should switch in wifiLocationState transitions to all the below
     // Maintain the transition logs sketch
-    let transitionLogsAdditions = Observable.of(locationState.completedTrips.map { $0.generic }, wifiLocationState.completedTrips.map { $0.generic })
-      .merge()
+    let transitionLogsAdditions = genericTrips
       .updateSketch(transitionLogs: transitionLogsSketch)
       .share()
 
@@ -381,7 +386,7 @@ public class SetSDK {
       .share()
 
     // Maintain the weekday sketch -- trip summary
-    let weekDayAdditions = locationState.completedTrips
+    let weekDayAdditions = genericTrips
       .syncOccurrence(to: weekDaySketch, forType: .weekdays)
       .share()
     let weekDayMerges = placesUpdates
@@ -393,7 +398,7 @@ public class SetSDK {
       .share()
 
     // Maintain checkins sketch
-    let checkInAdditions = locationState.completedTrips
+    let checkInAdditions = genericTrips
       .syncOccurrence(to: checkInSketch, forType: .checkins)
       .share()
     let checkInMerges = placesUpdates
@@ -420,7 +425,7 @@ public class SetSDK {
       .share()
 
     // Maintain transitions sketch
-    let transitionsAdditions = locationState.completedTrips
+    let transitionsAdditions = genericTrips
       .updateSketch(transitions: transitionsSketch)
       .share()
     let transitionsMerges = placesUpdates

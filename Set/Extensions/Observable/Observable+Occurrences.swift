@@ -35,7 +35,7 @@ extension ObservableType where Self.E == SketchUpdate<Cluster> {
   }
 }
 
-extension ObservableType where Self.E == DwellSummary {
+extension ObservableType where Self.E == DwellSummary<Any> {
   func syncOccurrence(to sketch: Occurrences, forType type: Histogram.ContainerType) -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
     return self
       .flatMap { dwellSummary -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
@@ -44,11 +44,11 @@ extension ObservableType where Self.E == DwellSummary {
   }
 }
 
-extension ObservableType where Self.E == TripSummary {
+extension ObservableType where Self.E == TripGeneric {
   func syncOccurrence(to sketch: Occurrences, forType type: Histogram.ContainerType) -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
     return self
       .flatMap { tripSummary -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
-        return sketch.add(OccurrencesInput(id: tripSummary.endPlace.id, date: tripSummary.endTimestamp, type: type))
+        return sketch.add(OccurrencesInput(id: tripSummary.rightId, date: tripSummary.rightStart, type: type))
     }
   }
 }

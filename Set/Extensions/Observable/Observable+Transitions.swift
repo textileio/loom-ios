@@ -23,17 +23,17 @@ extension ObservableType where Self.E == SketchUpdate<Cluster> {
   }
 }
 
-extension ObservableType where Self.E == TripSummary {
+extension ObservableType where Self.E == TripGeneric {
   func updateSketch(transitions transitionsSketch: Transitions) -> Observable<SketchUpdate<Transition>> {
     return self
       .flatMap { tripSummary -> Observable<SketchUpdate<Transition>> in
-        guard let previousDwell = tripSummary.previousDwell else { return Observable.empty() }
+        guard let dwellDuration = tripSummary.dwellDuration else { return Observable.empty() }
         let input = TransitionsInput(
-          leftId: tripSummary.beginPlace.id,
-          rightId: tripSummary.endPlace.id,
-          value: previousDwell.duration,
+          leftId: tripSummary.leftId,
+          rightId: tripSummary.rightId,
+          value: dwellDuration,
           between: tripSummary.tripDuration,
-          created: tripSummary.endTimestamp
+          created: tripSummary.rightStart
         )
         return transitionsSketch.add(input)
     }

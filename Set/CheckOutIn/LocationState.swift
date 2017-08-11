@@ -21,7 +21,7 @@ struct TripSummary: CustomStringConvertible, TripGenericSummary {
   }
 
   var generic: TripGeneric {
-    return TripGeneric(leftId: beginPlace.id, dwellDuration: previousDwell?.duration, dwellEndTimestamp: previousDwell?.endTimestamp, dwellBeginTimestamp: previousDwell?.beginTimestamp, rightId: endPlace.id, rightStart: endTimestamp)
+    return TripGeneric(leftId: beginPlace.id, dwellDuration: previousDwell?.duration, dwellEndTimestamp: previousDwell?.endTimestamp, dwellBeginTimestamp: previousDwell?.beginTimestamp, rightId: endPlace.id, rightStart: endTimestamp, tripDuration: tripDuration)
   }
 }
 

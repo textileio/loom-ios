@@ -12,13 +12,8 @@ struct TripGeneric {
   let dwellBeginTimestamp: Date?
   let rightId: String
   let rightStart: Date
+  let tripDuration: Double
 }
-//leftId: input.beginPlace.id,
-//dwellDuration: prevoiusDwell.duration,
-//dwellEndTimestamp: prevoiusDwell.endTimestamp,
-//dwellBeginTimestamp: prevoiusDwell.beginTimestamp,
-//rightId: input.endPlace.id,
-//rightStart: input.endTimestamp
 
 struct WifiTripSummary: CustomStringConvertible, TripGenericSummary {
   let previousDwell: WifiDwellSummary?
@@ -36,7 +31,7 @@ struct WifiTripSummary: CustomStringConvertible, TripGenericSummary {
   }
 
   var generic: TripGeneric {
-    return TripGeneric(leftId: beginLocation.id, dwellDuration: previousDwell?.duration, dwellEndTimestamp: previousDwell?.endTimestamp, dwellBeginTimestamp: previousDwell?.beginTimestamp, rightId: endLocation.id, rightStart: endTimestamp)
+    return TripGeneric(leftId: beginLocation.id, dwellDuration: previousDwell?.duration, dwellEndTimestamp: previousDwell?.endTimestamp, dwellBeginTimestamp: previousDwell?.beginTimestamp, rightId: endLocation.id, rightStart: endTimestamp, tripDuration: tripDuration)
   }
 }
 

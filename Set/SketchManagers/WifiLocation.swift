@@ -7,7 +7,7 @@ final class WifiLocation: Sketchable {
   let ssid:          String
   var association:   String?
 
-  let id: String
+  let id: String 
 
   /// For Hashable
   var hashValue: Int {
@@ -15,7 +15,7 @@ final class WifiLocation: Sketchable {
   }
 
   init(bssid: String, ssid: String, recordDate: Date, association: String?, id: String? = nil) {
-    self.id = id ?? UUID().uuidString
+    self.id = id ?? association ?? bssid // id ?? UUID().uuidString
     self.bssid = bssid
     self.ssid = ssid
     self.recordDate = recordDate

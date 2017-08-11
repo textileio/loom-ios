@@ -29,7 +29,32 @@ class WifiLocations: Sketch {
     // TODO, update the primary key
     var update = SketchUpdate<WifiLocation>()
 
-
+    if let exists = find(byBSSID: input.bssid), let idx = wifiLocations.index(of: exists) {
+      if exists.association == input.association {
+        // simply update the time
+        wifiLocations[idx].recordDate = input.recordDate
+        update.changed.insert(wifiLocations[idx])
+      } else if input.association != nil && exists.association == nil {
+        // Given an input with a known Cluster but we've only ever seen it without before
+        update.added.insert(input)
+        update.merged.append((input, exists))
+        wifiLocations.remove(exists)
+        update.removed.insert(exists)
+        wifiLocations.insert(input)
+      } else if input.association != nil, exists.association != nil {
+        // We've seen this wifi at a different location in the past that still exists. For now, we'll just move it
+        // Example, you move apartments and bring your router
+        // TODO: not 100% certain the implications of this... need to experiment
+        update.added.insert(input)
+        wifiLocations.remove(exists)
+        update.removed.insert(exists)
+        wifiLocations.insert(input)
+      }
+    } else {
+      wifiLocations.insert(input)
+      update.added.insert(input)
+    }
+/*
     // TODO: Currently it will always just update to the latest observed location. check
     // This would also want to trigger a merge if the previous Association was empty and the new one is a Cluster!
     // if it has an association, just update it and move along
@@ -44,6 +69,7 @@ class WifiLocations: Sketch {
       wifiLocations[idx].recordDate = input.recordDate
 
       // This line is suboptimal. It will just move the wifi to a new cluster association if that is every seen
+      // not considered a merge, since the old records will be tied to an existing association still
       wifiLocations[idx].association = input.association
       update.changed.insert(wifiLocations[idx])
     } else if input.association == nil, let primary = find(byBSSID: input.bssid), let idx = wifiLocations.index(of: primary) {
@@ -61,6 +87,7 @@ class WifiLocations: Sketch {
       wifiLocations.insert(input)
       update.added.insert(input)
     }
+ */
     return update.distinct()
   }
 
