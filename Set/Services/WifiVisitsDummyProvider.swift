@@ -2,9 +2,9 @@ import Foundation
 import CoreLocation
 import RxSwift
 
-class WifiVisitsDummyProvider: WifiVisitsProvider {
+class WifiVisitsDummyProvider: WifiVisitsSimulation {
 
-  let data = [
+  var data = [
     WifiVisitsEvent.init(
       action: .arrive(time: Date(timeIntervalSinceReferenceDate: 504576000.0).addingTimeInterval(60*60*0)),
       bssid: "12345",
@@ -57,8 +57,28 @@ class WifiVisitsDummyProvider: WifiVisitsProvider {
   let eventsVariable = Variable<WifiVisitsEvent?>(nil)
 
   func start() {
+//    data.forEach { event in
+//      eventsVariable.value = event
+//      switch(event.action) {
+//      case .arrive(let time):
+//        latestWifiRecord.value  = WifiRecord(bssid: event.bssid, ssid: event.ssid, recordDate: time)
+//        arrivalWifiRecord.value = WifiRecord(bssid: event.bssid, ssid: event.ssid, recordDate: time)
+//      case .depart:
+//        latestWifiRecord.value = nil
+//        arrivalWifiRecord.value = nil
+//      }
+//    }
+  }
 
-    data.forEach { event in
+  func stop() {
+  }
+  
+  func update() {
+  }
+
+  func simulate() -> Bool {
+    if data.count > 0 {
+      let event = data.remove(at: 0)
       eventsVariable.value = event
       switch(event.action) {
       case .arrive(let time):
@@ -68,12 +88,8 @@ class WifiVisitsDummyProvider: WifiVisitsProvider {
         latestWifiRecord.value = nil
         arrivalWifiRecord.value = nil
       }
+      return true
     }
-  }
-
-  func stop() {
-  }
-  
-  func update() {
+    return false
   }
 }

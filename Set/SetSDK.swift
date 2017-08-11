@@ -128,7 +128,7 @@ public class SetSDK {
 
   internal lazy private(set) var permissionsManager: PermissionsManager = PermissionsManager(userInfo: self.latestUserInfo)
 
-  internal let wifiVisitsProvider: WifiVisitsProvider = WifiVisits() // WifiVisitsDummyProvider() // WifiVisits()
+  internal let wifiVisitsProvider: WifiVisitsProvider = WifiVisitsDummyProvider() // WifiVisits()
 
   private var reachabilityService: ReachabilityService!
   private var syncPoints: SyncPoints!
@@ -666,6 +666,17 @@ public class SetSDK {
     configuration.visitsProvider.start()
     wifiVisitsProvider.start()
 
+    // Start dummy providers if they exist
+    if let geosim = configuration.visitsProvider as? VisitsSimulation, let wifisim = wifiVisitsProvider as? WifiVisitsSimulation {
+      var geoData = true
+      var wifiData = true
+      while geoData || wifiData {
+        geoData = geosim.simulate()
+        wifiData = wifisim.simulate()
+      }
+    }
+    // End dummy providers
+
     featureManager.onNext { [weak self] state in
       self?.contextManager.next(state)
     }
@@ -709,8 +720,8 @@ public class SetSDK {
       .flatMap({ LocationState.State(persisted: $0) }) ?? .unknown
     locationState = LocationState(state: state, configuration: configuration, tripRoute: tripRoute, tripActivities: tripActivities)
 
-    let wifiState: WifiLocationState.State = realm.value?.object(ofType: RealmWifiState.self, forPrimaryKey: RealmWifiState.keyValue)
-      .flatMap({ WifiLocationState.State(persisted: $0) }) ?? .unknown
+    let wifiState: WifiLocationState.WifiState = realm.value?.object(ofType: RealmWifiState.self, forPrimaryKey: RealmWifiState.keyValue)
+      .flatMap({ WifiLocationState.WifiState(persisted: $0) }) ?? .unknown
     wifiLocationState = WifiLocationState(state: wifiState)
 
     // Create sketches

@@ -2,8 +2,8 @@ import Foundation
 import CoreLocation
 import RxSwift
 
-class VisitsDummyProvider: VisitsProvider {
-  let data = [
+class VisitsDummyProvider: VisitsSimulation {
+  var data = [
     VisitsEvent.init(
       action: .arrive(time: Date(timeIntervalSinceReferenceDate: 504576000.0).addingTimeInterval(60*60*0)),
       coordinate: CLLocationCoordinate2D(
@@ -84,5 +84,14 @@ class VisitsDummyProvider: VisitsProvider {
 
   func stop() {
 
+  }
+
+  func simulate() -> Bool {
+    if data.count > 0 {
+      let event = data.remove(at: 0)
+      eventsVariable.value = event
+      return true
+    }
+    return false
   }
 }

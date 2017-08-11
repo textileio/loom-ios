@@ -1,6 +1,5 @@
 import Foundation
 import RxSwift
-import CoreLocation
 
 struct WifiTripSummary: CustomStringConvertible {
   let previousDwell: WifiDwellSummary?
@@ -35,7 +34,7 @@ struct WifiDwellSummary: CustomStringConvertible {
 class WifiLocationState {
   // TODO: Should there be a max limit on trip durtation/dwell time?
   // Issue #173
-  enum State {
+  enum WifiState {
     case place(location: WifiLocation, begin: Date, tripSummary: WifiTripSummary?)
     case trip(begin: Date, from: WifiLocation, dwellSummary: WifiDwellSummary?)
     case unknown
@@ -62,7 +61,7 @@ class WifiLocationState {
       }
     }
 
-    var associatedCluster: WifiLocation? {
+    var associatedLocation: WifiLocation? {
       switch self {
       case .place(let location, _, _):
         return location
@@ -74,7 +73,7 @@ class WifiLocationState {
     }
   }
 
-  let currentState: Variable<WifiLocationState.State> = Variable(.unknown)
+  let currentState: Variable<WifiLocationState.WifiState> = Variable(.unknown)
   let completedTrip: Variable<WifiTripSummary?> = Variable(nil)
   let completedDwell: Variable<WifiDwellSummary?> = Variable(nil)
 
@@ -88,7 +87,7 @@ class WifiLocationState {
     .filter { $0 != nil }
     .map { $0! }
 
-  init(state: WifiLocationState.State) {
+  init(state: WifiLocationState.WifiState) {
     self.currentState.value = state
   }
 

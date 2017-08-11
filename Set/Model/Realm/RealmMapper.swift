@@ -466,7 +466,6 @@ extension DwellSummary: Persistable {
   }
 }
 
-
 extension WifiTripSummary: Persistable {
   internal init(persisted: RealmWifiTripSummary) {
     self.init(previousDwell: persisted.previousDwell.flatMap { WifiDwellSummary(persisted: $0) },
@@ -595,14 +594,14 @@ extension LocationState.State: Persistable {
   }
 }
 
-extension WifiLocationState.State: Persistable {
+extension WifiLocationState.WifiState: Persistable {
 
   internal init(persisted: RealmWifiState) {
     switch persisted.type {
-    case "place":
+    case "wifi_place":
       let tripSummary = persisted.tripSummary.flatMap { WifiTripSummary(persisted: $0) }
       self = .place(location: WifiLocation(persisted: persisted.location ?? RealmWifiLocation()), begin: persisted.begin ?? Date(), tripSummary: tripSummary)
-    case "trip":
+    case "wifi_trip":
       let dwellSummary = persisted.dwellSummary.flatMap { WifiDwellSummary(persisted: $0) }
       self = .trip(begin: persisted.begin ?? Date(), from: WifiLocation(persisted: persisted.location ?? RealmWifiLocation()), dwellSummary: dwellSummary)
     default:
@@ -615,11 +614,11 @@ extension WifiLocationState.State: Persistable {
     model.begin = begin
     switch self {
     case let .place(location, _, tripSummary):
-      model.type = "place"
+      model.type = "wifi_place"
       model.location = location.persistableRepresentation
       model.tripSummary = tripSummary.flatMap { $0.persistableRepresentation }
     case let .trip(_, from, dwellSummary):
-      model.type = "trip"
+      model.type = "wifi_trip"
       model.location = from.persistableRepresentation
       model.dwellSummary = dwellSummary.flatMap { $0.persistableRepresentation }
     case .unknown:

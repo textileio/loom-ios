@@ -40,3 +40,7 @@ protocol VisitsProvider {
   func start()
   func stop()
 }
+
+protocol VisitsSimulation: VisitsProvider {
+  func simulate() -> Bool
+}
