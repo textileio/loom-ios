@@ -266,8 +266,8 @@ public class SetSDK {
       .updateSketch(places: placesSketch)
       .share()
 
-    // Combine visits arrive/depart with places additions
-    let foo = Observable.zip(configuration.visitsProvider.events, placesUpdates) { visitEvent, placeUpdate in
+    // Combine visits arrive/depart with places additions, update LocationState
+    let visitsAndPlaces = Observable.zip(configuration.visitsProvider.events, placesUpdates) { visitEvent, placeUpdate in
       return (visitEvent, placeUpdate.added.first!)
     }
     .map { [unowned self] event, cluster -> (VisitsEvent, Cluster) in
@@ -277,17 +277,29 @@ public class SetSDK {
         return (event, cluster)
       }
     }
+    visitsAndPlaces.bind(onNext: locationState.update).disposed(by: disposeBag)
 
-    foo.bind(onNext: locationState.update).disposed(by: disposeBag)
+    // Update LocationState with Places merges
+    placesUpdates
+      .flatMap { Observable.from($0.merged) }
+      .bind(onNext: locationState.handleMerge)
+      .disposed(by: disposeBag)
+
+    // Update LocationState with Places removals
+    placesUpdates
+      .flatMap { Observable.from($0.removed) }
+      .bind(onNext: locationState.handleRemove)
+      .disposed(by: disposeBag)
 
     // BEGIN Ugly. Doing a lof of this inline for speed a the moment
     // this should go away when there is another way to tick it. I wanted to test it on my phone though
+
     placesUpdates.asObservable()
       .subscribe(onNext: { _ in
         self.wifiVisitsProvider.update()
       })
       .disposed(by: disposeBag)
-
+    
     // This should run always. Since it will keep updating our WifiLocations with geo when available
     let wifiLocationAdditions = Observable.combineLatest(self.locationState.currentState.asObservable(), wifiVisitsProvider.latestWifiRecord.asObservable())
       .filter { $0.1 != nil }
@@ -325,14 +337,6 @@ public class SetSDK {
     // End Ugly
 
     // TODO: when corelocation isn't available, we should switch in wifiLocationState transitions to all the below
-
-    locationState.completedTrip.asObservable()
-      .filter { $0 != nil }
-      .map { $0! }
-      .subscribe(onNext: { summary in
-        print(summary)
-      })
-      .disposed(by: disposeBag)
 
     // Maintain the transition logs sketch
     let transitionLogsAdditions = locationState.completedTrips
