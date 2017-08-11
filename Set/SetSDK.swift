@@ -293,7 +293,6 @@ public class SetSDK {
 
     // BEGIN Ugly. Doing a lof of this inline for speed a the moment
     // this should go away when there is another way to tick it. I wanted to test it on my phone though
-
     placesUpdates.asObservable()
       .subscribe(onNext: { _ in
         self.wifiVisitsProvider.update()
@@ -301,6 +300,7 @@ public class SetSDK {
       .disposed(by: disposeBag)
     
     // This should run always. Since it will keep updating our WifiLocations with geo when available
+    // TODO: This should sketch should sync to the server for sure
     let wifiLocationAdditions = Observable.combineLatest(self.locationState.currentState.asObservable(), wifiVisitsProvider.latestWifiRecord.asObservable())
       .filter { $0.1 != nil }
       .map { (currentState, wifiRecord) in
@@ -326,22 +326,37 @@ public class SetSDK {
     let wifiLocationUpdates = Observable.of(wifiLocationAdditions, wifiLocationMerges, wifiLocationRemovals)
       .merge()
       .share()
+
+    // Update wifiLocationState with WifiLocation merges
+    wifiLocationUpdates
+      .flatMap { Observable.from($0.merged) }
+      .bind(onNext: wifiLocationState.handleMerge)
+      .disposed(by: disposeBag)
+
+    // Update wifiLocationState with WifiLocation removals
+    wifiLocationUpdates
+      .flatMap { Observable.from($0.removed) }
+      .bind(onNext: wifiLocationState.handleRemove)
+      .disposed(by: disposeBag)
     
-//    wifiLocationMerges.subscribe(onNext: locationState.handleMerge)
     wifiVisitsProvider.events.asObservable()
       .bind(onNext: { event in
         if let wifiLocation = self.wifiLocations.find(byBSSID: event.bssid) {
           self.wifiLocationState.update(withEvent: event, onWifi: wifiLocation)
         }
+        else {
+          print("Wifi events should always come after state changes in Visit provider")
+        }
       }).disposed(by: disposeBag)
-    // End Ugly
+
 
     // TODO: when corelocation isn't available, we should switch in wifiLocationState transitions to all the below
-
     // Maintain the transition logs sketch
-    let transitionLogsAdditions = locationState.completedTrips
+    let transitionLogsAdditions = Observable.of(locationState.completedTrips.map { $0.generic }, wifiLocationState.completedTrips.map { $0.generic })
+      .merge()
       .updateSketch(transitionLogs: transitionLogsSketch)
       .share()
+
     let transitionLogsMerges = placesUpdates
       .syncMerges(to: transitionLogsSketch)
       .share()
@@ -487,13 +502,11 @@ public class SetSDK {
       // Persist user info to local storage
       latestUserInfo.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
-      
+      /* Wifi Persistence */
+      //--------------------------------------------------------------------------------------
       // Persist wifiLocations
       wifiLocationUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-
-      /* Wifi Persistence
-         Persist wifi visit state to local storage
-      */
+      // Persist wifi visit state to local storage
       wifiVisitsProvider.arrivalWifiRecord.asObservable()
         .filter { $0 != nil }.map { $0! }
         .subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -671,8 +684,12 @@ public class SetSDK {
       var geoData = true
       var wifiData = true
       while geoData || wifiData {
-        geoData = geosim.simulate()
+        print("Simulate", geoData, wifiData)
+//        geoData = geosim.simulate()
+        geoData = false
         wifiData = wifisim.simulate()
+        print("end simulate")
+        print("")
       }
     }
     // End dummy providers

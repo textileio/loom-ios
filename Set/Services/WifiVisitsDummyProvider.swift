@@ -79,7 +79,6 @@ class WifiVisitsDummyProvider: WifiVisitsSimulation {
   func simulate() -> Bool {
     if data.count > 0 {
       let event = data.remove(at: 0)
-      eventsVariable.value = event
       switch(event.action) {
       case .arrive(let time):
         latestWifiRecord.value  = WifiRecord(bssid: event.bssid, ssid: event.ssid, recordDate: time)
@@ -88,6 +87,8 @@ class WifiVisitsDummyProvider: WifiVisitsSimulation {
         latestWifiRecord.value = nil
         arrivalWifiRecord.value = nil
       }
+      // Event update must come AFTER update of state variables
+      eventsVariable.value = event
       return true
     }
     return false

@@ -77,9 +77,7 @@ class VisitsDummyProvider: VisitsSimulation {
   let eventsVariable = Variable<VisitsEvent?>(nil)
 
   func start() {
-    data.forEach { event in
-      eventsVariable.value = event
-    }
+    
   }
 
   func stop() {

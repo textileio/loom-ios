@@ -29,10 +29,11 @@ class WifiVisits: NSObject, WifiVisitsProvider {
         bssid: arrival.bssid,
         ssid: arrival.ssid
       )
-      self.emit(event: event)
       // Set arrival = nil, latest = nil
       self.arrivalWifiRecord.value = nil
       self.latestWifiRecord.value = nil
+      // Event update must come AFTER update of state variables
+      self.emit(event: event)
     }
   }
 
@@ -44,10 +45,12 @@ class WifiVisits: NSObject, WifiVisitsProvider {
       bssid: arrival.bssid,
       ssid: arrival.ssid
     )
-    self.emit(event: event)
     // Set our arrival value
     let persistableArrival = WifiRecord(bssid: arrival.bssid, ssid: arrival.ssid, recordDate: arrival.recordDate, persistanceKey: "wifi_record_arrival")
+    self.latestWifiRecord.value = arrival
     self.arrivalWifiRecord.value = persistableArrival
+    // Event update must come AFTER update of state variables
+    self.emit(event: event)
   }
 
   func emit(event: WifiVisitsEvent) {
@@ -72,12 +75,14 @@ class WifiVisits: NSObject, WifiVisitsProvider {
       if let latest = self.latestWifiRecord.value,
          latest.bssid != newRecord.bssid {
         self.depart()
+        return
       }
 
       // Any time the last record is nil:
       // Emit an arrival
       if self.latestWifiRecord.value == nil {
         self.arrive(arrival: newRecord)
+        return
       }
 
       self.latestWifiRecord.value = newRecord

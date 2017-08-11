@@ -18,6 +18,7 @@ class Notifier: NSObject {
       content.subtitle = subtitle
     }
     content.body = body
+    print(body)
     let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
     UNUserNotificationCenter.current().add(request, withCompletionHandler: nil)
   }

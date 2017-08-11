@@ -2,7 +2,7 @@ import Foundation
 import RxSwift
 import CoreLocation
 
-struct TripSummary: CustomStringConvertible {
+struct TripSummary: CustomStringConvertible, TripGenericSummary {
   let previousDwell: DwellSummary?
   let beginTimestamp: Date
   let beginPlace: Cluster
@@ -18,6 +18,10 @@ struct TripSummary: CustomStringConvertible {
 
   var description: String {
     return "start: \(Globals.dateFormatter.string(from: beginTimestamp)), duration: \(Globals.durationFormatter.string(from: tripDuration)!), distance: \(distance), mode: \(primaryMode.description)"
+  }
+
+  var generic: TripGeneric {
+    return TripGeneric(leftId: beginPlace.id, dwellDuration: previousDwell?.duration, dwellEndTimestamp: previousDwell?.endTimestamp, dwellBeginTimestamp: previousDwell?.beginTimestamp, rightId: endPlace.id, rightStart: endTimestamp)
   }
 }
 

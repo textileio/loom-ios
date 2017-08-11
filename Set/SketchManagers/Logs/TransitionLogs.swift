@@ -20,29 +20,33 @@ class TransitionLogs: Sketch {
     self.logs = logs
   }
 
-  func add(_ input: TripSummary) -> SketchUpdate<TransitionLog> {
+  func add(_ input: TripGeneric) -> SketchUpdate<TransitionLog> {
     var update = SketchUpdate<TransitionLog>()
 
-    guard let prevoiusDwell = input.previousDwell else { return update }
+    guard
+      let dwellDuration = input.dwellDuration,
+      let dwellEndTimestamp = input.dwellEndTimestamp,
+      let dwellBeginTimestamp = input.dwellBeginTimestamp
+    else { return update }
 
     var predictedId: String?
     var predictedStart: Date?
 
-    let prediction = SetSDK.instance.nextFromMarkov(leftId: input.beginPlace.id,
-                                                       duration: prevoiusDwell.duration,
-                                                       time: prevoiusDwell.endTimestamp,
+    let prediction = SetSDK.instance.nextFromMarkov(leftId: input.leftId,
+                                                       duration: dwellDuration,
+                                                       time: dwellEndTimestamp,
                                                        knownEndTime: true)
       if prediction.count > 0 {
         predictedId = prediction[0].rightId
         predictedStart = prediction[0].arrival.date
       }
 
-    let log = TransitionLog(leftId: input.beginPlace.id,
-                            leftStart: prevoiusDwell.beginTimestamp,
-                            leftEnd: prevoiusDwell.endTimestamp,
-                            leftDuration: Int(prevoiusDwell.duration),
-                            rightId: input.endPlace.id,
-                            rightStart: input.endTimestamp,
+    let log = TransitionLog(leftId: input.leftId,
+                            leftStart: dwellBeginTimestamp,
+                            leftEnd: dwellEndTimestamp,
+                            leftDuration: Int(dwellDuration),
+                            rightId: input.rightId,
+                            rightStart: input.rightStart,
                             predictedId: predictedId,
                             predictedStart: predictedStart)
     logs.append(log)

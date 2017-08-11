@@ -1,7 +1,26 @@
 import Foundation
 import RxSwift
 
-struct WifiTripSummary: CustomStringConvertible {
+protocol TripGenericSummary {
+  var generic: TripGeneric { get }
+}
+
+struct TripGeneric {
+  let leftId: String
+  let dwellDuration: Double?
+  let dwellEndTimestamp: Date?
+  let dwellBeginTimestamp: Date?
+  let rightId: String
+  let rightStart: Date
+}
+//leftId: input.beginPlace.id,
+//dwellDuration: prevoiusDwell.duration,
+//dwellEndTimestamp: prevoiusDwell.endTimestamp,
+//dwellBeginTimestamp: prevoiusDwell.beginTimestamp,
+//rightId: input.endPlace.id,
+//rightStart: input.endTimestamp
+
+struct WifiTripSummary: CustomStringConvertible, TripGenericSummary {
   let previousDwell: WifiDwellSummary?
   let beginTimestamp: Date
   let beginLocation: WifiLocation
@@ -14,6 +33,10 @@ struct WifiTripSummary: CustomStringConvertible {
 
   var description: String {
     return "start: \(Globals.dateFormatter.string(from: beginTimestamp)), duration: \(Globals.durationFormatter.string(from: tripDuration)!)"
+  }
+
+  var generic: TripGeneric {
+    return TripGeneric(leftId: beginLocation.id, dwellDuration: previousDwell?.duration, dwellEndTimestamp: previousDwell?.endTimestamp, dwellBeginTimestamp: previousDwell?.beginTimestamp, rightId: endLocation.id, rightStart: endTimestamp)
   }
 }
 
