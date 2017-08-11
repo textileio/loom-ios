@@ -349,14 +349,30 @@ public class SetSDK {
         }
       }).disposed(by: disposeBag)
 
-    let genericTrips = Observable
-      .of(
-        locationState.completedTrips.map { $0.summary },
-        wifiLocationState.completedTrips.map { $0.summary }
-      )
-      .merge()
 
     // TODO: when corelocation isn't available, we should switch in wifiLocationState transitions to all the below
+    // Issue: #214
+    let genericTrips = Observable
+      .of(
+        locationState.completedTrips.map {
+          $0.summary
+        },
+        wifiLocationState.completedTrips.map {
+          $0.summary
+        }
+      )
+      .merge()
+      .share()
+
+    let genericDwells = Observable
+      .of(
+        locationState.completedDwells.map { $0.summary },
+        wifiLocationState.completedDwells.map { $0.summary }
+      )
+      .merge()
+      .share()
+
+
     // Maintain the transition logs sketch
     let transitionLogsAdditions = genericTrips
       .updateSketch(transitionLogs: transitionLogsSketch)
@@ -372,13 +388,6 @@ public class SetSDK {
     let transitionLogsUpdates = Observable.of(transitionLogsAdditions, transitionLogsMerges, transitionLogsRemovals)
       .merge()
       .share()
-
-    let genericDwells = Observable
-      .of(
-        locationState.completedDwells.map { $0.summary },
-        wifiLocationState.completedDwells.map { $0.summary }
-      )
-      .merge()
 
     // Maintain checkouts sketch
     let checkOutAdditions = genericDwells
@@ -691,21 +700,6 @@ public class SetSDK {
     //--------------------------------------------------------------------------------------
     configuration.visitsProvider.start()
     wifiVisitsProvider.start()
-
-    // Start dummy providers if they exist
-    if let geosim = configuration.visitsProvider as? VisitsSimulation, let wifisim = wifiVisitsProvider as? WifiVisitsSimulation {
-      var geoData = true
-      var wifiData = true
-      while geoData || wifiData {
-        print("Simulate", geoData, wifiData)
-//        geoData = geosim.simulate()
-        geoData = false
-        wifiData = wifisim.simulate()
-        print("end simulate")
-        print("")
-      }
-    }
-    // End dummy providers
 
     featureManager.onNext { [weak self] state in
       self?.contextManager.next(state)
