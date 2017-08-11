@@ -1,6 +1,19 @@
 import Foundation
 import RxSwift
 
+extension ObservableType where Self.E == Array<(updated: String, removed: String)> {
+  func syncMerges(to occurrencesSketch: Occurrences) ->  Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
+    var sketch = occurrencesSketch
+    return self
+      .flatMap { placesSketchUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
+        let mergedUpdates = placesSketchUpdate.map { merge in
+          return sketch.merge(merge.updated, withId: merge.removed)
+        }
+        return Observable.from(mergedUpdates)
+    }
+  }
+}
+
 extension ObservableType where Self.E == SketchUpdate<Cluster> {
 
   func syncAdditions(to occurrencesSketch: Occurrences, forType type: Histogram.ContainerType) -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
@@ -11,17 +24,17 @@ extension ObservableType where Self.E == SketchUpdate<Cluster> {
         return occurrencesSketch.add(input)
       }
   }
-
-  func syncMerges(to occurrencesSketch: Occurrences) ->  Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
-    var sketch = occurrencesSketch
-    return self
-      .flatMap { placesSketchUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
-        let mergedUpdates = placesSketchUpdate.merged.map { merge in
-          return sketch.merge(merge.updated.id, withId: merge.removed.id)
-        }
-        return Observable.from(mergedUpdates)
-      }
-  }
+//
+//  func syncMerges(to occurrencesSketch: Occurrences) ->  Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
+//    var sketch = occurrencesSketch
+//    return self
+//      .flatMap { placesSketchUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
+//        let mergedUpdates = placesSketchUpdate.merged.map { merge in
+//          return sketch.merge(merge.updated.id, withId: merge.removed.id)
+//        }
+//        return Observable.from(mergedUpdates)
+//      }
+//  }
 
   func syncRemovals(to occurrencesSketch: Occurrences) ->  Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
     var sketch = occurrencesSketch

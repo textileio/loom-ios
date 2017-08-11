@@ -2,50 +2,52 @@ import Foundation
 import CoreLocation
 import RxSwift
 
+let simulationWifiData = [
+  WifiVisitsEvent.init(
+    action: .arrive(time: Date(timeIntervalSinceReferenceDate: 504576000.0).addingTimeInterval(60*60*0)),
+    bssid: "12345",
+    ssid: "Echo5G"
+  ),
+  WifiVisitsEvent.init(
+    action: .depart(arrivalTime: Date(timeIntervalSinceReferenceDate: 504576000.0).addingTimeInterval(60*60*0), departureTime: Date().addingTimeInterval(60*60*1)),
+    bssid: "12345",
+    ssid: "Echo5G"
+  ),
+  WifiVisitsEvent.init(
+    action: .arrive(time: Date(timeIntervalSinceReferenceDate: 504576000.0).addingTimeInterval(60*60*2)),
+    bssid: "22345",
+    ssid: "Emerald Hills"
+  ),
+  WifiVisitsEvent.init(
+    action: .depart(arrivalTime: Date(timeIntervalSinceReferenceDate: 504576000.0).addingTimeInterval(60*60*2), departureTime: Date().addingTimeInterval(60*60*3)),
+    bssid: "22345",
+    ssid: "Emerald Hills"
+  ),
+  WifiVisitsEvent.init(
+    action: .arrive(time: Date(timeIntervalSinceReferenceDate: 504576000.0).addingTimeInterval(60*60*4)),
+    bssid: "12345",
+    ssid: "Echo5G"
+  ),
+  WifiVisitsEvent.init(
+    action: .depart(arrivalTime: Date(timeIntervalSinceReferenceDate: 504576000.0).addingTimeInterval(60*60*4), departureTime: Date().addingTimeInterval(60*60*5)),
+    bssid: "12345",
+    ssid: "Echo5G"
+  ),
+  WifiVisitsEvent.init(
+    action: .arrive(time: Date(timeIntervalSinceReferenceDate: 504576000.0).addingTimeInterval(60*60*6)),
+    bssid: "32345",
+    ssid: "Flywheel 5g"
+  ),
+  WifiVisitsEvent.init(
+    action: .depart(arrivalTime: Date(timeIntervalSinceReferenceDate: 504576000.0).addingTimeInterval(60*60*6), departureTime: Date().addingTimeInterval(60*60*7)),
+    bssid: "32345",
+    ssid: "Flywheel 5g"
+  )
+]
+
 class WifiVisitsDummyProvider: WifiVisitsSimulation {
 
-  var data = [
-    WifiVisitsEvent.init(
-      action: .arrive(time: Date(timeIntervalSinceReferenceDate: 504576000.0).addingTimeInterval(60*60*0)),
-      bssid: "12345",
-      ssid: "Echo5G"
-    ),
-    WifiVisitsEvent.init(
-      action: .depart(arrivalTime: Date(timeIntervalSinceReferenceDate: 504576000.0).addingTimeInterval(60*60*0), departureTime: Date().addingTimeInterval(60*60*1)),
-      bssid: "12345",
-      ssid: "Echo5G"
-    ),
-    WifiVisitsEvent.init(
-      action: .arrive(time: Date(timeIntervalSinceReferenceDate: 504576000.0).addingTimeInterval(60*60*2)),
-      bssid: "22345",
-      ssid: "Emerald Hills"
-    ),
-    WifiVisitsEvent.init(
-      action: .depart(arrivalTime: Date(timeIntervalSinceReferenceDate: 504576000.0).addingTimeInterval(60*60*2), departureTime: Date().addingTimeInterval(60*60*3)),
-      bssid: "22345",
-      ssid: "Emerald Hills"
-    ),
-    WifiVisitsEvent.init(
-      action: .arrive(time: Date(timeIntervalSinceReferenceDate: 504576000.0).addingTimeInterval(60*60*4)),
-      bssid: "12345",
-      ssid: "Echo5G"
-    ),
-    WifiVisitsEvent.init(
-      action: .depart(arrivalTime: Date(timeIntervalSinceReferenceDate: 504576000.0).addingTimeInterval(60*60*4), departureTime: Date().addingTimeInterval(60*60*5)),
-      bssid: "12345",
-      ssid: "Echo5G"
-    ),
-    WifiVisitsEvent.init(
-      action: .arrive(time: Date(timeIntervalSinceReferenceDate: 504576000.0).addingTimeInterval(60*60*6)),
-      bssid: "32345",
-      ssid: "Flywheel 5g"
-    ),
-    WifiVisitsEvent.init(
-      action: .depart(arrivalTime: Date(timeIntervalSinceReferenceDate: 504576000.0).addingTimeInterval(60*60*6), departureTime: Date().addingTimeInterval(60*60*7)),
-      bssid: "32345",
-      ssid: "Flywheel 5g"
-    )
-  ]
+  var data = simulationWifiData
 
   var arrivalWifiRecord = Variable<WifiRecord?>(nil)
   var latestWifiRecord = Variable<WifiRecord?>(nil)
@@ -74,6 +76,10 @@ class WifiVisitsDummyProvider: WifiVisitsSimulation {
   }
   
   func update() {
+  }
+
+  func resetData() {
+    data = simulationWifiData
   }
 
   func simulate() -> Bool {

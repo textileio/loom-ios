@@ -372,13 +372,25 @@ public class SetSDK {
       .merge()
       .share()
 
+    let genericMerges = Observable.of(
+      placesUpdates
+        .map { $0.merged.map { merge in
+          return (updated: merge.updated.id, removed: merge.removed.id)
+          }
+      },
+      wifiLocationUpdates
+        .map { $0.merged.map { merge in
+          return (updated: merge.updated.id, removed: merge.removed.id)
+          }
+      }
+    ).merge().share()
 
     // Maintain the transition logs sketch
     let transitionLogsAdditions = genericTrips
       .updateSketch(transitionLogs: transitionLogsSketch)
       .share()
 
-    let transitionLogsMerges = placesUpdates
+    let transitionLogsMerges = genericMerges
       .syncMerges(to: transitionLogsSketch)
       .share()
     let transitionLogsRemovals = placesUpdates
@@ -393,7 +405,7 @@ public class SetSDK {
     let checkOutAdditions = genericDwells
       .syncOccurrence(to: checkOutSketch, forType: .checkouts)
       .share()
-    let checkOutMerges = placesUpdates
+    let checkOutMerges = genericMerges
       .syncMerges(to: checkOutSketch)
       .share()
     // 🍁
@@ -405,7 +417,7 @@ public class SetSDK {
     let weekDayAdditions = genericTrips
       .syncOccurrence(to: weekDaySketch, forType: .weekdays)
       .share()
-    let weekDayMerges = placesUpdates
+    let weekDayMerges = genericMerges
       .syncMerges(to: weekDaySketch)
       .share()
     // 🍁
@@ -417,7 +429,7 @@ public class SetSDK {
     let checkInAdditions = genericTrips
       .syncOccurrence(to: checkInSketch, forType: .checkins)
       .share()
-    let checkInMerges = placesUpdates
+    let checkInMerges = genericMerges
       .syncMerges(to: checkInSketch)
       .share()
     // 🍁
@@ -429,7 +441,7 @@ public class SetSDK {
     let dwellTimeAdditions = genericDwells
       .syncDuration(to: dwellTimesSketch)
       .share()
-    let dwellTimeMerges = placesUpdates
+    let dwellTimeMerges = genericMerges
       .syncMerges(to: dwellTimesSketch)
       .share()
     let dwellTimeRemovals = placesUpdates
@@ -444,7 +456,7 @@ public class SetSDK {
     let transitionsAdditions = genericTrips
       .updateSketch(transitions: transitionsSketch)
       .share()
-    let transitionsMerges = placesUpdates
+    let transitionsMerges = genericMerges
       .syncMerges(to: transitionsSketch)
       .share()
     let transitionsRemovals = placesUpdates
@@ -458,7 +470,7 @@ public class SetSDK {
     let occurrencesAdditions = placesUpdates
       .syncAdditions(to: occurrencesSketch, forType: .occurrences)
       .share()
-    let occurrencesMerges = placesUpdates
+    let occurrencesMerges = genericMerges
       .syncMerges(to: occurrencesSketch)
       .share()
     let occurrencesRemovals = placesUpdates

@@ -59,6 +59,7 @@ protocol WifiVisitsProvider: Updatable {
 }
 
 protocol WifiVisitsSimulation: WifiVisitsProvider {
+  func resetData()
   func simulate() -> Bool
 }
 

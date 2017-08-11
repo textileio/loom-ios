@@ -42,5 +42,6 @@ protocol VisitsProvider {
 }
 
 protocol VisitsSimulation: VisitsProvider {
+  func resetData()
   func simulate() -> Bool
 }

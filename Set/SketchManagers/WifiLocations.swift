@@ -32,10 +32,12 @@ class WifiLocations: Sketch {
     if let exists = find(byBSSID: input.bssid), let idx = wifiLocations.index(of: exists) {
       if exists.association == input.association {
         // simply update the time
+        // UPDATE
         wifiLocations[idx].recordDate = input.recordDate
         update.changed.insert(wifiLocations[idx])
       } else if input.association != nil && exists.association == nil {
         // Given an input with a known Cluster but we've only ever seen it without before
+        // MERGE
         update.added.insert(input)
         update.merged.append((input, exists))
         wifiLocations.remove(exists)
@@ -45,12 +47,14 @@ class WifiLocations: Sketch {
         // We've seen this wifi at a different location in the past that still exists. For now, we'll just move it
         // Example, you move apartments and bring your router
         // TODO: not 100% certain the implications of this... need to experiment
+        // REPLACE
         update.added.insert(input)
         wifiLocations.remove(exists)
         update.removed.insert(exists)
         wifiLocations.insert(input)
       }
     } else {
+      // ADD
       wifiLocations.insert(input)
       update.added.insert(input)
     }

@@ -1,16 +1,28 @@
 import Foundation
 import RxSwift
 
-extension ObservableType where Self.E == SketchUpdate<Cluster> {
+extension ObservableType where Self.E == Array<(updated: String, removed: String)> {
   func syncMerges(to transitionsSketch: Transitions) -> Observable<SketchUpdate<Transition>> {
     return self
       .flatMap { placesSketchUpdate -> Observable<SketchUpdate<Transition>> in
-        let transitionsMerges = placesSketchUpdate.merged.map { merge -> SketchUpdate<Transition> in
-          return transitionsSketch.merge(merge.updated.id, with: merge.removed.id)
+        let transitionsMerges = placesSketchUpdate.map { merge -> SketchUpdate<Transition> in
+          return transitionsSketch.merge(merge.updated, with: merge.removed)
         }
         return Observable.from(transitionsMerges)
-      }
+    }
   }
+}
+
+extension ObservableType where Self.E == SketchUpdate<Cluster> {
+//  func syncMerges(to transitionsSketch: Transitions) -> Observable<SketchUpdate<Transition>> {
+//    return self
+//      .flatMap { placesSketchUpdate -> Observable<SketchUpdate<Transition>> in
+//        let transitionsMerges = placesSketchUpdate.merged.map { merge -> SketchUpdate<Transition> in
+//          return transitionsSketch.merge(merge.updated.id, with: merge.removed.id)
+//        }
+//        return Observable.from(transitionsMerges)
+//      }
+//  }
 
   func syncRemovals(to transitionsSketch: Transitions) -> Observable<SketchUpdate<Transition>> {
     return self
