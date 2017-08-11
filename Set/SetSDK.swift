@@ -351,8 +351,8 @@ public class SetSDK {
 
     let genericTrips = Observable
       .of(
-        locationState.completedTrips.map { $0.generic },
-        wifiLocationState.completedTrips.map { $0.generic }
+        locationState.completedTrips.map { $0.summary },
+        wifiLocationState.completedTrips.map { $0.summary }
       )
       .merge()
 
@@ -373,8 +373,15 @@ public class SetSDK {
       .merge()
       .share()
 
+    let genericDwells = Observable
+      .of(
+        locationState.completedDwells.map { $0.summary },
+        wifiLocationState.completedDwells.map { $0.summary }
+      )
+      .merge()
+
     // Maintain checkouts sketch
-    let checkOutAdditions = locationState.completedDwells
+    let checkOutAdditions = genericDwells
       .syncOccurrence(to: checkOutSketch, forType: .checkouts)
       .share()
     let checkOutMerges = placesUpdates
@@ -410,7 +417,7 @@ public class SetSDK {
       .share()
 
     // Maintain dwelltimes sketch
-    let dwellTimeAdditions = locationState.completedDwells
+    let dwellTimeAdditions = genericDwells
       .syncDuration(to: dwellTimesSketch)
       .share()
     let dwellTimeMerges = placesUpdates

@@ -22,8 +22,8 @@ let baseRealmConfig = Realm.Configuration(
     RealmNetLog.self,
     RealmLayerData.self,
     RealmOptimizerData.self,
-    RealmTripSummary.self,
-    RealmDwellSummary.self,
+    RealmGPSTripSummary.self,
+    RealmGPSDwellSummary.self,
     RealmActivityRecord.self,
     RealmState.self,
     RealmContextState.self,
@@ -367,10 +367,10 @@ class RealmOptimizerData: Object {
   }
 }
 
-class RealmTripSummary: Object {
+class RealmGPSTripSummary: Object {
   static let keyValue = "trip_summary"
-  dynamic var key: String = RealmTripSummary.keyValue
-  dynamic var previousDwell: RealmDwellSummary?
+  dynamic var key: String = RealmGPSTripSummary.keyValue
+  dynamic var previousDwell: RealmGPSDwellSummary?
   dynamic var beginTimestamp: Date = Date()
   dynamic var beginPlace: RealmPlace?
   dynamic var endTimestamp: Date = Date()
@@ -387,9 +387,9 @@ class RealmTripSummary: Object {
   }
 }
 
-class RealmDwellSummary: Object {
+class RealmGPSDwellSummary: Object {
   static let keyValue = "dwell_summary"
-  dynamic var key: String = RealmDwellSummary.keyValue
+  dynamic var key: String = RealmGPSDwellSummary.keyValue
   dynamic var beginTimestamp: Date = Date()
   dynamic var place: RealmPlace?
   dynamic var endTimestamp: Date = Date()
@@ -445,8 +445,8 @@ class RealmState: Object {
   dynamic var type: String = ""
   dynamic var begin: Date?
   dynamic var cluster: RealmPlace?
-  dynamic var tripSummary: RealmTripSummary?
-  dynamic var dwellSummary: RealmDwellSummary?
+  dynamic var tripSummary: RealmGPSTripSummary?
+  dynamic var dwellSummary: RealmGPSDwellSummary?
 
   override static func primaryKey() -> String? {
     return "key"

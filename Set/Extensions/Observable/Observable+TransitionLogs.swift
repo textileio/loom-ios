@@ -23,7 +23,7 @@ extension ObservableType where Self.E == SketchUpdate<Cluster> {
   }
 }
 
-extension ObservableType where Self.E == TripGeneric {
+extension ObservableType where Self.E == TripSummary {
   func updateSketch(transitionLogs transitionLogsSketch: TransitionLogs) -> Observable<SketchUpdate<TransitionLog>> {
     return self
       .flatMap { tripSummary -> Observable<SketchUpdate<TransitionLog>> in

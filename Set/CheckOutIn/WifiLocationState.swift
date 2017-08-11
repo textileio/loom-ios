@@ -1,21 +1,32 @@
 import Foundation
 import RxSwift
 
-protocol TripGenericSummary {
-  var generic: TripGeneric { get }
+protocol TripSummarizable {
+  var summary: TripSummary { get }
 }
 
-struct TripGeneric {
+struct TripSummary {
   let leftId: String
   let dwellDuration: Double?
   let dwellEndTimestamp: Date?
   let dwellBeginTimestamp: Date?
   let rightId: String
   let rightStart: Date
-  let tripDuration: Double
+  let tripDuration: TimeInterval
 }
 
-struct WifiTripSummary: CustomStringConvertible, TripGenericSummary {
+protocol DwellSummarizable {
+  var summary: DwellSummary { get }
+}
+
+struct DwellSummary {
+  let beginTimestamp: Date
+  let placeId: String
+  let endTimestamp: Date
+  var duration: TimeInterval
+}
+
+struct WifiTripSummary: CustomStringConvertible, TripSummarizable {
   let previousDwell: WifiDwellSummary?
   let beginTimestamp: Date
   let beginLocation: WifiLocation
@@ -30,12 +41,12 @@ struct WifiTripSummary: CustomStringConvertible, TripGenericSummary {
     return "start: \(Globals.dateFormatter.string(from: beginTimestamp)), duration: \(Globals.durationFormatter.string(from: tripDuration)!)"
   }
 
-  var generic: TripGeneric {
-    return TripGeneric(leftId: beginLocation.id, dwellDuration: previousDwell?.duration, dwellEndTimestamp: previousDwell?.endTimestamp, dwellBeginTimestamp: previousDwell?.beginTimestamp, rightId: endLocation.id, rightStart: endTimestamp, tripDuration: tripDuration)
+  var summary: TripSummary {
+    return TripSummary(leftId: beginLocation.id, dwellDuration: previousDwell?.duration, dwellEndTimestamp: previousDwell?.endTimestamp, dwellBeginTimestamp: previousDwell?.beginTimestamp, rightId: endLocation.id, rightStart: endTimestamp, tripDuration: tripDuration)
   }
 }
 
-struct WifiDwellSummary: CustomStringConvertible {
+struct WifiDwellSummary: CustomStringConvertible, DwellSummarizable {
   let beginTimestamp: Date
   let location: WifiLocation
   let endTimestamp: Date
@@ -46,6 +57,10 @@ struct WifiDwellSummary: CustomStringConvertible {
 
   var description: String {
     return "start: \(Globals.dateFormatter.string(from: beginTimestamp)), duration: \(Globals.durationFormatter.string(from: duration)!)"
+  }
+
+  var summary: DwellSummary {
+    return DwellSummary(beginTimestamp: beginTimestamp, placeId: location.id, endTimestamp: endTimestamp, duration: duration)
   }
 }
 
@@ -105,6 +120,22 @@ class WifiLocationState {
     .filter { $0 != nil }
     .map { $0! }
 
+  // TODO: Issue #214
+  // Simple proposal for muting the outputs of WifiLocationState when Geo is available
+  // Simply toggle the muteWifiEvents externally and they'll stop coming out
+  // but the internal state will keep updating so that it is ready to go
+  var muteWifiEvents = false
+  func completeDwell(_ dwell: WifiDwellSummary) {
+    if !muteWifiEvents {
+      completedDwell.value = dwell
+    }
+  }
+  func completeTrip(_ trip: WifiTripSummary) {
+    if !muteWifiEvents {
+      completedTrip.value = trip
+    }
+  }
+
   init(state: WifiLocationState.WifiState) {
     self.currentState.value = state
   }
@@ -133,7 +164,7 @@ class WifiLocationState {
         )
 
         // Finally, update current trip summary
-        completedTrip.value = tripSummary
+        completeTrip(tripSummary)
 
         SetSDK.instance.notifier.displayNotification(title: "Trip Summary", body: tripSummary!.description)
       }
@@ -154,7 +185,7 @@ class WifiLocationState {
           location: dwellingLocation,
           endTimestamp: event.primaryTimestamp
         )
-        completedDwell.value = dwellSummary
+        completeDwell(dwellSummary!)
         SetSDK.instance.notifier.displayNotification(title: "Dwell Summary", body: dwellSummary!.description)
       }
 

@@ -1,7 +1,7 @@
 import Foundation
 import RxSwift
 
-extension ObservableType where Self.E == DwellSummary {
+extension ObservableType where Self.E == GPSDwellSummary {
   func validate(net: SetNet) -> Observable<Void> {
     return self
       .flatMap { dwellSummary in

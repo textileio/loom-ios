@@ -61,7 +61,7 @@ extension ObservableType where Self.E == DwellSummary {
   func syncDuration(to sketch: Durations) -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
     return self
       .flatMap { dwellSummary in
-        return sketch.add(DurationsInput(id: dwellSummary.place.id, duration: dwellSummary.duration, type: .dwelltimes))
+        return sketch.add(DurationsInput(id: dwellSummary.placeId, duration: dwellSummary.duration, type: .dwelltimes))
     }
   }
 }

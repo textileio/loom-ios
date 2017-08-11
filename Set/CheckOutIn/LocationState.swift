@@ -2,8 +2,8 @@ import Foundation
 import RxSwift
 import CoreLocation
 
-struct TripSummary: CustomStringConvertible, TripGenericSummary {
-  let previousDwell: DwellSummary?
+struct GPSTripSummary: CustomStringConvertible, TripSummarizable {
+  let previousDwell: GPSDwellSummary?
   let beginTimestamp: Date
   let beginPlace: Cluster
   let endTimestamp: Date
@@ -20,12 +20,12 @@ struct TripSummary: CustomStringConvertible, TripGenericSummary {
     return "start: \(Globals.dateFormatter.string(from: beginTimestamp)), duration: \(Globals.durationFormatter.string(from: tripDuration)!), distance: \(distance), mode: \(primaryMode.description)"
   }
 
-  var generic: TripGeneric {
-    return TripGeneric(leftId: beginPlace.id, dwellDuration: previousDwell?.duration, dwellEndTimestamp: previousDwell?.endTimestamp, dwellBeginTimestamp: previousDwell?.beginTimestamp, rightId: endPlace.id, rightStart: endTimestamp, tripDuration: tripDuration)
+  var summary: TripSummary {
+    return TripSummary(leftId: beginPlace.id, dwellDuration: previousDwell?.duration, dwellEndTimestamp: previousDwell?.endTimestamp, dwellBeginTimestamp: previousDwell?.beginTimestamp, rightId: endPlace.id, rightStart: endTimestamp, tripDuration: tripDuration)
   }
 }
 
-struct DwellSummary: CustomStringConvertible {
+struct GPSDwellSummary: CustomStringConvertible, DwellSummarizable {
   let beginTimestamp: Date
   let place: Cluster
   let endTimestamp: Date
@@ -37,6 +37,10 @@ struct DwellSummary: CustomStringConvertible {
   var description: String {
     return "start: \(Globals.dateFormatter.string(from: beginTimestamp)), duration: \(Globals.durationFormatter.string(from: duration)!)"
   }
+
+  var summary: DwellSummary {
+    return DwellSummary(beginTimestamp: beginTimestamp, placeId: place.id, endTimestamp: endTimestamp, duration: duration)
+  }
 }
 
 class LocationState {
@@ -45,8 +49,8 @@ class LocationState {
   // Issue #173
 
   enum State {
-    case place(cluster: Cluster, begin: Date, tripSummary: TripSummary?)
-    case trip(begin: Date, from: Cluster, dwellSummary: DwellSummary?)
+    case place(cluster: Cluster, begin: Date, tripSummary: GPSTripSummary?)
+    case trip(begin: Date, from: Cluster, dwellSummary: GPSDwellSummary?)
     case unknown
 
     var begin: Date? {
@@ -84,17 +88,17 @@ class LocationState {
   }
 
   let currentState: Variable<State> = Variable(.unknown)
-  let completedTrip: Variable<TripSummary?> = Variable(nil)
-  let completedDwell: Variable<DwellSummary?> = Variable(nil)
+  let completedTrip: Variable<GPSTripSummary?> = Variable(nil)
+  let completedDwell: Variable<GPSDwellSummary?> = Variable(nil)
 
   let tripMonitor: TripMonitor
 
-  lazy private(set) var completedTrips: Observable<TripSummary> = self.completedTrip
+  lazy private(set) var completedTrips: Observable<GPSTripSummary> = self.completedTrip
     .asObservable()
     .filter { $0 != nil }
     .map { $0! }
 
-  lazy private(set) var completedDwells: Observable<DwellSummary> = self.completedDwell
+  lazy private(set) var completedDwells: Observable<GPSDwellSummary> = self.completedDwell
     .asObservable()
     .filter { $0 != nil }
     .map { $0! }
@@ -124,7 +128,7 @@ class LocationState {
       SetSDK.instance.notifier.displayNotification(title: "Arrived", body: place.label ?? place.id)
 
       // Check if we were on a trip and create a transition if so
-      var tripSummary: TripSummary?
+      var tripSummary: GPSTripSummary?
       if case .trip(let begin, let beginPlace, let dwellSummary) = currentState.value {
 
         // Mark current route points as not on route and in summary
@@ -134,7 +138,7 @@ class LocationState {
         tripMonitor.removeAllFlagsFromCurrentActivities()
 
         // Create new trip summary
-        tripSummary = TripSummary(
+        tripSummary = GPSTripSummary(
           previousDwell: dwellSummary,
           beginTimestamp: begin,
           beginPlace: beginPlace,
@@ -165,9 +169,9 @@ class LocationState {
       SetSDK.instance.notifier.displayNotification(title: "Departed", body: place.label ?? place.id)
 
       // If we were dwelling and our departure is from the same place as we were dwelling, create a dwell summary
-      var dwellSummary: DwellSummary?
+      var dwellSummary: GPSDwellSummary?
       if case .place(let dwellingPlace, let begin, _) = currentState.value, dwellingPlace.id == place.id {
-        dwellSummary = DwellSummary(
+        dwellSummary = GPSDwellSummary(
           beginTimestamp: begin,
           place: dwellingPlace,
           endTimestamp: event.primaryTimestamp

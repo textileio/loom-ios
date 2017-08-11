@@ -20,7 +20,7 @@ class TransitionLogs: Sketch {
     self.logs = logs
   }
 
-  func add(_ input: TripGeneric) -> SketchUpdate<TransitionLog> {
+  func add(_ input: TripSummary) -> SketchUpdate<TransitionLog> {
     var update = SketchUpdate<TransitionLog>()
 
     guard
