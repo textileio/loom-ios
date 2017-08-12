@@ -172,10 +172,6 @@ class WifiLocationState {
 
   // We'll leave the completed trip and dwell states alone for now. Anyone interested in
   // that data has already consumed it by now, and should handle cluster removals and merges on their own.
-
-  // TODO: Verify that Cluster being a reference type guarantees that updates to a Cluster upstream are visible
-  // in our references to the same cluster here.
-  // Issue #174
   func handleMerge(_ merged: SketchUpdate<WifiLocation>.MergedItems) {
     if case .place(let currentLocation, let currentBegin, let currentTripSummary) = currentState.value, currentLocation.id == merged.removed.id {
       currentState.value = .place(location: merged.updated, begin: currentBegin, tripSummary: currentTripSummary)

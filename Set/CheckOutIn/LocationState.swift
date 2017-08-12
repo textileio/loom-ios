@@ -103,11 +103,11 @@ class LocationState {
     .filter { $0 != nil }
     .map { $0! }
 
-  init(state: State, configuration: Configuration, tripRoute: [Point] = [], tripActivities: [ActivityRecord] = []) {
+  init(state: State, configuration: Configuration, activityRecordProvider: ActivityRecordProvider, tripRoute: [Point] = [], tripActivities: [ActivityRecord] = []) {
     self.currentState.value = state
     self.tripMonitor = TripMonitor(
       routeProvider: configuration.routeProvider,
-      activityRecordProvider: configuration.activityRecordProvider
+      activityRecordProvider: activityRecordProvider
     )
     if case .trip = currentState.value {
       tripMonitor.start(withRoute: tripRoute, withActivities: tripActivities)
