@@ -300,12 +300,13 @@ public class SetSDK {
     // BEGIN Ugly. Doing a lof of this inline for speed a the moment
     // this should go away when there is another way to tick it. I wanted to test it on my phone though
     // Untested...
-    placesUpdates.asObservable()
-      .subscribe(onNext: { _ in
-        self.wifiVisitsProvider.update()
-      })
-      .disposed(by: disposeBag)
-    
+    // this should be handled by the "triggers" method
+//    placesUpdates.asObservable()
+//      .subscribe(onNext: { _ in
+//        self.wifiVisitsProvider.update()
+//      })
+//      .disposed(by: disposeBag)
+
     // This should run always. Since it will keep updating our WifiLocations with geo when available
     // TODO: This should sketch should sync to the server for sure
     let wifiLocationAdditions = Observable.combineLatest(self.locationState.currentState.asObservable(), wifiVisitsProvider.latestWifiRecord.asObservable())
