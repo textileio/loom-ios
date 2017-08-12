@@ -2,9 +2,10 @@ import Foundation
 import CoreLocation
 import RxSwift
 
-let simulationGPSData = [
+func simulationGPSData (_ refDate: Double = 504576000.0) -> Array<VisitsEvent> {
+return [
   VisitsEvent.init(
-    action: .arrive(time: Date(timeIntervalSinceReferenceDate: 504576000.0).addingTimeInterval(60*60*0)),
+    action: .arrive(time: Date(timeIntervalSinceReferenceDate: refDate).addingTimeInterval(60*60*0)),
     coordinate: CLLocationCoordinate2D(
       latitude: 0,
       longitude: 0
@@ -12,7 +13,7 @@ let simulationGPSData = [
     horizontalAccuray: 5
   ),
   VisitsEvent.init(
-    action: .depart(arrivalTime: Date(timeIntervalSinceReferenceDate: 504576000.0).addingTimeInterval(60*60*0), departureTime: Date().addingTimeInterval(60*60*1)),
+    action: .depart(arrivalTime: Date(timeIntervalSinceReferenceDate: refDate).addingTimeInterval(60*60*0), departureTime: Date(timeIntervalSinceReferenceDate: refDate).addingTimeInterval(60*60*1)),
     coordinate: CLLocationCoordinate2D(
       latitude: 0,
       longitude: 0
@@ -20,7 +21,7 @@ let simulationGPSData = [
     horizontalAccuray: 5
   ),
   VisitsEvent.init(
-    action: .arrive(time: Date(timeIntervalSinceReferenceDate: 504576000.0).addingTimeInterval(60*60*2)),
+    action: .arrive(time: Date(timeIntervalSinceReferenceDate: refDate).addingTimeInterval(60*60*2)),
     coordinate: CLLocationCoordinate2D(
       latitude: 1,
       longitude: 1
@@ -28,7 +29,7 @@ let simulationGPSData = [
     horizontalAccuray: 5
   ),
   VisitsEvent.init(
-    action: .depart(arrivalTime: Date(timeIntervalSinceReferenceDate: 504576000.0).addingTimeInterval(60*60*2), departureTime: Date().addingTimeInterval(60*60*3)),
+    action: .depart(arrivalTime: Date(timeIntervalSinceReferenceDate: refDate).addingTimeInterval(60*60*2), departureTime: Date(timeIntervalSinceReferenceDate: refDate).addingTimeInterval(60*60*3)),
     coordinate: CLLocationCoordinate2D(
       latitude: 1,
       longitude: 1
@@ -36,23 +37,7 @@ let simulationGPSData = [
     horizontalAccuray: 5
   ),
   VisitsEvent.init(
-    action: .arrive(time: Date(timeIntervalSinceReferenceDate: 504576000.0).addingTimeInterval(60*60*4)),
-    coordinate: CLLocationCoordinate2D(
-      latitude: 2,
-      longitude: 2
-    ),
-    horizontalAccuray: 5
-  ),
-  VisitsEvent.init(
-    action: .depart(arrivalTime: Date(timeIntervalSinceReferenceDate: 504576000.0).addingTimeInterval(60*60*4), departureTime: Date().addingTimeInterval(60*60*5)),
-    coordinate: CLLocationCoordinate2D(
-      latitude: 2,
-      longitude: 2
-    ),
-    horizontalAccuray: 5
-  ),
-  VisitsEvent.init(
-    action: .arrive(time: Date(timeIntervalSinceReferenceDate: 504576000.0).addingTimeInterval(60*60*6)),
+    action: .arrive(time: Date(timeIntervalSinceReferenceDate: refDate).addingTimeInterval(60*60*4)),
     coordinate: CLLocationCoordinate2D(
       latitude: 0,
       longitude: 0
@@ -60,18 +45,34 @@ let simulationGPSData = [
     horizontalAccuray: 5
   ),
   VisitsEvent.init(
-    action: .depart(arrivalTime: Date(timeIntervalSinceReferenceDate: 504576000.0).addingTimeInterval(60*60*6), departureTime: Date().addingTimeInterval(60*60*7)),
+    action: .depart(arrivalTime: Date(timeIntervalSinceReferenceDate: refDate).addingTimeInterval(60*60*4), departureTime: Date(timeIntervalSinceReferenceDate: refDate).addingTimeInterval(60*60*5)),
     coordinate: CLLocationCoordinate2D(
       latitude: 0,
       longitude: 0
+    ),
+    horizontalAccuray: 5
+  ),
+  VisitsEvent.init(
+    action: .arrive(time: Date(timeIntervalSinceReferenceDate: refDate).addingTimeInterval(60*60*6)),
+    coordinate: CLLocationCoordinate2D(
+      latitude: 2,
+      longitude: 2
+    ),
+    horizontalAccuray: 5
+  ),
+  VisitsEvent.init(
+    action: .depart(arrivalTime: Date(timeIntervalSinceReferenceDate: refDate).addingTimeInterval(60*60*6), departureTime: Date(timeIntervalSinceReferenceDate: refDate).addingTimeInterval(60*60*7)),
+    coordinate: CLLocationCoordinate2D(
+      latitude: 2,
+      longitude: 2
     ),
     horizontalAccuray: 5
   )
-]
-
+  ]
+}
 
 class VisitsDummyProvider: VisitsSimulation {
-  var data = simulationGPSData
+  var data = simulationGPSData()
   lazy private(set) var events: Observable<VisitsEvent> = self.eventsVariable
     .asObservable()
     .filter { $0 != nil }
@@ -87,7 +88,7 @@ class VisitsDummyProvider: VisitsSimulation {
   }
 
   func resetData() {
-    data = simulationGPSData
+    data = simulationGPSData(504576000.0 + 60*60*7)
   }
 
   func simulate() -> Bool {

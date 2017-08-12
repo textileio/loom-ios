@@ -52,6 +52,7 @@ class WifiLocations: Sketch {
         wifiLocations.remove(exists)
         update.removed.insert(exists)
         wifiLocations.insert(input)
+        print("added", input.association, "rem:", exists.association)
       }
     } else {
       // ADD
@@ -107,9 +108,12 @@ class WifiLocations: Sketch {
       wifiLocations.remove(with)
       update.removed.insert(with)
     }
-    else if let with = with, let idx = wifiLocations.index(of: with), primary == nil {
-      wifiLocations[idx].association = primaryId
-      update.changed.insert(wifiLocations[idx])
+    else if let with = with, primary == nil {
+      let new = WifiLocation(bssid: with.bssid, ssid: with.ssid, recordDate: with.recordDate, association: primaryId)
+      update.removed.insert(with)
+      wifiLocations.remove(with)
+      update.added.insert(new)
+      wifiLocations.insert(new)
     }
     // TODO: this shouldn't ever be run right now, check
     return update.distinct()
