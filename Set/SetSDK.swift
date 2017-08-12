@@ -356,16 +356,20 @@ public class SetSDK {
         }
       }).disposed(by: disposeBag)
 
-    // Create versions of wifi trips and dwells that don't send any data 
+    // Create versions of wifi trips and dwells that don't send any data
     // when the GPS based visits provider is enabled
-    let gpsToggledWifiTrips = configuration.visitsProvider.enabled
-      .withLatestFrom(wifiLocationState.completedTrips) { $0 }
-      .filter { !$0.0 }
-      .map { $0.1 }
-    let gpsToggledWifiDwells = configuration.visitsProvider.enabled
-      .withLatestFrom(wifiLocationState.completedDwells) { $0 }
-      .filter { !$0.0 }
-      .map { $0.1 }
+    let gpsToggledWifiTrips = wifiLocationState.completedTrips
+      .withLatestFrom(configuration.visitsProvider.enabled) { $0 }
+      .filter {
+        !$0.1
+      }
+      .map { $0.0 }
+    let gpsToggledWifiDwells = wifiLocationState.completedDwells
+      .withLatestFrom(configuration.visitsProvider.enabled) { $0 }
+      .filter {
+        !$0.1
+      }
+      .map { $0.0 }
 
     let genericTrips = Observable
       .of(
