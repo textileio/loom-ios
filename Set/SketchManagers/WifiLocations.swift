@@ -58,40 +58,6 @@ class WifiLocations: Sketch {
       wifiLocations.insert(input)
       update.added.insert(input)
     }
-/*
-    // TODO: Currently it will always just update to the latest observed location. check
-    // This would also want to trigger a merge if the previous Association was empty and the new one is a Cluster!
-    // if it has an association, just update it and move along
-    // if it is new to an association, send out a merge downstream to combine all Wifi only based transitions
-    // etc with the Cluster only based transitions into only Cluster based transitions
-    // this wifi location will forever be that cluster for now
-
-    // case where we've newly discovered the geo of a wifi, tell everything downstream that our id has changed
-
-    if let association = input.association, let primary = find(byAssociation: association), let idx = wifiLocations.index(of: primary) {
-      // Given an input with known Cluster assocation and we already knew that
-      wifiLocations[idx].recordDate = input.recordDate
-
-      // This line is suboptimal. It will just move the wifi to a new cluster association if that is every seen
-      // not considered a merge, since the old records will be tied to an existing association still
-      wifiLocations[idx].association = input.association
-      update.changed.insert(wifiLocations[idx])
-    } else if input.association == nil, let primary = find(byBSSID: input.bssid), let idx = wifiLocations.index(of: primary) {
-      // Given an input without a known Cluster assocation and we've already seen that
-      wifiLocations[idx].recordDate = input.recordDate
-      update.changed.insert(wifiLocations[idx])
-    } else if input.association != nil, let with = find(byBSSID: input.bssid) {
-      // Given an input with a known Cluster but we've only ever seen it without before
-      update.added.insert(input)
-      update.merged.append((input, with))
-      wifiLocations.remove(with)
-      update.removed.insert(with)
-      wifiLocations.insert(input)
-    } else {
-      wifiLocations.insert(input)
-      update.added.insert(input)
-    }
- */
     return update.distinct()
   }
 
