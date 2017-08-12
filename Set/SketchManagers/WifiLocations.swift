@@ -52,7 +52,6 @@ class WifiLocations: Sketch {
         wifiLocations.remove(exists)
         update.removed.insert(exists)
         wifiLocations.insert(input)
-        print("added", input.association, "rem:", exists.association)
       }
     } else {
       // ADD

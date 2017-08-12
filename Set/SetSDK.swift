@@ -305,8 +305,6 @@ public class SetSDK {
     let wifiLocationAdditions = Observable.combineLatest(self.locationState.currentState.asObservable(), wifiVisitsProvider.latestWifiRecord.asObservable())
       .filter { $0.1 != nil }
       .map { (currentState, wifiRecord) in
-        print("ADD", currentState.associatedCluster?.id, currentState.associatedCluster?.median, wifiRecord?.bssid)
-
         var association: String?
         if case .place(let cluster, _, _) = currentState {
           association = cluster.id
@@ -387,12 +385,6 @@ public class SetSDK {
           }
       }
     ).merge().share()
-
-    genericMerges.subscribe(onNext: { merges in
-      for merge in merges {
-        print("updated", merge.updated, "rem:", merge.removed)
-      }
-    })
 
     // Maintain the transition logs sketch
     let transitionLogsAdditions = genericTrips
