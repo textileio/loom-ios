@@ -17,6 +17,7 @@ public struct Configuration {
   internal let usePersistence: Bool
   internal let inMemoryRealm: Bool
   internal let resetRealm: Bool
+  internal let wifiProvider: WifiVisitsProvider?
   internal var syncToServer: Bool {
     return shareUserData
       && countryCode == "US"
@@ -56,7 +57,7 @@ public struct Configuration {
     )
   }
 
-  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, visitsProvider: VisitsProvider, routeProvider: RouteProvider , activityRecordProvider: ActivityRecordProvider, network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
+  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, visitsProvider: VisitsProvider, routeProvider: RouteProvider , activityRecordProvider: ActivityRecordProvider, network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false, wifiProvider: WifiVisitsProvider? = nil) {
     self.clientId = clientId
     self.clientSecret = clientSecret
     self.userId = userId
@@ -70,6 +71,7 @@ public struct Configuration {
     self.usePersistence = usePersistence
     self.inMemoryRealm = inMemoryRealm
     self.resetRealm = resetRealm
+    self.wifiProvider = wifiProvider
   }
   
   internal func subjectId(forTokenScope tokenScope: TokenScope) -> String? {
@@ -128,7 +130,7 @@ public class SetSDK {
 
   internal lazy private(set) var permissionsManager: PermissionsManager = PermissionsManager(userInfo: self.latestUserInfo)
 
-  internal let wifiVisitsProvider: WifiVisitsProvider = WifiVisits() //WifiVisitsDummyProvider() 
+  internal var wifiVisitsProvider: WifiVisitsProvider = WifiVisits() //WifiVisitsDummyProvider()
 
   private var reachabilityService: ReachabilityService!
   private var syncPoints: SyncPoints!
@@ -191,6 +193,10 @@ public class SetSDK {
       try! realm.value?.write {
         realm.value?.deleteAll()
       }
+    }
+
+    if let wifi = configuration.wifiProvider {
+      self.wifiVisitsProvider = wifi
     }
 
     TokenData.initialize(realm: realm.value!)
