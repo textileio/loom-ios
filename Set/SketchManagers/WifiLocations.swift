@@ -1,0 +1,117 @@
+import Foundation
+import RxSwift
+
+class WifiLocations: Sketch {
+
+  /// String identifier
+  var id: String
+  /// For Hashable
+  var hashValue: Int {
+    return id.hashValue
+  }
+
+  /// Collection of occurence histograms
+  var wifiLocations: Set<WifiLocation>
+
+  init(wifiLocations: Set<WifiLocation> = []) {
+    self.id = UUID().uuidString
+    self.wifiLocations = wifiLocations
+  }
+
+  // Helper function to merge WifiRecord and Cluster Association into a WifiLocation
+  func add(_ input: WifiRecord, association: String?) -> SketchUpdate<WifiLocation> {
+    let location = WifiLocation(bssid: input.bssid, ssid: input.ssid, recordDate: input.recordDate, association: association)
+    return self.add(location)
+  }
+
+  func add(_ input: WifiLocation) -> SketchUpdate<WifiLocation> {
+    SetSDK.instance.notifier.displayNotification(title: "Wifi Add", body: input.ssid)
+    var update = SketchUpdate<WifiLocation>()
+
+    if let exists = find(byBSSID: input.bssid), let idx = wifiLocations.index(of: exists) {
+      if exists.association == input.association {
+        // simply update the time
+        // UPDATE
+        wifiLocations[idx].recordDate = input.recordDate
+        update.changed.insert(wifiLocations[idx])
+      } else if input.association != nil && exists.association == nil {
+        // Given an input with a known Cluster but we've only ever seen it without before
+        // MERGE
+        update.added.insert(input)
+        update.merged.append((input, exists))
+        wifiLocations.remove(exists)
+        update.removed.insert(exists)
+        wifiLocations.insert(input)
+      } else if input.association != nil, exists.association != nil {
+        // We've seen this wifi at a different location in the past that still exists. For now, we'll just move it
+        // Example, you move apartments and bring your router
+        // REPLACE
+        update.added.insert(input)
+        wifiLocations.remove(exists)
+        update.removed.insert(exists)
+        wifiLocations.insert(input)
+      }
+    } else {
+      // ADD
+      wifiLocations.insert(input)
+      update.added.insert(input)
+    }
+    return update.distinct()
+  }
+
+  func merge(_ primaryId: String, withId: String) -> SketchUpdate<WifiLocation> {
+    var update = SketchUpdate<WifiLocation>()
+    let with = find(byAssociation: withId)
+    let primary = find(byAssociation: primaryId)
+
+    if let primary = primary, let with = with {
+      update.merged.append((primary, with)) // not certain this is necesarry. if a hotspot drops in the woods and nobody is listening?
+      wifiLocations.remove(with)
+      update.removed.insert(with)
+    }
+    else if let with = with, primary == nil {
+      let new = WifiLocation(bssid: with.bssid, ssid: with.ssid, recordDate: with.recordDate, association: primaryId)
+      update.removed.insert(with)
+      wifiLocations.remove(with)
+      update.added.insert(new)
+      wifiLocations.insert(new)
+    }
+    return update.distinct()
+  }
+
+  func remove(byAssociation association: String) -> SketchUpdate<WifiLocation> {
+    var update = SketchUpdate<WifiLocation>()
+    if let gone = wifiLocations.filter({$0.association == association}).first {
+      wifiLocations.remove(gone)
+      update.removed.insert(gone)
+    }
+    return update.distinct()
+  }
+
+  /**
+   Finds the histogram with the given id.
+
+   - Parameters:
+   - byAssociation: Association identifier of Histogram to find
+
+   - Returns: The histogram if found.
+   */
+  func find(byAssociation association: String) -> WifiLocation? {
+    return wifiLocations.filter{ $0.association == association }.first
+  }
+  func find(byBSSID bssid: String) -> WifiLocation? {
+    return wifiLocations.filter{ $0.bssid == bssid }.first
+  }
+}
+
+// MARK: Hashable
+
+/// Hashable: Equal operator
+func == (lhs: WifiLocations, rhs: WifiLocations) -> Bool {
+  return lhs.id == rhs.id
+}
+
+/// Hashable: Not-equal operator
+func != (lhs: WifiLocations, rhs: WifiLocations) -> Bool {
+  return !(lhs.id == rhs.id)
+}

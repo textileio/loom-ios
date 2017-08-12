@@ -17,6 +17,7 @@ public struct Configuration {
   internal let usePersistence: Bool
   internal let inMemoryRealm: Bool
   internal let resetRealm: Bool
+  internal let wifiProvider: WifiVisitsProvider?
   internal var syncToServer: Bool {
     return shareUserData
       && countryCode == "US"
@@ -55,7 +56,7 @@ public struct Configuration {
     )
   }
 
-  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, visitsProvider: VisitsProvider, routeProvider: RouteProvider , activityRecordProviderType: ActivityRecordProvider.Type, network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
+  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, visitsProvider: VisitsProvider, routeProvider: RouteProvider , activityRecordProviderType: ActivityRecordProvider.Type, network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false, wifiProvider: WifiVisitsProvider? = nil) {
     self.clientId = clientId
     self.clientSecret = clientSecret
     self.userId = userId
@@ -69,6 +70,7 @@ public struct Configuration {
     self.usePersistence = usePersistence
     self.inMemoryRealm = inMemoryRealm
     self.resetRealm = resetRealm
+    self.wifiProvider = wifiProvider
   }
   
   internal func subjectId(forTokenScope tokenScope: TokenScope) -> String? {
@@ -106,6 +108,9 @@ public class SetSDK {
   internal var checkInSketch: Occurrences!
   internal var transitionLogsSketch: TransitionLogs!
 
+  internal var wifiLocations: WifiLocations!
+  internal var wifiLocationState: WifiLocationState!
+
   internal var featureManager: FeatureManager!
   internal var durationFF5BinNet: SetNet!
   internal var homeWorkFF3BinNet: SetNet!
@@ -126,7 +131,7 @@ public class SetSDK {
 
   internal lazy private(set) var permissionsManager: PermissionsManager = PermissionsManager(userInfo: self.latestUserInfo)
 
-  internal let wifiVisitsProvider: WifiVisitsProvider = WifiVisits()
+  internal var wifiVisitsProvider: WifiVisitsProvider = WifiVisits() //WifiVisitsDummyProvider()
 
   private var reachabilityService: ReachabilityService!
   private var syncPoints: SyncPoints!
@@ -189,6 +194,10 @@ public class SetSDK {
       try! realm.value?.write {
         realm.value?.deleteAll()
       }
+    }
+
+    if let wifi = configuration.wifiProvider {
+      self.wifiVisitsProvider = wifi
     }
 
     TokenData.initialize(realm: realm.value!)
@@ -289,11 +298,105 @@ public class SetSDK {
       .bind(onNext: locationState.handleRemove)
       .disposed(by: disposeBag)
 
+
+    // this should go away when there is another way to tick it. I wanted to test it on my phone though
+    // Untested...
+    // this should be handled by the "triggers" method
+//    placesUpdates.asObservable()
+//      .subscribe(onNext: { _ in
+//        self.wifiVisitsProvider.update()
+//      })
+//      .disposed(by: disposeBag)
+
+    // This should run always. Since it will keep updating our WifiLocations with geo when available
+    // TODO: This should sketch should sync to the server for sure
+    let wifiLocationAdditions = Observable.combineLatest(self.locationState.currentState.asObservable(), wifiVisitsProvider.latestWifiRecord.asObservable())
+      .filter { $0.1 != nil }
+      .map { (currentState, wifiRecord) in
+        var association: String?
+        if case .place(let cluster, _, _) = currentState {
+          association = cluster.id
+        }
+        return (wifiRecord!, association)
+      }
+      .updateSketch(wifiLocations: wifiLocations)
+      .share()
+
+    let wifiLocationMerges = placesUpdates
+      .syncMerges(to: wifiLocations)
+      .share()
+
+    let wifiLocationRemovals = placesUpdates
+      .syncRemovals(to: wifiLocations)
+      .share()
+    // 🍁
+    let wifiLocationUpdates = Observable.of(wifiLocationAdditions, wifiLocationMerges, wifiLocationRemovals)
+      .merge()
+      .share()
+
+    // Update wifiLocationState with WifiLocation merges
+    wifiLocationUpdates
+      .flatMap { Observable.from($0.merged) }
+      .bind(onNext: wifiLocationState.handleMerge)
+      .disposed(by: disposeBag)
+
+    // Update wifiLocationState with WifiLocation removals
+    wifiLocationUpdates
+      .flatMap { Observable.from($0.removed) }
+      .bind(onNext: wifiLocationState.handleRemove)
+      .disposed(by: disposeBag)
+    
+    wifiVisitsProvider.events.asObservable()
+      .bind(onNext: { event in
+        if let wifiLocation = self.wifiLocations.find(byBSSID: event.bssid) {
+          self.wifiLocationState.update(withEvent: event, onWifi: wifiLocation)
+        }
+        else {
+          print("Wifi events should always come after state changes in Visit provider")
+        }
+      }).disposed(by: disposeBag)
+
+    // TODO: when corelocation isn't available, we should switch in wifiLocationState transitions to all the below
+    // Issue: #214
+    let genericTrips = Observable
+      .of(
+        locationState.completedTrips.map {
+          $0.summary
+        },
+        wifiLocationState.completedTrips.map {
+          $0.summary
+        }
+      )
+      .merge()
+      .share()
+
+    let genericDwells = Observable
+      .of(
+        locationState.completedDwells.map { $0.summary },
+        wifiLocationState.completedDwells.map { $0.summary }
+      )
+      .merge()
+      .share()
+
+    let genericMerges = Observable.of(
+      placesUpdates
+        .map { $0.merged.map { merge in
+          return (updated: merge.updated.id, removed: merge.removed.id)
+          }
+      },
+      wifiLocationUpdates
+        .map { $0.merged.map { merge in
+          return (updated: merge.updated.id, removed: merge.removed.id)
+          }
+      }
+    ).merge().share()
+
     // Maintain the transition logs sketch
-    let transitionLogsAdditions = locationState.completedTrips
+    let transitionLogsAdditions = genericTrips
       .updateSketch(transitionLogs: transitionLogsSketch)
       .share()
-    let transitionLogsMerges = placesUpdates
+
+    let transitionLogsMerges = genericMerges
       .syncMerges(to: transitionLogsSketch)
       .share()
     let transitionLogsRemovals = placesUpdates
@@ -305,10 +408,10 @@ public class SetSDK {
       .share()
 
     // Maintain checkouts sketch
-    let checkOutAdditions = locationState.completedDwells
+    let checkOutAdditions = genericDwells
       .syncOccurrence(to: checkOutSketch, forType: .checkouts)
       .share()
-    let checkOutMerges = placesUpdates
+    let checkOutMerges = genericMerges
       .syncMerges(to: checkOutSketch)
       .share()
     // 🍁
@@ -317,10 +420,10 @@ public class SetSDK {
       .share()
 
     // Maintain the weekday sketch -- trip summary
-    let weekDayAdditions = locationState.completedTrips
+    let weekDayAdditions = genericTrips
       .syncOccurrence(to: weekDaySketch, forType: .weekdays)
       .share()
-    let weekDayMerges = placesUpdates
+    let weekDayMerges = genericMerges
       .syncMerges(to: weekDaySketch)
       .share()
     // 🍁
@@ -329,10 +432,10 @@ public class SetSDK {
       .share()
 
     // Maintain checkins sketch
-    let checkInAdditions = locationState.completedTrips
+    let checkInAdditions = genericTrips
       .syncOccurrence(to: checkInSketch, forType: .checkins)
       .share()
-    let checkInMerges = placesUpdates
+    let checkInMerges = genericMerges
       .syncMerges(to: checkInSketch)
       .share()
     // 🍁
@@ -341,10 +444,10 @@ public class SetSDK {
       .share()
 
     // Maintain dwelltimes sketch
-    let dwellTimeAdditions = locationState.completedDwells
+    let dwellTimeAdditions = genericDwells
       .syncDuration(to: dwellTimesSketch)
       .share()
-    let dwellTimeMerges = placesUpdates
+    let dwellTimeMerges = genericMerges
       .syncMerges(to: dwellTimesSketch)
       .share()
     let dwellTimeRemovals = placesUpdates
@@ -356,10 +459,10 @@ public class SetSDK {
       .share()
 
     // Maintain transitions sketch
-    let transitionsAdditions = locationState.completedTrips
+    let transitionsAdditions = genericTrips
       .updateSketch(transitions: transitionsSketch)
       .share()
-    let transitionsMerges = placesUpdates
+    let transitionsMerges = genericMerges
       .syncMerges(to: transitionsSketch)
       .share()
     let transitionsRemovals = placesUpdates
@@ -373,7 +476,7 @@ public class SetSDK {
     let occurrencesAdditions = placesUpdates
       .syncAdditions(to: occurrencesSketch, forType: .occurrences)
       .share()
-    let occurrencesMerges = placesUpdates
+    let occurrencesMerges = genericMerges
       .syncMerges(to: occurrencesSketch)
       .share()
     let occurrencesRemovals = placesUpdates
@@ -416,7 +519,8 @@ public class SetSDK {
       durationsUpdates.map { _ in () },
       durationFF5BinNetValidations.map { _ in () },
       customEventsUpdates.map { _ in () },
-      allPlacesUpdates.map { _ in () }
+      allPlacesUpdates.map { _ in () },
+      wifiLocationUpdates.map { _ in () }
     ]
 
     // 🍁 Subscribe to all leaf Observables 🍁
@@ -437,6 +541,10 @@ public class SetSDK {
       // Persist user info to local storage
       latestUserInfo.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
+      /* Wifi Persistence */
+      //--------------------------------------------------------------------------------------
+      // Persist wifiLocations
+      wifiLocationUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       // Persist wifi visit state to local storage
       wifiVisitsProvider.arrivalWifiRecord.asObservable()
         .filter { $0 != nil }.map { $0! }
@@ -452,6 +560,7 @@ public class SetSDK {
             mapper.realm.delete(mapper.realm.objects(RealmWifiRecord.self))
           }
         }).addDisposableTo(disposeBag)
+      /* End Wifi PErsistence */
 
       // Persist place updates to local storage
       allPlacesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -471,6 +580,8 @@ public class SetSDK {
 
       // Persist location state (LocationState.State)
       locationState.currentState.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      // Persist location state (LocationState.State)
+      wifiLocationState.currentState.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist histogram updates to local storage
       customEventsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -635,6 +746,9 @@ public class SetSDK {
 
     customEventsSketch = CustomEvents(histograms: Set(customEventsHistograms))
 
+    let wifilocations: [WifiLocation] = realm.value?.objects(RealmWifiLocation.self).map { WifiLocation(persisted: $0) } ?? []
+    wifiLocations = WifiLocations(wifiLocations: Set(wifilocations))
+
     // Load active wifi visits
     if let wifiRecordLatest = realm.value?.object(ofType: RealmWifiRecord.self, forPrimaryKey: "wifi_record_latest") {
       self.wifiVisitsProvider.latestWifiRecord.value = WifiRecord(persisted: wifiRecordLatest)
@@ -652,6 +766,10 @@ public class SetSDK {
     let state: LocationState.State = realm.value?.object(ofType: RealmState.self, forPrimaryKey: RealmState.keyValue)
       .flatMap({ LocationState.State(persisted: $0) }) ?? .unknown
     locationState = LocationState(state: state, configuration: configuration, activityRecordProvider: activityRecordProvider, tripRoute: tripRoute, tripActivities: tripActivities)
+
+    let wifiState: WifiLocationState.WifiState = realm.value?.object(ofType: RealmWifiState.self, forPrimaryKey: RealmWifiState.keyValue)
+      .flatMap({ WifiLocationState.WifiState(persisted: $0) }) ?? .unknown
+    wifiLocationState = WifiLocationState(state: wifiState)
 
     // Create sketches
     let places: [Cluster] = realm.value?.objects(RealmPlace.self).map { Cluster(persisted: $0) } ?? []

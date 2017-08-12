@@ -32,18 +32,31 @@ extension ObservableType where Self.E == SketchUpdate<Transition> {
   }
 }
 
-extension ObservableType where Self.E == SketchUpdate<Cluster> {
-
+extension ObservableType where Self.E == Array<(updated: String, removed: String)> {
   func syncMerges(to durationsSketch: Durations) -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
     var sketch = durationsSketch
     return self
       .flatMap { placesSketchUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
-        let mergeDurationUpdates = placesSketchUpdate.merged.map { merge in
-          return sketch.merge(merge.updated.id, withId: merge.removed.id)
+        let mergeDurationUpdates = placesSketchUpdate.map { merge in
+          return sketch.merge(merge.updated, withId: merge.removed)
         }
         return Observable.from(mergeDurationUpdates)
-      }
+    }
   }
+}
+
+extension ObservableType where Self.E == SketchUpdate<Cluster> {
+//
+//  func syncMerges(to durationsSketch: Durations) -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
+//    var sketch = durationsSketch
+//    return self
+//      .flatMap { placesSketchUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
+//        let mergeDurationUpdates = placesSketchUpdate.merged.map { merge in
+//          return sketch.merge(merge.updated.id, withId: merge.removed.id)
+//        }
+//        return Observable.from(mergeDurationUpdates)
+//      }
+//  }
 
   func syncRemovals(to durationsSketch: Durations) ->  Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
     var sketch = durationsSketch
@@ -61,7 +74,7 @@ extension ObservableType where Self.E == DwellSummary {
   func syncDuration(to sketch: Durations) -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
     return self
       .flatMap { dwellSummary in
-        return sketch.add(DurationsInput(id: dwellSummary.place.id, duration: dwellSummary.duration, type: .dwelltimes))
+        return sketch.add(DurationsInput(id: dwellSummary.placeId, duration: dwellSummary.duration, type: .dwelltimes))
     }
   }
 }

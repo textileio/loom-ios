@@ -3,14 +3,12 @@ import RxSwift
 
 struct WifiRecord {
   var key:        String
-  let id:         String
   let bssid:      String
   let ssid:       String
   let recordDate:  Date
 
   init(bssid: String, ssid: String, recordDate: Date, persistanceKey: String = "wifi_record_latest") {
     self.key          = persistanceKey
-    self.id           = bssid
     self.bssid        = bssid
     self.ssid         = ssid
     self.recordDate   = recordDate
@@ -18,22 +16,7 @@ struct WifiRecord {
 }
 
 struct WifiVisitsEvent: CustomStringConvertible {
-  enum Action: CustomStringConvertible {
-    case arrive(time: Date)
-    case depart(arrivalTime: Date?, departureTime: Date)
-
-    var description: String {
-      switch  self {
-      case .arrive(let time):
-        return "Arrive at \(Globals.dateFormatter.string(from: time))"
-      case .depart(_, let time):
-        return "Depart at \(Globals.dateFormatter.string(from: time))"
-      }
-    }
-  }
-
-  let action: Action
-  let id: String
+  let action: VisitsAction
   let bssid: String
   let ssid: String
 
@@ -58,5 +41,10 @@ protocol WifiVisitsProvider: Updatable {
   func start()
   func stop()
   func update()
+}
+
+protocol WifiVisitsSimulation: WifiVisitsProvider {
+  func resetData()
+  func simulate() -> Bool
 }
 

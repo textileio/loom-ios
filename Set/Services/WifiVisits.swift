@@ -23,33 +23,34 @@ class WifiVisits: NSObject, WifiVisitsProvider {
   func depart() {
     if let arrival = self.arrivalWifiRecord.value, let latest = self.latestWifiRecord.value {
       // Emit departure
-      let action: WifiVisitsEvent.Action = .depart(arrivalTime: arrival.recordDate, departureTime: latest.recordDate)
+      let action: VisitsAction = .depart(arrivalTime: arrival.recordDate, departureTime: latest.recordDate)
       let event = WifiVisitsEvent(
         action: action,
-        id: arrival.id,
         bssid: arrival.bssid,
         ssid: arrival.ssid
       )
-      self.emit(event: event)
       // Set arrival = nil, latest = nil
       self.arrivalWifiRecord.value = nil
       self.latestWifiRecord.value = nil
+      // Event update must come AFTER update of state variables
+      self.emit(event: event)
     }
   }
 
   func arrive(arrival: WifiRecord) {
     // Emit arrival
-    let action: WifiVisitsEvent.Action = .arrive(time: arrival.recordDate)
+    let action: VisitsAction = .arrive(time: arrival.recordDate)
     let event = WifiVisitsEvent(
       action: action,
-      id: arrival.id,
       bssid: arrival.bssid,
       ssid: arrival.ssid
     )
-    self.emit(event: event)
     // Set our arrival value
     let persistableArrival = WifiRecord(bssid: arrival.bssid, ssid: arrival.ssid, recordDate: arrival.recordDate, persistanceKey: "wifi_record_arrival")
+    self.latestWifiRecord.value = arrival
     self.arrivalWifiRecord.value = persistableArrival
+    // Event update must come AFTER update of state variables
+    self.emit(event: event)
   }
 
   func emit(event: WifiVisitsEvent) {
@@ -65,21 +66,23 @@ class WifiVisits: NSObject, WifiVisitsProvider {
         let ssid = interfaceInfo[kCNNetworkInfoKeySSID as String] as? String,
         let bssid = interfaceInfo[kCNNetworkInfoKeyBSSID as String] as? String
         else { continue }
-      print(ssid, bssid)
+      
       let newRecord = WifiRecord(bssid: bssid, ssid: ssid, recordDate: Date())
 
       // If it doesn't match our last record:
       // Emit a Departure
       // Set our lastWifiRecord to nil (for simple next step)
       if let latest = self.latestWifiRecord.value,
-         latest.id != newRecord.bssid {
+         latest.bssid != newRecord.bssid {
         self.depart()
+        return
       }
 
       // Any time the last record is nil:
       // Emit an arrival
       if self.latestWifiRecord.value == nil {
         self.arrive(arrival: newRecord)
+        return
       }
 
       self.latestWifiRecord.value = newRecord

@@ -8,6 +8,10 @@ let baseRealmConfig = Realm.Configuration(
     Token.self,
     RealmUserInfo.self,
     RealmWifiRecord.self,
+    RealmWifiLocation.self,
+    RealmWifiTripSummary.self,
+    RealmWifiDwellSummary.self,
+    RealmWifiState.self,
     RealmPoint.self,
     RealmPlace.self,
     RealmBin.self,
@@ -18,8 +22,8 @@ let baseRealmConfig = Realm.Configuration(
     RealmNetLog.self,
     RealmLayerData.self,
     RealmOptimizerData.self,
-    RealmTripSummary.self,
-    RealmDwellSummary.self,
+    RealmGPSTripSummary.self,
+    RealmGPSDwellSummary.self,
     RealmActivityRecord.self,
     RealmState.self,
     RealmContextState.self,
@@ -112,6 +116,22 @@ class RealmUserInfo: Object {
 
   override static func primaryKey() -> String? {
     return "key"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+}
+
+class RealmWifiLocation: Object {
+  dynamic var id: String = ""
+  dynamic var bssid: String = ""
+  dynamic var ssid: String = ""
+  dynamic var association: String?
+  dynamic var recordDate: Date = Date()
+
+  override static func primaryKey() -> String? {
+    return "id"
   }
 
   override class func shouldIncludeInDefaultSchema() -> Bool {
@@ -347,10 +367,10 @@ class RealmOptimizerData: Object {
   }
 }
 
-class RealmTripSummary: Object {
+class RealmGPSTripSummary: Object {
   static let keyValue = "trip_summary"
-  dynamic var key: String = RealmTripSummary.keyValue
-  dynamic var previousDwell: RealmDwellSummary?
+  dynamic var key: String = RealmGPSTripSummary.keyValue
+  dynamic var previousDwell: RealmGPSDwellSummary?
   dynamic var beginTimestamp: Date = Date()
   dynamic var beginPlace: RealmPlace?
   dynamic var endTimestamp: Date = Date()
@@ -367,9 +387,9 @@ class RealmTripSummary: Object {
   }
 }
 
-class RealmDwellSummary: Object {
+class RealmGPSDwellSummary: Object {
   static let keyValue = "dwell_summary"
-  dynamic var key: String = RealmDwellSummary.keyValue
+  dynamic var key: String = RealmGPSDwellSummary.keyValue
   dynamic var beginTimestamp: Date = Date()
   dynamic var place: RealmPlace?
   dynamic var endTimestamp: Date = Date()
@@ -425,8 +445,60 @@ class RealmState: Object {
   dynamic var type: String = ""
   dynamic var begin: Date?
   dynamic var cluster: RealmPlace?
-  dynamic var tripSummary: RealmTripSummary?
-  dynamic var dwellSummary: RealmDwellSummary?
+  dynamic var tripSummary: RealmGPSTripSummary?
+  dynamic var dwellSummary: RealmGPSDwellSummary?
+
+  override static func primaryKey() -> String? {
+    return "key"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+}
+
+class RealmWifiTripSummary: Object {
+  static let keyValue = "wifi_trip_summary"
+  dynamic var key: String = RealmWifiTripSummary.keyValue
+  dynamic var previousDwell: RealmWifiDwellSummary?
+  dynamic var beginTimestamp: Date = Date()
+  dynamic var beginLocation: RealmWifiLocation?
+  dynamic var endTimestamp: Date = Date()
+  dynamic var endLocation: RealmWifiLocation?
+
+  override static func primaryKey() -> String? {
+    return "key"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+}
+
+class RealmWifiDwellSummary: Object {
+  static let keyValue = "wifi_dwell_summary"
+  dynamic var key: String = RealmWifiDwellSummary.keyValue
+  dynamic var beginTimestamp: Date = Date()
+  dynamic var location: RealmWifiLocation?
+  dynamic var endTimestamp: Date = Date()
+
+  override static func primaryKey() -> String? {
+    return "key"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+}
+
+class RealmWifiState: Object {
+  static let keyValue = "wifi_location_state"
+  dynamic var key: String = RealmWifiState.keyValue
+  dynamic var type: String = ""
+  dynamic var begin: Date?
+  dynamic var location: RealmWifiLocation?
+  dynamic var tripSummary: RealmWifiTripSummary?
+  dynamic var dwellSummary: RealmWifiDwellSummary?
 
   override static func primaryKey() -> String? {
     return "key"
