@@ -95,24 +95,6 @@ class WifiLocationState {
     .filter { $0 != nil }
     .map { $0! }
 
-  // TODO: Issue #214
-  // Simple proposal for muting the outputs of WifiLocationState when Geo is available
-  // Simply toggle the muteWifiEvents externally and they'll stop coming out
-  // but the internal state will keep updating so that it is ready to go
-  // default should be false unless geo becomes enabled it would go to true
-  // but to test on my phone i wanted to mute by default
-  var muteWifiEvents = true
-  func completeDwell(_ dwell: WifiDwellSummary) {
-    if !muteWifiEvents {
-      completedDwell.value = dwell
-    }
-  }
-  func completeTrip(_ trip: WifiTripSummary) {
-    if !muteWifiEvents {
-      completedTrip.value = trip
-    }
-  }
-
   init(state: WifiLocationState.WifiState) {
     self.currentState.value = state
   }
@@ -141,7 +123,7 @@ class WifiLocationState {
         )
 
         // Finally, update current trip summary
-        completeTrip(tripSummary!)
+        completedTrip.value = tripSummary!
 
         SetSDK.instance.notifier.displayNotification(title: "Trip Summary", body: tripSummary!.description)
       }
@@ -162,7 +144,7 @@ class WifiLocationState {
           location: dwellingLocation,
           endTimestamp: event.primaryTimestamp
         )
-        completeDwell(dwellSummary!)
+        completedDwell.value = dwellSummary!
         SetSDK.instance.notifier.displayNotification(title: "Dwell Summary", body: dwellSummary!.description)
       }
 
