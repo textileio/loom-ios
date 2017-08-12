@@ -1,11 +1,11 @@
 import Foundation
 import RxSwift
 
-extension ObservableType where Self.E == (WifiRecord, String?) {
+extension ObservableType where Self.E == (WifiRecord, Cluster?) {
   func updateSketch(wifiLocations wifiLocationsSketch: WifiLocations) -> Observable<SketchUpdate<WifiLocation>> {
     return self
-      .flatMap { (wifiRecord, association) -> Observable<SketchUpdate<WifiLocation>> in
-        return Observable.from( wifiLocationsSketch.add(wifiRecord, association: association) )
+      .flatMap { (wifiRecord, cluster) -> Observable<SketchUpdate<WifiLocation>> in
+        return Observable.from( wifiLocationsSketch.add(wifiRecord, cluster: cluster) )
     }
   }
 }

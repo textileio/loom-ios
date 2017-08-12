@@ -5,7 +5,8 @@ final class WifiLocation: Sketchable {
   var recordDate:    Date
   let bssid:         String
   let ssid:          String
-  var association:   String?
+  var clusterId:     String?
+  var coordinates:   [Double]?
 
   let id: String 
 
@@ -14,13 +15,15 @@ final class WifiLocation: Sketchable {
     return id.hashValue
   }
 
-  init(bssid: String, ssid: String, recordDate: Date, association: String?, id: String? = nil) {
-    self.id = id ?? association ?? "wifi+" + bssid // id ?? UUID().uuidString
+  init(bssid: String, ssid: String, recordDate: Date, clusterId: String?, id: String? = nil, coordinates: [Double]? = nil) {
+    self.id = id ?? clusterId ?? "wifi+" + bssid // id ?? UUID().uuidString
     self.bssid = bssid
     self.ssid = ssid
     self.recordDate = recordDate
-    self.association = association
+    self.clusterId = clusterId
+    self.coordinates = coordinates // simplicity for syncing with the valuable information inside
   }
+
 }
 
 // MARK: Hashable

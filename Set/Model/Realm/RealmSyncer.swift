@@ -12,6 +12,7 @@ enum SyncableType: String {
   case transitionLog
   case place
   case netLog
+  case wifiLocation
 }
 
 protocol Syncable {
@@ -162,6 +163,31 @@ extension SetNetLog: Syncable {
         correctionObject["association"] = association
       }
       object["correction"] = correctionObject
+    }
+
+    guard let data = try? JSONSerialization.data(withJSONObject: object, options: []) else { return nil }
+    return String(data: data, encoding: .utf8)
+  }
+}
+
+extension WifiLocation: Syncable {
+
+  static var type: SyncableType { return .wifiLocation }
+  var association: String { return self.id }
+
+  func toString() -> String? {
+    var object: [String: Any] = [
+      "id": id,
+      "bssid": bssid,
+      "ssid": ssid,
+      "last_update": recordDate.iso8601
+    ]
+    if let clusterId = clusterId {
+      object["clusterId"] = clusterId
+    }
+    if let coordinates = coordinates {
+      object["longitude"] = coordinates[0]
+      object["latitude"] = coordinates[1]
     }
 
     guard let data = try? JSONSerialization.data(withJSONObject: object, options: []) else { return nil }
