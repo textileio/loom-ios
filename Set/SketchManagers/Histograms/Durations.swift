@@ -63,4 +63,27 @@ class Durations: Histograms {
     return (update.distinct(), mergedBinUpdates.distinct())
   }
 
+  /**
+   Get the rank total duration percentile for a given id. This is useful for getting a sense of which duration
+   histogram represents the most time spent at a given location/id.
+
+   - Parameters:
+   - forId: The ID of the location/id
+
+   - Returns: A Double representing the rank percentile.
+   */
+  public func rankTotalDurationPercentile(forId id: String) -> Double? {
+    guard let target = find(byAssociation: id) else { return nil }
+    // Crude estimate of the sum of the sum of values in all bins
+    let targetSumDuration = target.bins.map { Double($0.count) * $0.center }.reduce(0, +)
+    var countLower = 0
+    for hist in histograms {
+      let histSumDuration = hist.bins.map { Double($0.count) * $0.center }.reduce(0, +) // Same crude method
+      if histSumDuration <= targetSumDuration {
+        countLower += 1
+      }
+    }
+    return Double(countLower) / Double(histograms.count)
+  }
+
 }
