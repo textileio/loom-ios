@@ -360,17 +360,18 @@ internal struct FeatureGenerator {
   }
 
   /**
-   SetFeature Generator
-   - returns rankMassPercentile: rank of mass relative to all other places
+   The rank total duration percentile for a given id. This is useful for getting a sense of which duration
+   histogram represents the most time spent at a given location/id.
+   - returns: [Double] of 1 count, with the rank of total dwell time at a given place relative to all other places
    */
-  static func placeRankMassPercentile(withPlaceId placeId: String?, name: String) -> SetFeature? {
+  static func rankTotalDurationPercentile(withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard
       let placeId = placeId,
-      let rankMassPercentile = SetSDK.instance.placesSketch.rankMassPercentile(forId: placeId)
+      let rankTotalDurationPercentile = SetSDK.instance.durationsSketch.rankTotalDurationPercentile(forId: placeId)
       else { return nil }
-    return BasicFeatureGenerator.feature(fromDoubles: [rankMassPercentile],
+    return BasicFeatureGenerator.feature(fromDoubles: [rankTotalDurationPercentile],
                                          name: name,
-                                         header: ["percentile"],
+                                         header: ["rank_duration_percentile"],
                                          association: placeId)
   }
 
