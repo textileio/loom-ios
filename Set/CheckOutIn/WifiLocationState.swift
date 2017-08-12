@@ -123,6 +123,7 @@ class WifiLocationState {
         // Finally, update current trip summary
         completedTrip.value = tripSummary!
       }
+      SetSDK.instance.notifier.displayNotification(title: "Wifi Arrival", body: wifi.ssid)
       currentState.value = .place(location: wifi, begin: event.primaryTimestamp, tripSummary: tripSummary)
     case .depart:
       // If we somehow get another departure for a trip we're already on, ignore the new departure
