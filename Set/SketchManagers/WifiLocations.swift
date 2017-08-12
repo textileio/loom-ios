@@ -19,8 +19,8 @@ class WifiLocations: Sketch {
   }
 
   // Helper function to merge WifiRecord and Cluster Association into a WifiLocation
-  func add(_ input: WifiRecord, cluster: Cluster?) -> SketchUpdate<WifiLocation> {
-    let location = WifiLocation(bssid: input.bssid, ssid: input.ssid, recordDate: input.recordDate, clusterId: cluster?.id, coordinates: cluster?.median)
+  func add(_ input: WifiRecord, clusterId: String?) -> SketchUpdate<WifiLocation> {
+    let location = WifiLocation(bssid: input.bssid, ssid: input.ssid, recordDate: input.recordDate, clusterId: clusterId)
     return self.add(location)
   }
 
@@ -70,7 +70,7 @@ class WifiLocations: Sketch {
       update.removed.insert(with)
     }
     else if let with = with, primary == nil {
-      let new = WifiLocation(bssid: with.bssid, ssid: with.ssid, recordDate: with.recordDate, clusterId: primaryId, coordinates: with.coordinates)
+      let new = WifiLocation(bssid: with.bssid, ssid: with.ssid, recordDate: with.recordDate, clusterId: primaryId)
       update.removed.insert(with)
       wifiLocations.remove(with)
       update.added.insert(new)

@@ -313,11 +313,11 @@ public class SetSDK {
     let wifiLocationAdditions = Observable.combineLatest(self.locationState.currentState.asObservable(), wifiVisitsProvider.latestWifiRecord.asObservable())
       .filter { $0.1 != nil }
       .map { (currentState, wifiRecord) in
-        var cluster: Cluster?
+        var clusterId: String?
         if case .place(let known, _, _) = currentState {
-          cluster = known
+          clusterId = known.id
         }
-        return (wifiRecord!, cluster)
+        return (wifiRecord!, clusterId)
       }
       .updateSketch(wifiLocations: wifiLocations)
       .share()

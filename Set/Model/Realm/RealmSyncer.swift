@@ -185,10 +185,6 @@ extension WifiLocation: Syncable {
     if let clusterId = clusterId {
       object["clusterId"] = clusterId
     }
-    if let coordinates = coordinates {
-      object["longitude"] = coordinates[0]
-      object["latitude"] = coordinates[1]
-    }
 
     guard let data = try? JSONSerialization.data(withJSONObject: object, options: []) else { return nil }
     return String(data: data, encoding: .utf8)
