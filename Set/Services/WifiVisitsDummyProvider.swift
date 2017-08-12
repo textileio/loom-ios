@@ -61,17 +61,6 @@ class WifiVisitsDummyProvider: WifiVisitsSimulation {
   let eventsVariable = Variable<WifiVisitsEvent?>(nil)
 
   func start() {
-//    data.forEach { event in
-//      eventsVariable.value = event
-//      switch(event.action) {
-//      case .arrive(let time):
-//        latestWifiRecord.value  = WifiRecord(bssid: event.bssid, ssid: event.ssid, recordDate: time)
-//        arrivalWifiRecord.value = WifiRecord(bssid: event.bssid, ssid: event.ssid, recordDate: time)
-//      case .depart:
-//        latestWifiRecord.value = nil
-//        arrivalWifiRecord.value = nil
-//      }
-//    }
   }
 
   func stop() {

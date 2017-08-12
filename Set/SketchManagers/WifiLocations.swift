@@ -26,7 +26,6 @@ class WifiLocations: Sketch {
 
   func add(_ input: WifiLocation) -> SketchUpdate<WifiLocation> {
     SetSDK.instance.notifier.displayNotification(title: "Wifi Add", body: input.ssid)
-    // TODO, update the primary key
     var update = SketchUpdate<WifiLocation>()
 
     if let exists = find(byBSSID: input.bssid), let idx = wifiLocations.index(of: exists) {
@@ -46,7 +45,6 @@ class WifiLocations: Sketch {
       } else if input.association != nil, exists.association != nil {
         // We've seen this wifi at a different location in the past that still exists. For now, we'll just move it
         // Example, you move apartments and bring your router
-        // TODO: not 100% certain the implications of this... need to experiment
         // REPLACE
         update.added.insert(input)
         wifiLocations.remove(exists)
@@ -62,14 +60,12 @@ class WifiLocations: Sketch {
   }
 
   func merge(_ primaryId: String, withId: String) -> SketchUpdate<WifiLocation> {
-    // TODO, update the primary key of second
-    // TODO, if both exist and both have wifi connects, just drop the second, but don't pass drop signal down since  (id == association already) it would have already been passed by the Cluster merge
     var update = SketchUpdate<WifiLocation>()
     let with = find(byAssociation: withId)
     let primary = find(byAssociation: primaryId)
 
     if let primary = primary, let with = with {
-      update.merged.append((primary, with))
+      update.merged.append((primary, with)) // not certain this is necesarry. if a hotspot drops in the woods and nobody is listening?
       wifiLocations.remove(with)
       update.removed.insert(with)
     }
@@ -80,7 +76,6 @@ class WifiLocations: Sketch {
       update.added.insert(new)
       wifiLocations.insert(new)
     }
-    // TODO: this shouldn't ever be run right now, check
     return update.distinct()
   }
 

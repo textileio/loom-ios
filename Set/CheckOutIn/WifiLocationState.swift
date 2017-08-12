@@ -99,6 +99,8 @@ class WifiLocationState {
   // Simple proposal for muting the outputs of WifiLocationState when Geo is available
   // Simply toggle the muteWifiEvents externally and they'll stop coming out
   // but the internal state will keep updating so that it is ready to go
+  // default should be false unless geo becomes enabled it would go to true
+  // but to test on my phone i wanted to mute by default
   var muteWifiEvents = true
   func completeDwell(_ dwell: WifiDwellSummary) {
     if !muteWifiEvents {
@@ -174,7 +176,6 @@ class WifiLocationState {
   // TODO: Verify that Cluster being a reference type guarantees that updates to a Cluster upstream are visible
   // in our references to the same cluster here.
   // Issue #174
-
   func handleMerge(_ merged: SketchUpdate<WifiLocation>.MergedItems) {
     if case .place(let currentLocation, let currentBegin, let currentTripSummary) = currentState.value, currentLocation.id == merged.removed.id {
       currentState.value = .place(location: merged.updated, begin: currentBegin, tripSummary: currentTripSummary)

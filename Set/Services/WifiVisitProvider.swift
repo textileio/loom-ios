@@ -16,21 +16,6 @@ struct WifiRecord {
 }
 
 struct WifiVisitsEvent: CustomStringConvertible {
-//  enum Action: CustomStringConvertible {
-//    case arrive(time: Date)
-//    case depart(arrivalTime: Date?, departureTime: Date)
-//
-//    var description: String {
-//      switch  self {
-//      case .arrive(let time):
-//        return "Arrive at \(Globals.dateFormatter.string(from: time))"
-//      case .depart(_, let time):
-//        return "Depart at \(Globals.dateFormatter.string(from: time))"
-//      }
-//    }
-//  }
-//
-//  let action: Action
   let action: VisitsAction
   let bssid: String
   let ssid: String
