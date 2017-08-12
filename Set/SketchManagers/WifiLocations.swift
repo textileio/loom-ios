@@ -19,8 +19,8 @@ class WifiLocations: Sketch {
   }
 
   // Helper function to merge WifiRecord and Cluster Association into a WifiLocation
-  func add(_ input: WifiRecord, association: String?) -> SketchUpdate<WifiLocation> {
-    let location = WifiLocation(bssid: input.bssid, ssid: input.ssid, recordDate: input.recordDate, association: association)
+  func add(_ input: WifiRecord, clusterId: String?) -> SketchUpdate<WifiLocation> {
+    let location = WifiLocation(bssid: input.bssid, ssid: input.ssid, recordDate: input.recordDate, clusterId: clusterId)
     return self.add(location)
   }
 
@@ -29,12 +29,12 @@ class WifiLocations: Sketch {
     var update = SketchUpdate<WifiLocation>()
 
     if let exists = find(byBSSID: input.bssid), let idx = wifiLocations.index(of: exists) {
-      if exists.association == input.association {
+      if exists.clusterId == input.clusterId {
         // simply update the time
         // UPDATE
         wifiLocations[idx].recordDate = input.recordDate
         update.changed.insert(wifiLocations[idx])
-      } else if input.association != nil && exists.association == nil {
+      } else if input.clusterId != nil && exists.clusterId == nil {
         // Given an input with a known Cluster but we've only ever seen it without before
         // MERGE
         update.added.insert(input)
@@ -42,7 +42,7 @@ class WifiLocations: Sketch {
         wifiLocations.remove(exists)
         update.removed.insert(exists)
         wifiLocations.insert(input)
-      } else if input.association != nil, exists.association != nil {
+      } else if input.clusterId != nil, exists.clusterId != nil {
         // We've seen this wifi at a different location in the past that still exists. For now, we'll just move it
         // Example, you move apartments and bring your router
         // REPLACE
@@ -70,7 +70,7 @@ class WifiLocations: Sketch {
       update.removed.insert(with)
     }
     else if let with = with, primary == nil {
-      let new = WifiLocation(bssid: with.bssid, ssid: with.ssid, recordDate: with.recordDate, association: primaryId)
+      let new = WifiLocation(bssid: with.bssid, ssid: with.ssid, recordDate: with.recordDate, clusterId: primaryId)
       update.removed.insert(with)
       wifiLocations.remove(with)
       update.added.insert(new)
@@ -79,9 +79,9 @@ class WifiLocations: Sketch {
     return update.distinct()
   }
 
-  func remove(byAssociation association: String) -> SketchUpdate<WifiLocation> {
+  func remove(byAssociation clusterId: String) -> SketchUpdate<WifiLocation> {
     var update = SketchUpdate<WifiLocation>()
-    if let gone = wifiLocations.filter({$0.association == association}).first {
+    if let gone = wifiLocations.filter({$0.clusterId == clusterId}).first {
       wifiLocations.remove(gone)
       update.removed.insert(gone)
     }
@@ -96,8 +96,8 @@ class WifiLocations: Sketch {
 
    - Returns: The histogram if found.
    */
-  func find(byAssociation association: String) -> WifiLocation? {
-    return wifiLocations.filter{ $0.association == association }.first
+  func find(byAssociation clusterId: String) -> WifiLocation? {
+    return wifiLocations.filter{ $0.clusterId == clusterId }.first
   }
   func find(byBSSID bssid: String) -> WifiLocation? {
     return wifiLocations.filter{ $0.bssid == bssid }.first

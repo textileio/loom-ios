@@ -127,7 +127,7 @@ class RealmWifiLocation: Object {
   dynamic var id: String = ""
   dynamic var bssid: String = ""
   dynamic var ssid: String = ""
-  dynamic var association: String?
+  dynamic var clusterId: String?
   dynamic var recordDate: Date = Date()
 
   override static func primaryKey() -> String? {

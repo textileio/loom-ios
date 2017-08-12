@@ -313,11 +313,11 @@ public class SetSDK {
     let wifiLocationAdditions = Observable.combineLatest(self.locationState.currentState.asObservable(), wifiVisitsProvider.latestWifiRecord.asObservable())
       .filter { $0.1 != nil }
       .map { (currentState, wifiRecord) in
-        var association: String?
-        if case .place(let cluster, _, _) = currentState {
-          association = cluster.id
+        var clusterId: String?
+        if case .place(let known, _, _) = currentState {
+          clusterId = known.id
         }
-        return (wifiRecord!, association)
+        return (wifiRecord!, clusterId)
       }
       .updateSketch(wifiLocations: wifiLocations)
       .share()
@@ -620,6 +620,7 @@ public class SetSDK {
       // Persist sync actions to local storage
       transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
       allPlacesUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+      wifiLocationUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
       durationFF5BinNet.remoteLogUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
       homeWorkFF3BinNet.remoteLogUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
 
