@@ -35,7 +35,7 @@ internal final class HomeWorkFF3BinNetConfig: SetNetConfiguration {
   let optimizer: Optimizer? = nil
 
   let coreFeatureTypes: [FeatureType] = [
-    .placeRankMassPercentile,
+    .rankTotalDurationPercentile,
     .placeRankOutboundTransitionsPercentile,
     .placeRankInboundTransitionsPercentile,
     .weekdayOccurrenceProp,
@@ -54,8 +54,8 @@ internal final class HomeWorkFF3BinNetConfig: SetNetConfiguration {
 
   func interpret(collection: SetFeatureCollection, output: FeatureVector) -> (association: String?, values: [Double])? {
     guard
-      let placeRankMassPercentile = collection.get(byName: FeatureType.placeRankMassPercentile.rawValue),
-      let placeId = placeRankMassPercentile.association
+      let rankTotalDurationPercentile = collection.get(byName: FeatureType.rankTotalDurationPercentile.rawValue),
+      let placeId = rankTotalDurationPercentile.association
       else { return nil }
     let homeBin: Double = output[0] < 0.50 ? 0: 1
     let workBin: Double = output[1] < 0.50 ? 0: 1
