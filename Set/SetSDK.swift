@@ -360,15 +360,11 @@ public class SetSDK {
     // when the GPS based visits provider is enabled
     let gpsToggledWifiTrips = wifiLocationState.completedTrips
       .withLatestFrom(configuration.visitsProvider.enabled) { $0 }
-      .filter {
-        !$0.1
-      }
+      .filter { !$0.1 }
       .map { $0.0 }
     let gpsToggledWifiDwells = wifiLocationState.completedDwells
       .withLatestFrom(configuration.visitsProvider.enabled) { $0 }
-      .filter {
-        !$0.1
-      }
+      .filter { !$0.1 }
       .map { $0.0 }
 
     let genericTrips = Observable
