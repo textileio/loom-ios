@@ -128,7 +128,7 @@ public class SetSDK {
 
   internal lazy private(set) var permissionsManager: PermissionsManager = PermissionsManager(userInfo: self.latestUserInfo)
 
-  internal let wifiVisitsProvider: WifiVisitsProvider = WifiVisitsDummyProvider() // WifiVisits()
+  internal let wifiVisitsProvider: WifiVisitsProvider = WifiVisits() //WifiVisitsDummyProvider() 
 
   private var reachabilityService: ReachabilityService!
   private var syncPoints: SyncPoints!

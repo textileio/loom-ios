@@ -99,7 +99,7 @@ class WifiLocationState {
   // Simple proposal for muting the outputs of WifiLocationState when Geo is available
   // Simply toggle the muteWifiEvents externally and they'll stop coming out
   // but the internal state will keep updating so that it is ready to go
-  var muteWifiEvents = false
+  var muteWifiEvents = true
   func completeDwell(_ dwell: WifiDwellSummary) {
     if !muteWifiEvents {
       completedDwell.value = dwell
