@@ -356,16 +356,21 @@ public class SetSDK {
         }
       }).disposed(by: disposeBag)
 
-    // TODO: when corelocation isn't available, we should switch in wifiLocationState transitions to all the below
-    // Issue: #214
+    // Create versions of wifi trips and dwells that don't send any data 
+    // when the GPS based visits provider is enabled
+    let gpsToggledWifiTrips = configuration.visitsProvider.enabled
+      .withLatestFrom(wifiLocationState.completedTrips) { $0 }
+      .filter { !$0.0 }
+      .map { $0.1 }
+    let gpsToggledWifiDwells = configuration.visitsProvider.enabled
+      .withLatestFrom(wifiLocationState.completedDwells) { $0 }
+      .filter { !$0.0 }
+      .map { $0.1 }
+
     let genericTrips = Observable
       .of(
-        locationState.completedTrips.map {
-          $0.summary
-        },
-        wifiLocationState.completedTrips.map {
-          $0.summary
-        }
+        locationState.completedTrips.map { $0.summary },
+        gpsToggledWifiTrips.map { $0.summary }
       )
       .merge()
       .share()
@@ -373,7 +378,7 @@ public class SetSDK {
     let genericDwells = Observable
       .of(
         locationState.completedDwells.map { $0.summary },
-        wifiLocationState.completedDwells.map { $0.summary }
+        gpsToggledWifiDwells.map { $0.summary }
       )
       .merge()
       .share()

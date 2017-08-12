@@ -36,6 +36,7 @@ struct VisitsEvent: CustomStringConvertible {
 }
 
 protocol VisitsProvider {
+  var enabled: Observable<Bool> { get }
   var events: Observable<VisitsEvent> { get }
   func start()
   func stop()

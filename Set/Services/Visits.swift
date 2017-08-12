@@ -3,6 +3,11 @@ import RxSwift
 
 class Visits: NSObject, VisitsProvider {
 
+  lazy private(set) var enabled: Observable<Bool> = self.enabledVariable
+    .asObservable()
+    .distinctUntilChanged()
+  let enabledVariable = Variable(false)
+
   lazy private(set) var events: Observable<VisitsEvent> = self.eventsVariable
     .asObservable()
     .filter { $0 != nil }
@@ -17,6 +22,7 @@ class Visits: NSObject, VisitsProvider {
 
   func stop() {
     locationManager.stopMonitoringVisits()
+    enabledVariable.value = false
   }
 
   override init() {
@@ -31,8 +37,10 @@ class Visits: NSObject, VisitsProvider {
     switch status {
     case .authorizedAlways:
       locationManager.startMonitoringVisits()
+      enabledVariable.value = true
     default:
       locationManager.stopMonitoringVisits()
+      enabledVariable.value = false
     }
   }
 }
