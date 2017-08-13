@@ -84,28 +84,20 @@ class Labels: Sketch {
 
    - Returns: The Array of Label if found.
    */
-  func find(byAssociation association: String) -> Array<Label> {
+  func find(byAssociation association: String) -> [Label] {
     return labels.filter{ $0.association == association }
   }
 
-  func find(byText text: String) -> Array<Label> {
+  func find(byText text: String) ->  [Label] {
     return labels.filter{ $0.text == text }
   }
 
-  func find(byText text: String, byAssociation association: String) -> Array<Label> {
-    return labels.filter{ $0.text == text && $0.association == association }
+  func find(byText text: String, byAssociation association: String) -> [Label] {
+    let returns = labels.filter{ $0.text == text && $0.association == association }
+    return returns
   }
 
-
-//  func associationAndType(byText text: String) -> (association: String, type: AnyClass.Type)? {
-//    guard let exists = labels.filter({ $0.text == text }).first else { return nil }
-//    guard let tag = exists.id.components(separatedBy: "+").first, tag == "wifi" else {
-//      return (exists.id, WifiLocation.self)
-//    }
-//    return (exists.id, Cluster.self)
-//  }
-
-  func associationsAndTypes(byText text: String) -> Array<(label: Label, type: AnyClass.Type)> {
+  func associationsAndTypes(byText text: String) -> [(label: Label, type: AnyClass.Type)] {
     return labels.filter({ $0.text == text }).map { exists in
       guard let tag = exists.id.components(separatedBy: "+").first, tag == "wifi" else {
         return (exists, WifiLocation.self)

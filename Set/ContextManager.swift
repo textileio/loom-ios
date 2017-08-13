@@ -572,15 +572,17 @@ internal final class ContextManager {
         return false
       }
     case .home:
-      guard let place = place else { return false }
-      guard SetSDK.instance.labelsSketch.find(byText: "home").map({ $0.association }).contains( place.id ) else {
-        return false
-      }
+      guard
+        let place = place,
+        let labels = SetSDK.instance.labelsSketch,
+        let _ = labels.find(byText: "home", byAssociation: place.id).first
+      else { return false }
     case .work:
-      guard let place = place else { return false }
-      guard SetSDK.instance.labelsSketch.find(byText: "work").map({ $0.association }).contains( place.id ) else {
-        return false
-      }
+      guard
+        let place = place,
+        let labels = SetSDK.instance.labelsSketch,
+        let _ = labels.find(byText: "work", byAssociation: place.id).first
+      else { return false }
     }
     return true
   }
