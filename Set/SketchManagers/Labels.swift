@@ -113,6 +113,17 @@ class Labels: Sketch {
       return (exists, Cluster.self)
     }
   }
+
+  func best(fromAssociation association: String) -> String {
+    if let known = labels.filter({ $0.association == association }).first {
+      return known.text
+    }
+    if let tag = association.components(separatedBy: "+").first, tag == "wifi" {
+      let id = association.components(separatedBy: "+")[1] // remove the wifi
+      return id.substring(to: id.index(id.startIndex, offsetBy: 4))
+    }
+    return association.substring(to: association.index(association.startIndex, offsetBy: 4))
+  }
 }
 
 // MARK: Hashable
