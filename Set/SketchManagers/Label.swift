@@ -2,7 +2,7 @@ import Foundation
 
 final class Label: Sketchable {
   /// String identifier
-  var label:        String
+  var text:        String
   var association:  String
   var updated:      Date
   let created:      Date
@@ -14,9 +14,9 @@ final class Label: Sketchable {
     return id.hashValue
   }
 
-  init(label: String, association: String, id: String? = nil) {
+  init(text: String, association: String, id: String? = nil) {
     self.id = id ?? UUID().uuidString
-    self.label = label
+    self.text = text
     self.association = association
     self.created = Date()
     self.updated = Date()

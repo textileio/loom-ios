@@ -402,11 +402,6 @@ public class SetSDK {
       .syncRemovals(to: labelsSketch)
       .share()
 
-    // 🍁
-    let labelsSketchUpdates = Observable.of(labelMerges, labelRemovals)
-      .merge()
-      .share()
-
     // Maintain the transition logs sketch
     let transitionLogsAdditions = genericTrips
       .updateSketch(transitionLogs: transitionLogsSketch)
@@ -514,12 +509,18 @@ public class SetSDK {
       .share()
 
     let homeWorkFF3BinNetFeedback = homeWorkFF3BinNet.localLogUpdates
-      .reduce(with: AnySetNetReducer<Cluster>(HomeWorkFF3BinNetReducer()))
+      .reduce(with: AnySetNetReducer<Label>(HomeWorkFF3BinNetReducer()))
 
+    // TODO: switch homeWork output over to labels not places
     // 🍁
-    let allPlacesUpdates = Observable.of(placesUpdates, homeWorkFF3BinNetFeedback)
+    let labelsSketchUpdates = Observable.of(labelMerges, labelRemovals, homeWorkFF3BinNetFeedback)
       .merge()
       .share()
+
+    // 🍁
+//    let allPlacesUpdates = Observable.of(placesUpdates, homeWorkFF3BinNetFeedback)
+//      .merge()
+//      .share()
 
     // 🍁
     // Captures updates from custom Tracked events
@@ -535,7 +536,7 @@ public class SetSDK {
       durationsUpdates.map { _ in () },
       durationFF5BinNetValidations.map { _ in () },
       customEventsUpdates.map { _ in () },
-      allPlacesUpdates.map { _ in () },
+      placesUpdates.map { _ in () },
       wifiLocationUpdates.map { _ in () },
       labelsSketchUpdates.map { _ in () }
     ]
@@ -583,7 +584,7 @@ public class SetSDK {
       /* End Wifi PErsistence */
 
       // Persist place updates to local storage
-      allPlacesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist visits provider data (Points)
       configuration.visitsProvider.events.toPoints().subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -639,11 +640,12 @@ public class SetSDK {
 
       // Persist sync actions to local storage
       transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-      allPlacesUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+      placesUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
       wifiLocationUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-      labelsSketchUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
       durationFF5BinNet.remoteLogUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
       homeWorkFF3BinNet.remoteLogUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+      // TODO: sync labels. Issue #225
+      // labelsSketchUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
 
       // Persist sketches to remote storage, only synced remotely if config says to
       syncSketches = SyncSketches(configuration: configuration)

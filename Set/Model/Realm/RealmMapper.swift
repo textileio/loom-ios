@@ -51,6 +51,26 @@ extension WifiLocation: Persistable {
   }
 }
 
+extension Label: Persistable {
+
+  internal convenience init(persisted: RealmLabel) {
+    self.init(text: persisted.text, association: persisted.association, id: persisted.id)
+  }
+  // TODO: make specific versions for persistable types
+  var persistableRepresentation: RealmLabel {
+    let label = RealmLabel()
+    label.id = id
+    label.text = text
+    label.association = association
+    label.updated = updated
+    label.created = created
+    return label
+  }
+
+  func delete(persisted: RealmLabel) {
+    persisted.realm?.delete(persisted)
+  }
+}
 
 extension WifiRecord: Persistable {
 

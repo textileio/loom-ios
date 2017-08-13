@@ -18,20 +18,25 @@ class Labels: Sketch {
     self.labels = labels
   }
 
-  func add(_ input: Label) -> SketchUpdate<Label> {
-    // doesn't use normal default distinct value so as to conform to sketch protocol
-    return add(input, distinct: false)
+  func add(text: String, id: String, unique: Bool) -> SketchUpdate<Label> {
+    let input = Label(text: text, association: id)
+    return add(input, unique: unique)
   }
 
-  func add(_ input: Label, distinct: Bool) -> SketchUpdate<Label> {
+  func add(_ input: Label) -> SketchUpdate<Label> {
+    // doesn't use normal default unique value so as to conform to sketch protocol
+    return add(input, unique: false)
+  }
+
+  func add(_ input: Label, unique: Bool) -> SketchUpdate<Label> {
     var update = SketchUpdate<Label>()
 
-    if distinct == false && find(byLabel: input.label, byAssociation: input.association).first != nil {
+    if unique == false && find(byText: input.text, byAssociation: input.association).first != nil {
       return update
     }
 
-    let existing = find(byLabel: input.label)
-    if distinct == true && existing.count > 0 {
+    let existing = find(byText: input.text)
+    if unique == true && existing.count > 0 {
       for exists in existing {
         labels.remove(exists)
         update.removed.insert(exists)
@@ -48,7 +53,7 @@ class Labels: Sketch {
     var update = SketchUpdate<Label>()
 
     for with in find(byAssociation: withId) {
-      if let _ = find(byLabel: with.label, byAssociation: primaryId).first {
+      if let _ = find(byText: with.text, byAssociation: primaryId).first {
         // target already exists, so just drop the old one
         labels.remove(with)
         update.removed.insert(with)
@@ -83,12 +88,12 @@ class Labels: Sketch {
     return labels.filter{ $0.association == association }
   }
 
-  func find(byLabel label: String) -> Array<Label> {
-    return labels.filter{ $0.label == label }
+  func find(byText text: String) -> Array<Label> {
+    return labels.filter{ $0.text == text }
   }
 
-  func find(byLabel label: String, byAssociation association: String) -> Array<Label> {
-    return labels.filter{ $0.label == label && $0.association == association }
+  func find(byText text: String, byAssociation association: String) -> Array<Label> {
+    return labels.filter{ $0.text == text && $0.association == association }
   }
 }
 
