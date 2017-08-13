@@ -51,7 +51,6 @@ extension WifiLocation: Persistable {
   }
 }
 
-
 extension WifiRecord: Persistable {
 
   internal init(persisted: RealmWifiRecord) {
@@ -1195,15 +1194,69 @@ extension Context: Persistable {
   }
 }
 
+extension EventConstraint: Persistable {
+
+  internal init(persisted: RealmEventConstraint) {
+    switch persisted.type {
+    case "lessThan":
+      self = .lessThan(count: persisted.count, event: persisted.event, window: persisted.window)
+    case "lessThanOrEqual":
+      self = .lessThanOrEqual(count: persisted.count, event: persisted.event, window: persisted.window)
+    case "greaterThanOrEqual":
+      self = .greaterThanOrEqual(count: persisted.count, event: persisted.event, window: persisted.window)
+    case "greaterThan":
+      self = .greaterThan(count: persisted.count, event: persisted.event, window: persisted.window)
+    default:
+      self = .equal(count: persisted.count, event: persisted.event, window: persisted.window)
+    }
+  }
+
+  var persistableRepresentation: RealmEventConstraint {
+    let model = RealmEventConstraint()
+    switch self {
+    case .lessThan:
+      model.type = "lessThan"
+    case .lessThanOrEqual:
+      model.type = "lessThanOrEqual"
+    case .equal:
+      model.type = "equal"
+    case .greaterThanOrEqual:
+      model.type = "greaterThanOrEqual"
+    case .greaterThan:
+      model.type = "greaterThan"
+    }
+    switch self {
+    case let .lessThan(count, event, window),
+         let .lessThanOrEqual(count: count, event: event, window: window),
+         let .equal(count: count, event: event, window: window),
+         let .greaterThanOrEqual(count: count, event: event, window: window),
+         let .greaterThan(count: count, event: event, window: window):
+      model.count = count
+      model.event = event
+      model.window = window
+    }
+    return model
+  }
+
+  func delete(persisted: RealmEventConstraint) {
+    persisted.realm?.delete(persisted)
+  }
+}
+
 extension ContextHandler: Persistable {
 
   internal init(persisted: RealmContextHandler) {
     let context: [Context] = persisted.context.map { Context.init(persisted: $0) }
     let timing: EventTiming = persisted.delay > 0 ?
       .after(delay: EventDelay.nearestCeil(toDelay: persisted.delay)) : .upon
+    let eventConstraints: [EventConstraint] = persisted.eventConstraints.map { EventConstraint.init(persisted: $0) }
     self.init(id: persisted.id,
               context: context,
               timing: timing,
+              type: ContextHandlerType(rawValue: persisted.type) ?? .all,
+              eventConstraints: eventConstraints,
+              remote: persisted.remote,
+              updated: persisted.updated,
               start: persisted.start,
               matchCount: persisted.matchCount,
               notifyStartAfter: persisted.notifyStartAfter)
@@ -1225,6 +1278,16 @@ extension ContextHandler: Persistable {
     case .after(let delay):
       model.delay = delay.rawValue
     }
+    model.type = type.rawValue
+    let eventConstraintsList = List<RealmEventConstraint>()
+    for (i, entry) in eventConstraints.enumerated() {
+      let model = entry.persistableRepresentation
+      model.id = id + "-" + String(i)
+      eventConstraintsList.append(model)
+    }
+    model.eventConstraints = eventConstraintsList
+    model.remote = remote
+    model.updated = updated
     model.start = start
     model.matchCount = matchCount
     model.notifyStartAfter = notifyStartAfter

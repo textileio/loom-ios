@@ -64,8 +64,6 @@ struct ActivityRecord: Sketchable {
 }
 
 protocol ActivityRecordProvider: Updatable {
-
-
   /// Initializes a ActivityRecordProvider with persisted records
   ///
   /// - Parameter records: A list of persisted records to initialize with

@@ -1,7 +1,6 @@
 import CoreLocation
 import RxSwift
 
-
 enum VisitsAction: CustomStringConvertible {
   case arrive(time: Date)
   case depart(arrivalTime: Date?, departureTime: Date)

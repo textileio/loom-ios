@@ -1,7 +1,7 @@
 import Foundation
 import RxSwift
 
-extension ObservableType where Self.E == Array<(updated: String, removed: String)> {
+extension ObservableType where Self.E == [(updated: String, removed: String)] {
   func syncMerges(to transitionLogsSketch: TransitionLogs) -> Observable<SketchUpdate<TransitionLog>> {
     return self
       .flatMap { placesSketchUpdate -> Observable<SketchUpdate<TransitionLog>> in
@@ -14,17 +14,6 @@ extension ObservableType where Self.E == Array<(updated: String, removed: String
 }
 
 extension ObservableType where Self.E == SketchUpdate<Cluster> {
-
-//  func syncMerges(to transitionLogsSketch: TransitionLogs) -> Observable<SketchUpdate<TransitionLog>> {
-//    return self
-//      .flatMap { placesSketchUpdate -> Observable<SketchUpdate<TransitionLog>> in
-//        let placesTransitionLog = placesSketchUpdate.merged.map { merge -> SketchUpdate<TransitionLog> in
-//          return transitionLogsSketch.merge(merge.updated.id, with: merge.removed.id)
-//        }
-//        return Observable.from(placesTransitionLog)
-//      }
-//  }
-
   func syncRemovals(to transitionLogsSketch: TransitionLogs) -> Observable<SketchUpdate<TransitionLog>> {
     return self
       .flatMap { placesSketchUpdate -> Observable<SketchUpdate<TransitionLog>> in

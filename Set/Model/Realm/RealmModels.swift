@@ -31,6 +31,7 @@ let baseRealmConfig = Realm.Configuration(
     RealmTripContextState.self,
     RealmContextStateCollection.self,
     RealmContext.self,
+    RealmEventConstraint.self,
     RealmContextHandler.self,
     SyncAction.self
   ]
@@ -616,10 +617,30 @@ class RealmContext: Object {
   }
 }
 
+class RealmEventConstraint: Object {
+  dynamic var id: String = ""
+  dynamic var type: String = ""
+  dynamic var count: Int = 0
+  dynamic var event: String = ""
+  dynamic var window: Double = 0
+
+  override static func primaryKey() -> String? {
+    return "id"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+}
+
 class RealmContextHandler: Object {
   dynamic var id: String = ""
   var context = List<RealmContext>()
   dynamic var delay: Double = 0
+  dynamic var type: String = ""
+  var eventConstraints = List<RealmEventConstraint>()
+  dynamic var remote: Bool = false
+  dynamic var updated: Int = 0
   dynamic var start: Date?
   dynamic var matchCount: Int = 0
   dynamic var notifyStartAfter: Date?

@@ -95,6 +95,28 @@ class SetAPIClient {
       }
   }
 
+  func getRecipes() -> Observable<[ContextHandler]> {
+    return configuration.network.request(.getRecipes(clientId: configuration.clientId, userId: configuration.userId))
+      .filterSuccessfulStatusCodes()
+      .mapJSON()
+      .map { json -> [ContextHandler] in
+        guard let recipes = json as? [Any] else { return [] }
+        return recipes
+          .map { recipe -> ContextHandler? in
+            guard let json = recipe as? [String : Any] else { return nil }
+            return ContextHandler(json: json)
+          }
+          .flatMap { $0 }
+      }
+  }
+
+  func matchRecipe(withId id: String, event: ContextEvent) -> Observable<Void> {
+    let eventJSON = event.toJSON()
+    return configuration.network.request(.matchRecipe(clientId: configuration.clientId, userId: configuration.userId, recipeId: id, eventJSON: eventJSON))
+      .filterSuccessfulStatusCodes()
+      .map { _ in return }
+  }
+
   func getSyncedPoints(start: Date, stop: Date) -> Observable<[Point]> {
     return configuration.network.request(.getPoints(clientId: configuration.clientId, userId: configuration.userId, start: start, stop: stop))
       .filterSuccessfulStatusCodes()
