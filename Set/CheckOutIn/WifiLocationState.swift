@@ -107,8 +107,6 @@ class WifiLocationState {
         return
       }
 
-      SetSDK.instance.notifier.displayNotification(title: "Arrived", body: wifi.id)
-
       // Check if we were on a trip and create a transition if so
       var tripSummary: WifiTripSummary?
       if case .trip(let begin, let beginLocation, let dwellSummary) = currentState.value {
@@ -124,17 +122,14 @@ class WifiLocationState {
 
         // Finally, update current trip summary
         completedTrip.value = tripSummary!
-
-        SetSDK.instance.notifier.displayNotification(title: "Trip Summary", body: tripSummary!.description)
       }
+      SetSDK.instance.notifier.displayNotification(title: "Wifi Arrival", body: wifi.ssid)
       currentState.value = .place(location: wifi, begin: event.primaryTimestamp, tripSummary: tripSummary)
     case .depart:
       // If we somehow get another departure for a trip we're already on, ignore the new departure
       if case .trip(_, let existingLocation, _) = currentState.value, existingLocation.id == wifi.id {
         return
       }
-
-      SetSDK.instance.notifier.displayNotification(title: "Departed", body: wifi.bssid)
 
       // If we were dwelling and our departure is from the same place as we were dwelling, create a dwell summary
       var dwellSummary: WifiDwellSummary?
@@ -145,7 +140,7 @@ class WifiLocationState {
           endTimestamp: event.primaryTimestamp
         )
         completedDwell.value = dwellSummary!
-        SetSDK.instance.notifier.displayNotification(title: "Dwell Summary", body: dwellSummary!.description)
+        SetSDK.instance.notifier.displayNotification(title: "Wifi Dwell Summary", body: dwellSummary!.description)
       }
 
       currentState.value = .trip(begin: event.primaryTimestamp, from: wifi, dwellSummary: dwellSummary)
