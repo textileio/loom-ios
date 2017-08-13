@@ -96,15 +96,6 @@ class Labels: Sketch {
     return labels.filter{ $0.text == text && $0.association == association }
   }
 
-
-//  func associationAndType(byText text: String) -> (association: String, type: AnyClass.Type)? {
-//    guard let exists = labels.filter({ $0.text == text }).first else { return nil }
-//    guard let tag = exists.id.components(separatedBy: "+").first, tag == "wifi" else {
-//      return (exists.id, WifiLocation.self)
-//    }
-//    return (exists.id, Cluster.self)
-//  }
-
   func associationsAndTypes(byText text: String) -> Array<(label: Label, type: AnyClass.Type)> {
     return labels.filter({ $0.text == text }).map { exists in
       guard let tag = exists.id.components(separatedBy: "+").first, tag == "wifi" else {
@@ -112,6 +103,17 @@ class Labels: Sketch {
       }
       return (exists, Cluster.self)
     }
+  }
+
+  func best(fromAssociation association: String) -> String {
+    if let known = labels.filter({ $0.association == association }).first {
+      return known.text
+    }
+    if let tag = association.components(separatedBy: "+").first, tag == "wifi" {
+      let id = association.components(separatedBy: "+")[1] // remove the wifi
+      return id.substring(to: id.index(id.startIndex, offsetBy: 4))
+    }
+    return association.substring(to: association.index(association.startIndex, offsetBy: 4))
   }
 }
 
