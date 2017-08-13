@@ -575,13 +575,13 @@ internal final class ContextManager {
       guard
         let place = place,
         let labels = SetSDK.instance.labelsSketch,
-        let _ = labels.find(byText: "home", byAssociation: place.id).first
+        labels.find(byText: "home", byAssociation: place.id).first != nil
       else { return false }
     case .work:
       guard
         let place = place,
         let labels = SetSDK.instance.labelsSketch,
-        let _ = labels.find(byText: "work", byAssociation: place.id).first
+        labels.find(byText: "work", byAssociation: place.id).first != nil
       else { return false }
     }
     return true

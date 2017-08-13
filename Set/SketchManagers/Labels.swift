@@ -53,7 +53,7 @@ class Labels: Sketch {
     var update = SketchUpdate<Label>()
 
     for with in find(byAssociation: withId) {
-      if let _ = find(byText: with.text, byAssociation: primaryId).first {
+      if find(byText: with.text, byAssociation: primaryId).first != nil {
         // target already exists, so just drop the old one
         labels.remove(with)
         update.removed.insert(with)
