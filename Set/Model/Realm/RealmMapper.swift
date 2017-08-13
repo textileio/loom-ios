@@ -152,7 +152,6 @@ extension Cluster: Persistable {
     predictedParent = persisted.predictedParent
     variance = [persisted.varianceX, persisted.varianceY]
     latestPointCovariance = persisted.latestPointCovariance
-    label = persisted.label
   }
 
   var persistableRepresentation: RealmPlace {
@@ -172,7 +171,6 @@ extension Cluster: Persistable {
     model.varianceX = variance[0]
     model.varianceY = variance[1]
     model.latestPointCovariance = latestPointCovariance
-    model.label = label
     return model
   }
 
@@ -746,9 +744,12 @@ extension PlaceContextState: Persistable {
 
   internal init(persisted: RealmPlaceContextState) {
     let base = ContextState.baseState(persisted: persisted)
+    var location: CLLocationCoordinate2D?
+    if persisted.withLocation == 1 {
+      location = CLLocationCoordinate2D(latitude: persisted.placeLocationY, longitude:  persisted.placeLocationX)
+    }
     let place = Place(id: persisted.placeId,
-                      location: CLLocationCoordinate2D(latitude: persisted.placeLocationY,
-                                                       longitude: persisted.placeLocationX),
+                      location: location,
                       label: persisted.placeLabel)
     self.init(name: base.name, bounds: base.bounds, confidence: base.confidence, place: place)
   }
@@ -766,9 +767,10 @@ extension PlaceContextState: Persistable {
     model.boundsEndCondifence = baseModel.boundsEndCondifence
     model.confidence = baseModel.confidence
     model.placeId = place.id
-    model.placeLocationX = place.location.longitude
-    model.placeLocationY = place.location.latitude
     model.placeLabel = place.label
+    model.withLocation =  place.location != nil ? 1 : 0
+    model.placeLocationX = place.location?.longitude ?? 0
+    model.placeLocationY = place.location?.latitude ?? 0
     return model
   }
 
@@ -818,12 +820,12 @@ extension TripContextState: Persistable {
     model.tripDistance = trip.distance
     model.tripLabel = trip.label
     model.startId = trip.start.id
-    model.startLocationX = trip.start.location.longitude
-    model.startLocationY = trip.start.location.latitude
+    model.startLocationX = trip.start.location?.longitude ?? 0
+    model.startLocationY = trip.start.location?.latitude ?? 0
     model.startLabel = trip.start.label
     model.endId = trip.end?.id
-    model.endLocationX = trip.end?.location.longitude ?? 0
-    model.endLocationY = trip.end?.location.latitude ?? 0
+    model.endLocationX = trip.end?.location?.longitude ?? 0
+    model.endLocationY = trip.end?.location?.latitude ?? 0
     model.endLabel = trip.end?.label
     return model
   }

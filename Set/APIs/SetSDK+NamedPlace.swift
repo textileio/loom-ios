@@ -4,24 +4,34 @@ import CoreLocation
 public extension SetSDK {
 
   internal func getPlaceLabel(fromPlaceId id: String) -> String? {
-    return SetSDK.instance.placesSketch.find(byId: id)?.label
+    // TODO: We should manage an array not a singleton down the road
+    return SetSDK.instance.labelsSketch.find(byAssociation: id).first?.text
   }
 
   internal func getNamedPlace(type: PlaceType) -> [Place] {
+    let set = SetSDK.instance
     switch type {
     case .home:
-      return SetSDK.instance.placesSketch.find(byLabel: "home").map {
-        Place(id: $0.id,
-              location: CLLocationCoordinate2D(latitude: $0.median[1],
-                                               longitude: $0.median[0]),
-              label: $0.label)
+      return set.labelsSketch.associationsAndTypes(byText: "home").map { found in
+        var location: CLLocationCoordinate2D?
+        if found.type == Cluster.self, let place = set.placesSketch.find(byId: found.label.association) {
+          location = CLLocationCoordinate2D(latitude: place.median[1],
+                                            longitude: place.median[0])
+        }
+        return Place(id: found.label.association,
+                     location: location,
+                     label: found.label.text)
       }
     case .work:
-      return SetSDK.instance.placesSketch.find(byLabel: "work").map {
-        Place(id: $0.id,
-              location: CLLocationCoordinate2D(latitude: $0.median[1],
-                                               longitude: $0.median[0]),
-              label: $0.label)
+      return set.labelsSketch.associationsAndTypes(byText: "work").map { found in
+        var location: CLLocationCoordinate2D?
+        if found.type == Cluster.self, let place = set.placesSketch.find(byId: found.label.association) {
+          location = CLLocationCoordinate2D(latitude: place.median[1],
+                                            longitude: place.median[0])
+        }
+        return Place(id: found.label.association,
+                     location: location,
+                     label: found.label.text)
       }
     default:
       return []

@@ -548,6 +548,7 @@ class RealmContextState: Object {
 
 class RealmPlaceContextState: RealmContextState {
   dynamic var placeId: String = ""
+  dynamic var withLocation: Int = 0
   dynamic var placeLocationX: Double = 0
   dynamic var placeLocationY: Double = 0
   dynamic var placeLabel: String?

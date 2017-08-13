@@ -95,6 +95,24 @@ class Labels: Sketch {
   func find(byText text: String, byAssociation association: String) -> Array<Label> {
     return labels.filter{ $0.text == text && $0.association == association }
   }
+
+
+//  func associationAndType(byText text: String) -> (association: String, type: AnyClass.Type)? {
+//    guard let exists = labels.filter({ $0.text == text }).first else { return nil }
+//    guard let tag = exists.id.components(separatedBy: "+").first, tag == "wifi" else {
+//      return (exists.id, WifiLocation.self)
+//    }
+//    return (exists.id, Cluster.self)
+//  }
+
+  func associationsAndTypes(byText text: String) -> Array<(label: Label, type: AnyClass.Type)> {
+    return labels.filter({ $0.text == text }).map { exists in
+      guard let tag = exists.id.components(separatedBy: "+").first, tag == "wifi" else {
+        return (exists, WifiLocation.self)
+      }
+      return (exists, Cluster.self)
+    }
+  }
 }
 
 // MARK: Hashable

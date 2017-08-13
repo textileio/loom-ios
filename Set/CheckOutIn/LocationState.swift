@@ -125,7 +125,7 @@ class LocationState {
         return
       }
 
-      SetSDK.instance.notifier.displayNotification(title: "Arrived", body: place.label ?? place.id)
+      SetSDK.instance.notifier.displayNotification(title: "Arrived", body: place.id)
 
       // Check if we were on a trip and create a transition if so
       var tripSummary: GPSTripSummary?
@@ -166,7 +166,7 @@ class LocationState {
         return
       }
 
-      SetSDK.instance.notifier.displayNotification(title: "Departed", body: place.label ?? place.id)
+      SetSDK.instance.notifier.displayNotification(title: "Departed", body: place.id)
 
       // If we were dwelling and our departure is from the same place as we were dwelling, create a dwell summary
       var dwellSummary: GPSDwellSummary?

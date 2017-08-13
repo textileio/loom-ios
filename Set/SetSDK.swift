@@ -271,6 +271,7 @@ public class SetSDK {
     // Wire together all the components via Observalbes
     //---------------------------------------------------------------------------------------
 
+    // 🍁
     let placesUpdates = configuration.visitsProvider.events
       .updateSketch(places: placesSketch)
       .share()
@@ -321,6 +322,7 @@ public class SetSDK {
     let wifiLocationRemovals = placesUpdates
       .syncRemovals(to: wifiLocations)
       .share()
+
     // 🍁
     let wifiLocationUpdates = Observable.of(wifiLocationAdditions, wifiLocationMerges, wifiLocationRemovals)
       .merge()
@@ -413,6 +415,7 @@ public class SetSDK {
     let transitionLogsRemovals = placesUpdates
       .syncRemovals(to: transitionLogsSketch)
       .share()
+    
     // 🍁
     let transitionLogsUpdates = Observable.of(transitionLogsAdditions, transitionLogsMerges, transitionLogsRemovals)
       .merge()
@@ -511,16 +514,10 @@ public class SetSDK {
     let homeWorkFF3BinNetFeedback = homeWorkFF3BinNet.localLogUpdates
       .reduce(with: AnySetNetReducer<Label>(HomeWorkFF3BinNetReducer()))
 
-    // TODO: switch homeWork output over to labels not places
     // 🍁
     let labelsSketchUpdates = Observable.of(labelMerges, labelRemovals, homeWorkFF3BinNetFeedback)
       .merge()
       .share()
-
-    // 🍁
-//    let allPlacesUpdates = Observable.of(placesUpdates, homeWorkFF3BinNetFeedback)
-//      .merge()
-//      .share()
 
     // 🍁
     // Captures updates from custom Tracked events
