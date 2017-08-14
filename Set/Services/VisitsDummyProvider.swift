@@ -10,7 +10,7 @@ return [
       latitude: 0,
       longitude: 0
     ),
-    horizontalAccuray: 5
+    horizontalAccuracy: 5
   ),
   VisitsEvent.init(
     action: .depart(arrivalTime: Date(timeIntervalSinceReferenceDate: refDate).addingTimeInterval(60*60*0), departureTime: Date(timeIntervalSinceReferenceDate: refDate).addingTimeInterval(60*60*1)),
@@ -18,7 +18,7 @@ return [
       latitude: 0,
       longitude: 0
     ),
-    horizontalAccuray: 5
+    horizontalAccuracy: 5
   ),
   VisitsEvent.init(
     action: .arrive(time: Date(timeIntervalSinceReferenceDate: refDate).addingTimeInterval(60*60*2)),
@@ -26,7 +26,7 @@ return [
       latitude: 1,
       longitude: 1
     ),
-    horizontalAccuray: 5
+    horizontalAccuracy: 5
   ),
   VisitsEvent.init(
     action: .depart(arrivalTime: Date(timeIntervalSinceReferenceDate: refDate).addingTimeInterval(60*60*2), departureTime: Date(timeIntervalSinceReferenceDate: refDate).addingTimeInterval(60*60*3)),
@@ -34,7 +34,7 @@ return [
       latitude: 1,
       longitude: 1
     ),
-    horizontalAccuray: 5
+    horizontalAccuracy: 5
   ),
   VisitsEvent.init(
     action: .arrive(time: Date(timeIntervalSinceReferenceDate: refDate).addingTimeInterval(60*60*4)),
@@ -42,7 +42,7 @@ return [
       latitude: 0,
       longitude: 0
     ),
-    horizontalAccuray: 5
+    horizontalAccuracy: 5
   ),
   VisitsEvent.init(
     action: .depart(arrivalTime: Date(timeIntervalSinceReferenceDate: refDate).addingTimeInterval(60*60*4), departureTime: Date(timeIntervalSinceReferenceDate: refDate).addingTimeInterval(60*60*5)),
@@ -50,7 +50,7 @@ return [
       latitude: 0,
       longitude: 0
     ),
-    horizontalAccuray: 5
+    horizontalAccuracy: 5
   ),
   VisitsEvent.init(
     action: .arrive(time: Date(timeIntervalSinceReferenceDate: refDate).addingTimeInterval(60*60*6)),
@@ -58,7 +58,7 @@ return [
       latitude: 2,
       longitude: 2
     ),
-    horizontalAccuray: 5
+    horizontalAccuracy: 5
   ),
   VisitsEvent.init(
     action: .depart(arrivalTime: Date(timeIntervalSinceReferenceDate: refDate).addingTimeInterval(60*60*6), departureTime: Date(timeIntervalSinceReferenceDate: refDate).addingTimeInterval(60*60*7)),
@@ -66,7 +66,7 @@ return [
       latitude: 2,
       longitude: 2
     ),
-    horizontalAccuray: 5
+    horizontalAccuracy: 5
   )
   ]
 }

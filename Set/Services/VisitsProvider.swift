@@ -18,7 +18,7 @@ enum VisitsAction: CustomStringConvertible {
 struct VisitsEvent: CustomStringConvertible {
   let action: VisitsAction
   let coordinate: CLLocationCoordinate2D
-  let horizontalAccuray: CLLocationAccuracy
+  let horizontalAccuracy: CLLocationAccuracy
 
   var primaryTimestamp: Date {
     switch action {
@@ -30,7 +30,7 @@ struct VisitsEvent: CustomStringConvertible {
   }
 
   var description: String {
-    return "\(String(describing: action)), acc: \(horizontalAccuray)"
+    return "\(String(describing: action)), acc: \(horizontalAccuracy)"
   }
 }
 

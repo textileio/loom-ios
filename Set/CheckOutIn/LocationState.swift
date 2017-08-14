@@ -180,7 +180,7 @@ class LocationState {
         SetSDK.instance.notifier.displayNotification(title: "Dwell Summary", body: dwellSummary!.description)
       }
       let coord = CLLocationCoordinate2D(latitude: place.median[1], longitude: place.median[0])
-      let location = CLLocation(coordinate: coord, altitude: 0, horizontalAccuracy: event.horizontalAccuray, verticalAccuracy: 0, timestamp: event.primaryTimestamp)
+      let location = CLLocation(coordinate: coord, altitude: 0, horizontalAccuracy: event.horizontalAccuracy, verticalAccuracy: 0, timestamp: event.primaryTimestamp)
       currentState.value = .trip(begin: event.primaryTimestamp, from: place, dwellSummary: dwellSummary)
 
       // Clear existing trip data just to be safe
