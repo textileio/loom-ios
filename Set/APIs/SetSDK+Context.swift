@@ -32,8 +32,9 @@ public extension SetSDK {
   ///   - id: A string identifier (will be auto-assigned if absent)
   ///   - callback: Closure that will be called with each ContextEvent
   public static func onAny(_ context: Context..., delay: EventDelay? = nil,
-                            withId id: String = UUID().uuidString,
-                            eventHandler: @escaping (ContextEvent) -> Void) {
+
+                           withId id: String = UUID().uuidString,
+                           eventHandler: @escaping (ContextEvent) -> Void) {
     let timing: EventTiming
     if let delay = delay {
       timing = .after(delay: delay)

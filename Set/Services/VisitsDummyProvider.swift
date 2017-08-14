@@ -2,7 +2,7 @@ import Foundation
 import CoreLocation
 import RxSwift
 
-func simulationGPSData (_ refDate: Double = 504576000.0) -> Array<VisitsEvent> {
+func simulationGPSData (_ refDate: Double = 504576000.0) -> [VisitsEvent] {
 return [
   VisitsEvent.init(
     action: .arrive(time: Date(timeIntervalSinceReferenceDate: refDate).addingTimeInterval(60*60*0)),

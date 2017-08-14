@@ -1,7 +1,7 @@
 import Foundation
 import RxSwift
 
-extension ObservableType where Self.E == Array<(updated: String, removed: String)> {
+extension ObservableType where Self.E == [(updated: String, removed: String)] {
   func syncMerges(to labelsSketch: Labels) -> Observable<SketchUpdate<Label>> {
     return self
       .flatMap { genericUpdate -> Observable<SketchUpdate<Label>> in
@@ -13,7 +13,7 @@ extension ObservableType where Self.E == Array<(updated: String, removed: String
   }
 }
 
-extension ObservableType where Self.E == Array<String> {
+extension ObservableType where Self.E == [String] {
   func syncRemovals(to labelsSketch: Labels) -> Observable<SketchUpdate<Label>> {
     return self
       .flatMap { genericRemovals -> Observable<SketchUpdate<Label>> in

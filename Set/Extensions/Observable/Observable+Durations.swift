@@ -32,7 +32,7 @@ extension ObservableType where Self.E == SketchUpdate<Transition> {
   }
 }
 
-extension ObservableType where Self.E == Array<(updated: String, removed: String)> {
+extension ObservableType where Self.E == [(updated: String, removed: String)] {
   func syncMerges(to durationsSketch: Durations) -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
     var sketch = durationsSketch
     return self

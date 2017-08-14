@@ -53,7 +53,7 @@ class Labels: Sketch {
     var update = SketchUpdate<Label>()
 
     for with in find(byAssociation: withId) {
-      if let _ = find(byText: with.text, byAssociation: primaryId).first {
+      if find(byText: with.text, byAssociation: primaryId).first != nil {
         // target already exists, so just drop the old one
         labels.remove(with)
         update.removed.insert(with)
@@ -84,16 +84,17 @@ class Labels: Sketch {
 
    - Returns: The Array of Label if found.
    */
-  func find(byAssociation association: String) -> Array<Label> {
+  func find(byAssociation association: String) -> [Label] {
     return labels.filter{ $0.association == association }
   }
 
-  func find(byText text: String) -> Array<Label> {
+  func find(byText text: String) ->  [Label] {
     return labels.filter{ $0.text == text }
   }
 
-  func find(byText text: String, byAssociation association: String) -> Array<Label> {
-    return labels.filter{ $0.text == text && $0.association == association }
+  func find(byText text: String, byAssociation association: String) -> [Label] {
+    let returns = labels.filter{ $0.text == text && $0.association == association }
+    return returns
   }
 
   func associationsAndTypes(byText text: String) -> Array<(label: Label, type: AnyClass.Type)> {
