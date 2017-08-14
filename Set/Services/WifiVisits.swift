@@ -69,20 +69,22 @@ class WifiVisits: NSObject, WifiVisitsProvider {
       
       let newRecord = WifiRecord(bssid: bssid, ssid: ssid, recordDate: Date())
 
+
+
+
+
       // If it doesn't match our last record:
       // Emit a Departure
       // Set our lastWifiRecord to nil (for simple next step)
       if let latest = self.latestWifiRecord.value,
-         latest.bssid != newRecord.bssid {
+        latest.bssid != newRecord.bssid {
         self.depart()
-        return
       }
 
       // Any time the last record is nil:
       // Emit an arrival
-      if self.latestWifiRecord.value == nil {
+      if self.latestWifiRecord.value == nil || self.latestWifiRecord.value?.bssid == newRecord.bssid {
         self.arrive(arrival: newRecord)
-        return
       }
 
       self.latestWifiRecord.value = newRecord
