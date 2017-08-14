@@ -108,6 +108,8 @@ public class SetSDK {
   internal var checkInSketch: Occurrences!
   internal var transitionLogsSketch: TransitionLogs!
 
+  internal var labelsSketch: Labels!
+
   internal var wifiLocations: WifiLocations!
   internal var wifiLocationState: WifiLocationState!
 
@@ -269,6 +271,7 @@ public class SetSDK {
     // Wire together all the components via Observalbes
     //---------------------------------------------------------------------------------------
 
+    // 🍁
     let placesUpdates = configuration.visitsProvider.events
       .updateSketch(places: placesSketch)
       .share()
@@ -298,16 +301,6 @@ public class SetSDK {
       .bind(onNext: locationState.handleRemove)
       .disposed(by: disposeBag)
 
-
-    // this should go away when there is another way to tick it. I wanted to test it on my phone though
-    // Untested...
-    // this should be handled by the "triggers" method
-//    placesUpdates.asObservable()
-//      .subscribe(onNext: { _ in
-//        self.wifiVisitsProvider.update()
-//      })
-//      .disposed(by: disposeBag)
-
     // This should run always. Since it will keep updating our WifiLocations with geo when available
     // TODO: This should sketch should sync to the server for sure
     let wifiLocationAdditions = Observable.combineLatest(self.locationState.currentState.asObservable(), wifiVisitsProvider.latestWifiRecord.asObservable())
@@ -329,6 +322,7 @@ public class SetSDK {
     let wifiLocationRemovals = placesUpdates
       .syncRemovals(to: wifiLocations)
       .share()
+
     // 🍁
     let wifiLocationUpdates = Observable.of(wifiLocationAdditions, wifiLocationMerges, wifiLocationRemovals)
       .merge()
@@ -396,6 +390,20 @@ public class SetSDK {
       }
     ).merge().share()
 
+    let genericRemovals = Observable.of(
+      placesUpdates.map { $0.removed.map { $0.id } },
+      wifiLocationUpdates.map { $0.removed.map { $0.id } }
+      ).merge().share()
+
+    // Merge labels
+    let labelMerges = genericMerges
+      .syncMerges(to: labelsSketch)
+      .share()
+
+    let labelRemovals = genericRemovals
+      .syncRemovals(to: labelsSketch)
+      .share()
+
     // Maintain the transition logs sketch
     let transitionLogsAdditions = genericTrips
       .updateSketch(transitionLogs: transitionLogsSketch)
@@ -407,6 +415,7 @@ public class SetSDK {
     let transitionLogsRemovals = placesUpdates
       .syncRemovals(to: transitionLogsSketch)
       .share()
+    
     // 🍁
     let transitionLogsUpdates = Observable.of(transitionLogsAdditions, transitionLogsMerges, transitionLogsRemovals)
       .merge()
@@ -503,10 +512,10 @@ public class SetSDK {
       .share()
 
     let homeWorkFF3BinNetFeedback = homeWorkFF3BinNet.localLogUpdates
-      .reduce(with: AnySetNetReducer<Cluster>(HomeWorkFF3BinNetReducer()))
+      .reduce(with: AnySetNetReducer<Label>(HomeWorkFF3BinNetReducer()))
 
     // 🍁
-    let allPlacesUpdates = Observable.of(placesUpdates, homeWorkFF3BinNetFeedback)
+    let labelsSketchUpdates = Observable.of(labelMerges, labelRemovals, homeWorkFF3BinNetFeedback)
       .merge()
       .share()
 
@@ -524,8 +533,9 @@ public class SetSDK {
       durationsUpdates.map { _ in () },
       durationFF5BinNetValidations.map { _ in () },
       customEventsUpdates.map { _ in () },
-      allPlacesUpdates.map { _ in () },
-      wifiLocationUpdates.map { _ in () }
+      placesUpdates.map { _ in () },
+      wifiLocationUpdates.map { _ in () },
+      labelsSketchUpdates.map { _ in () }
     ]
 
     // 🍁 Subscribe to all leaf Observables 🍁
@@ -545,6 +555,9 @@ public class SetSDK {
 
       // Persist user info to local storage
       latestUserInfo.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
+      // Persist labels
+      labelsSketchUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       /* Wifi Persistence */
       //--------------------------------------------------------------------------------------
@@ -568,7 +581,7 @@ public class SetSDK {
       /* End Wifi PErsistence */
 
       // Persist place updates to local storage
-      allPlacesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist visits provider data (Points)
       configuration.visitsProvider.events.toPoints().subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -624,10 +637,12 @@ public class SetSDK {
 
       // Persist sync actions to local storage
       transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-      allPlacesUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+      placesUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
       wifiLocationUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
       durationFF5BinNet.remoteLogUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
       homeWorkFF3BinNet.remoteLogUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+      // TODO: sync labels. Issue #225
+      // labelsSketchUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
 
       // Persist sketches to remote storage, only synced remotely if config says to
       syncSketches = SyncSketches(configuration: configuration)
@@ -751,6 +766,10 @@ public class SetSDK {
       .map { Histogram(persisted: $0) } ?? []
 
     customEventsSketch = CustomEvents(histograms: Set(customEventsHistograms))
+
+    // Reload our place labels
+    let labels: [Label] = realm.value?.objects(RealmLabel.self).map { Label(persisted: $0) } ?? []
+    labelsSketch = Labels(labels: Set(labels))
 
     let wifilocations: [WifiLocation] = realm.value?.objects(RealmWifiLocation.self).map { WifiLocation(persisted: $0) } ?? []
     wifiLocations = WifiLocations(wifiLocations: Set(wifilocations))

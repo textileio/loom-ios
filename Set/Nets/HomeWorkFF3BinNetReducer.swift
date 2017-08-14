@@ -2,10 +2,10 @@ import Foundation
 import RxSwift
 
 internal class HomeWorkFF3BinNetReducer: SetNetReducer {
-  typealias T = Cluster
+  typealias T = Label
 
-  func reduce(feature: SetFeature) -> SketchUpdate<Cluster> {
-    var update = SketchUpdate<Cluster>()
+  func reduce(feature: SetFeature) -> SketchUpdate<Label> {
+    var update = SketchUpdate<Label>()
     guard
       feature.values[0] == 1.0 || feature.values[1] == 1.0,
       let placeId = feature.association
@@ -22,9 +22,8 @@ internal class HomeWorkFF3BinNetReducer: SetNetReducer {
 
       // If there's an existing home place, re-execute the model with it
       // to see if the result is still more homeish
-      let homes = set.placesSketch.find(byLabel: "home")
       var existingBin: Double = 0
-      if let home = homes.first {
+      if let home = set.labelsSketch.find(byText: "home").first {
         if home.id == placeId {
           existingBin = 1.0
         } else {
@@ -41,7 +40,7 @@ internal class HomeWorkFF3BinNetReducer: SetNetReducer {
       }
 
       if homeVector > existingBin {
-        update = set.placesSketch.add(label: "home", id: placeId, unique: true)
+        update = set.labelsSketch.add(text: "home", id: placeId, unique: true)
       }
 
     }

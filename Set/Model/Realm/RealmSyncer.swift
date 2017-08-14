@@ -95,9 +95,7 @@ extension Cluster: Syncable {
       "variance": variance,
       "latestPointCovariance": latestPointCovariance
     ]
-    if let label = label {
-      object["label"] = label
-    }
+    
     if let neighborId = neighborId {
       object["neighbor_id"] = neighborId
     }
