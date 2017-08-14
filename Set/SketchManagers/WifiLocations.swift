@@ -61,6 +61,30 @@ class WifiLocations: Sketch {
     return update.distinct()
   }
 
+  func pair(first: WifiRecord, second: WifiRecord) -> SketchUpdate<WifiLocation> {
+    var update = SketchUpdate<WifiLocation>()
+    guard
+      let first = find(byBSSID: first.bssid),
+      let second = find(byBSSID: second.bssid),
+      second.id != first.id, // already recorded
+      (first.clusterId == nil || second.clusterId == nil) // always defer to location
+      else { return update }
+
+    let parent = second.clusterId != nil ? second : first
+    let childCandidate = second.clusterId != nil ? first : second
+
+    for child in wifiLocations.filter({ $0.id == childCandidate.id && $0.clusterId == nil }) {
+      // migrate the child to having an id of the parent's id
+      let newLocation = WifiLocation(bssid: child.bssid, ssid: child.ssid, recordDate: child.recordDate, clusterId: parent.clusterId, id: parent.id)
+      update.added.insert(newLocation)
+      update.merged.append((newLocation, child))
+      wifiLocations.remove(child)
+      update.removed.insert(child)
+      wifiLocations.insert(newLocation)
+    }
+    return update
+  }
+
   func merge(_ primaryId: String, withId: String) -> SketchUpdate<WifiLocation> {
     var update = SketchUpdate<WifiLocation>()
     let with = find(byAssociation: withId)

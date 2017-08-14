@@ -324,6 +324,11 @@ public class SetSDK {
       .updateSketch(wifiLocations: wifiLocations)
       .share()
 
+    let wifiLocationPairings = wifiVisitsProvider.detectedPairs.asObservable()
+      .filter { $0 != nil }.map { $0! }
+      .updatePairs(wifiLocations: wifiLocations)
+      .share()
+
     let wifiLocationMerges = placesUpdates
       .syncMerges(to: wifiLocations)
       .share()
@@ -333,7 +338,7 @@ public class SetSDK {
       .share()
 
     // 🍁
-    let wifiLocationUpdates = Observable.of(wifiLocationAdditions, wifiLocationMerges, wifiLocationRemovals)
+    let wifiLocationUpdates = Observable.of(wifiLocationPairings, wifiLocationAdditions, wifiLocationMerges, wifiLocationRemovals)
       .merge()
       .share()
 
@@ -384,16 +389,8 @@ public class SetSDK {
       .share()
 
     let genericMerges = Observable.of(
-      placesUpdates
-        .map { $0.merged.map { merge in
-          return (updated: merge.updated.id, removed: merge.removed.id)
-          }
-      },
-      wifiLocationUpdates
-        .map { $0.merged.map { merge in
-          return (updated: merge.updated.id, removed: merge.removed.id)
-          }
-      }
+      placesUpdates.map { $0.merged.map { (updated: $0.updated.id, removed: $0.removed.id) } },
+      wifiLocationUpdates.map { $0.merged.map { (updated: $0.updated.id, removed: $0.removed.id) }}
     ).merge().share()
 
     let genericRemovals = Observable.of(
