@@ -95,24 +95,6 @@ class WifiLocationState {
     .filter { $0 != nil }
     .map { $0! }
 
-  // TODO: Issue #214
-  // Simple proposal for muting the outputs of WifiLocationState when Geo is available
-  // Simply toggle the muteWifiEvents externally and they'll stop coming out
-  // but the internal state will keep updating so that it is ready to go
-  // default should be false unless geo becomes enabled it would go to true
-  // but to test on my phone i wanted to mute by default
-  var muteWifiEvents = true
-  func completeDwell(_ dwell: WifiDwellSummary) {
-    if !muteWifiEvents {
-      completedDwell.value = dwell
-    }
-  }
-  func completeTrip(_ trip: WifiTripSummary) {
-    if !muteWifiEvents {
-      completedTrip.value = trip
-    }
-  }
-
   init(state: WifiLocationState.WifiState) {
     self.currentState.value = state
   }
@@ -124,8 +106,6 @@ class WifiLocationState {
       if case .place(let existingPlace, _, _) = currentState.value, existingPlace.id == wifi.id {
         return
       }
-
-      SetSDK.instance.notifier.displayNotification(title: "Arrived", body: wifi.id)
 
       // Check if we were on a trip and create a transition if so
       var tripSummary: WifiTripSummary?
@@ -141,18 +121,15 @@ class WifiLocationState {
         )
 
         // Finally, update current trip summary
-        completeTrip(tripSummary!)
-
-        SetSDK.instance.notifier.displayNotification(title: "Trip Summary", body: tripSummary!.description)
+        completedTrip.value = tripSummary!
       }
+      SetSDK.instance.notifier.displayNotification(title: "Wifi Arrival", body: wifi.ssid)
       currentState.value = .place(location: wifi, begin: event.primaryTimestamp, tripSummary: tripSummary)
     case .depart:
       // If we somehow get another departure for a trip we're already on, ignore the new departure
       if case .trip(_, let existingLocation, _) = currentState.value, existingLocation.id == wifi.id {
         return
       }
-
-      SetSDK.instance.notifier.displayNotification(title: "Departed", body: wifi.bssid)
 
       // If we were dwelling and our departure is from the same place as we were dwelling, create a dwell summary
       var dwellSummary: WifiDwellSummary?
@@ -162,8 +139,8 @@ class WifiLocationState {
           location: dwellingLocation,
           endTimestamp: event.primaryTimestamp
         )
-        completeDwell(dwellSummary!)
-        SetSDK.instance.notifier.displayNotification(title: "Dwell Summary", body: dwellSummary!.description)
+        completedDwell.value = dwellSummary!
+        SetSDK.instance.notifier.displayNotification(title: "Wifi Dwell Summary", body: dwellSummary!.description)
       }
 
       currentState.value = .trip(begin: event.primaryTimestamp, from: wifi, dwellSummary: dwellSummary)

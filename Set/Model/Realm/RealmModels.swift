@@ -13,6 +13,7 @@ let baseRealmConfig = Realm.Configuration(
     RealmWifiDwellSummary.self,
     RealmWifiState.self,
     RealmPoint.self,
+    RealmLabel.self,
     RealmPlace.self,
     RealmBin.self,
     RealmHistogram.self,
@@ -222,6 +223,22 @@ class RealmPlace: Object {
   dynamic var varianceY: Double = 0.0
   dynamic var latestPointCovariance: Double = 0.0
   dynamic var label: String?
+
+  override static func primaryKey() -> String? {
+    return "id"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+}
+
+class RealmLabel: Object {
+  dynamic var id: String = ""
+  dynamic var text: String = ""
+  dynamic var association: String = ""
+  dynamic var updated: Date = Date()
+  dynamic var created: Date = Date()
 
   override static func primaryKey() -> String? {
     return "id"
@@ -532,6 +549,7 @@ class RealmContextState: Object {
 
 class RealmPlaceContextState: RealmContextState {
   dynamic var placeId: String = ""
+  dynamic var withLocation: Int = 0
   dynamic var placeLocationX: Double = 0
   dynamic var placeLocationY: Double = 0
   dynamic var placeLabel: String?

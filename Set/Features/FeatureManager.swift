@@ -21,7 +21,7 @@ internal enum FeatureType: String {
   case nineToFiveProportion = "nine_to_five_proportion"
   case partOfDay = "part_of_day"
   case placeRankInboundTransitionsPercentile = "place_rank_inbound_transitions_percentile"
-  case placeRankMassPercentile = "place_rank_mass_percentile"
+  case rankTotalDurationPercentile = "rank_total_duration_percentile"
   case placeRankOutboundTransitionsPercentile = "place_rank_outbound_transitions_percentile"
   case placeTimeNormality = "place_time_normality"
   case reachabilityState = "reachability_state"
@@ -48,7 +48,7 @@ internal enum FeatureType: String {
     nineToFiveProportion,
     partOfDay,
     placeRankInboundTransitionsPercentile,
-    placeRankMassPercentile,
+    rankTotalDurationPercentile,
     placeRankOutboundTransitionsPercentile,
     placeTimeNormality,
     reachabilityState,
@@ -95,7 +95,7 @@ internal enum FeatureType: String {
       return 4
     case .placeRankInboundTransitionsPercentile:
       return 1
-    case .placeRankMassPercentile:
+    case .rankTotalDurationPercentile:
       return 1
     case .placeRankOutboundTransitionsPercentile:
       return 1
@@ -275,9 +275,9 @@ internal final class FeatureManager: Updatable {
         feature = FeatureGenerator.placeRankInboundTransitionsPercentile(withPlaceId: lastArrivalPlaceId,
                                                                          name: coreType.rawValue)
 
-      case .placeRankMassPercentile:
-        feature = FeatureGenerator.placeRankMassPercentile(withPlaceId: lastArrivalPlaceId,
-                                                           name: coreType.rawValue)
+      case .rankTotalDurationPercentile:
+        feature = FeatureGenerator.rankTotalDurationPercentile(withPlaceId: lastArrivalPlaceId,
+                                                               name: coreType.rawValue)
 
       case .placeRankOutboundTransitionsPercentile:
         feature = FeatureGenerator.placeRankOutboundTransitionsPercentile(withPlaceId: lastArrivalPlaceId,

@@ -73,6 +73,12 @@ return [
 
 class VisitsDummyProvider: VisitsSimulation {
   var data = simulationGPSData()
+
+  lazy private(set) var enabled: Observable<Bool> = self.enabledVariable
+    .asObservable()
+    .distinctUntilChanged()
+  let enabledVariable = Variable(true)
+
   lazy private(set) var events: Observable<VisitsEvent> = self.eventsVariable
     .asObservable()
     .filter { $0 != nil }

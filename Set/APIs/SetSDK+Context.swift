@@ -27,20 +27,6 @@ public extension SetSDK {
     SetSDK.instance.contextManager.registerHandler(handler: handler, with: eventHandler)
   }
 
-//  internal static func addOn(_ context: Context...,
-//                        eventConstraints: [EventConstraint] = [],
-//                        delay: EventDelay? = nil,
-//                        withId id: String = UUID().uuidString) {
-//    let timing: EventTiming
-//    if let delay = delay {
-//      timing = .after(delay: delay)
-//    } else {
-//      timing = .upon
-//    }
-//    let handler = ContextHandler(id: id, context: context, timing: timing, type: .all, eventConstraints: eventConstraints)
-//    SetSDK.instance.contextManager.registerHandler(handler: handler, with: eventHandler)
-//  }
-
   /// Registers a context event handler that will be called when any of the supplied
   /// contexts are matched. Registering with an id that has already been
   /// registered will replace the previous registration and event handler.

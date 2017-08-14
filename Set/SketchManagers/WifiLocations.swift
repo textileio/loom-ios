@@ -25,7 +25,6 @@ class WifiLocations: Sketch {
   }
 
   func add(_ input: WifiLocation) -> SketchUpdate<WifiLocation> {
-    SetSDK.instance.notifier.displayNotification(title: "Wifi Add", body: input.ssid)
     var update = SketchUpdate<WifiLocation>()
 
     if let exists = find(byBSSID: input.bssid), let idx = wifiLocations.index(of: exists) {
@@ -34,9 +33,12 @@ class WifiLocations: Sketch {
         // UPDATE
         wifiLocations[idx].recordDate = input.recordDate
         update.changed.insert(wifiLocations[idx])
-      } else if input.clusterId != nil && exists.clusterId == nil {
+      } else if let inputId = input.clusterId, exists.clusterId == nil {
         // Given an input with a known Cluster but we've only ever seen it without before
         // MERGE
+
+        SetSDK.instance.notifier.displayNotification(title: "Wifi-Geo", body: input.ssid + " linked to " + inputId )
+
         update.added.insert(input)
         update.merged.append((input, exists))
         wifiLocations.remove(exists)

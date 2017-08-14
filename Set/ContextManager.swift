@@ -349,10 +349,12 @@ internal final class ContextManager {
 
     // Handle place states
     if case .place(let place, let start, _) = SetSDK.instance.locationState.currentState.value {
+      var label = ""
+      if let known = SetSDK.instance.labelsSketch.find(byAssociation: place.id).first { label = known.text }
       let place = Place(id: place.id,
                         location: CLLocationCoordinate2D(latitude: place.median[1],
                                                          longitude: place.median[0]),
-                        label: place.label)
+                        label: label)
 
       // Update arrival
       arrival = PlaceContextState(name: "arrival", bounds: .current(start: start, end: nil), confidence: 1, place: place)
@@ -409,10 +411,12 @@ internal final class ContextManager {
     }
 
     if case .trip(let start, let place, _) = SetSDK.instance.locationState.currentState.value {
+      var label = ""
+      if let known = SetSDK.instance.labelsSketch.find(byAssociation: place.id).first { label = known.text }
       let place = Place(id: place.id,
                         location: CLLocationCoordinate2D(latitude: place.median[1],
                                                          longitude: place.median[0]),
-                        label: place.label)
+                        label: label)
 
       // Update departure
       departure = PlaceContextState(name: "departure", bounds: .current(start: start, end: nil), confidence: 1, place: place)
@@ -602,20 +606,27 @@ internal final class ContextManager {
   private func match(placeType: PlaceType, place: Place?) -> Bool {
     switch placeType {
     case .any: break
-    case .location(let location):
-      guard let place = place else { return false }
-      let coordinate = CLLocation(latitude: place.location.latitude, longitude: place.location.longitude)
-      if location.distance(from: coordinate) > 100 {
+    case .location(let target):
+      guard
+        let place = place,
+        let location = place.location
+      else { return false }
+      let coordinate = CLLocation(latitude: location.latitude, longitude: location.longitude)
+      if target.distance(from: coordinate) > 100 {
         return false
       }
     case .home:
-      if place?.label != "home" {
-        return false
-      }
+      guard
+        let place = place,
+        let labels = SetSDK.instance.labelsSketch,
+        labels.find(byText: "home", byAssociation: place.id).first != nil
+      else { return false }
     case .work:
-      if place?.label != "work" {
-        return false
-      }
+      guard
+        let place = place,
+        let labels = SetSDK.instance.labelsSketch,
+        labels.find(byText: "work", byAssociation: place.id).first != nil
+      else { return false }
     }
     return true
   }

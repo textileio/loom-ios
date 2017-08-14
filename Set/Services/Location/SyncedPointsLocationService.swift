@@ -2,6 +2,10 @@ import RxSwift
 import CoreLocation
 
 class SyncedPointsLocationService: VisitsProvider {
+  lazy private(set) var enabled: Observable<Bool> = self.enabledVariable
+    .asObservable()
+    .distinctUntilChanged()
+  let enabledVariable = Variable(true)
 
   var apiClient: SetAPIClient!
 

@@ -22,7 +22,7 @@ internal struct FeatureGenerator {
   }
 
   /**
-   SetFeature Generator: returns two wide 1-hot if app is currently open
+   Returns two wide 1-hot if app is currently open
    - returns: [Double] 2 count in size. First element is active = 1.0 vs background = 0.0.
    second element is a catch for possible state of .inactive
    e.g. [1.0, 0.0] indicates that the app is in the foreground
@@ -47,9 +47,9 @@ internal struct FeatureGenerator {
   }
 
   /**
-   SetFeature Generator: Categorical feature that encodes if a user has arrived earlier, as usual, or later than usual
-   e.g. [1.0, 0.0, 0.0] indicates that the user arrived at a place earlier than normal, with normal being
-   [0.0, 1.0, 0.0] and later than normal being [0.0, 0.0, 1.0].
+   Categorical feature that encodes if a user has arrived earlier, as usual, or later than usual
+   - returns: [Double] 3 count in size, where [1.0, 0.0, 0.0] indicates that the user arrived at a place
+   earlier than normal, with normal being [0.0, 1.0, 0.0] and later than normal being [0.0, 0.0, 1.0].
    */
   static func arrivalTiming(_ date: Date?, withPlaceId placeId: String?, name: String) -> SetFeature? {
     // TODO: Should probably test this for edge cases that might wraparound?
@@ -71,7 +71,7 @@ internal struct FeatureGenerator {
   }
 
   /**
-   SetFeature generator: different state of battery,
+   Different state of battery,
    - returns: [Double] 5 count long. 4 one-hot columns and a 5th double.
      first 4 bins indicate the battery states of,
      unknown, unplugged, charging, full
@@ -101,6 +101,12 @@ internal struct FeatureGenerator {
                       association: placeId)
   }
 
+  /**
+   Probability of arriving at a given placeID within specific future time spans.
+   - returns: [Double] 6 count long array of doubles.
+   Array values encode the predicted probability of arriving at placeId between now and 15 mins, 1 hr, 8 hrs, 16 hrs,
+   24 hrs, and longer.
+   */
   static func checkInOccurrences(withPlaceId placeId: String?, fromDate date: Date, name: String) -> SetFeature? {
     let bins = [0.0, 900.0, 3600.0, 28800.0, 57600.0, 86400.0]
     guard
@@ -116,6 +122,12 @@ internal struct FeatureGenerator {
                       association: placeId)
   }
 
+  /**
+   Probability of departing from a given placeID within specific future time spans.
+   - returns: [Double] 6 count long array of doubles.
+   Array values encode the predicted probability of departing from placeId between now and 15 mins, 1 hr, 8 hrs, 16 hrs,
+   24 hrs, and longer.
+   */
   static func checkOutOccurrences(withPlaceId placeId: String?, fromDate date: Date, name: String) -> SetFeature? {
     let bins = [0.0, 900.0, 3600.0, 28800.0, 57600.0, 86400.0]
     guard
@@ -132,7 +144,8 @@ internal struct FeatureGenerator {
   }
 
   /**
-   SetFeature Generator: relative frequency for 3-hour bin in the day
+   Relative frequency for 3-hour bin in the day. This feature breaks the day into 3 hour increments, and calculates
+   the predicted probability of a user dwelling at the given place during each 3-hour window.
    - returns: [Double] 8 count in size, each bin is a 3 hour segment
    e.g. [0.0, 0.0, 0.0, 0.6, 0.4, 0.0, 0.0, 0.0] indicates that
    60% of occurrences happen between 9-12, 40% between 12-3
@@ -158,7 +171,7 @@ internal struct FeatureGenerator {
   }
 
   /**
-   SetFeature Generator: Categorical feature that encodes if a user has left earlier, as usual, or later than normal
+   Categorical feature that encodes if a user has left earlier, as usual, or later than normal
    e.g. [1.0, 0.0, 0.0] indicates that the user departed a place earlier than normal, with normal being
    [0.0, 1.0, 0.0] and later than normal being [0.0, 0.0, 1.0].
    */
@@ -181,6 +194,11 @@ internal struct FeatureGenerator {
                       association: placeId)
   }
 
+  /**
+   Encodes the predicted remaining duration at a given id based on the current observed duration.
+   - returns: [Double] 5 count in size with predicted probabilities of dwelling at a given id for an additional
+   15 min, 1 hr, 8 hrs, 16 hrs, and longer.
+   */
   static func dwellDuration(_ duration: TimeInterval?, withPlaceId placeId: String?, name: String) -> SetFeature? {
     let bins = [0.0, 900.0, 3600.0, 28800.0, 57600.0]
     guard
@@ -197,26 +215,36 @@ internal struct FeatureGenerator {
                       association: placeId)
   }
 
+  /**
+   Encodes the start time of user dwelling at a given place.
+   - returns: [Double] 38 count in size with the first 12 values encode the month (where Jan is 0), the next 7 encode
+   the weekday (where Sun is 0), the next 12 encode the clock-face hour, with midnight and noon being 0, the next two
+   encode AM/PM (with AM being 0), and the final 6 encode 10-minute intervals of the hour.
+   e.g. [0.0, 1.0, 0.0, 0.0, 0.0, 0.0] indicates 20 mins past the hour.
+   - returns: [Double] ...
+   */
   static func dwellEnd(_ end: Date?, withPlaceId placeId: String?, name: String) -> SetFeature? {
-    guard
-      let placeId = placeId,
-      let end = end
-      else { return nil }
-    return BasicFeatureGenerator.feature(fromDate: end,
-                                         name: name,
-                                         association: placeId)
+    guard let placeId = placeId, let end = end else { return nil }
+    return BasicFeatureGenerator.feature(fromDate: end, name: name, association: placeId)
   }
 
+  /**
+   Encodes the start time of user dwelling at a given place.
+   - returns: [Double] 38 count in size with the first 12 values encode the month (where Jan is 0), the next 7 encode
+   the weekday (where Sun is 0), the next 12 encode the clock-face hour, with midnight and noon being 0, the next two
+   encode AM/PM (with AM being 0), and the final 6 encode 10-minute intervals of the hour.
+   e.g. [0.0, 1.0, 0.0, 0.0, 0.0, 0.0] indicates 20 mins past the hour.
+   */
   static func dwellStart(_ start: Date?, withPlaceId placeId: String?, name: String) -> SetFeature? {
-    guard
-      let placeId = placeId,
-      let start = start
-      else { return nil }
-    return BasicFeatureGenerator.feature(fromDate: start,
-                                         name: name,
-                                         association: placeId)
+    guard let placeId = placeId, let start = start else { return nil }
+    return BasicFeatureGenerator.feature(fromDate: start, name: name, association: placeId)
   }
 
+  /**
+   Encodes the proportion of time a user spends at a given place between 11 am and 3 pm.
+   - returns: [Double] 1 count in size
+   e.g. [0.5] indicates that the user spends about 50% of their time at a given location in the middle of the day.
+   */
   static func elevenToThreeProportion(withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard
       let placeId = placeId,
@@ -231,7 +259,7 @@ internal struct FeatureGenerator {
   }
 
   /**
-   SetFeature Generator: Categorical feature that encodes if user is at a place longer than their normal dwell times
+   Categorical feature that encodes if user is at a place longer than their normal dwell times.
    - returns: [Double] 1 count in size
    e.g. [1.0] indicates that the user is currently dwelling at a place longer than 95% of previous dwell times
    */
@@ -256,7 +284,7 @@ internal struct FeatureGenerator {
   }
 
   /**
-   SetFeature Generator: returns single 1-hot if it is the weekend
+   Returns single 1-hot encoding if it is the weekend or not.
    - returns: [Double] 1 count in size
    e.g. [1.0] indicates that current date is Sat or Sun
    */
@@ -278,10 +306,10 @@ internal struct FeatureGenerator {
   }
 
   /**
-   Returns the fraction,
-   - parameter withTransitionState: current arrival state containing current duration
-   - parameter withPlaceId: current checked in place
-   - returns: SetFeature containing 1. Median Known Dwell / 24h and 2. Current Dwell / Median Known Dwell
+   Returns the median dwell time for a given id, as well as the fraction of the day that this dwell time encompasses.
+   This is used primarily as an input to other SetFeatures.
+   - returns: [Double] of 2 count, with the first component storing the median known dwell time / 24hr period, and
+   the second component stores the current dwell time divided by the median known dwell time.
    */
   static func medianDwellTime(withDuration duration: TimeInterval?, withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard
@@ -302,6 +330,11 @@ internal struct FeatureGenerator {
                       association: placeId)
   }
 
+  /**
+   Returns the proportion of the overall time spent at location id between 9 and 5. This is useful for calculating
+   things like 'workplaces', daytime activities, etc. This is used primarily as an input to other SetFeatures.
+   - returns: [Double] of 1 count, which contains the cumulative probability of dwelling at location id between 9 and 5.
+   */
   static func nineToFiveProportion(withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard
       let placeId = placeId,
@@ -316,9 +349,9 @@ internal struct FeatureGenerator {
   }
 
   /**
-   SetFeature Generator: returns 1-hot for each 4 parts of day,
-   - returns: [Double] 1 hot encoded, Morning, Afternoon, Evening, Night
-   e.g. [1.0, 0.0, 0.0, 0.0] indicates that current datetime is Morning
+   Returns 1-hot for each 4 parts of day
+   - returns: [Double] 1-hot encoding for each 4 parts of day: Morning, Afternoon, Evening, Night
+   e.g. [1.0, 0.0, 0.0, 0.0] indicates that current datetime is Morning﻿
    */
   static func partOfDay(fromDate date: Date, name: String) -> SetFeature? {
     guard
@@ -345,8 +378,9 @@ internal struct FeatureGenerator {
   }
 
   /**
-   SetFeature Generator
-   - returns rankInboundPercentile: rank of inbound transtions relative to all other places
+   Rank of inbound transitions relative to all other places. This is one of Set's 'magic' features, that is
+   more useful as part of other features than as a feature on its own.
+   - returns: [Double] of 1 count representing the rank inbound transition percentile for a given place.
    */
   static func placeRankInboundTransitionsPercentile(withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard
@@ -360,23 +394,25 @@ internal struct FeatureGenerator {
   }
 
   /**
-   SetFeature Generator
-   - returns rankMassPercentile: rank of mass relative to all other places
+   The rank total duration percentile for a given id. This is useful for getting a sense of which duration
+   histogram represents the most time spent at a given location/id.
+   - returns: [Double] of 1 count, with the rank of total dwell time at a given place relative to all other places
    */
-  static func placeRankMassPercentile(withPlaceId placeId: String?, name: String) -> SetFeature? {
+  static func rankTotalDurationPercentile(withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard
       let placeId = placeId,
-      let rankMassPercentile = SetSDK.instance.placesSketch.rankMassPercentile(forId: placeId)
+      let rankTotalDurationPercentile = SetSDK.instance.durationsSketch.rankTotalDurationPercentile(forId: placeId)
       else { return nil }
-    return BasicFeatureGenerator.feature(fromDoubles: [rankMassPercentile],
+    return BasicFeatureGenerator.feature(fromDoubles: [rankTotalDurationPercentile],
                                          name: name,
-                                         header: ["percentile"],
+                                         header: ["rank_duration_percentile"],
                                          association: placeId)
   }
 
   /**
-   SetFeature Generator
-   - returns rankOutboundPercentile: rank of outbound transtions relative to all other places
+   Rank of outbound transitions relative to all other places. This is one of Set's 'magic' features, that is
+   more useful as part of other features than as a feature on its own.
+   - returns: [Double] of 1 count representing the rank outbound transition percentile for a given place.
    */
   static func placeRankOutboundTransitionsPercentile(withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard
@@ -390,7 +426,7 @@ internal struct FeatureGenerator {
   }
 
   /**
-  SetFeature Generator: Categorical feature that encodes if user is at a place outside their normal times
+  Categorical feature that encodes if user is at a place outside their normal times
   - returns: [Double] 3 count in size
   e.g. [1.0, 0.0, 0.0] indicates that the user is currently dwelling at a place earlier than normal, with normal being
   [0.0, 1.0, 0.0] and later than normal being [0.0, 0.0, 1.0].
@@ -411,7 +447,10 @@ internal struct FeatureGenerator {
   }
 
   /**
-   SetFeature Generator
+   Whether or not the user is in a 'reachable' state (i.e., has wifi or cell connnectivity)
+   - returns [Double] 2 count in size. Two 'flags', one for wifi and one for cell (wwan). In both cases, 0 indicates
+   no connectivity and 1 indicates connectivity. e.g., [0, 1] indicates that the user has cell connectivity but not
+   wifi.
    - returns wifi: 0 if no wifi, 1 if wifi connection
    - returns cell: 0 if no cell, 1 if cell connection
    */
@@ -431,7 +470,7 @@ internal struct FeatureGenerator {
   }
 
   /**
-   SetFeature Generator: relative frequency for each day-bin
+   Relative frequency of occurrences at a given place for each day of the week.
    - returns: [Double] 7 count in size, each bin is a single day of week, sunday first
    e.g. [0.0, 0.0, 0.3, 0.6, 0.1, 0.0, 0.0] indicates that
    30% of visits happen on Tue, 60% on Wed, 10% on Thur

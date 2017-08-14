@@ -2,6 +2,9 @@ import Foundation
 
 extension Durations {
 
+  /// Compute duration probabilities for a given id using the specified duration bins starting at the current duration.
+  /// This will produce a tuple of arrays with the first representing duration bins, and the second representing
+  /// probabilities of a user dwelling at id for a duration + bin[i] (i < bins.count) length of time.
   func encode(id: String, duration: Double, bins: [Double]) -> ([Double], [Double])? {
     var values = Array.init(repeating: 0.0, count: bins.count)
     var results = Array.init(repeating: -0.5, count: bins.count)
@@ -16,6 +19,8 @@ extension Durations {
     return (values, results)
   }
 
+  /// Compute median dwell time for a given id, and use this to compute the fraction of the day that this dwell
+  /// time encompasses. This is used primarily as an input to other SetFeatures.
   func median(id: String) -> ([Double], [Double])? {
     guard
       let hist = self.find(byAssociation: id),
