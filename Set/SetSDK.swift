@@ -72,7 +72,7 @@ public struct Configuration {
     self.resetRealm = resetRealm
     self.wifiProvider = wifiProvider
   }
-  
+
   internal func subjectId(forTokenScope tokenScope: TokenScope) -> String? {
     switch tokenScope {
     case .client:
@@ -133,7 +133,7 @@ public class SetSDK {
 
   internal lazy private(set) var permissionsManager: PermissionsManager = PermissionsManager(userInfo: self.latestUserInfo)
 
-  internal var wifiVisitsProvider: WifiVisitsProvider = WifiVisits() //WifiVisitsDummyProvider()
+  internal var wifiVisitsProvider: WifiVisitsProvider = WifiVisits()
 
   private var reachabilityService: ReachabilityService!
   private var syncPoints: SyncPoints!
@@ -150,6 +150,13 @@ public class SetSDK {
 
   internal func registeredForPushNotifications(withToken token: String) {
     pendingDeviceToken.value = token
+  }
+
+  internal func refreshRecipes() {
+    apiClient.getRecipes().subscribe(onNext: { [weak self] handlers in
+      self?.contextManager.registerRemoteHandlers(handlers: handlers)
+      self?.pushReceived.onNext(())
+    }).disposed(by: disposeBag)
   }
 
   internal func getPoints() -> Observable<([Point], RealmChangeset?)> {
@@ -231,6 +238,9 @@ public class SetSDK {
         self?.startModel(withConfiguration: configuration)
         DispatchQueue.main.async {
           completion(nil)
+
+          // Get latest recipes on launch
+          self?.refreshRecipes()
         }
       }, onError: { error in
         if case NetworkError.statusCode(let response, _) = error, response.statusCode == 401 || response.statusCode == 403 || response.statusCode == 404 {
@@ -302,7 +312,6 @@ public class SetSDK {
       .disposed(by: disposeBag)
 
     // This should run always. Since it will keep updating our WifiLocations with geo when available
-    // TODO: This should sketch should sync to the server for sure
     let wifiLocationAdditions = Observable.combineLatest(self.locationState.currentState.asObservable(), wifiVisitsProvider.latestWifiRecord.asObservable())
       .filter { $0.1 != nil }
       .map { (currentState, wifiRecord) in
@@ -344,9 +353,6 @@ public class SetSDK {
       .bind(onNext: { event in
         if let wifiLocation = self.wifiLocations.find(byBSSID: event.bssid) {
           self.wifiLocationState.update(withEvent: event, onWifi: wifiLocation)
-        }
-        else {
-          print("Wifi events should always come after state changes in Visit provider")
         }
       }).disposed(by: disposeBag)
 
@@ -559,10 +565,9 @@ public class SetSDK {
       // Persist labels
       labelsSketchUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
-      /* Wifi Persistence */
-      //--------------------------------------------------------------------------------------
       // Persist wifiLocations
       wifiLocationUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
       // Persist wifi visit state to local storage
       wifiVisitsProvider.arrivalWifiRecord.asObservable()
         .filter { $0 != nil }.map { $0! }
@@ -578,7 +583,6 @@ public class SetSDK {
             mapper.realm.delete(mapper.realm.objects(RealmWifiRecord.self))
           }
         }).addDisposableTo(disposeBag)
-      /* End Wifi PErsistence */
 
       // Persist place updates to local storage
       placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -592,7 +596,7 @@ public class SetSDK {
       // Persist activity record provider data (new ActivityRecords)
       activityRecordProvider.updates.observeOn(MainScheduler.instance).subscribe(mapper.bulkWriter()).addDisposableTo(disposeBag)
 
-      // Persist trip monitor route and activity updates (new and changed Points, changed ActivityRecords)
+      // Persist trip monitor route and activity updates (changed Points, changed ActivityRecords)
       locationState.tripMonitor.routeUpdates.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
       locationState.tripMonitor.activityUpdates.asObservable().observeOn(MainScheduler.instance).subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
@@ -735,6 +739,20 @@ public class SetSDK {
       })
       .disposed(by: disposeBag)
 
+    // Trigger server-side context events
+    //--------------------------------------------------------------------------------------
+    contextManager.events
+      .withLatestFrom(reachabilityService.reachability) { $0 }
+      .filter { _, reachabilityStatus in
+        guard case .reachable = reachabilityStatus else { return false }
+        return true
+      }
+      .flatMap { [weak self] event, _ -> Observable<Void> in
+        return self?.apiClient.matchRecipe(withId: event.0, event: event.1) ?? Observable.empty()
+      }
+      .subscribe()
+      .disposed(by: disposeBag)
+
     // Start the visits provider
     //--------------------------------------------------------------------------------------
     configuration.visitsProvider.start()
@@ -743,9 +761,6 @@ public class SetSDK {
     featureManager.onNext { [weak self] state in
       self?.contextManager.next(state)
     }
-
-    // Tick on launch
-    pushReceived.onNext(())
   }
 
   private func createModelComponents() {

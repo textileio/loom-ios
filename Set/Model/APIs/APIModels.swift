@@ -528,4 +528,31 @@ public enum Context {
 public struct ContextEvent {
   let type: EventType
   let created: Date
+
+  internal func toJSON() -> [String: Any] {
+    var json: [String: Any] = [
+      "created": created.milliseconds
+    ]
+    switch type {
+    case .start:
+      json["type"] = "start"
+    case .end:
+      json["type"] = "end"
+    case .data(let bounds, _):
+      json["type"] = "data"
+      let data: [String : Any] = [
+        "duration": bounds.duration ?? 0
+      ]
+      json["data"] = data
+    }
+    return json
+  }
+}
+
+public enum EventConstraint {
+  case lessThan(count: Int, event: String, window: TimeInterval)
+  case lessThanOrEqual(count: Int, event: String, window: TimeInterval)
+  case equal(count: Int, event: String, window: TimeInterval)
+  case greaterThanOrEqual(count: Int, event: String, window: TimeInterval)
+  case greaterThan(count: Int, event: String, window: TimeInterval)
 }

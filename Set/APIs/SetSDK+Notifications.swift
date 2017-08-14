@@ -20,7 +20,11 @@ public extension SetSDK {
       completionHandler(.noData)
       return
     }
-    SetSDK.instance.pushReceived.onNext(())
+    if userInfo["recipesAvailable"] as? Bool == true {
+      SetSDK.instance.refreshRecipes()
+    } else {
+      SetSDK.instance.pushReceived.onNext(())
+    }
     completionHandler(.newData)
     SetSDK.instance.notifier.displayNotification(body: "Silent push received")
   }

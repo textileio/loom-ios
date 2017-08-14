@@ -5,7 +5,7 @@ extension ObservableType where Self.E == (WifiRecord, String?) {
   func updateSketch(wifiLocations wifiLocationsSketch: WifiLocations) -> Observable<SketchUpdate<WifiLocation>> {
     return self
       .flatMap { (wifiRecord, clusterId) -> Observable<SketchUpdate<WifiLocation>> in
-        return Observable.from( wifiLocationsSketch.add(wifiRecord, clusterId: clusterId) )
+        return Observable.from(optional: wifiLocationsSketch.add(wifiRecord, clusterId: clusterId))
     }
   }
 }

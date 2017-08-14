@@ -9,6 +9,8 @@ enum SetAPI {
   case refreshToken(expiredToken: String, refreshToken: String)
   case uploadPoints(clientId: String, userId: String, pointsJSON: [[String: Any]])
   case uploadActivities(clientId: String, userId: String, recordsJSON: [[String: Any]])
+  case getRecipes(clientId: String, userId: String)
+  case matchRecipe(clientId: String, userId: String, recipeId: String, eventJSON: [String : Any])
   case getPoints(clientId: String, userId: String, start: Date, stop: Date)
   case getActivities(clientId: String, userId: String, start: Date, stop: Date)
   case syncSketches(clientId: String, userId: String, actionsJSON: [[String: Any]])
@@ -37,6 +39,10 @@ extension SetAPI {
       return "/applications/\(clientId)/users/\(userId)/touch"
     case .refreshToken:
       return "/auth/access_token"
+    case .getRecipes(let clientId, let userId):
+      return "/applications/\(clientId)/users/\(userId)/recipes"
+    case .matchRecipe(let clientId, let userId, let recipeId, _):
+      return "/applications/\(clientId)/users/\(userId)/recipes/\(recipeId)/match"
     case .uploadPoints(let clientId, let userId, _), .getPoints(let clientId, let userId, _, _):
       return "/applications/\(clientId)/users/\(userId)/points"
     case .uploadActivities(let clientId, let userId, _), .getActivities(let clientId, let userId, _, _):
@@ -50,9 +56,9 @@ extension SetAPI {
     switch self {
     case .registerUser, .registerDeviceToken, .uploadPoints, .uploadActivities:
       return .put
-    case .registerClient, .createUser, .touchUser, .refreshToken, .syncSketches:
+    case .registerClient, .createUser, .touchUser, .refreshToken, .syncSketches, .matchRecipe:
       return .post
-    case .getPoints, .getActivities:
+    case .getRecipes, .getPoints, .getActivities:
       return .get
     }
   }
@@ -89,6 +95,10 @@ extension SetAPI {
       return [
         "activities": recordsJSON
       ]
+    case .getRecipes:
+      return nil
+    case .matchRecipe(_, _, _, let eventJSON):
+      return eventJSON
     case .getPoints(_, _, let start, let stop):
       return [
         "start": Int(start.timeIntervalSince1970 * 1000),
@@ -121,7 +131,7 @@ extension SetAPI {
       return .none
     case .registerUser, .createUser:
       return .client
-    case .registerDeviceToken, .touchUser, .uploadPoints, .getPoints, .uploadActivities, .getActivities, .syncSketches:
+    case .registerDeviceToken, .touchUser, .uploadPoints, .getRecipes, .matchRecipe, .getPoints, .uploadActivities, .getActivities, .syncSketches:
       return .user
     default:
       return .none

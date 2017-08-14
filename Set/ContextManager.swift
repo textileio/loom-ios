@@ -4,6 +4,10 @@ import CoreLocation
 
 internal final class ContextManager {
 
+  lazy private(set) var events: Observable<(String, ContextEvent)> = self.eventsSubject.asObservable()
+
+  private let eventsSubject = PublishSubject<(String, ContextEvent)>()
+
   lazy private(set) var stateCollection: Observable<ContextStateCollection> = self.latestStateCollection
     .asObservable()
     .filter { $0 != nil }
@@ -50,6 +54,39 @@ internal final class ContextManager {
     }
   }
 
+  /// Registers remote ContextHandlers describing conditions when met, will notify the caller
+  /// by calling callback. Registering a ContextHandler with an id that has already
+  /// been registered will replace the previously registered ContextHandler if it's updated field
+  /// is greater than the existing one.
+  ///
+  /// - Parameters:
+  ///   - handlers: ContextHandlers
+  func registerRemoteHandlers(handlers: [ContextHandler]) {
+    var update = SketchUpdate<ContextHandler>()
+
+    // Handle deletions
+    let newHandlerIds = handlers.map { $0.id }
+    for (id, handler) in self.handlers where !newHandlerIds.contains(id) {
+      self.handlers.removeValue(forKey: id)
+      update.removed.insert(handler)
+    }
+
+    // Handle changes and additions
+    for handler in handlers {
+      if let existing = self.handlers[handler.id] {
+        guard handler.updated > existing.updated else { continue }
+        self.handlers[handler.id] = handler
+        update.changed.insert(handler)
+      } else {
+        self.handlers[handler.id] = handler
+        update.added.insert(handler)
+      }
+    }
+
+    // Send  update
+    latestHandlerUpdate.value = update
+  }
+
   /// Un-registers a ContextHandler. After un-registering, the associated callback will
   /// no longer be called.
   ///
@@ -59,28 +96,35 @@ internal final class ContextManager {
 
     guard let handler = handlers[id] else { return }
 
+    // Remove the handler
+    handlers.removeValue(forKey: id)
+
     // Send removal update
     var update = SketchUpdate<ContextHandler>()
     update.removed.insert(handler)
     latestHandlerUpdate.value = update
-
-    // Finally, remove the handler
-    handlers.removeValue(forKey: id)
   }
 
-  /// Un-registers all registered ContextHandlers and their associated callbacks
-  func unregisterAllHandlers() {
-    registry.removeAll()
+  /// Un-registers all locally registered ContextHandlers and their associated callbacks
+  func unregisterAllLocalHandlers() {
 
-    // Send removal updates
-    for (_, handler) in handlers {
+    // Gather local handler ids
+    var localHandlerIds: [String] = []
+    for (id, handler) in handlers where !handler.remote {
+      localHandlerIds.append(id)
+    }
+
+    // Remove them from the registry and handlers
+    for id in localHandlerIds {
+      registry.removeValue(forKey: id)
+      handlers.removeValue(forKey: id)
+
+      // Send removal updates
+      guard let handler = handlers[id] else { continue }
       var update = SketchUpdate<ContextHandler>()
       update.removed.insert(handler)
       latestHandlerUpdate.value = update
     }
-
-    // Finally, remove all handlers
-    handlers.removeAll()
   }
 
   /// Returns a Bool indicating whether or not the _any_ of the provided contexts are matched.
@@ -305,8 +349,7 @@ internal final class ContextManager {
 
     // Handle place states
     if case .place(let place, let start, _) = SetSDK.instance.locationState.currentState.value {
-      var label = ""
-      if let known = SetSDK.instance.labelsSketch.find(byAssociation: place.id).first { label = known.text }
+      let label = SetSDK.instance.labelsSketch.find(byAssociation: place.id).first.flatMap { $0.text }
       let place = Place(id: place.id,
                         location: CLLocationCoordinate2D(latitude: place.median[1],
                                                          longitude: place.median[0]),
@@ -367,8 +410,7 @@ internal final class ContextManager {
     }
 
     if case .trip(let start, let place, _) = SetSDK.instance.locationState.currentState.value {
-      var label = ""
-      if let known = SetSDK.instance.labelsSketch.find(byAssociation: place.id).first { label = known.text }
+      let label = SetSDK.instance.labelsSketch.find(byAssociation: place.id).first.flatMap { $0.text }
       let place = Place(id: place.id,
                         location: CLLocationCoordinate2D(latitude: place.median[1],
                                                          longitude: place.median[0]),
@@ -666,17 +708,21 @@ internal final class ContextManager {
         updated.notifyStartAfter = nil
       }
 
+      // Update the global handler reference
+      handlers[id] = updated
+
       // Send change update
       var update = SketchUpdate<ContextHandler>()
       update.changed.insert(updated)
       latestHandlerUpdate.value = update
-
-      handlers[id] = updated
     }
   }
 
   private func trigger(eventType: EventType, handler: ContextHandler) {
-    guard let callback = registry[handler.id] else { return }
-    callback(ContextEvent(type: eventType, created: Date()))
+    let event = ContextEvent(type: eventType, created: Date())
+    if let callback = registry[handler.id] {
+      callback(event)
+    }
+    eventsSubject.onNext((handler.id, event))
   }
 }

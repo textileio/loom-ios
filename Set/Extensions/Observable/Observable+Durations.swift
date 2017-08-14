@@ -46,18 +46,6 @@ extension ObservableType where Self.E == [(updated: String, removed: String)] {
 }
 
 extension ObservableType where Self.E == SketchUpdate<Cluster> {
-//
-//  func syncMerges(to durationsSketch: Durations) -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
-//    var sketch = durationsSketch
-//    return self
-//      .flatMap { placesSketchUpdate -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
-//        let mergeDurationUpdates = placesSketchUpdate.merged.map { merge in
-//          return sketch.merge(merge.updated.id, withId: merge.removed.id)
-//        }
-//        return Observable.from(mergeDurationUpdates)
-//      }
-//  }
-
   func syncRemovals(to durationsSketch: Durations) ->  Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
     var sketch = durationsSketch
     return self
