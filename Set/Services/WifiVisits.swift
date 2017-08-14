@@ -14,7 +14,6 @@ class WifiVisits: NSObject, WifiVisitsProvider {
   let eventsVariable = Variable<WifiVisitsEvent?>(nil)
 
   func start() {
-    self.update()
   }
 
   func stop() {
