@@ -11,10 +11,10 @@ class SyncPoints: Updatable {
 
   private let disposeBag = DisposeBag()
 
-  private let MinBatchSize = 50
-  private let MinBatchSizeNoBattery = 4000
-  private let MinBatchSizeNoWifi = 6000
-  private let MinBatchSizeNoBatteryNoWifi = 8000
+  private let MinBatchSize = 1
+  private let MinBatchSizeNoBattery = 1
+  private let MinBatchSizeNoWifi = 1
+  private let MinBatchSizeNoBatteryNoWifi = 1
   private let MaxBatchSize = 100
   
   private lazy var syncPointsAction: Action<Void, Void> = Action(
