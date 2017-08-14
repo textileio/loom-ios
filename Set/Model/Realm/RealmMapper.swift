@@ -903,51 +903,50 @@ extension Context: Persistable {
     case "any":
       self = .any
     case "arrivedAt":
-      let normality = TimeNormality(rawValue: persisted.typeC) ?? .any
+      let namedConstraints: [String] = persisted.typeC.components(separatedBy: ",")
+      let constraints = namedConstraints.map { Constraint(rawValue: $0) ?? Constraint.any }
       switch persisted.typeB {
       case "home":
-        self = .arrivedAt(type: .home, normality: normality)
+        self = .arrivedAt(type: .home, constraints: constraints)
       case "work":
-        self = .arrivedAt(type: .work, normality: normality)
+        self = .arrivedAt(type: .work, constraints: constraints)
       case "any":
-        self = .arrivedAt(type: .any, normality: normality)
+        self = .arrivedAt(type: .any, constraints: constraints)
       case "location":
-        self = .arrivedAt(type: .location(location: CLLocation(latitude: persisted.locationAY,
-                                                               longitude: persisted.locationAX)),
-                          normality: normality)
+        let location = CLLocation(latitude: persisted.locationAY, longitude: persisted.locationAX)
+        self = .arrivedAt(type: .location(location: location), constraints: constraints)
       default:
         self = .any
       }
     case "departedFrom":
-      let normality = TimeNormality(rawValue: persisted.typeC) ?? .any
+      let namedConstraints: [String] = persisted.typeC.components(separatedBy: ",")
+      let constraints = namedConstraints.map { Constraint(rawValue: $0) ?? Constraint.any }
       switch persisted.typeB {
       case "home":
-        self = .departedFrom(type: .home, normality: normality)
+        self = .departedFrom(type: .home, constraints: constraints)
       case "work":
-        self = .departedFrom(type: .work, normality: normality)
+        self = .departedFrom(type: .work, constraints: constraints)
       case "any":
-        self = .departedFrom(type: .any, normality: normality)
+        self = .departedFrom(type: .any, constraints: constraints)
       case "location":
-        self = .departedFrom(type: .location(location: CLLocation(latitude: persisted.locationAY,
-                                                                  longitude: persisted.locationAX)),
-                             normality: normality)
+        let location = CLLocation(latitude: persisted.locationAY, longitude: persisted.locationAX)
+        self = .departedFrom(type: .location(location: location), constraints: constraints)
       default:
         self = .any
       }
     case "atPlace":
-      let timeNormality = TimeNormality(rawValue: persisted.typeC) ?? .any
-      let durationNormality = DurationNormality(rawValue: persisted.typeD) ?? .any
+      let namedConstraints: [String] = persisted.typeC.components(separatedBy: ",")
+      let constraints = namedConstraints.map { Constraint(rawValue: $0) ?? Constraint.any }
       switch persisted.typeB {
       case "home":
-        self = .atPlace(type: .home, timeNormality: timeNormality, durationNormality: durationNormality)
+        self = .atPlace(type: .home, constraints: constraints)
       case "work":
-        self = .atPlace(type: .work, timeNormality: timeNormality, durationNormality: durationNormality)
+        self = .atPlace(type: .work, constraints: constraints)
       case "any":
-        self = .atPlace(type: .any, timeNormality: timeNormality, durationNormality: durationNormality)
+        self = .atPlace(type: .any, constraints: constraints)
       case "location":
-        self = .atPlace(type: .location(location: CLLocation(latitude: persisted.locationAY,
-                                                             longitude: persisted.locationAX)),
-                        timeNormality: timeNormality, durationNormality: durationNormality)
+        let location = CLLocation(latitude: persisted.locationAY, longitude: persisted.locationAX)
+        self = .atPlace(type: .location(location: location), constraints: constraints)
       default:
         self = .any
       }
@@ -1053,7 +1052,7 @@ extension Context: Persistable {
     switch self {
     case .any:
       model.typeA = "any"
-    case let .arrivedAt(type, normality):
+    case let .arrivedAt(type, constraints):
       model.typeA = "arrivedAt"
       switch type {
       case .home:
@@ -1067,8 +1066,8 @@ extension Context: Persistable {
         model.locationAX = location.coordinate.longitude
         model.locationAY = location.coordinate.latitude
       }
-      model.typeC = normality.rawValue
-    case let .departedFrom(type, normality):
+      model.typeC = constraints.map { $0.rawValue }.joined(separator: ",")
+    case let .departedFrom(type, constraints):
       model.typeA = "departedFrom"
       switch type {
       case .home:
@@ -1082,8 +1081,8 @@ extension Context: Persistable {
         model.locationAX = location.coordinate.longitude
         model.locationAY = location.coordinate.latitude
       }
-      model.typeC = normality.rawValue
-    case let .atPlace(type, timeNormality, durationNormality):
+      model.typeC = constraints.map { $0.rawValue }.joined(separator: ",")
+    case let .atPlace(type, constraints):
       model.typeA = "departedFrom"
       switch type {
       case .home:
@@ -1097,8 +1096,7 @@ extension Context: Persistable {
         model.locationAX = location.coordinate.longitude
         model.locationAY = location.coordinate.latitude
       }
-      model.typeC = timeNormality.rawValue
-      model.typeD = durationNormality.rawValue
+      model.typeC = constraints.map { $0.rawValue }.joined(separator: ",")
     case let .onTrip(type, from, to):
       model.typeA = "onTrip"
       model.typeB = type.rawValue
@@ -1136,11 +1134,11 @@ extension Context: Persistable {
       model.typeA = "notOnCell"
     case .reachable:
       model.typeA = "reachable"
-    case .notReachable:
+    case .unreachable, .notReachable:
       model.typeA = "notReachable"
     case .pluggedIn:
       model.typeA = "pluggedIn"
-    case .notPluggedIn:
+    case .unplugged, .notPluggedIn:
       model.typeA = "notPluggedIn"
     case .moving:
       model.typeA = "moving"
@@ -1162,9 +1160,9 @@ extension Context: Persistable {
       model.typeA = "automotive"
     case .notAutomotive:
       model.typeA = "notAutomotive"
-    case .weekend:
+    case .weekend, .notWeekday:
       model.typeA = "weekend"
-    case .notWeekend:
+    case .weekday, .notWeekend:
       model.typeA = "notWeekend"
     case .morning:
       model.typeA = "morning"
