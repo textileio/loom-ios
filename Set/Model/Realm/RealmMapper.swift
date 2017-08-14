@@ -1319,6 +1319,7 @@ extension ContextHandler: Persistable {
 
   func delete(persisted: RealmContextHandler) {
     persisted.context.forEach { $0.realm?.delete($0) }
+    persisted.eventConstraints.forEach { $0.realm?.delete($0) }
     persisted.realm?.delete(persisted)
   }
 }
