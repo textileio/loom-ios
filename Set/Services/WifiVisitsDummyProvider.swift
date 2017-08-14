@@ -2,7 +2,7 @@ import Foundation
 import CoreLocation
 import RxSwift
 
-func simulationWifiData (_ refDate: Double = 504576000.0) -> Array<WifiVisitsEvent> {
+func simulationWifiData (_ refDate: Double = 504576000.0) -> [WifiVisitsEvent] {
   return [
   WifiVisitsEvent.init(
     action: .arrive(time: Date(timeIntervalSinceReferenceDate: refDate).addingTimeInterval(60*60*0)),

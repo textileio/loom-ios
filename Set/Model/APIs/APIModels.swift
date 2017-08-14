@@ -3,10 +3,10 @@ import CoreLocation
 
 public struct Place {
   public let id: String
-  public let location: CLLocationCoordinate2D
+  public let location: CLLocationCoordinate2D?
   public let label: String?
 
-  init(id: String, location: CLLocationCoordinate2D, label: String? = nil) {
+  init(id: String, location: CLLocationCoordinate2D?, label: String? = nil) {
     self.id = id
     self.location = location
     self.label = label
@@ -241,8 +241,10 @@ public struct PlaceContextState: State {
     guard let state = state else { return dict }
     dict["\(state.name)"] = true
     dict["\(state.name)Duration"] = state.bounds.duration ?? 0
-    dict["\(state.name)Location"] = "\(state.place.location.latitude),\(state.place.location.longitude)"
     dict["\(state.name)Label"] = state.place.label ?? "unknown"
+    if let location = state.place.location {
+      dict["\(state.name)Location"] = "\(location.latitude),\(location.longitude)"
+    }
     return dict
   }
 }
@@ -268,8 +270,10 @@ public struct TripContextState: State {
     dict["\(state.name)Distance"] = state.trip.distance
     dict["\(state.name)Mode"] = state.trip.mode
     dict["\(state.name)Label"] = state.trip.label ?? "unknown"
-    dict["\(state.name)FromLocation"] = "\(state.trip.start.location.latitude),\(state.trip.start.location.longitude)"
     dict["\(state.name)FromLabel"] = state.trip.start.label ?? "unknown"
+    if let location = state.trip.start.location {
+      dict["\(state.name)FromLocation"] = "\(location.latitude),\(location.longitude)"
+    }
     return dict
   }
 }
@@ -542,4 +546,31 @@ public enum Context {
 public struct ContextEvent {
   let type: EventType
   let created: Date
+
+  internal func toJSON() -> [String: Any] {
+    var json: [String: Any] = [
+      "created": created.milliseconds
+    ]
+    switch type {
+    case .start:
+      json["type"] = "start"
+    case .end:
+      json["type"] = "end"
+    case .data(let bounds, _):
+      json["type"] = "data"
+      let data: [String : Any] = [
+        "duration": bounds.duration ?? 0
+      ]
+      json["data"] = data
+    }
+    return json
+  }
+}
+
+public enum EventConstraint {
+  case lessThan(count: Int, event: String, window: TimeInterval)
+  case lessThanOrEqual(count: Int, event: String, window: TimeInterval)
+  case equal(count: Int, event: String, window: TimeInterval)
+  case greaterThanOrEqual(count: Int, event: String, window: TimeInterval)
+  case greaterThan(count: Int, event: String, window: TimeInterval)
 }

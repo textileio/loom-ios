@@ -13,6 +13,7 @@ let baseRealmConfig = Realm.Configuration(
     RealmWifiDwellSummary.self,
     RealmWifiState.self,
     RealmPoint.self,
+    RealmLabel.self,
     RealmPlace.self,
     RealmBin.self,
     RealmHistogram.self,
@@ -31,6 +32,7 @@ let baseRealmConfig = Realm.Configuration(
     RealmTripContextState.self,
     RealmContextStateCollection.self,
     RealmContext.self,
+    RealmEventConstraint.self,
     RealmContextHandler.self,
     SyncAction.self
   ]
@@ -221,6 +223,22 @@ class RealmPlace: Object {
   dynamic var varianceY: Double = 0.0
   dynamic var latestPointCovariance: Double = 0.0
   dynamic var label: String?
+
+  override static func primaryKey() -> String? {
+    return "id"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+}
+
+class RealmLabel: Object {
+  dynamic var id: String = ""
+  dynamic var text: String = ""
+  dynamic var association: String = ""
+  dynamic var updated: Date = Date()
+  dynamic var created: Date = Date()
 
   override static func primaryKey() -> String? {
     return "id"
@@ -531,6 +549,7 @@ class RealmContextState: Object {
 
 class RealmPlaceContextState: RealmContextState {
   dynamic var placeId: String = ""
+  dynamic var withLocation: Int = 0
   dynamic var placeLocationX: Double = 0
   dynamic var placeLocationY: Double = 0
   dynamic var placeLabel: String?
@@ -616,10 +635,30 @@ class RealmContext: Object {
   }
 }
 
+class RealmEventConstraint: Object {
+  dynamic var id: String = ""
+  dynamic var type: String = ""
+  dynamic var count: Int = 0
+  dynamic var event: String = ""
+  dynamic var window: Double = 0
+
+  override static func primaryKey() -> String? {
+    return "id"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+}
+
 class RealmContextHandler: Object {
   dynamic var id: String = ""
   var context = List<RealmContext>()
   dynamic var delay: Double = 0
+  dynamic var type: String = ""
+  var eventConstraints = List<RealmEventConstraint>()
+  dynamic var remote: Bool = false
+  dynamic var updated: Int = 0
   dynamic var start: Date?
   dynamic var matchCount: Int = 0
   dynamic var notifyStartAfter: Date?
