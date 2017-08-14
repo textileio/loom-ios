@@ -630,6 +630,7 @@ public class SetSDK {
       // Create sync objects to sync raw data to server (only synced remotely if config says to)
       //--------------------------------------------------------------------------------------
       syncPoints = SyncPoints(configuration: configuration)
+      updatables.append(syncPoints)
       syncActivities = SyncActivities(configuration: configuration)
 
       // Subscribe sync writers to the sketches we are interested in persisting

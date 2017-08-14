@@ -2,7 +2,7 @@ import RealmSwift
 import RxSwift
 import UIKit
 
-class SyncPoints {
+class SyncPoints: Updatable {
   
   private let configuration: Configuration
   private let realm: Realm
@@ -23,19 +23,16 @@ class SyncPoints {
       return self.syncPoints()
     }
   )
+
+  func update() {
+    syncPointsAction.execute()
+  }
   
   init(configuration: Configuration) {
     self.configuration = configuration
     self.realm = try! Realm(configuration: configuration.realmConfig)
     self.apiClient = configuration.network.apiClient
     reachabilityService = try! DefaultReachabilityService()
-    
-    let points = realm.objects(RealmPoint.self)
-    Observable.of(collection: points)
-      .subscribe(onNext: { [weak self]  _ in
-        self?.syncPointsAction.execute()
-      })
-      .addDisposableTo(disposeBag)
   }
   
   private func syncPoints() -> Observable<Void> {
