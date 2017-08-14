@@ -349,8 +349,7 @@ internal final class ContextManager {
 
     // Handle place states
     if case .place(let place, let start, _) = SetSDK.instance.locationState.currentState.value {
-      var label = ""
-      if let known = SetSDK.instance.labelsSketch.find(byAssociation: place.id).first { label = known.text }
+      let label = SetSDK.instance.labelsSketch.find(byAssociation: place.id).first.flatMap { $0.text }
       let place = Place(id: place.id,
                         location: CLLocationCoordinate2D(latitude: place.median[1],
                                                          longitude: place.median[0]),
@@ -411,8 +410,7 @@ internal final class ContextManager {
     }
 
     if case .trip(let start, let place, _) = SetSDK.instance.locationState.currentState.value {
-      var label = ""
-      if let known = SetSDK.instance.labelsSketch.find(byAssociation: place.id).first { label = known.text }
+      let label = SetSDK.instance.labelsSketch.find(byAssociation: place.id).first.flatMap { $0.text }
       let place = Place(id: place.id,
                         location: CLLocationCoordinate2D(latitude: place.median[1],
                                                          longitude: place.median[0]),
