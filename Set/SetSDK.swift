@@ -742,7 +742,12 @@ public class SetSDK {
     // Trigger server-side context events
     //--------------------------------------------------------------------------------------
     contextManager.events
-      .flatMap { [weak self] event -> Observable<Void> in
+      .withLatestFrom(reachabilityService.reachability) { $0 }
+      .filter { _, reachabilityStatus in
+        guard case .reachable = reachabilityStatus else { return false }
+        return true
+      }
+      .flatMap { [weak self] event, _ -> Observable<Void> in
         return self?.apiClient.matchRecipe(withId: event.0, event: event.1) ?? Observable.empty()
       }
       .subscribe()
