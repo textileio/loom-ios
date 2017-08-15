@@ -355,8 +355,9 @@ public class SetSDK {
       .flatMap { Observable.from($0.removed) }
       .bind(onNext: wifiLocationState.handleRemove)
       .disposed(by: disposeBag)
-    
-    wifiVisitsProvider.events.share()
+
+    let wifiVisitEvents = wifiVisitsProvider.events.share()
+    wifiVisitEvents
       .bind(onNext: { event in
         if let wifiLocation = self.wifiLocations.find(byBSSID: event.bssid) {
           self.wifiLocationState.update(withEvent: event, onWifi: wifiLocation)
@@ -564,11 +565,11 @@ public class SetSDK {
       // Persist labels
       labelsSketchUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
+      // Persist wifi visit events
+      wifiVisitEvents.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
       // Persist wifiLocations
       wifiLocationUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-
-      // Persist wifi visit events
-      wifiVisitsProvider.events.share().subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist wifi visit state to local storage
       wifiVisitsProvider.arrivalWifiRecord.asObservable()
