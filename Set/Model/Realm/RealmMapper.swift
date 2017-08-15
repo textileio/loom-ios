@@ -854,6 +854,9 @@ extension ContextStateCollection: Persistable {
               atPlaceLate: persisted.atPlaceLate.flatMap { PlaceContextState.init(persisted: $0) },
               atPlaceNormalDuration: persisted.atPlaceNormalDuration.flatMap { PlaceContextState.init(persisted: $0) },
               atPlaceLonger: persisted.atPlaceLonger.flatMap { PlaceContextState.init(persisted: $0) },
+              atPlaceRarely: persisted.atPlaceRarely.flatMap { PlaceContextState.init(persisted: $0) },
+              atPlaceSometimes: persisted.atPlaceSometimes.flatMap { PlaceContextState.init(persisted: $0) },
+              atPlaceOften: persisted.atPlaceOften.flatMap { PlaceContextState.init(persisted: $0) },
               trip: persisted.trip.flatMap { TripContextState.init(persisted: $0) },
               wifi: persisted.wifi.flatMap { ContextState.init(persisted: $0) },
               cell: persisted.cell.flatMap { ContextState.init(persisted: $0) },
@@ -892,6 +895,9 @@ extension ContextStateCollection: Persistable {
     model.atPlaceLate = atPlaceLate.flatMap { $0.persistableRepresentation }
     model.atPlaceNormalDuration = atPlaceNormalDuration.flatMap { $0.persistableRepresentation }
     model.atPlaceLonger = atPlaceLonger.flatMap { $0.persistableRepresentation }
+    model.atPlaceRarely = atPlaceRarely.flatMap { $0.persistableRepresentation }
+    model.atPlaceSometimes = atPlaceSometimes.flatMap { $0.persistableRepresentation }
+    model.atPlaceOften = atPlaceOften.flatMap { $0.persistableRepresentation }
     model.trip = trip.flatMap { $0.persistableRepresentation }
     model.wifi = wifi.flatMap { $0.persistableRepresentation }
     model.cell = cell.flatMap { $0.persistableRepresentation }
