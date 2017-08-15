@@ -280,11 +280,11 @@ public class SetSDK {
     //---------------------------------------------------------------------------------------
 
     let locationData = configuration.routeProvider.locationData
-      .observeOn(Globals.mainAsyncScheduler)
+      .observeOn(MainScheduler.instance)
       .share()
 
     let visitsEvents = configuration.visitsProvider.events
-      .observeOn(Globals.mainAsyncScheduler)
+      .observeOn(MainScheduler.instance)
       .share()
 
     // 🍁
