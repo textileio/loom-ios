@@ -6,6 +6,7 @@ class WifiVisits: NSObject, WifiVisitsProvider {
 
   var arrivalWifiRecord = Variable<WifiRecord?>(nil)
   var latestWifiRecord = Variable<WifiRecord?>(nil)
+  var detectedPairs: Variable<(WifiRecord, WifiRecord)?> = Variable(nil)
 
   lazy private(set) var events: Observable<WifiVisitsEvent> = self.eventsVariable
     .asObservable()
@@ -14,7 +15,6 @@ class WifiVisits: NSObject, WifiVisitsProvider {
   let eventsVariable = Variable<WifiVisitsEvent?>(nil)
 
   func start() {
-    self.update()
   }
 
   func stop() {
@@ -58,7 +58,20 @@ class WifiVisits: NSObject, WifiVisitsProvider {
     SetSDK.instance.notifier.displayNotification(body: event.description)
   }
 
+  func sanitizeSSID(_ ssid: String) -> String {
+    var clean = ssid.lowercased()
+    for omit in [" ", "-", "_", "5g", "2.4g", "2.4", "5"] {
+      clean = clean.replacingOccurrences(of: omit, with: "")
+    }
+    return clean
+  }
+
+  func compareSSIDs(_ ssid1: String, _ ssid2: String) -> Bool {
+    return sanitizeSSID(ssid1) == sanitizeSSID(ssid2)
+  }
+
   func update() {
+    self.detectedPairs.value = nil // always goes back to nil
     guard let interfaces: NSArray = CNCopySupportedInterfaces() else { return }
     for interface in interfaces {
       guard
@@ -69,23 +82,21 @@ class WifiVisits: NSObject, WifiVisitsProvider {
       
       let newRecord = WifiRecord(bssid: bssid, ssid: ssid, recordDate: Date())
 
-      // If it doesn't match our last record:
-      // Emit a Departure
-      // Set our lastWifiRecord to nil (for simple next step)
-      if let latest = self.latestWifiRecord.value,
-         latest.bssid != newRecord.bssid {
-        self.depart()
-        return
-      }
-
-      // Any time the last record is nil:
-      // Emit an arrival
-      if self.latestWifiRecord.value == nil {
+      // See if we were at a different place last cycle
+      if let latest = self.latestWifiRecord.value, latest.bssid != newRecord.bssid {
+        // see if we are flipping between two access points of same wifi
+        if compareSSIDs(latest.ssid, newRecord.ssid) && newRecord.recordDate.timeIntervalSince(latest.recordDate) < 3600 {
+          // alert everyone downstream that a potential pair exists at the same location
+          self.detectedPairs.value = (latest, newRecord)
+        } else {
+          self.depart()
+        }
         self.arrive(arrival: newRecord)
-        return
+      } else if self.latestWifiRecord.value == nil {
+        self.arrive(arrival: newRecord)
+      } else {
+        self.latestWifiRecord.value = newRecord
       }
-
-      self.latestWifiRecord.value = newRecord
       return
     }
     // Whenever the record used to be set but is now nil:

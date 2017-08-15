@@ -10,6 +10,15 @@ extension ObservableType where Self.E == (WifiRecord, String?) {
   }
 }
 
+extension ObservableType where Self.E == (WifiRecord, WifiRecord) {
+  func updatePairs(wifiLocations wifiLocationsSketch: WifiLocations) -> Observable<SketchUpdate<WifiLocation>> {
+    return self
+      .flatMap { (first, second) -> Observable<SketchUpdate<WifiLocation>> in
+        return Observable.from(optional: wifiLocationsSketch.pair(first: first, second: second))
+    }
+  }
+}
+
 extension ObservableType where Self.E == SketchUpdate<Cluster> {
   func syncMerges(to wifiLocationsSketch: WifiLocations) -> Observable<SketchUpdate<WifiLocation>> {
     return self
