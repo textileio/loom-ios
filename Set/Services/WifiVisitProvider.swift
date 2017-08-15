@@ -36,9 +36,9 @@ struct WifiVisitsEvent: CustomStringConvertible {
   var eventType: String {
     switch action {
     case .arrive:
-      return "arrive"
+      return "arrival"
     case .depart:
-      return "depart"
+      return "departure"
     }
   }
 
