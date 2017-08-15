@@ -88,16 +88,14 @@ class WifiVisits: NSObject, WifiVisitsProvider {
         if compareSSIDs(latest.ssid, newRecord.ssid) && newRecord.recordDate.timeIntervalSince(latest.recordDate) < 3600 {
           // alert everyone downstream that a potential pair exists at the same location
           self.detectedPairs.value = (latest, newRecord)
-          // skip a depart this time and jump to an arrival
-          // it means we'll never get transitions between two similar wifi names
-          self.arrive(arrival: newRecord)
         } else {
-          // no pair found, trigger a depart + arrive so that we get the transition
           self.depart()
-          self.arrive(arrival: newRecord)
         }
+        self.arrive(arrival: newRecord)
       } else if self.latestWifiRecord.value == nil {
         self.arrive(arrival: newRecord)
+      } else {
+        self.latestWifiRecord.value = newRecord
       }
       return
     }
