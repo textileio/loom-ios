@@ -281,16 +281,10 @@ public class SetSDK {
 
     let locationData = configuration.routeProvider.locationData
       .observeOn(Globals.mainAsyncScheduler)
-      .do(onNext: { point in
-        print("GOT AN POINT")
-      })
       .share()
 
     let visitsEvents = configuration.visitsProvider.events
       .observeOn(Globals.mainAsyncScheduler)
-      .do(onNext: { event in
-        print("GOT AN EVENT - \(event)")
-      })
       .share()
 
     // 🍁
