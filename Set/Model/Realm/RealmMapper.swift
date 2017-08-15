@@ -33,7 +33,7 @@ extension UserInfo: Persistable {
 extension WifiLocation: Persistable {
 
   internal convenience init(persisted: RealmWifiLocation) {
-    self.init(bssid: persisted.bssid, ssid: persisted.ssid, recordDate: persisted.recordDate, clusterId: persisted.clusterId, id: persisted.id)
+    self.init(bssid: persisted.bssid, ssid: persisted.ssid, recordDate: persisted.recordDate, clusterId: persisted.clusterId, id: persisted.id, locationId: persisted.locationId)
   }
   // TODO: make specific versions for persistable types
   var persistableRepresentation: RealmWifiLocation {
@@ -43,6 +43,7 @@ extension WifiLocation: Persistable {
     location.ssid = ssid
     location.recordDate = recordDate
     location.clusterId = clusterId
+    location.locationId = locationId
     return location
   }
 

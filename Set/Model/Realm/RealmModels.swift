@@ -126,6 +126,7 @@ class RealmUserInfo: Object {
 }
 
 class RealmWifiLocation: Object {
+  dynamic var locationId: String = ""
   dynamic var id: String = ""
   dynamic var bssid: String = ""
   dynamic var ssid: String = ""
@@ -133,7 +134,7 @@ class RealmWifiLocation: Object {
   dynamic var recordDate: Date = Date()
 
   override static func primaryKey() -> String? {
-    return "id"
+    return "locationId"
   }
 
   override class func shouldIncludeInDefaultSchema() -> Bool {

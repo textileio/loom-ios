@@ -175,6 +175,7 @@ extension WifiLocation: Syncable {
 
   func toString() -> String? {
     var object: [String: Any] = [
+      "locationId": locationId,
       "id": id,
       "bssid": bssid,
       "ssid": ssid,
