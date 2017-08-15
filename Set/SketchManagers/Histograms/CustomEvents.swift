@@ -1,7 +1,7 @@
 import Foundation
 import RxSwift
 
-/// Used for the argument type of Occurrences.add()
+/// Used for the argument type of CustomEvents.add()
 struct CustomEventInput {
   let id: String
   let date: Date
@@ -14,9 +14,9 @@ struct CustomEventInput {
   }
 }
 
-/// Sketch of occurence histograms for each places
+/// Sketch of custom event histograms for each event type
 class CustomEvents: Histograms {
-  /// Collection of occurence histograms
+  /// Collection of custom event histograms
   var histograms: Set<Histogram>
 
   var latestHistBins = Variable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)?>(nil)
@@ -27,12 +27,12 @@ class CustomEvents: Histograms {
     .map { $0! }
 
   /**
-   Initializes a new collection of occurence histograms.
+   Initializes a new collection of custom event histograms.
 
    - Parameters:
    - histograms: A set of histograms to seed with
 
-   - Returns: A sketch of occurence histograms.
+   - Returns: A sketch of custom event histograms.
    */
   init(histograms: Set<Histogram> = []) {
     self.histograms = histograms
@@ -63,7 +63,7 @@ class CustomEvents: Histograms {
       histogram = h
       update.changed.insert(histogram)
     } else {
-      // for our day of the week histogram, we force it to just be a histogram
+      // For our custom event histogram, we have a very large kmax, which basically treats it like a timeline
       histogram = Histogram(association: input.id, kmax: 100000, isGrowable: false, type: input.type)
       histogram.timeZone = TimeZone.current
       histograms.insert(histogram)
