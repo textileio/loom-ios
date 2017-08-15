@@ -146,72 +146,77 @@ internal final class ContextManager {
       case .any:
         break
 
-      case .arrivedAt(let type, let normality):
-        switch normality {
-        case .any:
-          guard let place = state.arrival?.place, match(placeType: type, place: place)
-            else { return false }
-        case .normal:
-          guard let place = state.normalArrival?.place, match(placeType: type, place: place)
-            else { return false }
-        case .earlierThanNormal:
-          guard let place = state.earlyArrival?.place, match(placeType: type, place: place)
-            else { return false }
-        case .laterThanNormal:
-          guard let place = state.lateArrival?.place, match(placeType: type, place: place)
-            else { return false }
+      case .arrivedAt(let type, let constraints):
+        // All constraints _must_ be satisfied, so if any go unmet, we short-circuit out to false
+        for constraint in constraints {
+          switch constraint {
+          case .normalTime:
+            guard let place = state.normalArrival?.place, match(placeType: type, place: place)
+                    else { return false }
+          case .earlierThanNormal:
+            guard let place = state.earlyArrival?.place, match(placeType: type, place: place)
+                    else { return false }
+          case .laterThanNormal:
+            guard let place = state.lateArrival?.place, match(placeType: type, place: place)
+                    else { return false }
+          default: // We ignore duration and frequency constraints, so default is any/anyTime
+            guard let place = state.arrival?.place, match(placeType: type, place: place)
+                    else { return false }
+          }
         }
 
-      case .departedFrom(let type, let normality):
-        switch normality {
-        case .any:
-          guard let place = state.departure?.place, match(placeType: type, place: place)
-            else { return false }
-        case .normal:
-          guard let place = state.normalDeparture?.place, match(placeType: type, place: place)
-            else { return false }
-        case .earlierThanNormal:
-          guard let place = state.earlyDeparture?.place, match(placeType: type, place: place)
-            else { return false }
-        case .laterThanNormal:
-          guard let place = state.lateDeparture?.place, match(placeType: type, place: place)
-            else { return false }
+      case .departedFrom(let type, let constraints):
+        // All constraints _must_ be satisfied, so if any go unmet, we short-circuit out to false
+        for constraint in constraints {
+          switch constraint {
+          case .normalTime:
+            guard let place = state.normalDeparture?.place, match(placeType: type, place: place)
+                    else { return false }
+          case .earlierThanNormal:
+            guard let place = state.earlyDeparture?.place, match(placeType: type, place: place)
+                    else { return false }
+          case .laterThanNormal:
+            guard let place = state.lateDeparture?.place, match(placeType: type, place: place)
+                    else { return false }
+          default: // We ignore duration and frequency constraints, so default is any/anyTime
+            guard let place = state.departure?.place, match(placeType: type, place: place)
+                    else { return false }
+          }
         }
 
-      case .atPlace(let type, let timeNormality, let durationNormality):
-        var timeOkay: Bool = false
-        var durationOkay: Bool = false
-        switch durationNormality {
-        case .any:
-          durationOkay = true
-        case .normal:
-          if let place = state.atPlaceNormalDuration?.place, match(placeType: type, place: place) {
-            durationOkay = true
-          }
-        case .longerThanNormal:
-          if let place = state.atPlaceLonger?.place, match(placeType: type, place: place) {
-            durationOkay = true
+      case .atPlace(let type, let constraints):
+        // All constraints _must_ be satisfied, so if any go unmet, we short-circuit out to false
+        for constraint in constraints {
+          switch constraint {
+          case .normalDuration:
+            guard let place = state.atPlaceNormalDuration?.place, match(placeType: type, place: place)
+                    else { return false }
+          case .longerThanNormal:
+            guard let place = state.atPlaceLonger?.place, match(placeType: type, place: place)
+                  else { return false }
+          case .normalTime:
+            guard let place = state.atPlaceNormalTime?.place, match(placeType: type, place: place)
+                    else { return false }
+          case .earlierThanNormal:
+            guard let place = state.atPlaceEarly?.place, match(placeType: type, place: place)
+                    else { return false }
+          case .laterThanNormal:
+            guard let place = state.atPlaceLate?.place, match(placeType: type, place: place)
+                  else { return false }
+          case .lowFrequency:
+            guard let place = state.atPlaceRarely?.place, match(placeType: type, place: place)
+                    else { return false }
+          case .mediumFrequency:
+            guard let place = state.atPlaceSometimes?.place, match(placeType: type, place: place)
+                    else { return false }
+          case .highFrequency:
+            guard let place = state.atPlaceOften?.place, match(placeType: type, place: place)
+                    else { return false }
+          default: // Default is .any{Time, Duration, Frequency}
+            guard let place = state.atPlace?.place, match(placeType: type, place: place)
+                    else { return false }
           }
         }
-        switch timeNormality {
-        case .any:
-          if let place = state.atPlace?.place, match(placeType: type, place: place) {
-            timeOkay = true
-          }
-        case .normal:
-          if let place = state.atPlaceNormalTime?.place, match(placeType: type, place: place) {
-            timeOkay = true
-          }
-        case .earlierThanNormal:
-          if let place = state.atPlaceEarly?.place, match(placeType: type, place: place) {
-            timeOkay = true
-          }
-        case .laterThanNormal:
-          if let place = state.atPlaceLate?.place, match(placeType: type, place: place) {
-            timeOkay = true
-          }
-        }
-        guard (timeOkay && durationOkay) else { return false }
 
       case let .onTrip(type, from, to):
         guard let trip = state.trip?.trip, match(tripType: type, from: from, to: to, trip: trip)
@@ -232,13 +237,13 @@ internal final class ContextManager {
       case .reachable:
         guard state.reachable != nil else { return false }
 
-      case .notReachable:
+      case .notReachable, .unreachable:
         guard state.reachable == nil else { return false }
 
       case .pluggedIn:
         guard state.pluggedIn != nil else { return false }
 
-      case .notPluggedIn:
+      case .unplugged, .notPluggedIn:
         guard state.pluggedIn == nil else { return false }
 
       case .moving:
@@ -271,10 +276,10 @@ internal final class ContextManager {
       case .notAutomotive:
         guard state.automotive == nil else { return false }
 
-      case .weekend:
+      case .weekend, .notWeekday:
         guard state.weekend != nil else { return false }
 
-      case .notWeekend:
+      case .weekday, .notWeekend:
         guard state.weekend == nil else { return false }
 
       case .morning:
@@ -328,6 +333,9 @@ internal final class ContextManager {
     var atPlaceLate: PlaceContextState?
     var atPlaceNormalDuration: PlaceContextState?
     var atPlaceLonger: PlaceContextState?
+    var atPlaceRarely: PlaceContextState?
+    var atPlaceSometimes: PlaceContextState?
+    var atPlaceOften: PlaceContextState?
     var trip: TripContextState?
     var wifi: ContextState?
     var cell: ContextState?
@@ -405,6 +413,23 @@ internal final class ContextManager {
       } else {
         let start: Date = lastState?.atPlaceLonger?.bounds.rawBounds.start ?? Date()
         atPlaceLonger = PlaceContextState(name: "atPlaceLonger", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+      }
+
+      // Handle at place frequency constraints
+      let rankTotalDurationPercentile = features[FeatureType.rankTotalDurationPercentile.rawValue]
+
+      // Update at place frequency constraints
+      if let rankTotalDurationPercentile = rankTotalDurationPercentile {
+        if rankTotalDurationPercentile.vector[0] < 0.25 { // Lower percentile
+          let start: Date = lastState?.atPlaceRarely?.bounds.rawBounds.start ?? Date()
+          atPlaceRarely = PlaceContextState(name: "atPlaceRarely", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+        } else if rankTotalDurationPercentile.vector[0] < 0.75 {
+          let start: Date = lastState?.atPlaceSometimes?.bounds.rawBounds.start ?? Date()
+          atPlaceSometimes = PlaceContextState(name: "atPlaceSometimes", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+        } else {
+          let start: Date = lastState?.atPlaceOften?.bounds.rawBounds.start ?? Date()
+          atPlaceOften = PlaceContextState(name: "atPlaceOften", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+        }
       }
 
     }
@@ -579,6 +604,9 @@ internal final class ContextManager {
                                                          atPlaceLate: atPlaceLate,
                                                          atPlaceNormalDuration: atPlaceNormalDuration,
                                                          atPlaceLonger: atPlaceLonger,
+                                                         atPlaceRarely: atPlaceRarely,
+                                                         atPlaceSometimes: atPlaceSometimes,
+                                                         atPlaceOften: atPlaceOften,
                                                          trip: trip,
                                                          wifi: wifi,
                                                          cell: cell,

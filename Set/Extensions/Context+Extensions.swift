@@ -50,23 +50,24 @@ extension Context {
       guard let params = value as? [String : Any],
             let typeOuter = params["type"] as? [String: Any],
             let typeRaw = typeOuter["type"] as? String,
-            let normalityRaw = params["normality"] as? String,
-            let normality = TimeNormality(rawValue: normalityRaw)
+            let constraintsString = params["constraints"] as? String
         else { return nil }
+      let namedConstraints: [String] = constraintsString.components(separatedBy: ",")
+      let constraints = namedConstraints.map { Constraint(rawValue: $0) ?? Constraint.any }
       switch typeRaw {
       case "home":
-        self = .arrivedAt(type: .home, normality: normality)
+        self = .arrivedAt(type: .home, constraints: constraints)
       case "work":
-        self = .arrivedAt(type: .work, normality: normality)
+        self = .arrivedAt(type: .work, constraints: constraints)
       case "any":
-        self = .arrivedAt(type: .any, normality: normality)
+        self = .arrivedAt(type: .any, constraints: constraints)
       case "location":
         guard let location = typeOuter["location"] as? [Double],
               location.count == 2
           else { return nil }
         self = .arrivedAt(type: .location(location: CLLocation(latitude: location[1],
                                                                longitude: location[0])),
-                          normality: normality)
+                constraints: constraints)
       default:
         return nil
       }
@@ -74,23 +75,24 @@ extension Context {
       guard let params = value as? [String : Any],
             let typeOuter = params["type"] as? [String: Any],
             let typeRaw = typeOuter["type"] as? String,
-            let normalityRaw = params["normality"] as? String,
-            let normality = TimeNormality(rawValue: normalityRaw)
+            let constraintsString = params["constraints"] as? String
         else { return nil }
+      let namedConstraints: [String] = constraintsString.components(separatedBy: ",")
+      let constraints = namedConstraints.map { Constraint(rawValue: $0) ?? Constraint.any }
       switch typeRaw {
       case "home":
-        self = .departedFrom(type: .home, normality: normality)
+        self = .departedFrom(type: .home, constraints: constraints)
       case "work":
-        self = .departedFrom(type: .work, normality: normality)
+        self = .departedFrom(type: .work, constraints: constraints)
       case "any":
-        self = .departedFrom(type: .any, normality: normality)
+        self = .departedFrom(type: .any, constraints: constraints)
       case "location":
         guard let location = typeOuter["location"] as? [Double],
               location.count == 2
           else { return nil }
         self = .departedFrom(type: .location(location: CLLocation(latitude: location[1],
                                                                   longitude: location[0])),
-                             normality: normality)
+                constraints: constraints)
       default:
         return nil
       }
@@ -98,25 +100,24 @@ extension Context {
       guard let params = value as? [String : Any],
             let typeOuter = params["type"] as? [String: Any],
             let typeRaw = typeOuter["type"] as? String,
-            let timeNormalityRaw = params["timeNormality"] as? String,
-            let timeNormality = TimeNormality(rawValue: timeNormalityRaw),
-            let durationNormalityRaw = params["durationNormality"] as? String,
-            let durationNormality = DurationNormality(rawValue: durationNormalityRaw)
+            let constraintsString = params["constraints"] as? String
         else { return nil }
+      let namedConstraints: [String] = constraintsString.components(separatedBy: ",")
+      let constraints = namedConstraints.map { Constraint(rawValue: $0) ?? Constraint.any }
       switch typeRaw {
       case "home":
-        self = .atPlace(type: .home, timeNormality: timeNormality, durationNormality: durationNormality)
+        self = .atPlace(type: .home, constraints: constraints)
       case "work":
-        self = .atPlace(type: .work, timeNormality: timeNormality, durationNormality: durationNormality)
+        self = .atPlace(type: .work, constraints: constraints)
       case "any":
-        self = .atPlace(type: .any, timeNormality: timeNormality, durationNormality: durationNormality)
+        self = .atPlace(type: .any, constraints: constraints)
       case "location":
         guard let location = typeOuter["location"] as? [Double],
               location.count == 2
           else { return nil }
         self = .atPlace(type: .location(location: CLLocation(latitude: location[1],
                                                              longitude: location[0])),
-                        timeNormality: timeNormality, durationNormality: durationNormality)
+                constraints: constraints)
       default:
         return nil
       }

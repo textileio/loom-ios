@@ -295,6 +295,9 @@ public final class ContextStateCollection {
   let atPlaceLate: PlaceContextState?
   let atPlaceNormalDuration: PlaceContextState?
   let atPlaceLonger: PlaceContextState?
+  let atPlaceRarely: PlaceContextState?
+  let atPlaceSometimes: PlaceContextState?
+  let atPlaceOften: PlaceContextState?
   let trip: TripContextState?
   let wifi: ContextState?
   let cell: ContextState?
@@ -330,6 +333,9 @@ public final class ContextStateCollection {
        atPlaceLate: PlaceContextState? = nil,
        atPlaceNormalDuration: PlaceContextState? = nil,
        atPlaceLonger: PlaceContextState? = nil,
+       atPlaceRarely: PlaceContextState? = nil,
+       atPlaceSometimes: PlaceContextState? = nil,
+       atPlaceOften: PlaceContextState? = nil,
        trip: TripContextState? = nil,
        wifi: ContextState? = nil,
        cell: ContextState? = nil,
@@ -364,6 +370,9 @@ public final class ContextStateCollection {
     self.atPlaceLate = atPlaceLate
     self.atPlaceNormalDuration = atPlaceNormalDuration
     self.atPlaceLonger = atPlaceLonger
+    self.atPlaceRarely = atPlaceRarely
+    self.atPlaceSometimes = atPlaceSometimes
+    self.atPlaceOften = atPlaceOften
     self.trip = trip
     self.wifi = wifi
     self.cell = cell
@@ -400,6 +409,9 @@ public final class ContextStateCollection {
     dict += PlaceContextState.toDict(atPlaceLate)
     dict += PlaceContextState.toDict(atPlaceNormalDuration)
     dict += PlaceContextState.toDict(atPlaceLonger)
+    dict += PlaceContextState.toDict(atPlaceRarely)
+    dict += PlaceContextState.toDict(atPlaceSometimes)
+    dict += PlaceContextState.toDict(atPlaceOften)
     dict += TripContextState.toDict(trip)
     dict += ContextState.toDict(wifi)
     dict += ContextState.toDict(cell)
@@ -473,24 +485,26 @@ public enum EventTiming {
   case upon
 }
 
-public enum TimeNormality: String {
+public enum Constraint: String {
   case any
-  case normal
+  case anyTime
+  case normalTime
   case earlierThanNormal
   case laterThanNormal
-}
-
-public enum DurationNormality: String {
-  case any
-  case normal
+  case anyDuration
+  case normalDuration
   case longerThanNormal
+  case anyFrequency
+  case lowFrequency
+  case mediumFrequency
+  case highFrequency
 }
 
 public enum Context {
   case any
-  case arrivedAt(type: PlaceType, normality: TimeNormality)
-  case departedFrom(type: PlaceType, normality: TimeNormality)
-  case atPlace(type: PlaceType, timeNormality: TimeNormality, durationNormality: DurationNormality)
+  case arrivedAt(type: PlaceType, constraints: [Constraint])
+  case departedFrom(type: PlaceType, constraints: [Constraint])
+  case atPlace(type: PlaceType, constraints: [Constraint])
 //  case beforeDepartFrom(type: PlaceType)
   case onTrip(type: TripType, from: PlaceType, to: PlaceType)
   case onWifi
@@ -499,8 +513,10 @@ public enum Context {
   case notOnCell
   case reachable
   case notReachable
+  case unreachable
   case pluggedIn
   case notPluggedIn
+  case unplugged
   case moving
   case notMoving
   case walking
@@ -513,6 +529,8 @@ public enum Context {
   case notAutomotive
   case weekend
   case notWeekend
+  case weekday
+  case notWeekday
   case morning
   case notMorning
   case afternoon
