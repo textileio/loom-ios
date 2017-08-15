@@ -12,7 +12,7 @@ public struct Configuration {
   internal let countryCode: String?
   internal let visitsProvider: VisitsProvider
   internal let routeProvider: RouteProvider
-  internal let activityRecordProviderType: ActivityRecordProvider.Type
+  internal var activityRecordProvider: ActivityRecordProvider
   internal let network: Network
   internal let usePersistence: Bool
   internal let inMemoryRealm: Bool
@@ -48,7 +48,7 @@ public struct Configuration {
       countryCode: countryCode,
       visitsProvider: Visits(),
       routeProvider: ProductionRouteProvider(),
-      activityRecordProviderType: ProductionActivityRecordProvider.self,
+      activityRecordProvider: ProductionActivityRecordProvider(),
       network: Network(),
       usePersistence: true,
       inMemoryRealm: false,
@@ -56,7 +56,7 @@ public struct Configuration {
     )
   }
 
-  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, visitsProvider: VisitsProvider, routeProvider: RouteProvider , activityRecordProviderType: ActivityRecordProvider.Type, network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false, wifiProvider: WifiVisitsProvider? = nil) {
+  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, visitsProvider: VisitsProvider, routeProvider: RouteProvider , activityRecordProvider: ActivityRecordProvider, network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false, wifiProvider: WifiVisitsProvider? = nil) {
     self.clientId = clientId
     self.clientSecret = clientSecret
     self.userId = userId
@@ -65,7 +65,7 @@ public struct Configuration {
     self.countryCode = countryCode
     self.visitsProvider = visitsProvider
     self.routeProvider = routeProvider
-    self.activityRecordProviderType = activityRecordProviderType
+    self.activityRecordProvider = activityRecordProvider
     self.network = network
     self.usePersistence = usePersistence
     self.inMemoryRealm = inMemoryRealm
@@ -93,8 +93,6 @@ public class SetSDK {
 
   internal var configuration: Configuration!
   internal var apiClient: SetAPIClient!
-
-  internal var activityRecordProvider: ActivityRecordProvider!
 
   internal var locationState: LocationState!
   internal var customEventsSketch: CustomEvents!
@@ -608,7 +606,7 @@ public class SetSDK {
       locationData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist activity record provider data (new ActivityRecords)
-      activityRecordProvider.updates.observeOn(MainScheduler.instance).subscribe(mapper.bulkWriter()).addDisposableTo(disposeBag)
+      configuration.activityRecordProvider.updates.observeOn(MainScheduler.instance).subscribe(mapper.bulkWriter()).addDisposableTo(disposeBag)
 
       // Persist trip monitor route and activity updates (changed Points, changed ActivityRecords)
       locationState.tripMonitor.routeUpdates.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -688,7 +686,7 @@ public class SetSDK {
 
     // Add any Updatable things from the Configuration to updatables
     //--------------------------------------------------------------------------------------
-    updatables.append(activityRecordProvider)
+    updatables.append(configuration.activityRecordProvider)
     updatables.append(wifiVisitsProvider)
 
     // Trigger features and models
@@ -788,7 +786,7 @@ public class SetSDK {
     // Load ActivityRecordProvider
     let activityRecords: [ActivityRecord] = realm.value?.objects(RealmActivityRecord.self)
       .map { ActivityRecord(persisted: $0) } ?? []
-    activityRecordProvider = configuration.activityRecordProviderType.init(records: activityRecords)
+    configuration.activityRecordProvider.activityRecords = activityRecords
 
     // Load custom events
     let customEventsHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
@@ -820,7 +818,7 @@ public class SetSDK {
       .filter("onRoute == %@", true).map { ActivityRecord(persisted: $0) } ?? []
     let state: LocationState.State = realm.value?.object(ofType: RealmState.self, forPrimaryKey: RealmState.keyValue)
       .flatMap({ LocationState.State(persisted: $0) }) ?? .unknown
-    locationState = LocationState(state: state, configuration: configuration, activityRecordProvider: activityRecordProvider, tripRoute: tripRoute, tripActivities: tripActivities)
+    locationState = LocationState(state: state, configuration: configuration, activityRecordProvider: configuration.activityRecordProvider, tripRoute: tripRoute, tripActivities: tripActivities)
 
     let wifiState: WifiLocationState.WifiState = realm.value?.object(ofType: RealmWifiState.self, forPrimaryKey: RealmWifiState.keyValue)
       .flatMap({ WifiLocationState.WifiState(persisted: $0) }) ?? .unknown

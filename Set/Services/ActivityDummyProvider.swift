@@ -4,11 +4,7 @@ import CoreLocation
 
 class ActivityDummyProvider: ActivityRecordProvider {
 
-    private var activityRecords: [ActivityRecord]
-
-    required init(records: [ActivityRecord]) {
-        self.activityRecords = records
-    }
+    var activityRecords: [ActivityRecord] = []
 
     /// A stream of ActivityRecord updates, can be used for persistence
     lazy private(set) var updates: Observable<[ActivityRecord]> = PublishSubject<[ActivityRecord]>().asObservable()
