@@ -97,7 +97,7 @@ extension SetAPI {
       ]
     case .uploadWifi(_, _, let wifiJSON):
       return [
-        "wifiEvents": wifiJSON
+        "features": wifiJSON
       ]
     case .uploadActivities(_, _, let recordsJSON):
       return [
