@@ -13,19 +13,21 @@ internal final class TripMonitor {
   }
 
   var pimaryMode: ActivityType {
-    let results = activities.enumerated().reduce([ActivityType : TimeInterval]()) { results, offsetAndElement in
-      var results = results
-      let nextOffset = UInt(offsetAndElement.offset + 1)
-      // FIXME: The last activity duration is calculated relative to the current time. Since 
-      // there can be a delay in queried motion activity data, this could mean that the activity
-      // of the last logged ActivityRecord is getting too much duration.
-      // Issue #172
-      let nextActivityRecordStartDate = activities[safe: nextOffset]?.timestamp ?? Date()
-      let duration = nextActivityRecordStartDate.timeIntervalSince(offsetAndElement.element.timestamp)
-      let currentDuration = results[offsetAndElement.element.activity] ?? 0
-      results[offsetAndElement.element.activity] = currentDuration + duration
-      return results
-    }
+    let results = activities
+      .filter { $0.unknown == false }
+      .enumerated().reduce([ActivityType : TimeInterval]()) { results, offsetAndElement in
+        var results = results
+        let nextOffset = UInt(offsetAndElement.offset + 1)
+        // FIXME: The last activity duration is calculated relative to the current time. Since 
+        // there can be a delay in queried motion activity data, this could mean that the activity
+        // of the last logged ActivityRecord is getting too much duration.
+        // Issue #172
+        let nextActivityRecordStartDate = activities[safe: nextOffset]?.timestamp ?? Date()
+        let duration = nextActivityRecordStartDate.timeIntervalSince(offsetAndElement.element.timestamp)
+        let currentDuration = results[offsetAndElement.element.activity] ?? 0
+        results[offsetAndElement.element.activity] = currentDuration + duration
+        return results
+      }
     let maxItem = results.max { left, right -> Bool in
       if left.value == right.value {
         return left.key.rawValue < right.key.rawValue
@@ -160,9 +162,10 @@ internal final class TripMonitor {
   private func queryActivities() {
     guard
       SetSDK.instance.latestUserInfo.value.motionActivityEnabled,
-      let startDate = route.last?.location.timestamp
+      let startDate = activities.last?.timestamp ?? route.first?.location.timestamp,
+      let endDate = route.last?.location.timestamp
     else { return }
-    activityRecordProvider.queryActivityStarting(from: startDate, to: Date(), forceUpdate: true) { [weak self] activities in
+    activityRecordProvider.queryActivityStarting(from: startDate, to: endDate, forceUpdate: true) { [weak self] activities in
       self?.addActivitiesToRoute(records: Array(activities))
       SetSDK.instance.notifier.displayNotification(title: "Updated Activities", body: "Primary mode: \(String(describing: self?.pimaryMode))")
     }
