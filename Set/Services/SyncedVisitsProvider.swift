@@ -6,7 +6,8 @@ class SyncedVisitsProvider: VisitsProvider, RouteProvider {
   lazy private(set) var events: Observable<VisitsEvent> = self.eventsSubject.asObservable()
   let eventsSubject = PublishSubject<VisitsEvent>()
 
-  var locationData: Observable<Point> = Observable.empty()
+  lazy private(set) var locationData: Observable<Point> = self.locationSubject.asObservable()
+  let locationSubject = PublishSubject<Point>()
 
   var apiClient: SetAPIClient!
   let begin: Date
@@ -20,13 +21,21 @@ class SyncedVisitsProvider: VisitsProvider, RouteProvider {
   }
 
   func start() {
+
+    let pointsScheduler = SerialDispatchQueueScheduler(internalSerialQueueName: "PointsQueue")
+
     let points = apiClient.getSyncedPoints(start: begin, stop: end)
       .flatMap {
         Observable.from($0)
       }
+      .observeOn(pointsScheduler)
+      .map { point -> Point in
+        Thread.sleep(forTimeInterval: 1)
+        return point
+      }
       .share()
 
-    let visits = points
+    points
       .filter { ($0.type == .arrival || $0.type == .departure) }
       .map { point -> VisitsEvent in
         switch point.type {
@@ -38,15 +47,17 @@ class SyncedVisitsProvider: VisitsProvider, RouteProvider {
           return VisitsEvent(action: action, coordinate: point.location.coordinate, horizontalAccuracy: point.location.horizontalAccuracy)
         }
       }
-
-    visits
       .bind { [weak self] visitsEvent in
         self?.eventsSubject.onNext(visitsEvent)
       }
       .disposed(by: disposeBag)
 
-    let routePoints = points
+    points
       .filter { $0.type == .trip }
+      .bind { [weak self] point in
+        self?.locationSubject.onNext(point)
+      }
+      .disposed(by: disposeBag)
   }
 
   func start(location: Point?) {

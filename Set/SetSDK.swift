@@ -281,13 +281,27 @@ public class SetSDK {
     // Wire together all the components via Observalbes
     //---------------------------------------------------------------------------------------
 
+    let locationData = configuration.routeProvider.locationData
+      .observeOn(Globals.mainAsyncScheduler)
+      .do(onNext: { point in
+        print("GOT AN POINT")
+      })
+      .share()
+
+    let visitsEvents = configuration.visitsProvider.events
+      .observeOn(Globals.mainAsyncScheduler)
+      .do(onNext: { event in
+        print("GOT AN EVENT - \(event)")
+      })
+      .share()
+
     // 🍁
-    let placesUpdates = configuration.visitsProvider.events
+    let placesUpdates = visitsEvents
       .updateSketch(places: placesSketch)
       .share()
 
     // Combine visits arrive/depart with places additions, update LocationState
-    let visitsAndPlaces = Observable.zip(configuration.visitsProvider.events, placesUpdates) { visitEvent, placeUpdate in
+    let visitsAndPlaces = Observable.zip(visitsEvents, placesUpdates) { visitEvent, placeUpdate in
       return (visitEvent, placeUpdate.added.first!)
     }
     .map { [unowned self] event, cluster -> (VisitsEvent, Cluster) in
@@ -588,10 +602,10 @@ public class SetSDK {
       placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist visits provider data (Points)
-      configuration.visitsProvider.events.toPoints().subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      visitsEvents.toPoints().subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist route provider data (Points)
-      configuration.routeProvider.locationData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      locationData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist activity record provider data (new ActivityRecords)
       activityRecordProvider.updates.observeOn(MainScheduler.instance).subscribe(mapper.bulkWriter()).addDisposableTo(disposeBag)
@@ -680,8 +694,8 @@ public class SetSDK {
     // Trigger features and models
     //--------------------------------------------------------------------------------------
     let triggers = Observable.merge([
-      configuration.visitsProvider.events.map { _ in () },
-      configuration.routeProvider.locationData.map { _ in () },
+      visitsEvents.map { _ in () },
+      locationData.map { _ in () },
       customEventsUpdates.map { _ in () },
       pushReceived.asObservable()
     ]).share()

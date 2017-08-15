@@ -87,6 +87,7 @@ internal final class TripMonitor {
     //             -> will end up re-persisting it via SketchUpdate changed, but that's ok
     routeProvider.start(location: point ?? self.route.last)
     routeProvider.locationData
+      .observeOn(Globals.mainAsyncScheduler)
       .bind { [weak self] point in
         self?.addPointToRoute(point: point)
         SetSDK.instance.notifier.displayNotification(body: "Distance: \(String(describing: self?.distance))")
