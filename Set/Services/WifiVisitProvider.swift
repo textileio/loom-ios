@@ -42,13 +42,10 @@ struct WifiVisitsEvent: CustomStringConvertible {
     }
   }
 
-  var persistableRepresentation: RealmWifiEvent {
-    let model = RealmWifiEvent()
-    model.bssid = bssid
-    model.ssid = ssid
-    model.event = eventType
-    model.timestamp = primaryTimestamp
-    return model
+  init(action: VisitsAction, bssid: String, ssid: String) {
+    self.action = action
+    self.bssid = bssid
+    self.ssid = ssid
   }
 }
 

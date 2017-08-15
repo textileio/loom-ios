@@ -485,6 +485,31 @@ extension GPSDwellSummary: Persistable {
   }
 }
 
+extension WifiVisitsEvent: Persistable {
+  var persistableRepresentation: RealmWifiEvent {
+    let model = RealmWifiEvent()
+    model.bssid = bssid
+    model.ssid = ssid
+    model.event = eventType
+    model.timestamp = primaryTimestamp
+    return model
+  }
+
+  init(persisted: RealmWifiEvent) {
+    self.bssid = persisted.bssid
+    self.ssid = persisted.ssid
+    if persisted.event == "arrive" {
+      self.action = .arrive(time: persisted.timestamp)
+    } else {
+      self.action = .depart(arrivalTime: persisted.timestamp, departureTime: persisted.timestamp)
+    }
+
+  }
+  func delete(persisted: RealmWifiEvent) {
+    // pass through for now, since we don't ever need to recall WifiVisitEvents from realm
+  }
+}
+
 extension WifiTripSummary: Persistable {
   internal init(persisted: RealmWifiTripSummary) {
     self.init(previousDwell: persisted.previousDwell.flatMap { WifiDwellSummary(persisted: $0) },

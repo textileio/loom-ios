@@ -356,7 +356,7 @@ public class SetSDK {
       .bind(onNext: wifiLocationState.handleRemove)
       .disposed(by: disposeBag)
     
-    wifiVisitsProvider.events.asObservable()
+    wifiVisitsProvider.events.share()
       .bind(onNext: { event in
         if let wifiLocation = self.wifiLocations.find(byBSSID: event.bssid) {
           self.wifiLocationState.update(withEvent: event, onWifi: wifiLocation)
@@ -566,6 +566,9 @@ public class SetSDK {
 
       // Persist wifiLocations
       wifiLocationUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
+      // Persist wifi visit events
+      wifiVisitsProvider.events.share().subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist wifi visit state to local storage
       wifiVisitsProvider.arrivalWifiRecord.asObservable()
