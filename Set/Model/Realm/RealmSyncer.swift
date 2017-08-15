@@ -171,7 +171,7 @@ extension SetNetLog: Syncable {
 extension WifiLocation: Syncable {
 
   static var type: SyncableType { return .wifiLocation }
-  var association: String { return self.id }
+  var association: String { return self.locationId }
 
   func toString() -> String? {
     var object: [String: Any] = [

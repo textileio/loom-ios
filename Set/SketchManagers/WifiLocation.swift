@@ -22,8 +22,8 @@ final class WifiLocation: Sketchable {
     return locationId.hashValue
   }
 
-  init(bssid: String, ssid: String, recordDate: Date, clusterId: String?, id: String? = nil, locationId: String? = nil) {
-    self.locationId = locationId ?? UUID().uuidString // rarely set externally
+  init(bssid: String, ssid: String, recordDate: Date, clusterId: String?, id: String? = nil, locationId: String = UUID().uuidString) {
+    self.locationId = locationId // rarely set externally
     self.bssid = bssid
     self.ssid = ssid
     self.recordDate = recordDate
