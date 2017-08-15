@@ -70,6 +70,21 @@ class SetAPIClient {
       }
   }
 
+  func uploadWifi(_ wifi: [RealmWifiEvent]) -> Observable<[RealmWifiEvent]> {
+    let wifiJSON = wifi.map { $0.toJSON() }
+    return configuration.network.request(.uploadWifi(clientId: configuration.clientId, userId: configuration.userId, wifiJSON: wifiJSON))
+      .filterSuccessfulStatusCodes()
+      .map { _ in return wifi }
+      .catchError { error -> Observable<[RealmWifiEvent]> in
+        if case NetworkError.statusCode(let response, _) = error, response.statusCode == 409 {
+          // The data already exists on the server
+          return Observable.just(wifi)
+        } else {
+          throw error
+        }
+    }
+  }
+
   func uploadActivities(_ records: [RealmActivityRecord]) -> Observable<[RealmActivityRecord]> {
     let recordsJSON = records.map { $0.toJSON() }
     return configuration.network.request(.uploadActivities(clientId: configuration.clientId, userId: configuration.userId, recordsJSON: recordsJSON))
@@ -92,7 +107,7 @@ class SetAPIClient {
       .map { _ in return actions }
       .catchError { error -> Observable<[SyncAction]> in
         throw error
-      }
+    }
   }
 
   func getRecipes() -> Observable<[ContextHandler]> {

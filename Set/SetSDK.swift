@@ -139,6 +139,7 @@ public class SetSDK {
   private var syncPoints: SyncPoints!
   private var syncActivities: SyncActivities!
   private var syncSketches: SyncSketches!
+  private var syncWifi: SyncWifi!
 
   private var running = false
 
@@ -269,6 +270,7 @@ public class SetSDK {
     apiClient = nil
     syncPoints = nil
     syncSketches = nil
+    syncWifi = nil
     featureManager = nil
     contextManager = nil
     disposeBag = DisposeBag()
@@ -647,6 +649,7 @@ public class SetSDK {
 
       // Persist sketches to remote storage, only synced remotely if config says to
       syncSketches = SyncSketches(configuration: configuration)
+      syncWifi = SyncWifi(configuration: configuration)
     }
 
     // Feed some internal properties to expose data to the Dashboard app

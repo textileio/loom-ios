@@ -12,6 +12,7 @@ let baseRealmConfig = Realm.Configuration(
     RealmWifiTripSummary.self,
     RealmWifiDwellSummary.self,
     RealmWifiState.self,
+    RealmWifiEvent.self,
     RealmPoint.self,
     RealmLabel.self,
     RealmPlace.self,
@@ -135,6 +136,33 @@ class RealmWifiLocation: Object {
 
   override static func primaryKey() -> String? {
     return "locationId"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+}
+
+class RealmWifiEvent: Object {
+  dynamic var key: String = UUID().uuidString
+  dynamic var bssid: String = ""
+  dynamic var ssid: String = ""
+  dynamic var event: String = ""
+  dynamic var timestamp: Date = Date()
+  dynamic var synced: Bool = false
+
+  func toJSON() -> [String: Any] {
+    return [
+      "key": key,
+      "bssid": bssid,
+      "ssid": ssid,
+      "event": event,
+      "timestamp": timestamp.milliseconds
+    ]
+  }
+
+  override static func primaryKey() -> String? {
+    return "key"
   }
 
   override class func shouldIncludeInDefaultSchema() -> Bool {

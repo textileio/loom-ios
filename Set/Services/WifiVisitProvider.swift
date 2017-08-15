@@ -32,6 +32,24 @@ struct WifiVisitsEvent: CustomStringConvertible {
   var description: String {
     return "\(String(describing: action)), ssid: \(ssid) bssid: \(bssid)"
   }
+
+  var eventType: String {
+    switch action {
+    case .arrive:
+      return "arrive"
+    case .depart:
+      return "depart"
+    }
+  }
+
+  var persistableRepresentation: RealmWifiEvent {
+    let model = RealmWifiEvent()
+    model.bssid = bssid
+    model.ssid = ssid
+    model.event = eventType
+    model.timestamp = primaryTimestamp
+    return model
+  }
 }
 
 protocol WifiVisitsProvider: Updatable {
