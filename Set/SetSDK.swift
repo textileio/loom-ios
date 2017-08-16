@@ -139,6 +139,7 @@ public class SetSDK {
   private var syncPoints: SyncPoints!
   private var syncActivities: SyncActivities!
   private var syncSketches: SyncSketches!
+  private var syncWifi: SyncWifi!
 
   private var running = false
 
@@ -269,6 +270,7 @@ public class SetSDK {
     apiClient = nil
     syncPoints = nil
     syncSketches = nil
+    syncWifi = nil
     featureManager = nil
     contextManager = nil
     disposeBag = DisposeBag()
@@ -353,8 +355,9 @@ public class SetSDK {
       .flatMap { Observable.from($0.removed) }
       .bind(onNext: wifiLocationState.handleRemove)
       .disposed(by: disposeBag)
-    
-    wifiVisitsProvider.events.asObservable()
+
+    let wifiVisitEvents = wifiVisitsProvider.events.share()
+    wifiVisitEvents
       .bind(onNext: { event in
         if let wifiLocation = self.wifiLocations.find(byBSSID: event.bssid) {
           self.wifiLocationState.update(withEvent: event, onWifi: wifiLocation)
@@ -562,6 +565,9 @@ public class SetSDK {
       // Persist labels
       labelsSketchUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
+      // Persist wifi visit events
+      wifiVisitEvents.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
       // Persist wifiLocations
       wifiLocationUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
@@ -647,6 +653,7 @@ public class SetSDK {
 
       // Persist sketches to remote storage, only synced remotely if config says to
       syncSketches = SyncSketches(configuration: configuration)
+      syncWifi = SyncWifi(configuration: configuration)
     }
 
     // Feed some internal properties to expose data to the Dashboard app

@@ -32,6 +32,21 @@ struct WifiVisitsEvent: CustomStringConvertible {
   var description: String {
     return "\(String(describing: action)), ssid: \(ssid) bssid: \(bssid)"
   }
+
+  var eventType: String {
+    switch action {
+    case .arrive:
+      return "arrival"
+    case .depart:
+      return "departure"
+    }
+  }
+
+  init(action: VisitsAction, bssid: String, ssid: String) {
+    self.action = action
+    self.bssid = bssid
+    self.ssid = ssid
+  }
 }
 
 protocol WifiVisitsProvider: Updatable {
