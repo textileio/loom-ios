@@ -144,7 +144,7 @@ class RealmWifiLocation: Object {
 }
 
 class RealmWifiEvent: Object {
-  dynamic var key: String = UUID().uuidString
+  dynamic var id: String = UUID().uuidString
   dynamic var bssid: String = ""
   dynamic var ssid: String = ""
   dynamic var event: String = ""
@@ -153,7 +153,7 @@ class RealmWifiEvent: Object {
 
   func toJSON() -> [String: Any] {
     return [
-      "key": key,
+      "id": id,
       "bssid": bssid,
       "ssid": ssid,
       "event": event,
@@ -162,7 +162,7 @@ class RealmWifiEvent: Object {
   }
 
   override static func primaryKey() -> String? {
-    return "key"
+    return "id"
   }
 
   override class func shouldIncludeInDefaultSchema() -> Bool {

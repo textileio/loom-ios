@@ -488,6 +488,7 @@ extension GPSDwellSummary: Persistable {
 extension WifiVisitsEvent: Persistable {
   var persistableRepresentation: RealmWifiEvent {
     let model = RealmWifiEvent()
+    model.id = UUID().uuidString
     model.bssid = bssid
     model.ssid = ssid
     model.event = eventType
