@@ -58,10 +58,9 @@ extension Visits: CLLocationManagerDelegate {
     let event = VisitsEvent(
       action: action,
       coordinate: visit.coordinate,
-      horizontalAccuray: visit.horizontalAccuracy
+      horizontalAccuracy: visit.horizontalAccuracy
     )
     eventsVariable.value = event
-    SetSDK.instance.notifier.displayNotification(body: event.description)
   }
 
   func locationManager(_ manager: CLLocationManager, didChangeAuthorization status: CLAuthorizationStatus) {

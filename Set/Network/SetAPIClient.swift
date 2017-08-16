@@ -158,7 +158,7 @@ class SetAPIClient {
             let longitude = coordinates[0]
             let latitude = coordinates[1]
             let timestamp = Date(timeIntervalSince1970: timestampMilliseconds / 1000.0)
-            let timestamp2: Date? = (properties["timestamp"] as? Double).flatMap { Date(timeIntervalSince1970: $0 / 1000.0) }
+            let timestamp2: Date? = (properties["timestamp2"] as? Double).flatMap { Date(timeIntervalSince1970: $0 / 1000.0) }
             let coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
             let location = CLLocation(coordinate: coordinate,
                                       altitude: altitude,

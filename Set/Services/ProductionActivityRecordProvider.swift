@@ -4,12 +4,13 @@ import RxSwift
 
 class ProductionActivityRecordProvider: ActivityRecordProvider {
 
+  var activityRecords: [ActivityRecord] = []
+
   lazy private(set) var updates: Observable<[ActivityRecord]> = self.updatesSubject.asObservable()
 
   private let updatesSubject = PublishSubject<[ActivityRecord]>()
 
   private let activityManager = CMMotionActivityManager()
-  private var activityRecords: [ActivityRecord]
 
   private let semaphore = DispatchSemaphore(value: 0)
   private let dispatchQueue = DispatchQueue(label: "ActivitiesDispatchQueue")
@@ -22,10 +23,6 @@ class ProductionActivityRecordProvider: ActivityRecordProvider {
   }()
 
   private let keepInterval: TimeInterval = -60 * 60 * 24
-
-  required init(records: [ActivityRecord]) {
-    self.activityRecords = records
-  }
 
   func update() {
     query()
