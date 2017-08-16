@@ -486,8 +486,8 @@ extension GPSDwellSummary: Persistable {
 }
 
 extension WifiVisitsEvent: Persistable {
-  var persistableRepresentation: RealmWifiEvent {
-    let model = RealmWifiEvent()
+  var persistableRepresentation: RealmWifiVisitsEvent {
+    let model = RealmWifiVisitsEvent()
     model.id = UUID().uuidString
     model.bssid = bssid
     model.ssid = ssid
@@ -496,7 +496,7 @@ extension WifiVisitsEvent: Persistable {
     return model
   }
 
-  init(persisted: RealmWifiEvent) {
+  init(persisted: RealmWifiVisitsEvent) {
     self.bssid = persisted.bssid
     self.ssid = persisted.ssid
     if persisted.event == "arrive" {
@@ -506,7 +506,7 @@ extension WifiVisitsEvent: Persistable {
     }
 
   }
-  func delete(persisted: RealmWifiEvent) {
+  func delete(persisted: RealmWifiVisitsEvent) {
     // pass through for now, since we don't ever need to recall WifiVisitEvents from realm
   }
 }

@@ -70,12 +70,12 @@ class SetAPIClient {
       }
   }
 
-  func uploadWifi(_ wifi: [RealmWifiEvent]) -> Observable<[RealmWifiEvent]> {
+  func uploadWifi(_ wifi: [RealmWifiVisitsEvent]) -> Observable<[RealmWifiVisitsEvent]> {
     let wifiJSON = wifi.map { $0.toJSON() }
     return configuration.network.request(.uploadWifi(clientId: configuration.clientId, userId: configuration.userId, wifiJSON: wifiJSON))
       .filterSuccessfulStatusCodes()
       .map { _ in return wifi }
-      .catchError { error -> Observable<[RealmWifiEvent]> in
+      .catchError { error -> Observable<[RealmWifiVisitsEvent]> in
         if case NetworkError.statusCode(let response, _) = error, response.statusCode == 409 {
           // The data already exists on the server
           return Observable.just(wifi)
@@ -172,6 +172,18 @@ class SetAPIClient {
           }
           .flatMap { $0 }
       }
+  }
+
+  func getSyncedWifiVisits(start: Date, stop: Date) -> Observable<[WifiVisitsEvent]> {
+    let foo = configuration.network.request(.getWifi(clientId: configuration.clientId, userId: configuration.userId, start: start, stop: stop))
+      .filterSuccessfulStatusCodes()
+      .mapJSON()
+      .map { json -> [WifiVisitsEvent] in
+        guard let dict = json as? [String: Any] else { return [] }
+
+        return []
+      }
+    return Observable.empty()
   }
 
   func getSyncedActivities(start: Date, stop: Date) -> Observable<[ActivityRecord]> {
