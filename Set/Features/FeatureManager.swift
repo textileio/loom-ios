@@ -191,7 +191,7 @@ internal final class FeatureManager: Updatable {
     var dwellDuration: TimeInterval?
     var dwellPlaceId: String?
 
-    switch(set.configuration.visitsProvider.enabledVariable.value){
+    switch set.configuration.visitsProvider.enabledVariable.value {
     case true:
       if case .place(let cluster, let begin, _) = set.locationState.currentState.value {
         dwellStart = begin
