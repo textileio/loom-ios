@@ -848,6 +848,7 @@ public class SetSDK {
     let durationHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
       .filter("type == %@", Histogram.ContainerType.durations.rawValue)
       .map { Histogram(persisted: $0) } ?? []
+
     durationsSketch = Durations(histograms: Set(durationHistograms))
 
     let dwellTimeHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
