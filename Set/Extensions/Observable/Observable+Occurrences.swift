@@ -14,6 +14,21 @@ extension ObservableType where Self.E == [(updated: String, removed: String)] {
   }
 }
 
+extension ObservableType where Self.E == DwellSummary {
+  func syncAdditions(to occurrencesSketch: Occurrences, forType type: Histogram.ContainerType) -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
+    return self
+      .flatMap { dwellSummary -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
+        let every5Minutes = 0..<Int(dwellSummary.duration / 300.0)
+        let occurrenceUpdates = every5Minutes.map { fiveMinutes -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> in
+          let date = dwellSummary.beginTimestamp.addingTimeInterval(TimeInterval(300 * fiveMinutes))
+          let input = OccurrencesInput(id: dwellSummary.placeId, date: date, type: type)
+          return occurrencesSketch.add(input)
+        }
+        return Observable.from(occurrenceUpdates).flatMap { $0 }
+    }
+  }
+}
+
 extension ObservableType where Self.E == SketchUpdate<Cluster> {
   func syncAdditions(to occurrencesSketch: Occurrences, forType type: Histogram.ContainerType) -> Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> {
     return self

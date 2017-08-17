@@ -360,6 +360,7 @@ internal final class ContextManager {
     var background: ContextState?
 
     // Handle place states
+    // TODO: Below needs to be able to run for non-geo type places. Issue #243
     if case .place(let place, let start, _) = SetSDK.instance.locationState.currentState.value {
       let label = SetSDK.instance.labelsSketch.find(byAssociation: place.id).first.flatMap { $0.text }
       let place = Place(id: place.id,
