@@ -22,8 +22,6 @@ class SyncedVisitsProvider: VisitsProvider, RouteProvider {
 
   func start() {
 
-    nowProvider = ControllerdNowProvider.self
-
     let pointsScheduler = SerialDispatchQueueScheduler(internalSerialQueueName: "PointsQueue")
 
     let points = apiClient.getSyncedPoints(start: begin, stop: end)
@@ -32,8 +30,8 @@ class SyncedVisitsProvider: VisitsProvider, RouteProvider {
       }
       .observeOn(pointsScheduler)
       .map { point -> Point in
-        ControllerdNowProvider.currentDate = point.location.timestamp
         Thread.sleep(forTimeInterval: 1)
+        ManualNowProvider.currentDate = point.location.timestamp
         return point
       }
       .share()
@@ -68,6 +66,6 @@ class SyncedVisitsProvider: VisitsProvider, RouteProvider {
   }
 
   func stop() {
-    nowProvider = RealTimeNowProvider.self
+
   }
 }
