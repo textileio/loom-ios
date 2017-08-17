@@ -7,8 +7,8 @@ public extension SetSDK {
     guard
       let fromState = fromState,
       let boundsEnd = fromState.bounds.rawBounds.end
-      else { return ([nil], Date()) }
-    if case .unknown = fromState.bounds { return ([], Date()) }
+      else { return ([nil], now) }
+    if case .unknown = fromState.bounds { return ([], now) }
 
     var nextStates: [PlaceContextState?] = []
     let predictions = allNextFromMarkov(leftId: fromState.place.id,
@@ -20,7 +20,7 @@ public extension SetSDK {
       let prediction = predictions[i]
       nextStates.append(getNextEnd(fromState: fromState, withPrediction: prediction))
     }
-    return (nextStates, Date())
+    return (nextStates, now)
   }
 
   internal func getAllNext(withDepth depth: StateDepth) -> (states: [[PlaceContextState?]], timestamp: Date) {
@@ -36,7 +36,7 @@ public extension SetSDK {
         }
       }
     }
-    return (allNextStates, Date())
+    return (allNextStates, now)
   }
   
   internal func getNextEnd(fromState: PlaceContextState?, withPrediction prediction: MarkovPrediction?) -> PlaceContextState? {

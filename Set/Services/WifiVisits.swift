@@ -80,7 +80,7 @@ class WifiVisits: NSObject, WifiVisitsProvider {
         let bssid = interfaceInfo[kCNNetworkInfoKeyBSSID as String] as? String
         else { continue }
       
-      let newRecord = WifiRecord(bssid: bssid, ssid: ssid, recordDate: Date())
+      let newRecord = WifiRecord(bssid: bssid, ssid: ssid, recordDate: now)
 
       // See if we were at a different place last cycle
       if let latest = self.latestWifiRecord.value, latest.bssid != newRecord.bssid {

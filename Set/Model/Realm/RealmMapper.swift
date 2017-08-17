@@ -601,10 +601,10 @@ extension LocationState.State: Persistable {
     switch persisted.type {
     case "place":
       let tripSummary = persisted.tripSummary.flatMap { GPSTripSummary(persisted: $0) }
-      self = .place(cluster: Cluster(persisted: persisted.cluster ?? RealmPlace()), begin: persisted.begin ?? Date(), tripSummary: tripSummary)
+      self = .place(cluster: Cluster(persisted: persisted.cluster ?? RealmPlace()), begin: persisted.begin ?? now, tripSummary: tripSummary)
     case "trip":
       let dwellSummary = persisted.dwellSummary.flatMap { GPSDwellSummary(persisted: $0) }
-      self = .trip(begin: persisted.begin ?? Date(), from: Cluster(persisted: persisted.cluster ?? RealmPlace()), dwellSummary: dwellSummary)
+      self = .trip(begin: persisted.begin ?? now, from: Cluster(persisted: persisted.cluster ?? RealmPlace()), dwellSummary: dwellSummary)
     default:
       self = .unknown
     }
@@ -645,10 +645,10 @@ extension WifiLocationState.WifiState: Persistable {
     switch persisted.type {
     case "wifi_place":
       let tripSummary = persisted.tripSummary.flatMap { WifiTripSummary(persisted: $0) }
-      self = .place(location: WifiLocation(persisted: persisted.location ?? RealmWifiLocation()), begin: persisted.begin ?? Date(), tripSummary: tripSummary)
+      self = .place(location: WifiLocation(persisted: persisted.location ?? RealmWifiLocation()), begin: persisted.begin ?? now, tripSummary: tripSummary)
     case "wifi_trip":
       let dwellSummary = persisted.dwellSummary.flatMap { WifiDwellSummary(persisted: $0) }
-      self = .trip(begin: persisted.begin ?? Date(), from: WifiLocation(persisted: persisted.location ?? RealmWifiLocation()), dwellSummary: dwellSummary)
+      self = .trip(begin: persisted.begin ?? now, from: WifiLocation(persisted: persisted.location ?? RealmWifiLocation()), dwellSummary: dwellSummary)
     default:
       self = .unknown
     }
@@ -686,7 +686,6 @@ extension WifiLocationState.WifiState: Persistable {
 extension State {
   
   static func baseState(persisted: RealmContextState) -> ContextState {
-    let now = Date()
     let bounds: Bounds
     switch persisted.boundsType {
     case "unknown":

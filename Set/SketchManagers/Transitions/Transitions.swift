@@ -63,7 +63,7 @@ class Transitions: Sketch {
    */
   func getTransition(leftId: String, rightId: String) -> Transition? {
     let customId = getId(leftId: leftId, rightId: rightId)
-    let assoc = Transition(leftId: leftId, rightId: rightId, lastObserved: Date(), parentId: self.id, id: customId)
+    let assoc = Transition(leftId: leftId, rightId: rightId, lastObserved: now, parentId: self.id, id: customId)
     if let idx = transitions.index(of: assoc) {
       return transitions[idx]
     }
