@@ -359,14 +359,28 @@ internal final class ContextManager {
     var foreground: ContextState?
     var background: ContextState?
 
+    let set = SetSDK.instance
+
     // Handle place states
-    // TODO: Below needs to be able to run for non-geo type places. Issue #243
-    if case .place(let place, let start, _) = SetSDK.instance.locationState.currentState.value {
-      let label = SetSDK.instance.labelsSketch.find(byAssociation: place.id).first.flatMap { $0.text }
-      let place = Place(id: place.id,
-                        location: CLLocationCoordinate2D(latitude: place.median[1],
-                                                         longitude: place.median[0]),
-                        label: label)
+    var id: String? = nil
+    var location: CLLocationCoordinate2D?
+    var start: Date? = nil
+    var isAtPlace: Bool = false // I'm sure there is a nicer/swiftyer way to do this..
+    if set.locationEnabled.value, case .place(let cluster, let begin, _) = set.locationState.currentState.value {
+      id = cluster.id
+      location = CLLocationCoordinate2D(latitude: cluster.median[1], longitude: cluster.median[0])
+      isAtPlace = true
+      start = begin
+    } else if case .place(let wifi, let begin, _) = set.wifiLocationState.currentState.value {
+      id = wifi.id
+      location = nil
+      isAtPlace = true
+      start = begin
+    }
+
+    if isAtPlace, let start = start, let id = id {
+      let label = SetSDK.instance.labelsSketch.find(byAssociation: id).first.flatMap { $0.text }
+      let place = Place(id: id, location: location, label: label)
 
       // Update arrival
       arrival = PlaceContextState(name: "arrival", bounds: .current(start: start, end: nil), confidence: 1, place: place)
