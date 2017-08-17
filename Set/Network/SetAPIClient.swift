@@ -175,15 +175,26 @@ class SetAPIClient {
   }
 
   func getSyncedWifiVisits(start: Date, stop: Date) -> Observable<[WifiVisitsEvent]> {
-    let foo = configuration.network.request(.getWifi(clientId: configuration.clientId, userId: configuration.userId, start: start, stop: stop))
+    return configuration.network.request(.getWifi(clientId: configuration.clientId, userId: configuration.userId, start: start, stop: stop))
       .filterSuccessfulStatusCodes()
       .mapJSON()
       .map { json -> [WifiVisitsEvent] in
-        guard let dict = json as? [String: Any] else { return [] }
+        guard let dict = json as? [String: Any],
+          let featuresArray = dict["features"] as? [Any]
+        else { return [] }
+        return featuresArray.flatMap { feature -> WifiVisitsEvent? in
+          guard let data = feature as? [String : Any],
+            let id = data["id"] as? String,
+            let bssid = data["bssid"] as? String,
+            let ssid = data["ssid"] as? String,
+            let timestamp = data["timestamp"] as? Double,
+            let event = data["event"] as? String
+          else { return nil }
+          return nil
+        }
 
         return []
       }
-    return Observable.empty()
   }
 
   func getSyncedActivities(start: Date, stop: Date) -> Observable<[ActivityRecord]> {

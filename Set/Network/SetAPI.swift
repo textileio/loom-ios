@@ -144,7 +144,7 @@ extension SetAPI {
       return .none
     case .registerUser, .createUser:
       return .client
-    case .registerDeviceToken, .touchUser, .uploadPoints, .uploadWifi, .getRecipes, .matchRecipe, .getPoints, .uploadActivities, .getActivities, .syncSketches:
+    case .registerDeviceToken, .touchUser, .uploadPoints, .uploadWifi, .getWifi, .getRecipes, .matchRecipe, .getPoints, .uploadActivities, .getActivities, .syncSketches:
       return .user
     default:
       return .none
