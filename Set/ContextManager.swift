@@ -613,7 +613,6 @@ internal final class ContextManager {
       // Not the most efficient way to query the histogram, but until we are using a proper time-series data structure
       // it'll do just fine. It's only slow for extremely long time-series.
       let sum = eventHist.count - Int(round(eventHist.sum(value)))
-      customEvents.add(event: "test1", date: Date(timeIntervalSinceNow: -window/2))
       return sum < count
 
     case .lessThanOrEqual(let count, let event, let window):
