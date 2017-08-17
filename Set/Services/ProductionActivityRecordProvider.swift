@@ -24,6 +24,8 @@ class ProductionActivityRecordProvider: ActivityRecordProvider {
 
   private let keepInterval: TimeInterval = -60 * 60 * 24
 
+  private let launchDate = now
+
   func update() {
     query()
   }
@@ -61,8 +63,9 @@ class ProductionActivityRecordProvider: ActivityRecordProvider {
 
   private func query(completion: (() -> Void)? = nil) {
     dispatchQueue.async { [unowned self] in
-      let start = self.activityRecords.last?.timestamp.addingTimeInterval(1) ?? now.addingTimeInterval(-60*60*24)
-      self.activityManager.queryActivityStarting(from: start, to: now, to: self.resultsHanderQueue) { activities, error in
+      let start = self.activityRecords.last?.timestamp.addingTimeInterval(1) ?? self.launchDate
+      let end = now
+      self.activityManager.queryActivityStarting(from: start, to: end, to: self.resultsHanderQueue) { activities, error in
         defer {
           self.semaphore.signal()
         }

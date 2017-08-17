@@ -10,7 +10,7 @@ class SyncedActivityRecordProvider: ActivityRecordProvider {
 
   var apiClient: SetAPIClient!
 
-  private let launchDate = now
+  var launchDate = now
 
   private let disposeBag = DisposeBag()
 
