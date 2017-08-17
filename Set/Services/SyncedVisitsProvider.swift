@@ -37,8 +37,7 @@ class SyncedVisitsProvider: VisitsProvider, RouteProvider, WifiVisitsProvider {
     }
   }
 
-
-  var enabled: Observable<Bool> = Variable(true).asObservable()
+  var enabled: Observable<Bool> = Observable.just(true)
   lazy private(set) var events: Observable<VisitsEvent> = self.eventsSubject.asObservable()
   let eventsSubject = PublishSubject<VisitsEvent>()
 

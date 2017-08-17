@@ -184,6 +184,10 @@ internal final class ContextManager {
           }
         }
 
+      case .notAtPlace(let type):
+        // TODO: Add constraint processing?
+        if let place = state.atPlace?.place, match(placeType: type, place: place) { return false }
+
       case .atPlace(let type, let constraints):
         // All constraints _must_ be satisfied, so if any go unmet, we short-circuit out to false
         for constraint in constraints {
@@ -356,6 +360,7 @@ internal final class ContextManager {
     var background: ContextState?
 
     // Handle place states
+    // TODO: Below needs to be able to run for non-geo type places. Issue #243
     if case .place(let place, let start, _) = SetSDK.instance.locationState.currentState.value {
       let label = SetSDK.instance.labelsSketch.find(byAssociation: place.id).first.flatMap { $0.text }
       let place = Place(id: place.id,
