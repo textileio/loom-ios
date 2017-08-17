@@ -65,8 +65,8 @@ extension Context {
         guard let location = typeOuter["location"] as? [Double],
               location.count == 2
           else { return nil }
-        self = .arrivedAt(type: .location(location: CLLocation(latitude: location[1],
-                                                               longitude: location[0])),
+        self = .arrivedAt(type: .location(CLLocation(latitude: location[1],
+                                                     longitude: location[0])),
                 constraints: constraints)
       default:
         return nil
@@ -90,8 +90,8 @@ extension Context {
         guard let location = typeOuter["location"] as? [Double],
               location.count == 2
           else { return nil }
-        self = .departedFrom(type: .location(location: CLLocation(latitude: location[1],
-                                                                  longitude: location[0])),
+        self = .departedFrom(type: .location(CLLocation(latitude: location[1],
+                                                        longitude: location[0])),
                 constraints: constraints)
       default:
         return nil
@@ -115,8 +115,8 @@ extension Context {
         guard let location = typeOuter["location"] as? [Double],
               location.count == 2
           else { return nil }
-        self = .atPlace(type: .location(location: CLLocation(latitude: location[1],
-                                                             longitude: location[0])),
+        self = .atPlace(type: .location(CLLocation(latitude: location[1],
+                                                   longitude: location[0])),
                 constraints: constraints)
       default:
         return nil
@@ -140,8 +140,8 @@ extension Context {
           guard let location = fromTypeOuter["location"] as? [Double],
                 location.count == 2
             else { break }
-          fromPlace = .location(location: CLLocation(latitude: location[1],
-                                                     longitude: location[0]))
+          fromPlace = .location(CLLocation(latitude: location[1],
+                                           longitude: location[0]))
         default: break
         }
       }
@@ -159,8 +159,8 @@ extension Context {
           guard let location = toTypeOuter["location"] as? [Double],
                 location.count == 2
             else { break }
-          toPlace = .location(location: CLLocation(latitude: location[1],
-                                                   longitude: location[0]))
+          toPlace = .location(CLLocation(latitude: location[1],
+                                         longitude: location[0]))
         default: break
         }
       }
