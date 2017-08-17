@@ -101,7 +101,7 @@ class WifiLocationState {
 
   func update(withEvent event: WifiVisitsEvent, onWifi wifi: WifiLocation) {
     switch event.action {
-    case .arrive:
+    case .arrive(let arrivalTime):
       // If were were already at a place and it is the same as the new arrival, ignore the new arrival
       if case .place(let existingPlace, _, _) = currentState.value, existingPlace.id == wifi.id {
         return
@@ -116,7 +116,7 @@ class WifiLocationState {
           previousDwell: dwellSummary,
           beginTimestamp: begin,
           beginLocation: beginLocation,
-          endTimestamp: event.primaryTimestamp,
+          endTimestamp: arrivalTime,
           endLocation: wifi
         )
 
@@ -124,8 +124,8 @@ class WifiLocationState {
         completedTrip.value = tripSummary!
       }
       SetSDK.instance.notifier.displayNotification(title: "Wifi Arrival", body: wifi.ssid)
-      currentState.value = .place(location: wifi, begin: event.primaryTimestamp, tripSummary: tripSummary)
-    case .depart:
+      currentState.value = .place(location: wifi, begin: arrivalTime, tripSummary: tripSummary)
+    case .depart(_, let departureTime):
       // If we somehow get another departure for a trip we're already on, ignore the new departure
       if case .trip(_, let existingLocation, _) = currentState.value, existingLocation.id == wifi.id {
         return
@@ -137,13 +137,13 @@ class WifiLocationState {
         dwellSummary = WifiDwellSummary(
           beginTimestamp: begin,
           location: dwellingLocation,
-          endTimestamp: event.primaryTimestamp
+          endTimestamp: departureTime
         )
         completedDwell.value = dwellSummary!
         SetSDK.instance.notifier.displayNotification(title: "Wifi Dwell Summary", body: dwellSummary!.description)
       }
 
-      currentState.value = .trip(begin: event.primaryTimestamp, from: wifi, dwellSummary: dwellSummary)
+      currentState.value = .trip(begin: departureTime, from: wifi, dwellSummary: dwellSummary)
     }
   }
 
