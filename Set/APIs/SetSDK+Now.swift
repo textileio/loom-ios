@@ -7,7 +7,7 @@ public extension SetSDK {
     // TODO: Reimplement this with LocationState
     // Issue #171
 //    var state: PlaceContextState?
-//    guard checkOutIn != nil else { return (state, Date()) }
+//    guard checkOutIn != nil else { return (state, now) }
 //
 //    let currentStates = checkOutIn.getCurrent()
 //    if let lastKnownTransitionState = currentStates.uncertain ?? currentStates.lastKnown,
@@ -45,7 +45,7 @@ public extension SetSDK {
 //      }
 //    }
 
-    return (nil, Date())
+    return (nil, now)
   }
 
 }

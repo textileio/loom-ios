@@ -601,10 +601,10 @@ extension LocationState.State: Persistable {
     switch persisted.type {
     case "place":
       let tripSummary = persisted.tripSummary.flatMap { GPSTripSummary(persisted: $0) }
-      self = .place(cluster: Cluster(persisted: persisted.cluster ?? RealmPlace()), begin: persisted.begin ?? Date(), tripSummary: tripSummary)
+      self = .place(cluster: Cluster(persisted: persisted.cluster ?? RealmPlace()), begin: persisted.begin ?? now, tripSummary: tripSummary)
     case "trip":
       let dwellSummary = persisted.dwellSummary.flatMap { GPSDwellSummary(persisted: $0) }
-      self = .trip(begin: persisted.begin ?? Date(), from: Cluster(persisted: persisted.cluster ?? RealmPlace()), dwellSummary: dwellSummary)
+      self = .trip(begin: persisted.begin ?? now, from: Cluster(persisted: persisted.cluster ?? RealmPlace()), dwellSummary: dwellSummary)
     default:
       self = .unknown
     }
@@ -645,10 +645,10 @@ extension WifiLocationState.WifiState: Persistable {
     switch persisted.type {
     case "wifi_place":
       let tripSummary = persisted.tripSummary.flatMap { WifiTripSummary(persisted: $0) }
-      self = .place(location: WifiLocation(persisted: persisted.location ?? RealmWifiLocation()), begin: persisted.begin ?? Date(), tripSummary: tripSummary)
+      self = .place(location: WifiLocation(persisted: persisted.location ?? RealmWifiLocation()), begin: persisted.begin ?? now, tripSummary: tripSummary)
     case "wifi_trip":
       let dwellSummary = persisted.dwellSummary.flatMap { WifiDwellSummary(persisted: $0) }
-      self = .trip(begin: persisted.begin ?? Date(), from: WifiLocation(persisted: persisted.location ?? RealmWifiLocation()), dwellSummary: dwellSummary)
+      self = .trip(begin: persisted.begin ?? now, from: WifiLocation(persisted: persisted.location ?? RealmWifiLocation()), dwellSummary: dwellSummary)
     default:
       self = .unknown
     }
@@ -686,7 +686,6 @@ extension WifiLocationState.WifiState: Persistable {
 extension State {
   
   static func baseState(persisted: RealmContextState) -> ContextState {
-    let now = Date()
     let bounds: Bounds
     switch persisted.boundsType {
     case "unknown":
@@ -989,6 +988,20 @@ extension Context: Persistable {
       default:
         self = .any
       }
+    case "notAtPlace":
+      switch persisted.typeB {
+      case "home":
+        self = .notAtPlace(type: .home)
+      case "work":
+        self = .notAtPlace(type: .work)
+      case "any":
+        self = .notAtPlace(type: .any)
+      case "location":
+        let location = CLLocation(latitude: persisted.locationAY, longitude: persisted.locationAX)
+        self = .notAtPlace(type: .location(location))
+      default:
+        self = .any
+      }
     case "atPlace":
       let namedConstraints: [String] = persisted.typeC.components(separatedBy: ",")
       let constraints = namedConstraints.map { Constraint(rawValue: $0) ?? Constraint.any }
@@ -1137,8 +1150,22 @@ extension Context: Persistable {
         model.locationAY = location.coordinate.latitude
       }
       model.typeC = constraints.map { $0.rawValue }.joined(separator: ",")
+    case let .notAtPlace(type):
+      model.typeA = "notAtPlace"
+      switch type {
+      case .home:
+        model.typeB = "home"
+      case .work:
+        model.typeB = "work"
+      case .any:
+        model.typeB = "any"
+      case .location(let location):
+        model.typeB = "location"
+        model.locationAX = location.coordinate.longitude
+        model.locationAY = location.coordinate.latitude
+      }
     case let .atPlace(type, constraints):
-      model.typeA = "departedFrom"
+      model.typeA = "atPlace"
       switch type {
       case .home:
         model.typeB = "home"

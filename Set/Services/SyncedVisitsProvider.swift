@@ -32,6 +32,7 @@ class SyncedVisitsProvider: VisitsProvider, RouteProvider {
       .observeOn(pointsScheduler)
       .map { point -> Point in
         Thread.sleep(forTimeInterval: 1)
+        ManualNowProvider.currentDate = point.location.timestamp
         return point
       }
       .share()

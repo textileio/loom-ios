@@ -67,9 +67,9 @@ class LocationState {
     var duration: TimeInterval {
       switch self {
       case .place(_, let begin, _):
-        return Date().timeIntervalSince(begin)
+        return now.timeIntervalSince(begin)
       case .trip(let begin, _, _):
-        return Date().timeIntervalSince(begin)
+        return now.timeIntervalSince(begin)
       case .unknown:
         return 0
       }

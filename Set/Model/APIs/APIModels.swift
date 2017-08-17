@@ -98,7 +98,7 @@ public enum Bounds {
       return end.timeIntervalSince(start)
     case let .current(start, end):
       guard let end = end else {
-        return Date().timeIntervalSince(start)
+        return now.timeIntervalSince(start)
       }
       return end.date.timeIntervalSince(start)
     case let .future(start, end):
@@ -318,7 +318,7 @@ public final class ContextStateCollection {
   let background: ContextState?
 
   init(id: String,
-       created: Date = Date(),
+       created: Date = now,
        arrival: PlaceContextState? = nil,
        earlyArrival: PlaceContextState? = nil,
        normalArrival: PlaceContextState? = nil,
@@ -506,6 +506,7 @@ public enum Context {
   case departedFrom(type: PlaceType, constraints: [Constraint])
   case atPlace(type: PlaceType, constraints: [Constraint])
 //  case beforeDepartFrom(type: PlaceType)
+  case notAtPlace(type: PlaceType) // TODO: Add constraints to negated place
   case onTrip(type: TripType, from: PlaceType, to: PlaceType)
   case onWifi
   case notOnWifi

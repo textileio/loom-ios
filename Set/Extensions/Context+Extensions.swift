@@ -96,6 +96,26 @@ extension Context {
       default:
         return nil
       }
+    case "notAtPlace":
+      guard let params = value as? [String : Any],
+            let typeOuter = params["type"] as? [String: Any],
+            let typeRaw = typeOuter["type"] as? String
+              else { return nil }
+      switch typeRaw {
+      case "home":
+        self = .notAtPlace(type: .home)
+      case "work":
+        self = .notAtPlace(type: .work)
+      case "any":
+        self = .notAtPlace(type: .any)
+      case "location":
+        guard let location = typeOuter["location"] as? [Double],
+              location.count == 2
+                else { return nil }
+        self = .notAtPlace(type: .location(CLLocation(latitude: location[1], longitude: location[0])))
+      default:
+        return nil
+      }
     case "atPlace":
       guard let params = value as? [String : Any],
             let typeOuter = params["type"] as? [String: Any],

@@ -87,7 +87,7 @@ extension SetSDK {
       var duration = duration
       if duration == nil {
         let window: TimeInterval = 10.0 * 60
-        if begin < time && time < Date() + window {
+        if begin < time && time < now + window {
           duration = time.timeIntervalSince(begin)
         }
       }
@@ -447,7 +447,7 @@ extension SetSDK {
     }
     for target in targets { // convert target to Transition
       let id = transitionsSketch.getId(leftId: leftId, rightId: target.0)
-      let v = Transition(leftId: leftId, rightId: target.0, value: 1.0, between: target.2, lastObserved: Date(), parentId: leftId, id: id)
+      let v = Transition(leftId: leftId, rightId: target.0, value: 1.0, between: target.2, lastObserved: now, parentId: leftId, id: id)
       v.count = Int(target.1)
       results.append(v)
     }

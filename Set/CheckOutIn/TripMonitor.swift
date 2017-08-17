@@ -22,7 +22,7 @@ internal final class TripMonitor {
         // there can be a delay in queried motion activity data, this could mean that the activity
         // of the last logged ActivityRecord is getting too much duration.
         // Issue #172
-        let nextActivityRecordStartDate = activities[safe: nextOffset]?.timestamp ?? Date()
+        let nextActivityRecordStartDate = activities[safe: nextOffset]?.timestamp ?? now
         let duration = nextActivityRecordStartDate.timeIntervalSince(offsetAndElement.element.timestamp)
         let currentDuration = results[offsetAndElement.element.activity] ?? 0
         results[offsetAndElement.element.activity] = currentDuration + duration
@@ -43,7 +43,7 @@ internal final class TripMonitor {
   }
 
   var duration: TimeInterval {
-    return Date().timeIntervalSince(startTime)
+    return now.timeIntervalSince(startTime)
   }
 
   private let routeProvider: RouteProvider

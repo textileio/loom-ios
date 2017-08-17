@@ -182,7 +182,7 @@ internal final class FeatureManager: Updatable {
   }
 
   func generate(coreTypes: [FeatureType], placeId: String? = nil) -> (state: [String: SetFeature], updated: Date) {
-    let updated = Date()
+    let updated = now
     var state: [String: SetFeature] = [:]
     let set = SetSDK.instance
 
@@ -195,14 +195,14 @@ internal final class FeatureManager: Updatable {
     case true:
       if case .place(let cluster, let begin, _) = set.locationState.currentState.value {
         dwellStart = begin
-        dwellEnd = Date()
+        dwellEnd = now
         dwellDuration = set.locationState.currentState.value.duration
         dwellPlaceId = cluster.id
       }
     case false:
       if case .place(let wifi, let begin, _) = set.wifiLocationState.currentState.value {
         dwellStart = begin
-        dwellEnd = Date()
+        dwellEnd = now
         dwellDuration = set.wifiLocationState.currentState.value.duration
         dwellPlaceId = wifi.id
       }

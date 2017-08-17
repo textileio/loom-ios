@@ -11,7 +11,7 @@ internal struct BasicFeatureGenerator {
    */
   static func feature(fromDate date: Date, name: String, association: String? = nil) -> SetFeature? {
     return SetFeature(name: name,
-                      created: Date(),
+                      created: now,
                       header: ["date"],
                       values: [date.timeIntervalSince1970],
                       vector: date.encode().map { Double($0) },
@@ -26,7 +26,7 @@ internal struct BasicFeatureGenerator {
    */
   static func feature(fromBool bool: Bool, name: String, association: String? = nil) -> SetFeature? {
     return SetFeature(name: name,
-                      created: Date(),
+                      created: now,
                       header: ["bool"],
                       values: [bool ? 1.0: 0.0],
                       vector: [bool ? 1.0: 0.0],
@@ -39,7 +39,7 @@ internal struct BasicFeatureGenerator {
    */
   static func feature(fromDoubles doubles: [Double], name: String, version: Int = 1, header: [String]? = nil, association: String? = nil) -> SetFeature? {
     return SetFeature(name: name,
-                      created: Date(),
+                      created: now,
                       header: header ?? ["double"],
                       values: doubles,
                       vector: doubles,
