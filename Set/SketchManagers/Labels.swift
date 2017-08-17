@@ -60,7 +60,7 @@ class Labels: Sketch {
       } else if let idx = labels.index(of: with){
         // target doesn't exist, so update the old one to be the target
         labels[idx].association = primaryId
-        labels[idx].updated = Date()
+        labels[idx].updated = now
         update.changed.insert(labels[idx])
       }
     }

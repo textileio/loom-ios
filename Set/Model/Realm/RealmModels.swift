@@ -41,9 +41,9 @@ let baseRealmConfig = Realm.Configuration(
 
 class Token: Object {
   dynamic var accessToken: String = ""
-  dynamic var accessTokenExpiration: Date = Date()
+  dynamic var accessTokenExpiration: Date = now
   dynamic var refreshToken: String = ""
-  dynamic var refreshTokenExpiration: Date = Date()
+  dynamic var refreshTokenExpiration: Date = now
   dynamic var subjectId: String = ""
   dynamic var scope: String = TokenScope.none.rawValue
   
@@ -56,7 +56,7 @@ class Token: Object {
   }
 
   func isValidForSubjectId(_ subjectId: String) -> Bool {
-    return subjectId == self.subjectId && accessTokenExpiration.compare(Date()) == .orderedDescending
+    return subjectId == self.subjectId && accessTokenExpiration.compare(now) == .orderedDescending
   }
 }
 
@@ -132,7 +132,7 @@ class RealmWifiLocation: Object {
   dynamic var bssid: String = ""
   dynamic var ssid: String = ""
   dynamic var clusterId: String?
-  dynamic var recordDate: Date = Date()
+  dynamic var recordDate: Date = now
 
   override static func primaryKey() -> String? {
     return "locationId"
@@ -148,7 +148,7 @@ class RealmWifiVisitsEvent: Object {
   dynamic var bssid: String = ""
   dynamic var ssid: String = ""
   dynamic var event: String = ""
-  dynamic var timestamp: Date = Date()
+  dynamic var timestamp: Date = now
   dynamic var synced: Bool = false
 
   func toJSON() -> [String: Any] {
@@ -175,7 +175,7 @@ class RealmWifiRecord: Object {
   dynamic var id: String = ""
   dynamic var bssid: String = ""
   dynamic var ssid: String = ""
-  dynamic var recordDate: Date = Date()
+  dynamic var recordDate: Date = now
 
   override static func primaryKey() -> String? {
     return "key"
@@ -196,7 +196,7 @@ class RealmPoint: Object {
   dynamic var verticalAccuracy: Double = 0
   dynamic var course: Double = 0
   dynamic var speed: Double = 0
-  dynamic var timestamp: Date = Date()
+  dynamic var timestamp: Date = now
   dynamic var timestamp2: Date?
   dynamic var onRoute: Bool = false
   dynamic var inSummary: Bool = false
@@ -245,8 +245,8 @@ class RealmPlace: Object {
   dynamic var rawMedianY: Double = 0.0
   dynamic var neighborId: String = ""
   dynamic var distToNeighbor: Double = 0.0
-  dynamic var createdAt = Date()
-  dynamic var lastUpdate = Date()
+  dynamic var createdAt = now
+  dynamic var lastUpdate = now
   dynamic var predictedParent: String?
   dynamic var varianceX: Double = 0.0
   dynamic var varianceY: Double = 0.0
@@ -266,8 +266,8 @@ class RealmLabel: Object {
   dynamic var id: String = ""
   dynamic var text: String = ""
   dynamic var association: String = ""
-  dynamic var updated: Date = Date()
-  dynamic var created: Date = Date()
+  dynamic var updated: Date = now
+  dynamic var created: Date = now
 
   override static func primaryKey() -> String? {
     return "id"
@@ -320,7 +320,7 @@ class RealmTransition: Object {
   dynamic var rightId: String = ""
   dynamic var count: Int = 1
   dynamic var between: Double = 0.0
-  dynamic var lastObserved: Date = Date()
+  dynamic var lastObserved: Date = now
   dynamic var parentId: String = ""
 
   override static func primaryKey() -> String? {
@@ -335,7 +335,7 @@ class RealmTransition: Object {
 class RealmFeature: Object {
   dynamic var id: String = ""
   dynamic var name: String = ""
-  dynamic var created: Date = Date()
+  dynamic var created: Date = now
   dynamic var header: Data = Data()
   dynamic var values: Data = Data()
   dynamic var vector: Data = Data()
@@ -354,7 +354,7 @@ class RealmFeature: Object {
 class RealmFeatureCollection: Object {
   dynamic var id: String = ""
   var features = List<RealmFeature>()
-  dynamic var created: Date = Date()
+  dynamic var created: Date = now
 
   override static func primaryKey() -> String? {
     return "id"
@@ -368,7 +368,7 @@ class RealmFeatureCollection: Object {
 class RealmNetLog: Object {
   dynamic var id: String = ""
   dynamic var name: String = ""
-  dynamic var created: Date = Date()
+  dynamic var created: Date = now
   dynamic var input: RealmFeatureCollection?
   dynamic var output: RealmFeature?
   dynamic var validated: Bool = false
@@ -418,9 +418,9 @@ class RealmGPSTripSummary: Object {
   static let keyValue = "trip_summary"
   dynamic var key: String = RealmGPSTripSummary.keyValue
   dynamic var previousDwell: RealmGPSDwellSummary?
-  dynamic var beginTimestamp: Date = Date()
+  dynamic var beginTimestamp: Date = now
   dynamic var beginPlace: RealmPlace?
-  dynamic var endTimestamp: Date = Date()
+  dynamic var endTimestamp: Date = now
   dynamic var endPlace: RealmPlace?
   dynamic var distance: Double = 0
   dynamic var primaryMode: Int = -1
@@ -437,9 +437,9 @@ class RealmGPSTripSummary: Object {
 class RealmGPSDwellSummary: Object {
   static let keyValue = "dwell_summary"
   dynamic var key: String = RealmGPSDwellSummary.keyValue
-  dynamic var beginTimestamp: Date = Date()
+  dynamic var beginTimestamp: Date = now
   dynamic var place: RealmPlace?
-  dynamic var endTimestamp: Date = Date()
+  dynamic var endTimestamp: Date = now
 
   override static func primaryKey() -> String? {
     return "key"
@@ -458,7 +458,7 @@ class RealmActivityRecord: Object {
   dynamic var automotive = false
   dynamic var cycling = false
   dynamic var unknown = false
-  dynamic var timestamp: Date = Date()
+  dynamic var timestamp: Date = now
   dynamic var confidence: Int = -1
   dynamic var onRoute: Bool = false
   dynamic var synced: Bool = false
@@ -508,9 +508,9 @@ class RealmWifiTripSummary: Object {
   static let keyValue = "wifi_trip_summary"
   dynamic var key: String = RealmWifiTripSummary.keyValue
   dynamic var previousDwell: RealmWifiDwellSummary?
-  dynamic var beginTimestamp: Date = Date()
+  dynamic var beginTimestamp: Date = now
   dynamic var beginLocation: RealmWifiLocation?
-  dynamic var endTimestamp: Date = Date()
+  dynamic var endTimestamp: Date = now
   dynamic var endLocation: RealmWifiLocation?
 
   override static func primaryKey() -> String? {
@@ -525,9 +525,9 @@ class RealmWifiTripSummary: Object {
 class RealmWifiDwellSummary: Object {
   static let keyValue = "wifi_dwell_summary"
   dynamic var key: String = RealmWifiDwellSummary.keyValue
-  dynamic var beginTimestamp: Date = Date()
+  dynamic var beginTimestamp: Date = now
   dynamic var location: RealmWifiLocation?
-  dynamic var endTimestamp: Date = Date()
+  dynamic var endTimestamp: Date = now
 
   override static func primaryKey() -> String? {
     return "key"
@@ -601,7 +601,7 @@ class RealmTripContextState: RealmContextState {
 
 class RealmContextStateCollection: Object {
   dynamic var id: String = ""
-  dynamic var created: Date = Date()
+  dynamic var created: Date = now
   dynamic var arrival: RealmPlaceContextState?
   dynamic var earlyArrival: RealmPlaceContextState?
   dynamic var normalArrival: RealmPlaceContextState?

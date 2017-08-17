@@ -18,8 +18,8 @@ final class Label: Sketchable {
     self.id = id ?? UUID().uuidString
     self.text = text
     self.association = association
-    self.created = Date()
-    self.updated = Date()
+    self.created = now
+    self.updated = now
   }
 
 }

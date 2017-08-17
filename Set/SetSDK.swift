@@ -3,6 +3,29 @@ import RxSwift
 import RxCocoa
 import RealmSwift
 
+internal protocol NowProvider {
+  static var now: Date { get }
+}
+
+internal struct RealTimeNowProvider: NowProvider {
+  static var now: Date {
+    return Date()
+  }
+}
+
+internal struct ManualNowProvider: NowProvider {
+  static var currentDate = Date()
+  static var now: Date {
+    return currentDate
+  }
+}
+
+internal var nowProvider: NowProvider.Type = RealTimeNowProvider.self
+
+var now: Date {
+  return nowProvider.now
+}
+
 public struct Configuration {
   public let clientId: String
   public let clientSecret: String
@@ -256,6 +279,7 @@ public class SetSDK {
        SetSDK.shutDown()
    */
   public func shutDown() {
+    updatables.removeAll()
     configuration?.visitsProvider.stop()
     configuration?.routeProvider.stop()
     configuration?.wifiVisitsProvider.stop()
@@ -736,13 +760,13 @@ public class SetSDK {
       .filter { [weak self] reachable in
         guard reachable else { return false }
         guard let lastSeen = self?.latestUserInfo.value.lastSeen else { return true }
-        return Date().timeIntervalSince(lastSeen) > SetSDK.touchInterval
+        return now.timeIntervalSince(lastSeen) > SetSDK.touchInterval
       }
       .flatMap { [weak self] _ -> Observable<Void> in
         return self?.apiClient.touchUser() ?? Observable.empty()
       }
       .subscribe(onNext: { [unowned self] _ in
-        self.latestUserInfo.value = self.latestUserInfo.value.update(lastSeen: Date())
+        self.latestUserInfo.value = self.latestUserInfo.value.update(lastSeen: now)
       })
       .disposed(by: disposeBag)
 

@@ -83,6 +83,7 @@ class SyncedVisitsProvider: VisitsProvider, RouteProvider, WifiVisitsProvider {
       .observeOn(scheduler)
       .map { recordType -> RecordType in
         Thread.sleep(forTimeInterval: 1)
+        ManualNowProvider.currentDate = recordType.timestamp
         return recordType
       }
       .share()

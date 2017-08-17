@@ -372,13 +372,13 @@ internal final class ContextManager {
       // Update arrival time normality types
       if let arrivalTiming = arrivalTiming {
         if arrivalTiming.intVector[0] == 1 {
-          let start: Date = lastState?.earlyArrival?.bounds.rawBounds.start ?? Date()
+          let start: Date = lastState?.earlyArrival?.bounds.rawBounds.start ?? now
           earlyArrival = PlaceContextState(name: "earlyArrival", bounds: .current(start: start, end: nil), confidence: 1, place: place)
         } else if arrivalTiming.intVector[1] == 1 {
-          let start: Date = lastState?.normalArrival?.bounds.rawBounds.start ?? Date()
+          let start: Date = lastState?.normalArrival?.bounds.rawBounds.start ?? now
           normalArrival = PlaceContextState(name: "normalArrival", bounds: .current(start: start, end: nil), confidence: 1, place: place)
         } else if arrivalTiming.intVector[2] == 1 {
-          let start: Date = lastState?.lateArrival?.bounds.rawBounds.start ?? Date()
+          let start: Date = lastState?.lateArrival?.bounds.rawBounds.start ?? now
           lateArrival = PlaceContextState(name: "lateArrival", bounds: .current(start: start, end: nil), confidence: 1, place: place)
         }
       }
@@ -392,13 +392,13 @@ internal final class ContextManager {
       // Update at place time normality types
       if let placeTimeNormality = placeTimeNormality {
         if placeTimeNormality.intVector[0] == 1 {
-          let start: Date = lastState?.atPlaceEarly?.bounds.rawBounds.start ?? Date()
+          let start: Date = lastState?.atPlaceEarly?.bounds.rawBounds.start ?? now
           atPlaceEarly = PlaceContextState(name: "atPlaceEarly", bounds: .current(start: start, end: nil), confidence: 1, place: place)
         } else if placeTimeNormality.intVector[1] == 1 {
-          let start: Date = lastState?.atPlaceNormalTime?.bounds.rawBounds.start ?? Date()
+          let start: Date = lastState?.atPlaceNormalTime?.bounds.rawBounds.start ?? now
           atPlaceNormalTime = PlaceContextState(name: "atPlaceNormalTime", bounds: .current(start: start, end: nil), confidence: 1, place: place)
         } else if placeTimeNormality.intVector[2] == 1 {
-          let start: Date = lastState?.atPlaceLate?.bounds.rawBounds.start ?? Date()
+          let start: Date = lastState?.atPlaceLate?.bounds.rawBounds.start ?? now
           atPlaceLate = PlaceContextState(name: "atPlaceLate", bounds: .current(start: start, end: nil), confidence: 1, place: place)
         }
       }
@@ -408,10 +408,10 @@ internal final class ContextManager {
 
       // Update at place duration normality types
       if let isDwellingLonger = isDwellingLonger, isDwellingLonger.intVector[0] == 0 {
-        let start: Date = lastState?.atPlaceNormalDuration?.bounds.rawBounds.start ?? Date()
+        let start: Date = lastState?.atPlaceNormalDuration?.bounds.rawBounds.start ?? now
         atPlaceNormalDuration = PlaceContextState(name: "atPlaceNormalDuration", bounds: .current(start: start, end: nil), confidence: 1, place: place)
       } else {
-        let start: Date = lastState?.atPlaceLonger?.bounds.rawBounds.start ?? Date()
+        let start: Date = lastState?.atPlaceLonger?.bounds.rawBounds.start ?? now
         atPlaceLonger = PlaceContextState(name: "atPlaceLonger", bounds: .current(start: start, end: nil), confidence: 1, place: place)
       }
 
@@ -421,13 +421,13 @@ internal final class ContextManager {
       // Update at place frequency constraints
       if let rankTotalDurationPercentile = rankTotalDurationPercentile {
         if rankTotalDurationPercentile.vector[0] < 0.25 { // Lower percentile
-          let start: Date = lastState?.atPlaceRarely?.bounds.rawBounds.start ?? Date()
+          let start: Date = lastState?.atPlaceRarely?.bounds.rawBounds.start ?? now
           atPlaceRarely = PlaceContextState(name: "atPlaceRarely", bounds: .current(start: start, end: nil), confidence: 1, place: place)
         } else if rankTotalDurationPercentile.vector[0] < 0.75 {
-          let start: Date = lastState?.atPlaceSometimes?.bounds.rawBounds.start ?? Date()
+          let start: Date = lastState?.atPlaceSometimes?.bounds.rawBounds.start ?? now
           atPlaceSometimes = PlaceContextState(name: "atPlaceSometimes", bounds: .current(start: start, end: nil), confidence: 1, place: place)
         } else {
-          let start: Date = lastState?.atPlaceOften?.bounds.rawBounds.start ?? Date()
+          let start: Date = lastState?.atPlaceOften?.bounds.rawBounds.start ?? now
           atPlaceOften = PlaceContextState(name: "atPlaceOften", bounds: .current(start: start, end: nil), confidence: 1, place: place)
         }
       }
@@ -450,13 +450,13 @@ internal final class ContextManager {
       // Update departure time normality types
       if let departureTiming = departureTiming {
         if departureTiming.intVector[0] == 1 {
-          let start: Date = lastState?.earlyDeparture?.bounds.rawBounds.start ?? Date()
+          let start: Date = lastState?.earlyDeparture?.bounds.rawBounds.start ?? now
           earlyDeparture = PlaceContextState(name: "earlyDeparture", bounds: .current(start: start, end: nil), confidence: 1, place: place)
         } else if departureTiming.intVector[1] == 1 {
-          let start: Date = lastState?.normalDeparture?.bounds.rawBounds.start ?? Date()
+          let start: Date = lastState?.normalDeparture?.bounds.rawBounds.start ?? now
           normalDeparture = PlaceContextState(name: "normalDeparture", bounds: .current(start: start, end: nil), confidence: 1, place: place)
         } else if departureTiming.intVector[2] == 1 {
-          let start: Date = lastState?.lateDeparture?.bounds.rawBounds.start ?? Date()
+          let start: Date = lastState?.lateDeparture?.bounds.rawBounds.start ?? now
           lateDeparture = PlaceContextState(name: "lateDeparture", bounds: .current(start: start, end: nil), confidence: 1, place: place)
         }
       }
@@ -473,19 +473,19 @@ internal final class ContextManager {
 
     // Update wifi
     if let reachability = reachability, reachability.intVector[0] == 1 {
-      let start: Date = lastState?.wifi?.bounds.rawBounds.start ?? Date()
+      let start: Date = lastState?.wifi?.bounds.rawBounds.start ?? now
       wifi = ContextState(name: "wifi", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
     // Update cell
     if let reachability = reachability, reachability.intVector[1] == 1 {
-      let start: Date = lastState?.cell?.bounds.rawBounds.start ?? Date()
+      let start: Date = lastState?.cell?.bounds.rawBounds.start ?? now
       cell = ContextState(name: "cell", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
     // Update reachable
     if let reachability = reachability, reachability.intVector[0] == 1 || reachability.intVector[1] == 1 {
-      let start: Date = lastState?.reachable?.bounds.rawBounds.start ?? Date()
+      let start: Date = lastState?.reachable?.bounds.rawBounds.start ?? now
       reachable = ContextState(name: "reachable", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
@@ -494,7 +494,7 @@ internal final class ContextManager {
 
     // Update pluggedIn
     if let battery = battery, battery.intVector[2] == 1 || battery.intVector[3] == 1 {
-      let start: Date = lastState?.pluggedIn?.bounds.rawBounds.start ?? Date()
+      let start: Date = lastState?.pluggedIn?.bounds.rawBounds.start ?? now
       pluggedIn = ContextState(name: "pluggedIn", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
@@ -503,37 +503,37 @@ internal final class ContextManager {
 
     // Update stationary
     if let activity = activity, activity.intVector[0] == 1 {
-      let start: Date = lastState?.stationary?.bounds.rawBounds.start ?? Date()
+      let start: Date = lastState?.stationary?.bounds.rawBounds.start ?? now
       stationary = ContextState(name: "stationary", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
     // Update moving
     if let activity = activity, activity.intVector[0] == 0 {
-      let start: Date = lastState?.moving?.bounds.rawBounds.start ?? Date()
+      let start: Date = lastState?.moving?.bounds.rawBounds.start ?? now
       moving = ContextState(name: "moving", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
     // Update walking
     if let activity = activity, activity.intVector[1] == 1 {
-      let start: Date = lastState?.walking?.bounds.rawBounds.start ?? Date()
+      let start: Date = lastState?.walking?.bounds.rawBounds.start ?? now
       walking = ContextState(name: "walking", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
     // Update running
     if let activity = activity, activity.intVector[2] == 1 {
-      let start: Date = lastState?.running?.bounds.rawBounds.start ?? Date()
+      let start: Date = lastState?.running?.bounds.rawBounds.start ?? now
       running = ContextState(name: "running", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
     // Update automotive
     if let activity = activity, activity.intVector[3] == 1 {
-      let start: Date = lastState?.automotive?.bounds.rawBounds.start ?? Date()
+      let start: Date = lastState?.automotive?.bounds.rawBounds.start ?? now
       automotive = ContextState(name: "automotive", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
     // Update cycling
     if let activity = activity, activity.intVector[4] == 1 {
-      let start: Date = lastState?.cycling?.bounds.rawBounds.start ?? Date()
+      let start: Date = lastState?.cycling?.bounds.rawBounds.start ?? now
       cycling = ContextState(name: "cycling", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
@@ -542,7 +542,7 @@ internal final class ContextManager {
 
     // Update weekend
     if let isWeekend = isWeekend, isWeekend.intVector[0] == 1 {
-      let start: Date = lastState?.weekend?.bounds.rawBounds.start ?? Date()
+      let start: Date = lastState?.weekend?.bounds.rawBounds.start ?? now
       weekend = ContextState(name: "weekend", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
@@ -551,25 +551,25 @@ internal final class ContextManager {
 
     // Update morning
     if let partOfDay = partOfDay, partOfDay.intVector[0] == 1 {
-      let start: Date = lastState?.morning?.bounds.rawBounds.start ?? Date()
+      let start: Date = lastState?.morning?.bounds.rawBounds.start ?? now
       morning = ContextState(name: "morning", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
     // Update afternoon
     if let partOfDay = partOfDay, partOfDay.intVector[1] == 1 {
-      let start: Date = lastState?.afternoon?.bounds.rawBounds.start ?? Date()
+      let start: Date = lastState?.afternoon?.bounds.rawBounds.start ?? now
       afternoon = ContextState(name: "afternoon", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
     // Update evening
     if let partOfDay = partOfDay, partOfDay.intVector[2] == 1 {
-      let start: Date = lastState?.evening?.bounds.rawBounds.start ?? Date()
+      let start: Date = lastState?.evening?.bounds.rawBounds.start ?? now
       evening = ContextState(name: "evening", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
     // Update night
     if let partOfDay = partOfDay, partOfDay.intVector[3] == 1 {
-      let start: Date = lastState?.night?.bounds.rawBounds.start ?? Date()
+      let start: Date = lastState?.night?.bounds.rawBounds.start ?? now
       night = ContextState(name: "night", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
@@ -578,18 +578,18 @@ internal final class ContextManager {
 
     // Update foreground
     if let appInForeground = appInForeground, appInForeground.intVector[0] == 1 {
-      let start: Date = lastState?.foreground?.bounds.rawBounds.start ?? Date()
+      let start: Date = lastState?.foreground?.bounds.rawBounds.start ?? now
       foreground = ContextState(name: "foreground", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
     // Update background
     if let appInForeground = appInForeground, appInForeground.intVector[0] == 0 {
-      let start: Date = lastState?.background?.bounds.rawBounds.start ?? Date()
+      let start: Date = lastState?.background?.bounds.rawBounds.start ?? now
       background = ContextState(name: "background", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
     latestStateCollection.value = ContextStateCollection(id: "context_state",
-                                                         created: Date(),
+                                                         created: now,
                                                          arrival: arrival,
                                                          earlyArrival: earlyArrival,
                                                          normalArrival: normalArrival,
@@ -627,6 +627,46 @@ internal final class ContextManager {
                                                          background: background)
 
     matchHandlers()
+  }
+
+  private func match(eventConstraint: EventConstraint) -> Bool {
+    guard let customEvents = SetSDK.instance.customEventsSketch, customEvents.histograms.count > 0
+            else { return false }
+    switch eventConstraint {
+    case .lessThan(let count, let event, let window):
+      guard let eventHist = customEvents.find(byEventName: event) else { return false }
+      // We check for the number of events within the time interval since now - window
+      let value = customEvents.valueOf(Date(timeIntervalSinceNow: -window))
+      // Compute difference between total count seen so far, and total count as of window time ago
+      // Not the most efficient way to query the histogram, but until we are using a proper time-series data structure
+      // it'll do just fine. It's only slow for extremely long time-series.
+      let sum = eventHist.count - Int(round(eventHist.sum(value)))
+      return sum < count
+
+    case .lessThanOrEqual(let count, let event, let window):
+      guard let eventHist = customEvents.find(byEventName: event) else { return false }
+      let value = customEvents.valueOf(Date(timeIntervalSinceNow: -window))
+      let sum = eventHist.count - Int(round(eventHist.sum(value)))
+      return sum <= count
+
+    case .equal(let count, let event, let window):
+      guard let eventHist = customEvents.find(byEventName: event) else { return false }
+      let value = customEvents.valueOf(Date(timeIntervalSinceNow: -window))
+      let sum = eventHist.count - Int(round(eventHist.sum(value)))
+      return sum == count
+
+    case .greaterThanOrEqual(let count, let event, let window):
+      guard let eventHist = customEvents.find(byEventName: event) else { return false }
+      let value = customEvents.valueOf(Date(timeIntervalSinceNow: -window))
+      let sum = eventHist.count - Int(round(eventHist.sum(value)))
+      return sum >= count
+
+    case .greaterThan(let count, let event, let window):
+      guard let eventHist = customEvents.find(byEventName: event) else { return false }
+      let value = customEvents.valueOf(Date(timeIntervalSinceNow: -window))
+      let sum = eventHist.count - Int(round(eventHist.sum(value)))
+      return sum > count
+    }
   }
 
   private func match(placeType: PlaceType, place: Place?) -> Bool {
@@ -678,19 +718,23 @@ internal final class ContextManager {
 
   private func matchHandlers() {
     guard let state = latestStateCollection.value else { return }
-    let now = Date()
 
     // Check each handler for a current or delayed match
     for (id, handler) in handlers {
       var updated = handler
 
+      // Check whether the handler's event constraints are met
+      let eventMatches = handler.eventConstraints.map { match(eventConstraint: $0) }
+
       // Depending on if handler is checking for any or all matches, we need to switch our matching test
       var hasMatch: Bool
       switch handler.type {
       case .any:
-        hasMatch = matchAny(context: handler.context)
+        // If we're matching on _any_ context, we also have to match on _any_ event
+        hasMatch = matchAny(context: handler.context) && eventMatches.contains(true)
       default:
-        hasMatch = match(context: handler.context)
+        // But if we're matching on _all_ contexts, we also have to match on _all_ events
+        hasMatch = match(context: handler.context) && !eventMatches.contains(false)
       }
 
       if hasMatch {
@@ -747,7 +791,7 @@ internal final class ContextManager {
   }
 
   private func trigger(eventType: EventType, handler: ContextHandler) {
-    let event = ContextEvent(type: eventType, created: Date())
+    let event = ContextEvent(type: eventType, created: now)
     if let callback = registry[handler.id] {
       callback(event)
     }

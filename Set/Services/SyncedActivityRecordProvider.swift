@@ -9,23 +9,18 @@ class SyncedActivityRecordProvider: ActivityRecordProvider {
   let updatesSubject = PublishSubject<[ActivityRecord]>()
 
   var apiClient: SetAPIClient!
-  let start: Date
-  let end: Date
+
+  var launchDate = now
 
   private let disposeBag = DisposeBag()
 
-  init(start: Date, end: Date) {
-    self.start = start
-    self.end = end
-  }
-
   func update() {
-    query()
+//    query()
   }
 
   func queryActivityStarting(from start: Date, to end: Date, forceUpdate: Bool, withHandler handler: @escaping (ArraySlice<ActivityRecord>) -> Void) {
     if forceUpdate {
-      query { [unowned self] in
+      query() { [unowned self] in
         handler(self.getResults(from: start, to: end))
       }
     } else {
@@ -34,11 +29,8 @@ class SyncedActivityRecordProvider: ActivityRecordProvider {
   }
 
   private func query(completion: (() -> Void)? = nil) {
-    guard activityRecords.count == 0 else {
-      completion?()
-      return
-    }
-    apiClient.getSyncedActivities(start: start, stop: end)
+    let start = self.activityRecords.last?.timestamp.addingTimeInterval(1) ?? launchDate
+    apiClient.getSyncedActivities(start: start, stop: now)
       .bind { [weak self] activityRecords in
         self?.updatesSubject.onNext(activityRecords)
         self?.activityRecords.append(contentsOf: activityRecords)
