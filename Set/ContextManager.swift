@@ -629,6 +629,46 @@ internal final class ContextManager {
     matchHandlers()
   }
 
+  private func match(eventConstraint: EventConstraint) -> Bool {
+    guard let customEvents = SetSDK.instance.customEventsSketch, customEvents.histograms.count > 0
+            else { return false }
+    switch eventConstraint {
+    case .lessThan(let count, let event, let window):
+      guard let eventHist = customEvents.find(byEventName: event) else { return false }
+      // We check for the number of events within the time interval since now - window
+      let value = customEvents.valueOf(Date(timeIntervalSinceNow: -window))
+      // Compute difference between total count seen so far, and total count as of window time ago
+      // Not the most efficient way to query the histogram, but until we are using a proper time-series data structure
+      // it'll do just fine. It's only slow for extremely long time-series.
+      let sum = eventHist.count - Int(round(eventHist.sum(value)))
+      return sum < count
+
+    case .lessThanOrEqual(let count, let event, let window):
+      guard let eventHist = customEvents.find(byEventName: event) else { return false }
+      let value = customEvents.valueOf(Date(timeIntervalSinceNow: -window))
+      let sum = eventHist.count - Int(round(eventHist.sum(value)))
+      return sum <= count
+
+    case .equal(let count, let event, let window):
+      guard let eventHist = customEvents.find(byEventName: event) else { return false }
+      let value = customEvents.valueOf(Date(timeIntervalSinceNow: -window))
+      let sum = eventHist.count - Int(round(eventHist.sum(value)))
+      return sum == count
+
+    case .greaterThanOrEqual(let count, let event, let window):
+      guard let eventHist = customEvents.find(byEventName: event) else { return false }
+      let value = customEvents.valueOf(Date(timeIntervalSinceNow: -window))
+      let sum = eventHist.count - Int(round(eventHist.sum(value)))
+      return sum >= count
+
+    case .greaterThan(let count, let event, let window):
+      guard let eventHist = customEvents.find(byEventName: event) else { return false }
+      let value = customEvents.valueOf(Date(timeIntervalSinceNow: -window))
+      let sum = eventHist.count - Int(round(eventHist.sum(value)))
+      return sum > count
+    }
+  }
+
   private func match(placeType: PlaceType, place: Place?) -> Bool {
     switch placeType {
     case .any: break
@@ -684,13 +724,18 @@ internal final class ContextManager {
     for (id, handler) in handlers {
       var updated = handler
 
+      // Check whether the handler's event constraints are met
+      let eventMatches = handler.eventConstraints.map { match(eventConstraint: $0) }
+
       // Depending on if handler is checking for any or all matches, we need to switch our matching test
       var hasMatch: Bool
       switch handler.type {
       case .any:
-        hasMatch = matchAny(context: handler.context)
+        // If we're matching on _any_ context, we also have to match on _any_ event
+        hasMatch = matchAny(context: handler.context) && eventMatches.contains(true)
       default:
-        hasMatch = match(context: handler.context)
+        // But if we're matching on _all_ contexts, we also have to match on _all_ events
+        hasMatch = match(context: handler.context) && !eventMatches.contains(false)
       }
 
       if hasMatch {
