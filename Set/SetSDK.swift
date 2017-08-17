@@ -499,7 +499,7 @@ public class SetSDK {
       .share()
 
     // Maintain the occurrences sketch
-    let occurrencesAdditions = placesUpdates
+    let occurrencesAdditions = genericDwells
       .syncAdditions(to: occurrencesSketch, forType: .occurrences)
       .share()
     let occurrencesMerges = genericMerges
@@ -838,7 +838,6 @@ public class SetSDK {
     let occurrenceHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
       .filter("type == %@", Histogram.ContainerType.occurrences.rawValue)
       .map { Histogram(persisted: $0) } ?? []
-
     occurrencesSketch = Occurrences(histograms: Set(occurrenceHistograms), basis: .day)
 
     let weekdayHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
