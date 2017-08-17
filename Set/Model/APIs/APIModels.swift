@@ -506,6 +506,7 @@ public enum Context {
   case departedFrom(type: PlaceType, constraints: [Constraint])
   case atPlace(type: PlaceType, constraints: [Constraint])
 //  case beforeDepartFrom(type: PlaceType)
+  case notAtPlace(type: PlaceType) // TODO: Add constraints to negated place
   case onTrip(type: TripType, from: PlaceType, to: PlaceType)
   case onWifi
   case notOnWifi
