@@ -359,14 +359,30 @@ internal final class ContextManager {
     var foreground: ContextState?
     var background: ContextState?
 
+    let set = SetSDK.instance
+
     // Handle place states
-    // TODO: Below needs to be able to run for non-geo type places. Issue #243
-    if case .place(let place, let start, _) = SetSDK.instance.locationState.currentState.value {
-      let label = SetSDK.instance.labelsSketch.find(byAssociation: place.id).first.flatMap { $0.text }
-      let place = Place(id: place.id,
-                        location: CLLocationCoordinate2D(latitude: place.median[1],
-                                                         longitude: place.median[0]),
-                        label: label)
+    var id: String? = nil
+    var location: CLLocationCoordinate2D? = nil
+    var start: Date? = nil
+    var isAtPlace: Bool = false // I'm sure there is a nicer/swiftyer way to do this..
+    if set.locationEnabled.value, case .place(let cluster, let begin, _) = set.locationState.currentState.value {
+      id = cluster.id
+      location = CLLocationCoordinate2D(latitude: cluster.median[1], longitude: cluster.median[0])
+      isAtPlace = true
+      start = begin
+    } else if case .place(let wifi, let begin, _) = set.wifiLocationState.currentState.value {
+      id = wifi.id
+      if let sketch = set.placesSketch, let clusterId = wifi.clusterId, let cluster = sketch.find(byId: clusterId) {
+        location = CLLocationCoordinate2D(latitude: cluster.median[1], longitude: cluster.median[0])
+      }
+      isAtPlace = true
+      start = begin
+    }
+
+    if isAtPlace, let start = start, let id = id {
+      let label = set.labelsSketch.find(byAssociation: id).first.flatMap { $0.text }
+      let place = Place(id: id, location: location, label: label)
 
       // Update arrival
       arrival = PlaceContextState(name: "arrival", bounds: .current(start: start, end: nil), confidence: 1, place: place)
@@ -438,13 +454,28 @@ internal final class ContextManager {
       }
 
     }
+    // Reset id and location information
+    id = nil
+    location = nil
+    start = nil
+    var isOnTrip: Bool = false
+    if set.locationEnabled.value, case .trip(let begin, let cluster, _) = set.locationState.currentState.value {
+      id = cluster.id
+      location = CLLocationCoordinate2D(latitude: cluster.median[1], longitude: cluster.median[0])
+      isOnTrip = true
+      start = begin
+    } else if case .trip(let begin, let wifi, _) = set.wifiLocationState.currentState.value {
+      id = wifi.id
+      if let sketch = set.placesSketch, let clusterId = wifi.clusterId, let cluster = sketch.find(byId: clusterId) {
+        location = CLLocationCoordinate2D(latitude: cluster.median[1], longitude: cluster.median[0])
+      }
+      isOnTrip = true
+      start = begin
+    }
 
-    if case .trip(let start, let place, _) = SetSDK.instance.locationState.currentState.value {
-      let label = SetSDK.instance.labelsSketch.find(byAssociation: place.id).first.flatMap { $0.text }
-      let place = Place(id: place.id,
-                        location: CLLocationCoordinate2D(latitude: place.median[1],
-                                                         longitude: place.median[0]),
-                        label: label)
+    if isOnTrip, let start = start, let id = id {
+      let label = set.labelsSketch.find(byAssociation: id).first.flatMap { $0.text }
+      let place = Place(id: id, location: location, label: label)
 
       // Update departure
       departure = PlaceContextState(name: "departure", bounds: .current(start: start, end: nil), confidence: 1, place: place)
@@ -467,8 +498,8 @@ internal final class ContextManager {
       }
 
       // Update trip
-      let tripMode: TripMode = TripMode(rawValue: SetSDK.instance.locationState.tripMonitor.pimaryMode.description) ?? .unknown
-      let tripDistance = SetSDK.instance.locationState.tripMonitor.distance
+      let tripMode: TripMode = TripMode(rawValue: set.locationState.tripMonitor.pimaryMode.description) ?? .unknown
+      let tripDistance = set.locationState.tripMonitor.distance
       let currentTrip = Trip(id: UUID().uuidString, start: place, distance: tripDistance, mode: tripMode)
       trip = TripContextState(name: "trip", bounds: .current(start: start, end: nil), confidence: 1, trip: currentTrip)
     }
@@ -677,10 +708,10 @@ internal final class ContextManager {
   private func match(placeType: PlaceType, place: Place?) -> Bool {
     switch placeType {
     case .any: break
-    case .location(let target):
+    case .location(let target): // This should work whether we're on wifi or have gps location
       guard
         let place = place,
-        let location = place.location
+        let location = place.location // When on wifi, location might be null, in which case this will return false
       else { return false }
       let coordinate = CLLocation(latitude: location.latitude, longitude: location.longitude)
       if target.distance(from: coordinate) > 100 {
