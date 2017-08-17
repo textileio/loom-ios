@@ -1,4 +1,5 @@
 import Foundation
+import RxSwift
 
 protocol TripSummarizable {
   var summary: TripSummary { get }

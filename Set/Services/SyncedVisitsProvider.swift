@@ -3,6 +3,7 @@ import RxSwift
 
 class SyncedVisitsProvider: VisitsProvider, RouteProvider {
   var enabled: Observable<Bool> = Variable(true).asObservable()
+  var enabledVariable: Variable<Bool> = Variable(true)
   lazy private(set) var events: Observable<VisitsEvent> = self.eventsSubject.asObservable()
   let eventsSubject = PublishSubject<VisitsEvent>()
 
