@@ -191,21 +191,16 @@ internal final class FeatureManager: Updatable {
     var dwellDuration: TimeInterval?
     var dwellPlaceId: String?
 
-    switch set.locationEnabled.value {
-    case true:
-      if case .place(let cluster, let begin, _) = set.locationState.currentState.value {
-        dwellStart = begin
-        dwellEnd = now
-        dwellDuration = set.locationState.currentState.value.duration
-        dwellPlaceId = cluster.id
-      }
-    case false:
-      if case .place(let wifi, let begin, _) = set.wifiLocationState.currentState.value {
-        dwellStart = begin
-        dwellEnd = now
-        dwellDuration = set.wifiLocationState.currentState.value.duration
-        dwellPlaceId = wifi.id
-      }
+    if set.locationEnabled.value, case .place(let cluster, let begin, _) = set.locationState.currentState.value {
+      dwellStart = begin
+      dwellEnd = now
+      dwellDuration = set.locationState.currentState.value.duration
+      dwellPlaceId = cluster.id
+    } else if case .place(let wifi, let begin, _) = set.wifiLocationState.currentState.value {
+      dwellStart = begin
+      dwellEnd = now
+      dwellDuration = set.wifiLocationState.currentState.value.duration
+      dwellPlaceId = wifi.id
     }
 
     let lastArrivalPlaceId = placeId ?? dwellPlaceId
