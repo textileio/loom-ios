@@ -184,6 +184,10 @@ internal final class ContextManager {
           }
         }
 
+      case .notAtPlace(let type):
+        // TODO: Add constraint processing?
+        if let place = state.atPlace?.place, match(placeType: type, place: place) { return false }
+
       case .atPlace(let type, let constraints):
         // All constraints _must_ be satisfied, so if any go unmet, we short-circuit out to false
         for constraint in constraints {
