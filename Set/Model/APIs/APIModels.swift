@@ -17,7 +17,7 @@ public enum PlaceType {
   case home
   case work
   case any
-  case location(location: CLLocation)
+  case location(_: CLLocation)
 }
 
 public struct Trip {

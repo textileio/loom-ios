@@ -969,7 +969,7 @@ extension Context: Persistable {
         self = .arrivedAt(type: .any, constraints: constraints)
       case "location":
         let location = CLLocation(latitude: persisted.locationAY, longitude: persisted.locationAX)
-        self = .arrivedAt(type: .location(location: location), constraints: constraints)
+        self = .arrivedAt(type: .location(location), constraints: constraints)
       default:
         self = .any
       }
@@ -985,7 +985,7 @@ extension Context: Persistable {
         self = .departedFrom(type: .any, constraints: constraints)
       case "location":
         let location = CLLocation(latitude: persisted.locationAY, longitude: persisted.locationAX)
-        self = .departedFrom(type: .location(location: location), constraints: constraints)
+        self = .departedFrom(type: .location(location), constraints: constraints)
       default:
         self = .any
       }
@@ -1001,7 +1001,7 @@ extension Context: Persistable {
         self = .atPlace(type: .any, constraints: constraints)
       case "location":
         let location = CLLocation(latitude: persisted.locationAY, longitude: persisted.locationAX)
-        self = .atPlace(type: .location(location: location), constraints: constraints)
+        self = .atPlace(type: .location(location), constraints: constraints)
       default:
         self = .any
       }
@@ -1015,7 +1015,7 @@ extension Context: Persistable {
       case "any":
         fromPlace = .any
       case "location":
-        fromPlace = .location(location: CLLocation(latitude: persisted.locationAY, longitude: persisted.locationAX))
+        fromPlace = .location(CLLocation(latitude: persisted.locationAY, longitude: persisted.locationAX))
       default: break
       }
       var toPlace: PlaceType?
@@ -1027,7 +1027,7 @@ extension Context: Persistable {
       case "any":
         toPlace = .any
       case "location":
-        toPlace = .location(location: CLLocation(latitude: persisted.locationBY, longitude: persisted.locationBX))
+        toPlace = .location(CLLocation(latitude: persisted.locationBY, longitude: persisted.locationBX))
       default: break
       }
       if let tripType = TripType(rawValue: persisted.typeB),
