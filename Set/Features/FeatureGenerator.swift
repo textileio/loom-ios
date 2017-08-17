@@ -13,7 +13,7 @@ internal struct FeatureGenerator {
 //    let vector = activity.encode()
 //
 //    return SetFeature(name: name,
-//                      created: Date(),
+//                      created: now,
 //                      header: ["stationary", "walking", "running", "auto", "cycling"],
 //                      values: vector,
 //                      vector: vector,
@@ -39,7 +39,7 @@ internal struct FeatureGenerator {
       secondValue = 1.0
     }
     return SetFeature(name: name,
-                      created: Date(),
+                      created: now,
                       header: ["appInForeground"],
                       values: [firstValue, secondValue],
                       vector: [firstValue, secondValue],
@@ -62,7 +62,7 @@ internal struct FeatureGenerator {
     let cdf = checkIn.cdf(X) // Cumulative probability
 
     return SetFeature(name: name,
-                      created: Date(),
+                      created: now,
                       header: ["arrival_timing"],
                       values: [X, cdf],
                       vector: [cdf <= 0.05 ? 1.0 : 0.0, 0.05 < cdf && cdf < 0.95 ? 1.0 : 0.0, cdf >= 0.95 ? 1.0 : 0.0],
@@ -93,7 +93,7 @@ internal struct FeatureGenerator {
     UIDevice.current.isBatteryMonitoringEnabled = originalStatus
 
     return SetFeature(name: name,
-                      created: Date(),
+                      created: now,
                       header: ["state", "level"],
                       values: values,
                       vector: bins,
@@ -114,7 +114,7 @@ internal struct FeatureGenerator {
       let encoded = SetSDK.instance.checkInSketch.encode(id: placeId, date: date, bins: bins)
       else { return nil }
     return SetFeature(name: name,
-                      created: Date(),
+                      created: now,
                       header: ["date"],
                       values: encoded.0,
                       vector: encoded.1,
@@ -135,7 +135,7 @@ internal struct FeatureGenerator {
       let encoded = SetSDK.instance.checkOutSketch.encode(id: placeId, date: date, bins: bins)
       else { return nil }
     return SetFeature(name: name,
-                      created: Date(),
+                      created: now,
                       header: ["date"],
                       values: encoded.0,
                       vector: encoded.1,
@@ -162,7 +162,7 @@ internal struct FeatureGenerator {
     }
 
     return SetFeature(name: name,
-                      created: Date(),
+                      created: now,
                       header: ["daytime_proportion"],
                       values: values,
                       vector: probs,
@@ -186,7 +186,7 @@ internal struct FeatureGenerator {
     let cdf = checkOut.cdf(X) // Cumulative probability
 
     return SetFeature(name: name,
-                      created: Date(),
+                      created: now,
                       header: ["departure_timing"],
                       values: [X, cdf],
                       vector: [cdf <= 0.05 ? 1.0 : 0.0, 0.05 < cdf && cdf < 0.95 ? 1.0 : 0.0, cdf >= 0.95 ? 1.0 : 0.0],
@@ -207,7 +207,7 @@ internal struct FeatureGenerator {
       let encoded = SetSDK.instance.dwellTimesSketch.encode(id: placeId, duration: duration, bins: bins)
       else { return nil }
     return SetFeature(name: name,
-                      created: Date(),
+                      created: now,
                       header: bins.map { String($0) },
                       values: encoded.0,
                       vector: encoded.1,
@@ -275,7 +275,7 @@ internal struct FeatureGenerator {
     let duration = duration ?? 0.0
 
     return SetFeature(name: name,
-                      created: Date(),
+                      created: now,
                       header: ["is_dwellling_longer"],
                       values: [duration],
                       vector: [duration > quant ? 1.0 : 0.0],
@@ -298,7 +298,7 @@ internal struct FeatureGenerator {
       value = 1.0
     }
     return SetFeature(name: name,
-                      created: Date(),
+                      created: now,
                       header: ["isWeekend"],
                       values: [Double(weekday)],
                       vector: [value],
@@ -322,7 +322,7 @@ internal struct FeatureGenerator {
     let fraction = duration / rawMedian
     let scaled = fraction > 1.0 ? 1.0 : fraction
     return SetFeature(name: name,
-                      created: Date(),
+                      created: now,
                       header: ["median", "fraction_of_median"],
                       values: [rawMedian, rawMedianProp, duration],
                       vector: [rawMedianProp, scaled],
@@ -370,7 +370,7 @@ internal struct FeatureGenerator {
       oneHot[2] = 1.0 // Evening
     }
     return SetFeature(name: name,
-                      created: Date(),
+                      created: now,
                       header: ["morning, afternoon, evening, night"],
                       values: [Double(hour)],
                       vector: oneHot,
@@ -438,7 +438,7 @@ internal struct FeatureGenerator {
     let X = occurrencesSketch.valueOf(date, inTimeZone: occurrences.timeZone)
     let cdf = occurrences.cdf(X) // Cumulative probability
     return SetFeature(name: name,
-                      created: Date(),
+                      created: now,
                       header: ["place_time_normality"],
                       values: [X, cdf],
                       vector: [cdf <= 0.05 ? 1.0 : 0.0, 0.05 < cdf && cdf < 0.95 ? 1.0 : 0.0, cdf >= 0.95 ? 1.0 : 0.0],
@@ -487,7 +487,7 @@ internal struct FeatureGenerator {
     let total = Double(counts.reduce(0) { $0 + $1 })
     let props = counts.map { $0 / total }
     return SetFeature(name: name,
-                      created: Date(),
+                      created: now,
                       header: ["weekday_proportion"],
                       values: counts,
                       vector: props,

@@ -48,7 +48,7 @@ class Visits: NSObject, VisitsProvider {
 extension Visits: CLLocationManagerDelegate {
   func locationManager(_ manager: CLLocationManager, didVisit visit: CLVisit) {
     var a: VisitsAction?
-    if visit.departureDate != Date.distantFuture {
+    if visit.departureDate != .distantFuture {
       let arrivalTime: Date? = visit.arrivalDate != .distantPast ? visit.arrivalDate : nil
       a = .depart(arrivalTime: arrivalTime, departureTime: visit.departureDate)
     } else if visit.arrivalDate != .distantPast {

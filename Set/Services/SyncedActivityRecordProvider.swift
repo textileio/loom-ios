@@ -34,17 +34,18 @@ class SyncedActivityRecordProvider: ActivityRecordProvider {
   }
 
   private func query(completion: (() -> Void)? = nil) {
-    guard activityRecords.count == 0 else {
-      completion?()
-      return
-    }
-    apiClient.getSyncedActivities(start: start, stop: end)
-      .bind { [weak self] activityRecords in
-        self?.updatesSubject.onNext(activityRecords)
-        self?.activityRecords.append(contentsOf: activityRecords)
-        completion?()
-      }
-      .disposed(by: disposeBag)
+    completion?()
+//    guard activityRecords.count == 0 else {
+//      completion?()
+//      return
+//    }
+//    apiClient.getSyncedActivities(start: start, stop: end)
+//      .bind { [weak self] activityRecords in
+//        self?.updatesSubject.onNext(activityRecords)
+//        self?.activityRecords.append(contentsOf: activityRecords)
+//        completion?()
+//      }
+//      .disposed(by: disposeBag)
   }
 
   private func getResults(from start: Date, to end: Date) -> ArraySlice<ActivityRecord> {

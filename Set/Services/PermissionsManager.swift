@@ -21,7 +21,7 @@ internal class PermissionsManager {
   }
 
   internal func requestMotionActivityAccess() {
-    activityManager.queryActivityStarting(from: Date(), to: Date(), to: queue) { _, _ in }
+    activityManager.queryActivityStarting(from: now, to: now, to: queue) { _, _ in }
     enableMotionActivity()
   }
 
@@ -82,7 +82,7 @@ internal class PermissionsManager {
 //  private func permitsActivity() -> Bool {
 //    var permitsActivity = true
 //    let sem = DispatchSemaphore(value: 0)
-//    activityManager.queryActivityStarting(from: Date(), to: Date(), to: queue) { _, error in
+//    activityManager.queryActivityStarting(from: now, to: now, to: queue) { _, error in
 //      if let error = error as NSError? {
 //        if error.code == Int(CMErrorMotionActivityNotAuthorized.rawValue)
 //          || error.code == Int(CMErrorMotionActivityNotEntitled.rawValue)

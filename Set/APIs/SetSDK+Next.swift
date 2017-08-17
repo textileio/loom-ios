@@ -36,8 +36,8 @@ public extension SetSDK {
   }
 
   internal func getNext(fromState: PlaceContextState?, withDepth depth: StateDepth, knownEndTime knownEnd: Bool? = nil) -> (states: [PlaceContextState?], timestamp: Date) {
-    guard let state = fromState else { return ([nil], Date()) }
-    if case .unknown = state.bounds { return  ([nil], Date()) }
+    guard let state = fromState else { return ([nil], now) }
+    if case .unknown = state.bounds { return  ([nil], now) }
 
     // to store our results
     var nextStates = [PlaceContextState?]()
@@ -84,7 +84,7 @@ public extension SetSDK {
       }
     }
 
-    return (nextStates, Date())
+    return (nextStates, now)
   }
 
   internal func predictionToState(withPrediction prediction: MarkovPrediction, withConfidence confidence: Double = 1.0) -> PlaceContextState? {

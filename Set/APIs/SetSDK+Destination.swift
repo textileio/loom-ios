@@ -12,9 +12,9 @@ public extension SetSDK {
    - parameter depth: (Optional) number of possible destinations to return (default: 3)
    - returns: Array<TripContextState> ordered by their a ranked likelihood
    Example:
-   let nextDestinations = SetSDK.getDestination(from: currentLocation, atTime: Date())
+   let nextDestinations = SetSDK.getDestination(from: currentLocation, atTime: now)
    */
-  public static func getDestination(from: CLLocationCoordinate2D, atTime time: Date = Date(), minDistance: Double? = nil, maxDistance: Double? = 50000, depth: Int = 3) -> [TripContextState]? {
+  public static func getDestination(from: CLLocationCoordinate2D, atTime time: Date = now, minDistance: Double? = nil, maxDistance: Double? = 50000, depth: Int = 3) -> [TripContextState]? {
     let set = SetSDK.instance
     var predictions = set.allNextFromMarkovPoint(location: from,
                                                  time: time,
