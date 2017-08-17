@@ -988,6 +988,20 @@ extension Context: Persistable {
       default:
         self = .any
       }
+    case "notAtPlace":
+      switch persisted.typeB {
+      case "home":
+        self = .notAtPlace(type: .home)
+      case "work":
+        self = .notAtPlace(type: .work)
+      case "any":
+        self = .notAtPlace(type: .any)
+      case "location":
+        let location = CLLocation(latitude: persisted.locationAY, longitude: persisted.locationAX)
+        self = .notAtPlace(type: .location(location))
+      default:
+        self = .any
+      }
     case "atPlace":
       let namedConstraints: [String] = persisted.typeC.components(separatedBy: ",")
       let constraints = namedConstraints.map { Constraint(rawValue: $0) ?? Constraint.any }
@@ -1136,8 +1150,22 @@ extension Context: Persistable {
         model.locationAY = location.coordinate.latitude
       }
       model.typeC = constraints.map { $0.rawValue }.joined(separator: ",")
+    case let .notAtPlace(type):
+      model.typeA = "notAtPlace"
+      switch type {
+      case .home:
+        model.typeB = "home"
+      case .work:
+        model.typeB = "work"
+      case .any:
+        model.typeB = "any"
+      case .location(let location):
+        model.typeB = "location"
+        model.locationAX = location.coordinate.longitude
+        model.locationAY = location.coordinate.latitude
+      }
     case let .atPlace(type, constraints):
-      model.typeA = "departedFrom"
+      model.typeA = "atPlace"
       switch type {
       case .home:
         model.typeB = "home"
