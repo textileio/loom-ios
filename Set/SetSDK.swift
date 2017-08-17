@@ -140,11 +140,12 @@ public class SetSDK {
 
   internal var contextManager: ContextManager!
 
-  internal var pendingDeviceToken: Variable<String?> = Variable(nil)
-  internal var latestUserInfo: Variable<UserInfo> = Variable(UserInfo())
-  internal var places: Variable<(Set<Cluster>, SketchUpdate<Cluster>)?> = Variable(nil)
-  internal var latestTransition: Variable<(Transition, (Cluster, Cluster))?> = Variable(nil)
-  internal var currentDwellTime: Variable<DurationPredictionBounds?> = Variable(nil)
+  internal let pendingDeviceToken: Variable<String?> = Variable(nil)
+  internal let latestUserInfo: Variable<UserInfo> = Variable(UserInfo())
+  internal let places: Variable<(Set<Cluster>, SketchUpdate<Cluster>)?> = Variable(nil)
+  internal let latestTransition: Variable<(Transition, (Cluster, Cluster))?> = Variable(nil)
+  internal let currentDwellTime: Variable<DurationPredictionBounds?> = Variable(nil)
+  internal let locationEnabled = Variable(false)
 
   internal var realm: Variable<Realm?> = Variable(nil)
 
@@ -689,6 +690,12 @@ public class SetSDK {
 
     // Feed some internal properties to expose data to the Dashboard app
     //--------------------------------------------------------------------------------------
+
+    // Bind a property representing the enabled status of the VisitsProvider so
+    // other SDK components can simply access that state
+    configuration.visitsProvider.enabled
+      .bind(to: locationEnabled)
+      .disposed(by: disposeBag)
 
     // Make places internally available
     placesUpdates

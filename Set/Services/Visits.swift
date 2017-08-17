@@ -3,11 +3,10 @@ import RxSwift
 
 class Visits: NSObject, VisitsProvider {
 
-
   lazy private(set) var enabled: Observable<Bool> = self.enabledVariable
     .asObservable()
     .distinctUntilChanged()
-  let enabledVariable: Variable<Bool> = Variable(false)
+  let enabledVariable = Variable(false)
 
   lazy private(set) var events: Observable<VisitsEvent> = self.eventsVariable
     .asObservable()
