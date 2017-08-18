@@ -193,6 +193,7 @@ class RealmWifiRecord: Object {
 
 class RealmPoint: Object {
   dynamic var id: String = ""
+  dynamic var recordTime: Date = now
   dynamic var type: String = ""
   dynamic var longitude: Double = 0
   dynamic var latitude: Double = 0
@@ -218,6 +219,7 @@ class RealmPoint: Object {
   func toJSON() -> [String: Any] {
     var properties: [String : Any] = [
       "id": id,
+      "recordTime": recordTime.milliseconds,
       "type": type,
       "altitude": altitude,
       "horizontal_accuracy": horizontalAccuracy,

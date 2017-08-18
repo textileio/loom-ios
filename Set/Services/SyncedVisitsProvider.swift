@@ -10,7 +10,7 @@ class SyncedVisitsProvider: VisitsProvider, RouteProvider, WifiVisitsProvider {
     var timestamp: Date {
       switch self {
       case .point(let value):
-        return value.location.timestamp
+        return value.recordTime
       case .wifi(let value):
         return value.action.primaryTimestamp
       }
