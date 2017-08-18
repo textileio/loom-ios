@@ -140,37 +140,34 @@ class SetAPIClient {
         guard let dict = json as? [String: Any],
           let featuresArray = dict["features"] as? [Any]
         else { return [] }
-        return featuresArray
-          .map { feature -> Point? in
-            guard let coordinates = ((feature as? [String : Any])?["geometry"] as? [String : Any])?["coordinates"] as? [Double],
-                  let properties = ((feature as? [String : Any])?["properties"] as? [String : Any]),
-                  let id = properties["id"] as? String,
-                  let typeString = properties["type"] as? String,
-                  let timestampMilliseconds = properties["timestamp"] as? Double,
-                  let horizontalAccuracy = properties["horizontal_accuracy"] as? Double,
-                  let verticalAccuracy = properties["vertical_accuracy"] as? Double,
-                  let course = properties["course"] as? Double,
-                  let speed = properties["speed"] as? Double,
-                  let altitude = properties["altitude"] as? Double
-              else { return nil }
+        return featuresArray.flatMap { feature -> Point? in
+          guard let coordinates = ((feature as? [String : Any])?["geometry"] as? [String : Any])?["coordinates"] as? [Double],
+                let properties = ((feature as? [String : Any])?["properties"] as? [String : Any]),
+                let id = properties["id"] as? String,
+                let typeString = properties["type"] as? String,
+                let timestampMilliseconds = properties["timestamp"] as? Double,
+                let horizontalAccuracy = properties["horizontal_accuracy"] as? Double,
+                let verticalAccuracy = properties["vertical_accuracy"] as? Double,
+                let course = properties["course"] as? Double,
+                let speed = properties["speed"] as? Double,
+                let altitude = properties["altitude"] as? Double
+            else { return nil }
 
-            let type: PointType = PointType(rawValue: typeString) ?? .unknown
-            let longitude = coordinates[0]
-            let latitude = coordinates[1]
-            let timestamp = Date(timeIntervalSince1970: timestampMilliseconds / 1000.0)
-            let timestamp2: Date? = (properties["timestamp2"] as? Double).flatMap { Date(timeIntervalSince1970: $0 / 1000.0) }
-            let coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
-            let location = CLLocation(coordinate: coordinate,
-                                      altitude: altitude,
-                                      horizontalAccuracy: horizontalAccuracy,
-                                      verticalAccuracy: verticalAccuracy,
-                                      course: course,
-                                      speed: speed,
-                                      timestamp: timestamp)
-
-            return Point(id: id, type: type, location: location, secondaryTimestamp: timestamp2)
-          }
-          .flatMap { $0 }
+          let type: PointType = PointType(rawValue: typeString) ?? .unknown
+          let longitude = coordinates[0]
+          let latitude = coordinates[1]
+          let timestamp = Date(millisecondsSince1970: timestampMilliseconds)
+          let timestamp2 = (properties["timestamp2"] as? Double).flatMap { Date(millisecondsSince1970: $0) }
+          let coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+          let location = CLLocation(coordinate: coordinate,
+                                    altitude: altitude,
+                                    horizontalAccuracy: horizontalAccuracy,
+                                    verticalAccuracy: verticalAccuracy,
+                                    course: course,
+                                    speed: speed,
+                                    timestamp: timestamp)
+          return Point(id: id, type: type, location: location, secondaryTimestamp: timestamp2)
+        }
       }
   }
 
@@ -184,16 +181,23 @@ class SetAPIClient {
         else { return [] }
         return featuresArray.flatMap { feature -> WifiVisitsEvent? in
           guard let data = feature as? [String : Any],
-            let id = data["id"] as? String,
             let bssid = data["bssid"] as? String,
             let ssid = data["ssid"] as? String,
-            let timestamp = data["timestamp"] as? Double,
+            let timestamp = (data["timestamp"] as? Double).flatMap({ Date(millisecondsSince1970: $0) }),
             let event = data["event"] as? String
           else { return nil }
-          return nil
+          let action: VisitsAction
+          switch event {
+          case VisitsAction.arriveValue:
+            action = .arrive(time: timestamp)
+          case VisitsAction.departValue:
+            let secondaryTimestamp = (data["secondaryTimestamp"] as? Double).flatMap { Date(millisecondsSince1970: $0) }
+            action = .depart(arrivalTime: secondaryTimestamp, departureTime: timestamp)
+          default:
+            return nil
+          }
+          return WifiVisitsEvent(action: action, bssid: bssid, ssid: ssid)
         }
-
-        return []
       }
   }
 
@@ -220,7 +224,7 @@ class SetAPIClient {
               else { return nil }
 
             let confidence = CMMotionActivityConfidence(rawValue: confidenceInt)!
-            let timestamp = Date(timeIntervalSince1970: timestampMilliseconds / 1000.0)
+            let timestamp = Date(millisecondsSince1970: timestampMilliseconds)
             return ActivityRecord(id: id,
                                   stationary: stationary,
                                   walking: walking,

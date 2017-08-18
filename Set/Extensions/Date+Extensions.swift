@@ -20,5 +20,13 @@ extension Date {
   var milliseconds: Int {
     return Int(self.timeIntervalSince1970 * 1000.0)
   }
+
+  init(millisecondsSince1970: Int) {
+    self.init(millisecondsSince1970: Double(millisecondsSince1970))
+  }
+
+  init(millisecondsSince1970: Double) {
+    self.init(timeIntervalSince1970: millisecondsSince1970 / 1000)
+  }
   
 }

@@ -500,7 +500,7 @@ extension WifiVisitsEvent: Persistable {
   init(persisted: RealmWifiVisitsEvent) {
     self.bssid = persisted.bssid
     self.ssid = persisted.ssid
-    if persisted.event == "arrive" {
+    if persisted.event == VisitsAction.arriveValue {
       self.action = .arrive(time: persisted.timestamp)
     } else {
       self.action = .depart(arrivalTime: persisted.secondaryTimestamp, departureTime: persisted.timestamp)
@@ -508,6 +508,7 @@ extension WifiVisitsEvent: Persistable {
 
   }
   func delete(persisted: RealmWifiVisitsEvent) {
+    // TODO: "pass through?" Does this do anything?
     // pass through for now, since we don't ever need to recall WifiVisitEvents from realm
   }
 }
