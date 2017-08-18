@@ -37,7 +37,8 @@ class SyncedVisitsProvider: VisitsProvider, RouteProvider, WifiVisitsProvider {
     }
   }
 
-  var enabled: Observable<Bool> = Observable.just(true)
+  lazy private(set) var enabled: Observable<Bool> = self.gpsEnabled.asObservable()
+  let gpsEnabled = Variable(true)
   lazy private(set) var events: Observable<VisitsEvent> = self.eventsSubject.asObservable()
   let eventsSubject = PublishSubject<VisitsEvent>()
 
@@ -67,7 +68,9 @@ class SyncedVisitsProvider: VisitsProvider, RouteProvider, WifiVisitsProvider {
 
     let scheduler = SerialDispatchQueueScheduler(internalSerialQueueName: "ReplayQueue")
 
-    let pointResults = apiClient.getSyncedPoints(start: begin, stop: end)
+    let pointsRequest = gpsEnabled.value ? apiClient.getSyncedPoints(start: begin, stop: end) : Observable.just([])
+
+    let pointResults = pointsRequest
       .map { $0.map { RecordType.point(value: $0) } }
 
     let wifiVisitEventResults = apiClient.getSyncedWifiVisits(start: begin, stop: end)
