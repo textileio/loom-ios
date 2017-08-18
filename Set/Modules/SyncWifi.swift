@@ -30,7 +30,7 @@ class SyncWifi {
     self.apiClient = configuration.network.apiClient
     reachabilityService = try! DefaultReachabilityService()
 
-    let wifi = realm.objects(RealmWifiEvent.self)
+    let wifi = realm.objects(RealmWifiVisitsEvent.self)
     Observable.of(collection: wifi)
       .subscribe(onNext: { [weak self]  _ in
         self?.syncWifiAction.execute()
@@ -39,9 +39,9 @@ class SyncWifi {
   }
 
   private func syncWifi() -> Observable<Void> {
-    return Observable.just(realm.objects(RealmWifiEvent.self).filter("synced == false"))
+    return Observable.just(realm.objects(RealmWifiVisitsEvent.self).filter("synced == false"))
       .withLatestFrom(reachabilityService.reachability) { $0 }
-      .flatMap { [weak self] wifi, reachabilityStatus -> Observable<[RealmWifiEvent]> in
+      .flatMap { [weak self] wifi, reachabilityStatus -> Observable<[RealmWifiVisitsEvent]> in
         guard let `self` = self else { return Observable.empty() }
         switch reachabilityStatus {
         case .unreachable:
@@ -90,7 +90,7 @@ class SyncWifi {
     }
   }
 
-  private func markSynced(_ wifi: [RealmWifiEvent]) -> Observable<Void> {
+  private func markSynced(_ wifi: [RealmWifiVisitsEvent]) -> Observable<Void> {
     return Observable.create { [weak self] observer in
       do {
         try self?.realm.safeWrite {
@@ -109,7 +109,7 @@ class SyncWifi {
 
   private func cleanUp() -> Observable<Void> {
     return Observable.create { [weak self] observer in
-      if let objects = self?.realm.objects(RealmWifiEvent.self)
+      if let objects = self?.realm.objects(RealmWifiVisitsEvent.self)
         .filter("synced == true") {
         do {
           try self?.realm.safeWrite {

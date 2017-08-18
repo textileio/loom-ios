@@ -1,13 +1,57 @@
 import Foundation
 import RxSwift
 
-class SyncedVisitsProvider: VisitsProvider, RouteProvider {
-  var enabled: Observable<Bool> = Observable.just(true)
+class SyncedVisitsProvider: VisitsProvider, RouteProvider, WifiVisitsProvider {
+
+  private enum RecordType: Comparable {
+    case point(value: Point)
+    case wifi(value: WifiVisitsEvent)
+
+    var timestamp: Date {
+      switch self {
+      case .point(let value):
+        return value.recordTime
+      case .wifi(let value):
+        return value.action.primaryTimestamp
+      }
+    }
+
+    public static func <(lhs: RecordType, rhs: RecordType) -> Bool {
+      return lhs.timestamp < rhs.timestamp
+    }
+
+    public static func <=(lhs: RecordType, rhs: RecordType) -> Bool {
+      return lhs.timestamp <= rhs.timestamp
+    }
+
+    public static func >=(lhs: RecordType, rhs: RecordType) -> Bool {
+      return lhs.timestamp >= rhs.timestamp
+    }
+
+    public static func >(lhs: RecordType, rhs: RecordType) -> Bool {
+      return lhs.timestamp > rhs.timestamp
+    }
+
+    public static func ==(lhs: RecordType, rhs: RecordType) -> Bool {
+      return lhs.timestamp == rhs.timestamp
+    }
+  }
+
+  lazy private(set) var enabled: Observable<Bool> = self.gpsEnabled.asObservable()
+  let gpsEnabled = Variable(true)
   lazy private(set) var events: Observable<VisitsEvent> = self.eventsSubject.asObservable()
   let eventsSubject = PublishSubject<VisitsEvent>()
 
   lazy private(set) var locationData: Observable<Point> = self.locationSubject.asObservable()
   let locationSubject = PublishSubject<Point>()
+
+  var arrivalWifiRecord = Variable<WifiRecord?>(nil)
+  var latestWifiRecord = Variable<WifiRecord?>(nil)
+  var detectedPairs: Variable<(WifiRecord, WifiRecord)?> = Variable(nil)
+
+  lazy private(set) var wifiVisitEvents: Observable<WifiVisitsEvent> = self.wifiVisitEventsSubject
+    .asObservable()
+  let wifiVisitEventsSubject = PublishSubject<WifiVisitsEvent>()
 
   var apiClient: SetAPIClient!
   let begin: Date
@@ -22,17 +66,61 @@ class SyncedVisitsProvider: VisitsProvider, RouteProvider {
 
   func start() {
 
-    let pointsScheduler = SerialDispatchQueueScheduler(internalSerialQueueName: "PointsQueue")
+    let scheduler = SerialDispatchQueueScheduler(internalSerialQueueName: "ReplayQueue")
 
-    let points = apiClient.getSyncedPoints(start: begin, stop: end)
+    let pointsRequest = gpsEnabled.value ? apiClient.getSyncedPoints(start: begin, stop: end) : Observable.just([])
+
+    let pointResults = pointsRequest
+      .map { $0.map { RecordType.point(value: $0) } }
+
+    let wifiVisitEventResults = apiClient.getSyncedWifiVisits(start: begin, stop: end)
+      .map { $0.map { RecordType.wifi(value: $0) } }
+
+    let combined = Observable.zip(pointResults, wifiVisitEventResults) { ($0.0 + $0.1).sorted() }
+
+    let throttled = combined
       .flatMap {
         Observable.from($0)
       }
-      .observeOn(pointsScheduler)
-      .map { point -> Point in
+      .observeOn(scheduler)
+      .map { recordType -> RecordType in
         Thread.sleep(forTimeInterval: 1)
-        ManualNowProvider.currentDate = point.recordTime
-        return point
+        ManualNowProvider.currentDate = recordType.timestamp
+        return recordType
+      }
+      .share()
+
+    let points = throttled
+      .filter { recordType in
+        if case .point = recordType {
+          return true
+        } else {
+          return false
+        }
+      }
+      .map { recordType -> Point in
+        if case .point(let point) = recordType {
+          return point
+        } else {
+          throw SetError.jsonDecodingError
+        }
+      }
+      .share()
+
+    let wifiVisitEvents = throttled
+      .filter { recordType in
+        if case .wifi = recordType {
+          return true
+        } else {
+          return false
+        }
+      }
+      .map { recordType -> WifiVisitsEvent in
+        if case .wifi(let wifiVisitEvent) = recordType {
+          return wifiVisitEvent
+        } else {
+          throw SetError.jsonDecodingError
+        }
       }
       .share()
 
@@ -59,6 +147,21 @@ class SyncedVisitsProvider: VisitsProvider, RouteProvider {
         self?.locationSubject.onNext(point)
       }
       .disposed(by: disposeBag)
+
+    wifiVisitEvents
+      .bind { [weak self] event in
+        switch(event.action) {
+        case .arrive(let time):
+          self?.latestWifiRecord.value  = WifiRecord(bssid: event.bssid, ssid: event.ssid, recordDate: time)
+          self?.arrivalWifiRecord.value = WifiRecord(bssid: event.bssid, ssid: event.ssid, recordDate: time)
+        case .depart:
+          self?.latestWifiRecord.value = nil
+          self?.arrivalWifiRecord.value = nil
+        }
+        // Event update must come AFTER update of state variables
+        self?.wifiVisitEventsSubject.onNext(event)
+      }
+      .disposed(by: disposeBag)
   }
 
   func start(location: Point?) {
@@ -66,6 +169,10 @@ class SyncedVisitsProvider: VisitsProvider, RouteProvider {
   }
 
   func stop() {
+
+  }
+
+  func update() {
 
   }
 }

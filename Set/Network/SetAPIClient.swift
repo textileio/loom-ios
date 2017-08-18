@@ -70,12 +70,12 @@ class SetAPIClient {
       }
   }
 
-  func uploadWifi(_ wifi: [RealmWifiEvent]) -> Observable<[RealmWifiEvent]> {
+  func uploadWifi(_ wifi: [RealmWifiVisitsEvent]) -> Observable<[RealmWifiVisitsEvent]> {
     let wifiJSON = wifi.map { $0.toJSON() }
     return configuration.network.request(.uploadWifi(clientId: configuration.clientId, userId: configuration.userId, wifiJSON: wifiJSON))
       .filterSuccessfulStatusCodes()
       .map { _ in return wifi }
-      .catchError { error -> Observable<[RealmWifiEvent]> in
+      .catchError { error -> Observable<[RealmWifiVisitsEvent]> in
         if case NetworkError.statusCode(let response, _) = error, response.statusCode == 409 {
           // The data already exists on the server
           return Observable.just(wifi)
@@ -140,37 +140,64 @@ class SetAPIClient {
         guard let dict = json as? [String: Any],
           let featuresArray = dict["features"] as? [Any]
         else { return [] }
-        return featuresArray
-          .map { feature -> Point? in
-            guard let coordinates = ((feature as? [String : Any])?["geometry"] as? [String : Any])?["coordinates"] as? [Double],
-                  let properties = ((feature as? [String : Any])?["properties"] as? [String : Any]),
-                  let id = properties["id"] as? String,
-                  let recordTime = (properties["recordTime"] as? Double).flatMap({ Date(timeIntervalSince1970: $0 / 1000.0) }),
-                  let typeString = properties["type"] as? String,
-                  let timestamp = (properties["timestamp"] as? Double).flatMap({ Date(timeIntervalSince1970: $0 / 1000.0) }),
-                  let horizontalAccuracy = properties["horizontal_accuracy"] as? Double,
-                  let verticalAccuracy = properties["vertical_accuracy"] as? Double,
-                  let course = properties["course"] as? Double,
-                  let speed = properties["speed"] as? Double,
-                  let altitude = properties["altitude"] as? Double
-              else { return nil }
+        return featuresArray.flatMap { feature -> Point? in
+          guard let coordinates = ((feature as? [String : Any])?["geometry"] as? [String : Any])?["coordinates"] as? [Double],
+                let properties = ((feature as? [String : Any])?["properties"] as? [String : Any]),
+                let id = properties["id"] as? String,
+                let recordTime = (properties["recordTime"] as? Double).flatMap({ Date(millisecondsSince1970: $0) }),
+                let typeString = properties["type"] as? String,
+                let timestamp = (properties["timestamp"] as? Double).flatMap({ Date(millisecondsSince1970: $0) }),
+                let horizontalAccuracy = properties["horizontal_accuracy"] as? Double,
+                let verticalAccuracy = properties["vertical_accuracy"] as? Double,
+                let course = properties["course"] as? Double,
+                let speed = properties["speed"] as? Double,
+                let altitude = properties["altitude"] as? Double
+            else { return nil }
 
-            let type: PointType = PointType(rawValue: typeString) ?? .unknown
-            let longitude = coordinates[0]
-            let latitude = coordinates[1]
-            let timestamp2: Date? = (properties["timestamp2"] as? Double).flatMap { Date(timeIntervalSince1970: $0 / 1000.0) }
-            let coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
-            let location = CLLocation(coordinate: coordinate,
-                                      altitude: altitude,
-                                      horizontalAccuracy: horizontalAccuracy,
-                                      verticalAccuracy: verticalAccuracy,
-                                      course: course,
-                                      speed: speed,
-                                      timestamp: timestamp)
+          let type: PointType = PointType(rawValue: typeString) ?? .unknown
+          let longitude = coordinates[0]
+          let latitude = coordinates[1]
+          let timestamp2 = (properties["timestamp2"] as? Double).flatMap { Date(millisecondsSince1970: $0) }
+          let coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+          let location = CLLocation(coordinate: coordinate,
+                                    altitude: altitude,
+                                    horizontalAccuracy: horizontalAccuracy,
+                                    verticalAccuracy: verticalAccuracy,
+                                    course: course,
+                                    speed: speed,
+                                    timestamp: timestamp)
+          return Point(id: id, recordTime: recordTime, type: type, location: location, secondaryTimestamp: timestamp2)
+        }
+      }
+  }
 
-            return Point(id: id, recordTime: recordTime, type: type, location: location, secondaryTimestamp: timestamp2)
+  func getSyncedWifiVisits(start: Date, stop: Date) -> Observable<[WifiVisitsEvent]> {
+    return configuration.network.request(.getWifi(clientId: configuration.clientId, userId: configuration.userId, start: start, stop: stop))
+      .filterSuccessfulStatusCodes()
+      .mapJSON()
+      .map { json -> [WifiVisitsEvent] in
+        guard let dict = json as? [String: Any],
+          let featuresArray = dict["features"] as? [Any]
+        else { return [] }
+        return featuresArray.flatMap { feature -> WifiVisitsEvent? in
+          guard let data = feature as? [String : Any],
+            let bssid = data["bssid"] as? String,
+            let ssid = data["ssid"] as? String,
+            let timestamp = (data["timestamp"] as? Double).flatMap({ Date(millisecondsSince1970: $0) }),
+            let event = data["event"] as? String
+          else { return nil }
+          let action: VisitsAction
+          switch event {
+          case VisitsAction.arriveValue:
+            action = .arrive(time: timestamp)
+          case VisitsAction.departValue:
+            let secondaryTimestamp = (data["secondaryTimestamp"] as? Double).flatMap { Date(millisecondsSince1970: $0) }
+            action = .depart(arrivalTime: secondaryTimestamp, departureTime: timestamp)
+          default:
+            return nil
           }
-          .flatMap { $0 }
+          return WifiVisitsEvent(action: action, bssid: bssid, ssid: ssid)
+        }
       }
   }
 
@@ -197,7 +224,7 @@ class SetAPIClient {
               else { return nil }
 
             let confidence = CMMotionActivityConfidence(rawValue: confidenceInt)!
-            let timestamp = Date(timeIntervalSince1970: timestampMilliseconds / 1000.0)
+            let timestamp = Date(millisecondsSince1970: timestampMilliseconds)
             return ActivityRecord(id: id,
                                   stationary: stationary,
                                   walking: walking,

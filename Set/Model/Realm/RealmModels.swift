@@ -12,7 +12,7 @@ let baseRealmConfig = Realm.Configuration(
     RealmWifiTripSummary.self,
     RealmWifiDwellSummary.self,
     RealmWifiState.self,
-    RealmWifiEvent.self,
+    RealmWifiVisitsEvent.self,
     RealmPoint.self,
     RealmLabel.self,
     RealmPlace.self,
@@ -143,7 +143,7 @@ class RealmWifiLocation: Object {
   }
 }
 
-class RealmWifiEvent: Object {
+class RealmWifiVisitsEvent: Object {
   dynamic var id: String = UUID().uuidString
   dynamic var bssid: String = ""
   dynamic var ssid: String = ""

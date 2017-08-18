@@ -26,7 +26,7 @@ struct WifiVisitsEvent: CustomStringConvertible {
 }
 
 protocol WifiVisitsProvider: Updatable {
-  var events: Observable<WifiVisitsEvent> { get }
+  var wifiVisitEvents: Observable<WifiVisitsEvent> { get }
   var arrivalWifiRecord: Variable<WifiRecord?> { get set }
   var latestWifiRecord: Variable<WifiRecord?> { get set }
   var detectedPairs: Variable<(WifiRecord, WifiRecord)?> { get set }

@@ -36,11 +36,11 @@ public struct Configuration {
   internal let visitsProvider: VisitsProvider
   internal let routeProvider: RouteProvider
   internal var activityRecordProvider: ActivityRecordProvider
+  internal var wifiVisitsProvider: WifiVisitsProvider
   internal let network: Network
   internal let usePersistence: Bool
   internal let inMemoryRealm: Bool
   internal let resetRealm: Bool
-  internal let wifiProvider: WifiVisitsProvider?
   internal var syncToServer: Bool {
     return shareUserData
       && countryCode == "US"
@@ -72,6 +72,7 @@ public struct Configuration {
       visitsProvider: Visits(),
       routeProvider: ProductionRouteProvider(),
       activityRecordProvider: ProductionActivityRecordProvider(),
+      wifiVisitsProvider: WifiVisits(),
       network: Network(),
       usePersistence: true,
       inMemoryRealm: false,
@@ -79,7 +80,7 @@ public struct Configuration {
     )
   }
 
-  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, visitsProvider: VisitsProvider, routeProvider: RouteProvider , activityRecordProvider: ActivityRecordProvider, network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false, wifiProvider: WifiVisitsProvider? = nil) {
+  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, visitsProvider: VisitsProvider, routeProvider: RouteProvider , activityRecordProvider: ActivityRecordProvider, wifiVisitsProvider: WifiVisitsProvider, network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
     self.clientId = clientId
     self.clientSecret = clientSecret
     self.userId = userId
@@ -89,11 +90,11 @@ public struct Configuration {
     self.visitsProvider = visitsProvider
     self.routeProvider = routeProvider
     self.activityRecordProvider = activityRecordProvider
+    self.wifiVisitsProvider = wifiVisitsProvider
     self.network = network
     self.usePersistence = usePersistence
     self.inMemoryRealm = inMemoryRealm
     self.resetRealm = resetRealm
-    self.wifiProvider = wifiProvider
   }
 
   internal func subjectId(forTokenScope tokenScope: TokenScope) -> String? {
@@ -154,8 +155,6 @@ public class SetSDK {
   internal let notifier = Notifier()
 
   internal lazy private(set) var permissionsManager: PermissionsManager = PermissionsManager(userInfo: self.latestUserInfo)
-
-  internal var wifiVisitsProvider: WifiVisitsProvider = WifiVisits()
 
   private var reachabilityService: ReachabilityService!
   private var syncPoints: SyncPoints!
@@ -228,10 +227,6 @@ public class SetSDK {
       }
     }
 
-    if let wifi = configuration.wifiProvider {
-      self.wifiVisitsProvider = wifi
-    }
-
     TokenData.initialize(realm: realm.value!)
 
     let clientToken = TokenData.instance.tokenForScope(.client)
@@ -287,7 +282,8 @@ public class SetSDK {
   public func shutDown() {
     updatables.removeAll()
     configuration?.visitsProvider.stop()
-    wifiVisitsProvider.stop()
+    configuration?.routeProvider.stop()
+    configuration?.wifiVisitsProvider.stop()
     realm.value = nil
     configuration = nil
     apiClient = nil
@@ -345,7 +341,7 @@ public class SetSDK {
       .disposed(by: disposeBag)
 
     // This should run always. Since it will keep updating our WifiLocations with geo when available
-    let wifiLocationAdditions = Observable.combineLatest(self.locationState.currentState.asObservable(), wifiVisitsProvider.latestWifiRecord.asObservable())
+    let wifiLocationAdditions = Observable.combineLatest(self.locationState.currentState.asObservable(), configuration.wifiVisitsProvider.latestWifiRecord.asObservable())
       .filter { $0.1 != nil }
       .map { (currentState, wifiRecord) in
         var clusterId: String?
@@ -357,7 +353,7 @@ public class SetSDK {
       .updateSketch(wifiLocations: wifiLocations)
       .share()
 
-    let wifiLocationPairings = wifiVisitsProvider.detectedPairs.asObservable()
+    let wifiLocationPairings = configuration.wifiVisitsProvider.detectedPairs.asObservable()
       .filter { $0 != nil }.map { $0! }
       .updatePairs(wifiLocations: wifiLocations)
       .share()
@@ -387,7 +383,7 @@ public class SetSDK {
       .bind(onNext: wifiLocationState.handleRemove)
       .disposed(by: disposeBag)
 
-    let wifiVisitEvents = wifiVisitsProvider.events.share()
+    let wifiVisitEvents = configuration.wifiVisitsProvider.wifiVisitEvents.share()
     wifiVisitEvents
       .bind(onNext: { event in
         if let wifiLocation = self.wifiLocations.find(byBSSID: event.bssid) {
@@ -603,13 +599,13 @@ public class SetSDK {
       wifiLocationUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist wifi visit state to local storage
-      wifiVisitsProvider.arrivalWifiRecord.asObservable()
+      configuration.wifiVisitsProvider.arrivalWifiRecord.asObservable()
         .filter { $0 != nil }.map { $0! }
         .subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      wifiVisitsProvider.latestWifiRecord.asObservable()
+      configuration.wifiVisitsProvider.latestWifiRecord.asObservable()
         .filter { $0 != nil }.map { $0! }
         .subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      wifiVisitsProvider.latestWifiRecord.asObservable()
+      configuration.wifiVisitsProvider.latestWifiRecord.asObservable()
         .filter { $0 == nil }
         .subscribe(onNext: { _ in
           // Anytime latestWifiRecord goes nil, it will also drop any stored arrival
@@ -716,7 +712,7 @@ public class SetSDK {
     // Add any Updatable things from the Configuration to updatables
     //--------------------------------------------------------------------------------------
     updatables.append(configuration.activityRecordProvider)
-    updatables.append(wifiVisitsProvider)
+    updatables.append(configuration.wifiVisitsProvider)
 
     // Trigger features and models
     //--------------------------------------------------------------------------------------
@@ -798,7 +794,7 @@ public class SetSDK {
     // Start the visits provider
     //--------------------------------------------------------------------------------------
     configuration.visitsProvider.start()
-    wifiVisitsProvider.start()
+    configuration.wifiVisitsProvider.start()
 
     featureManager.onNext { [weak self] state in
       self?.contextManager.next(state)
@@ -833,10 +829,10 @@ public class SetSDK {
 
     // Load active wifi visits
     if let wifiRecordLatest = realm.value?.object(ofType: RealmWifiRecord.self, forPrimaryKey: "wifi_record_latest") {
-      self.wifiVisitsProvider.latestWifiRecord.value = WifiRecord(persisted: wifiRecordLatest)
+      configuration.wifiVisitsProvider.latestWifiRecord.value = WifiRecord(persisted: wifiRecordLatest)
       // If a latest doesn't exist neither would an arrival, so nested IFs
       if let wifiRecordArrival = realm.value?.object(ofType: RealmWifiRecord.self, forPrimaryKey: "wifi_record_arrival") {
-        self.wifiVisitsProvider.arrivalWifiRecord.value = WifiRecord(persisted: wifiRecordArrival)
+        configuration.wifiVisitsProvider.arrivalWifiRecord.value = WifiRecord(persisted: wifiRecordArrival)
       }
     }
 

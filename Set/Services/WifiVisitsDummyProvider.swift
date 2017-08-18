@@ -55,7 +55,7 @@ class WifiVisitsDummyProvider: WifiVisitsSimulation {
   var latestWifiRecord = Variable<WifiRecord?>(nil)
   var detectedPairs: Variable<(WifiRecord, WifiRecord)?> = Variable(nil)
 
-  lazy private(set) var events: Observable<WifiVisitsEvent> = self.eventsVariable
+  lazy private(set) var wifiVisitEvents: Observable<WifiVisitsEvent> = self.eventsVariable
     .asObservable()
     .filter { $0 != nil }
     .map { $0! }
