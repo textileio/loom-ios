@@ -20,32 +20,8 @@ struct WifiVisitsEvent: CustomStringConvertible {
   let bssid: String
   let ssid: String
 
-  var primaryTimestamp: Date {
-    switch action {
-    case .arrive(let time):
-      return time
-    case .depart(_, let departureTime):
-      return departureTime
-    }
-  }
-
   var description: String {
     return "\(String(describing: action)), ssid: \(ssid) bssid: \(bssid)"
-  }
-
-  var eventType: String {
-    switch action {
-    case .arrive:
-      return "arrival"
-    case .depart:
-      return "departure"
-    }
-  }
-
-  init(action: VisitsAction, bssid: String, ssid: String) {
-    self.action = action
-    self.bssid = bssid
-    self.ssid = ssid
   }
 }
 

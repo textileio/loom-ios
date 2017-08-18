@@ -32,7 +32,7 @@ extension ObservableType where Self.E == VisitsEvent {
         return ClustersInput(
           x: event.coordinate.longitude,
           y: event.coordinate.latitude,
-          date: event.primaryTimestamp,
+          date: event.action.primaryTimestamp,
           mass: mass
         )
       }

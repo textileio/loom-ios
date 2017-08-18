@@ -491,8 +491,9 @@ extension WifiVisitsEvent: Persistable {
     model.id = UUID().uuidString
     model.bssid = bssid
     model.ssid = ssid
-    model.event = eventType
-    model.timestamp = primaryTimestamp
+    model.event = action.eventType
+    model.timestamp = action.primaryTimestamp
+    model.secondaryTimestamp = action.secondaryTimestamp
     return model
   }
 
@@ -502,7 +503,7 @@ extension WifiVisitsEvent: Persistable {
     if persisted.event == "arrive" {
       self.action = .arrive(time: persisted.timestamp)
     } else {
-      self.action = .depart(arrivalTime: persisted.timestamp, departureTime: persisted.timestamp)
+      self.action = .depart(arrivalTime: persisted.secondaryTimestamp, departureTime: persisted.timestamp)
     }
 
   }

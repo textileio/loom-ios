@@ -401,7 +401,7 @@ internal struct FeatureGenerator {
   static func rankTotalDurationPercentile(withPlaceId placeId: String?, name: String) -> SetFeature? {
     guard
       let placeId = placeId,
-      let rankTotalDurationPercentile = SetSDK.instance.durationsSketch.rankTotalDurationPercentile(forId: placeId)
+      let rankTotalDurationPercentile = SetSDK.instance.dwellTimesSketch.rankTotalDurationPercentile(forId: placeId)
       else { return nil }
     return BasicFeatureGenerator.feature(fromDoubles: [rankTotalDurationPercentile],
                                          name: name,

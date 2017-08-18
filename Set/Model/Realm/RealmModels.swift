@@ -149,16 +149,21 @@ class RealmWifiVisitsEvent: Object {
   dynamic var ssid: String = ""
   dynamic var event: String = ""
   dynamic var timestamp: Date = now
+  dynamic var secondaryTimestamp: Date?
   dynamic var synced: Bool = false
 
   func toJSON() -> [String: Any] {
-    return [
+    var properties: [String : Any] = [
       "id": id,
       "bssid": bssid,
       "ssid": ssid,
       "event": event,
       "timestamp": timestamp.milliseconds
     ]
+    if let secondaryTimestamp = secondaryTimestamp {
+      properties["secondaryTimestamp"] = secondaryTimestamp.milliseconds
+    }
+    return properties
   }
 
   override static func primaryKey() -> String? {

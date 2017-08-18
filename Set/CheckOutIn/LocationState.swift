@@ -116,7 +116,7 @@ class LocationState {
 
   func update(withEvent event: VisitsEvent, onPlace place: Cluster) {
     switch event.action {
-    case .arrive:
+    case .arrive(let arrivalTime):
       defer {
         tripMonitor.stop()
       }
@@ -142,7 +142,7 @@ class LocationState {
           previousDwell: dwellSummary,
           beginTimestamp: begin,
           beginPlace: beginPlace,
-          endTimestamp: event.primaryTimestamp,
+          endTimestamp: arrivalTime,
           endPlace: place,
           route: tripMonitor.route,
           distance: tripMonitor.distance,
@@ -159,8 +159,8 @@ class LocationState {
 
         SetSDK.instance.notifier.displayNotification(title: "Trip Summary", body: tripSummary!.description)
       }
-      currentState.value = .place(cluster: place, begin: event.primaryTimestamp, tripSummary: tripSummary)
-    case .depart:
+      currentState.value = .place(cluster: place, begin: arrivalTime, tripSummary: tripSummary)
+    case .depart(_, let departureTime):
       // If we somehow get another departure for a trip we're already on, ignore the new departure
       if case .trip(_, let existingPlace, _) = currentState.value, existingPlace.id == place.id {
         return
@@ -174,14 +174,14 @@ class LocationState {
         dwellSummary = GPSDwellSummary(
           beginTimestamp: begin,
           place: dwellingPlace,
-          endTimestamp: event.primaryTimestamp
+          endTimestamp: departureTime
         )
         completedDwell.value = dwellSummary
         SetSDK.instance.notifier.displayNotification(title: "Dwell Summary", body: dwellSummary!.description)
       }
       let coord = CLLocationCoordinate2D(latitude: place.median[1], longitude: place.median[0])
-      let location = CLLocation(coordinate: coord, altitude: 0, horizontalAccuracy: event.horizontalAccuracy, verticalAccuracy: 0, timestamp: event.primaryTimestamp)
-      currentState.value = .trip(begin: event.primaryTimestamp, from: place, dwellSummary: dwellSummary)
+      let location = CLLocation(coordinate: coord, altitude: 0, horizontalAccuracy: event.horizontalAccuracy, verticalAccuracy: 0, timestamp: departureTime)
+      currentState.value = .trip(begin: departureTime, from: place, dwellSummary: dwellSummary)
 
       // Clear existing trip data just to be safe
       tripMonitor.removeAllFlagsFromCurrentRoute()
