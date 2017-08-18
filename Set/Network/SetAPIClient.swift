@@ -145,8 +145,9 @@ class SetAPIClient {
             guard let coordinates = ((feature as? [String : Any])?["geometry"] as? [String : Any])?["coordinates"] as? [Double],
                   let properties = ((feature as? [String : Any])?["properties"] as? [String : Any]),
                   let id = properties["id"] as? String,
+                  let recordTime = (properties["recordTime"] as? Double).flatMap({ Date(timeIntervalSince1970: $0 / 1000.0) }),
                   let typeString = properties["type"] as? String,
-                  let timestampMilliseconds = properties["timestamp"] as? Double,
+                  let timestamp = (properties["timestamp"] as? Double).flatMap({ Date(timeIntervalSince1970: $0 / 1000.0) }),
                   let horizontalAccuracy = properties["horizontal_accuracy"] as? Double,
                   let verticalAccuracy = properties["vertical_accuracy"] as? Double,
                   let course = properties["course"] as? Double,
@@ -157,7 +158,6 @@ class SetAPIClient {
             let type: PointType = PointType(rawValue: typeString) ?? .unknown
             let longitude = coordinates[0]
             let latitude = coordinates[1]
-            let timestamp = Date(timeIntervalSince1970: timestampMilliseconds / 1000.0)
             let timestamp2: Date? = (properties["timestamp2"] as? Double).flatMap { Date(timeIntervalSince1970: $0 / 1000.0) }
             let coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
             let location = CLLocation(coordinate: coordinate,
@@ -168,7 +168,7 @@ class SetAPIClient {
                                       speed: speed,
                                       timestamp: timestamp)
 
-            return Point(id: id, type: type, location: location, secondaryTimestamp: timestamp2)
+            return Point(id: id, recordTime: recordTime, type: type, location: location, secondaryTimestamp: timestamp2)
           }
           .flatMap { $0 }
       }

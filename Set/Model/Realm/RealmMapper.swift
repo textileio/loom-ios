@@ -106,6 +106,7 @@ extension Point: Persistable {
                               speed: persisted.speed,
                               timestamp: persisted.timestamp)
     self.init(id: persisted.id,
+              recordTime: persisted.recordTime,
               type: type,
               location: location,
               secondaryTimestamp: persisted.timestamp2,
@@ -117,6 +118,7 @@ extension Point: Persistable {
   var persistableRepresentation: RealmPoint {
     let model = RealmPoint()
     model.id = id
+    model.recordTime = recordTime
     model.type = type.rawValue
     model.latitude = location.coordinate.latitude
     model.longitude = location.coordinate.longitude

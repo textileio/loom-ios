@@ -20,6 +20,7 @@ internal struct Point: Sketchable {
   }
 
   let id: String
+  let recordTime: Date
   let type: PointType
   let location: CLLocation
   let secondaryTimestamp: Date?
@@ -31,8 +32,9 @@ internal struct Point: Sketchable {
     return id.hashValue
   }
 
-  init(id: String = UUID().uuidString, type: PointType, location: CLLocation, secondaryTimestamp: Date? = nil, onRoute: Bool = false, inSummary: Bool = false, synced: Bool = false) {
+  init(id: String = UUID().uuidString, recordTime: Date = now, type: PointType, location: CLLocation, secondaryTimestamp: Date? = nil, onRoute: Bool = false, inSummary: Bool = false, synced: Bool = false) {
     self.id = id
+    self.recordTime = recordTime
     self.type = type
     self.location = location
     self.secondaryTimestamp = secondaryTimestamp
@@ -42,6 +44,6 @@ internal struct Point: Sketchable {
   }
 
   func update(onRoute: Bool? = nil, inSummary: Bool? = nil, synced: Bool? = nil) -> Point {
-    return Point(id: id, type: type, location: location, secondaryTimestamp: secondaryTimestamp, onRoute: onRoute ?? self.onRoute, inSummary: inSummary ?? self.inSummary, synced: synced ?? self.synced)
+    return Point(id: id, recordTime: recordTime, type: type, location: location, secondaryTimestamp: secondaryTimestamp, onRoute: onRoute ?? self.onRoute, inSummary: inSummary ?? self.inSummary, synced: synced ?? self.synced)
   }
 }
