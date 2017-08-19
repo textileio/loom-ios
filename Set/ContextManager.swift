@@ -500,7 +500,8 @@ internal final class ContextManager {
       // Update trip
       let tripMode: TripMode = TripMode(rawValue: set.locationState.tripMonitor.pimaryMode.description) ?? .unknown
       let tripDistance = set.locationState.tripMonitor.distance
-      let currentTrip = Trip(id: UUID().uuidString, start: place, distance: tripDistance, mode: tripMode)
+      let tripId = lastState?.trip?.trip.id ?? UUID().uuidString
+      let currentTrip = Trip(id: tripId, start: place, distance: tripDistance, mode: tripMode)
       trip = TripContextState(name: "trip", bounds: .current(start: start, end: nil), confidence: 1, trip: currentTrip)
     }
 
@@ -582,7 +583,7 @@ internal final class ContextManager {
       weekend = ContextState(name: "weekend", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
-    // Handle day of week states
+    // Handle part of day states
     let partOfDay = features[FeatureType.partOfDay.rawValue]
 
     // Update morning
