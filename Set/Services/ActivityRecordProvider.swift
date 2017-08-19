@@ -40,6 +40,10 @@ struct ActivityRecord: Sketchable {
     }
   }
 
+  var hasKnownType: Bool {
+    return !unknown && ( stationary || walking || running || automotive || cycling )
+  }
+
   var hashValue: Int {
     return id.hashValue
   }

@@ -14,7 +14,7 @@ internal final class TripMonitor {
 
   var pimaryMode: ActivityType {
     let results = activities
-      .filter { $0.unknown == false }
+      .filter { $0.hasKnownType }
       .enumerated().reduce([ActivityType : TimeInterval]()) { results, offsetAndElement in
         var results = results
         let nextOffset = UInt(offsetAndElement.offset + 1)
