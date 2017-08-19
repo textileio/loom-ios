@@ -48,7 +48,7 @@ extension Context {
       self = .any
     case "arrivedAt":
       guard let params = value as? [String : Any] else { return nil }
-      let parsedType = Context.parsePlaceType(params["type"])
+      let parsedType = Context.parsePlaceTypeJSON(params["type"])
       guard let type = parsedType.type else { return nil }
       let constraintStrings: [String] = params["constraints"] as? [String] ?? []
       let constraints = constraintStrings.map { Constraint(rawValue: $0) }.flatMap { $0 }.map { $0! }
@@ -72,7 +72,7 @@ extension Context {
       }
     case "departedFrom":
       guard let params = value as? [String : Any] else { return nil }
-      let parsedType = Context.parsePlaceType(params["type"])
+      let parsedType = Context.parsePlaceTypeJSON(params["type"])
       guard let type = parsedType.type else { return nil }
       let constraintStrings: [String] = params["constraints"] as? [String] ?? []
       let constraints = constraintStrings.map { Constraint(rawValue: $0) }.flatMap { $0 }.map { $0! }
@@ -96,7 +96,7 @@ extension Context {
       }
     case "notAtPlace":
       guard let params = value as? [String : Any] else { return nil }
-      let parsedType = Context.parsePlaceType(params["type"])
+      let parsedType = Context.parsePlaceTypeJSON(params["type"])
       guard let type = parsedType.type else { return nil }
       switch type {
       case "home":
@@ -116,7 +116,7 @@ extension Context {
       }
     case "atPlace":
       guard let params = value as? [String : Any] else { return nil }
-      let parsedType = Context.parsePlaceType(params["type"])
+      let parsedType = Context.parsePlaceTypeJSON(params["type"])
       guard let type = parsedType.type else { return nil }
       let constraintStrings: [String] = params["constraints"] as? [String] ?? []
       let constraints = constraintStrings.map { Constraint(rawValue: $0) }.flatMap { $0 }.map { $0! }
@@ -144,7 +144,7 @@ extension Context {
             let type = TripType(rawValue: typeRaw)
         else { return nil }
       var fromPlace: PlaceType?
-      let parsedFromType = Context.parsePlaceType(params["from"])
+      let parsedFromType = Context.parsePlaceTypeJSON(params["from"])
       if let fromType = parsedFromType.type {
         switch fromType {
         case "home":
@@ -164,7 +164,7 @@ extension Context {
         }
       }
       var toPlace: PlaceType?
-      let parsedToType = Context.parsePlaceType(params["to"])
+      let parsedToType = Context.parsePlaceTypeJSON(params["to"])
       if let toType = parsedToType.type {
         switch toType {
         case "home":
@@ -190,7 +190,7 @@ extension Context {
     }
   }
 
-  fileprivate static func parsePlaceType(_ object: Any?) -> (type: String?, data: [String : Any]?) {
+  fileprivate static func parsePlaceTypeJSON(_ object: Any?) -> (type: String?, data: [String : Any]?) {
     // Ugly but safest way here
     var type: String?
     var data: [String : Any]?
