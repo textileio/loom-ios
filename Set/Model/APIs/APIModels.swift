@@ -442,6 +442,17 @@ public enum EventType {
   case start(state: ContextStateCollection)
   case end(state: ContextStateCollection)
   case data(bounds: Bounds, state: ContextStateCollection)
+
+  var description: String {
+    switch self {
+    case .start:
+      return "start"
+    case .end:
+      return "end"
+    case .data:
+      return "data"
+    }
+  }
 }
 
 public enum EventDelay: TimeInterval {

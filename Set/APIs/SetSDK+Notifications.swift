@@ -1,6 +1,7 @@
 import Foundation
 import UIKit
 import UserNotifications
+import Analytics
 
 public extension SetSDK {
 
@@ -21,10 +22,13 @@ public extension SetSDK {
       return
     }
     if userInfo["recipesAvailable"] as? Bool == true {
+      SetSDK.trackWithSegment(event: "Silent push: recipes")
       SetSDK.instance.refreshRecipes()
     } else {
+      SetSDK.trackWithSegment(event: "Silent push: keepalive")
       SetSDK.instance.pushReceived.onNext(())
     }
+    SetSDK.trackWithSegment(event: "Calling completionHandler")
     completionHandler(.newData)
     SetSDK.instance.notifier.displayNotification(body: "Silent push received")
   }

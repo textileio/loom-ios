@@ -2,6 +2,7 @@ import Foundation
 import RxSwift
 import RxCocoa
 import RealmSwift
+import Analytics
 
 internal protocol NowProvider {
   static var now: Date { get }
@@ -41,6 +42,7 @@ public struct Configuration {
   internal let usePersistence: Bool
   internal let inMemoryRealm: Bool
   internal let resetRealm: Bool
+  internal let segmentWriteKey: String?
   internal var syncToServer: Bool {
     return shareUserData
       && countryCode == "US"
@@ -59,7 +61,7 @@ public struct Configuration {
     return config
   }
 
-  public init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false) {
+  public init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, segmentWriteKey: String? = nil) {
     let bundleId = Bundle.main.bundleIdentifier
     let countryCode = Locale.current.regionCode
     self.init(
@@ -76,11 +78,12 @@ public struct Configuration {
       network: Network(),
       usePersistence: true,
       inMemoryRealm: false,
-      resetRealm: false
+      resetRealm: false,
+      segmentWriteKey: segmentWriteKey
     )
   }
 
-  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, visitsProvider: VisitsProvider, routeProvider: RouteProvider , activityRecordProvider: ActivityRecordProvider, wifiVisitsProvider: WifiVisitsProvider, network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
+  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, visitsProvider: VisitsProvider, routeProvider: RouteProvider , activityRecordProvider: ActivityRecordProvider, wifiVisitsProvider: WifiVisitsProvider, network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false, segmentWriteKey: String? = nil) {
     self.clientId = clientId
     self.clientSecret = clientSecret
     self.userId = userId
@@ -95,6 +98,7 @@ public struct Configuration {
     self.usePersistence = usePersistence
     self.inMemoryRealm = inMemoryRealm
     self.resetRealm = resetRealm
+    self.segmentWriteKey = segmentWriteKey
   }
 
   internal func subjectId(forTokenScope tokenScope: TokenScope) -> String? {
@@ -176,6 +180,7 @@ public class SetSDK {
 
   internal func refreshRecipes() {
     apiClient.getRecipes().subscribe(onNext: { [weak self] handlers in
+      SetSDK.trackWithSegment(event: "Got recipes")
       self?.contextManager.registerRemoteHandlers(handlers: handlers)
       self?.pushReceived.onNext(())
     }).disposed(by: disposeBag)
@@ -225,6 +230,11 @@ public class SetSDK {
       try! realm.value?.write {
         realm.value?.deleteAll()
       }
+    }
+
+    if let segmentWriteKey = configuration.segmentWriteKey {
+      SEGAnalytics.setup(with: SEGAnalyticsConfiguration(writeKey: segmentWriteKey))
+      SEGAnalytics.shared().identify(configuration.userId)
     }
 
     TokenData.initialize(realm: realm.value!)
@@ -724,6 +734,8 @@ public class SetSDK {
     ]).share()
 
     triggers.bind { [unowned self] _ in
+      SetSDK.trackWithSegment(event: "Triggering SDK")
+
       self.updatables.forEach { $0.update() }
 
       // Update current dwell time
@@ -786,6 +798,8 @@ public class SetSDK {
         return true
       }
       .flatMap { [weak self] event, _ -> Observable<Void> in
+        SetSDK.trackWithSegment(event: "Sending context match: \(event.1.type.description)",
+                                data: event.1.toJSON())
         return self?.apiClient.matchRecipe(withId: event.0, event: event.1) ?? Observable.empty()
       }
       .subscribe()
