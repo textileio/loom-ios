@@ -8,12 +8,10 @@ public extension SetSDK {
   ///
   /// - Parameters:
   ///   - context: A list of Context to match
-  ///   - eventConstraints: A list of custom event constraints that must all be satisfied alongside the provided context
   ///   - delay: Delay the delivery of the start ContextEvent
   ///   - id: A string identifier (will be auto-assigned if absent)
   ///   - callback: Closure that will be called with ContextEvent(s)
   public static func on(_ context: Context...,
-                        eventConstraints: [EventConstraint] = [],
                         delay: EventDelay? = nil,
                         withId id: String = UUID().uuidString,
                         eventHandler: @escaping (ContextEvent) -> Void) {
@@ -23,7 +21,7 @@ public extension SetSDK {
     } else {
       timing = .upon
     }
-    let handler = ContextHandler(id: id, context: context, timing: timing, type: .all, eventConstraints: eventConstraints)
+    let handler = ContextHandler(id: id, context: context, timing: timing, type: .all)
     SetSDK.instance.contextManager.registerHandler(handler: handler, with: eventHandler)
   }
 
@@ -33,12 +31,10 @@ public extension SetSDK {
   ///
   /// - Parameters:
   ///   - context: A list of Contexts, any of which may be matched
-  ///   - eventConstraints: A list of custom event constraints that must all be satisfied alongside the provided context
   ///   - delay: Delay the delivery of the start ContextEvent
   ///   - id: A string identifier (will be auto-assigned if absent)
   ///   - callback: Closure that will be called with each ContextEvent
   public static func onAny(_ context: Context...,
-                           eventConstraints: [EventConstraint] = [],
                            delay: EventDelay? = nil,
                            withId id: String = UUID().uuidString,
                            eventHandler: @escaping (ContextEvent) -> Void) {
@@ -48,7 +44,7 @@ public extension SetSDK {
     } else {
       timing = .upon
     }
-    let handler = ContextHandler(id: id, context: context, timing: timing, type: .any, eventConstraints: eventConstraints)
+    let handler = ContextHandler(id: id, context: context, timing: timing, type: .any)
     SetSDK.instance.contextManager.registerHandler(handler: handler, with: eventHandler)
   }
 

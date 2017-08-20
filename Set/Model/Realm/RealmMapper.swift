@@ -35,7 +35,7 @@ extension WifiLocation: Persistable {
   internal convenience init(persisted: RealmWifiLocation) {
     self.init(bssid: persisted.bssid, ssid: persisted.ssid, recordDate: persisted.recordDate, clusterId: persisted.clusterId, id: persisted.id, locationId: persisted.locationId)
   }
-  // TODO: make specific versions for persistable types
+
   var persistableRepresentation: RealmWifiLocation {
     let location = RealmWifiLocation()
     location.id = id
@@ -57,7 +57,7 @@ extension Label: Persistable {
   internal convenience init(persisted: RealmLabel) {
     self.init(text: persisted.text, association: persisted.association, id: persisted.id)
   }
-  // TODO: make specific versions for persistable types
+
   var persistableRepresentation: RealmLabel {
     let label = RealmLabel()
     label.id = id
@@ -78,7 +78,7 @@ extension WifiRecord: Persistable {
   internal init(persisted: RealmWifiRecord) {
     self.init(bssid: persisted.bssid, ssid: persisted.ssid, recordDate: persisted.recordDate)
   }
-  // TODO: make specific versions for persistable types
+
   var persistableRepresentation: RealmWifiRecord {
     let record = RealmWifiRecord()
     record.key = key
@@ -189,7 +189,7 @@ extension Transition: Persistable {
     count = persisted.count
   }
 
-  var persistableRepresentation: RealmTransition {
+  internal var persistableRepresentation: RealmTransition {
     let model = RealmTransition()
     model.id = id
     model.leftId = leftId
@@ -201,7 +201,7 @@ extension Transition: Persistable {
     return model
   }
 
-  func delete(persisted: RealmTransition) {
+  internal func delete(persisted: RealmTransition) {
     persisted.realm?.delete(persisted)
   }
 }
@@ -510,8 +510,7 @@ extension WifiVisitsEvent: Persistable {
 
   }
   func delete(persisted: RealmWifiVisitsEvent) {
-    // TODO: "pass through?" Does this do anything?
-    // pass through for now, since we don't ever need to recall WifiVisitEvents from realm
+    persisted.realm?.delete(persisted)
   }
 }
 
@@ -954,15 +953,113 @@ extension ContextStateCollection: Persistable {
   }
 }
 
+extension Constraint: Persistable {
+
+  internal init(persisted: RealmConstraint) {
+    switch persisted.type {
+    case "any":
+      self = .any
+    case "anyTime":
+      self = .anyTime
+    case "normalTime":
+      self = .normalTime
+    case "earlierThanNormal":
+      self = .earlierThanNormal
+    case "laterThanNormal":
+      self = .laterThanNormal
+    case "anyDuration":
+      self = .anyDuration
+    case "normalDuration":
+      self = .normalDuration
+    case "longerThanNormal":
+      self = .longerThanNormal
+    case "anyFrequency":
+      self = .anyFrequency
+    case "lowFrequency":
+      self = .lowFrequency
+    case "mediumFrequency":
+      self = .mediumFrequency
+    case "highFrequency":
+      self = .highFrequency
+    case "lessThan":
+      self = .lessThan(count: persisted.count, inPastInterval: persisted.interval)
+    case "lessThanOrEqualTo":
+      self = .lessThanOrEqualTo(count: persisted.count, inPastInterval: persisted.interval)
+    case "equalTo":
+      self = .equalTo(count: persisted.count, inPastInterval: persisted.interval)
+    case "greaterThanOrEqualTo":
+      self = .greaterThanOrEqualTo(count: persisted.count, inPastInterval: persisted.interval)
+    case "greaterThan":
+      self = .greaterThan(count: persisted.count, inPastInterval: persisted.interval)
+    default:
+      self = .any
+    }
+  }
+
+  var persistableRepresentation: RealmConstraint {
+    let model = RealmConstraint()
+    switch self {
+    case .any:
+      model.type = "any"
+    case .anyTime:
+      model.type = "anyTime"
+    case .normalTime:
+      model.type = "normalTime"
+    case .earlierThanNormal:
+      model.type = "earlierThanNormal"
+    case .laterThanNormal:
+      model.type = "laterThanNormal"
+    case .anyDuration:
+      model.type = "anyDuration"
+    case .normalDuration:
+      model.type = "normalDuration"
+    case .longerThanNormal:
+      model.type = "longerThanNormal"
+    case .anyFrequency:
+      model.type = "anyFrequency"
+    case .lowFrequency:
+      model.type = "lowFrequency"
+    case .mediumFrequency:
+      model.type = "mediumFrequency"
+    case .highFrequency:
+      model.type = "highFrequency"
+    case let .lessThan(count, interval):
+      model.type = "lessThan"
+      model.count = count
+      model.interval = interval
+    case let .lessThanOrEqualTo(count, interval):
+      model.type = "lessThanOrEqualTo"
+      model.count = count
+      model.interval = interval
+    case let .equalTo(count, interval):
+      model.type = "equalTo"
+      model.count = count
+      model.interval = interval
+    case let .greaterThanOrEqualTo(count, interval):
+      model.type = "greaterThanOrEqualTo"
+      model.count = count
+      model.interval = interval
+    case let .greaterThan(count, interval):
+      model.type = "greaterThan"
+      model.count = count
+      model.interval = interval
+    }
+    return model
+  }
+
+  func delete(persisted: RealmConstraint) {
+    persisted.realm?.delete(persisted)
+  }
+}
+
 extension Context: Persistable {
 
   internal init(persisted: RealmContext) {
+    let constraints: [Constraint] = persisted.constraints.map { Constraint(persisted: $0) }
     switch persisted.typeA {
     case "any":
       self = .any
     case "arrivedAt":
-      let namedConstraints: [String] = persisted.typeC.components(separatedBy: ",")
-      let constraints = namedConstraints.map { Constraint(rawValue: $0) ?? Constraint.any }
       switch persisted.typeB {
       case "home":
         self = .arrivedAt(type: .home, constraints: constraints)
@@ -977,8 +1074,6 @@ extension Context: Persistable {
         self = .any
       }
     case "departedFrom":
-      let namedConstraints: [String] = persisted.typeC.components(separatedBy: ",")
-      let constraints = namedConstraints.map { Constraint(rawValue: $0) ?? Constraint.any }
       switch persisted.typeB {
       case "home":
         self = .departedFrom(type: .home, constraints: constraints)
@@ -1007,8 +1102,6 @@ extension Context: Persistable {
         self = .any
       }
     case "atPlace":
-      let namedConstraints: [String] = persisted.typeC.components(separatedBy: ",")
-      let constraints = namedConstraints.map { Constraint(rawValue: $0) ?? Constraint.any }
       switch persisted.typeB {
       case "home":
         self = .atPlace(type: .home, constraints: constraints)
@@ -1124,7 +1217,7 @@ extension Context: Persistable {
     switch self {
     case .any:
       model.typeA = "any"
-    case let .arrivedAt(type, constraints):
+    case let .arrivedAt(type, _):
       model.typeA = "arrivedAt"
       switch type {
       case .home:
@@ -1138,8 +1231,7 @@ extension Context: Persistable {
         model.locationAX = location.coordinate.longitude
         model.locationAY = location.coordinate.latitude
       }
-      model.typeC = constraints.map { $0.rawValue }.joined(separator: ",")
-    case let .departedFrom(type, constraints):
+    case let .departedFrom(type, _):
       model.typeA = "departedFrom"
       switch type {
       case .home:
@@ -1153,7 +1245,6 @@ extension Context: Persistable {
         model.locationAX = location.coordinate.longitude
         model.locationAY = location.coordinate.latitude
       }
-      model.typeC = constraints.map { $0.rawValue }.joined(separator: ",")
     case let .notAtPlace(type):
       model.typeA = "notAtPlace"
       switch type {
@@ -1168,7 +1259,7 @@ extension Context: Persistable {
         model.locationAX = location.coordinate.longitude
         model.locationAY = location.coordinate.latitude
       }
-    case let .atPlace(type, constraints):
+    case let .atPlace(type, _):
       model.typeA = "atPlace"
       switch type {
       case .home:
@@ -1182,7 +1273,6 @@ extension Context: Persistable {
         model.locationAX = location.coordinate.longitude
         model.locationAY = location.coordinate.latitude
       }
-      model.typeC = constraints.map { $0.rawValue }.joined(separator: ",")
     case let .onTrip(type, from, to):
       model.typeA = "onTrip"
       model.typeB = type.rawValue
@@ -1276,70 +1366,20 @@ extension Context: Persistable {
 
   func delete(persisted: RealmContext) {
     persisted.realm?.delete(persisted)
-  }
-}
-
-extension EventConstraint: Persistable {
-
-  internal init(persisted: RealmEventConstraint) {
-    switch persisted.type {
-    case "lessThan":
-      self = .lessThan(count: persisted.count, event: persisted.event, window: persisted.window)
-    case "lessThanOrEqual":
-      self = .lessThanOrEqual(count: persisted.count, event: persisted.event, window: persisted.window)
-    case "greaterThanOrEqual":
-      self = .greaterThanOrEqual(count: persisted.count, event: persisted.event, window: persisted.window)
-    case "greaterThan":
-      self = .greaterThan(count: persisted.count, event: persisted.event, window: persisted.window)
-    default:
-      self = .equal(count: persisted.count, event: persisted.event, window: persisted.window)
-    }
-  }
-
-  var persistableRepresentation: RealmEventConstraint {
-    let model = RealmEventConstraint()
-    switch self {
-    case .lessThan:
-      model.type = "lessThan"
-    case .lessThanOrEqual:
-      model.type = "lessThanOrEqual"
-    case .equal:
-      model.type = "equal"
-    case .greaterThanOrEqual:
-      model.type = "greaterThanOrEqual"
-    case .greaterThan:
-      model.type = "greaterThan"
-    }
-    switch self {
-    case let .lessThan(count, event, window),
-         let .lessThanOrEqual(count: count, event: event, window: window),
-         let .equal(count: count, event: event, window: window),
-         let .greaterThanOrEqual(count: count, event: event, window: window),
-         let .greaterThan(count: count, event: event, window: window):
-      model.count = count
-      model.event = event
-      model.window = window
-    }
-    return model
-  }
-
-  func delete(persisted: RealmEventConstraint) {
-    persisted.realm?.delete(persisted)
+    persisted.constraints.forEach { $0.realm?.delete($0) }
   }
 }
 
 extension ContextHandler: Persistable {
 
   internal init(persisted: RealmContextHandler) {
-    let context: [Context] = persisted.context.map { Context.init(persisted: $0) }
+    let context: [Context] = persisted.context.map { Context(persisted: $0) }
     let timing: EventTiming = persisted.delay > 0 ?
       .after(delay: EventDelay.nearestCeil(toDelay: persisted.delay)) : .upon
-    let eventConstraints: [EventConstraint] = persisted.eventConstraints.map { EventConstraint.init(persisted: $0) }
     self.init(id: persisted.id,
               context: context,
               timing: timing,
               type: ContextHandlerType(rawValue: persisted.type) ?? .all,
-              eventConstraints: eventConstraints,
               remote: persisted.remote,
               updated: persisted.updated,
               start: persisted.start,
@@ -1353,7 +1393,18 @@ extension ContextHandler: Persistable {
     let contextList = List<RealmContext>()
     for (i, entry) in context.enumerated() {
       let model = entry.persistableRepresentation
-      model.id = id + "-" + String(i)
+      let modelId = id + "-" + String(i)
+      model.id = modelId
+      switch entry {
+      case .arrivedAt(_, let constraints):
+        model.constraints = persistableConstraints(from: constraints, parentId: modelId)
+      case .departedFrom(_, let constraints):
+        model.constraints = persistableConstraints(from: constraints, parentId: modelId)
+      case .atPlace(_, let constraints):
+        model.constraints = persistableConstraints(from: constraints, parentId: modelId)
+      default:
+        break
+      }
       contextList.append(model)
     }
     model.context = contextList
@@ -1364,13 +1415,6 @@ extension ContextHandler: Persistable {
       model.delay = delay.rawValue
     }
     model.type = type.rawValue
-    let eventConstraintsList = List<RealmEventConstraint>()
-    for (i, entry) in eventConstraints.enumerated() {
-      let model = entry.persistableRepresentation
-      model.id = id + "-" + String(i)
-      eventConstraintsList.append(model)
-    }
-    model.eventConstraints = eventConstraintsList
     model.remote = remote
     model.updated = updated
     model.start = start
@@ -1381,9 +1425,18 @@ extension ContextHandler: Persistable {
 
   func delete(persisted: RealmContextHandler) {
     persisted.context.forEach { $0.realm?.delete($0) }
-    persisted.eventConstraints.forEach { $0.realm?.delete($0) }
     persisted.realm?.delete(persisted)
   }
+}
+
+fileprivate func persistableConstraints(from constraints: [Constraint], parentId: String) -> List<RealmConstraint> {
+  let list = List<RealmConstraint>()
+  for (i, entry) in constraints.enumerated() {
+    let model = entry.persistableRepresentation
+    model.id = parentId + "-" + String(i)
+    list.append(model)
+  }
+  return list
 }
 
 struct RealmMapper {

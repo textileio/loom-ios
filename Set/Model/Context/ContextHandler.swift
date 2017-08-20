@@ -20,7 +20,6 @@ internal struct ContextHandler: Sketchable {
   let context: [Context]
   let timing: EventTiming
   let type: ContextHandlerType
-  let eventConstraints: [EventConstraint]
   let remote: Bool
   let updated: Int // millis on remote
   var start: Date?
@@ -35,7 +34,6 @@ internal struct ContextHandler: Sketchable {
        context: [Context],
        timing: EventTiming = .upon,
        type: ContextHandlerType = .all,
-       eventConstraints: [EventConstraint] = [],
        remote: Bool = false,
        updated: Int = 0,
        start: Date? = nil,
@@ -45,7 +43,6 @@ internal struct ContextHandler: Sketchable {
     self.context = context
     self.timing = timing
     self.type = type
-    self.eventConstraints = eventConstraints
     self.remote = remote
     self.updated = updated
     self.start = start
@@ -59,7 +56,6 @@ internal struct ContextHandler: Sketchable {
           let type = ContextHandlerType(rawValue: typeRaw),
           let delayInt = json["delay"] as? Int,
           let contextJson = json["context"] as? [String: Any],
-          let eventConstraintsJson = json["eventConstraints"] as? [[String: Any]],
           let remote = json["remote"] as? Bool,
           let updated = json["updated"] as? Int
       else { return nil }
@@ -78,15 +74,8 @@ internal struct ContextHandler: Sketchable {
       self.timing = .after(delay: EventDelay.nearestCeil(toDelay: TimeInterval(delayInt)))
     }
     self.type = type
-    var eventConstraints: [EventConstraint] = []
-    for json in eventConstraintsJson {
-      if let entry = EventConstraint(json: json) {
-        eventConstraints.append(entry)
-      }
-    }
     self.remote = remote
     self.updated = updated
-    self.eventConstraints = eventConstraints
     self.start = nil
     self.matchCount = 0
     self.notifyStartAfter = nil

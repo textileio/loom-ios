@@ -50,8 +50,8 @@ extension Context {
       guard let params = value as? [String : Any] else { return nil }
       let parsedType = Context.parsePlaceTypeJSON(params["type"])
       guard let type = parsedType.type else { return nil }
-      let constraintStrings: [String] = params["constraints"] as? [String] ?? []
-      let constraints = constraintStrings.map { Constraint(rawValue: $0) }.flatMap { $0 }.map { $0! }
+      let constraintAny: [Any] = params["constraints"] as? [Any] ?? []
+      let constraints = constraintAny.map { Constraint(object: $0) }.flatMap { $0 }.map { $0! }
       switch type {
       case "home":
         self = .arrivedAt(type: .home, constraints: constraints)
@@ -74,8 +74,8 @@ extension Context {
       guard let params = value as? [String : Any] else { return nil }
       let parsedType = Context.parsePlaceTypeJSON(params["type"])
       guard let type = parsedType.type else { return nil }
-      let constraintStrings: [String] = params["constraints"] as? [String] ?? []
-      let constraints = constraintStrings.map { Constraint(rawValue: $0) }.flatMap { $0 }.map { $0! }
+      let constraintAny: [Any] = params["constraints"] as? [Any] ?? []
+      let constraints = constraintAny.map { Constraint(object: $0) }.flatMap { $0 }.map { $0! }
       switch type {
       case "home":
         self = .departedFrom(type: .home, constraints: constraints)
@@ -118,8 +118,8 @@ extension Context {
       guard let params = value as? [String : Any] else { return nil }
       let parsedType = Context.parsePlaceTypeJSON(params["type"])
       guard let type = parsedType.type else { return nil }
-      let constraintStrings: [String] = params["constraints"] as? [String] ?? []
-      let constraints = constraintStrings.map { Constraint(rawValue: $0) }.flatMap { $0 }.map { $0! }
+      let constraintAny: [Any] = params["constraints"] as? [Any] ?? []
+      let constraints = constraintAny.map { Constraint(object: $0) }.flatMap { $0 }.map { $0! }
       switch type {
       case "home":
         self = .atPlace(type: .home, constraints: constraints)

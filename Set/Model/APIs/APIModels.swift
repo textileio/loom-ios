@@ -496,7 +496,7 @@ public enum EventTiming {
   case upon
 }
 
-public enum Constraint: String {
+public enum Constraint {
   case any
   case anyTime
   case normalTime
@@ -509,6 +509,11 @@ public enum Constraint: String {
   case lowFrequency
   case mediumFrequency
   case highFrequency
+  case lessThan(count: Int, inPastInterval: TimeInterval)
+  case lessThanOrEqualTo(count: Int, inPastInterval: TimeInterval)
+  case equalTo(count: Int, inPastInterval: TimeInterval)
+  case greaterThanOrEqualTo(count: Int, inPastInterval: TimeInterval)
+  case greaterThan(count: Int, inPastInterval: TimeInterval)
 }
 
 public enum Context {
@@ -519,6 +524,7 @@ public enum Context {
 //  case beforeDepartFrom(type: PlaceType)
   case notAtPlace(type: PlaceType) // TODO: Add constraints to negated place
   case onTrip(type: TripType, from: PlaceType, to: PlaceType)
+//  case tracked(event: String, constraints: [Constraint])
   case onWifi
   case notOnWifi
   case onCell
@@ -577,12 +583,4 @@ public struct ContextEvent {
     }
     return json
   }
-}
-
-public enum EventConstraint {
-  case lessThan(count: Int, event: String, window: TimeInterval)
-  case lessThanOrEqual(count: Int, event: String, window: TimeInterval)
-  case equal(count: Int, event: String, window: TimeInterval)
-  case greaterThanOrEqual(count: Int, event: String, window: TimeInterval)
-  case greaterThan(count: Int, event: String, window: TimeInterval)
 }
