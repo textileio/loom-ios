@@ -6,6 +6,9 @@ extension Context {
   internal init?(name: String, value: Any) {
     if let bool = value as? Bool {
       switch name {
+      case "any":
+        guard bool else { return nil }
+        self = .any
       case "onWifi":
         self = bool ? .onWifi : .notOnWifi
       case "onCell":
@@ -44,8 +47,13 @@ extension Context {
       return
     }
     switch name {
-    case "any":
-      self = .any
+    case "tracked":
+      guard let params = value as? [String : Any],
+            let event = params["event"] as? String
+        else { return nil }
+      let constraintAny: [Any] = params["constraints"] as? [Any] ?? []
+      let constraints = constraintAny.map { Constraint(object: $0) }.flatMap { $0 }.map { $0! }
+      self = .tracked(event: event, constraints: constraints)
     case "arrivedAt":
       guard let params = value as? [String : Any] else { return nil }
       let parsedType = Context.parsePlaceTypeJSON(params["type"])

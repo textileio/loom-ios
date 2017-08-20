@@ -146,22 +146,27 @@ internal final class ContextManager {
       case .any:
         break
 
+      case .tracked(let event, let constraints):
+        // For now, only consider count based constraints
+        guard !(constraints.map { matchTracked(event: event, constraint: $0) }.contains(false))
+          else { return false }
+
       case .arrivedAt(let type, let constraints):
         // All constraints _must_ be satisfied, so if any go unmet, we short-circuit out to false
         for constraint in constraints {
           switch constraint {
           case .normalTime:
             guard let place = state.normalArrival?.place, match(placeType: type, place: place)
-                    else { return false }
+              else { return false }
           case .earlierThanNormal:
             guard let place = state.earlyArrival?.place, match(placeType: type, place: place)
-                    else { return false }
+              else { return false }
           case .laterThanNormal:
             guard let place = state.lateArrival?.place, match(placeType: type, place: place)
-                    else { return false }
+              else { return false }
           default: // We ignore duration and frequency constraints, so default is any/anyTime
             guard let place = state.arrival?.place, match(placeType: type, place: place)
-                    else { return false }
+              else { return false }
           }
         }
 
@@ -171,16 +176,16 @@ internal final class ContextManager {
           switch constraint {
           case .normalTime:
             guard let place = state.normalDeparture?.place, match(placeType: type, place: place)
-                    else { return false }
+              else { return false }
           case .earlierThanNormal:
             guard let place = state.earlyDeparture?.place, match(placeType: type, place: place)
-                    else { return false }
+              else { return false }
           case .laterThanNormal:
             guard let place = state.lateDeparture?.place, match(placeType: type, place: place)
-                    else { return false }
+              else { return false }
           default: // We ignore duration and frequency constraints, so default is any/anyTime
             guard let place = state.departure?.place, match(placeType: type, place: place)
-                    else { return false }
+              else { return false }
           }
         }
 
@@ -194,31 +199,31 @@ internal final class ContextManager {
           switch constraint {
           case .normalDuration:
             guard let place = state.atPlaceNormalDuration?.place, match(placeType: type, place: place)
-                    else { return false }
+              else { return false }
           case .longerThanNormal:
             guard let place = state.atPlaceLonger?.place, match(placeType: type, place: place)
-                  else { return false }
+              else { return false }
           case .normalTime:
             guard let place = state.atPlaceNormalTime?.place, match(placeType: type, place: place)
-                    else { return false }
+              else { return false }
           case .earlierThanNormal:
             guard let place = state.atPlaceEarly?.place, match(placeType: type, place: place)
-                    else { return false }
+              else { return false }
           case .laterThanNormal:
             guard let place = state.atPlaceLate?.place, match(placeType: type, place: place)
-                  else { return false }
+              else { return false }
           case .lowFrequency:
             guard let place = state.atPlaceRarely?.place, match(placeType: type, place: place)
-                    else { return false }
+              else { return false }
           case .mediumFrequency:
             guard let place = state.atPlaceSometimes?.place, match(placeType: type, place: place)
-                    else { return false }
+              else { return false }
           case .highFrequency:
             guard let place = state.atPlaceOften?.place, match(placeType: type, place: place)
-                    else { return false }
+              else { return false }
           default: // Default is .any{Time, Duration, Frequency}
             guard let place = state.atPlace?.place, match(placeType: type, place: place)
-                    else { return false }
+              else { return false }
           }
         }
 
@@ -666,45 +671,49 @@ internal final class ContextManager {
     matchHandlers()
   }
 
-//  private func match(constraint: Constraint) -> Bool {
-//    guard let customEvents = SetSDK.instance.customEventsSketch, customEvents.histograms.count > 0
-//            else { return false }
-//    switch eventConstraint {
-//    case .lessThan(let count, let event, let window):
-//      guard let eventHist = customEvents.find(byEventName: event) else { return false }
-//      // We check for the number of events within the time interval since now - window
-//      let value = customEvents.valueOf(Date(timeIntervalSinceNow: -window))
-//      // Compute difference between total count seen so far, and total count as of window time ago
-//      // Not the most efficient way to query the histogram, but until we are using a proper time-series data structure
-//      // it'll do just fine. It's only slow for extremely long time-series.
-//      let sum = eventHist.count - Int(round(eventHist.sum(value)))
-//      return sum < count
-//
-//    case .lessThanOrEqualTo(let count, let event, let window):
-//      guard let eventHist = customEvents.find(byEventName: event) else { return false }
-//      let value = customEvents.valueOf(Date(timeIntervalSinceNow: -window))
-//      let sum = eventHist.count - Int(round(eventHist.sum(value)))
-//      return sum <= count
-//
-//    case .equalTo(let count, let event, let window):
-//      guard let eventHist = customEvents.find(byEventName: event) else { return false }
-//      let value = customEvents.valueOf(Date(timeIntervalSinceNow: -window))
-//      let sum = eventHist.count - Int(round(eventHist.sum(value)))
-//      return sum == count
-//
-//    case .greaterThanOrEqualTo(let count, let event, let window):
-//      guard let eventHist = customEvents.find(byEventName: event) else { return false }
-//      let value = customEvents.valueOf(Date(timeIntervalSinceNow: -window))
-//      let sum = eventHist.count - Int(round(eventHist.sum(value)))
-//      return sum >= count
-//
-//    case .greaterThan(let count, let event, let window):
-//      guard let eventHist = customEvents.find(byEventName: event) else { return false }
-//      let value = customEvents.valueOf(Date(timeIntervalSinceNow: -window))
-//      let sum = eventHist.count - Int(round(eventHist.sum(value)))
-//      return sum > count
-//    }
-//  }
+  private func matchTracked(event: String, constraint: Constraint) -> Bool {
+    guard let customEvents = SetSDK.instance.customEventsSketch,
+          customEvents.histograms.count > 0
+      else { return false }
+    switch constraint {
+    case let .lessThan(count, interval):
+      guard let eventHist = customEvents.find(byEventName: event) else { return false }
+      // We check for the number of events within the time interval since now - window
+      let value = customEvents.valueOf(Date(timeIntervalSinceNow: -interval))
+      // Compute difference between total count seen so far, and total count as of window time ago
+      // Not the most efficient way to query the histogram, but until we are using a proper time-series data structure
+      // it'll do just fine. It's only slow for extremely long time-series.
+      let sum = eventHist.count - Int(round(eventHist.sum(value)))
+      return sum < count
+
+    case let .lessThanOrEqualTo(count, interval):
+      guard let eventHist = customEvents.find(byEventName: event) else { return false }
+      let value = customEvents.valueOf(Date(timeIntervalSinceNow: -interval))
+      let sum = eventHist.count - Int(round(eventHist.sum(value)))
+      return sum <= count
+
+    case let .equalTo(count, interval):
+      guard let eventHist = customEvents.find(byEventName: event) else { return false }
+      let value = customEvents.valueOf(Date(timeIntervalSinceNow: -interval))
+      let sum = eventHist.count - Int(round(eventHist.sum(value)))
+      return sum == count
+
+    case let .greaterThanOrEqualTo(count, interval):
+      guard let eventHist = customEvents.find(byEventName: event) else { return false }
+      let value = customEvents.valueOf(Date(timeIntervalSinceNow: -interval))
+      let sum = eventHist.count - Int(round(eventHist.sum(value)))
+      return sum >= count
+
+    case let .greaterThan(count, interval):
+      guard let eventHist = customEvents.find(byEventName: event) else { return false }
+      let value = customEvents.valueOf(Date(timeIntervalSinceNow: -interval))
+      let sum = eventHist.count - Int(round(eventHist.sum(value)))
+      return sum > count
+
+    default:
+      return false
+    }
+  }
 
   private func match(placeType: PlaceType, place: Place?) -> Bool {
     switch placeType {
@@ -760,18 +769,13 @@ internal final class ContextManager {
     for (id, handler) in handlers {
       var updated = handler
 
-      // Check whether the handler's event constraints are met
-//      let eventMatches = handler.eventConstraints.map { match(eventConstraint: $0) }
-
       // Depending on if handler is checking for any or all matches, we need to switch our matching test
       var hasMatch: Bool
       switch handler.type {
       case .any:
-        // If we're matching on _any_ context, we also have to match on _any_ event
-        hasMatch = matchAny(context: handler.context)// && eventMatches.contains(true)
+        hasMatch = matchAny(context: handler.context)
       default:
-        // But if we're matching on _all_ contexts, we also have to match on _all_ events
-        hasMatch = match(context: handler.context)// && !eventMatches.contains(false)
+        hasMatch = match(context: handler.context)
       }
 
       if hasMatch {

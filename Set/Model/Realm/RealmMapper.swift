@@ -189,7 +189,7 @@ extension Transition: Persistable {
     count = persisted.count
   }
 
-  internal var persistableRepresentation: RealmTransition {
+  var persistableRepresentation: RealmTransition {
     let model = RealmTransition()
     model.id = id
     model.leftId = leftId
@@ -201,7 +201,7 @@ extension Transition: Persistable {
     return model
   }
 
-  internal func delete(persisted: RealmTransition) {
+  func delete(persisted: RealmTransition) {
     persisted.realm?.delete(persisted)
   }
 }
@@ -1059,6 +1059,8 @@ extension Context: Persistable {
     switch persisted.typeA {
     case "any":
       self = .any
+    case "tracked":
+      self = .tracked(event: persisted.typeB, constraints: constraints)
     case "arrivedAt":
       switch persisted.typeB {
       case "home":
@@ -1217,6 +1219,8 @@ extension Context: Persistable {
     switch self {
     case .any:
       model.typeA = "any"
+    case let .tracked(event, _):
+      model.typeA = event
     case let .arrivedAt(type, _):
       model.typeA = "arrivedAt"
       switch type {
