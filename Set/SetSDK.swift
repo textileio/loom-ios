@@ -2,6 +2,7 @@ import Foundation
 import RxSwift
 import RxCocoa
 import RealmSwift
+import Analytics
 
 internal protocol NowProvider {
   static var now: Date { get }
@@ -162,7 +163,7 @@ public class SetSDK {
   private var syncSketches: SyncSketches!
   private var syncWifi: SyncWifi!
 
-  private var running = false
+  internal var running = false
 
   internal let pushReceived = PublishSubject<Void>()
 
@@ -176,6 +177,7 @@ public class SetSDK {
 
   internal func refreshRecipes() {
     apiClient.getRecipes().subscribe(onNext: { [weak self] handlers in
+      SetSDK.trackWithSegment(event: "Got recipes")
       self?.contextManager.registerRemoteHandlers(handlers: handlers)
       self?.pushReceived.onNext(())
     }).disposed(by: disposeBag)
@@ -724,6 +726,8 @@ public class SetSDK {
     ]).share()
 
     triggers.bind { [unowned self] _ in
+      SetSDK.trackWithSegment(event: "Triggering SDK")
+
       self.updatables.forEach { $0.update() }
 
       // Update current dwell time
@@ -786,6 +790,8 @@ public class SetSDK {
         return true
       }
       .flatMap { [weak self] event, _ -> Observable<Void> in
+        SetSDK.trackWithSegment(event: "Sending context match: \(event.1.type.description)",
+                                data: event.1.toJSON())
         return self?.apiClient.matchRecipe(withId: event.0, event: event.1) ?? Observable.empty()
       }
       .subscribe()
