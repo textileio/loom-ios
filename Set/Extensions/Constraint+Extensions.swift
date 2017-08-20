@@ -1,6 +1,6 @@
 import Foundation
 
-extension Constraint {
+extension Condition {
 
   internal init?(object: Any) {
     // Try to parse as string

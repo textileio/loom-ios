@@ -496,7 +496,7 @@ public enum EventTiming {
   case upon
 }
 
-public enum Constraint {
+public enum Condition {
   case any
   case anyTime
   case normalTime
@@ -518,12 +518,12 @@ public enum Constraint {
 
 public enum Context {
   case any
-  case tracked(event: String, constraints: [Constraint])
-  case arrivedAt(type: PlaceType, constraints: [Constraint])
-  case departedFrom(type: PlaceType, constraints: [Constraint])
-  case atPlace(type: PlaceType, constraints: [Constraint])
+  case tracked(event: String, conditions: [Condition])
+  case arrivedAt(type: PlaceType, conditions: [Condition])
+  case departedFrom(type: PlaceType, conditions: [Condition])
+  case atPlace(type: PlaceType, conditions: [Condition])
 //  case beforeDepartFrom(type: PlaceType)
-  case notAtPlace(type: PlaceType) // TODO: Add constraints to negated place
+  case notAtPlace(type: PlaceType) // TODO: Add conditions to negated place
   case onTrip(type: TripType, from: PlaceType, to: PlaceType)
   case onWifi
   case notOnWifi

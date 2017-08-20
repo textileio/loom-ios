@@ -953,9 +953,9 @@ extension ContextStateCollection: Persistable {
   }
 }
 
-extension Constraint: Persistable {
+extension Condition: Persistable {
 
-  internal init(persisted: RealmConstraint) {
+  internal init(persisted: RealmCondition) {
     switch persisted.type {
     case "any":
       self = .any
@@ -996,8 +996,8 @@ extension Constraint: Persistable {
     }
   }
 
-  var persistableRepresentation: RealmConstraint {
-    let model = RealmConstraint()
+  var persistableRepresentation: RealmCondition {
+    let model = RealmCondition()
     switch self {
     case .any:
       model.type = "any"
@@ -1047,7 +1047,7 @@ extension Constraint: Persistable {
     return model
   }
 
-  func delete(persisted: RealmConstraint) {
+  func delete(persisted: RealmCondition) {
     persisted.realm?.delete(persisted)
   }
 }
@@ -1055,37 +1055,37 @@ extension Constraint: Persistable {
 extension Context: Persistable {
 
   internal init(persisted: RealmContext) {
-    let constraints: [Constraint] = persisted.constraints.map { Constraint(persisted: $0) }
+    let conditions: [Condition] = persisted.conditions.map { Condition(persisted: $0) }
     switch persisted.typeA {
     case "any":
       self = .any
     case "tracked":
-      self = .tracked(event: persisted.typeB, constraints: constraints)
+      self = .tracked(event: persisted.typeB, conditions: conditions)
     case "arrivedAt":
       switch persisted.typeB {
       case "home":
-        self = .arrivedAt(type: .home, constraints: constraints)
+        self = .arrivedAt(type: .home, conditions: conditions)
       case "work":
-        self = .arrivedAt(type: .work, constraints: constraints)
+        self = .arrivedAt(type: .work, conditions: conditions)
       case "any":
-        self = .arrivedAt(type: .any, constraints: constraints)
+        self = .arrivedAt(type: .any, conditions: conditions)
       case "location":
         let location = CLLocation(latitude: persisted.locationAY, longitude: persisted.locationAX)
-        self = .arrivedAt(type: .location(location), constraints: constraints)
+        self = .arrivedAt(type: .location(location), conditions: conditions)
       default:
         self = .any
       }
     case "departedFrom":
       switch persisted.typeB {
       case "home":
-        self = .departedFrom(type: .home, constraints: constraints)
+        self = .departedFrom(type: .home, conditions: conditions)
       case "work":
-        self = .departedFrom(type: .work, constraints: constraints)
+        self = .departedFrom(type: .work, conditions: conditions)
       case "any":
-        self = .departedFrom(type: .any, constraints: constraints)
+        self = .departedFrom(type: .any, conditions: conditions)
       case "location":
         let location = CLLocation(latitude: persisted.locationAY, longitude: persisted.locationAX)
-        self = .departedFrom(type: .location(location), constraints: constraints)
+        self = .departedFrom(type: .location(location), conditions: conditions)
       default:
         self = .any
       }
@@ -1106,14 +1106,14 @@ extension Context: Persistable {
     case "atPlace":
       switch persisted.typeB {
       case "home":
-        self = .atPlace(type: .home, constraints: constraints)
+        self = .atPlace(type: .home, conditions: conditions)
       case "work":
-        self = .atPlace(type: .work, constraints: constraints)
+        self = .atPlace(type: .work, conditions: conditions)
       case "any":
-        self = .atPlace(type: .any, constraints: constraints)
+        self = .atPlace(type: .any, conditions: conditions)
       case "location":
         let location = CLLocation(latitude: persisted.locationAY, longitude: persisted.locationAX)
-        self = .atPlace(type: .location(location), constraints: constraints)
+        self = .atPlace(type: .location(location), conditions: conditions)
       default:
         self = .any
       }
@@ -1370,7 +1370,7 @@ extension Context: Persistable {
 
   func delete(persisted: RealmContext) {
     persisted.realm?.delete(persisted)
-    persisted.constraints.forEach { $0.realm?.delete($0) }
+    persisted.conditions.forEach { $0.realm?.delete($0) }
   }
 }
 
@@ -1400,12 +1400,14 @@ extension ContextHandler: Persistable {
       let modelId = id + "-" + String(i)
       model.id = modelId
       switch entry {
-      case .arrivedAt(_, let constraints):
-        model.constraints = persistableConstraints(from: constraints, parentId: modelId)
-      case .departedFrom(_, let constraints):
-        model.constraints = persistableConstraints(from: constraints, parentId: modelId)
-      case .atPlace(_, let constraints):
-        model.constraints = persistableConstraints(from: constraints, parentId: modelId)
+      case .tracked(_, let conditions):
+        model.conditions = persistableConditions(from: conditions, parentId: modelId)
+      case .arrivedAt(_, let conditions):
+        model.conditions = persistableConditions(from: conditions, parentId: modelId)
+      case .departedFrom(_, let conditions):
+        model.conditions = persistableConditions(from: conditions, parentId: modelId)
+      case .atPlace(_, let conditions):
+        model.conditions = persistableConditions(from: conditions, parentId: modelId)
       default:
         break
       }
@@ -1433,9 +1435,9 @@ extension ContextHandler: Persistable {
   }
 }
 
-fileprivate func persistableConstraints(from constraints: [Constraint], parentId: String) -> List<RealmConstraint> {
-  let list = List<RealmConstraint>()
-  for (i, entry) in constraints.enumerated() {
+fileprivate func persistableConditions(from conditions: [Condition], parentId: String) -> List<RealmCondition> {
+  let list = List<RealmCondition>()
+  for (i, entry) in conditions.enumerated() {
     let model = entry.persistableRepresentation
     model.id = parentId + "-" + String(i)
     list.append(model)

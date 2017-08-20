@@ -51,22 +51,22 @@ extension Context {
       guard let params = value as? [String : Any],
             let event = params["event"] as? String
         else { return nil }
-      let constraintAny: [Any] = params["constraints"] as? [Any] ?? []
-      let constraints = constraintAny.map { Constraint(object: $0) }.flatMap { $0 }.map { $0! }
-      self = .tracked(event: event, constraints: constraints)
+      let conditionAny: [Any] = params["conditions"] as? [Any] ?? []
+      let conditions = conditionAny.map { Condition(object: $0) }.flatMap { $0 }.map { $0! }
+      self = .tracked(event: event, conditions: conditions)
     case "arrivedAt":
       guard let params = value as? [String : Any] else { return nil }
       let parsedType = Context.parsePlaceTypeJSON(params["type"])
       guard let type = parsedType.type else { return nil }
-      let constraintAny: [Any] = params["constraints"] as? [Any] ?? []
-      let constraints = constraintAny.map { Constraint(object: $0) }.flatMap { $0 }.map { $0! }
+      let conditionAny: [Any] = params["conditions"] as? [Any] ?? []
+      let conditions = conditionAny.map { Condition(object: $0) }.flatMap { $0 }.map { $0! }
       switch type {
       case "home":
-        self = .arrivedAt(type: .home, constraints: constraints)
+        self = .arrivedAt(type: .home, conditions: conditions)
       case "work":
-        self = .arrivedAt(type: .work, constraints: constraints)
+        self = .arrivedAt(type: .work, conditions: conditions)
       case "any":
-        self = .arrivedAt(type: .any, constraints: constraints)
+        self = .arrivedAt(type: .any, conditions: conditions)
       case "location":
         guard let data = parsedType.data,
               let location = data["location"] as? [Double],
@@ -74,7 +74,7 @@ extension Context {
           else { return nil }
         self = .arrivedAt(type: .location(CLLocation(latitude: location[1],
                                                      longitude: location[0])),
-                constraints: constraints)
+                conditions: conditions)
       default:
         return nil
       }
@@ -82,15 +82,15 @@ extension Context {
       guard let params = value as? [String : Any] else { return nil }
       let parsedType = Context.parsePlaceTypeJSON(params["type"])
       guard let type = parsedType.type else { return nil }
-      let constraintAny: [Any] = params["constraints"] as? [Any] ?? []
-      let constraints = constraintAny.map { Constraint(object: $0) }.flatMap { $0 }.map { $0! }
+      let conditionAny: [Any] = params["conditions"] as? [Any] ?? []
+      let conditions = conditionAny.map { Condition(object: $0) }.flatMap { $0 }.map { $0! }
       switch type {
       case "home":
-        self = .departedFrom(type: .home, constraints: constraints)
+        self = .departedFrom(type: .home, conditions: conditions)
       case "work":
-        self = .departedFrom(type: .work, constraints: constraints)
+        self = .departedFrom(type: .work, conditions: conditions)
       case "any":
-        self = .departedFrom(type: .any, constraints: constraints)
+        self = .departedFrom(type: .any, conditions: conditions)
       case "location":
         guard let data = parsedType.data,
               let location = data["location"] as? [Double],
@@ -98,7 +98,7 @@ extension Context {
           else { return nil }
         self = .departedFrom(type: .location(CLLocation(latitude: location[1],
                                                         longitude: location[0])),
-                constraints: constraints)
+                conditions: conditions)
       default:
         return nil
       }
@@ -126,15 +126,15 @@ extension Context {
       guard let params = value as? [String : Any] else { return nil }
       let parsedType = Context.parsePlaceTypeJSON(params["type"])
       guard let type = parsedType.type else { return nil }
-      let constraintAny: [Any] = params["constraints"] as? [Any] ?? []
-      let constraints = constraintAny.map { Constraint(object: $0) }.flatMap { $0 }.map { $0! }
+      let conditionAny: [Any] = params["conditions"] as? [Any] ?? []
+      let conditions = conditionAny.map { Condition(object: $0) }.flatMap { $0 }.map { $0! }
       switch type {
       case "home":
-        self = .atPlace(type: .home, constraints: constraints)
+        self = .atPlace(type: .home, conditions: conditions)
       case "work":
-        self = .atPlace(type: .work, constraints: constraints)
+        self = .atPlace(type: .work, conditions: conditions)
       case "any":
-        self = .atPlace(type: .any, constraints: constraints)
+        self = .atPlace(type: .any, conditions: conditions)
       case "location":
         guard let data = parsedType.data,
               let location = data["location"] as? [Double],
@@ -142,7 +142,7 @@ extension Context {
           else { return nil }
         self = .atPlace(type: .location(CLLocation(latitude: location[1],
                                                    longitude: location[0])),
-                constraints: constraints)
+                conditions: conditions)
       default:
         return nil
       }

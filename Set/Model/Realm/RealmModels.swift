@@ -33,7 +33,7 @@ let baseRealmConfig = Realm.Configuration(
     RealmTripContextState.self,
     RealmContextStateCollection.self,
     RealmContext.self,
-    RealmConstraint.self,
+    RealmCondition.self,
     RealmContextHandler.self,
     SyncAction.self
   ]
@@ -664,7 +664,7 @@ class RealmContext: Object {
   dynamic var locationAY: Double = 0
   dynamic var locationBX: Double = 0
   dynamic var locationBY: Double = 0
-  var constraints = List<RealmConstraint>()
+  var conditions = List<RealmCondition>()
 
   override static func primaryKey() -> String? {
     return "id"
@@ -675,7 +675,7 @@ class RealmContext: Object {
   }
 }
 
-class RealmConstraint: Object {
+class RealmCondition: Object {
   dynamic var id: String = ""
   dynamic var type: String = ""
   dynamic var count: Int = 0

@@ -146,15 +146,15 @@ internal final class ContextManager {
       case .any:
         break
 
-      case .tracked(let event, let constraints):
-        // For now, only consider count based constraints
-        guard !(constraints.map { matchTracked(event: event, constraint: $0) }.contains(false))
+      case .tracked(let event, let conditions):
+        // For now, only consider count based conditions
+        guard !(conditions.map { matchTracked(event: event, condition: $0) }.contains(false))
           else { return false }
 
-      case .arrivedAt(let type, let constraints):
-        // All constraints _must_ be satisfied, so if any go unmet, we short-circuit out to false
-        for constraint in constraints {
-          switch constraint {
+      case .arrivedAt(let type, let conditions):
+        // All conditions _must_ be satisfied, so if any go unmet, we short-circuit out to false
+        for condition in conditions {
+          switch condition {
           case .normalTime:
             guard let place = state.normalArrival?.place, match(placeType: type, place: place)
               else { return false }
@@ -164,16 +164,16 @@ internal final class ContextManager {
           case .laterThanNormal:
             guard let place = state.lateArrival?.place, match(placeType: type, place: place)
               else { return false }
-          default: // We ignore duration and frequency constraints, so default is any/anyTime
+          default: // We ignore duration and frequency conditions, so default is any/anyTime
             guard let place = state.arrival?.place, match(placeType: type, place: place)
               else { return false }
           }
         }
 
-      case .departedFrom(let type, let constraints):
-        // All constraints _must_ be satisfied, so if any go unmet, we short-circuit out to false
-        for constraint in constraints {
-          switch constraint {
+      case .departedFrom(let type, let conditions):
+        // All conditions _must_ be satisfied, so if any go unmet, we short-circuit out to false
+        for condition in conditions {
+          switch condition {
           case .normalTime:
             guard let place = state.normalDeparture?.place, match(placeType: type, place: place)
               else { return false }
@@ -183,20 +183,20 @@ internal final class ContextManager {
           case .laterThanNormal:
             guard let place = state.lateDeparture?.place, match(placeType: type, place: place)
               else { return false }
-          default: // We ignore duration and frequency constraints, so default is any/anyTime
+          default: // We ignore duration and frequency conditions, so default is any/anyTime
             guard let place = state.departure?.place, match(placeType: type, place: place)
               else { return false }
           }
         }
 
       case .notAtPlace(let type):
-        // TODO: Add constraint processing?
+        // TODO: Add condition processing?
         if let place = state.atPlace?.place, match(placeType: type, place: place) { return false }
 
-      case .atPlace(let type, let constraints):
-        // All constraints _must_ be satisfied, so if any go unmet, we short-circuit out to false
-        for constraint in constraints {
-          switch constraint {
+      case .atPlace(let type, let conditions):
+        // All conditions _must_ be satisfied, so if any go unmet, we short-circuit out to false
+        for condition in conditions {
+          switch condition {
           case .normalDuration:
             guard let place = state.atPlaceNormalDuration?.place, match(placeType: type, place: place)
               else { return false }
@@ -441,10 +441,10 @@ internal final class ContextManager {
         atPlaceLonger = PlaceContextState(name: "atPlaceLonger", bounds: .current(start: start, end: nil), confidence: 1, place: place)
       }
 
-      // Handle at place frequency constraints
+      // Handle at place frequency conditions
       let rankTotalDurationPercentile = features[FeatureType.rankTotalDurationPercentile.rawValue]
 
-      // Update at place frequency constraints
+      // Update at place frequency conditions
       if let rankTotalDurationPercentile = rankTotalDurationPercentile {
         if rankTotalDurationPercentile.vector[0] < 0.25 { // Lower percentile
           let start: Date = lastState?.atPlaceRarely?.bounds.rawBounds.start ?? now
@@ -671,11 +671,11 @@ internal final class ContextManager {
     matchHandlers()
   }
 
-  private func matchTracked(event: String, constraint: Constraint) -> Bool {
+  private func matchTracked(event: String, condition: Condition) -> Bool {
     guard let customEvents = SetSDK.instance.customEventsSketch,
           customEvents.histograms.count > 0
       else { return false }
-    switch constraint {
+    switch condition {
     case let .lessThan(count, interval):
       guard let eventHist = customEvents.find(byEventName: event) else { return false }
       // We check for the number of events within the time interval since now - window
