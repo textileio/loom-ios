@@ -147,7 +147,7 @@ internal final class ContextManager {
         break
 
       case .tracked(let event, let conditions):
-        // For now, only consider count based conditions
+        // For now, only consider count-based and any* conditions
         let results = conditions.map { matchTracked(event: event, condition: $0) }
         guard !results.contains(false) else { return false }
 
@@ -221,8 +221,11 @@ internal final class ContextManager {
           case .highFrequency:
             guard let place = state.atPlaceOften?.place, match(placeType: type, place: place)
               else { return false }
+          case .lessThan, .lessThanOrEqualTo, .equalTo, .greaterThan, .greaterThanOrEqualTo:
+            guard let place = state.atPlace?.place, matchPlaceCount(place: place, condition: condition)
+              else { return false }
           default: // Default is .any{Time, Duration, Frequency}
-            guard let place = state.atPlace?.place, match(placeType: type, place: place)
+            guard let place = state.atPlace?.place, match(placeType: .any, place: place)
               else { return false }
           }
         }
@@ -671,13 +674,39 @@ internal final class ContextManager {
     matchHandlers()
   }
 
+  private func matchPlaceCount(place: Place?, condition: Condition) -> Bool {
+    guard let place = place, let dwellTimes = SetSDK.instance.dwellTimesSketch.find(byAssociation: place.id)
+            else { return false }
+    switch condition {  // Currently we ignore interval...
+    case let .lessThan(count, _):
+      return dwellTimes.count < count
+
+    case let .lessThanOrEqualTo(count, _):
+      return dwellTimes.count <= count
+
+    case let .equalTo(count, _):
+      return dwellTimes.count == count
+
+    case let .greaterThanOrEqualTo(count, _):
+      return dwellTimes.count >= count
+
+    case let .greaterThan(count, _):
+      return dwellTimes.count > count
+
+    default:
+      // If we didn't catch any of the count-based conditions, just pass along as if it passed
+      return true
+    }
+  }
+
+
   private func matchTracked(event: String, condition: Condition) -> Bool {
     guard let customEvents = SetSDK.instance.customEventsSketch,
+          let eventHist = customEvents.find(byEventName: event),
           customEvents.histograms.count > 0
       else { return false }
     switch condition {
     case let .lessThan(count, interval):
-      guard let eventHist = customEvents.find(byEventName: event) else { return false }
       // We check for the number of events within the time interval since now - window
       let value = customEvents.valueOf(Date(timeIntervalSinceNow: -interval))
       // Compute difference between total count seen so far, and total count as of window time ago
@@ -687,29 +716,30 @@ internal final class ContextManager {
       return sum < count
 
     case let .lessThanOrEqualTo(count, interval):
-      guard let eventHist = customEvents.find(byEventName: event) else { return false }
       let value = customEvents.valueOf(Date(timeIntervalSinceNow: -interval))
       let sum = eventHist.count - Int(round(eventHist.sum(value)))
       return sum <= count
 
     case let .equalTo(count, interval):
-      guard let eventHist = customEvents.find(byEventName: event) else { return false }
       let value = customEvents.valueOf(Date(timeIntervalSinceNow: -interval))
       let sum = eventHist.count - Int(round(eventHist.sum(value)))
       return sum == count
 
     case let .greaterThanOrEqualTo(count, interval):
-      guard let eventHist = customEvents.find(byEventName: event) else { return false }
       let value = customEvents.valueOf(Date(timeIntervalSinceNow: -interval))
       let sum = eventHist.count - Int(round(eventHist.sum(value)))
       return sum >= count
 
     case let .greaterThan(count, interval):
-      guard let eventHist = customEvents.find(byEventName: event) else { return false }
       let value = customEvents.valueOf(Date(timeIntervalSinceNow: -interval))
       let sum = eventHist.count - Int(round(eventHist.sum(value)))
       return sum > count
 
+    case .any, .anyTime, .anyDuration, .anyFrequency:
+      return true
+
+    // Currently, we don't match on anything other than anys and conditionals (>, <, etc)
+    // This means something like .tracked(conditions: [.highFrequency]) will always return false for now...
     default:
       return false
     }
