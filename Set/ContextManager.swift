@@ -148,8 +148,8 @@ internal final class ContextManager {
 
       case .tracked(let event, let conditions):
         // For now, only consider count based conditions
-        guard !(conditions.map { matchTracked(event: event, condition: $0) }.contains(false))
-          else { return false }
+        let results = conditions.map { matchTracked(event: event, condition: $0) }
+        guard !results.contains(false) else { return false }
 
       case .arrivedAt(let type, let conditions):
         // All conditions _must_ be satisfied, so if any go unmet, we short-circuit out to false
