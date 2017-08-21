@@ -262,13 +262,13 @@ public class SetSDK {
         completion(nil)
         // Get latest recipes on launch
         self?.refreshRecipes()
-      }, onError: { error in
+      }, onError: { [weak self] error in
         if case NetworkError.statusCode(let response, _) = error, response.statusCode == 401 || response.statusCode == 403 || response.statusCode == 404 {
           completion(.invalidAppToken)
         } else {
           completion(.internalError)
         }
-        running = false
+        self?.running = false
       })
       .addDisposableTo(disposeBag)
   }
