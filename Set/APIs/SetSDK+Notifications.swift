@@ -28,10 +28,10 @@ public extension SetSDK {
       SetSDK.trackWithSegment(event: "Silent push: keepalive")
       SetSDK.instance.pushReceived.onNext(())
     }
-    SetSDK.trackWithSegment(event: "Calling completionHandler")
     SetSDK.instance.notifier.displayNotification(body: "Silent push received")
 
-    DispatchQueue.main.asyncAfter(deadline: .now() + 10) { 
+    DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
+      SetSDK.trackWithSegment(event: "Calling completionHandler")
       completionHandler(.newData)
     }
   }
