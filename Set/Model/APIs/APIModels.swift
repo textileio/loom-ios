@@ -439,9 +439,31 @@ public enum StateDepth: Int {
 }
 
 public enum EventType {
-  case start(state: ContextStateCollection)
-  case end(state: ContextStateCollection)
+  case start(bounds: Bounds, state: ContextStateCollection)
+  case end(bounds: Bounds, state: ContextStateCollection)
   case data(bounds: Bounds, state: ContextStateCollection)
+
+  var bounds: Bounds {
+    switch self {
+    case .start(let bounds, _):
+      return bounds
+    case .end(let bounds, _):
+      return bounds
+    case .data(let bounds, _):
+      return bounds
+    }
+  }
+
+  var state: ContextStateCollection {
+    switch self {
+    case .start(_, let state):
+      return state
+    case .end(_, let state):
+      return state
+    case .data(_, let state):
+      return state
+    }
+  }
 
   var description: String {
     switch self {
@@ -496,7 +518,7 @@ public enum EventTiming {
   case upon
 }
 
-public enum Constraint: String {
+public enum Condition {
   case any
   case anyTime
   case normalTime
@@ -509,15 +531,21 @@ public enum Constraint: String {
   case lowFrequency
   case mediumFrequency
   case highFrequency
+  case lessThan(count: Int, inPastInterval: TimeInterval)
+  case lessThanOrEqualTo(count: Int, inPastInterval: TimeInterval)
+  case equalTo(count: Int, inPastInterval: TimeInterval)
+  case greaterThanOrEqualTo(count: Int, inPastInterval: TimeInterval)
+  case greaterThan(count: Int, inPastInterval: TimeInterval)
 }
 
 public enum Context {
   case any
-  case arrivedAt(type: PlaceType, constraints: [Constraint])
-  case departedFrom(type: PlaceType, constraints: [Constraint])
-  case atPlace(type: PlaceType, constraints: [Constraint])
+  case tracked(event: String, conditions: [Condition])
+  case arrivedAt(type: PlaceType, conditions: [Condition])
+  case departedFrom(type: PlaceType, conditions: [Condition])
+  case atPlace(type: PlaceType, conditions: [Condition])
 //  case beforeDepartFrom(type: PlaceType)
-  case notAtPlace(type: PlaceType) // TODO: Add constraints to negated place
+  case notAtPlace(type: PlaceType) // TODO: Add conditions to negated place
   case onTrip(type: TripType, from: PlaceType, to: PlaceType)
   case onWifi
   case notOnWifi
@@ -561,28 +589,15 @@ public struct ContextEvent {
 
   internal func toJSON() -> [String: Any] {
     var json: [String: Any] = [
-      "created": created.milliseconds
+      "created": created.iso8601,
+      "type": type.description
     ]
-    switch type {
-    case .start:
-      json["type"] = "start"
-    case .end:
-      json["type"] = "end"
-    case .data(let bounds, _):
-      json["type"] = "data"
-      let data: [String : Any] = [
-        "duration": bounds.duration ?? 0
-      ]
-      json["data"] = data
+    if let start = type.bounds.rawBounds.start {
+      json["start"] = start.iso8601
+    }
+    if let duration = type.bounds.duration {
+      json["duration"] = duration
     }
     return json
   }
-}
-
-public enum EventConstraint {
-  case lessThan(count: Int, event: String, window: TimeInterval)
-  case lessThanOrEqual(count: Int, event: String, window: TimeInterval)
-  case equal(count: Int, event: String, window: TimeInterval)
-  case greaterThanOrEqual(count: Int, event: String, window: TimeInterval)
-  case greaterThan(count: Int, event: String, window: TimeInterval)
 }
