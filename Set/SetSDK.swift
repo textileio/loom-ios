@@ -211,6 +211,8 @@ public class SetSDK {
       return
     }
 
+    running = true
+
     self.configuration = configuration
     self.apiClient = SetAPIClient(configuration: configuration)
 
@@ -220,6 +222,7 @@ public class SetSDK {
       realm.value = try Realm(configuration: configuration.realmConfig)
     } catch {
       completion(.internalError)
+      running = false
       return
     }
 
@@ -258,20 +261,18 @@ public class SetSDK {
         self?.startModel(withConfiguration: configuration)
         DispatchQueue.main.async {
           completion(nil)
-
           // Get latest recipes on launch
           self?.refreshRecipes()
         }
-      }, onError: { error in
+      }, onError: { [weak self] error in
         if case NetworkError.statusCode(let response, _) = error, response.statusCode == 401 || response.statusCode == 403 || response.statusCode == 404 {
           completion(.invalidAppToken)
         } else {
           completion(.internalError)
         }
+        self?.running = false
       })
       .addDisposableTo(disposeBag)
-
-    running = true
   }
 
   /**

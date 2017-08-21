@@ -784,6 +784,7 @@ internal final class ContextManager {
             // Start: Trigger start
             updated.start = now
             trigger(eventType: .start(state: state), handler: updated)
+            break
           }
           // Ongoing: Trigger data
           trigger(eventType: .data(bounds: .current(start: updated.start!, end: nil), state: state), handler: updated)
@@ -794,6 +795,7 @@ internal final class ContextManager {
               // Started: Trigger start
               updated.start = now
               trigger(eventType: .start(state: state), handler: updated)
+              break
             }
           } else {
             // Set start notify after date
