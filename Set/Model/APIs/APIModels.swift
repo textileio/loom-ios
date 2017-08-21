@@ -439,9 +439,31 @@ public enum StateDepth: Int {
 }
 
 public enum EventType {
-  case start(state: ContextStateCollection)
-  case end(state: ContextStateCollection)
+  case start(bounds: Bounds, state: ContextStateCollection)
+  case end(bounds: Bounds, state: ContextStateCollection)
   case data(bounds: Bounds, state: ContextStateCollection)
+
+  var bounds: Bounds {
+    switch self {
+    case .start(let bounds, _):
+      return bounds
+    case .end(let bounds, _):
+      return bounds
+    case .data(let bounds, _):
+      return bounds
+    }
+  }
+
+  var state: ContextStateCollection {
+    switch self {
+    case .start(_, let state):
+      return state
+    case .end(_, let state):
+      return state
+    case .data(_, let state):
+      return state
+    }
+  }
 
   var description: String {
     switch self {
@@ -567,19 +589,14 @@ public struct ContextEvent {
 
   internal func toJSON() -> [String: Any] {
     var json: [String: Any] = [
-      "created": created.milliseconds
+      "created": created.iso8601,
+      "type": type.description
     ]
-    switch type {
-    case .start:
-      json["type"] = "start"
-    case .end:
-      json["type"] = "end"
-    case .data(let bounds, _):
-      json["type"] = "data"
-      let data: [String : Any] = [
-        "duration": bounds.duration ?? 0
-      ]
-      json["data"] = data
+    if let start = type.bounds.rawBounds.start {
+      json["start"] = start.iso8601
+    }
+    if let duration = type.bounds.duration {
+      json["duration"] = duration
     }
     return json
   }

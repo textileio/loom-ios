@@ -699,7 +699,6 @@ internal final class ContextManager {
     }
   }
 
-
   private func matchTracked(event: String, condition: Condition) -> Bool {
     guard let customEvents = SetSDK.instance.customEventsSketch,
           let eventHist = customEvents.find(byEventName: event),
@@ -817,7 +816,7 @@ internal final class ContextManager {
           if updated.start == nil {
             // Start: Trigger start
             updated.start = now
-            trigger(eventType: .start(state: state), handler: updated)
+            trigger(eventType: .start(bounds: .current(start: updated.start!, end: nil), state: state), handler: updated)
             break
           }
           // Ongoing: Trigger data
@@ -828,7 +827,7 @@ internal final class ContextManager {
             if now.timeIntervalSince(notifyStartAfter) > 0 {
               // Started: Trigger start
               updated.start = now
-              trigger(eventType: .start(state: state), handler: updated)
+              trigger(eventType: .start(bounds: .current(start: updated.start!, end: nil), state: state), handler: updated)
               break
             }
           } else {
@@ -843,9 +842,7 @@ internal final class ContextManager {
       } else {
         if let start = updated.start {
           // Ended: Trigger end
-          trigger(eventType: .end(state: state), handler: updated)
-          // Send final data
-          trigger(eventType: .data(bounds: .past(start: start, end: now), state: state), handler: updated)
+          trigger(eventType: .end(bounds: .past(start: start, end: now), state: state), handler: updated)
         }
 
         // Reset
