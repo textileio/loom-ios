@@ -259,9 +259,11 @@ public class SetSDK {
     serverRegistration
       .subscribe(onNext: { [weak self] _ in
         self?.startModel(withConfiguration: configuration)
-        completion(nil)
-        // Get latest recipes on launch
-        self?.refreshRecipes()
+        DispatchQueue.main.async {
+          completion(nil)
+          // Get latest recipes on launch
+          self?.refreshRecipes()
+        }
       }, onError: { [weak self] error in
         if case NetworkError.statusCode(let response, _) = error, response.statusCode == 401 || response.statusCode == 403 || response.statusCode == 404 {
           completion(.invalidAppToken)
