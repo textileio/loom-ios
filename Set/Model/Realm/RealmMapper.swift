@@ -686,68 +686,86 @@ extension WifiLocationState.WifiState: Persistable {
   }
 }
 
+extension Bounds: Persistable {
+
+  internal init(persisted: RealmBounds) {
+    switch persisted.type {
+    case "unknown":
+      self = .unknown
+    case "past":
+      self = .past(start: persisted.start ?? now, end: persisted.end ?? now)
+    case "current":
+      var endPrediction: DatePrediction?
+      if let end = persisted.end {
+        endPrediction = DatePrediction(end, window: persisted.endWindow, confidence: persisted.endConfidence)
+      }
+      self = .current(start: persisted.start ?? now, end: endPrediction)
+    case "future":
+      var startPrediction: DatePrediction?
+      if let start = persisted.start {
+        startPrediction = DatePrediction(start, window: persisted.startWindow, confidence: persisted.startConfidence)
+      }
+      var endPrediction: DatePrediction?
+      if let end = persisted.end {
+        endPrediction = DatePrediction(end, window: persisted.endWindow, confidence: persisted.endConfidence)
+      }
+      self = .future(start: startPrediction, end: endPrediction)
+    default:
+      self = .unknown
+    }
+  }
+
+  var persistableRepresentation: RealmBounds {
+    let model = RealmBounds()
+    switch self {
+    case .unknown:
+      model.type = "unknown"
+    case let .past(start, end):
+      model.type = "past"
+      model.start = start
+      model.end = end
+    case let .current(start, end):
+      model.type = "current"
+      model.start = start
+      if let end = end {
+        model.end = end.date
+        model.endWindow = end.window
+        model.endConfidence = end.confidence
+      }
+    case let .future(start, end):
+      model.type = "future"
+      if let start = start {
+        model.start = start.date
+        model.startWindow = start.window
+        model.startConfidence = start.confidence
+      }
+      if let end = end {
+        model.end = end.date
+        model.endWindow = end.window
+        model.endConfidence = end.confidence
+      }
+    }
+    return model
+  }
+
+  func delete(persisted: RealmBounds) {
+    persisted.realm?.delete(persisted)
+  }
+}
+
 extension State {
   
   static func baseState(persisted: RealmContextState) -> ContextState {
-    let bounds: Bounds
-    switch persisted.boundsType {
-    case "unknown":
-      bounds = .unknown
-    case "past":
-      bounds = .past(start: persisted.boundsStart ?? now, end: persisted.boundsEnd ?? now)
-    case "current":
-      var end: DatePrediction?
-      if let boundsEnd = persisted.boundsEnd {
-        end = DatePrediction(boundsEnd, window: persisted.boundsEndWindow, confidence: persisted.boundsEndCondifence)
-      }
-      bounds = .current(start: persisted.boundsStart ?? now, end: end)
-    case "future":
-      var start: DatePrediction?
-      if let boundsStart = persisted.boundsStart {
-        start = DatePrediction(boundsStart, window: persisted.boundsStartWindow, confidence: persisted.boundsStartCondifence)
-      }
-      var end: DatePrediction?
-      if let boundsEnd = persisted.boundsEnd {
-        end = DatePrediction(boundsEnd, window: persisted.boundsEndWindow, confidence: persisted.boundsEndCondifence)
-      }
-      bounds = .future(start: start, end: end)
-    default:
-      bounds = .unknown
-    }
-    return ContextState(name: persisted.name, bounds: bounds, confidence: persisted.confidence)
+    let bounds: Bounds = persisted.bounds.flatMap { Bounds(persisted: $0) } ?? .unknown
+    return ContextState(name: persisted.name,
+                        bounds: bounds,
+                        confidence: persisted.confidence)
   }
 
   var basePersistableRepresentation: RealmContextState {
     let model = RealmContextState()
     model.name = name
-    switch bounds {
-    case .unknown:
-      model.boundsType = "unknown"
-    case let .past(start, end):
-      model.boundsType = "past"
-      model.boundsStart = start
-      model.boundsEnd = end
-    case let .current(start, end):
-      model.boundsType = "current"
-      model.boundsStart = start
-      if let end = end {
-        model.boundsEnd = end.date
-        model.boundsEndWindow = end.window
-        model.boundsEndCondifence = end.confidence
-      }
-    case let .future(start, end):
-      model.boundsType = "future"
-      if let start = start {
-        model.boundsStart = start.date
-        model.boundsStartWindow = start.window
-        model.boundsStartCondifence = start.confidence
-      }
-      if let end = end {
-        model.boundsEnd = end.date
-        model.boundsEndWindow = end.window
-        model.boundsEndCondifence = end.confidence
-      }
-    }
+    model.bounds = bounds.persistableRepresentation
     model.confidence = confidence
     return model
   }
@@ -761,7 +779,13 @@ extension ContextState: Persistable {
   }
 
   var persistableRepresentation: RealmContextState {
-    return basePersistableRepresentation
+    let model = RealmContextState()
+    let baseModel = basePersistableRepresentation
+    model.name = baseModel.name
+    model.bounds = baseModel.bounds
+    model.bounds?.id = model.name
+    model.confidence = baseModel.confidence
+    return model
   }
 
   func delete(persisted: RealmContextState) {
@@ -787,13 +811,8 @@ extension PlaceContextState: Persistable {
     let model = RealmPlaceContextState()
     let baseModel = basePersistableRepresentation
     model.name = baseModel.name
-    model.boundsType = baseModel.boundsType
-    model.boundsStart = baseModel.boundsStart
-    model.boundsStartWindow = baseModel.boundsStartWindow
-    model.boundsStartCondifence = baseModel.boundsStartCondifence
-    model.boundsEnd = baseModel.boundsEnd
-    model.boundsEndWindow = baseModel.boundsEndWindow
-    model.boundsEndCondifence = baseModel.boundsEndCondifence
+    model.bounds = baseModel.bounds
+    model.bounds?.id = model.name
     model.confidence = baseModel.confidence
     model.placeId = place.id
     model.placeLabel = place.label
@@ -836,13 +855,8 @@ extension TripContextState: Persistable {
     let model = RealmTripContextState()
     let baseModel = basePersistableRepresentation
     model.name = baseModel.name
-    model.boundsType = baseModel.boundsType
-    model.boundsStart = baseModel.boundsStart
-    model.boundsStartWindow = baseModel.boundsStartWindow
-    model.boundsStartCondifence = baseModel.boundsStartCondifence
-    model.boundsEnd = baseModel.boundsEnd
-    model.boundsEndWindow = baseModel.boundsEndWindow
-    model.boundsEndCondifence = baseModel.boundsEndCondifence
+    model.bounds = baseModel.bounds
+    model.bounds?.id = model.name
     model.confidence = baseModel.confidence
     model.tripId = trip.id
     model.tripMode = trip.mode.rawValue
@@ -1443,6 +1457,49 @@ fileprivate func persistableConditions(from conditions: [Condition], parentId: S
     list.append(model)
   }
   return list
+}
+
+extension ContextEvent: Persistable {
+
+  internal init(persisted: RealmContextEvent) {
+    let bounds: Bounds = persisted.bounds.flatMap { Bounds(persisted: $0) } ?? .unknown
+    let eventType: EventType
+    // TODO: Clean this up? We'll never load these back so don't need state here.
+    let state = ContextStateCollection(id: "dummy", created: now)
+    switch persisted.type {
+    case "start":
+      eventType = .start(bounds: bounds, state: state)
+    case "end":
+      eventType = .end(bounds: bounds, state: state)
+    default:
+      eventType = .data(bounds: bounds, state: state)
+    }
+    self.init(type: eventType, handlerId: persisted.handlerId, created: persisted.created)
+  }
+
+  var persistableRepresentation: RealmContextEvent {
+    let model = RealmContextEvent()
+    model.id = UUID().uuidString
+    model.handlerId = handlerId
+    model.created = created
+    switch type {
+    case .start(let bounds, _):
+      model.type = "start"
+      model.bounds = bounds.persistableRepresentation
+    case .end(let bounds, _):
+      model.type = "end"
+      model.bounds = bounds.persistableRepresentation
+    case .data(let bounds, _):
+      model.type = "data"
+      model.bounds = bounds.persistableRepresentation
+    }
+    model.bounds?.id = model.id
+    return model
+  }
+
+  func delete(persisted: RealmContextEvent) {
+    persisted.realm?.delete(persisted)
+  }
 }
 
 struct RealmMapper {

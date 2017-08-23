@@ -7,11 +7,11 @@ enum SetAPI {
   case registerDeviceToken(clientId: String, userId: String, deviceToken: String)
   case touchUser(clientId: String, userId: String)
   case refreshToken(expiredToken: String, refreshToken: String)
+  case uploadContextEvents(clientId: String, userId: String, eventsJSON: [[String : Any]])
   case uploadPoints(clientId: String, userId: String, pointsJSON: [[String: Any]])
   case uploadWifi(clientId: String, userId: String, wifiJSON: [[String: Any]])
   case uploadActivities(clientId: String, userId: String, recordsJSON: [[String: Any]])
   case getRecipes(clientId: String, userId: String)
-  case matchRecipe(clientId: String, userId: String, recipeId: String, eventJSON: [String : Any])
   case getPoints(clientId: String, userId: String, start: Date, stop: Date)
   case getWifi(clientId: String, userId: String, start: Date, stop: Date)
   case getActivities(clientId: String, userId: String, start: Date, stop: Date)
@@ -43,8 +43,8 @@ extension SetAPI {
       return "/auth/access_token"
     case .getRecipes(let clientId, let userId):
       return "/applications/\(clientId)/users/\(userId)/recipes"
-    case .matchRecipe(let clientId, let userId, let recipeId, _):
-      return "/applications/\(clientId)/users/\(userId)/recipes/\(recipeId)/match"
+    case .uploadContextEvents(let clientId, let userId, _):
+      return "/applications/\(clientId)/users/\(userId)/recipes/events"
     case .uploadPoints(let clientId, let userId, _), .getPoints(let clientId, let userId, _, _):
       return "/applications/\(clientId)/users/\(userId)/points"
     case .uploadWifi(let clientId, let userId, _), .getWifi(let clientId, let userId, _, _):
@@ -58,9 +58,9 @@ extension SetAPI {
 
   var method: HTTPMethod {
     switch self {
-    case .registerUser, .registerDeviceToken, .uploadPoints, .uploadWifi, .uploadActivities:
+    case .registerUser, .registerDeviceToken, .uploadContextEvents, .uploadPoints, .uploadWifi, .uploadActivities:
       return .put
-    case .registerClient, .createUser, .touchUser, .refreshToken, .syncSketches, .matchRecipe:
+    case .registerClient, .createUser, .touchUser, .refreshToken, .syncSketches:
       return .post
     case .getRecipes, .getPoints, .getWifi, .getActivities:
       return .get
@@ -90,6 +90,10 @@ extension SetAPI {
       return [
         "deviceToken": deviceToken
       ]
+    case .uploadContextEvents(_, _, let eventsJSON):
+      return [
+        "events": eventsJSON
+      ]
     case .uploadPoints(_, _, let pointsJSON):
       return [
         "features": pointsJSON,
@@ -105,8 +109,6 @@ extension SetAPI {
       ]
     case .getRecipes:
       return nil
-    case .matchRecipe(_, _, _, let eventJSON):
-      return eventJSON
     case .getPoints(_, _, let start, let stop):
       return [
         "start": Int(start.timeIntervalSince1970 * 1000),
@@ -144,7 +146,7 @@ extension SetAPI {
       return .none
     case .registerUser, .createUser:
       return .client
-    case .registerDeviceToken, .touchUser, .uploadPoints, .uploadWifi, .getWifi, .getRecipes, .matchRecipe, .getPoints, .uploadActivities, .getActivities, .syncSketches:
+    case .registerDeviceToken, .touchUser, .uploadContextEvents, .uploadPoints, .uploadWifi, .getWifi, .getRecipes, .getPoints, .uploadActivities, .getActivities, .syncSketches:
       return .user
     default:
       return .none

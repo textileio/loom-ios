@@ -175,11 +175,41 @@ public class SetSDK {
     pendingDeviceToken.value = token
   }
 
-  internal func refreshRecipes() {
+  internal func trigger(completionHandler: @escaping () -> Void = { _ in }) {
+    SetSDK.trackWithSegment(event: "Triggering SDK")
+
+    self.updatables.forEach { $0.update() }
+
+    // Update current dwell time
+    self.currentDwellTime.value = SetSDK.getDwellTimeDuration()
+
+    self.sendContextEvents(completionHandler: completionHandler)
+  }
+
+  internal func sendContextEvents(completionHandler: @escaping () -> Void) {
+    SetSDK.trackWithSegment(event: "Sending context events")
+    guard contextManager.latestStateCollection.value?.reachable != nil,
+          let events = realm.value?.objects(RealmContextEvent.self),
+          events.count > 0
+      else {
+      completionHandler()
+      return
+    }
+
+    apiClient.uploadContextEvents(events: Array(events)).subscribe(onNext: { [weak self] events in
+      SetSDK.trackWithSegment(event: "Sent context events")
+      try! self?.realm.value?.safeWrite {
+        self?.realm.value?.delete(events)
+      }
+      completionHandler()
+    }).disposed(by: disposeBag)
+  }
+
+  internal func getRecipes(completionHandler: @escaping () -> Void) {
     apiClient.getRecipes().subscribe(onNext: { [weak self] handlers in
       SetSDK.trackWithSegment(event: "Got recipes")
       self?.contextManager.registerRemoteHandlers(handlers: handlers)
-      self?.pushReceived.onNext(())
+      completionHandler()
     }).disposed(by: disposeBag)
   }
 
@@ -259,10 +289,10 @@ public class SetSDK {
     serverRegistration
       .subscribe(onNext: { [weak self] _ in
         self?.startModel(withConfiguration: configuration)
-        DispatchQueue.main.async {
-          completion(nil)
-          // Get latest recipes on launch
-          self?.refreshRecipes()
+        self?.getRecipes {
+          DispatchQueue.main.async {
+            completion(nil)
+          }
         }
       }, onError: { [weak self] error in
         if case NetworkError.statusCode(let response, _) = error, response.statusCode == 401 || response.statusCode == 403 || response.statusCode == 404 {
@@ -659,6 +689,7 @@ public class SetSDK {
       // Persist context data to local storage
       contextManager.stateCollection.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       contextManager.handlerUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      contextManager.events.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Create sync objects to sync raw data to server (only synced remotely if config says to)
       //--------------------------------------------------------------------------------------
@@ -727,12 +758,7 @@ public class SetSDK {
     ]).share()
 
     triggers.bind { [unowned self] _ in
-      SetSDK.trackWithSegment(event: "Triggering SDK")
-
-      self.updatables.forEach { $0.update() }
-
-      // Update current dwell time
-      self.currentDwellTime.value = SetSDK.getDwellTimeDuration()
+      self.trigger()
     }
     .disposed(by: disposeBag)
 
@@ -780,22 +806,6 @@ public class SetSDK {
       .subscribe(onNext: { [unowned self] _ in
         self.latestUserInfo.value = self.latestUserInfo.value.update(lastSeen: now)
       })
-      .disposed(by: disposeBag)
-
-    // Trigger server-side context events
-    //--------------------------------------------------------------------------------------
-    contextManager.events
-      .withLatestFrom(reachabilityService.reachability) { $0 }
-      .filter { _, reachabilityStatus in
-        guard case .reachable = reachabilityStatus else { return false }
-        return true
-      }
-      .flatMap { [weak self] event, _ -> Observable<Void> in
-        SetSDK.trackWithSegment(event: "Sending context match: \(event.1.type.description)",
-                                data: event.1.toJSON())
-        return self?.apiClient.matchRecipe(withId: event.0, event: event.1) ?? Observable.empty()
-      }
-      .subscribe()
       .disposed(by: disposeBag)
 
     // Start the visits provider
