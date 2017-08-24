@@ -36,7 +36,6 @@ public extension SetSDK {
         completionHandler(.newData)
       }
     }
-    SetSDK.instance.notifier.displayNotification(body: "Silent push received")
   }
 
 }

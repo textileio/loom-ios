@@ -44,7 +44,6 @@ class ProductionRouteProvider: NSObject, RouteProvider {
     guard let point = point else { return }
     let lastLocationTimestamp = lastLocation?.location.timestamp ?? Date.distantPast
     if point.location.timestamp > lastLocationTimestamp { // TODO: Accuracy etc? Issue #179
-      SetSDK.instance.notifier.displayNotification(body: "processing location")
       lastLocation = point
       locationSubject.onNext(point) // TODO: Is this sending the same location that a trip was initialized with???
       if case .authorizedAlways = CLLocationManager.authorizationStatus() {
@@ -61,12 +60,10 @@ class ProductionRouteProvider: NSObject, RouteProvider {
 extension ProductionRouteProvider: CLLocationManagerDelegate {
 
   func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-    SetSDK.instance.notifier.displayNotification(body: "sig location update")
     process(point: locations.last.flatMap { Point(type: .trip, location: $0) })
   }
 
   func locationManager(_ manager: CLLocationManager, didExitRegion region: CLRegion) {
-    SetSDK.instance.notifier.displayNotification(body: "geofence exit")
     process(point: manager.location.flatMap { Point(type: .trip, location: $0) })
   }
 

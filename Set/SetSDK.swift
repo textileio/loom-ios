@@ -289,10 +289,8 @@ public class SetSDK {
     serverRegistration
       .subscribe(onNext: { [weak self] _ in
         self?.startModel(withConfiguration: configuration)
-        self?.getRecipes {
-          DispatchQueue.main.async {
-            completion(nil)
-          }
+        DispatchQueue.main.async {
+          completion(nil)
         }
       }, onError: { [weak self] error in
         if case NetworkError.statusCode(let response, _) = error, response.statusCode == 401 || response.statusCode == 403 || response.statusCode == 404 {
