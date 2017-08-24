@@ -789,6 +789,9 @@ extension ContextState: Persistable {
   }
 
   func delete(persisted: RealmContextState) {
+    if let bounds = persisted.bounds {
+      bounds.realm?.delete(bounds)
+    }
     persisted.realm?.delete(persisted)
   }
 }
@@ -823,6 +826,9 @@ extension PlaceContextState: Persistable {
   }
 
   func delete(persisted: RealmPlaceContextState) {
+    if let bounds = persisted.bounds {
+      bounds.realm?.delete(bounds)
+    }
     persisted.realm?.delete(persisted)
   }
 }
@@ -874,6 +880,9 @@ extension TripContextState: Persistable {
   }
 
   func delete(persisted: RealmTripContextState) {
+    if let bounds = persisted.bounds {
+      bounds.realm?.delete(bounds)
+    }
     persisted.realm?.delete(persisted)
   }
 }
@@ -1498,6 +1507,9 @@ extension ContextEvent: Persistable {
   }
 
   func delete(persisted: RealmContextEvent) {
+    if let bounds = persisted.bounds {
+      bounds.realm?.delete(bounds)
+    }
     persisted.realm?.delete(persisted)
   }
 }
@@ -1527,17 +1539,17 @@ struct RealmMapper {
       switch event {
       case .next(let update):
         try! self.realm.write {
-          update.added.forEach { view in
-            self.realm.add(view.persistableRepresentation, update: true)
-          }
-          update.changed.forEach { view in
-            self.realm.add(view.persistableRepresentation, update: true)
-          }
           update.removed.forEach { view in
             let predicate = NSPredicate(format: "id = %@", view.id)
             self.realm.objects(C.PersistableType.self).filter(predicate).forEach {
               view.delete(persisted: $0)
             }
+          }
+          update.added.forEach { view in
+            self.realm.add(view.persistableRepresentation, update: true)
+          }
+          update.changed.forEach { view in
+            self.realm.add(view.persistableRepresentation, update: true)
           }
         }
       default:
@@ -1551,18 +1563,6 @@ struct RealmMapper {
       switch event {
       case .next(let update):
         try! self.realm.write {
-          update.0.added.forEach { view in
-            self.realm.add(view.persistableRepresentation, update: true)
-          }
-          update.1.added.forEach { view in
-            self.realm.add(view.persistableRepresentation, update: true)
-          }
-          update.0.changed.forEach { view in
-            self.realm.add(view.persistableRepresentation, update: true)
-          }
-          update.1.changed.forEach { view in
-            self.realm.add(view.persistableRepresentation, update: true)
-          }
           update.0.removed.forEach { view in
             let predicate = NSPredicate(format: "id = %@", view.id)
             self.realm.objects(C.PersistableType.self).filter(predicate).forEach {
@@ -1574,6 +1574,18 @@ struct RealmMapper {
             self.realm.objects(D.PersistableType.self).filter(predicate).forEach {
               view.delete(persisted: $0)
             }
+          }
+          update.0.added.forEach { view in
+            self.realm.add(view.persistableRepresentation, update: true)
+          }
+          update.1.added.forEach { view in
+            self.realm.add(view.persistableRepresentation, update: true)
+          }
+          update.0.changed.forEach { view in
+            self.realm.add(view.persistableRepresentation, update: true)
+          }
+          update.1.changed.forEach { view in
+            self.realm.add(view.persistableRepresentation, update: true)
           }
         }
       default:

@@ -183,6 +183,7 @@ public class SetSDK {
     // Update current dwell time
     self.currentDwellTime.value = SetSDK.getDwellTimeDuration()
 
+    // Send any pending context events to server
     self.sendContextEvents(completionHandler: completionHandler)
   }
 
@@ -198,8 +199,10 @@ public class SetSDK {
 
     apiClient.uploadContextEvents(events: Array(events)).subscribe(onNext: { [weak self] events in
       SetSDK.trackWithSegment(event: "Sent context events")
+      let bounds: [RealmBounds] = events.map { $0.bounds }.flatMap { $0 }
       try! self?.realm.value?.safeWrite {
         self?.realm.value?.delete(events)
+        self?.realm.value?.delete(bounds)
       }
       completionHandler()
     }).disposed(by: disposeBag)
