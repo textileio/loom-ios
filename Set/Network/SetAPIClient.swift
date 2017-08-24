@@ -55,6 +55,17 @@ class SetAPIClient {
       })
   }
 
+  func uploadContextEvents(events: [RealmContextEvent]) -> Observable<[RealmContextEvent]> {
+    let eventsJSON = events.map { $0.toJSON() }
+    return configuration.network.request(.uploadContextEvents(clientId: configuration.clientId, userId: configuration.userId, eventsJSON: eventsJSON))
+      .filterSuccessfulStatusCodes()
+      .map { _ in return events }
+      .catchError { error -> Observable<[RealmContextEvent]> in
+        // Returned events will be deleted, so return empty and try again next time
+        return Observable.just([])
+      }
+  }
+
   func uploadPoints(_ points: [RealmPoint]) -> Observable<[RealmPoint]> {
     let pointsJSON = points.map { $0.toJSON() }
     return configuration.network.request(.uploadPoints(clientId: configuration.clientId, userId: configuration.userId, pointsJSON: pointsJSON))
@@ -105,9 +116,6 @@ class SetAPIClient {
     return configuration.network.request(.syncSketches(clientId: configuration.clientId, userId: configuration.userId, actionsJSON: actionsJSON))
       .filterSuccessfulStatusCodes()
       .map { _ in return actions }
-      .catchError { error -> Observable<[SyncAction]> in
-        throw error
-    }
   }
 
   func getRecipes() -> Observable<[ContextHandler]> {
@@ -123,13 +131,6 @@ class SetAPIClient {
           }
           .flatMap { $0 }
       }
-  }
-
-  func matchRecipe(withId id: String, event: ContextEvent) -> Observable<Void> {
-    let eventJSON = event.toJSON()
-    return configuration.network.request(.matchRecipe(clientId: configuration.clientId, userId: configuration.userId, recipeId: id, eventJSON: eventJSON))
-      .filterSuccessfulStatusCodes()
-      .map { _ in return }
   }
 
   func getSyncedPoints(start: Date, stop: Date) -> Observable<[Point]> {

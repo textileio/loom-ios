@@ -23,16 +23,18 @@ public extension SetSDK {
     }
     if userInfo["recipesAvailable"] as? Bool == true {
       SetSDK.trackWithSegment(event: "Silent push: recipes")
-      SetSDK.instance.refreshRecipes()
+      SetSDK.instance.getRecipes {
+        SetSDK.instance.trigger {
+          SetSDK.trackWithSegment(event: "Calling completionHandler")
+          completionHandler(.newData)
+        }
+      }
     } else {
       SetSDK.trackWithSegment(event: "Silent push: keepalive")
-      SetSDK.instance.pushReceived.onNext(())
-    }
-    SetSDK.instance.notifier.displayNotification(body: "Silent push received")
-
-    DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
-      SetSDK.trackWithSegment(event: "Calling completionHandler")
-      completionHandler(.newData)
+      SetSDK.instance.trigger {
+        SetSDK.trackWithSegment(event: "Calling completionHandler")
+        completionHandler(.newData)
+      }
     }
   }
 

@@ -37,8 +37,6 @@ class WifiLocations: Sketch {
         // Given an input with a known Cluster but we've only ever seen it without before
         // MERGE
 
-        SetSDK.instance.notifier.displayNotification(title: "Wifi-Geo", body: input.ssid + " linked to " + inputId )
-
         update.added.insert(input)
         update.merged.append((input, exists))
         wifiLocations.remove(exists)

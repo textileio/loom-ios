@@ -4,9 +4,12 @@ import CoreLocation
 
 internal final class ContextManager {
 
-  lazy private(set) var events: Observable<(String, ContextEvent)> = self.eventsSubject.asObservable()
-
-  private let eventsSubject = PublishSubject<(String, ContextEvent)>()
+  lazy private(set) var events: Observable<ContextEvent> = self.latestEvent
+    .asObservable()
+    .filter { $0 != nil }
+    .map { $0! }
+    .share()
+  let latestEvent: Variable<ContextEvent?> = Variable(nil)
 
   lazy private(set) var stateCollection: Observable<ContextStateCollection> = self.latestStateCollection
     .asObservable()
@@ -330,6 +333,7 @@ internal final class ContextManager {
 
   /// Generate current state from core and model output features.
   func next(_ features: [String : SetFeature]) {
+    SetSDK.trackWithSegment(event: "ContextManager: next")
     let lastState = latestStateCollection.value
     var arrival: PlaceContextState?
     var earlyArrival: PlaceContextState?
@@ -792,6 +796,7 @@ internal final class ContextManager {
   }
 
   private func matchHandlers() {
+    SetSDK.trackWithSegment(event: "ContextManager: matching")
     guard let state = latestStateCollection.value else { return }
 
     // Check each handler for a current or delayed match
@@ -808,6 +813,7 @@ internal final class ContextManager {
       }
 
       if hasMatch {
+        SetSDK.trackWithSegment(event: "ContextManager: matched: \(id)")
         updated.matchCount += 1
 
         // Handle timing
@@ -861,10 +867,11 @@ internal final class ContextManager {
   }
 
   private func trigger(eventType: EventType, handler: ContextHandler) {
-    let event = ContextEvent(type: eventType, created: now)
+    let event = ContextEvent(type: eventType, handlerId: handler.id, created: now)
     if let callback = registry[handler.id] {
       callback(event)
     }
-    eventsSubject.onNext((handler.id, event))
+    SetSDK.trackWithSegment(event: "ContextManager: trigger: \(eventType.description)")
+    latestEvent.value = event
   }
 }

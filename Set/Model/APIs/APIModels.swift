@@ -585,19 +585,6 @@ public enum Context {
 
 public struct ContextEvent {
   let type: EventType
+  let handlerId: String
   let created: Date
-
-  internal func toJSON() -> [String: Any] {
-    var json: [String: Any] = [
-      "created": created.iso8601,
-      "type": type.description
-    ]
-    if let start = type.bounds.rawBounds.start {
-      json["start"] = start.iso8601
-    }
-    if let duration = type.bounds.duration {
-      json["duration"] = duration
-    }
-    return json
-  }
 }

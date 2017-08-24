@@ -28,6 +28,7 @@ let baseRealmConfig = Realm.Configuration(
     RealmGPSDwellSummary.self,
     RealmActivityRecord.self,
     RealmState.self,
+    RealmBounds.self,
     RealmContextState.self,
     RealmPlaceContextState.self,
     RealmTripContextState.self,
@@ -35,6 +36,7 @@ let baseRealmConfig = Realm.Configuration(
     RealmContext.self,
     RealmCondition.self,
     RealmContextHandler.self,
+    RealmContextEvent.self,
     SyncAction.self
   ]
 )
@@ -563,15 +565,28 @@ class RealmWifiState: Object {
   }
 }
 
+class RealmBounds: Object {
+  dynamic var id: String = ""
+  dynamic var type: String = ""
+  dynamic var start: Date?
+  dynamic var startWindow: Double = 0
+  dynamic var startConfidence: Double = 0
+  dynamic var end: Date?
+  dynamic var endWindow: Double = 0
+  dynamic var endConfidence: Double = 0
+
+  override static func primaryKey() -> String? {
+    return "id"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+}
+
 class RealmContextState: Object {
   dynamic var name: String = ""
-  dynamic var boundsType: String = ""
-  dynamic var boundsStart: Date?
-  dynamic var boundsStartWindow: Double = 0
-  dynamic var boundsStartCondifence: Double = 0
-  dynamic var boundsEnd: Date?
-  dynamic var boundsEndWindow: Double = 0
-  dynamic var boundsEndCondifence: Double = 0
+  dynamic var bounds: RealmBounds?
   dynamic var confidence: Double = 0
 
   override static func primaryKey() -> String? {
@@ -707,5 +722,35 @@ class RealmContextHandler: Object {
 
   override class func shouldIncludeInDefaultSchema() -> Bool {
     return false
+  }
+}
+
+class RealmContextEvent: Object {
+  dynamic var id: String = ""
+  dynamic var handlerId: String = ""
+  dynamic var type: String = ""
+  dynamic var created: Date = Date()
+  dynamic var bounds: RealmBounds?
+
+  override static func primaryKey() -> String? {
+    return "id"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+
+  internal func toJSON() -> [String: Any] {
+    var json: [String: Any] = [
+      "created": created.iso8601,
+      "type": type,
+      "handler_id": handlerId
+    ]
+    if let start = bounds?.start {
+      json["start"] = start.iso8601
+      let end = bounds?.end ?? now
+      json["duration"] = end.timeIntervalSince(start)
+    }
+    return json
   }
 }

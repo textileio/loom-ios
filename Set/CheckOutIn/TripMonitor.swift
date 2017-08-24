@@ -92,7 +92,6 @@ internal final class TripMonitor {
       .observeOn(Globals.mainAsyncScheduler)
       .bind { [weak self] point in
         self?.addPointToRoute(point: point)
-        SetSDK.instance.notifier.displayNotification(body: "Distance: \(String(describing: self?.distance))")
         self?.queryActivities()
       }
       .disposed(by: disposeBag)
@@ -167,7 +166,6 @@ internal final class TripMonitor {
     else { return }
     activityRecordProvider.queryActivityStarting(from: startDate, to: endDate, forceUpdate: true) { [weak self] activities in
       self?.addActivitiesToRoute(records: Array(activities))
-      SetSDK.instance.notifier.displayNotification(title: "Updated Activities", body: "Primary mode: \(String(describing: self?.pimaryMode))")
     }
   }
 }

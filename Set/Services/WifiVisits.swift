@@ -55,7 +55,6 @@ class WifiVisits: NSObject, WifiVisitsProvider {
 
   func emit(event: WifiVisitsEvent) {
     eventsVariable.value = event
-    SetSDK.instance.notifier.displayNotification(body: event.description)
   }
 
   func sanitizeSSID(_ ssid: String) -> String {
