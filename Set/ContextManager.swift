@@ -79,14 +79,15 @@ internal final class ContextManager {
       if let existing = self.handlers[handler.id] {
         guard handler.updated > existing.updated else { continue }
         self.handlers[handler.id] = handler
-        update.changed.insert(handler)
+        update.removed.insert(existing)
+        update.added.insert(handler)
       } else {
         self.handlers[handler.id] = handler
         update.added.insert(handler)
       }
     }
 
-    // Send  update
+    // Send update
     latestHandlerUpdate.value = update
   }
 
