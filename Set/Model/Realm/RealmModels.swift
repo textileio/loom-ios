@@ -742,9 +742,10 @@ class RealmContextEvent: Object {
 
   internal func toJSON() -> [String: Any] {
     var json: [String: Any] = [
-      "created": created.iso8601,
+      "id": id,
+      "handler_id": handlerId,
       "type": type,
-      "handler_id": handlerId
+      "created": created.iso8601
     ]
     if let start = bounds?.start {
       json["start"] = start.iso8601

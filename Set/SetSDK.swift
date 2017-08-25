@@ -187,6 +187,7 @@ public class SetSDK {
     self.sendContextEvents(completionHandler: completionHandler)
   }
 
+  private var pendingContextEventIds: [String] = []
   internal func sendContextEvents(completionHandler: @escaping () -> Void) {
     SetSDK.trackWithSegment(event: "Sending context events")
     guard contextManager.latestStateCollection.value?.reachable != nil,
@@ -197,12 +198,25 @@ public class SetSDK {
       return
     }
 
+    let newEvents = events.filter { [weak self] event in
+      !(self?.pendingContextEventIds.contains(event.id) ?? true)
+    }
+    guard newEvents.count > 0 else {
+      completionHandler()
+      return
+    }
+    pendingContextEventIds = newEvents.map { $0.id }
+
     apiClient.uploadContextEvents(events: Array(events)).subscribe(onNext: { [weak self] events in
       SetSDK.trackWithSegment(event: "Sent context events")
       let bounds: [RealmBounds] = events.map { $0.bounds }.flatMap { $0 }
-      try! self?.realm.value?.safeWrite {
-        self?.realm.value?.delete(events)
-        self?.realm.value?.delete(bounds)
+      do {
+        try self?.realm.value?.safeWrite {
+          self?.realm.value?.delete(events)
+          self?.realm.value?.delete(bounds)
+        }
+      } catch {
+        SetSDK.trackWithSegment(event: "Error deleting events")
       }
       completionHandler()
     }).disposed(by: disposeBag)
