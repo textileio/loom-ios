@@ -156,6 +156,8 @@ internal final class ContextManager {
         guard !results.contains(false) else { return false }
 
       case .arrivedAt(let type, let conditions):
+        guard let place = state.arrival?.place, match(placeType: type, place: place)
+                else { return false }
         // All conditions _must_ be satisfied, so if any go unmet, we short-circuit out to false
         for condition in conditions {
           switch condition {
@@ -175,6 +177,8 @@ internal final class ContextManager {
         }
 
       case .departedFrom(let type, let conditions):
+        guard let place = state.departure?.place, match(placeType: type, place: place)
+                else { return false }
         // All conditions _must_ be satisfied, so if any go unmet, we short-circuit out to false
         for condition in conditions {
           switch condition {
@@ -198,6 +202,8 @@ internal final class ContextManager {
         if let place = state.atPlace?.place, match(placeType: type, place: place) { return false }
 
       case .atPlace(let type, let conditions):
+        guard let place = state.atPlace?.place, match(placeType: type, place: place)
+                else { return false }
         // All conditions _must_ be satisfied, so if any go unmet, we short-circuit out to false
         for condition in conditions {
           switch condition {
