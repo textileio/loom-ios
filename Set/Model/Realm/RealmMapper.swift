@@ -1483,12 +1483,12 @@ extension ContextEvent: Persistable {
     default:
       eventType = .data(bounds: bounds, state: state)
     }
-    self.init(type: eventType, handlerId: persisted.handlerId, created: persisted.created)
+    self.init(id: persisted.id, type: eventType, handlerId: persisted.handlerId, created: persisted.created)
   }
 
   var persistableRepresentation: RealmContextEvent {
     let model = RealmContextEvent()
-    model.id = UUID().uuidString
+    model.id = id
     model.handlerId = handlerId
     model.created = created
     switch type {

@@ -584,7 +584,15 @@ public enum Context {
 }
 
 public struct ContextEvent {
+  let id: String
   let type: EventType
   let handlerId: String
   let created: Date
+
+  init(id: String = UUID().uuidString, type: EventType, handlerId: String, created: Date) {
+    self.id = id
+    self.type = type
+    self.handlerId = handlerId
+    self.created = created
+  }
 }
