@@ -1,7 +1,7 @@
 import Foundation
 
 /// Protocol for Event Context Transformer(s)
-internal final class EventContextConfiguration: TransformerConfiguration {
+internal final class EventContextConfiguration: InterpreterConfiguration {
     let name = "event_context_transformer"
     let header = ["event_context_matched"]
     let coreFeatureTypes: [FeatureType] = [.currentTime, .partOfDay]
@@ -12,5 +12,5 @@ internal final class EventContextConfiguration: TransformerConfiguration {
     ]
     let version = 1
     let outputVectorSize = 2
-    let capabilities: [TransformerCapability] = [.learn, .log]
+    let capabilities: [TransformerCapability] = [.update, .log]
 }

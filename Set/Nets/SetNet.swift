@@ -2,7 +2,7 @@ import Foundation
 import RxSwift
 
 /// Protocol for Neural Network Transformers
-internal protocol SetNetConfiguration: TransformerConfiguration {
+internal protocol SetNetConfiguration: InterpreterConfiguration {
   var layers: [Layer] { get }
   var optimizer: Optimizer? { get }
 }
@@ -112,7 +112,7 @@ internal final class SetNet {
     var update = SketchUpdate<SetNetLog>()
     update.added.insert(log)
 
-    if config.capabilities.contains(.learn) && config.optimizer != nil {
+    if config.capabilities.contains(.update) && config.optimizer != nil {
       // Append log to local in-mem storage
       logs.append(log)
     }
@@ -133,7 +133,7 @@ internal final class SetNet {
           /* Not needed until we add learning back in
           let optimizer = network.optimizer,
           */
-          config.capabilities.contains(.learn)
+          config.capabilities.contains(.update)
       else { return }
 
     let validatedLogs = config.validate(logs: logs, value: value, date: date, association: association)

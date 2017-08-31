@@ -6,10 +6,10 @@ import Foundation
 
 internal enum TransformerCapability {
     case log
-    case learn
+    case update
 }
 
-internal protocol TransformerConfiguration {
+internal protocol InterpreterConfiguration {
     /// Custom name given to this particular transformer/model/neural net
     var name: String { get }
     /// Header for vector labels for persistence and storage
@@ -32,7 +32,7 @@ internal protocol TransformerConfiguration {
     var capabilities: [TransformerCapability] { get }
 }
 
-extension TransformerConfiguration {
+extension InterpreterConfiguration {
     /// Generate mask vector from specified column masks array.
     func mask() -> [Int] {
         var mask: [Int] = []
