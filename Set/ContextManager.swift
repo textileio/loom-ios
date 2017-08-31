@@ -156,93 +156,74 @@ internal final class ContextManager {
         guard !results.contains(false) else { return false }
 
       case .arrivedAt(let type, let conditions):
-        guard let place = state.arrival?.place, match(placeType: type, place: place)
-                else { return false }
+        guard match(placeType: type, place: state.arrival?.place) else { return false }
         // All conditions _must_ be satisfied, so if any go unmet, we short-circuit out to false
         for condition in conditions {
           switch condition {
           case .normalTime:
-            guard let place = state.normalArrival?.place, match(placeType: type, place: place)
-              else { return false }
+            guard match(placeType: type, place: state.normalArrival?.place) else { return false }
           case .earlierThanNormal:
-            guard let place = state.earlyArrival?.place, match(placeType: type, place: place)
-              else { return false }
+            guard match(placeType: type, place: state.earlyArrival?.place)  else { return false }
           case .laterThanNormal:
-            guard let place = state.lateArrival?.place, match(placeType: type, place: place)
-              else { return false }
+            guard match(placeType: type, place: state.lateArrival?.place) else { return false }
           default: // We ignore duration and frequency conditions, so default is any/anyTime
-            guard let place = state.arrival?.place, match(placeType: type, place: place)
-              else { return false }
+            break
           }
         }
 
       case .departedFrom(let type, let conditions):
-        guard let place = state.departure?.place, match(placeType: type, place: place)
-                else { return false }
+        guard match(placeType: type, place: state.departure?.place) else { return false }
         // All conditions _must_ be satisfied, so if any go unmet, we short-circuit out to false
         for condition in conditions {
           switch condition {
           case .normalTime:
-            guard let place = state.normalDeparture?.place, match(placeType: type, place: place)
-              else { return false }
+            guard match(placeType: type, place: state.normalDeparture?.place) else { return false }
           case .earlierThanNormal:
-            guard let place = state.earlyDeparture?.place, match(placeType: type, place: place)
-              else { return false }
+            guard match(placeType: type, place: state.earlyDeparture?.place) else { return false }
           case .laterThanNormal:
-            guard let place = state.lateDeparture?.place, match(placeType: type, place: place)
-              else { return false }
+            guard match(placeType: type, place: state.lateDeparture?.place) else { return false }
           default: // We ignore duration and frequency conditions, so default is any/anyTime
-            guard let place = state.departure?.place, match(placeType: type, place: place)
-              else { return false }
+            break
           }
         }
 
       case .notAtPlace(let type):
         // TODO: Add condition processing?
-        if let place = state.atPlace?.place, match(placeType: type, place: place) { return false }
+        if let place = state.atPlace?.place,
+           match(placeType: type, place: place) {
+          return false
+        }
 
       case .atPlace(let type, let conditions):
-        guard let place = state.atPlace?.place, match(placeType: type, place: place)
-                else { return false }
+        guard match(placeType: type, place: state.atPlace?.place) else { return false }
         // All conditions _must_ be satisfied, so if any go unmet, we short-circuit out to false
         for condition in conditions {
           switch condition {
           case .normalDuration:
-            guard let place = state.atPlaceNormalDuration?.place, match(placeType: type, place: place)
-              else { return false }
+            guard match(placeType: type, place: state.atPlaceNormalDuration?.place) else { return false }
           case .longerThanNormal:
-            guard let place = state.atPlaceLonger?.place, match(placeType: type, place: place)
-              else { return false }
+            guard match(placeType: type, place: state.atPlaceLonger?.place) else { return false }
           case .normalTime:
-            guard let place = state.atPlaceNormalTime?.place, match(placeType: type, place: place)
-              else { return false }
+            guard match(placeType: type, place: state.atPlaceNormalTime?.place) else { return false }
           case .earlierThanNormal:
-            guard let place = state.atPlaceEarly?.place, match(placeType: type, place: place)
-              else { return false }
+            guard match(placeType: type, place: state.atPlaceEarly?.place) else { return false }
           case .laterThanNormal:
-            guard let place = state.atPlaceLate?.place, match(placeType: type, place: place)
-              else { return false }
+            guard match(placeType: type, place: state.atPlaceLate?.place) else { return false }
           case .lowFrequency:
-            guard let place = state.atPlaceRarely?.place, match(placeType: type, place: place)
-              else { return false }
+            guard match(placeType: type, place: state.atPlaceRarely?.place) else { return false }
           case .mediumFrequency:
-            guard let place = state.atPlaceSometimes?.place, match(placeType: type, place: place)
-              else { return false }
+            guard match(placeType: type, place: state.atPlaceSometimes?.place) else { return false }
           case .highFrequency:
-            guard let place = state.atPlaceOften?.place, match(placeType: type, place: place)
-              else { return false }
+            guard match(placeType: type, place: state.atPlaceOften?.place) else { return false }
           case .lessThan, .lessThanOrEqualTo, .equalTo, .greaterThan, .greaterThanOrEqualTo:
-            guard let place = state.atPlace?.place, matchPlaceCount(place: place, condition: condition)
-              else { return false }
+            guard matchPlaceCount(place: state.atPlace?.place, condition: condition) else { return false }
           default: // Default is .any{Time, Duration, Frequency}
-            guard let place = state.atPlace?.place, match(placeType: .any, place: place)
-              else { return false }
+            break
           }
         }
 
       case let .onTrip(type, from, to):
-        guard let trip = state.trip?.trip, match(tripType: type, from: from, to: to, trip: trip)
-          else { return false }
+        guard match(tripType: type, from: from, to: to, trip: state.trip?.trip) else { return false }
 
       case .onWifi:
         guard state.wifi != nil else { return false }
@@ -378,33 +359,13 @@ internal final class ContextManager {
     var foreground: ContextState?
     var background: ContextState?
 
-    let set = SetSDK.instance
-
     // Handle place states
-    var id: String? = nil
-    var location: CLLocationCoordinate2D? = nil
-    var start: Date? = nil
-    var isAtPlace: Bool = false // I'm sure there is a nicer/swiftyer way to do this..
-    if set.locationEnabled.value, case .place(let cluster, let begin, _) = set.locationState.currentState.value {
-      id = cluster.id
-      location = CLLocationCoordinate2D(latitude: cluster.median[1], longitude: cluster.median[0])
-      isAtPlace = true
-      start = begin
-    } else if case .place(let wifi, let begin, _) = set.wifiLocationState.currentState.value {
-      id = wifi.id
-      if let sketch = set.placesSketch, let clusterId = wifi.clusterId, let cluster = sketch.find(byId: clusterId) {
-        location = CLLocationCoordinate2D(latitude: cluster.median[1], longitude: cluster.median[0])
-      }
-      isAtPlace = true
-      start = begin
-    }
-
-    if isAtPlace, let start = start, let id = id {
-      let label = set.labelsSketch.find(byAssociation: id).first.flatMap { $0.text }
-      let place = Place(id: id, location: location, label: label)
+    if let currentPlace = getCurrentPlace() {
+      let label = SetSDK.instance.labelsSketch.find(byAssociation: currentPlace.id).first.flatMap { $0.text }
+      let place = Place(id: currentPlace.id, location: currentPlace.location, label: label)
 
       // Update arrival
-      arrival = PlaceContextState(name: "arrival", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+      arrival = PlaceContextState(name: "arrival", bounds: .current(start: currentPlace.start, end: nil), confidence: 1, place: place)
 
       // Handle arrival time normality
       let arrivalTiming = features[FeatureType.arrivalTiming.rawValue]
@@ -424,7 +385,7 @@ internal final class ContextManager {
       }
 
       // Update at place
-      atPlace = PlaceContextState(name: "atPlace", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+      atPlace = PlaceContextState(name: "atPlace", bounds: .current(start: currentPlace.start, end: nil), confidence: 1, place: place)
 
       // Handle at place time normality
       let placeTimeNormality = features[FeatureType.placeTimeNormality.rawValue]
@@ -473,31 +434,14 @@ internal final class ContextManager {
       }
 
     }
-    // Reset id and location information
-    id = nil
-    location = nil
-    start = nil
-    var isOnTrip: Bool = false
-    if set.locationEnabled.value, case .trip(let begin, let cluster, _) = set.locationState.currentState.value {
-      id = cluster.id
-      location = CLLocationCoordinate2D(latitude: cluster.median[1], longitude: cluster.median[0])
-      isOnTrip = true
-      start = begin
-    } else if case .trip(let begin, let wifi, _) = set.wifiLocationState.currentState.value {
-      id = wifi.id
-      if let sketch = set.placesSketch, let clusterId = wifi.clusterId, let cluster = sketch.find(byId: clusterId) {
-        location = CLLocationCoordinate2D(latitude: cluster.median[1], longitude: cluster.median[0])
-      }
-      isOnTrip = true
-      start = begin
-    }
 
-    if isOnTrip, let start = start, let id = id {
-      let label = set.labelsSketch.find(byAssociation: id).first.flatMap { $0.text }
-      let place = Place(id: id, location: location, label: label)
+    // Handle trip states
+    if let currentTrip = getCurrentTrip() {
+      let label = SetSDK.instance.labelsSketch.find(byAssociation: currentTrip.id).first.flatMap { $0.text }
+      let place = Place(id: currentTrip.id, location: currentTrip.location, label: label)
 
       // Update departure
-      departure = PlaceContextState(name: "departure", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+      departure = PlaceContextState(name: "departure", bounds: .current(start: currentTrip.start, end: nil), confidence: 1, place: place)
 
       // Handle departure time normality
       let departureTiming = features[FeatureType.departureTiming.rawValue]
@@ -517,11 +461,11 @@ internal final class ContextManager {
       }
 
       // Update trip
-      let tripMode: TripMode = TripMode(rawValue: set.locationState.tripMonitor.pimaryMode.description) ?? .unknown
-      let tripDistance = set.locationState.tripMonitor.distance
+      let tripMode: TripMode = TripMode(rawValue: SetSDK.instance.locationState.tripMonitor.pimaryMode.description) ?? .unknown
+      let tripDistance = SetSDK.instance.locationState.tripMonitor.distance
       let tripId = lastState?.trip?.trip.id ?? UUID().uuidString
-      let currentTrip = Trip(id: tripId, start: place, distance: tripDistance, mode: tripMode)
-      trip = TripContextState(name: "trip", bounds: .current(start: start, end: nil), confidence: 1, trip: currentTrip)
+      let actualTrip = Trip(id: tripId, start: place, distance: tripDistance, mode: tripMode)
+      trip = TripContextState(name: "trip", bounds: .current(start: currentTrip.start, end: nil), confidence: 1, trip: actualTrip)
     }
 
     // Handle network states
@@ -685,24 +629,71 @@ internal final class ContextManager {
     matchHandlers()
   }
 
+  private func getCurrentPlace() -> (id: String, start: Date, location: CLLocationCoordinate2D?)? {
+
+    // First, check location-enabled place
+    if SetSDK.instance.locationEnabled.value,
+       case .place(let cluster, let begin, _) = SetSDK.instance.locationState.currentState.value {
+      return (cluster.id, begin, CLLocationCoordinate2D(latitude: cluster.median[1], longitude: cluster.median[0]))
+    }
+
+    // Try to fallback to wifi-based place
+    if !SetSDK.instance.locationEnabled.value,
+      case .place(let wifi, let begin, _) = SetSDK.instance.wifiLocationState.currentState.value {
+      var place: (String, Date, CLLocationCoordinate2D?) = (wifi.id, begin, nil)
+      if let sketch = SetSDK.instance.placesSketch,
+         let clusterId = wifi.clusterId,
+         let cluster = sketch.find(byId: clusterId) {
+        place.2 = CLLocationCoordinate2D(latitude: cluster.median[1], longitude: cluster.median[0])
+      }
+      return place
+    }
+
+    return nil
+  }
+
+  private func getCurrentTrip() -> (id: String, start: Date, location: CLLocationCoordinate2D?)? {
+
+    // First, check location-enabled trip
+    if SetSDK.instance.locationEnabled.value,
+       case .trip(let begin, let cluster, _) = SetSDK.instance.locationState.currentState.value {
+      return (cluster.id, begin, CLLocationCoordinate2D(latitude: cluster.median[1], longitude: cluster.median[0]))
+    }
+
+    // Try to fallback to wifi-based trip
+    if !SetSDK.instance.locationEnabled.value,
+      case .trip(let begin, let wifi, _) = SetSDK.instance.wifiLocationState.currentState.value {
+      var trip: (String, Date, CLLocationCoordinate2D?) = (wifi.id, begin, nil)
+      if let sketch = SetSDK.instance.placesSketch,
+         let clusterId = wifi.clusterId,
+         let cluster = sketch.find(byId: clusterId) {
+        trip.2 = CLLocationCoordinate2D(latitude: cluster.median[1], longitude: cluster.median[0])
+      }
+      return trip
+    }
+
+    return nil
+  }
+
   private func matchPlaceCount(place: Place?, condition: Condition) -> Bool {
-    guard let place = place, let dwellTimes = SetSDK.instance.dwellTimesSketch.find(byAssociation: place.id)
-            else { return false }
+    guard let place = place,
+          let checkIns = SetSDK.instance.checkInSketch.find(byAssociation: place.id)
+      else { return false }
     switch condition {  // Currently we ignore interval...
     case let .lessThan(count, _):
-      return dwellTimes.count < count
+      return checkIns.count < count
 
     case let .lessThanOrEqualTo(count, _):
-      return dwellTimes.count <= count
+      return checkIns.count <= count
 
     case let .equalTo(count, _):
-      return dwellTimes.count == count
+      return checkIns.count == count
 
     case let .greaterThanOrEqualTo(count, _):
-      return dwellTimes.count >= count
+      return checkIns.count >= count
 
     case let .greaterThan(count, _):
-      return dwellTimes.count > count
+      return checkIns.count > count
 
     default:
       // If we didn't catch any of the count-based conditions, just pass along as if it passed
@@ -756,37 +747,32 @@ internal final class ContextManager {
   }
 
   private func match(placeType: PlaceType, place: Place?) -> Bool {
+    guard let place = place else { return false }
     switch placeType {
     case .any: break
     case .location(let target): // This should work whether we're on wifi or have gps location
-      guard
-        let place = place,
-        let location = place.location // When on wifi, location might be null, in which case this will return false
-      else { return false }
+      // When on wifi, location might be null, in which case this will return false
+      guard let location = place.location else { return false }
       let coordinate = CLLocation(latitude: location.latitude, longitude: location.longitude)
       if target.distance(from: coordinate) > 100 {
         return false
       }
     case .home:
-      guard
-        let place = place,
-        let labels = SetSDK.instance.labelsSketch,
-        labels.find(byText: "home", byAssociation: place.id).first != nil
-      else { return false }
+      guard let labels = SetSDK.instance.labelsSketch,
+            labels.find(byText: "home", byAssociation: place.id).first != nil
+        else { return false }
     case .work:
-      guard
-        let place = place,
-        let labels = SetSDK.instance.labelsSketch,
-        labels.find(byText: "work", byAssociation: place.id).first != nil
-      else { return false }
+      guard let labels = SetSDK.instance.labelsSketch,
+            labels.find(byText: "work", byAssociation: place.id).first != nil
+        else { return false }
     }
     return true
   }
 
-  private func match(tripType: TripType, from: PlaceType, to: PlaceType, trip: Trip) -> Bool {
-    guard
-      match(placeType: from, place: trip.start),
-      match(placeType: to, place: trip.end)
+  private func match(tripType: TripType, from: PlaceType, to: PlaceType, trip: Trip?) -> Bool {
+    guard let trip = trip,
+          match(placeType: from, place: trip.start),
+          match(placeType: to, place: trip.end)
       else { return false }
     switch tripType {
     case .any: break

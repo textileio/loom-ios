@@ -176,7 +176,8 @@ public class SetSDK {
   }
 
   internal func trigger(completionHandler: @escaping () -> Void = { _ in }) {
-    SetSDK.trackWithSegment(event: "Triggering SDK")
+    SetSDK.trackWithSegment(event: "Triggering SDK", data: ["running": SetSDK.instance.running])
+    guard SetSDK.instance.running else { return }
 
     self.updatables.forEach { $0.update() }
 
