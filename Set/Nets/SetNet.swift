@@ -1,52 +1,10 @@
 import Foundation
 import RxSwift
 
-internal enum SetNetCapability {
-  case log
-  case learn
-}
-
-internal protocol SetNetConfiguration {
-  var name: String { get }
-  var header: [String] { get }
-
+/// Protocol for Neural Network Transformers
+internal protocol SetNetConfiguration: InterpreterConfiguration {
   var layers: [Layer] { get }
   var optimizer: Optimizer? { get }
-
-  var coreFeatureTypes: [FeatureType] { get }
-  var dynamicFeatureTypes: [(String, Int)] { get } // dynamic feature type name, vector length
-  var columnMasks: [FeatureVectorMask] { get }
-  var outputVectorSize: Int { get }
-
-  var version: Int { get }
-  var capabilities: [SetNetCapability] { get }
-
-  func interpret(collection: SetFeatureCollection, output: FeatureVector) -> (association: String?, values: [Double])?
-  func validate(logs: [SetNetLog], value: Double, date: Date, association: String?) -> [SetNetLog]
-}
-
-extension SetNetConfiguration {
-
-  func validate(logs: [SetNetLog], value: Double, date: Date, association: String?) -> [SetNetLog] {
-    return []
-  }
-
-  func mask() -> [Int] {
-    var mask: [Int] = []
-    let allTypes = coreFeatureTypes.map { ($0.rawValue, $0.vectorLength) } + dynamicFeatureTypes.map { $0 }
-    for type in allTypes {
-      if let column = columnMasks.first(where: { $0.type.rawValue == type.0 }) {
-        guard column.mask.count == type.1 else {
-          fatalError("Found mask with incorrect vector size")
-        }
-        mask += column.mask
-      } else {
-        mask += [Int](repeating: 1, count: type.1)
-      }
-    }
-    return mask
-  }
-
 }
 
 internal final class SetNet {
@@ -154,7 +112,7 @@ internal final class SetNet {
     var update = SketchUpdate<SetNetLog>()
     update.added.insert(log)
 
-    if config.capabilities.contains(.learn) && config.optimizer != nil {
+    if config.capabilities.contains(.update) && config.optimizer != nil {
       // Append log to local in-mem storage
       logs.append(log)
     }
@@ -175,7 +133,7 @@ internal final class SetNet {
           /* Not needed until we add learning back in
           let optimizer = network.optimizer,
           */
-          config.capabilities.contains(.learn)
+          config.capabilities.contains(.update)
       else { return }
 
     let validatedLogs = config.validate(logs: logs, value: value, date: date, association: association)
