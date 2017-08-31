@@ -12,7 +12,7 @@ internal final class SetNet {
   private(set) var logs: [SetNetLog]
   private let inputVectorLength: Int
   private let vectorMask: [Int]
-  private let network: Model
+  private let network: Sequential
 
   let config: SetNetConfiguration
 
@@ -57,7 +57,7 @@ internal final class SetNet {
     }
 
     // Create the model
-    self.network = Model(inputSize: inputVectorLength, optimizer: config.optimizer)
+    self.network = Sequential(inputSize: inputVectorLength, optimizer: config.optimizer)
 
     // Load persisted optimizer data
     if let optimizerData = optimizerData,
