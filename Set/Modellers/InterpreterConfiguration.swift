@@ -27,7 +27,7 @@ internal protocol InterpreterConfiguration {
     /// Method to interpret input transformation.
     func interpret(collection: SetFeatureCollection, output: FeatureVector) -> (association: String?, values: [Double])?
     /// Method for validating transformation.
-    func validate(logs: [SetNetLog], value: Double, date: Date, association: String?) -> [SetNetLog]
+    func validate(logs: [SetInterpreterLog], value: Double, date: Date, association: String?) -> [SetInterpreterLog]
     /// Array of transformer capabilities. Currently supports .train  and/or .log
     var capabilities: [TransformerCapability] { get }
 }
@@ -57,7 +57,7 @@ extension InterpreterConfiguration {
     }
 
     /// Method for validating transformation. By default, this simply returns an empty array.
-    func validate(logs: [SetNetLog], value: Double, date: Date, association: String?) -> [SetNetLog] {
+    func validate(logs: [SetInterpreterLog], value: Double, date: Date, association: String?) -> [SetInterpreterLog] {
         return []
     }
 }

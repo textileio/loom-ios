@@ -9,26 +9,26 @@ internal protocol SetNetConfiguration: InterpreterConfiguration {
 
 internal final class SetNet {
 
-  private(set) var logs: [SetNetLog]
+  private(set) var logs: [SetInterpreterLog]
   private let inputVectorLength: Int
   private let vectorMask: [Int]
   private let network: Sequential
 
   let config: SetNetConfiguration
 
-  lazy private(set) var localLogUpdates: Observable<SketchUpdate<SetNetLog>> = self.latestLocalLogUpdate
+  lazy private(set) var localLogUpdates: Observable<SketchUpdate<SetInterpreterLog>> = self.latestLocalLogUpdate
     .asObservable()
     .filter { $0 != nil }
     .map { $0! }
     .share()
-  private let latestLocalLogUpdate: Variable<SketchUpdate<SetNetLog>?> = Variable(nil)
+  private let latestLocalLogUpdate: Variable<SketchUpdate<SetInterpreterLog>?> = Variable(nil)
 
-  lazy private(set) var remoteLogUpdates: Observable<SketchUpdate<SetNetLog>> = self.latestRemoteLogUpdate
+  lazy private(set) var remoteLogUpdates: Observable<SketchUpdate<SetInterpreterLog>> = self.latestRemoteLogUpdate
     .asObservable()
     .filter { $0 != nil }
     .map { $0! }
     .share()
-  private let latestRemoteLogUpdate: Variable<SketchUpdate<SetNetLog>?> = Variable(nil)
+  private let latestRemoteLogUpdate: Variable<SketchUpdate<SetInterpreterLog>?> = Variable(nil)
 
   lazy private(set) var layerData: Observable<SetLayerData> = self.latestLayerData
     .asObservable()
@@ -44,7 +44,7 @@ internal final class SetNet {
     .share()
   private let latestOptimizerData: Variable<SetOptimizerData?> = Variable(nil)
 
-  init(configuration: SetNetConfiguration, layerData: [SetLayerData] = [], optimizerData: SetOptimizerData? = nil, logs: [SetNetLog] = []) {
+  init(configuration: SetNetConfiguration, layerData: [SetLayerData] = [], optimizerData: SetOptimizerData? = nil, logs: [SetInterpreterLog] = []) {
     self.config = configuration
     self.logs = logs
 
@@ -77,7 +77,7 @@ internal final class SetNet {
     }
   }
 
-  func execute(collection: SetFeatureCollection) -> SetNetLog? {
+  func execute(collection: SetFeatureCollection) -> SetInterpreterLog? {
     let input = collection.toVector(withMask: self.vectorMask)
     guard input.count == inputVectorLength else { return nil }
 
@@ -100,7 +100,7 @@ internal final class SetNet {
                              association: interpretation.association)
 
     // Create a log
-    return SetNetLog(name: config.name, created: collection.created, input: collection, output: feature)
+    return SetInterpreterLog(name: config.name, created: collection.created, input: collection, output: feature)
   }
 
   func feed(collection: SetFeatureCollection) -> SetFeature? {
@@ -109,7 +109,7 @@ internal final class SetNet {
     guard let log = execute(collection: collection) else { return nil }
 
     // Create an update
-    var update = SketchUpdate<SetNetLog>()
+    var update = SketchUpdate<SetInterpreterLog>()
     update.added.insert(log)
 
     if config.capabilities.contains(.update) && config.optimizer != nil {
@@ -138,7 +138,7 @@ internal final class SetNet {
 
     let validatedLogs = config.validate(logs: logs, value: value, date: date, association: association)
 
-    var remoteUpdate = SketchUpdate<SetNetLog>()
+    var remoteUpdate = SketchUpdate<SetInterpreterLog>()
     var inputs: [[Double]] = []
     var targets: [[Double]] = []
     for log in validatedLogs {
@@ -172,7 +172,7 @@ internal final class SetNet {
     }
 
     // Delete existing logs from local storage.
-    var localUpdate = SketchUpdate<SetNetLog>()
+    var localUpdate = SketchUpdate<SetInterpreterLog>()
     for log in logs {
       localUpdate.removed.insert(log)
     }

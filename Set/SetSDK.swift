@@ -886,13 +886,13 @@ public class SetSDK {
     let durationFF5BinNetOptimizerData: SetOptimizerData? = realm.value?.objects(RealmOptimizerData.self)
       .filter("name == %@", durationFF5BinNetConfig.name)
       .map { SetOptimizerData(persisted: $0) }.first
-    let durationFF5BinNetLogs: [SetNetLog] = realm.value?.objects(RealmNetLog.self)
+    let durationFF5BinNetLogs: [SetInterpreterLog] = realm.value?.objects(RealmNetLog.self)
       .filter("name == %@", durationFF5BinNetConfig.name)
       .map { SetNetLog(persisted: $0) } ?? []
     durationFF5BinNet = SetNet(configuration: durationFF5BinNetConfig, layerData: durationFF5BinNetLayerData, optimizerData: durationFF5BinNetOptimizerData, logs: durationFF5BinNetLogs)
 
     let homeWorkFF3BinNetConfig = HomeWorkFF3BinNetConfig()
-    let homeWorkFF3BinNetLogs: [SetNetLog] = realm.value?.objects(RealmNetLog.self)
+    let homeWorkFF3BinNetLogs: [SetInterpreterLog] = realm.value?.objects(RealmNetLog.self)
       .filter("name == %@", homeWorkFF3BinNetConfig.name)
       .map { SetNetLog(persisted: $0) } ?? []
     homeWorkFF3BinNet = SetNet(configuration: homeWorkFF3BinNetConfig, logs: homeWorkFF3BinNetLogs)

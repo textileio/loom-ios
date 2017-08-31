@@ -70,9 +70,9 @@ internal final class DurationFF5BinNetConfig: SetNetConfiguration {
     return (dwellStart.association, values)
   }
 
-  func validate(logs: [SetNetLog], value: Double, date: Date, association: String?) -> [SetNetLog] {
+  func validate(logs: [SetInterpreterLog], value: Double, date: Date, association: String?) -> [SetInterpreterLog] {
     guard let association = association else { return [] }
-    var validated: [SetNetLog] = []
+    var validated: [SetInterpreterLog] = []
 
     // Validate each log with the observed duration value
     for log in logs {

@@ -108,7 +108,7 @@ extension Cluster: Syncable {
   }
 }
 
-extension SetNetLog: Syncable {
+extension SetInterpreterLog: Syncable {
 
   static var type: SyncableType { return .netLog }
   var association: String { return self.id }
