@@ -129,14 +129,6 @@ internal final class FeatureManager: Updatable {
 
   let latestStateCollection: Variable<SetFeatureCollection?> = Variable(nil)
 
-  lazy private var updated: Observable<Date> = self.latestUpdate
-      .asObservable()
-      .filter { $0 != nil }
-      .map { $0! }
-      .share()
-
-  let latestUpdate: Variable<Date?> = Variable(nil)
-
   private(set) var nets: [SetNet] = []
   private var disposeBag = DisposeBag()
 
@@ -145,19 +137,11 @@ internal final class FeatureManager: Updatable {
       for feature in collection.features {
         state[feature.name] = feature
       }
-      latestUpdate.value = collection.created
     }
   }
 
   func register(net: SetNet) {
     nets.append(net)
-  }
-
-  func onNext(handler: @escaping ([String: SetFeature]) -> Void) {
-    updated.subscribe(onNext: { _ in
-      handler(self.state)
-    })
-    .addDisposableTo(disposeBag)
   }
 
   func update() {
@@ -169,9 +153,6 @@ internal final class FeatureManager: Updatable {
 
     // Feed registered nets with new features
     feed(updated: result.updated)
-
-    // Update updated
-    latestUpdate.value = result.updated
 
     // Update latest state as a feature collection
     var features: [SetFeature] = []

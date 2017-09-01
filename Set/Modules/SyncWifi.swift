@@ -7,7 +7,6 @@ class SyncWifi {
   private let configuration: Configuration
   private let realm: Realm
   private let apiClient: SetAPIClient
-  private let reachabilityService: ReachabilityService
 
   private let disposeBag = DisposeBag()
 
@@ -18,7 +17,7 @@ class SyncWifi {
   private let MaxBatchSize = 100
 
   private lazy var syncWifiAction: Action<Void, Void> = Action(
-    enabledIf: self.reachabilityService.reachability.map { $0.reachable },
+    enabledIf: SetSDK.instance.reachability.status.map { $0.reachable },
     workFactory: { [unowned self] _ -> Observable<Void> in
       return self.syncWifi()
     }
@@ -28,7 +27,6 @@ class SyncWifi {
     self.configuration = configuration
     self.realm = try! Realm(configuration: configuration.realmConfig)
     self.apiClient = configuration.network.apiClient
-    reachabilityService = try! DefaultReachabilityService()
 
     let wifi = realm.objects(RealmWifiVisitsEvent.self)
     Observable.of(collection: wifi)
@@ -40,7 +38,7 @@ class SyncWifi {
 
   private func syncWifi() -> Observable<Void> {
     return Observable.just(realm.objects(RealmWifiVisitsEvent.self).filter("synced == false"))
-      .withLatestFrom(reachabilityService.reachability) { $0 }
+      .withLatestFrom(SetSDK.instance.reachability.status) { $0 }
       .flatMap { [weak self] wifi, reachabilityStatus -> Observable<[RealmWifiVisitsEvent]> in
         guard let `self` = self else { return Observable.empty() }
         switch reachabilityStatus {

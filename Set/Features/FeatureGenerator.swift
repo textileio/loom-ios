@@ -455,12 +455,12 @@ internal struct FeatureGenerator {
    - returns cell: 0 if no cell, 1 if cell connection
    */
   static func reachabilityState(withPlaceId placeId: String?, name: String) -> SetFeature? {
-    guard
-      let reachabilityService = try? DefaultReachabilityService()
-      else { return nil }
+    guard let reachabilityStatus = SetSDK.instance.reachability.latestStatus.value else {
+      return nil
+    }
     let oneHot: [Double] = [
-      reachabilityService._reachability.isReachableViaWiFi ? 1 : 0,
-      reachabilityService._reachability.isReachableViaWWAN ? 1 : 0
+      reachabilityStatus.reachableViaWiFi ? 1 : 0,
+      reachabilityStatus.reachable && !reachabilityStatus.reachableViaWiFi ? 1 : 0
     ]
     return BasicFeatureGenerator.feature(fromDoubles: oneHot,
                                          name: name,

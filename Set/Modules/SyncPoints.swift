@@ -7,7 +7,6 @@ class SyncPoints: Updatable {
   private let configuration: Configuration
   private let realm: Realm
   private let apiClient: SetAPIClient
-  private let reachabilityService: ReachabilityService
 
   private let disposeBag = DisposeBag()
 
@@ -18,7 +17,7 @@ class SyncPoints: Updatable {
   private let MaxBatchSize = 100
   
   private lazy var syncPointsAction: Action<Void, Void> = Action(
-    enabledIf: self.reachabilityService.reachability.map { $0.reachable },
+    enabledIf: SetSDK.instance.reachability.status.map { $0.reachable },
     workFactory: { [unowned self] _ -> Observable<Void> in
       return self.syncPoints()
     }
@@ -32,12 +31,11 @@ class SyncPoints: Updatable {
     self.configuration = configuration
     self.realm = try! Realm(configuration: configuration.realmConfig)
     self.apiClient = configuration.network.apiClient
-    reachabilityService = try! DefaultReachabilityService()
   }
   
   private func syncPoints() -> Observable<Void> {
     return Observable.just(realm.objects(RealmPoint.self).filter("synced == false"))
-      .withLatestFrom(reachabilityService.reachability) { $0 }
+      .withLatestFrom(SetSDK.instance.reachability.status) { $0 }
       .flatMap { [weak self] points, reachabilityStatus -> Observable<[RealmPoint]> in
         guard let `self` = self else { return Observable.empty() }
         switch reachabilityStatus {

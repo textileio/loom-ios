@@ -1,272 +1,83 @@
 import SystemConfiguration
-import struct Foundation.Notification
-import class Foundation.NotificationCenter
+import RxSwift
 
-public enum ReachabilityError: Error {
-  case failedToCreateWithAddress(sockaddr_in)
-  case failedToCreateWithHostname(String)
-  case unableToSetCallback
-  case unableToSetDispatchQueue
+internal enum ReachabilityStatus {
+  case reachable(viaWiFi: Bool)
+  case unreachable
 }
 
-public let ReachabilityChangedNotification = Notification.Name("ReachabilityChangedNotification")
+extension ReachabilityStatus {
 
-func callback(reachability:SCNetworkReachability, flags: SCNetworkReachabilityFlags, info: UnsafeMutableRawPointer?) {
-  
-  guard let info = info else { return }
-  
-  let reachability = Unmanaged<Reachability>.fromOpaque(info).takeUnretainedValue()
-  
-  DispatchQueue.main.async {
-    reachability.reachabilityChanged()
-  }
-}
-
-public class Reachability {
-  
-  public typealias NetworkReachable = (Reachability) -> Void
-  public typealias NetworkUnreachable = (Reachability) -> Void
-  
-  public enum NetworkStatus: CustomStringConvertible {
-    
-    case notReachable, reachableViaWiFi, reachableViaWWAN
-    
-    public var description: String {
-      switch self {
-      case .reachableViaWWAN: return "Cellular"
-      case .reachableViaWiFi: return "WiFi"
-      case .notReachable: return "No Connection"
-      }
-    }
-  }
-  
-  public var whenReachable: NetworkReachable?
-  public var whenUnreachable: NetworkUnreachable?
-  public var reachableOnWWAN: Bool
-  
-  // The notification center on which "reachability changed" events are being posted
-  public var notificationCenter: NotificationCenter = NotificationCenter.default
-  
-  public var currentReachabilityString: String {
-    return "\(currentReachabilityStatus)"
-  }
-  
-  public var currentReachabilityStatus: NetworkStatus {
-    guard isReachable else { return .notReachable }
-    
-    if isReachableViaWiFi {
-      return .reachableViaWiFi
-    }
-    if isRunningOnDevice {
-      return .reachableViaWWAN
-    }
-    
-    return .notReachable
-  }
-  
-  fileprivate var previousFlags: SCNetworkReachabilityFlags?
-  
-  fileprivate var isRunningOnDevice: Bool = {
-    #if (arch(i386) || arch(x86_64)) && os(iOS)
-      return false
-    #else
+  var reachable: Bool {
+    switch self {
+    case .reachable:
       return true
-    #endif
-  }()
-  
-  fileprivate var notifierRunning = false
-  fileprivate var reachabilityRef: SCNetworkReachability?
-  
-  fileprivate let reachabilitySerialQueue = DispatchQueue(label: "uk.co.ashleymills.reachability")
-  
-  required public init(reachabilityRef: SCNetworkReachability) {
-    reachableOnWWAN = true
-    self.reachabilityRef = reachabilityRef
-  }
-  
-  public convenience init?(hostname: String) {
-    
-    guard let ref = SCNetworkReachabilityCreateWithName(nil, hostname) else { return nil }
-    
-    self.init(reachabilityRef: ref)
-  }
-  
-  public convenience init?() {
-    
-    var zeroAddress = sockaddr()
-    zeroAddress.sa_len = UInt8(MemoryLayout<sockaddr>.size)
-    zeroAddress.sa_family = sa_family_t(AF_INET)
-    
-    guard let ref: SCNetworkReachability = withUnsafePointer(to: &zeroAddress, {
-      SCNetworkReachabilityCreateWithAddress(nil, UnsafePointer($0))
-    }) else { return nil }
-    
-    self.init(reachabilityRef: ref)
-  }
-  
-  deinit {
-    stopNotifier()
-    
-    reachabilityRef = nil
-    whenReachable = nil
-    whenUnreachable = nil
-  }
-}
-
-public extension Reachability {
-  
-  // MARK: - *** Notifier methods ***
-  func startNotifier() throws {
-    
-    guard let reachabilityRef = reachabilityRef, !notifierRunning else { return }
-    
-    var context = SCNetworkReachabilityContext(version: 0, info: nil, retain: nil, release: nil, copyDescription: nil)
-    context.info = UnsafeMutableRawPointer(Unmanaged<Reachability>.passUnretained(self).toOpaque())
-    if !SCNetworkReachabilitySetCallback(reachabilityRef, callback, &context) {
-      stopNotifier()
-      throw ReachabilityError.unableToSetCallback
-    }
-    
-    if !SCNetworkReachabilitySetDispatchQueue(reachabilityRef, reachabilitySerialQueue) {
-      stopNotifier()
-      throw ReachabilityError.unableToSetDispatchQueue
-    }
-    
-    // Perform an intial check
-    reachabilitySerialQueue.async {
-      self.reachabilityChanged()
-    }
-    
-    notifierRunning = true
-  }
-  
-  func stopNotifier() {
-    defer { notifierRunning = false }
-    guard let reachabilityRef = reachabilityRef else { return }
-    
-    SCNetworkReachabilitySetCallback(reachabilityRef, nil, nil)
-    SCNetworkReachabilitySetDispatchQueue(reachabilityRef, nil)
-  }
-  
-  // MARK: - *** Connection test methods ***
-  var isReachable: Bool {
-    
-    guard isReachableFlagSet else { return false }
-    
-    if isConnectionRequiredAndTransientFlagSet {
+    case .unreachable:
       return false
     }
-    
-    if isRunningOnDevice {
-      if isOnWWANFlagSet && !reachableOnWWAN {
-        // We don't want to connect when on 3G.
-        return false
+  }
+
+  var reachableViaWiFi: Bool {
+    switch self {
+    case .reachable(let viaWiFi):
+      return viaWiFi
+    case .unreachable:
+      return false
+    }
+  }
+
+}
+
+// Reference: https://stackoverflow.com/questions/39558868/check-internet-connection-ios-10#answer-40574012
+internal final class Reachability: Updatable {
+
+  lazy private(set) var status: Observable<ReachabilityStatus> = self.latestStatus
+    .asObservable()
+    .filter { $0 != nil }
+    .map { $0! }
+    .share()
+  let latestStatus: Variable<ReachabilityStatus?> = Variable(nil)
+
+  func update() {
+
+    var zeroAddress = sockaddr_in()
+    zeroAddress.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+    zeroAddress.sin_family = sa_family_t(AF_INET)
+
+    guard let defaultRouteReachability = withUnsafePointer(to: &zeroAddress, {
+      $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+        SCNetworkReachabilityCreateWithAddress(nil, $0)
       }
+    }) else {
+      latestStatus.value = .unreachable
+      return
     }
-    
-    return true
-  }
-  
-  var isReachableViaWWAN: Bool {
-    // Check we're not on the simulator, we're REACHABLE and check we're on WWAN
-    return isRunningOnDevice && isReachableFlagSet && isOnWWANFlagSet
-  }
-  
-  var isReachableViaWiFi: Bool {
-    
-    // Check we're reachable
-    guard isReachableFlagSet else { return false }
-    
-    // If reachable we're reachable, but not on an iOS device (i.e. simulator), we must be on WiFi
-    guard isRunningOnDevice else { return true }
-    
-    // Check we're NOT on WWAN
-    return !isOnWWANFlagSet
-  }
-  
-  var description: String {
-    
-    let W = isRunningOnDevice ? (isOnWWANFlagSet ? "W" : "-") : "X"
-    let R = isReachableFlagSet ? "R" : "-"
-    let c = isConnectionRequiredFlagSet ? "c" : "-"
-    let t = isTransientConnectionFlagSet ? "t" : "-"
-    let i = isInterventionRequiredFlagSet ? "i" : "-"
-    let C = isConnectionOnTrafficFlagSet ? "C" : "-"
-    let D = isConnectionOnDemandFlagSet ? "D" : "-"
-    let l = isLocalAddressFlagSet ? "l" : "-"
-    let d = isDirectFlagSet ? "d" : "-"
-    
-    return "\(W)\(R) \(c)\(t)\(i)\(C)\(D)\(l)\(d)"
-  }
-}
 
-fileprivate extension Reachability {
-  
-  func reachabilityChanged() {
-    
-    let flags = reachabilityFlags
-    
-    guard previousFlags != flags else { return }
-    
-    let block = isReachable ? whenReachable : whenUnreachable
-    block?(self)
-    
-    self.notificationCenter.post(name: ReachabilityChangedNotification, object:self)
-    
-    previousFlags = flags
-  }
-  
-  var isOnWWANFlagSet: Bool {
-    #if os(iOS)
-      return reachabilityFlags.contains(.isWWAN)
-    #else
-      return false
-    #endif
-  }
-  var isReachableFlagSet: Bool {
-    return reachabilityFlags.contains(.reachable)
-  }
-  var isConnectionRequiredFlagSet: Bool {
-    return reachabilityFlags.contains(.connectionRequired)
-  }
-  var isInterventionRequiredFlagSet: Bool {
-    return reachabilityFlags.contains(.interventionRequired)
-  }
-  var isConnectionOnTrafficFlagSet: Bool {
-    return reachabilityFlags.contains(.connectionOnTraffic)
-  }
-  var isConnectionOnDemandFlagSet: Bool {
-    return reachabilityFlags.contains(.connectionOnDemand)
-  }
-  var isConnectionOnTrafficOrDemandFlagSet: Bool {
-    return !reachabilityFlags.intersection([.connectionOnTraffic, .connectionOnDemand]).isEmpty
-  }
-  var isTransientConnectionFlagSet: Bool {
-    return reachabilityFlags.contains(.transientConnection)
-  }
-  var isLocalAddressFlagSet: Bool {
-    return reachabilityFlags.contains(.isLocalAddress)
-  }
-  var isDirectFlagSet: Bool {
-    return reachabilityFlags.contains(.isDirect)
-  }
-  var isConnectionRequiredAndTransientFlagSet: Bool {
-    return reachabilityFlags.intersection([.connectionRequired, .transientConnection]) == [.connectionRequired, .transientConnection]
-  }
-  
-  var reachabilityFlags: SCNetworkReachabilityFlags {
-    
-    guard let reachabilityRef = reachabilityRef else { return SCNetworkReachabilityFlags() }
-    
-    var flags = SCNetworkReachabilityFlags()
-    let gotFlags = withUnsafeMutablePointer(to: &flags) {
-      SCNetworkReachabilityGetFlags(reachabilityRef, UnsafeMutablePointer($0))
+    var flags: SCNetworkReachabilityFlags = []
+    guard SCNetworkReachabilityGetFlags(defaultRouteReachability, &flags) else {
+      latestStatus.value = .unreachable
+      return
     }
-    
-    if gotFlags {
-      return flags
-    } else {
-      return SCNetworkReachabilityFlags()
+
+    if flags.contains(.reachable) == false {
+      // The target host is not reachable.
+      latestStatus.value = .unreachable
+    }
+    else if flags.contains(.isWWAN) == true {
+      // WWAN connections are OK if the calling application is using the CFNetwork APIs.
+      latestStatus.value = .reachable(viaWiFi: false)
+    }
+    else if flags.contains(.connectionRequired) == false {
+      // If the target host is reachable and no connection is required then we'll assume that you're on Wi-Fi...
+      latestStatus.value = .reachable(viaWiFi: true)
+    }
+    else if (flags.contains(.connectionOnDemand) == true || flags.contains(.connectionOnTraffic) == true) && flags.contains(.interventionRequired) == false {
+      // The connection is on-demand (or on-traffic) if the calling application is using the CFSocketStream or higher APIs and no [user] intervention is needed
+      latestStatus.value = .reachable(viaWiFi: true)
+    }
+    else {
+      latestStatus.value = .unreachable
     }
   }
+
 }

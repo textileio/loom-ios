@@ -112,7 +112,9 @@ public struct Configuration {
 
 public class SetSDK {
 
+  private static let triggerMinInterval: TimeInterval = 0.5
   private static let touchInterval: TimeInterval = 3600.0
+  internal static let internalEvents: [String] = ["app-active"]
 
   public static let instance: SetSDK = SetSDK()
 
@@ -157,7 +159,8 @@ public class SetSDK {
 
   internal lazy private(set) var permissionsManager: PermissionsManager = PermissionsManager(userInfo: self.latestUserInfo)
 
-  private var reachabilityService: ReachabilityService!
+  internal var reachability: Reachability!
+
   private var syncPoints: SyncPoints!
   private var syncActivities: SyncActivities!
   private var syncSketches: SyncSketches!
@@ -175,9 +178,11 @@ public class SetSDK {
     pendingDeviceToken.value = token
   }
 
+  // This should only be called by SetSDK+Notifications.
+  // All other cases should use pushReceived.onNext(()) which is throttled.
   internal func trigger(completionHandler: @escaping () -> Void = { _ in }) {
-    SetSDK.trackWithSegment(event: "Triggering SDK", data: ["running": SetSDK.instance.running])
-    guard SetSDK.instance.running else { return }
+    SetSDK.trackWithSegment(event: "Triggering SDK")
+    guard running else { return }
 
     self.updatables.forEach { $0.update() }
 
@@ -190,8 +195,7 @@ public class SetSDK {
 
   private var pendingContextEventIds: Set<String> = []
   internal func sendContextEvents(completionHandler: @escaping () -> Void) {
-    SetSDK.trackWithSegment(event: "Sending context events")
-    guard contextManager.latestStateCollection.value?.reachable != nil,
+    guard reachability.latestStatus.value?.reachable ?? false,
           let events = realm.value?.objects(RealmContextEvent.self),
           events.count > 0
       else {
@@ -220,7 +224,7 @@ public class SetSDK {
           self?.realm.value?.delete(bounds)
         }
       } catch {
-        SetSDK.trackWithSegment(event: "Error deleting events")
+        //
       }
       self?.pendingContextEventIds.subtract(Set(ids))
       completionHandler()
@@ -714,7 +718,6 @@ public class SetSDK {
       // Create sync objects to sync raw data to server (only synced remotely if config says to)
       //--------------------------------------------------------------------------------------
       syncPoints = SyncPoints(configuration: configuration)
-      updatables.append(syncPoints)
       syncActivities = SyncActivities(configuration: configuration)
 
       // Subscribe sync writers to the sketches we are interested in persisting
@@ -763,10 +766,16 @@ public class SetSDK {
       })
       .addDisposableTo(disposeBag)
 
-    // Add any Updatable things from the Configuration to updatables
+    // Add all Updatable things to updatables
     //--------------------------------------------------------------------------------------
+    updatables.append(reachability)
     updatables.append(configuration.activityRecordProvider)
     updatables.append(configuration.wifiVisitsProvider)
+    updatables.append(featureManager)
+    updatables.append(contextManager)
+    if configuration.usePersistence {
+      updatables.append(syncPoints)
+    }
 
     // Trigger features and models
     //--------------------------------------------------------------------------------------
@@ -775,7 +784,9 @@ public class SetSDK {
       locationData.map { _ in () },
       customEventsUpdates.map { _ in () },
       pushReceived.asObservable()
-    ]).share()
+    ])
+    .throttle(SetSDK.triggerMinInterval, scheduler: MainScheduler.instance)
+    .share()
 
     triggers.bind { [unowned self] _ in
       self.trigger()
@@ -784,11 +795,10 @@ public class SetSDK {
 
     // Handle post-trigger network work
     //--------------------------------------------------------------------------------------
-    reachabilityService = try! DefaultReachabilityService()
     let reachableAndTriggers = triggers
-      .withLatestFrom(reachabilityService.reachability) { $0 }
+      .withLatestFrom(reachability.status) { $0 }
       .map { _, reachabilityStatus -> Bool in
-        guard case .reachable = reachabilityStatus else { return false }
+        guard reachabilityStatus.reachable else { return false }
         return true
       }
       .share()
@@ -843,10 +853,6 @@ public class SetSDK {
     //--------------------------------------------------------------------------------------
     configuration.visitsProvider.start()
     configuration.wifiVisitsProvider.start()
-
-    featureManager.onNext { [weak self] state in
-      self?.contextManager.next(state)
-    }
   }
 
   private func createModelComponents() {
@@ -947,7 +953,6 @@ public class SetSDK {
     let featureCollection = realm.value?.object(ofType: RealmFeatureCollection.self, forPrimaryKey: "feature_state")
       .flatMap { SetFeatureCollection(persisted: $0) }
     featureManager = FeatureManager(featureCollection: featureCollection)
-    updatables.append(featureManager)
 
     // Create nets
     let durationFF5BinNetConfig = DurationFF5BinNetConfig()
@@ -978,16 +983,17 @@ public class SetSDK {
     let handlers: [ContextHandler] = realm.value?.objects(RealmContextHandler.self)
       .map { ContextHandler(persisted: $0) } ?? []
     contextManager = ContextManager(stateCollection: stateCollection, handlers: handlers)
+
+    // Create reachability
+    reachability = Reachability()
   }
 
   @objc private func applicationDidBecomeActive(_ notification: NSNotification) {
-    // active event will enter the event sketch before any downstream trigger actions
     customEventsSketch.add(event: "app-active", date: now)
-    trigger()
   }
 
   @objc private func applicationDidEnterBackground(_ notification: NSNotification) {
-    trigger()
+    pushReceived.onNext(())
   }
 
 }

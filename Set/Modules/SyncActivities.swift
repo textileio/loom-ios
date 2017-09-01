@@ -7,7 +7,6 @@ class SyncActivities {
   private let configuration: Configuration
   private let realm: Realm
   private let apiClient: SetAPIClient
-  private let reachabilityService: ReachabilityService
 
   private let disposeBag = DisposeBag()
 
@@ -18,7 +17,7 @@ class SyncActivities {
   private let MaxBatchSize = 100
   
   private lazy var syncActivitiesAction: Action<Void, Void> = Action(
-    enabledIf: self.reachabilityService.reachability.map { $0.reachable },
+    enabledIf: SetSDK.instance.reachability.status.map { $0.reachable },
     workFactory: { [unowned self] _ -> Observable<Void> in
       return self.syncActivities()
     }
@@ -28,7 +27,6 @@ class SyncActivities {
     self.configuration = configuration
     self.realm = try! Realm(configuration: configuration.realmConfig)
     self.apiClient = configuration.network.apiClient
-    reachabilityService = try! DefaultReachabilityService()
     
     let activities = realm.objects(RealmActivityRecord.self)
     Observable.of(collection: activities)
@@ -40,7 +38,7 @@ class SyncActivities {
   
   private func syncActivities() -> Observable<Void> {
     return Observable.just(realm.objects(RealmActivityRecord.self).filter("synced == false"))
-      .withLatestFrom(reachabilityService.reachability) { $0 }
+      .withLatestFrom(SetSDK.instance.reachability.status) { $0 }
       .flatMap { [weak self] activities, reachabilityStatus -> Observable<[RealmActivityRecord]> in
         guard let `self` = self else { return Observable.empty() }
         switch reachabilityStatus {

@@ -7,7 +7,6 @@ class SyncSketches {
   private let configuration: Configuration
   private let realm: Realm
   private let apiClient: SetAPIClient
-  private let reachabilityService: ReachabilityService
 
   private let disposeBag = DisposeBag()
 
@@ -18,17 +17,16 @@ class SyncSketches {
   private let MaxBatchSize = 50
 
   private lazy var syncSketchesAction: Action<Void, Void> = Action(
-    enabledIf: self.reachabilityService.reachability.map { $0.reachable },
+    enabledIf: SetSDK.instance.reachability.status.map { $0.reachable },
     workFactory: { [unowned self] _ -> Observable<Void> in
       return self.syncSketches()
-  }
+    }
   )
 
   init(configuration: Configuration) {
     self.configuration = configuration
     self.realm = try! Realm(configuration: configuration.realmConfig)
     self.apiClient = configuration.network.apiClient
-    reachabilityService = try! DefaultReachabilityService()
 
     let actions = realm.objects(SyncAction.self)
     Observable.of(collection: actions)
@@ -40,7 +38,7 @@ class SyncSketches {
 
   private func syncSketches() -> Observable<Void> {
     return Observable.just(realm.objects(SyncAction.self).sorted(byKeyPath: "created", ascending: true))
-      .withLatestFrom(reachabilityService.reachability) { $0 }
+      .withLatestFrom(SetSDK.instance.reachability.status) { $0 }
       .flatMap { [weak self] actions, reachabilityStatus -> Observable<[SyncAction]> in
         guard let `self` = self else { return Observable.empty() }
         switch reachabilityStatus {

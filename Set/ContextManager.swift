@@ -2,7 +2,7 @@ import Foundation
 import RxSwift
 import CoreLocation
 
-internal final class ContextManager {
+internal final class ContextManager: Updatable {
 
   lazy private(set) var events: Observable<ContextEvent> = self.latestEvent
     .asObservable()
@@ -320,9 +320,9 @@ internal final class ContextManager {
   }
 
   /// Generate current state from core and model output features.
-  func next(_ features: [String : SetFeature]) {
-    SetSDK.trackWithSegment(event: "ContextManager: next")
-    let lastState = latestStateCollection.value
+  func update() {
+    let features: [String: SetFeature] = SetSDK.instance.featureManager.state
+    let lastState: ContextStateCollection? = latestStateCollection.value
     var arrival: PlaceContextState?
     var earlyArrival: PlaceContextState?
     var normalArrival: PlaceContextState?
@@ -360,6 +360,8 @@ internal final class ContextManager {
     var background: ContextState?
 
     // Handle place states
+    //---------------------------------------------------------------------------------------
+
     if let currentPlace = getCurrentPlace() {
       let label = SetSDK.instance.labelsSketch.find(byAssociation: currentPlace.id).first.flatMap { $0.text }
       let place = Place(id: currentPlace.id, location: currentPlace.location, label: label)
@@ -436,6 +438,8 @@ internal final class ContextManager {
     }
 
     // Handle trip states
+    //---------------------------------------------------------------------------------------
+
     if let currentTrip = getCurrentTrip() {
       let label = SetSDK.instance.labelsSketch.find(byAssociation: currentTrip.id).first.flatMap { $0.text }
       let place = Place(id: currentTrip.id, location: currentTrip.location, label: label)
@@ -469,123 +473,141 @@ internal final class ContextManager {
     }
 
     // Handle network states
-    let reachability = features[FeatureType.reachabilityState.rawValue]
+    //---------------------------------------------------------------------------------------
 
     // Update wifi
-    if let reachability = reachability, reachability.intVector[0] == 1 {
+    if case .place = SetSDK.instance.wifiLocationState.currentState.value {
       let start: Date = lastState?.wifi?.bounds.rawBounds.start ?? now
       wifi = ContextState(name: "wifi", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
-    // Update cell
-    if let reachability = reachability, reachability.intVector[1] == 1 {
-      let start: Date = lastState?.cell?.bounds.rawBounds.start ?? now
-      cell = ContextState(name: "cell", bounds: .current(start: start, end: nil), confidence: 1)
-    }
+    if let reachability = features[FeatureType.reachabilityState.rawValue] {
 
-    // Update reachable
-    if let reachability = reachability, reachability.intVector[0] == 1 || reachability.intVector[1] == 1 {
-      let start: Date = lastState?.reachable?.bounds.rawBounds.start ?? now
-      reachable = ContextState(name: "reachable", bounds: .current(start: start, end: nil), confidence: 1)
+      // Update cell
+      if reachability.intVector[1] == 1 {
+        let start: Date = lastState?.cell?.bounds.rawBounds.start ?? now
+        cell = ContextState(name: "cell", bounds: .current(start: start, end: nil), confidence: 1)
+      }
+
+      // Update reachable
+      if reachability.intVector[0] == 1 || reachability.intVector[1] == 1 {
+        let start: Date = lastState?.reachable?.bounds.rawBounds.start ?? now
+        reachable = ContextState(name: "reachable", bounds: .current(start: start, end: nil), confidence: 1)
+      }
+
     }
 
     // Handle battery states
-    let battery = features[FeatureType.batteryState.rawValue]
+    //---------------------------------------------------------------------------------------
 
     // Update pluggedIn
-    if let battery = battery, battery.intVector[2] == 1 || battery.intVector[3] == 1 {
+    if let battery = features[FeatureType.batteryState.rawValue],
+       battery.intVector[2] == 1 || battery.intVector[3] == 1 {
       let start: Date = lastState?.pluggedIn?.bounds.rawBounds.start ?? now
       pluggedIn = ContextState(name: "pluggedIn", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
     // Handle activity states
-    let activity = features[FeatureType.activityState.rawValue]
+    //---------------------------------------------------------------------------------------
 
-    // Update stationary
-    if let activity = activity, activity.intVector[0] == 1 {
-      let start: Date = lastState?.stationary?.bounds.rawBounds.start ?? now
-      stationary = ContextState(name: "stationary", bounds: .current(start: start, end: nil), confidence: 1)
+    if let activity = features[FeatureType.activityState.rawValue] {
+
+      // Update stationary
+      if activity.intVector[0] == 1 {
+        let start: Date = lastState?.stationary?.bounds.rawBounds.start ?? now
+        stationary = ContextState(name: "stationary", bounds: .current(start: start, end: nil), confidence: 1)
+      }
+
+      // Update moving
+      if activity.intVector[0] == 0 {
+        let start: Date = lastState?.moving?.bounds.rawBounds.start ?? now
+        moving = ContextState(name: "moving", bounds: .current(start: start, end: nil), confidence: 1)
+      }
+
+      // Update walking
+      if activity.intVector[1] == 1 {
+        let start: Date = lastState?.walking?.bounds.rawBounds.start ?? now
+        walking = ContextState(name: "walking", bounds: .current(start: start, end: nil), confidence: 1)
+      }
+
+      // Update running
+      if activity.intVector[2] == 1 {
+        let start: Date = lastState?.running?.bounds.rawBounds.start ?? now
+        running = ContextState(name: "running", bounds: .current(start: start, end: nil), confidence: 1)
+      }
+
+      // Update automotive
+      if activity.intVector[3] == 1 {
+        let start: Date = lastState?.automotive?.bounds.rawBounds.start ?? now
+        automotive = ContextState(name: "automotive", bounds: .current(start: start, end: nil), confidence: 1)
+      }
+
+      // Update cycling
+      if activity.intVector[4] == 1 {
+        let start: Date = lastState?.cycling?.bounds.rawBounds.start ?? now
+        cycling = ContextState(name: "cycling", bounds: .current(start: start, end: nil), confidence: 1)
+      }
+
     }
 
-    // Update moving
-    if let activity = activity, activity.intVector[0] == 0 {
-      let start: Date = lastState?.moving?.bounds.rawBounds.start ?? now
-      moving = ContextState(name: "moving", bounds: .current(start: start, end: nil), confidence: 1)
-    }
-
-    // Update walking
-    if let activity = activity, activity.intVector[1] == 1 {
-      let start: Date = lastState?.walking?.bounds.rawBounds.start ?? now
-      walking = ContextState(name: "walking", bounds: .current(start: start, end: nil), confidence: 1)
-    }
-
-    // Update running
-    if let activity = activity, activity.intVector[2] == 1 {
-      let start: Date = lastState?.running?.bounds.rawBounds.start ?? now
-      running = ContextState(name: "running", bounds: .current(start: start, end: nil), confidence: 1)
-    }
-
-    // Update automotive
-    if let activity = activity, activity.intVector[3] == 1 {
-      let start: Date = lastState?.automotive?.bounds.rawBounds.start ?? now
-      automotive = ContextState(name: "automotive", bounds: .current(start: start, end: nil), confidence: 1)
-    }
-
-    // Update cycling
-    if let activity = activity, activity.intVector[4] == 1 {
-      let start: Date = lastState?.cycling?.bounds.rawBounds.start ?? now
-      cycling = ContextState(name: "cycling", bounds: .current(start: start, end: nil), confidence: 1)
-    }
-
-    // Handle day of week states
-    let isWeekend = features[FeatureType.isWeekend.rawValue]
+    // Handle day-of-week states
+    //---------------------------------------------------------------------------------------
 
     // Update weekend
-    if let isWeekend = isWeekend, isWeekend.intVector[0] == 1 {
+    if let isWeekend = features[FeatureType.isWeekend.rawValue],
+       isWeekend.intVector[0] == 1 {
       let start: Date = lastState?.weekend?.bounds.rawBounds.start ?? now
       weekend = ContextState(name: "weekend", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
-    // Handle part of day states
-    let partOfDay = features[FeatureType.partOfDay.rawValue]
+    // Handle part-of-day states
+    //---------------------------------------------------------------------------------------
 
-    // Update morning
-    if let partOfDay = partOfDay, partOfDay.intVector[0] == 1 {
-      let start: Date = lastState?.morning?.bounds.rawBounds.start ?? now
-      morning = ContextState(name: "morning", bounds: .current(start: start, end: nil), confidence: 1)
+    if let partOfDay = features[FeatureType.partOfDay.rawValue] {
+
+      // Update morning
+      if partOfDay.intVector[0] == 1 {
+        let start: Date = lastState?.morning?.bounds.rawBounds.start ?? now
+        morning = ContextState(name: "morning", bounds: .current(start: start, end: nil), confidence: 1)
+      }
+
+      // Update afternoon
+      if partOfDay.intVector[1] == 1 {
+        let start: Date = lastState?.afternoon?.bounds.rawBounds.start ?? now
+        afternoon = ContextState(name: "afternoon", bounds: .current(start: start, end: nil), confidence: 1)
+      }
+
+      // Update evening
+      if partOfDay.intVector[2] == 1 {
+        let start: Date = lastState?.evening?.bounds.rawBounds.start ?? now
+        evening = ContextState(name: "evening", bounds: .current(start: start, end: nil), confidence: 1)
+      }
+
+      // Update night
+      if partOfDay.intVector[3] == 1 {
+        let start: Date = lastState?.night?.bounds.rawBounds.start ?? now
+        night = ContextState(name: "night", bounds: .current(start: start, end: nil), confidence: 1)
+      }
+
     }
 
-    // Update afternoon
-    if let partOfDay = partOfDay, partOfDay.intVector[1] == 1 {
-      let start: Date = lastState?.afternoon?.bounds.rawBounds.start ?? now
-      afternoon = ContextState(name: "afternoon", bounds: .current(start: start, end: nil), confidence: 1)
-    }
+    // Handle app-state states
+    //---------------------------------------------------------------------------------------
 
-    // Update evening
-    if let partOfDay = partOfDay, partOfDay.intVector[2] == 1 {
-      let start: Date = lastState?.evening?.bounds.rawBounds.start ?? now
-      evening = ContextState(name: "evening", bounds: .current(start: start, end: nil), confidence: 1)
-    }
+    if let appInForeground = features[FeatureType.appInForeground.rawValue] {
 
-    // Update night
-    if let partOfDay = partOfDay, partOfDay.intVector[3] == 1 {
-      let start: Date = lastState?.night?.bounds.rawBounds.start ?? now
-      night = ContextState(name: "night", bounds: .current(start: start, end: nil), confidence: 1)
-    }
+      // Update foreground
+      if appInForeground.intVector[0] == 1 {
+        let start: Date = lastState?.foreground?.bounds.rawBounds.start ?? now
+        foreground = ContextState(name: "foreground", bounds: .current(start: start, end: nil), confidence: 1)
+      }
 
-    // Handle app state states
-    let appInForeground = features[FeatureType.appInForeground.rawValue]
+      // Update background
+      if appInForeground.intVector[0] == 0 {
+        let start: Date = lastState?.background?.bounds.rawBounds.start ?? now
+        background = ContextState(name: "background", bounds: .current(start: start, end: nil), confidence: 1)
+      }
 
-    // Update foreground
-    if let appInForeground = appInForeground, appInForeground.intVector[0] == 1 {
-      let start: Date = lastState?.foreground?.bounds.rawBounds.start ?? now
-      foreground = ContextState(name: "foreground", bounds: .current(start: start, end: nil), confidence: 1)
-    }
-
-    // Update background
-    if let appInForeground = appInForeground, appInForeground.intVector[0] == 0 {
-      let start: Date = lastState?.background?.bounds.rawBounds.start ?? now
-      background = ContextState(name: "background", bounds: .current(start: start, end: nil), confidence: 1)
     }
 
     latestStateCollection.value = ContextStateCollection(id: "context_state",
@@ -789,7 +811,6 @@ internal final class ContextManager {
   }
 
   private func matchHandlers() {
-    SetSDK.trackWithSegment(event: "ContextManager: matching")
     guard let state = latestStateCollection.value else { return }
 
     // Check each handler for a current or delayed match
@@ -806,7 +827,6 @@ internal final class ContextManager {
       }
 
       if hasMatch {
-        SetSDK.trackWithSegment(event: "ContextManager: matched: \(id)")
         updated.matchCount += 1
 
         // Handle timing
@@ -864,7 +884,6 @@ internal final class ContextManager {
     if let callback = registry[handler.id] {
       callback(event)
     }
-    SetSDK.trackWithSegment(event: "ContextManager: trigger: \(eventType.description)")
     latestEvent.value = event
   }
 }
