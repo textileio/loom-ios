@@ -20,7 +20,7 @@ class SyncedActivityRecordProvider: ActivityRecordProvider {
 
   func queryActivityStarting(from start: Date, to end: Date, forceUpdate: Bool, withHandler handler: @escaping (ArraySlice<ActivityRecord>) -> Void) {
     if forceUpdate {
-      query() { [unowned self] in
+      query { [unowned self] in
         handler(self.getResults(from: start, to: end))
       }
     } else {

@@ -828,6 +828,17 @@ public class SetSDK {
       })
       .disposed(by: disposeBag)
 
+    // Add application state listeners
+    //--------------------------------------------------------------------------------------
+    NotificationCenter.default.addObserver(self,
+                                           selector:#selector(applicationDidBecomeActive(_:)),
+                                           name:NSNotification.Name.UIApplicationDidBecomeActive,
+                                           object: nil)
+    NotificationCenter.default.addObserver(self,
+                                           selector:#selector(applicationDidEnterBackground(_:)),
+                                           name:NSNotification.Name.UIApplicationDidEnterBackground,
+                                           object: nil)
+
     // Start the visits provider
     //--------------------------------------------------------------------------------------
     configuration.visitsProvider.start()
@@ -968,4 +979,13 @@ public class SetSDK {
       .map { ContextHandler(persisted: $0) } ?? []
     contextManager = ContextManager(stateCollection: stateCollection, handlers: handlers)
   }
+
+  @objc private func applicationDidBecomeActive(_ notification: NSNotification) {
+    trigger()
+  }
+
+  @objc private func applicationDidEnterBackground(_ notification: NSNotification) {
+    trigger()
+  }
+
 }

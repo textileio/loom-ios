@@ -60,7 +60,7 @@ class SetAPIClient {
     return configuration.network.request(.uploadContextEvents(clientId: configuration.clientId, userId: configuration.userId, eventsJSON: eventsJSON))
       .filterSuccessfulStatusCodes()
       .map { _ in return events }
-      .catchError { error -> Observable<[RealmContextEvent]> in
+      .catchError { _ -> Observable<[RealmContextEvent]> in
         // Returned events will be deleted, so return empty and try again next time
         return Observable.just([])
       }
