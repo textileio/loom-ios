@@ -33,7 +33,7 @@ class WifiLocations: Sketch {
         // UPDATE
         wifiLocations[idx].recordDate = input.recordDate
         update.changed.insert(wifiLocations[idx])
-      } else if let inputId = input.clusterId, exists.clusterId == nil {
+      } else if input.clusterId != nil, exists.clusterId == nil {
         // Given an input with a known Cluster but we've only ever seen it without before
         // MERGE
 
