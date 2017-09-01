@@ -982,7 +982,7 @@ public class SetSDK {
 
   @objc private func applicationDidBecomeActive(_ notification: NSNotification) {
     // active event will enter the event sketch before any downstream trigger actions
-    customEventsSketch.add(event: "app-active", date: nowProvider())
+    customEventsSketch.add(event: "app-active", date: now)
     trigger()
   }
 
