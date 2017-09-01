@@ -72,7 +72,7 @@ class Durations: Histograms {
 
    - Returns: A Double representing the rank percentile.
    */
-  public func rankTotalDurationPercentile(forId id: String) -> Double? {
+  public func rankTotalDurationPercentile(forId id: String, limitTo top: Int?) -> Double? {
     guard let target = find(byAssociation: id) else { return nil }
     // Crude estimate of the sum of the sum of values in all bins
     let targetSumDuration = target.bins.map { Double($0.count) * $0.center }.reduce(0, +)
@@ -82,6 +82,13 @@ class Durations: Histograms {
       if histSumDuration <= targetSumDuration {
         countLower += 1
       }
+    }
+    // pins the fraction to a stable denominator
+    if let top = top {
+      if countLower + top < histograms.count {
+        return 0.0
+      }
+      return Double(countLower - (histograms.count - top)) / Double(top)
     }
     return Double(countLower) / Double(histograms.count)
   }
