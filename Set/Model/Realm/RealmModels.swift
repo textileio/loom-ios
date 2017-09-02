@@ -731,6 +731,7 @@ class RealmContextEvent: Object {
   dynamic var type: String = ""
   dynamic var created: Date = Date()
   dynamic var bounds: RealmBounds?
+  dynamic var pending: Bool = false
 
   override static func primaryKey() -> String? {
     return "id"

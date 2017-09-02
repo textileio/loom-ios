@@ -1458,7 +1458,7 @@ extension ContextHandler: Persistable {
   }
 }
 
-fileprivate func persistableConditions(from conditions: [Condition], parentId: String) -> List<RealmCondition> {
+private func persistableConditions(from conditions: [Condition], parentId: String) -> List<RealmCondition> {
   let list = List<RealmCondition>()
   for (i, entry) in conditions.enumerated() {
     let model = entry.persistableRepresentation

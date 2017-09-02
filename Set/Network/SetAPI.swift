@@ -5,13 +5,12 @@ enum SetAPI {
   case registerUser(clientId: String, userId: String)
   case createUser(clientId: String)
   case registerDeviceToken(clientId: String, userId: String, deviceToken: String)
-  case touchUser(clientId: String, userId: String)
   case refreshToken(expiredToken: String, refreshToken: String)
   case uploadContextEvents(clientId: String, userId: String, eventsJSON: [[String : Any]])
   case uploadPoints(clientId: String, userId: String, pointsJSON: [[String: Any]])
   case uploadWifi(clientId: String, userId: String, wifiJSON: [[String: Any]])
   case uploadActivities(clientId: String, userId: String, recordsJSON: [[String: Any]])
-  case getRecipes(clientId: String, userId: String)
+  case getContextHandlers(clientId: String, userId: String)
   case getPoints(clientId: String, userId: String, start: Date, stop: Date)
   case getWifi(clientId: String, userId: String, start: Date, stop: Date)
   case getActivities(clientId: String, userId: String, start: Date, stop: Date)
@@ -37,11 +36,9 @@ extension SetAPI {
       return "/applications/\(clientId)/users/register"
     case .registerDeviceToken(let clientId, let userId, _):
       return "/applications/\(clientId)/users/\(userId)/deviceToken"
-    case .touchUser(let clientId, let userId):
-      return "/applications/\(clientId)/users/\(userId)/touch"
     case .refreshToken:
       return "/auth/access_token"
-    case .getRecipes(let clientId, let userId):
+    case .getContextHandlers(let clientId, let userId):
       return "/applications/\(clientId)/users/\(userId)/recipes"
     case .uploadContextEvents(let clientId, let userId, _):
       return "/applications/\(clientId)/users/\(userId)/recipes/events"
@@ -60,9 +57,9 @@ extension SetAPI {
     switch self {
     case .registerUser, .registerDeviceToken, .uploadContextEvents, .uploadPoints, .uploadWifi, .uploadActivities:
       return .put
-    case .registerClient, .createUser, .touchUser, .refreshToken, .syncSketches:
+    case .registerClient, .createUser, .refreshToken, .syncSketches:
       return .post
-    case .getRecipes, .getPoints, .getWifi, .getActivities:
+    case .getContextHandlers, .getPoints, .getWifi, .getActivities:
       return .get
     }
   }
@@ -79,7 +76,7 @@ extension SetAPI {
       return [
         "id": userId
       ]
-    case .createUser, .touchUser:
+    case .createUser:
       return nil
     case .refreshToken(let expiredToken, let refreshToken):
       return [
@@ -107,7 +104,7 @@ extension SetAPI {
       return [
         "activities": recordsJSON
       ]
-    case .getRecipes:
+    case .getContextHandlers:
       return nil
     case .getPoints(_, _, let start, let stop):
       return [
@@ -146,7 +143,7 @@ extension SetAPI {
       return .none
     case .registerUser, .createUser:
       return .client
-    case .registerDeviceToken, .touchUser, .uploadContextEvents, .uploadPoints, .uploadWifi, .getWifi, .getRecipes, .getPoints, .uploadActivities, .getActivities, .syncSketches:
+    case .registerDeviceToken, .uploadContextEvents, .uploadPoints, .uploadWifi, .getWifi, .getContextHandlers, .getPoints, .uploadActivities, .getActivities, .syncSketches:
       return .user
     default:
       return .none
