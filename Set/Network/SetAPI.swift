@@ -132,6 +132,8 @@ extension SetAPI {
     switch self {
     case .registerClient, .registerUser, .createUser, .refreshToken:
       return futureExpiringTokenFromData(stubbedResponse("Token"))
+    case .getContextHandlers:
+      return "[]".utf8Encoded
     default:
       return "".utf8Encoded
     }
