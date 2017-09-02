@@ -4,21 +4,16 @@ import UIKit
 internal struct FeatureGenerator {
 
   static func activityState(name: String) -> SetFeature? {
+    guard let latestRecord = SetSDK.instance.configuration.activityRecordProvider.activityRecords.last
+      else { return nil }
+    let vector = latestRecord.activity.encode()
 
-    // TODO: let's discuss how to do this with LocationState
-    // Issue #177
-
-//    let currentActivity = SetSDK.instance.location.value?.activityType
-//    guard let activity = currentActivity else { return nil }
-//    let vector = activity.encode()
-//
-//    return SetFeature(name: name,
-//                      created: now,
-//                      header: ["stationary", "walking", "running", "auto", "cycling"],
-//                      values: vector,
-//                      vector: vector,
-//                      version: 1)
-    return nil
+    return SetFeature(name: name,
+                      created: now,
+                      header: ["stationary", "walking", "running", "auto", "cycling"],
+                      values: vector,
+                      vector: vector,
+                      version: 1)
   }
 
   /**
