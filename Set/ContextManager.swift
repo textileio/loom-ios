@@ -769,22 +769,24 @@ internal final class ContextManager: Updatable {
   }
 
   private func match(placeType: PlaceType, place: Place?) -> Bool {
-    guard let place = place else { return false }
     switch placeType {
     case .any: break
     case .location(let target): // This should work whether we're on wifi or have gps location
       // When on wifi, location might be null, in which case this will return false
-      guard let location = place.location else { return false }
+      guard let place = place,
+            let location = place.location else { return false }
       let coordinate = CLLocation(latitude: location.latitude, longitude: location.longitude)
       if target.distance(from: coordinate) > 100 {
         return false
       }
     case .home:
-      guard let labels = SetSDK.instance.labelsSketch,
+      guard let place = place,
+            let labels = SetSDK.instance.labelsSketch,
             labels.find(byText: "home", byAssociation: place.id).first != nil
         else { return false }
     case .work:
-      guard let labels = SetSDK.instance.labelsSketch,
+      guard let place = place,
+            let labels = SetSDK.instance.labelsSketch,
             labels.find(byText: "work", byAssociation: place.id).first != nil
         else { return false }
     }
