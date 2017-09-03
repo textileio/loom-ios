@@ -2,7 +2,7 @@ import RealmSwift
 import RxSwift
 import UIKit
 
-class SyncSketches {
+class SyncSketches: Updatable {
 
   private let configuration: Configuration
   private let realm: Realm
@@ -23,17 +23,14 @@ class SyncSketches {
     }
   )
 
+  func update() {
+    syncSketchesAction.execute()
+  }
+
   init(configuration: Configuration) {
     self.configuration = configuration
     self.realm = try! Realm(configuration: configuration.realmConfig)
     self.apiClient = configuration.network.apiClient
-
-    let actions = realm.objects(SyncAction.self)
-    Observable.of(collection: actions)
-      .subscribe(onNext: { [weak self]  _ in
-        self?.syncSketchesAction.execute()
-      })
-      .addDisposableTo(disposeBag)
   }
 
   private func syncSketches() -> Observable<Void> {

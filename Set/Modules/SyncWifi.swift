@@ -2,7 +2,7 @@ import RealmSwift
 import RxSwift
 import UIKit
 
-class SyncWifi {
+class SyncWifi: Updatable {
 
   private let configuration: Configuration
   private let realm: Realm
@@ -23,17 +23,14 @@ class SyncWifi {
     }
   )
 
+  func update() {
+    syncWifiAction.execute()
+  }
+
   init(configuration: Configuration) {
     self.configuration = configuration
     self.realm = try! Realm(configuration: configuration.realmConfig)
     self.apiClient = configuration.network.apiClient
-
-    let wifi = realm.objects(RealmWifiVisitsEvent.self)
-    Observable.of(collection: wifi)
-      .subscribe(onNext: { [weak self]  _ in
-        self?.syncWifiAction.execute()
-      })
-      .addDisposableTo(disposeBag)
   }
 
   private func syncWifi() -> Observable<Void> {

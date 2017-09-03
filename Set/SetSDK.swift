@@ -661,17 +661,13 @@ public class SetSDK {
       contextManager.handlerUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       contextManager.events.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
-      // Create sync objects to sync raw data to server (only synced remotely if config says to)
-      //--------------------------------------------------------------------------------------
-      syncPoints = SyncPoints(configuration: configuration)
-      syncActivities = SyncActivities(configuration: configuration)
-
       // Subscribe sync writers to the sketches we are interested in persisting
       //--------------------------------------------------------------------------------------
       let syncer = RealmSyncer(realm: realm)
 
       // Refresh sketches that have a Persistable representation
       syncer.refresh(actionsFor: Cluster.self)
+      syncer.refresh(actionsFor: WifiLocation.self)
 
       // Persist sync actions to local storage
       transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
@@ -682,9 +678,12 @@ public class SetSDK {
       // TODO: sync labels. Issue #225
       // labelsSketchUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
 
-      // Persist sketches to remote storage, only synced remotely if config says to
-      syncSketches = SyncSketches(configuration: configuration)
+      // Create sync objects to sync raw data to server (only synced remotely if config says to)
+      //--------------------------------------------------------------------------------------
+      syncPoints = SyncPoints(configuration: configuration)
       syncWifi = SyncWifi(configuration: configuration)
+      syncActivities = SyncActivities(configuration: configuration)
+      syncSketches = SyncSketches(configuration: configuration)
     }
 
     // Feed some internal properties to expose data to the Dashboard app
@@ -722,6 +721,9 @@ public class SetSDK {
     updatables.append(dwellTimePrediction)
     if configuration.usePersistence {
       updatables.append(syncPoints)
+      updatables.append(syncWifi)
+      updatables.append(syncActivities)
+      updatables.append(syncSketches)
     }
 
     // Trigger features and models

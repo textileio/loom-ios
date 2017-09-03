@@ -2,7 +2,7 @@ import RealmSwift
 import RxSwift
 import UIKit
 
-class SyncActivities {
+class SyncActivities: Updatable {
 
   private let configuration: Configuration
   private let realm: Realm
@@ -22,18 +22,15 @@ class SyncActivities {
       return self.syncActivities()
     }
   )
+
+  func update() {
+    syncActivitiesAction.execute()
+  }
   
   init(configuration: Configuration) {
     self.configuration = configuration
     self.realm = try! Realm(configuration: configuration.realmConfig)
     self.apiClient = configuration.network.apiClient
-    
-    let activities = realm.objects(RealmActivityRecord.self)
-    Observable.of(collection: activities)
-      .subscribe(onNext: { [weak self]  _ in
-        self?.syncActivitiesAction.execute()
-      })
-      .addDisposableTo(disposeBag)
   }
   
   private func syncActivities() -> Observable<Void> {
