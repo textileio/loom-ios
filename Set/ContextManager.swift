@@ -768,9 +768,13 @@ internal final class ContextManager: Updatable {
     }
   }
 
-  private func match(placeType: PlaceType, place: Place?) -> Bool {
+  private func match(placeType: PlaceType, place: Place?, ignoreNilPlaceWithAnyType: Bool = false) -> Bool {
     switch placeType {
-    case .any: break
+    case .any:
+      if ignoreNilPlaceWithAnyType {
+        break
+      }
+      guard place != nil else { return false }
     case .location(let target): // This should work whether we're on wifi or have gps location
       // When on wifi, location might be null, in which case this will return false
       guard let place = place,
@@ -796,7 +800,7 @@ internal final class ContextManager: Updatable {
   private func match(tripType: TripType, from: PlaceType, to: PlaceType, trip: Trip?) -> Bool {
     guard let trip = trip,
           match(placeType: from, place: trip.start),
-          match(placeType: to, place: trip.end)
+          match(placeType: to, place: trip.end, ignoreNilPlaceWithAnyType: true)
       else { return false }
     switch tripType {
     case .any: break
