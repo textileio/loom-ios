@@ -23,11 +23,9 @@ public extension SetSDK {
     }
     if userInfo["recipesAvailable"] as? Bool == true {
       SetSDK.trackWithSegment(event: "Silent push: recipes")
-      SetSDK.instance.getRemoteContextHandlers {
-        SetSDK.instance.trigger {
-          SetSDK.trackWithSegment(event: "Calling completionHandler")
-          completionHandler(.newData)
-        }
+      SetSDK.instance.trigger(true) {
+        SetSDK.trackWithSegment(event: "Calling completionHandler")
+        completionHandler(.newData)
       }
     } else {
       SetSDK.trackWithSegment(event: "Silent push: keepalive")

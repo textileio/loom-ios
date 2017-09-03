@@ -3,8 +3,8 @@ import RxSwift
 
 extension SetSDK {
 
-  internal func getRemoteContextHandlers(force: Bool = false, completion: @escaping () -> Void = { _ in }) {
-    if !force {
+  internal func checkRemoteContextHandlers(forceGet: Bool = false, completion: @escaping () -> Void = { _ in }) {
+    if !forceGet {
       let lastSeen = latestUserInfo.value.lastSeen ?? Date.longAgo
       guard now.timeIntervalSince(lastSeen) > SetSDK.touchInterval else {
         return completion()
@@ -57,18 +57,6 @@ extension SetSDK {
         completion()
       })
       .disposed(by: disposeBag)
-  }
-
-  internal func getPoints() -> Observable<([Point], RealmChangeset?)> {
-    return realm.asObservable()
-      .filter { $0 != nil }
-      .map { $0! }
-      .flatMap { realm in
-        Observable.changeset(ofCollection: realm.objects(RealmPoint.self))
-      }
-      .map { (points, changeset) in
-        return (points.map { Point(persisted: $0) }, changeset)
-      }
   }
 
 }

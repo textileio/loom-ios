@@ -181,12 +181,12 @@ public class SetSDK {
 
   // This should only be called by SetSDK+Notifications.
   // All other cases should use pushReceived.onNext(()) which is throttled.
-  internal func trigger(completion: @escaping () -> Void = { _ in }) {
+  internal func trigger(_ forceGetRemoteContextHandlers: Bool = false, completion: @escaping () -> Void = { _ in }) {
     SetSDK.trackWithSegment(event: "Triggering SDK")
     guard running else { return }
 
-    // Check remote handlers (limits to once per hour)
-    getRemoteContextHandlers {
+    // Check remote handlers
+    checkRemoteContextHandlers(forceGet: forceGetRemoteContextHandlers) {
 
       // Update components
       self.updatables.forEach { $0.update() }
