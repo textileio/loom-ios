@@ -112,8 +112,8 @@ public struct Configuration {
 
 public class SetSDK {
 
-  private static let triggerMinInterval: TimeInterval = 0.5
-  private static let touchInterval: TimeInterval = 3600.0
+  private static let triggerMinInterval: TimeInterval = 1.0
+  internal static let touchInterval: TimeInterval = 3600.0
   internal static let internalEvents: [String] = ["app-active"]
 
   public static let instance: SetSDK = SetSDK()
@@ -144,11 +144,12 @@ public class SetSDK {
 
   internal var contextManager: ContextManager!
 
+  internal var dwellTimePrediction: DwellTimePrediction!
+
   internal let pendingDeviceToken: Variable<String?> = Variable(nil)
   internal let latestUserInfo: Variable<UserInfo> = Variable(UserInfo())
   internal let places: Variable<(Set<Cluster>, SketchUpdate<Cluster>)?> = Variable(nil)
   internal let latestTransition: Variable<(Transition, (Cluster, Cluster))?> = Variable(nil)
-  internal let currentDwellTime: Variable<DurationPredictionBounds?> = Variable(nil)
   internal let locationEnabled = Variable(false)
 
   internal var realm: Variable<Realm?> = Variable(nil)
@@ -180,82 +181,26 @@ public class SetSDK {
 
   // This should only be called by SetSDK+Notifications.
   // All other cases should use pushReceived.onNext(()) which is throttled.
-  internal func trigger(completionHandler: @escaping () -> Void = { _ in }) {
+  internal func trigger(_ forceGetRemoteContextHandlers: Bool = false, completion: @escaping () -> Void = { _ in }) {
     SetSDK.trackWithSegment(event: "Triggering SDK")
     guard running else { return }
 
-    self.updatables.forEach { $0.update() }
+    // Check remote handlers
+    checkRemoteContextHandlers(forceGet: forceGetRemoteContextHandlers) {
 
-    // Update current dwell time
-    self.currentDwellTime.value = SetSDK.getDwellTimeDuration()
+      // Update components
+      self.updatables.forEach { $0.update() }
 
-    // Send any pending context events to server
-    self.sendContextEvents(completionHandler: completionHandler)
-  }
-
-  private var pendingContextEventIds: Set<String> = []
-  internal func sendContextEvents(completionHandler: @escaping () -> Void) {
-    guard reachability.latestStatus.value?.reachable ?? false,
-          let events = realm.value?.objects(RealmContextEvent.self),
-          events.count > 0
-      else {
-      completionHandler()
-      return
+      // Send any pending context events to server
+      self.uploadContextEvents(completion: completion)
     }
-
-    let newEvents = Array(events).filter { [weak self] event in
-      !(self?.pendingContextEventIds.contains(event.id) ?? true)
-    }
-    guard newEvents.count > 0 else {
-      completionHandler()
-      return
-    }
-    newEvents.map { $0.id }.forEach {
-      pendingContextEventIds.insert($0)
-    }
-
-    apiClient.uploadContextEvents(events: newEvents).subscribe(onNext: { [weak self] events in
-      SetSDK.trackWithSegment(event: "Sent context events")
-      let ids = events.map { $0.id }
-      let bounds: [RealmBounds] = events.map { $0.bounds }.flatMap { $0 }
-      do {
-        try self?.realm.value?.safeWrite {
-          self?.realm.value?.delete(events)
-          self?.realm.value?.delete(bounds)
-        }
-      } catch {
-        //
-      }
-      self?.pendingContextEventIds.subtract(Set(ids))
-      completionHandler()
-    }).disposed(by: disposeBag)
-  }
-
-  internal func getRecipes(completionHandler: @escaping () -> Void) {
-    apiClient.getRecipes().subscribe(onNext: { [weak self] handlers in
-      SetSDK.trackWithSegment(event: "Got recipes")
-      self?.contextManager.registerRemoteHandlers(handlers: handlers)
-      completionHandler()
-    }).disposed(by: disposeBag)
-  }
-
-  internal func getPoints() -> Observable<([Point], RealmChangeset?)> {
-    return realm.asObservable()
-      .filter { $0 != nil }
-      .map { $0! }
-      .flatMap { realm in
-        Observable.changeset(ofCollection: realm.objects(RealmPoint.self))
-      }
-      .map { (points, changeset) in
-        return (points.map { Point(persisted: $0) }, changeset)
-      }
   }
 
   /**
    Start the SetSDK
 
    - parameter configuration: a Configuration settings object
-   - parameter completionHandler: startup callback
+   - parameter completion: startup callback
 
    Example:
 
@@ -349,6 +294,7 @@ public class SetSDK {
     syncWifi = nil
     featureManager = nil
     contextManager = nil
+    dwellTimePrediction = nil
     disposeBag = DisposeBag()
     running = false
   }
@@ -715,17 +661,13 @@ public class SetSDK {
       contextManager.handlerUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       contextManager.events.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
-      // Create sync objects to sync raw data to server (only synced remotely if config says to)
-      //--------------------------------------------------------------------------------------
-      syncPoints = SyncPoints(configuration: configuration)
-      syncActivities = SyncActivities(configuration: configuration)
-
       // Subscribe sync writers to the sketches we are interested in persisting
       //--------------------------------------------------------------------------------------
       let syncer = RealmSyncer(realm: realm)
 
       // Refresh sketches that have a Persistable representation
       syncer.refresh(actionsFor: Cluster.self)
+      syncer.refresh(actionsFor: WifiLocation.self)
 
       // Persist sync actions to local storage
       transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
@@ -736,9 +678,12 @@ public class SetSDK {
       // TODO: sync labels. Issue #225
       // labelsSketchUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
 
-      // Persist sketches to remote storage, only synced remotely if config says to
-      syncSketches = SyncSketches(configuration: configuration)
+      // Create sync objects to sync raw data to server (only synced remotely if config says to)
+      //--------------------------------------------------------------------------------------
+      syncPoints = SyncPoints(configuration: configuration)
       syncWifi = SyncWifi(configuration: configuration)
+      syncActivities = SyncActivities(configuration: configuration)
+      syncSketches = SyncSketches(configuration: configuration)
     }
 
     // Feed some internal properties to expose data to the Dashboard app
@@ -773,8 +718,12 @@ public class SetSDK {
     updatables.append(configuration.wifiVisitsProvider)
     updatables.append(featureManager)
     updatables.append(contextManager)
+    updatables.append(dwellTimePrediction)
     if configuration.usePersistence {
       updatables.append(syncPoints)
+      updatables.append(syncWifi)
+      updatables.append(syncActivities)
+      updatables.append(syncSketches)
     }
 
     // Trigger features and models
@@ -795,20 +744,12 @@ public class SetSDK {
 
     // Handle post-trigger network work
     //--------------------------------------------------------------------------------------
-    let reachableAndTriggers = triggers
-      .withLatestFrom(reachability.status) { $0 }
-      .map { _, reachabilityStatus -> Bool in
-        guard reachabilityStatus.reachable else { return false }
-        return true
-      }
-      .share()
 
     // Send device token changes to the server
-    Observable.combineLatest(reachableAndTriggers, pendingDeviceToken.asObservable())
-      .filter { [weak self] reachable, token in
+    Observable.combineLatest(triggers, pendingDeviceToken.asObservable())
+      .filter { [weak self] _, token in
         guard let token = token,
-              token != self?.latestUserInfo.value.deviceToken,
-              reachable
+              token != self?.latestUserInfo.value.deviceToken
           else { return false }
         return true
       }
@@ -820,21 +761,6 @@ public class SetSDK {
       }
       .subscribe(onNext: { [unowned self] token in
         self.latestUserInfo.value = self.latestUserInfo.value.update(deviceToken: token)
-      })
-      .disposed(by: disposeBag)
-
-    // Touch the server-side user every hour
-    reachableAndTriggers
-      .filter { [weak self] reachable in
-        guard reachable else { return false }
-        guard let lastSeen = self?.latestUserInfo.value.lastSeen else { return true }
-        return now.timeIntervalSince(lastSeen) > SetSDK.touchInterval
-      }
-      .flatMap { [weak self] _ -> Observable<Void> in
-        return self?.apiClient.touchUser() ?? Observable.empty()
-      }
-      .subscribe(onNext: { [unowned self] _ in
-        self.latestUserInfo.value = self.latestUserInfo.value.update(lastSeen: now)
       })
       .disposed(by: disposeBag)
 
@@ -986,6 +912,9 @@ public class SetSDK {
 
     // Create reachability
     reachability = Reachability()
+    
+    // Create predictions
+    dwellTimePrediction = DwellTimePrediction()
   }
 
   @objc private func applicationDidBecomeActive(_ notification: NSNotification) {

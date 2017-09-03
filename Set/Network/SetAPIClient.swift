@@ -34,12 +34,6 @@ class SetAPIClient {
       })
   }
 
-  func touchUser() -> Observable<Void> {
-    return configuration.network.request(.touchUser(clientId: configuration.clientId, userId: configuration.userId))
-      .filterSuccessfulStatusCodes()
-      .map { _ in return }
-  }
-
   func registerDeviceToken(_ deviceToken: String) -> Observable<Void> {
     return configuration.network.request(.registerDeviceToken(clientId: configuration.clientId, userId: configuration.userId, deviceToken: deviceToken))
       .filterSuccessfulStatusCodes()
@@ -55,15 +49,11 @@ class SetAPIClient {
       })
   }
 
-  func uploadContextEvents(events: [RealmContextEvent]) -> Observable<[RealmContextEvent]> {
+  func uploadContextEvents(events: [RealmContextEvent]) -> Observable<Void> {
     let eventsJSON = events.map { $0.toJSON() }
     return configuration.network.request(.uploadContextEvents(clientId: configuration.clientId, userId: configuration.userId, eventsJSON: eventsJSON))
       .filterSuccessfulStatusCodes()
-      .map { _ in return events }
-      .catchError { _ -> Observable<[RealmContextEvent]> in
-        // Returned events will be deleted, so return empty and try again next time
-        return Observable.just([])
-      }
+      .map { _ in return }
   }
 
   func uploadPoints(_ points: [RealmPoint]) -> Observable<[RealmPoint]> {
@@ -118,8 +108,8 @@ class SetAPIClient {
       .map { _ in return actions }
   }
 
-  func getRecipes() -> Observable<[ContextHandler]> {
-    return configuration.network.request(.getRecipes(clientId: configuration.clientId, userId: configuration.userId))
+  func getRemoteContextHandlers() -> Observable<[ContextHandler]> {
+    return configuration.network.request(.getContextHandlers(clientId: configuration.clientId, userId: configuration.userId))
       .filterSuccessfulStatusCodes()
       .mapJSON()
       .map { json -> [ContextHandler] in

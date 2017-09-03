@@ -13,6 +13,10 @@ extension Date {
     }()
   }
 
+  static var longAgo: Date {
+    return Date(timeIntervalSince1970: 0)
+  }
+
   var iso8601: String {
     return Formatter.iso8601.string(from: self)
   }

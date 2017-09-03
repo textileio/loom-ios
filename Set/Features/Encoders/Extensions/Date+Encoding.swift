@@ -43,11 +43,12 @@ extension Date {
   }
 
   func encode(calendar: Calendar = Calendar.current) -> [Int] {
-    return encode(.month, calendar: calendar)
-      + encode(.weekday, calendar: calendar)
-      + encode(.hour, calendar: calendar)
-      + encode(.ampm, calendar: calendar)
-      + encode(.minute, calendar: calendar)
+    let month: [Int] = encode(.month, calendar: calendar)
+    let weekday: [Int] = encode(.weekday, calendar: calendar)
+    let hour: [Int] = encode(.hour, calendar: calendar)
+    let ampm: [Int] = encode(.ampm, calendar: calendar)
+    let minute: [Int] = encode(.minute, calendar: calendar)
+    return month + weekday + hour + ampm + minute
   }
 
 }
