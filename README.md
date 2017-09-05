@@ -1,83 +1,38 @@
 ![Logo](https://s3.amazonaws.com/set-static-assets/logos/readme.png)
 
-# Introduction
+## Introduction
 
-Set is an iOS framework that delivers on-device data processing and machine learning through simple to use APIs. It helps mobile developers wrangle data from the many streams available on devices. It is not adtech, and doesn't harvest or sell your user’s data. It's a system for making your technology better, stronger, and more useful.
+The Set SDK for iOS is a collection of APIs for building apps that understand users in real-time. The SDK delivers information that can help you solve the needs of your users faster or provide them new value at the right time. It's a system for making better user experiences.
 
-Current releases of the SDK focus on location, place, and time; Where is the user, what kind of place is it, how long will they be there, and where will they go next?
+Set works through on-device data processing and machine learning plus a developer dashboard for monitoring event data and authoring notifications. It helps mobile developers wrangle data from the many streams available on devices.
 
-# Getting Started
+## How to use Set
 
-### Requirements
+Set solves two problems for product developers: when to send Notifications and how to add Personalization to your app.
 
-- iOS 10.2+
-- Xcode 8.0
+### Notifications
 
-### Installation with CocoaPods
+Set can help you send fewer, more valuable notifications to you users. It does this by learning about your users, when they are gaining value from your apps, and when they gain value from specific features within your app. Then, it helps deliver your notifications at the perfect time.
 
-```ruby
-pod 'SetSDK'
-```
+See the [Notifications](https://docs.set.gl/notifications/sending-notifications.html) Introduction for more.
 
-### See the Official Docs
+### Personalization
+
+The Set SDK learns about users directly on their device. That information can be used to help tailor and optimize interfaces for each one of their engagements. It can also be used to provide advanced and adaptive features not available in basic applications. For example, with Set you can allow your users to create reminders in their apps that not only happen at specific times but during specific behaviors (e.g. at home in the early evening on a weekday or driving to work in the morning).
+
+To learn what kinds of Contexts you can use, jump to our [iOS APIs](https://docs.set.gl/ios/api-introduction.html).
+
+## See the Official Docs
 
 For a complete guide on client setup, SDK installation, and API reference, see the [SetSDK documentation](https://docs.set.gl).
 
-# What you can build now
-
-Here's a few examples of how you can make use of Set today:
-
-1. Use Set to handle always-on location updates without battery drain.
-2. Subscribe to notifications of a user arriving and departing locations with no need to specify places of interest. Set automatically learns all significant places.
-3. When the user is about to depart on a trip, get a prediction where the destination will be (see [getDestination](https://docs.set.gl/api-reference/methods.html#get-destination)).
-4. Get a prediction of how long the user will be dwelling in the place they are currently located using [getDwellTimeDuration](https://docs.set.gl/api-reference/methods.html#get-dwell-time-duration).
-5. Use Set's [Context-based API](https://docs.set.gl/api-reference/methods.html#context-api) which allows you to easily subscribe to occurrences of specific conditions that you configure in a [Context](https://docs.set.gl/api-reference/types.html#context).
-
-### Example: Get next destination on departure
-
-```swift
-SetSDK.instance.onDeparture(from: .home) { departure in
-	let destinations = SetSDK.instance.getDestination(from: departure.location, atTime: departure.date)
-	if let destination = destinations?.first {
-		let label = destination.label ?? "your destination"
-		let arrivalTime = destination.bounds.rawBounds.end
-		let minutesUntilArrival = Int(Date().timeIntervalSince(arrivalTime) / 60)
-	}
-}
-```
-### Example: Use the Context API
-
-```swift
-let onArrivalHomeContext = Context(
-	id: "onArrivalHome",
-	notificationTiming: .after(delay: .fifteenMinutes),
-	eventAction: .enter,
-	eventState: .place(type: .home)
-)
-
-SetSDK.instance.register(context: onArrivalHomeContext) {
-	// Do something now that we know the
-	// user has been home for 15 minutes
-}
-```
-
-# Coming Soon
-
-We're hard at work adding new features and capabilities to Set. Some of these include:
-
-1. Access the named significant places identified by Set (e.g. Home, Work). The user never needs to manually enter information.
-2. At any moment in time, get the user's next most likely place or behavior.
-3. Expanding the Context API to support predictions of arrival time, dwell time, and departure time.
-
-If you're interested in beta testing pre-release versions of these features, please get in touch!
-
-# Get in touch
+## Updates & Feedback
 
 * If you **need help**, shoot us a message at support@set.gl or ping us on our [Slack community](https://now-examples-slackin-cylgxxkwvl.now.sh/).
 * If **found a bug**, or **have a feature request**, add an Issue on the [SetSDK Repo](https://gitlab.com/weareset/SetSDK/issues).
 * Follow us on Twitter for product updates: [@everyset](https://twitter.com/everyset)
 
-# Resources
+## Resources
 
 * [Documentation](https://gitlab.com/weareset/SetSDK)
 * [Website](https://www.set.gl/)
