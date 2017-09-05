@@ -10,16 +10,16 @@ class Notifier: NSObject {
   }
 
   func displayNotification(title: String? = nil, subtitle: String? = nil, body: String) {
-    let content = UNMutableNotificationContent()
-    if let title = title {
-      content.title = title
-    }
-    if let subtitle = subtitle {
-      content.subtitle = subtitle
-    }
-    content.body = body
-    let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
-    UNUserNotificationCenter.current().add(request, withCompletionHandler: nil)
+//    let content = UNMutableNotificationContent()
+//    if let title = title {
+//      content.title = title
+//    }
+//    if let subtitle = subtitle {
+//      content.subtitle = subtitle
+//    }
+//    content.body = body
+//    let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
+//    UNUserNotificationCenter.current().add(request, withCompletionHandler: nil)
   }
 }
 
