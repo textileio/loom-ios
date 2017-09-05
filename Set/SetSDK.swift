@@ -2,7 +2,6 @@ import Foundation
 import RxSwift
 import RxCocoa
 import RealmSwift
-import Analytics
 
 internal protocol NowProvider {
   static var now: Date { get }
@@ -182,7 +181,6 @@ public class SetSDK {
   // This should only be called by SetSDK+Notifications.
   // All other cases should use pushReceived.onNext(()) which is throttled.
   internal func trigger(_ forceGetRemoteContextHandlers: Bool = false, completion: @escaping () -> Void = { _ in }) {
-    SetSDK.trackWithSegment(event: "Triggering SDK")
     guard running else { return }
 
     // Check remote handlers

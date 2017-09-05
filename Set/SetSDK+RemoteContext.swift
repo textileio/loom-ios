@@ -13,7 +13,6 @@ extension SetSDK {
 
     apiClient.getRemoteContextHandlers()
       .subscribe(onNext: { [weak self] handlers in
-        SetSDK.trackWithSegment(event: "Got recipes")
         guard let `self` = self else { return completion() }
         self.contextManager.registerRemoteHandlers(handlers: handlers)
         self.latestUserInfo.value = self.latestUserInfo.value.update(lastSeen: now)
@@ -41,7 +40,6 @@ extension SetSDK {
 
     apiClient.uploadContextEvents(events: events)
       .subscribe(onNext: { [weak self] _ in
-        SetSDK.trackWithSegment(event: "Sent context events")
         let bounds: [RealmBounds] = events.map { $0.bounds }.flatMap { $0 }
         try! self?.realm.value?.safeWrite {
           self?.realm.value?.delete(events)
