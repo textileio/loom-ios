@@ -1,7 +1,7 @@
 import Foundation
 import RxSwift
 
-internal final class HomeWorkFF3BinNetConfig: InterpreterConfiguration, NeuralNetConfiguration {
+internal final class HomeWorkFF3BinNetConfig: NeuralNetConfiguration {
   let layers: [Layer] = [
     Dense(units: 32,
           activation: Tanh(),

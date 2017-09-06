@@ -1,7 +1,7 @@
 import Foundation
 import RxSwift
 
-internal final class DurationFF5BinNetConfig: InterpreterConfiguration, NeuralNetConfiguration {
+internal final class DurationFF5BinNetConfig: NeuralNetConfiguration {
   let layers: [Layer] = [
     Dense(units: 64,
           activation: ReLU(),

@@ -1,17 +1,17 @@
 import Foundation
 import RxSwift
 
-internal protocol NeuralNetConfiguration {
+internal protocol NeuralNetConfiguration: InterpreterConfiguration {
   var layers: [Layer] { get }
   var optimizer: Optimizer? { get }
 }
 
-internal final class NeuralNet<T: InterpreterConfiguration>: Interpreter {
-  
+internal final class NeuralNet: Interpreter {
+
   // MARK: Interpreter
 
-  typealias C = T
-  let config: C
+  typealias C = NeuralNetConfiguration
+  let config: NeuralNetConfiguration
 
   let inputVectorLength: Int
   let vectorMask: [Int]
@@ -42,7 +42,7 @@ internal final class NeuralNet<T: InterpreterConfiguration>: Interpreter {
     .share()
   private let latestOptimizerData: Variable<OptimizerData?> = Variable(nil)
 
-  init<C>(configuration: C, layerData: [LayerData] = [], optimizerData: OptimizerData? = nil, logs: [InterpreterLog] = []) where C: NeuralNetConfiguration {
+  init(configuration: NeuralNetConfiguration, layerData: [LayerData] = [], optimizerData: OptimizerData? = nil, logs: [InterpreterLog] = []) {
     self.config = configuration
     self.logs = logs
 

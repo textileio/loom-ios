@@ -2,7 +2,7 @@ import Foundation
 import RxSwift
 
 internal protocol Interpreter {
-  associatedtype C: InterpreterConfiguration
+  associatedtype C
   var config: C { get }
 
   var inputVectorLength: Int { get }
