@@ -15,9 +15,13 @@ class SyncActivities: Updatable {
   private let MinBatchSizeNoWifi = 6000
   private let MinBatchSizeNoBatteryNoWifi = 8000
   private let MaxBatchSize = 100
-  
-  private lazy var syncActivitiesAction: Action<Void, Void> = Action(
-    enabledIf: SetSDK.instance.reachability.status.map { $0.reachable },
+
+  lazy private var onWifi: Observable<Bool> = SetSDK.instance.contextManager.stateCollection
+    .map { collection -> Bool in
+      return collection.wifi != nil
+    }
+
+  lazy private var syncActivitiesAction: Action<Void, Void> = Action(
     workFactory: { [unowned self] _ -> Observable<Void> in
       return self.syncActivities()
     }
@@ -26,51 +30,46 @@ class SyncActivities: Updatable {
   func update() {
     syncActivitiesAction.execute()
   }
-  
+
   init(configuration: Configuration) {
     self.configuration = configuration
     self.realm = try! Realm(configuration: configuration.realmConfig)
     self.apiClient = configuration.network.apiClient
   }
-  
+
   private func syncActivities() -> Observable<Void> {
     return Observable.just(realm.objects(RealmActivityRecord.self).filter("synced == false"))
-      .withLatestFrom(SetSDK.instance.reachability.status) { $0 }
-      .flatMap { [weak self] activities, reachabilityStatus -> Observable<[RealmActivityRecord]> in
+      .withLatestFrom(onWifi) { $0 }
+      .flatMap { [weak self] activities, onWifi -> Observable<[RealmActivityRecord]> in
         guard let `self` = self else { return Observable.empty() }
-        switch reachabilityStatus {
-        case .unreachable:
-          return Observable.empty() // This could throw an error?
-        case .reachable(let viaWiFi):
-          // monitor battery for a second
-          let originalStatus = UIDevice.current.isBatteryMonitoringEnabled
-          UIDevice.current.isBatteryMonitoringEnabled = true
-          let onBattery = UIDevice.current.batteryState.rawValue >= 2
-          UIDevice.current.isBatteryMonitoringEnabled = originalStatus
-          let willSync = self.configuration.syncToServer
-          // set battery monitoring back to original state
-          if willSync && !onBattery && !viaWiFi && activities.count < self.MinBatchSizeNoBatteryNoWifi {
-            return Observable.empty()
-          } else if willSync && !onBattery && viaWiFi && activities.count < self.MinBatchSizeNoBattery {
-            return Observable.empty()
-          } else if willSync && onBattery && !viaWiFi && activities.count < self.MinBatchSizeNoWifi {
-            return Observable.empty()
-          } else if willSync && onBattery && viaWiFi && activities.count < self.MinBatchSize {
-            return Observable.empty()
-          } else if !willSync && activities.count < self.MinBatchSize {
-            // only ensures that on non-sync it behaves with minbatch
-            return Observable.empty()
+        // monitor battery for a second
+        let originalStatus = UIDevice.current.isBatteryMonitoringEnabled
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        let onBattery = UIDevice.current.batteryState.rawValue >= 2
+        UIDevice.current.isBatteryMonitoringEnabled = originalStatus
+        let willSync = self.configuration.syncToServer
+        // set battery monitoring back to original state
+        if willSync && !onBattery && !onWifi && activities.count < self.MinBatchSizeNoBatteryNoWifi {
+          return Observable.empty()
+        } else if willSync && !onBattery && onWifi && activities.count < self.MinBatchSizeNoBattery {
+          return Observable.empty()
+        } else if willSync && onBattery && !onWifi && activities.count < self.MinBatchSizeNoWifi {
+          return Observable.empty()
+        } else if willSync && onBattery && onWifi && activities.count < self.MinBatchSize {
+          return Observable.empty()
+        } else if !willSync && activities.count < self.MinBatchSize {
+          // only ensures that on non-sync it behaves with minbatch
+          return Observable.empty()
+        } else {
+          // Get up to max activity and sync, calling recursively when done
+          guard activities.count > 0 else { return Observable.empty() }
+          let endCount = min(self.MaxBatchSize, activities.count)
+          let activitiesToUpload = activities[0..<endCount]
+          let activitiesArray = Array(activitiesToUpload)
+          if willSync {
+            return self.apiClient.uploadActivities(activitiesArray)
           } else {
-            // Get up to max activity and sync, calling recursively when done
-            guard activities.count > 0 else { return Observable.empty() }
-            let endCount = min(self.MaxBatchSize, activities.count)
-            let activitiesToUpload = activities[0..<endCount]
-            let activitiesArray = Array(activitiesToUpload)
-            if willSync {
-              return self.apiClient.uploadActivities(activitiesArray)
-            } else {
-              return Observable.just(activitiesArray)
-            }
+            return Observable.just(activitiesArray)
           }
         }
       }

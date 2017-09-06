@@ -231,18 +231,6 @@ internal final class ContextManager: Updatable {
       case .notOnWifi:
         guard state.wifi == nil else { return false }
 
-      case .onCell:
-        guard state.cell != nil else { return false }
-
-      case .notOnCell:
-        guard state.cell == nil else { return false }
-
-      case .reachable:
-        guard state.reachable != nil else { return false }
-
-      case .notReachable, .unreachable:
-        guard state.reachable == nil else { return false }
-
       case .pluggedIn:
         guard state.pluggedIn != nil else { return false }
 
@@ -342,8 +330,6 @@ internal final class ContextManager: Updatable {
     var atPlaceOften: PlaceContextState?
     var trip: TripContextState?
     var wifi: ContextState?
-    var cell: ContextState?
-    var reachable: ContextState?
     var pluggedIn: ContextState?
     var stationary: ContextState?
     var moving: ContextState?
@@ -369,11 +355,8 @@ internal final class ContextManager: Updatable {
       // Update arrival
       arrival = PlaceContextState(name: "arrival", bounds: .current(start: currentPlace.start, end: nil), confidence: 1, place: place)
 
-      // Handle arrival time normality
-      let arrivalTiming = features[FeatureType.arrivalTiming.rawValue]
-
       // Update arrival time normality types
-      if let arrivalTiming = arrivalTiming {
+      if let arrivalTiming = features[FeatureType.arrivalTiming.rawValue] {
         if arrivalTiming.intVector[0] == 1 {
           let start: Date = lastState?.earlyArrival?.bounds.rawBounds.start ?? now
           earlyArrival = PlaceContextState(name: "earlyArrival", bounds: .current(start: start, end: nil), confidence: 1, place: place)
@@ -389,11 +372,8 @@ internal final class ContextManager: Updatable {
       // Update at place
       atPlace = PlaceContextState(name: "atPlace", bounds: .current(start: currentPlace.start, end: nil), confidence: 1, place: place)
 
-      // Handle at place time normality
-      let placeTimeNormality = features[FeatureType.placeTimeNormality.rawValue]
-
       // Update at place time normality types
-      if let placeTimeNormality = placeTimeNormality {
+      if let placeTimeNormality = features[FeatureType.placeTimeNormality.rawValue] {
         if placeTimeNormality.intVector[0] == 1 {
           let start: Date = lastState?.atPlaceEarly?.bounds.rawBounds.start ?? now
           atPlaceEarly = PlaceContextState(name: "atPlaceEarly", bounds: .current(start: start, end: nil), confidence: 1, place: place)
@@ -406,11 +386,8 @@ internal final class ContextManager: Updatable {
         }
       }
 
-      // Handle at place duration normality
-      let isDwellingLonger = features[FeatureType.isDwellingLonger.rawValue]
-
       // Update at place duration normality types
-      if let isDwellingLonger = isDwellingLonger, isDwellingLonger.intVector[0] == 0 {
+      if let dwellDuration = features[FeatureType.dwellDuration.rawValue], dwellDuration.intVector[0] == 0 {
         let start: Date = lastState?.atPlaceNormalDuration?.bounds.rawBounds.start ?? now
         atPlaceNormalDuration = PlaceContextState(name: "atPlaceNormalDuration", bounds: .current(start: start, end: nil), confidence: 1, place: place)
       } else {
@@ -418,11 +395,8 @@ internal final class ContextManager: Updatable {
         atPlaceLonger = PlaceContextState(name: "atPlaceLonger", bounds: .current(start: start, end: nil), confidence: 1, place: place)
       }
 
-      // Handle at place frequency conditions
-      let rankTotalDurationPercentile = features[FeatureType.rankTotalDurationPercentile.rawValue]
-
       // Update at place frequency conditions
-      if let rankTotalDurationPercentile = rankTotalDurationPercentile {
+      if let rankTotalDurationPercentile = features[FeatureType.rankTotalDurationPercentile.rawValue] {
         if rankTotalDurationPercentile.vector[0] < 0.25 { // Lower percentile
           let start: Date = lastState?.atPlaceRarely?.bounds.rawBounds.start ?? now
           atPlaceRarely = PlaceContextState(name: "atPlaceRarely", bounds: .current(start: start, end: nil), confidence: 1, place: place)
@@ -467,9 +441,17 @@ internal final class ContextManager: Updatable {
       // Update trip
       let tripMode: TripMode = TripMode(rawValue: SetSDK.instance.locationState.tripMonitor.pimaryMode.description) ?? .unknown
       let tripDistance = SetSDK.instance.locationState.tripMonitor.distance
-      let tripId = lastState?.trip?.trip.id ?? UUID().uuidString
-      let actualTrip = Trip(id: tripId, start: place, distance: tripDistance, mode: tripMode)
-      trip = TripContextState(name: "trip", bounds: .current(start: currentTrip.start, end: nil), confidence: 1, trip: actualTrip)
+
+      // If place has a physical location, try predicting destination
+      if let fromLocation = place.location,
+         let predictedTrip = SetSDK.getDestination(from: fromLocation, atTime: currentTrip.start, depth: 1)?.first {
+        let actualTrip = Trip(id: predictedTrip.trip.id, start: place, distance: tripDistance, mode: tripMode)
+        trip = TripContextState(name: "trip", bounds: predictedTrip.bounds, confidence: predictedTrip.confidence, trip: actualTrip)
+      } else {
+        let tripId: String = lastState?.trip?.trip.id ?? UUID().uuidString
+        let actualTrip = Trip(id: tripId, start: place, distance: tripDistance, mode: tripMode)
+        trip = TripContextState(name: "trip", bounds: .current(start: currentTrip.start, end: nil), confidence: 1, trip: actualTrip)
+      }
     }
 
     // Handle network states
@@ -479,22 +461,6 @@ internal final class ContextManager: Updatable {
     if case .place = SetSDK.instance.wifiLocationState.currentState.value {
       let start: Date = lastState?.wifi?.bounds.rawBounds.start ?? now
       wifi = ContextState(name: "wifi", bounds: .current(start: start, end: nil), confidence: 1)
-    }
-
-    if let reachability = features[FeatureType.reachabilityState.rawValue] {
-
-      // Update cell
-      if reachability.intVector[1] == 1 {
-        let start: Date = lastState?.cell?.bounds.rawBounds.start ?? now
-        cell = ContextState(name: "cell", bounds: .current(start: start, end: nil), confidence: 1)
-      }
-
-      // Update reachable
-      if reachability.intVector[0] == 1 || reachability.intVector[1] == 1 {
-        let start: Date = lastState?.reachable?.bounds.rawBounds.start ?? now
-        reachable = ContextState(name: "reachable", bounds: .current(start: start, end: nil), confidence: 1)
-      }
-
     }
 
     // Handle battery states
@@ -631,8 +597,6 @@ internal final class ContextManager: Updatable {
                                                          atPlaceOften: atPlaceOften,
                                                          trip: trip,
                                                          wifi: wifi,
-                                                         cell: cell,
-                                                         reachable: reachable,
                                                          pluggedIn: pluggedIn,
                                                          stationary: stationary,
                                                          moving: moving,

@@ -159,8 +159,6 @@ public class SetSDK {
 
   internal lazy private(set) var permissionsManager: PermissionsManager = PermissionsManager(userInfo: self.latestUserInfo)
 
-  internal var reachability: Reachability!
-
   private var syncPoints: SyncPoints!
   private var syncActivities: SyncActivities!
   private var syncSketches: SyncSketches!
@@ -711,7 +709,6 @@ public class SetSDK {
 
     // Add all Updatable things to updatables
     //--------------------------------------------------------------------------------------
-    updatables.append(reachability)
     updatables.append(configuration.activityRecordProvider)
     updatables.append(configuration.wifiVisitsProvider)
     updatables.append(featureManager)
@@ -907,9 +904,6 @@ public class SetSDK {
     let handlers: [ContextHandler] = realm.value?.objects(RealmContextHandler.self)
       .map { ContextHandler(persisted: $0) } ?? []
     contextManager = ContextManager(stateCollection: stateCollection, handlers: handlers)
-
-    // Create reachability
-    reachability = Reachability()
     
     // Create predictions
     dwellTimePrediction = DwellTimePrediction()

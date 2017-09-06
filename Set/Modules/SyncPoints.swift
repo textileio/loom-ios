@@ -15,9 +15,13 @@ class SyncPoints: Updatable {
   private let MinBatchSizeNoWifi = 6000
   private let MinBatchSizeNoBatteryNoWifi = 8000
   private let MaxBatchSize = 100
-  
+
+  lazy private var onWifi: Observable<Bool> = SetSDK.instance.contextManager.stateCollection
+    .map { collection -> Bool in
+    return collection.wifi != nil
+  }
+
   private lazy var syncPointsAction: Action<Void, Void> = Action(
-    enabledIf: SetSDK.instance.reachability.status.map { $0.reachable },
     workFactory: { [unowned self] _ -> Observable<Void> in
       return self.syncPoints()
     }
@@ -26,51 +30,46 @@ class SyncPoints: Updatable {
   func update() {
     syncPointsAction.execute()
   }
-  
+
   init(configuration: Configuration) {
     self.configuration = configuration
     self.realm = try! Realm(configuration: configuration.realmConfig)
     self.apiClient = configuration.network.apiClient
   }
-  
+
   private func syncPoints() -> Observable<Void> {
     return Observable.just(realm.objects(RealmPoint.self).filter("synced == false"))
-      .withLatestFrom(SetSDK.instance.reachability.status) { $0 }
-      .flatMap { [weak self] points, reachabilityStatus -> Observable<[RealmPoint]> in
+      .withLatestFrom(onWifi) { $0 }
+      .flatMap { [weak self] points, onWifi -> Observable<[RealmPoint]> in
         guard let `self` = self else { return Observable.empty() }
-        switch reachabilityStatus {
-        case .unreachable:
-          return Observable.empty() // This could throw an error?
-        case .reachable(let viaWiFi):
-          // monitor battery for a second
-          let originalStatus = UIDevice.current.isBatteryMonitoringEnabled
-          UIDevice.current.isBatteryMonitoringEnabled = true
-          let onBattery = UIDevice.current.batteryState.rawValue >= 2
-          UIDevice.current.isBatteryMonitoringEnabled = originalStatus
-          let willSync = self.configuration.syncToServer
-          // set battery monitoring back to original state
-          if willSync && !onBattery && !viaWiFi && points.count < self.MinBatchSizeNoBatteryNoWifi {
-            return Observable.empty()
-          } else if willSync && !onBattery && viaWiFi && points.count < self.MinBatchSizeNoBattery {
-            return Observable.empty()
-          } else if willSync && onBattery && !viaWiFi && points.count < self.MinBatchSizeNoWifi {
-            return Observable.empty()
-          } else if willSync && onBattery && viaWiFi && points.count < self.MinBatchSize {
-            return Observable.empty()
-          } else if !willSync && points.count < self.MinBatchSize {
-            // only ensures that on non-sync it behaves with minbatch
-            return Observable.empty()
+        // monitor battery for a second
+        let originalStatus = UIDevice.current.isBatteryMonitoringEnabled
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        let onBattery = UIDevice.current.batteryState.rawValue >= 2
+        UIDevice.current.isBatteryMonitoringEnabled = originalStatus
+        let willSync = self.configuration.syncToServer
+        // set battery monitoring back to original state
+        if willSync && !onBattery && !onWifi && points.count < self.MinBatchSizeNoBatteryNoWifi {
+          return Observable.empty()
+        } else if willSync && !onBattery && onWifi && points.count < self.MinBatchSizeNoBattery {
+          return Observable.empty()
+        } else if willSync && onBattery && !onWifi && points.count < self.MinBatchSizeNoWifi {
+          return Observable.empty()
+        } else if willSync && onBattery && onWifi && points.count < self.MinBatchSize {
+          return Observable.empty()
+        } else if !willSync && points.count < self.MinBatchSize {
+          // only ensures that on non-sync it behaves with minbatch
+          return Observable.empty()
+        } else {
+          // Get up to max point and sync, calling recursively when done
+          guard points.count > 0 else { return Observable.empty() }
+          let endCount = min(self.MaxBatchSize, points.count)
+          let pointsToUpload = points[0..<endCount]
+          let pointsArray = Array(pointsToUpload)
+          if willSync {
+            return self.apiClient.uploadPoints(pointsArray)
           } else {
-            // Get up to max point and sync, calling recursively when done
-            guard points.count > 0 else { return Observable.empty() }
-            let endCount = min(self.MaxBatchSize, points.count)
-            let pointsToUpload = points[0..<endCount]
-            let pointsArray = Array(pointsToUpload)
-            if willSync {
-              return self.apiClient.uploadPoints(pointsArray)
-            } else {
-              return Observable.just(pointsArray)
-            }
+            return Observable.just(pointsArray)
           }
         }
       }
