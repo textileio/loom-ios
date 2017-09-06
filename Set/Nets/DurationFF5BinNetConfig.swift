@@ -1,7 +1,7 @@
 import Foundation
 import RxSwift
 
-internal final class DurationFF5BinNetConfig: SetNetConfiguration {
+internal final class DurationFF5BinNetConfig: NeuralNetConfiguration {
   let name = "duration_ff_5bin"
   let header = ["predicted_duration_start", "predicted_duration_end", "predicted_timestamp_start", "predicted_timestamp_end"]
 
@@ -70,9 +70,9 @@ internal final class DurationFF5BinNetConfig: SetNetConfiguration {
     return (dwellStart.association, values)
   }
 
-  func validate(logs: [SetInterpreterLog], value: Double, date: Date, association: String?) -> [SetInterpreterLog] {
+  func validate(logs: [InterpreterLog], value: Double, date: Date, association: String?) -> [InterpreterLog] {
     guard let association = association else { return [] }
-    var validated: [SetInterpreterLog] = []
+    var validated: [InterpreterLog] = []
 
     // Validate each log with the observed duration value
     for log in logs {

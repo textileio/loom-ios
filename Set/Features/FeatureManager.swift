@@ -129,7 +129,7 @@ internal final class FeatureManager: Updatable {
 
   let latestStateCollection: Variable<SetFeatureCollection?> = Variable(nil)
 
-  private(set) var nets: [SetNet] = []
+  private(set) var nets: [NeuralNet] = []
   private var disposeBag = DisposeBag()
 
   init(featureCollection collection: SetFeatureCollection? = nil) {
@@ -140,7 +140,7 @@ internal final class FeatureManager: Updatable {
     }
   }
 
-  func register(net: SetNet) {
+  func register(net: NeuralNet) {
     nets.append(net)
   }
 
@@ -305,7 +305,7 @@ internal final class FeatureManager: Updatable {
         guard let feature = state[type.rawValue] else { return }
         features.append(feature)
       }
-      
+
       // Dynamic types
       for type in net.config.dynamicFeatureTypes {
         guard let feature = state[type.0] else { return }

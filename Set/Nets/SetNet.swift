@@ -1,50 +1,41 @@
 import Foundation
 import RxSwift
 
-/// Protocol for Neural Network Transformers
-internal protocol SetNetConfiguration: InterpreterConfiguration {
+/// Protocol for Neural Network Interpreter
+internal protocol NeuralNetConfiguration: InterpreterConfiguration {
   var layers: [Layer] { get }
   var optimizer: Optimizer? { get }
 }
 
-internal final class SetNet {
+internal final class NeuralNet: Interpreter {
 
-  private(set) var logs: [SetInterpreterLog]
-  private let inputVectorLength: Int
-  private let vectorMask: [Int]
-  private let network: Sequential
+  internal var logs: [InterpreterLog]
+  private(set) var inputVectorLength: Int
+  private(set) var vectorMask: [Int]
+  private(set) var model: Sequential
 
-  let config: SetNetConfiguration
+  let config: NeuralNetConfiguration
 
-  lazy private(set) var localLogUpdates: Observable<SketchUpdate<SetInterpreterLog>> = self.latestLocalLogUpdate
-    .asObservable()
-    .filter { $0 != nil }
-    .map { $0! }
-    .share()
-  private let latestLocalLogUpdate: Variable<SketchUpdate<SetInterpreterLog>?> = Variable(nil)
-
-  lazy private(set) var remoteLogUpdates: Observable<SketchUpdate<SetInterpreterLog>> = self.latestRemoteLogUpdate
-    .asObservable()
-    .filter { $0 != nil }
-    .map { $0! }
-    .share()
-  private let latestRemoteLogUpdate: Variable<SketchUpdate<SetInterpreterLog>?> = Variable(nil)
+  lazy private(set) var localLogUpdates: Observable<SketchUpdate<InterpreterLog>> = self.latestLocalLogUpdate.filterAndShare()
+  internal let latestLocalLogUpdate: Variable<SketchUpdate<InterpreterLog>?> = Variable(nil)
+  lazy private(set) var remoteLogUpdates: Observable<SketchUpdate<InterpreterLog>> = self.latestRemoteLogUpdate.filterAndShare()
+  internal let latestRemoteLogUpdate: Variable<SketchUpdate<InterpreterLog>?> = Variable(nil)
 
   lazy private(set) var layerData: Observable<SetLayerData> = self.latestLayerData
-    .asObservable()
-    .filter { $0 != nil }
-    .map { $0! }
-    .share()
+          .asObservable()
+          .filter { $0 != nil }
+          .map { $0! }
+          .share()
   private let latestLayerData: Variable<SetLayerData?> = Variable(nil)
 
   lazy private(set) var optimizerData: Observable<SetOptimizerData> = self.latestOptimizerData
-    .asObservable()
-    .filter { $0 != nil }
-    .map { $0! }
-    .share()
+          .asObservable()
+          .filter { $0 != nil }
+          .map { $0! }
+          .share()
   private let latestOptimizerData: Variable<SetOptimizerData?> = Variable(nil)
 
-  init(configuration: SetNetConfiguration, layerData: [SetLayerData] = [], optimizerData: SetOptimizerData? = nil, logs: [SetInterpreterLog] = []) {
+  init(configuration: NeuralNetConfiguration, layerData: [SetLayerData] = [], optimizerData: SetOptimizerData? = nil, logs: [InterpreterLog] = []) {
     self.config = configuration
     self.logs = logs
 
@@ -57,7 +48,7 @@ internal final class SetNet {
     }
 
     // Create the model
-    self.network = Sequential(inputSize: inputVectorLength, optimizer: config.optimizer)
+    self.model = Sequential(inputSize: inputVectorLength, optimizer: config.optimizer)
 
     // Load persisted optimizer data
     if let optimizerData = optimizerData,
@@ -70,19 +61,19 @@ internal final class SetNet {
     for (i, layer) in config.layers.enumerated() {
       if let data = layerData.first(where: { $0.order == i }) {
         let weights = data.version == config.version ? data.weights.map { Matrix<Double>($0) } : nil
-        self.network.add(layer: layer, id: data.id, weights: weights)
+        self.model.add(layer: layer, id: data.id, weights: weights)
         continue
       }
-      self.network.add(layer: layer)
+      self.model.add(layer: layer)
     }
   }
 
-  func execute(collection: SetFeatureCollection) -> SetInterpreterLog? {
+  func execute(collection: SetFeatureCollection) -> InterpreterLog? {
     let input = collection.toVector(withMask: self.vectorMask)
     guard input.count == inputVectorLength else { return nil }
 
     // Feed collection vector into the network
-    let result = network.predict(input: [input])
+    let result = model.predict(input: [input])
 
     // Get the output bins and interpret the result values
     guard
@@ -100,7 +91,7 @@ internal final class SetNet {
                              association: interpretation.association)
 
     // Create a log
-    return SetInterpreterLog(name: config.name, created: collection.created, input: collection, output: feature)
+    return InterpreterLog(name: config.name, created: collection.created, input: collection, output: feature)
   }
 
   func feed(collection: SetFeatureCollection) -> SetFeature? {
@@ -109,7 +100,7 @@ internal final class SetNet {
     guard let log = execute(collection: collection) else { return nil }
 
     // Create an update
-    var update = SketchUpdate<SetInterpreterLog>()
+    var update = SketchUpdate<InterpreterLog>()
     update.added.insert(log)
 
     if config.capabilities.contains(.update) && config.optimizer != nil {
@@ -138,7 +129,7 @@ internal final class SetNet {
 
     let validatedLogs = config.validate(logs: logs, value: value, date: date, association: association)
 
-    var remoteUpdate = SketchUpdate<SetInterpreterLog>()
+    var remoteUpdate = SketchUpdate<InterpreterLog>()
     var inputs: [[Double]] = []
     var targets: [[Double]] = []
     for log in validatedLogs {
@@ -172,7 +163,7 @@ internal final class SetNet {
     }
 
     // Delete existing logs from local storage.
-    var localUpdate = SketchUpdate<SetInterpreterLog>()
+    var localUpdate = SketchUpdate<InterpreterLog>()
     for log in logs {
       localUpdate.removed.insert(log)
     }

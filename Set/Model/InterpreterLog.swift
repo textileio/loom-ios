@@ -1,6 +1,6 @@
 import Foundation
 
-internal struct SetInterpreterLog: Sketchable {
+internal struct InterpreterLog: Sketchable {
   let name: String
   let created: Date
   let input: SetFeatureCollection
@@ -23,19 +23,19 @@ internal struct SetInterpreterLog: Sketchable {
     self.id = id
   }
 
-  func validate(correction: SetFeature? = nil) -> SetInterpreterLog {
-    return SetInterpreterLog(name: self.name, created: self.created, input: self.input, output: self.output, validated: true, correction: correction, id: self.id)
+  func validate(correction: SetFeature? = nil) -> InterpreterLog {
+    return InterpreterLog(name: self.name, created: self.created, input: self.input, output: self.output, validated: true, correction: correction, id: self.id)
   }
 }
 
 // MARK: Hashable
 
 /// Hashable: Equal operator
-internal func == (lhs: SetInterpreterLog, rhs: SetInterpreterLog) -> Bool {
+internal func == (lhs: InterpreterLog, rhs: InterpreterLog) -> Bool {
   return lhs.id == rhs.id
 }
 
 /// Hashable: Not-equal operator
-internal func != (lhs: SetInterpreterLog, rhs: SetInterpreterLog) -> Bool {
+internal func != (lhs: InterpreterLog, rhs: InterpreterLog) -> Bool {
   return !(lhs.id == rhs.id)
 }

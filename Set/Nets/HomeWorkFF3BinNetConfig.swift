@@ -1,7 +1,7 @@
 import Foundation
 import RxSwift
 
-internal final class HomeWorkFF3BinNetConfig: SetNetConfiguration {
+internal final class HomeWorkFF3BinNetConfig: NeuralNetConfiguration {
   let name = "home_work_ff_3bin"
   let header = ["predicted_homish"]
 

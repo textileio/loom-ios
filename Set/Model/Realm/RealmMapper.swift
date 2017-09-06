@@ -330,7 +330,7 @@ extension SetFeatureCollection: Persistable {
   }
 }
 
-extension SetInterpreterLog: Persistable {
+extension InterpreterLog: Persistable {
 
   internal init(persisted: RealmNetLog) {
     self.init(name: persisted.name,
