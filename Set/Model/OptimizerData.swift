@@ -1,6 +1,6 @@
 import Foundation
 
-internal struct SetOptimizerData {
+internal struct OptimizerData {
   let name: String
   let iterations: Int
   let cache: [[[[Double]]]]

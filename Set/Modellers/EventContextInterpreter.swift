@@ -12,5 +12,5 @@ internal final class EventContextConfiguration: InterpreterConfiguration {
     ]
     let version = 1
     let outputVectorSize = 2
-    let capabilities: [TransformerCapability] = [.update, .log]
+    let capabilities: [InterpreterCapability] = [.update, .log]
 }

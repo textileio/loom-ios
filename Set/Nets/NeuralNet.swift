@@ -1,41 +1,48 @@
 import Foundation
 import RxSwift
 
-/// Protocol for Neural Network Interpreter
-internal protocol NeuralNetConfiguration: InterpreterConfiguration {
+internal protocol NeuralNetConfiguration {
   var layers: [Layer] { get }
   var optimizer: Optimizer? { get }
 }
 
-internal final class NeuralNet: Interpreter {
+internal final class NeuralNet<T: InterpreterConfiguration>: Interpreter {
+  
+  // MARK: Interpreter
 
-  internal var logs: [InterpreterLog]
-  private(set) var inputVectorLength: Int
-  private(set) var vectorMask: [Int]
-  private(set) var model: Sequential
+  typealias C = T
+  let config: C
 
-  let config: NeuralNetConfiguration
+  let inputVectorLength: Int
+  let vectorMask: [Int]
+
+  private(set) var logs: [InterpreterLog]
 
   lazy private(set) var localLogUpdates: Observable<SketchUpdate<InterpreterLog>> = self.latestLocalLogUpdate.filterAndShare()
-  internal let latestLocalLogUpdate: Variable<SketchUpdate<InterpreterLog>?> = Variable(nil)
+  let latestLocalLogUpdate: Variable<SketchUpdate<InterpreterLog>?> = Variable(nil)
+
   lazy private(set) var remoteLogUpdates: Observable<SketchUpdate<InterpreterLog>> = self.latestRemoteLogUpdate.filterAndShare()
-  internal let latestRemoteLogUpdate: Variable<SketchUpdate<InterpreterLog>?> = Variable(nil)
+  let latestRemoteLogUpdate: Variable<SketchUpdate<InterpreterLog>?> = Variable(nil)
 
-  lazy private(set) var layerData: Observable<SetLayerData> = self.latestLayerData
-          .asObservable()
-          .filter { $0 != nil }
-          .map { $0! }
-          .share()
-  private let latestLayerData: Variable<SetLayerData?> = Variable(nil)
+  // MARK: NeuralNet
 
-  lazy private(set) var optimizerData: Observable<SetOptimizerData> = self.latestOptimizerData
-          .asObservable()
-          .filter { $0 != nil }
-          .map { $0! }
-          .share()
-  private let latestOptimizerData: Variable<SetOptimizerData?> = Variable(nil)
+  private let model: Sequential
 
-  init(configuration: NeuralNetConfiguration, layerData: [SetLayerData] = [], optimizerData: SetOptimizerData? = nil, logs: [InterpreterLog] = []) {
+  lazy private(set) var layerData: Observable<LayerData> = self.latestLayerData
+    .asObservable()
+    .filter { $0 != nil }
+    .map { $0! }
+    .share()
+  private let latestLayerData: Variable<LayerData?> = Variable(nil)
+
+  lazy private(set) var optimizerData: Observable<OptimizerData> = self.latestOptimizerData
+    .asObservable()
+    .filter { $0 != nil }
+    .map { $0! }
+    .share()
+  private let latestOptimizerData: Variable<OptimizerData?> = Variable(nil)
+
+  init<C>(configuration: C, layerData: [LayerData] = [], optimizerData: OptimizerData? = nil, logs: [InterpreterLog] = []) where C: NeuralNetConfiguration {
     self.config = configuration
     self.logs = logs
 
@@ -68,7 +75,7 @@ internal final class NeuralNet: Interpreter {
     }
   }
 
-  func execute(collection: SetFeatureCollection) -> InterpreterLog? {
+  func execute(collection: FeatureCollection) -> InterpreterLog? {
     let input = collection.toVector(withMask: self.vectorMask)
     guard input.count == inputVectorLength else { return nil }
 
@@ -82,19 +89,19 @@ internal final class NeuralNet: Interpreter {
       else { return nil }
 
     // Create the feature that will be passed to the global state for others to consume
-    let feature = SetFeature(name: config.name,
-                             created: collection.created,
-                             header: config.header,
-                             values: interpretation.values,
-                             vector: output,
-                             version: config.version,
-                             association: interpretation.association)
+    let feature = Feature(name: config.name,
+                          created: collection.created,
+                          header: config.header,
+                          values: interpretation.values,
+                          vector: output,
+                          version: config.version,
+                          association: interpretation.association)
 
     // Create a log
     return InterpreterLog(name: config.name, created: collection.created, input: collection, output: feature)
   }
 
-  func feed(collection: SetFeatureCollection) -> SetFeature? {
+  func feed(collection: FeatureCollection) -> Feature? {
 
     // Execute the model
     guard let log = execute(collection: collection) else { return nil }
@@ -173,7 +180,7 @@ internal final class NeuralNet: Interpreter {
 
 }
 
-internal struct SetNetUtils {
+internal struct NeuralNetUtils {
 
   static func doubles(fromMatrix matrix: Matrix<Double>) -> [[Double]] {
     return stride(from: 0, to: matrix.elements.count, by: matrix.columns).map {

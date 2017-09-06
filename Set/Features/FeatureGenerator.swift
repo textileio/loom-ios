@@ -3,17 +3,17 @@ import UIKit
 
 internal struct FeatureGenerator {
 
-  static func activityState(name: String) -> SetFeature? {
+  static func activityState(name: String) -> Feature? {
     guard let latestRecord = SetSDK.instance.configuration.activityRecordProvider.activityRecords.last
       else { return nil }
     let vector = latestRecord.activity.encode()
 
-    return SetFeature(name: name,
-                      created: now,
-                      header: ["stationary", "walking", "running", "auto", "cycling"],
-                      values: vector,
-                      vector: vector,
-                      version: 1)
+    return Feature(name: name,
+                   created: now,
+                   header: ["stationary", "walking", "running", "auto", "cycling"],
+                   values: vector,
+                   vector: vector,
+                   version: 1)
   }
 
   /**
@@ -23,7 +23,7 @@ internal struct FeatureGenerator {
    e.g. [1.0, 0.0] indicates that the app is in the foreground
    almost every case should simply track the first value.
    */
-  static func appInForeground(name: String) -> SetFeature? {
+  static func appInForeground(name: String) -> Feature? {
     // we can update this function in the future to be driven by app foregrounding event listener
     let state: UIApplicationState = UIApplication.shared.applicationState
     var firstValue = 0.0 // active = 1.0, background = 0.0
@@ -33,12 +33,12 @@ internal struct FeatureGenerator {
     } else if state == .inactive {
       secondValue = 1.0
     }
-    return SetFeature(name: name,
-                      created: now,
-                      header: ["appInForeground"],
-                      values: [firstValue, secondValue],
-                      vector: [firstValue, secondValue],
-                      version: 1)
+    return Feature(name: name,
+                   created: now,
+                   header: ["appInForeground"],
+                   values: [firstValue, secondValue],
+                   vector: [firstValue, secondValue],
+                   version: 1)
   }
 
   /**
@@ -46,7 +46,7 @@ internal struct FeatureGenerator {
    - returns: [Double] 3 count in size, where [1.0, 0.0, 0.0] indicates that the user arrived at a place
    earlier than normal, with normal being [0.0, 1.0, 0.0] and later than normal being [0.0, 0.0, 1.0].
    */
-  static func arrivalTiming(_ date: Date?, withPlaceId placeId: String?, name: String) -> SetFeature? {
+  static func arrivalTiming(_ date: Date?, withPlaceId placeId: String?, name: String) -> Feature? {
     // TODO: Should probably test this for edge cases that might wraparound?
     guard
       let placeId = placeId,
@@ -56,13 +56,13 @@ internal struct FeatureGenerator {
     let X = SetSDK.instance.checkInSketch.valueOf(date, inTimeZone: checkIn.timeZone)
     let cdf = checkIn.cdf(X) // Cumulative probability
 
-    return SetFeature(name: name,
-                      created: now,
-                      header: ["arrival_timing"],
-                      values: [X, cdf],
-                      vector: [cdf <= 0.05 ? 1.0 : 0.0, 0.05 < cdf && cdf < 0.95 ? 1.0 : 0.0, cdf >= 0.95 ? 1.0 : 0.0],
-                      version: 1,
-                      association: placeId)
+    return Feature(name: name,
+                   created: now,
+                   header: ["arrival_timing"],
+                   values: [X, cdf],
+                   vector: [cdf <= 0.05 ? 1.0 : 0.0, 0.05 < cdf && cdf < 0.95 ? 1.0 : 0.0, cdf >= 0.95 ? 1.0 : 0.0],
+                   version: 1,
+                   association: placeId)
   }
 
   /**
@@ -72,7 +72,7 @@ internal struct FeatureGenerator {
      unknown, unplugged, charging, full
      the 5th bin indicates the 0.0-1.0 charge level
    */
-  static func batteryState(withPlaceId placeId: String?, name: String) -> SetFeature? {
+  static func batteryState(withPlaceId placeId: String?, name: String) -> Feature? {
     guard let placeId = placeId else { return nil }
     let originalStatus = UIDevice.current.isBatteryMonitoringEnabled
     UIDevice.current.isBatteryMonitoringEnabled = true
@@ -87,13 +87,13 @@ internal struct FeatureGenerator {
 
     UIDevice.current.isBatteryMonitoringEnabled = originalStatus
 
-    return SetFeature(name: name,
-                      created: now,
-                      header: ["state", "level"],
-                      values: values,
-                      vector: bins,
-                      version: 1,
-                      association: placeId)
+    return Feature(name: name,
+                   created: now,
+                   header: ["state", "level"],
+                   values: values,
+                   vector: bins,
+                   version: 1,
+                   association: placeId)
   }
 
   /**
@@ -102,19 +102,19 @@ internal struct FeatureGenerator {
    Array values encode the predicted probability of arriving at placeId between now and 15 mins, 1 hr, 8 hrs, 16 hrs,
    24 hrs, and longer.
    */
-  static func checkInOccurrences(withPlaceId placeId: String?, fromDate date: Date, name: String) -> SetFeature? {
+  static func checkInOccurrences(withPlaceId placeId: String?, fromDate date: Date, name: String) -> Feature? {
     let bins = [0.0, 900.0, 3600.0, 28800.0, 57600.0, 86400.0]
     guard
       let placeId = placeId,
       let encoded = SetSDK.instance.checkInSketch.encode(id: placeId, date: date, bins: bins)
       else { return nil }
-    return SetFeature(name: name,
-                      created: now,
-                      header: ["date"],
-                      values: encoded.0,
-                      vector: encoded.1,
-                      version: 1,
-                      association: placeId)
+    return Feature(name: name,
+                   created: now,
+                   header: ["date"],
+                   values: encoded.0,
+                   vector: encoded.1,
+                   version: 1,
+                   association: placeId)
   }
 
   /**
@@ -123,19 +123,19 @@ internal struct FeatureGenerator {
    Array values encode the predicted probability of departing from placeId between now and 15 mins, 1 hr, 8 hrs, 16 hrs,
    24 hrs, and longer.
    */
-  static func checkOutOccurrences(withPlaceId placeId: String?, fromDate date: Date, name: String) -> SetFeature? {
+  static func checkOutOccurrences(withPlaceId placeId: String?, fromDate date: Date, name: String) -> Feature? {
     let bins = [0.0, 900.0, 3600.0, 28800.0, 57600.0, 86400.0]
     guard
       let placeId = placeId,
       let encoded = SetSDK.instance.checkOutSketch.encode(id: placeId, date: date, bins: bins)
       else { return nil }
-    return SetFeature(name: name,
-                      created: now,
-                      header: ["date"],
-                      values: encoded.0,
-                      vector: encoded.1,
-                      version: 1,
-                      association: placeId)
+    return Feature(name: name,
+                   created: now,
+                   header: ["date"],
+                   values: encoded.0,
+                   vector: encoded.1,
+                   version: 1,
+                   association: placeId)
   }
 
   /**
@@ -145,7 +145,7 @@ internal struct FeatureGenerator {
    e.g. [0.0, 0.0, 0.0, 0.6, 0.4, 0.0, 0.0, 0.0] indicates that
    60% of occurrences happen between 9-12, 40% between 12-3
    */
-  static func daytimeOccurrenceProp(withPlaceId placeId: String?, name: String) -> SetFeature? {
+  static func daytimeOccurrenceProp(withPlaceId placeId: String?, name: String) -> Feature? {
     guard
       let placeId = placeId,
       let daytime = SetSDK.instance.occurrencesSketch.find(byAssociation: placeId)
@@ -156,13 +156,13 @@ internal struct FeatureGenerator {
       return daytime.probWindow(value, withWindow: 3.0 * 3600, isCentered: false, withWrap: false, withSpan: (0.0, 24.0 * 3600))
     }
 
-    return SetFeature(name: name,
-                      created: now,
-                      header: ["daytime_proportion"],
-                      values: values,
-                      vector: probs,
-                      version: 1,
-                      association: placeId)
+    return Feature(name: name,
+                   created: now,
+                   header: ["daytime_proportion"],
+                   values: values,
+                   vector: probs,
+                   version: 1,
+                   association: placeId)
   }
 
   /**
@@ -170,7 +170,7 @@ internal struct FeatureGenerator {
    e.g. [1.0, 0.0, 0.0] indicates that the user departed a place earlier than normal, with normal being
    [0.0, 1.0, 0.0] and later than normal being [0.0, 0.0, 1.0].
    */
-  static func departureTiming(_ date: Date?, withPlaceId placeId: String?, name: String) -> SetFeature? {
+  static func departureTiming(_ date: Date?, withPlaceId placeId: String?, name: String) -> Feature? {
     // TODO: Should probably test this for edge cases that might wraparound?
     guard
       let placeId = placeId,
@@ -180,13 +180,13 @@ internal struct FeatureGenerator {
     let X = SetSDK.instance.checkOutSketch.valueOf(date, inTimeZone: checkOut.timeZone)
     let cdf = checkOut.cdf(X) // Cumulative probability
 
-    return SetFeature(name: name,
-                      created: now,
-                      header: ["departure_timing"],
-                      values: [X, cdf],
-                      vector: [cdf <= 0.05 ? 1.0 : 0.0, 0.05 < cdf && cdf < 0.95 ? 1.0 : 0.0, cdf >= 0.95 ? 1.0 : 0.0],
-                      version: 1,
-                      association: placeId)
+    return Feature(name: name,
+                   created: now,
+                   header: ["departure_timing"],
+                   values: [X, cdf],
+                   vector: [cdf <= 0.05 ? 1.0 : 0.0, 0.05 < cdf && cdf < 0.95 ? 1.0 : 0.0, cdf >= 0.95 ? 1.0 : 0.0],
+                   version: 1,
+                   association: placeId)
   }
 
   /**
@@ -194,20 +194,20 @@ internal struct FeatureGenerator {
    - returns: [Double] 5 count in size with predicted probabilities of dwelling at a given id for an additional
    15 min, 1 hr, 8 hrs, 16 hrs, and longer.
    */
-  static func dwellDuration(_ duration: TimeInterval?, withPlaceId placeId: String?, name: String) -> SetFeature? {
+  static func dwellDuration(_ duration: TimeInterval?, withPlaceId placeId: String?, name: String) -> Feature? {
     let bins = [0.0, 900.0, 3600.0, 28800.0, 57600.0]
     guard
       let placeId = placeId,
       let duration = duration,
       let encoded = SetSDK.instance.dwellTimesSketch.encode(id: placeId, duration: duration, bins: bins)
       else { return nil }
-    return SetFeature(name: name,
-                      created: now,
-                      header: bins.map { String($0) },
-                      values: encoded.0,
-                      vector: encoded.1,
-                      version: 1,
-                      association: placeId)
+    return Feature(name: name,
+                   created: now,
+                   header: bins.map { String($0) },
+                   values: encoded.0,
+                   vector: encoded.1,
+                   version: 1,
+                   association: placeId)
   }
 
   /**
@@ -218,7 +218,7 @@ internal struct FeatureGenerator {
    e.g. [0.0, 1.0, 0.0, 0.0, 0.0, 0.0] indicates 20 mins past the hour.
    - returns: [Double] ...
    */
-  static func dwellEnd(_ end: Date?, withPlaceId placeId: String?, name: String) -> SetFeature? {
+  static func dwellEnd(_ end: Date?, withPlaceId placeId: String?, name: String) -> Feature? {
     guard let placeId = placeId, let end = end else { return nil }
     return BasicFeatureGenerator.feature(fromDate: end, name: name, association: placeId)
   }
@@ -230,7 +230,7 @@ internal struct FeatureGenerator {
    encode AM/PM (with AM being 0), and the final 6 encode 10-minute intervals of the hour.
    e.g. [0.0, 1.0, 0.0, 0.0, 0.0, 0.0] indicates 20 mins past the hour.
    */
-  static func dwellStart(_ start: Date?, withPlaceId placeId: String?, name: String) -> SetFeature? {
+  static func dwellStart(_ start: Date?, withPlaceId placeId: String?, name: String) -> Feature? {
     guard let placeId = placeId, let start = start else { return nil }
     return BasicFeatureGenerator.feature(fromDate: start, name: name, association: placeId)
   }
@@ -240,7 +240,7 @@ internal struct FeatureGenerator {
    - returns: [Double] 1 count in size
    e.g. [0.5] indicates that the user spends about 50% of their time at a given location in the middle of the day.
    */
-  static func elevenToThreeProportion(withPlaceId placeId: String?, name: String) -> SetFeature? {
+  static func elevenToThreeProportion(withPlaceId placeId: String?, name: String) -> Feature? {
     guard
       let placeId = placeId,
       let hist = SetSDK.instance.occurrencesSketch.find(byAssociation: placeId)
@@ -258,7 +258,7 @@ internal struct FeatureGenerator {
    - returns: [Double] 1 count in size
    e.g. [1.0] indicates that the user is currently dwelling at a place longer than 95% of previous dwell times
    */
-  static func isDwellingLonger(_ duration: TimeInterval?, withPlaceId placeId: String?, name: String) -> SetFeature? {
+  static func isDwellingLonger(_ duration: TimeInterval?, withPlaceId placeId: String?, name: String) -> Feature? {
     guard let durationsSketch = SetSDK.instance.durationsSketch else {
       return nil
     }
@@ -269,13 +269,13 @@ internal struct FeatureGenerator {
     let quant = durations.quantiles(0.95) ?? 0.0
     let duration = duration ?? 0.0
 
-    return SetFeature(name: name,
-                      created: now,
-                      header: ["is_dwellling_longer"],
-                      values: [duration],
-                      vector: [duration > quant ? 1.0 : 0.0],
-                      version: 1,
-                      association: placeId)
+    return Feature(name: name,
+                   created: now,
+                   header: ["is_dwellling_longer"],
+                   values: [duration],
+                   vector: [duration > quant ? 1.0 : 0.0],
+                   version: 1,
+                   association: placeId)
   }
 
   /**
@@ -283,7 +283,7 @@ internal struct FeatureGenerator {
    - returns: [Double] 1 count in size
    e.g. [1.0] indicates that current date is Sat or Sun
    */
-  static func isWeekend(fromDate date: Date, name: String) -> SetFeature? {
+  static func isWeekend(fromDate date: Date, name: String) -> Feature? {
     guard
       let calendar = NSCalendar(calendarIdentifier: NSCalendar.Identifier.gregorian),
       let weekday = calendar.components([.weekday], from: date).weekday
@@ -292,12 +292,12 @@ internal struct FeatureGenerator {
     if weekday == 1 || weekday == 7 {
       value = 1.0
     }
-    return SetFeature(name: name,
-                      created: now,
-                      header: ["isWeekend"],
-                      values: [Double(weekday)],
-                      vector: [value],
-                      version: 1)
+    return Feature(name: name,
+                   created: now,
+                   header: ["isWeekend"],
+                   values: [Double(weekday)],
+                   vector: [value],
+                   version: 1)
   }
 
   /**
@@ -306,7 +306,7 @@ internal struct FeatureGenerator {
    - returns: [Double] of 2 count, with the first component storing the median known dwell time / 24hr period, and
    the second component stores the current dwell time divided by the median known dwell time.
    */
-  static func medianDwellTime(withDuration duration: TimeInterval?, withPlaceId placeId: String?, name: String) -> SetFeature? {
+  static func medianDwellTime(withDuration duration: TimeInterval?, withPlaceId placeId: String?, name: String) -> Feature? {
     guard
       let placeId = placeId,
       let duration = duration,
@@ -316,13 +316,13 @@ internal struct FeatureGenerator {
       else { return nil }
     let fraction = duration / rawMedian
     let scaled = fraction > 1.0 ? 1.0 : fraction
-    return SetFeature(name: name,
-                      created: now,
-                      header: ["median", "fraction_of_median"],
-                      values: [rawMedian, rawMedianProp, duration],
-                      vector: [rawMedianProp, scaled],
-                      version: 2,
-                      association: placeId)
+    return Feature(name: name,
+                   created: now,
+                   header: ["median", "fraction_of_median"],
+                   values: [rawMedian, rawMedianProp, duration],
+                   vector: [rawMedianProp, scaled],
+                   version: 2,
+                   association: placeId)
   }
 
   /**
@@ -330,7 +330,7 @@ internal struct FeatureGenerator {
    things like 'workplaces', daytime activities, etc. This is used primarily as an input to other SetFeatures.
    - returns: [Double] of 1 count, which contains the cumulative probability of dwelling at location id between 9 and 5.
    */
-  static func nineToFiveProportion(withPlaceId placeId: String?, name: String) -> SetFeature? {
+  static func nineToFiveProportion(withPlaceId placeId: String?, name: String) -> Feature? {
     guard
       let placeId = placeId,
       let hist = SetSDK.instance.occurrencesSketch.find(byAssociation: placeId)
@@ -348,7 +348,7 @@ internal struct FeatureGenerator {
    - returns: [Double] 1-hot encoding for each 4 parts of day: Morning, Afternoon, Evening, Night
    e.g. [1.0, 0.0, 0.0, 0.0] indicates that current datetime is Morning﻿
    */
-  static func partOfDay(fromDate date: Date, name: String) -> SetFeature? {
+  static func partOfDay(fromDate date: Date, name: String) -> Feature? {
     guard
       let calendar = NSCalendar(calendarIdentifier: NSCalendar.Identifier.gregorian),
       let hour = calendar.components([.hour], from: date).hour
@@ -364,12 +364,12 @@ internal struct FeatureGenerator {
     } else {
       oneHot[2] = 1.0 // Evening
     }
-    return SetFeature(name: name,
-                      created: now,
-                      header: ["morning, afternoon, evening, night"],
-                      values: [Double(hour)],
-                      vector: oneHot,
-                      version: 1)
+    return Feature(name: name,
+                   created: now,
+                   header: ["morning, afternoon, evening, night"],
+                   values: [Double(hour)],
+                   vector: oneHot,
+                   version: 1)
   }
 
   /**
@@ -377,7 +377,7 @@ internal struct FeatureGenerator {
    more useful as part of other features than as a feature on its own.
    - returns: [Double] of 1 count representing the rank inbound transition percentile for a given place.
    */
-  static func placeRankInboundTransitionsPercentile(withPlaceId placeId: String?, name: String) -> SetFeature? {
+  static func placeRankInboundTransitionsPercentile(withPlaceId placeId: String?, name: String) -> Feature? {
     guard
       let placeId = placeId,
       let rankInboundPercentile = SetSDK.instance.transitionsSketch.rankInboundPercentile(forPlaceId: placeId)
@@ -393,7 +393,7 @@ internal struct FeatureGenerator {
    histogram represents the most time spent at a given location/id.
    - returns: [Double] of 1 count, with the rank of total dwell time at a given place relative to all other places
    */
-  static func rankTotalDurationPercentile(withPlaceId placeId: String?, name: String) -> SetFeature? {
+  static func rankTotalDurationPercentile(withPlaceId placeId: String?, name: String) -> Feature? {
     guard
       let placeId = placeId,
       let rankTotalDurationPercentile = SetSDK.instance.dwellTimesSketch.rankTotalDurationPercentile(forId: placeId, limitTo: 20)
@@ -409,7 +409,7 @@ internal struct FeatureGenerator {
    more useful as part of other features than as a feature on its own.
    - returns: [Double] of 1 count representing the rank outbound transition percentile for a given place.
    */
-  static func placeRankOutboundTransitionsPercentile(withPlaceId placeId: String?, name: String) -> SetFeature? {
+  static func placeRankOutboundTransitionsPercentile(withPlaceId placeId: String?, name: String) -> Feature? {
     guard
       let placeId = placeId,
       let rankOutboundPercentile = SetSDK.instance.transitionsSketch.rankOutboundPercentile(forPlaceId: placeId)
@@ -426,19 +426,19 @@ internal struct FeatureGenerator {
   e.g. [1.0, 0.0, 0.0] indicates that the user is currently dwelling at a place earlier than normal, with normal being
   [0.0, 1.0, 0.0] and later than normal being [0.0, 0.0, 1.0].
    */
-  static func placeTimeNormality(fromDate date: Date, withPlaceId placeId: String?, name: String) -> SetFeature? {
+  static func placeTimeNormality(fromDate date: Date, withPlaceId placeId: String?, name: String) -> Feature? {
     // TODO: Should probably test this for edge cases that might wraparound?
     guard let occurrencesSketch = SetSDK.instance.occurrencesSketch else { return nil }
     guard let placeId = placeId, let occurrences = occurrencesSketch.find(byAssociation: placeId) else { return nil }
     let X = occurrencesSketch.valueOf(date, inTimeZone: occurrences.timeZone)
     let cdf = occurrences.cdf(X) // Cumulative probability
-    return SetFeature(name: name,
-                      created: now,
-                      header: ["place_time_normality"],
-                      values: [X, cdf],
-                      vector: [cdf <= 0.05 ? 1.0 : 0.0, 0.05 < cdf && cdf < 0.95 ? 1.0 : 0.0, cdf >= 0.95 ? 1.0 : 0.0],
-                      version: 1,
-                      association: placeId)
+    return Feature(name: name,
+                   created: now,
+                   header: ["place_time_normality"],
+                   values: [X, cdf],
+                   vector: [cdf <= 0.05 ? 1.0 : 0.0, 0.05 < cdf && cdf < 0.95 ? 1.0 : 0.0, cdf >= 0.95 ? 1.0 : 0.0],
+                   version: 1,
+                   association: placeId)
   }
 
   /**
@@ -449,7 +449,7 @@ internal struct FeatureGenerator {
    - returns wifi: 0 if no wifi, 1 if wifi connection
    - returns cell: 0 if no cell, 1 if cell connection
    */
-  static func reachabilityState(withPlaceId placeId: String?, name: String) -> SetFeature? {
+  static func reachabilityState(withPlaceId placeId: String?, name: String) -> Feature? {
     guard let reachabilityStatus = SetSDK.instance.reachability.latestStatus.value else {
       return nil
     }
@@ -461,7 +461,6 @@ internal struct FeatureGenerator {
                                          name: name,
                                          header: ["wifi", "wwan"],
                                          association: placeId)
-
   }
 
   /**
@@ -470,7 +469,7 @@ internal struct FeatureGenerator {
    e.g. [0.0, 0.0, 0.3, 0.6, 0.1, 0.0, 0.0] indicates that
    30% of visits happen on Tue, 60% on Wed, 10% on Thur
    */
-  static func weekdayOccurrenceProp(withPlaceId placeId: String?, name: String) -> SetFeature? {
+  static func weekdayOccurrenceProp(withPlaceId placeId: String?, name: String) -> Feature? {
     guard
       let placeId = placeId,
       let weekdays = SetSDK.instance.weekDaySketch.find(byAssociation: placeId)
@@ -481,12 +480,12 @@ internal struct FeatureGenerator {
     }
     let total = Double(counts.reduce(0) { $0 + $1 })
     let props = counts.map { $0 / total }
-    return SetFeature(name: name,
-                      created: now,
-                      header: ["weekday_proportion"],
-                      values: counts,
-                      vector: props,
-                      version: 1,
-                      association: placeId)
+    return Feature(name: name,
+                   created: now,
+                   header: ["weekday_proportion"],
+                   values: counts,
+                   vector: props,
+                   version: 1,
+                   association: placeId)
   }
 }

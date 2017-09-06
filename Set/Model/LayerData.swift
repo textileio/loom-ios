@@ -1,6 +1,6 @@
 import Foundation
 
-internal struct SetLayerData {
+internal struct LayerData {
   let name: String
   let id: String
   let weights: [[Double]]?

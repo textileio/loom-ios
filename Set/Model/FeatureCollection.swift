@@ -1,11 +1,11 @@
 import Foundation
 
-internal struct SetFeatureCollection {
-  let features: [SetFeature]
+internal struct FeatureCollection {
+  let features: [Feature]
   let created: Date
   let id: String
 
-  init(features: [SetFeature], created: Date, id: String = UUID().uuidString) {
+  init(features: [Feature], created: Date, id: String = UUID().uuidString) {
     self.features = features
     self.created = created
     self.id = id
@@ -17,7 +17,7 @@ internal struct SetFeatureCollection {
     return zip(vector, mask).filter{ $0.1 == 1 }.map{ $0.0 }
   }
 
-  func get(byName name: String) -> SetFeature? {
+  func get(byName name: String) -> Feature? {
     return features.first(where: { $0.name == name })
   }
 }
