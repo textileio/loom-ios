@@ -260,7 +260,7 @@ extension Bin: Persistable {
   }
 }
 
-extension SetFeature: Persistable {
+extension Feature: Persistable {
 
   internal init(persisted: RealmFeature) {
     var header: [String]?
@@ -306,10 +306,10 @@ extension SetFeature: Persistable {
   }
 }
 
-extension SetFeatureCollection: Persistable {
+extension FeatureCollection: Persistable {
 
   internal init(persisted: RealmFeatureCollection) {
-    self.init(features: persisted.features.map { SetFeature(persisted: $0) },
+    self.init(features: persisted.features.map { Feature(persisted: $0) },
               created: persisted.created,
               id: persisted.id)
   }
@@ -330,15 +330,15 @@ extension SetFeatureCollection: Persistable {
   }
 }
 
-extension SetNetLog: Persistable {
+extension InterpreterLog: Persistable {
 
   internal init(persisted: RealmNetLog) {
     self.init(name: persisted.name,
               created: persisted.created,
-              input: SetFeatureCollection(persisted: persisted.input!),
-              output: persisted.output != nil ? SetFeature(persisted: persisted.output!): nil,
+              input: FeatureCollection(persisted: persisted.input!),
+              output: persisted.output != nil ? Feature(persisted: persisted.output!): nil,
               validated: persisted.validated,
-              correction: persisted.correction != nil ? SetFeature(persisted: persisted.correction!): nil,
+              correction: persisted.correction != nil ? Feature(persisted: persisted.correction!): nil,
               id: persisted.id)
   }
 
@@ -371,7 +371,7 @@ extension SetNetLog: Persistable {
   }
 }
 
-extension SetLayerData: Persistable {
+extension LayerData: Persistable {
 
   internal init(persisted: RealmLayerData) {
     var weights: [[Double]]?
@@ -405,7 +405,7 @@ extension SetLayerData: Persistable {
   }
 }
 
-extension SetOptimizerData: Persistable {
+extension OptimizerData: Persistable {
 
   internal init(persisted: RealmOptimizerData) {
     var cache: [[[[Double]]]]?

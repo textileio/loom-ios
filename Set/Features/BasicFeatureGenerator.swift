@@ -9,14 +9,14 @@ internal struct BasicFeatureGenerator {
    encode the clock-face hour, with midnight and noon being 0, the next two encode AM/PM (with AM being 0), and the
    final 6 encode 10-minute intervals of the hour. e.g. [0.0, 1.0, 0.0, 0.0, 0.0, 0.0] indicates 20 mins past the hour.
    */
-  static func feature(fromDate date: Date, name: String, association: String? = nil) -> SetFeature? {
-    return SetFeature(name: name,
-                      created: now,
-                      header: ["date"],
-                      values: [date.timeIntervalSince1970],
-                      vector: date.encode().map { Double($0) },
-                      version: 1,
-                      association: association)
+  static func feature(fromDate date: Date, name: String, association: String? = nil) -> Feature? {
+    return Feature(name: name,
+                   created: now,
+                   header: ["date"],
+                   values: [date.timeIntervalSince1970],
+                   vector: date.encode().map { Double($0) },
+                   version: 1,
+                   association: association)
   }
 
   /**
@@ -24,26 +24,26 @@ internal struct BasicFeatureGenerator {
    - returns: [Double] 1 count in size.
    e.g. [1.0] indicates true, and [0.0] indicates false
    */
-  static func feature(fromBool bool: Bool, name: String, association: String? = nil) -> SetFeature? {
-    return SetFeature(name: name,
-                      created: now,
-                      header: ["bool"],
-                      values: [bool ? 1.0: 0.0],
-                      vector: [bool ? 1.0: 0.0],
-                      version: 1,
-                      association: association)
+  static func feature(fromBool bool: Bool, name: String, association: String? = nil) -> Feature? {
+    return Feature(name: name,
+                   created: now,
+                   header: ["bool"],
+                   values: [bool ? 1.0: 0.0],
+                   vector: [bool ? 1.0: 0.0],
+                   version: 1,
+                   association: association)
   }
   /**
    A 'pass-through' SetFeature that simply passes through an array of doubles as a SetFeature.
    - returns: [Double] double.count in size.
    */
-  static func feature(fromDoubles doubles: [Double], name: String, version: Int = 1, header: [String]? = nil, association: String? = nil) -> SetFeature? {
-    return SetFeature(name: name,
-                      created: now,
-                      header: header ?? ["double"],
-                      values: doubles,
-                      vector: doubles,
-                      version: version,
-                      association: association)
+  static func feature(fromDoubles doubles: [Double], name: String, version: Int = 1, header: [String]? = nil, association: String? = nil) -> Feature? {
+    return Feature(name: name,
+                   created: now,
+                   header: header ?? ["double"],
+                   values: doubles,
+                   vector: doubles,
+                   version: version,
+                   association: association)
   }
 }
