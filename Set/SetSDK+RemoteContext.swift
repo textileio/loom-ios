@@ -33,7 +33,6 @@ extension SetSDK {
 
     try! realm.value?.safeWrite {
       for event in events {
-        print(event.id)
         event.pending = true
       }
     }
