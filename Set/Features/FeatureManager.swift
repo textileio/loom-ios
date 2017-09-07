@@ -111,20 +111,20 @@ internal final class FeatureManager: Updatable {
     return length
   }
 
-  private(set) var state: [String: SetFeature] = [:]
+  private(set) var state: [String: Feature] = [:]
 
-  lazy private(set) var stateCollection: Observable<SetFeatureCollection> = self.latestStateCollection
+  lazy private(set) var stateCollection: Observable<FeatureCollection> = self.latestStateCollection
     .asObservable()
     .filter { $0 != nil }
     .map { $0! }
     .share()
 
-  let latestStateCollection: Variable<SetFeatureCollection?> = Variable(nil)
+  let latestStateCollection: Variable<FeatureCollection?> = Variable(nil)
 
-  private(set) var nets: [SetNet] = []
+  private(set) var nets: [NeuralNet] = []
   private var disposeBag = DisposeBag()
 
-  init(featureCollection collection: SetFeatureCollection? = nil) {
+  init(featureCollection collection: FeatureCollection? = nil) {
     if let collection = collection {
       for feature in collection.features {
         state[feature.name] = feature
@@ -132,7 +132,7 @@ internal final class FeatureManager: Updatable {
     }
   }
 
-  func register(net: SetNet) {
+  func register(net: NeuralNet) {
     nets.append(net)
   }
 
@@ -147,23 +147,23 @@ internal final class FeatureManager: Updatable {
     feed(updated: result.updated)
 
     // Update latest state as a feature collection
-    var features: [SetFeature] = []
+    var features: [Feature] = []
     for (_, feature) in state {
       features.append(feature.copy(withId: feature.name))
     }
-    latestStateCollection.value = SetFeatureCollection(features: features, created: result.updated, id: "feature_state")
+    latestStateCollection.value = FeatureCollection(features: features, created: result.updated, id: "feature_state")
   }
 
-  func generate(coreTypes: [FeatureType], placeId: String? = nil) -> (state: [String: SetFeature], updated: Date) {
+  func generate(coreTypes: [FeatureType], placeId: String? = nil) -> (state: [String: Feature], updated: Date) {
     let updated = now
-    var state: [String: SetFeature] = [:]
+    var state: [String: Feature] = [:]
 
     let lastArrival = getLatestArrival()
     let lastArrivalId = placeId ?? lastArrival?.id
 
     // Update the core state features
     for coreType in FeatureType.all {
-      let feature: SetFeature?
+      let feature: Feature?
       switch coreType {
 
       case .activityState:
@@ -278,14 +278,14 @@ internal final class FeatureManager: Updatable {
   private func feed(updated: Date) {
     // Collect the nets requested features and feed them as a collection
     for net in nets {
-      var features: [SetFeature?] = []
+      var features: [Feature?] = []
 
       // Core types
       for type in net.config.coreFeatureTypes {
         guard let feature = state[type.rawValue] else { return }
         features.append(feature)
       }
-      
+
       // Dynamic types
       for type in net.config.dynamicFeatureTypes {
         guard let feature = state[type.0] else { return }
@@ -293,8 +293,8 @@ internal final class FeatureManager: Updatable {
       }
 
       // Feed the net
-      let output = net.feed(collection: SetFeatureCollection(features: features.flatMap { $0 },
-                                                             created: updated))
+      let output = net.feed(collection: FeatureCollection(features: features.flatMap { $0 },
+                                                          created: updated))
 
       // Slot the output feature into the global state
       state[net.config.name] = output

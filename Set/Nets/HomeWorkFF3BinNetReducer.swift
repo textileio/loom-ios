@@ -1,10 +1,10 @@
 import Foundation
 import RxSwift
 
-internal class HomeWorkFF3BinNetReducer: SetNetReducer {
+internal class HomeWorkFF3BinNetReducer: NeuralNetReducer {
   typealias T = Label
 
-  func reduce(feature: SetFeature) -> SketchUpdate<Label> {
+  func reduce(feature: Feature) -> SketchUpdate<Label> {
     var update = SketchUpdate<Label>()
     guard
       feature.values[0] == 1.0 || feature.values[1] == 1.0,
@@ -29,11 +29,11 @@ internal class HomeWorkFF3BinNetReducer: SetNetReducer {
         } else {
           let result = set.featureManager.generate(coreTypes: set.homeWorkFF3BinNet.config.coreFeatureTypes,
                                                    placeId: home.id)
-          var features: [SetFeature] = []
+          var features: [Feature] = []
           for (_, feature) in result.state {
             features.append(feature)
           }
-          if let log = set.homeWorkFF3BinNet.execute(collection: SetFeatureCollection(features: features, created: result.updated)) {
+          if let log = set.homeWorkFF3BinNet.execute(collection: FeatureCollection(features: features, created: result.updated)) {
             existingBin = log.output?.vector.first ?? 0
           }
         }

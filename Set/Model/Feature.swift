@@ -5,7 +5,7 @@ internal typealias FeatureVector = [Double]
 // A set of feature type names and their columns as 1 hot masks.
 internal typealias FeatureVectorMask = (type: FeatureType, mask: [Int])
 
-internal struct SetFeature {
+internal struct Feature {
   let name: String
   let created: Date
   let header: [String]
@@ -30,7 +30,7 @@ internal struct SetFeature {
     self.id = id
   }
 
-  func copy(withId id: String) -> SetFeature {
-    return SetFeature(name: name, created: created, header: header, values: values, vector: vector, version: version, association: association, id: id)
+  func copy(withId id: String) -> Feature {
+    return Feature(name: name, created: created, header: header, values: values, vector: vector, version: version, association: association, id: id)
   }
 }

@@ -309,7 +309,7 @@ internal final class ContextManager: Updatable {
 
   /// Generate current state from core and model output features.
   func update() {
-    let features: [String: SetFeature] = SetSDK.instance.featureManager.state
+    let features: [String: Feature] = SetSDK.instance.featureManager.state
     let lastState: ContextStateCollection? = latestStateCollection.value
     var arrival: PlaceContextState?
     var earlyArrival: PlaceContextState?
