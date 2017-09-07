@@ -62,9 +62,12 @@ internal final class DurationFF5BinNetConfig: NeuralNetConfiguration {
   let version = 7
   let coreFeatureTypes: [FeatureType] = [
     .currentTime,
-    .dwellStart, .dwellDuration,
-    .checkInOccurrences, .checkOutOccurrences,
-    .batteryState, .reachabilityState, .nineToFiveProportion,
+    .dwellStart,
+    .dwellDuration,
+    .checkInOccurrences,
+    .checkOutOccurrences,
+    .batteryState,
+    .nineToFiveProportion,
     .medianDwellTime
   ]
   let dynamicFeatureTypes: [(String, Int)] = []
@@ -72,7 +75,6 @@ internal final class DurationFF5BinNetConfig: NeuralNetConfiguration {
     (type: .currentTime, mask: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 1, 0, 0, 0]),
     (type: .dwellStart, mask: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]),
     (type: .batteryState, mask: [0, 0, 0, 0, 0]),
-    (type: .reachabilityState, mask: [0, 0]),
     (type: .nineToFiveProportion, mask: [0]),
     (type: .medianDwellTime, mask: [0, 0])
   ]

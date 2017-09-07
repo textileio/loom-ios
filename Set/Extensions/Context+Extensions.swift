@@ -11,10 +11,6 @@ extension Context {
         self = .any
       case "onWifi":
         self = bool ? .onWifi : .notOnWifi
-      case "onCell":
-        self = bool ? .onCell : .notOnCell
-      case "reachable":
-        self = bool ? .reachable : .notReachable
       case "pluggedIn":
         self = bool ? .pluggedIn : .notPluggedIn
       case "moving":

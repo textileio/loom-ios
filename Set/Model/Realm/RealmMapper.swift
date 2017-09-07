@@ -911,8 +911,6 @@ extension ContextStateCollection: Persistable {
               atPlaceOften: persisted.atPlaceOften.flatMap { PlaceContextState.init(persisted: $0) },
               trip: persisted.trip.flatMap { TripContextState.init(persisted: $0) },
               wifi: persisted.wifi.flatMap { ContextState.init(persisted: $0) },
-              cell: persisted.cell.flatMap { ContextState.init(persisted: $0) },
-              reachable: persisted.reachable.flatMap { ContextState.init(persisted: $0) },
               pluggedIn: persisted.pluggedIn.flatMap { ContextState.init(persisted: $0) },
               stationary: persisted.stationary.flatMap { ContextState.init(persisted: $0) },
               moving: persisted.moving.flatMap { ContextState.init(persisted: $0) },
@@ -952,8 +950,6 @@ extension ContextStateCollection: Persistable {
     model.atPlaceOften = atPlaceOften.flatMap { $0.persistableRepresentation }
     model.trip = trip.flatMap { $0.persistableRepresentation }
     model.wifi = wifi.flatMap { $0.persistableRepresentation }
-    model.cell = cell.flatMap { $0.persistableRepresentation }
-    model.reachable = reachable.flatMap { $0.persistableRepresentation }
     model.pluggedIn = pluggedIn.flatMap { $0.persistableRepresentation }
     model.stationary = stationary.flatMap { $0.persistableRepresentation }
     model.moving = moving.flatMap { $0.persistableRepresentation }
@@ -1176,14 +1172,6 @@ extension Context: Persistable {
       self = .onWifi
     case "notOnWifi":
       self = .notOnWifi
-    case "onCell":
-      self = .onCell
-    case "notOnCell":
-      self = .notOnCell
-    case "reachable":
-      self = .reachable
-    case "notReachable":
-      self = .notReachable
     case "pluggedIn":
       self = .pluggedIn
     case "notPluggedIn":
@@ -1331,14 +1319,6 @@ extension Context: Persistable {
       model.typeA = "onWifi"
     case .notOnWifi:
       model.typeA = "notOnWifi"
-    case .onCell:
-      model.typeA = "onCell"
-    case .notOnCell:
-      model.typeA = "notOnCell"
-    case .reachable:
-      model.typeA = "reachable"
-    case .unreachable, .notReachable:
-      model.typeA = "notReachable"
     case .pluggedIn:
       model.typeA = "pluggedIn"
     case .unplugged, .notPluggedIn:

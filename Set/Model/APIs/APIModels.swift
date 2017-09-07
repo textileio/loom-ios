@@ -300,8 +300,6 @@ public final class ContextStateCollection {
   let atPlaceOften: PlaceContextState?
   let trip: TripContextState?
   let wifi: ContextState?
-  let cell: ContextState?
-  let reachable: ContextState?
   let pluggedIn: ContextState?
   let stationary: ContextState?
   let moving: ContextState?
@@ -338,8 +336,6 @@ public final class ContextStateCollection {
        atPlaceOften: PlaceContextState? = nil,
        trip: TripContextState? = nil,
        wifi: ContextState? = nil,
-       cell: ContextState? = nil,
-       reachable: ContextState? = nil,
        pluggedIn: ContextState? = nil,
        stationary: ContextState? = nil,
        moving: ContextState? = nil,
@@ -375,8 +371,6 @@ public final class ContextStateCollection {
     self.atPlaceOften = atPlaceOften
     self.trip = trip
     self.wifi = wifi
-    self.cell = cell
-    self.reachable = reachable
     self.pluggedIn = pluggedIn
     self.stationary = stationary
     self.moving = moving
@@ -414,8 +408,6 @@ public final class ContextStateCollection {
     dict += PlaceContextState.toDict(atPlaceOften)
     dict += TripContextState.toDict(trip)
     dict += ContextState.toDict(wifi)
-    dict += ContextState.toDict(cell)
-    dict += ContextState.toDict(reachable)
     dict += ContextState.toDict(pluggedIn)
     dict += ContextState.toDict(stationary)
     dict += ContextState.toDict(moving)
@@ -549,11 +541,6 @@ public enum Context {
   case onTrip(type: TripType, from: PlaceType, to: PlaceType)
   case onWifi
   case notOnWifi
-  case onCell
-  case notOnCell
-  case reachable
-  case notReachable
-  case unreachable
   case pluggedIn
   case notPluggedIn
   case unplugged

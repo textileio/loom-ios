@@ -442,28 +442,6 @@ internal struct FeatureGenerator {
   }
 
   /**
-   Whether or not the user is in a 'reachable' state (i.e., has wifi or cell connnectivity)
-   - returns [Double] 2 count in size. Two 'flags', one for wifi and one for cell (wwan). In both cases, 0 indicates
-   no connectivity and 1 indicates connectivity. e.g., [0, 1] indicates that the user has cell connectivity but not
-   wifi.
-   - returns wifi: 0 if no wifi, 1 if wifi connection
-   - returns cell: 0 if no cell, 1 if cell connection
-   */
-  static func reachabilityState(withPlaceId placeId: String?, name: String) -> Feature? {
-    guard let reachabilityStatus = SetSDK.instance.reachability.latestStatus.value else {
-      return nil
-    }
-    let oneHot: [Double] = [
-      reachabilityStatus.reachableViaWiFi ? 1 : 0,
-      reachabilityStatus.reachable && !reachabilityStatus.reachableViaWiFi ? 1 : 0
-    ]
-    return BasicFeatureGenerator.feature(fromDoubles: oneHot,
-                                         name: name,
-                                         header: ["wifi", "wwan"],
-                                         association: placeId)
-  }
-
-  /**
    Relative frequency of occurrences at a given place for each day of the week.
    - returns: [Double] 7 count in size, each bin is a single day of week, sunday first
    e.g. [0.0, 0.0, 0.3, 0.6, 0.1, 0.0, 0.0] indicates that

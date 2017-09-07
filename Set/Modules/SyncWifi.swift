@@ -16,8 +16,12 @@ class SyncWifi: Updatable {
   private let MinBatchSizeNoBatteryNoWifi = 8000
   private let MaxBatchSize = 100
 
+  lazy private var onWifi: Observable<Bool> = SetSDK.instance.contextManager.stateCollection
+    .map { collection -> Bool in
+    return collection.wifi != nil
+  }
+
   private lazy var syncWifiAction: Action<Void, Void> = Action(
-    enabledIf: SetSDK.instance.reachability.status.map { $0.reachable },
     workFactory: { [unowned self] _ -> Observable<Void> in
       return self.syncWifi()
     }
@@ -35,42 +39,37 @@ class SyncWifi: Updatable {
 
   private func syncWifi() -> Observable<Void> {
     return Observable.just(realm.objects(RealmWifiVisitsEvent.self).filter("synced == false"))
-      .withLatestFrom(SetSDK.instance.reachability.status) { $0 }
-      .flatMap { [weak self] wifi, reachabilityStatus -> Observable<[RealmWifiVisitsEvent]> in
+      .withLatestFrom(onWifi) { $0 }
+      .flatMap { [weak self] wifi, onWifi -> Observable<[RealmWifiVisitsEvent]> in
         guard let `self` = self else { return Observable.empty() }
-        switch reachabilityStatus {
-        case .unreachable:
-          return Observable.empty() // This could throw an error?
-        case .reachable(let viaWiFi):
-          // monitor battery for a second
-          let originalStatus = UIDevice.current.isBatteryMonitoringEnabled
-          UIDevice.current.isBatteryMonitoringEnabled = true
-          let onBattery = UIDevice.current.batteryState.rawValue >= 2
-          UIDevice.current.isBatteryMonitoringEnabled = originalStatus
-          let willSync = self.configuration.syncToServer
-          // set battery monitoring back to original state
-          if willSync && !onBattery && !viaWiFi && wifi.count < self.MinBatchSizeNoBatteryNoWifi {
-            return Observable.empty()
-          } else if willSync && !onBattery && viaWiFi && wifi.count < self.MinBatchSizeNoBattery {
-            return Observable.empty()
-          } else if willSync && onBattery && !viaWiFi && wifi.count < self.MinBatchSizeNoWifi {
-            return Observable.empty()
-          } else if willSync && onBattery && viaWiFi && wifi.count < self.MinBatchSize {
-            return Observable.empty()
-          } else if !willSync && wifi.count < self.MinBatchSize {
-            // only ensures that on non-sync it behaves with minbatch
-            return Observable.empty()
+        // monitor battery for a second
+        let originalStatus = UIDevice.current.isBatteryMonitoringEnabled
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        let onBattery = UIDevice.current.batteryState.rawValue >= 2
+        UIDevice.current.isBatteryMonitoringEnabled = originalStatus
+        let willSync = self.configuration.syncToServer
+        // set battery monitoring back to original state
+        if willSync && !onBattery && !onWifi && wifi.count < self.MinBatchSizeNoBatteryNoWifi {
+          return Observable.empty()
+        } else if willSync && !onBattery && onWifi && wifi.count < self.MinBatchSizeNoBattery {
+          return Observable.empty()
+        } else if willSync && onBattery && !onWifi && wifi.count < self.MinBatchSizeNoWifi {
+          return Observable.empty()
+        } else if willSync && onBattery && onWifi && wifi.count < self.MinBatchSize {
+          return Observable.empty()
+        } else if !willSync && wifi.count < self.MinBatchSize {
+          // only ensures that on non-sync it behaves with minbatch
+          return Observable.empty()
+        } else {
+          // Get up to max wifi and sync, calling recursively when done
+          guard wifi.count > 0 else { return Observable.empty() }
+          let endCount = min(self.MaxBatchSize, wifi.count)
+          let wifiToUpload = wifi[0..<endCount]
+          let wifiArray = Array(wifiToUpload)
+          if willSync {
+            return self.apiClient.uploadWifi(wifiArray)
           } else {
-            // Get up to max wifi and sync, calling recursively when done
-            guard wifi.count > 0 else { return Observable.empty() }
-            let endCount = min(self.MaxBatchSize, wifi.count)
-            let wifiToUpload = wifi[0..<endCount]
-            let wifiArray = Array(wifiToUpload)
-            if willSync {
-              return self.apiClient.uploadWifi(wifiArray)
-            } else {
-              return Observable.just(wifiArray)
-            }
+            return Observable.just(wifiArray)
           }
         }
       }
