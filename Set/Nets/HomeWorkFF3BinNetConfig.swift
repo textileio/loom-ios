@@ -5,7 +5,7 @@ internal final class HomeWorkFF3BinNetConfig: NeuralNetConfiguration {
   let layers: [Layer] = [
     Dense(units: 32,
           activation: Tanh(),
-          kernelInitializer: External(external: Matrix<Double>(rows: 12,
+          kernelInitializer: External(external: Matrix<Double>(rows: 19,
                                                                columns: 32,
                                                                elements: HomeWorkFF3BinNetNeuronProperties.layer1Weights)),
           biasInitializer: External(external: Matrix<Double>(rows: 1,
@@ -34,7 +34,7 @@ internal final class HomeWorkFF3BinNetConfig: NeuralNetConfiguration {
 
   let name = "home_work_ff_3bin"
   let header = ["predicted_homish"]
-  let version = 6
+  let version = 7
   let coreFeatureTypes: [FeatureType] = [
     .rankTotalDurationPercentile,
     .placeRankOutboundTransitionsPercentile,
@@ -45,8 +45,7 @@ internal final class HomeWorkFF3BinNetConfig: NeuralNetConfiguration {
   ]
   let dynamicFeatureTypes: [(String, Int)] = []
   let columnMasks: [FeatureVectorMask] = [
-    (type: .daytimeOccurrenceProp, mask: [0, 0, 0, 0, 0, 0, 0, 0]),
-    (type: .medianDwellTime, mask: [1, 0])
+    (type: .medianDwellTime, mask: [0, 0])
   ]
   let outputVectorSize = 2
   let capabilities: [InterpreterCapability] = [.log]
@@ -56,8 +55,8 @@ internal final class HomeWorkFF3BinNetConfig: NeuralNetConfiguration {
       let rankTotalDurationPercentile = collection.get(byName: FeatureType.rankTotalDurationPercentile.rawValue),
       let placeId = rankTotalDurationPercentile.association
       else { return nil }
-    let homeBin: Double = output[0] < 0.50 ? 0: 1
-    let workBin: Double = output[1] < 0.50 ? 0: 1
+    let homeBin: Double = output[0] < 0.95 ? 0: 1
+    let workBin: Double = output[1] < 0.95 ? 0: 1
     return (placeId, [homeBin, workBin])
   }
 
