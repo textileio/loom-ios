@@ -380,7 +380,7 @@ internal struct FeatureGenerator {
   static func placeRankInboundTransitionsPercentile(withPlaceId placeId: String?, name: String) -> Feature? {
     guard
       let placeId = placeId,
-      let rankInboundPercentile = SetSDK.instance.transitionsSketch.rankInboundPercentile(forPlaceId: placeId)
+      let rankInboundPercentile = SetSDK.instance.transitionsSketch.rankInboundPercentile(forPlaceId: placeId, limitTo: 20)
       else { return nil }
     return BasicFeatureGenerator.feature(fromDoubles: [rankInboundPercentile],
                                          name: name,
@@ -412,7 +412,7 @@ internal struct FeatureGenerator {
   static func placeRankOutboundTransitionsPercentile(withPlaceId placeId: String?, name: String) -> Feature? {
     guard
       let placeId = placeId,
-      let rankOutboundPercentile = SetSDK.instance.transitionsSketch.rankOutboundPercentile(forPlaceId: placeId)
+      let rankOutboundPercentile = SetSDK.instance.transitionsSketch.rankOutboundPercentile(forPlaceId: placeId, limitTo: 20)
       else { return nil }
     return BasicFeatureGenerator.feature(fromDoubles: [rankOutboundPercentile],
                                          name: name,
