@@ -34,7 +34,7 @@ internal final class HomeWorkFF3BinNetConfig: NeuralNetConfiguration {
 
   let name = "home_work_ff_3bin"
   let header = ["predicted_homish"]
-  let version = 6
+  let version = 7
   let coreFeatureTypes: [FeatureType] = [
     .rankTotalDurationPercentile,
     .placeRankOutboundTransitionsPercentile,
@@ -45,7 +45,7 @@ internal final class HomeWorkFF3BinNetConfig: NeuralNetConfiguration {
   ]
   let dynamicFeatureTypes: [(String, Int)] = []
   let columnMasks: [FeatureVectorMask] = [
-    (type: .medianDwellTime, mask: [1, 0])
+    (type: .medianDwellTime, mask: [0, 0])
   ]
   let outputVectorSize = 2
   let capabilities: [InterpreterCapability] = [.log]
