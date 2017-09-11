@@ -159,6 +159,19 @@ public enum DurationPrediction: TimeInterval {
   }
 }
 
+public struct EventContextDescription {
+  var eventNames: [String]
+  var context: FeatureCollection
+
+  func description() -> String {
+    return eventNames.joined(separator: " and ")
+  }
+
+  func confidence() -> Double {
+    return 1.0
+  }
+}
+
 public enum DurationPredictionBounds {
   case min(value: DurationPrediction, confidence: Double)
   case max(value: DurationPrediction, confidence: Double)
