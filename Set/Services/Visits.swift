@@ -28,7 +28,6 @@ class Visits: NSObject, VisitsProvider {
   override init() {
     super.init()
     locationManager.delegate = self
-    locationManager.allowsBackgroundLocationUpdates = true
     locationManager.pausesLocationUpdatesAutomatically = false
   }
 
@@ -36,6 +35,7 @@ class Visits: NSObject, VisitsProvider {
     let status = status ?? CLLocationManager.authorizationStatus()
     switch status {
     case .authorizedAlways:
+      locationManager.allowsBackgroundLocationUpdates = true
       locationManager.startMonitoringVisits()
       enabledVariable.value = true
     default:
