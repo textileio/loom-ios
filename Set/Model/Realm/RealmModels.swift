@@ -23,6 +23,7 @@ let baseRealmConfig = Realm.Configuration(
     RealmFeatureCollection.self,
     RealmNetLog.self,
     RealmLayerData.self,
+    RealmEventContextData.self,
     RealmOptimizerData.self,
     RealmGPSTripSummary.self,
     RealmGPSDwellSummary.self,
@@ -382,6 +383,21 @@ class RealmNetLog: Object {
   dynamic var output: RealmFeature?
   dynamic var validated: Bool = false
   dynamic var correction: RealmFeature?
+
+  override static func primaryKey() -> String? {
+    return "id"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+}
+
+class RealmEventContextData: Object {
+  dynamic var id: String = ""
+  dynamic var name: String = ""
+  dynamic var contexts: Data?
+  dynamic var version: Int = 0
 
   override static func primaryKey() -> String? {
     return "id"
