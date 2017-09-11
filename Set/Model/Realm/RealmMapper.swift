@@ -1109,6 +1109,8 @@ extension Context: Persistable {
       self = .any
     case "tracked":
       self = .tracked(event: persisted.typeB, conditions: conditions)
+    case "optimized":
+      self = .optimized(event: persisted.typeB)
     case "arrivedAt":
       switch persisted.typeB {
       case "home":
@@ -1260,6 +1262,8 @@ extension Context: Persistable {
     case .any:
       model.typeA = "any"
     case let .tracked(event, _):
+      model.typeA = event
+    case let .optimized(event):
       model.typeA = event
     case let .arrivedAt(type, _):
       model.typeA = "arrivedAt"

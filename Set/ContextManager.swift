@@ -155,6 +155,10 @@ internal final class ContextManager: Updatable {
         let results = conditions.map { matchTracked(event: event, condition: $0) }
         guard !results.contains(false) else { return false }
 
+      case .optimized(let event):
+        // If the current 'context' doesn't match a past event context, then return false
+        guard matchOptimized(event: event) else { return false }
+
       case .arrivedAt(let type, let conditions):
         guard match(placeType: type, place: state.arrival?.place) else { return false }
         // All conditions _must_ be satisfied, so if any go unmet, we short-circuit out to false
@@ -685,6 +689,12 @@ internal final class ContextManager: Updatable {
       // If we didn't catch any of the count-based conditions, just pass along as if it passed
       return true
     }
+  }
+
+  private func matchOptimized(event: String) -> Bool {
+    guard let eventContextPrediction = SetSDK.instance.eventContextPrediction.prediction.value
+      else { return false }
+    return eventContextPrediction.eventNames.contains(event)
   }
 
   private func matchTracked(event: String, condition: Condition) -> Bool {

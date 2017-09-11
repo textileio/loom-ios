@@ -552,6 +552,7 @@ public enum Context {
 //  case beforeDepartFrom(type: PlaceType)
   case notAtPlace(type: PlaceType) // TODO: Add conditions to negated place
   case onTrip(type: TripType, from: PlaceType, to: PlaceType)
+  case optimized(event: String)
   case onWifi
   case notOnWifi
   case pluggedIn
