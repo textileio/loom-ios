@@ -56,7 +56,7 @@ internal final class EventContextPrediction: Prediction {
     prediction.value = EventContextDescription(eventNames: matches, context: collection)
   }
 
-  func train(eventName: String) {
+  func add(eventName: String) {
     guard let collection = SetSDK.instance.featureManager.latestStateCollection.value else { return }
     let vector = collection.toVector(withMask: mask())
 
