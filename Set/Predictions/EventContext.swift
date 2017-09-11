@@ -4,13 +4,13 @@ import RxSwift
 internal final class EventContextPrediction: Prediction {
   typealias T = EventContextDescription
 
-  let masks: [FeatureVectorMask] = [ // TODO: Make this configurable
+  private let masks: [FeatureVectorMask] = [ // TODO: Make this configurable
     (type: .currentTime, mask: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]),
     (type: .partOfDay, mask: [1, 1, 1, 1])
   ]
-  let trackingCount: Int = 5 // TODO: Make this configurable
+  private let trackingCount: Int = 5 // TODO: Make this configurable
   let version = 1
-  var eventCollection: [String: [FeatureVector]]
+  private var eventCollection: [String: [FeatureVector]]
 
   let prediction: Variable<EventContextDescription?> = Variable(nil)
 
