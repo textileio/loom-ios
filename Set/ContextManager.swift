@@ -694,7 +694,7 @@ internal final class ContextManager: Updatable {
   private func matchOptimized(event: String) -> Bool {
     guard let eventContextPrediction = SetSDK.instance.eventContextPrediction.prediction.value
       else { return false }
-    return eventContextPrediction.eventNames.contains(event)
+    return eventContextPrediction.events.contains(event)
   }
 
   private func matchTracked(event: String, condition: Condition) -> Bool {

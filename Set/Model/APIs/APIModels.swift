@@ -159,16 +159,12 @@ public enum DurationPrediction: TimeInterval {
   }
 }
 
-public struct EventContextDescription {
-  var eventNames: [String]
-  var context: FeatureCollection
+public struct EventPrediction {
+  var events: [String]
+  var confidence: Double
 
   func description() -> String {
-    return eventNames.joined(separator: " and ")
-  }
-
-  func confidence() -> Double {
-    return 1.0
+    return events.joined(separator: " and ")
   }
 }
 

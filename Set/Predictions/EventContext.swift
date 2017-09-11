@@ -2,7 +2,7 @@ import Foundation
 import RxSwift
 
 internal final class EventContextPrediction: Prediction {
-  typealias T = EventContextDescription
+  typealias T = EventPrediction
 
   private let masks: [FeatureVectorMask] = [ // TODO: Make this configurable
     (type: .currentTime, mask: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]),
@@ -12,7 +12,7 @@ internal final class EventContextPrediction: Prediction {
   let version = 1
   private var eventCollection: [String: [FeatureVector]]
 
-  let prediction: Variable<EventContextDescription?> = Variable(nil)
+  let prediction: Variable<EventPrediction?> = Variable(nil)
 
   lazy private(set) var eventCollectionData: Observable<EventContextData> = self.latestEventCollectionData
     .asObservable()
@@ -53,7 +53,7 @@ internal final class EventContextPrediction: Prediction {
         matches.append(key)
       }
     }
-    prediction.value = EventContextDescription(eventNames: matches, context: collection)
+    prediction.value = EventPrediction(events: matches, confidence: 1.0)
   }
 
   func add(eventName: String) {

@@ -6,7 +6,7 @@ public extension SetSDK {
     return SetSDK.instance.dwellTimePrediction.prediction.value
   }
 
-  public static func getContextEventPrediction() -> EventContextDescription? {
+  public static func getContextEventPrediction() -> EventPrediction? {
     // Properties of EventContextPrediction include eventNames and context, also includes a string description.
     return SetSDK.instance.eventContextPrediction.prediction.value
   }
