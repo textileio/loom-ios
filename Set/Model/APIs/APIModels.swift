@@ -159,6 +159,15 @@ public enum DurationPrediction: TimeInterval {
   }
 }
 
+public struct EventPrediction {
+  var events: [String]
+  var confidence: Double
+
+  func description() -> String {
+    return events.joined(separator: " and ")
+  }
+}
+
 public enum DurationPredictionBounds {
   case min(value: DurationPrediction, confidence: Double)
   case max(value: DurationPrediction, confidence: Double)
@@ -539,6 +548,7 @@ public enum Context {
 //  case beforeDepartFrom(type: PlaceType)
   case notAtPlace(type: PlaceType) // TODO: Add conditions to negated place
   case onTrip(type: TripType, from: PlaceType, to: PlaceType)
+  case optimized(event: String)
   case onWifi
   case notOnWifi
   case pluggedIn
