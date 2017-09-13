@@ -544,7 +544,7 @@ public class SetSDK {
       .share()
 
     let homeWorkFF3BinNetFeedback = homeWorkFF3BinNet.localLogUpdates
-      .reduce(with: AnySetNetReducer<Label>(HomeWorkFF3BinNetReducer()))
+      .reduce(with: AnyNeuralNetReducer<Label>(HomeWorkFF3BinNetReducer()))
 
     // 🍁
     let labelsSketchUpdates = Observable.of(labelMerges, labelRemovals, homeWorkFF3BinNetFeedback)

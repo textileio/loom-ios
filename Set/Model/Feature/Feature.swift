@@ -1,15 +1,12 @@
 import Foundation
 
 internal typealias FeatureVector = [Double]
-
-// A set of feature type names and their columns as 1 hot masks.
-internal typealias FeatureVectorMask = (type: FeatureType, mask: [Int])
+//internal typealias FeatureVectorMask = (type: FeatureType, mask: [Int])
 
 internal struct Feature {
   let name: String
   let created: Date
   let header: [String]
-  let values: [Double]
   let vector: FeatureVector
   let version: Int
   let association: String?
@@ -19,11 +16,10 @@ internal struct Feature {
     return vector.map { Int($0) }
   }
 
-  init(name: String, created: Date, header: [String], values: [Double], vector: FeatureVector, version: Int, association: String? = nil, id: String = UUID().uuidString) {
+  init(name: String, created: Date, header: [String], vector: FeatureVector, version: Int = 1, association: String? = nil, id: String = UUID().uuidString) {
     self.name = name
     self.created = created
     self.header = header
-    self.values = values
     self.vector = vector
     self.version = version
     self.association = association
@@ -31,6 +27,7 @@ internal struct Feature {
   }
 
   func copy(withId id: String) -> Feature {
-    return Feature(name: name, created: created, header: header, values: values, vector: vector, version: version, association: association, id: id)
+    return Feature(name: name, created: created, header: header, vector: vector, version: version, association: association, id: id)
   }
+
 }

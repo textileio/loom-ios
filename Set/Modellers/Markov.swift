@@ -1,8 +1,23 @@
 import Foundation
 import CoreLocation
 
-struct ModelMatrixRow {
+public struct MarkovPrediction {
+  let leftId: String?
+  let rightId: String
+  let arrival: DatePrediction
+  let probability: Double
+  let leftEnd: Date
 
+  init(leftId: String? = nil, rightId: String, arrival: DatePrediction, probability: Double, leftEnd: Date) {
+    self.leftId = leftId
+    self.rightId = rightId
+    self.arrival = arrival
+    self.probability = probability
+    self.leftEnd = leftEnd
+  }
+}
+
+struct ModelMatrixRow {
   var leftId: String
   var rightId: String
   var knownTransitions: Int
@@ -139,29 +154,8 @@ extension SetSDK {
   func bestByUniqueTarget( matrix rankedResults: [ModelMatrixRow], filter: Double? = nil) -> [MarkovPrediction] {
     var rankedResults = rankedResults
     var uniqueTargets = Set(rankedResults.map { $0.rightId })
-    // handy statement for manual debugs...
-    //print("==== ")
-    //for result in rankedResults {
-    //  print(
-    //    result.rightId,
-    //    result.knownTransitions,
-    //    result.transitionRatio,
-    //    result.departureTime,
-    //    result.arrivalTime,
-    //    result.leftCheckinP,
-    //    result.leftCheckoutP,
-    //    result.leftOccurrenceP,
-    //    result.leftWeekdayP,
-    //    result.rightCheckinP,
-    //    result.rightCheckoutP,
-    //    result.rightOccurrenceP,
-    //    result.rightWeekdayP,
-    //    result.durationP,
-    //    result.timePenalty,
-    //    result.computedP)
-    //}
-    //print(" ====")
     var finalResults = [MarkovPrediction]()
+
     while uniqueTargets.count > 0 && rankedResults.count > 0 {
       // find the highest ranked result for a target we haven't recorded yet
       var row = rankedResults.removeFirst()
@@ -218,50 +212,6 @@ extension SetSDK {
     let resultMatrix = computeMatrix(leftId: leftId, targets: targets, transitionCount: allTransitionsCount, times: searchTimes, duration: useableDuration)
     let topProbs = calculateRankedProbabilities(targets: targets, matrix: resultMatrix, useWeekday: useWeekday, fromUnknown: fromUnknown, searchSpace: searchSpace, startTime: time, duration: duration)
 
-//    print(
-//      "leftId,",
-//      "rightId,",
-//      "departureTime,",
-//      "arrivalTime,",
-//      "timePenalty,",
-//      "leftCheckoutP,",
-//      "leftOccurrenceP,",
-//      "leftP,",
-//      "rightCheckinP,",
-//      "rightOccurrenceP,",
-//      "rightCheckoutP,",
-//      "rightP,",
-//      "rightWeekdayP,",
-//      "rightObservations,",
-//      "useWeekday,",
-//      "transitionRatio,",
-//      "durationP,",
-//      "transP,",
-//      "computedP"
-//    )
-//    for row in topProbs {
-//      print(
-//        row.leftId, ",",
-//        row.rightId, ",",
-//        row.departureTime, ",",
-//        row.arrivalTime, ",",
-//        row.timePenalty, ",",
-//        row.leftCheckoutP, ",",
-//        row.leftOccurrenceP, ",",
-//        ((1 - row.leftCheckoutP) + row.leftOccurrenceP) / 2.0, ",",
-//        row.rightCheckinP, ",",
-//        row.rightOccurrenceP, ",",
-//        row.rightCheckoutP, ",",
-//        (row.rightCheckinP + row.rightOccurrenceP + (1 - row.rightCheckoutP)), ",",
-//        row.rightWeekdayP, ",",
-//        row.rightObservations, ",",
-//        useWeekday, ",",
-//        row.transitionRatio, ",",
-//        row.durationP, ",",
-//        row.transitionRatio * (0.8 + (0.2 * row.durationP)), ",",
-//        row.computedP
-//      )
-//    }
     return topProbs
   }
 
@@ -516,5 +466,5 @@ extension SetSDK {
     }
     return (observations: seen, occurrenceP: occProb, checkinP: cinProb, checkoutP: cotProb, weekdayP: weekDayProb)
   }
-}
 
+}

@@ -12,10 +12,10 @@ extension NeuralNetReducer {
   }
 }
 
-internal class AnySetNetReducer<T: Sketchable>: NeuralNetReducer {
+internal class AnyNeuralNetReducer<T: Sketchable>: NeuralNetReducer {
   let _reduce: (Feature) -> SketchUpdate<T>
 
-  init<U:NeuralNetReducer>(_ reducer: U) where U.T == T {
+  init<U: NeuralNetReducer>(_ reducer: U) where U.T == T {
     _reduce = reducer.reduce
   }
 

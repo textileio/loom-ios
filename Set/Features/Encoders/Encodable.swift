@@ -9,10 +9,14 @@ protocol Encodable {
 protocol EncodableEnum: Encodable {
   associatedtype T
   var value: T { get }
+  static var header: [String] { get }
 }
 
 extension EncodableEnum where T == Int {
 
+  var length: Int {
+    return Self.header.count
+  }
   var hotBinIndex: Int {
     return value
   }

@@ -11,7 +11,7 @@ extension ObservableType where Self.E == GPSDwellSummary {
 }
 
 extension ObservableType where Self.E == SketchUpdate<InterpreterLog> {
-  func reduce<T: Sketchable>(with reducer: AnySetNetReducer<T>) -> Observable<SketchUpdate<T>> {
+  func reduce<T: Sketchable>(with reducer: AnyNeuralNetReducer<T>) -> Observable<SketchUpdate<T>> {
     return self
       .flatMap { update -> Observable<SketchUpdate<T>> in
         guard

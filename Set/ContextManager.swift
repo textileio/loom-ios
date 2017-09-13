@@ -28,11 +28,15 @@ internal final class ContextManager: Updatable {
     .share()
   private let latestHandlerUpdate: Variable<SketchUpdate<ContextHandler>?> = Variable(nil)
 
+  let stationaryContext = StationaryContext().initialize(SetSDK.instance.featureManager.activityState)
+
   init(stateCollection collection: ContextStateCollection? = nil, handlers: [ContextHandler] = []) {
     latestStateCollection.value = collection
     for handler in handlers {
       self.handlers[handler.id] = handler
     }
+
+//    stationaryContext
   }
 
   /// Registers a ContextHandler describing conditions when met, will notify the caller
@@ -69,7 +73,7 @@ internal final class ContextManager: Updatable {
 
     // Handle deletions
     let newHandlerIds = handlers.map { $0.id }
-    for (id, handler) in self.handlers where !newHandlerIds.contains(id) {
+    for (id, handler) in self.handlers where !newHandlerIds.contains(id) && handler.remote {
       self.handlers.removeValue(forKey: id)
       update.removed.insert(handler)
     }
@@ -241,7 +245,7 @@ internal final class ContextManager: Updatable {
         guard state.moving != nil else { return false }
 
       case .notMoving:
-        guard state.moving == nil else { return false }
+        guard stationaryContext.state.value == nil else { return false }
 
       case .walking:
         guard state.walking != nil else { return false }

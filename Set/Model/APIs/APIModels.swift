@@ -64,6 +64,13 @@ public enum TripMode: String {
   }
 }
 
+public enum PartOfDay {
+  case morning
+  case afternoon
+  case evening
+  case night
+}
+
 public struct DatePrediction {
   public let date: Date
   public var confidence: Double

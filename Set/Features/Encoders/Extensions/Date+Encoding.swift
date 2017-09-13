@@ -10,6 +10,16 @@ extension Date {
     case minute
   }
 
+  static var header: [String] {
+    return [
+      "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
+      "sun", "mon", "tue", "wed", "thu", "fri", "sat",
+      "00", "01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11",
+      "ampm",
+      "00", "01", "02", "03", "04", "05"
+    ]
+  }
+
   func encode(_ component: EncodingComponent, calendar: Calendar) -> [Int] {
     var value: Int
     var labelCount: Int
