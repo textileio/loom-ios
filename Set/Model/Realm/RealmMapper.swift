@@ -1108,9 +1108,9 @@ extension Context: Persistable {
     case "any":
       self = .any
     case "tracked":
-      self = .tracked(event: persisted.typeB, conditions: conditions)
+      self = .tracked(event: persisted.typeA, conditions: conditions)
     case "optimized":
-      self = .optimized(event: persisted.typeB)
+      self = .optimized(event: persisted.typeA)
     case "arrivedAt":
       switch persisted.typeB {
       case "home":
