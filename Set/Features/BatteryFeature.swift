@@ -15,10 +15,11 @@ internal class BatteryFeature: FeatureProducer {
   func produce(atDate date: Date = now) -> (UIDeviceBatteryState, Feature)? {
     let originalStatus = UIDevice.current.isBatteryMonitoringEnabled
     UIDevice.current.isBatteryMonitoringEnabled = true
-    let state = UIDevice.current.batteryState
+    let state: UIDeviceBatteryState = UIDevice.current.batteryState
     var vector: [Double] = state.encode()
     vector.append(Double(UIDevice.current.batteryLevel))
     UIDevice.current.isBatteryMonitoringEnabled = originalStatus
+
     return (
       state,
       Feature(name: name, created: now, header: header, vector: vector, version: version)

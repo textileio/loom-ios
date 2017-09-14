@@ -2,32 +2,67 @@ import Foundation
 
 extension Durations {
 
+  internal enum BinBoundary: Double, CustomStringConvertible {
+    case zero = 0
+    case fifteenMinutes = 900
+    case oneHour = 3600
+    case eightHours = 28800
+    case sixteenHours = 57600
+
+    static var all: [BinBoundary] {
+      return [.zero, .fifteenMinutes, .oneHour, .eightHours, .sixteenHours]
+    }
+
+    public var description: String {
+      switch self {
+      case .zero:
+        return "zero"
+      case .fifteenMinutes:
+        return "fifteenMinutes"
+      case .oneHour:
+        return "oneHour"
+      case .eightHours:
+        return "eightHours"
+      case .sixteenHours:
+        return "sixteenHours"
+      }
+    }
+  }
+
   /// Compute duration probabilities for a given id using the specified duration bins starting at the current duration.
   /// This will produce a tuple of arrays with the first representing duration bins, and the second representing
   /// probabilities of a user dwelling at id for a duration + bin[i] (i < bins.count) length of time.
-  func encode(id: String, duration: Double, bins: [Double]) -> ([Double], [Double])? {
-    var values = Array.init(repeating: 0.0, count: bins.count)
-    var results = Array.init(repeating: -0.5, count: bins.count)
+  func encode(id: String, duration: Double, boundaries: [BinBoundary]) -> ([Double], [Double])? {
+    var values = Array.init(repeating: 0.0, count: boundaries.count)
+    var results = Array.init(repeating: -0.5, count: boundaries.count)
     guard let hist = self.find(byAssociation: id) else { return nil }
-    var left = 0.0
-    for i in 0..<bins.count {
-      values[i] = duration + bins[i]
-      results[i] = 0.5 - hist.probWindow(left, withWindow: duration + bins[i], isCentered: false, withWrap: false, withSpan: (0.0, hist.domainMax))
-      left = bins[i].nextUp
+
+    var left: Double = 0.0
+    for i in 0..<boundaries.count {
+      let window: Double = duration + boundaries[i].rawValue
+      let probability: Double = 0.5 - hist.probWindow(left,
+                                                      withWindow: window,
+                                                      isCentered: false,
+                                                      withWrap: false,
+                                                      withSpan: (0.0, hist.domainMax))
+      values[i] = window
+      results[i] = probability
+      left = boundaries[i].rawValue.nextUp
     }
 
     return (values, results)
   }
 
-  /// Compute median dwell time for a given id, and use this to compute the fraction of the day that this dwell
-  /// time encompasses. This is used primarily as an input to other SetFeatures.
-  func median(id: String) -> ([Double], [Double])? {
+  /// Compute median dwell time for a given id, and uses this to compute the fraction of the day that this dwell
+  /// time encompasses. This is used primarily as an input to other Features.
+  func median(id: String) -> (Double, Double)? {
     guard
       let hist = self.find(byAssociation: id),
       let median = hist.median
       else { return nil }
-    let fraction = median > (3600 * 24.0) ? 1.0 : median / (3600 * 24.0)
-    return ([median], [fraction])
+    let boundary: Double = 86400
+    let fraction = median > boundary ? 1.0 : median / boundary
+    return (median, fraction)
   }
 
 }

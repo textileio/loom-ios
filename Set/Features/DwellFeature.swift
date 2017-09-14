@@ -28,6 +28,7 @@ internal class DwellFeature: FeatureProducer {
     let vector: [Double] = [
       dwell.duration
     ]
+
     return (
       dwell,
       Feature(name: name, created: now, header: header, vector: vector, version: version, association: dwell.id)

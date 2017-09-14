@@ -6,7 +6,6 @@ internal class ActivityFeature: FeatureProducer {
   typealias E = ActivityType
 
   let state: Variable<ActivityType?> = Variable(nil)
-  let input: Variable<Dwell?> = Variable(nil)
   let output: Variable<Feature?> = Variable(nil)
 
   var name = "activity"
@@ -16,7 +15,8 @@ internal class ActivityFeature: FeatureProducer {
     guard
       let latestRecord = SetSDK.instance.configuration.activityRecordProvider.activityRecords.last
       else { return nil }
-    let vector = latestRecord.activity.encode()
+    let vector: [Double] = latestRecord.activity.encode()
+
     return (
       latestRecord.activity,
       Feature(name: name, created: now, header: header, vector: vector, version: version)

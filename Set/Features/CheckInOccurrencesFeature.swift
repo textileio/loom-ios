@@ -1,7 +1,7 @@
 import Foundation
 import RxSwift
 
-/// Predicted probability of arriving at a place between now and 15 mins, 1 hr, 8 hrs, 16 hrs, 24 hrs, and longer.
+/// Predicted probability of arriving at a place between now and 15 mins, 1 hr, 8 hrs, 16 hrs, 24 hrs, and longer
 internal class CheckInOccurrencesFeature: FeatureProducer, Consumer {
   typealias E = DatePrediction
   typealias I = Dwell

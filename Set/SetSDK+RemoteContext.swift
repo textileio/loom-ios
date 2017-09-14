@@ -5,7 +5,7 @@ extension SetSDK {
 
   internal func checkRemoteContextHandlers(forceGet: Bool = false, completion: @escaping () -> Void = { _ in }) {
     if !forceGet {
-      let lastSeen = latestUserInfo.value.lastSeen ?? Date.longAgo
+      let lastSeen = latestUserInfo.value.lastSeen ?? Date.distantPast
       guard now.timeIntervalSince(lastSeen) > SetSDK.touchInterval else {
         return completion()
       }

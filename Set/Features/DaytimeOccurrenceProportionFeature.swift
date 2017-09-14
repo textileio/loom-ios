@@ -1,7 +1,7 @@
 import Foundation
 import RxSwift
 
-/// Predicted probability of a user dwelling at a place during 3-hour windows of a day.
+/// Relative frequency of occurrences at a given place for each 3-hour windows of a day
 internal class DaytimeOccurrenceProportionFeature: FeatureProducer, Consumer {
 
   enum DaytimeOccurrenceBin: TimeInterval, CustomStringConvertible {

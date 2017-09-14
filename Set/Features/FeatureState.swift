@@ -9,22 +9,22 @@ internal final class FeatureState {
   let battery: BatteryFeature
   let checkInOccurrences: CheckInOccurrencesFeature
   let checkOutOccurrences: CheckOutOccurrencesFeature
-//  let currentTime: FeatureWrapper<Date>?
-//  let daytimeOccurrenceProportion: FeatureWrapper<[Double]>?
-//  let departureTiming: FeatureWrapper<Condition>?
-//  let dwellDuration: FeatureWrapper<TimeInterval>?
-//  let dwellEnd: FeatureWrapper<Date>?
-//  let dwellStart: FeatureWrapper<Date>?
-//  let elevenToThreeProportion: FeatureWrapper<Double>?
-//  let isWeekend: FeatureWrapper<Bool>?
-//  let medianDwellTime: FeatureWrapper<TimeInterval>?
-//  let nineToFiveProportion: FeatureWrapper<Double>?
-//  let partOfDay: FeatureWrapper<PartOfDay>?
-//  let placeRankInboundTransitionsPercentile: FeatureWrapper<Double>?
-//  let rankTotalDurationPercentile: FeatureWrapper<Double>?
-//  let placeRankOutboundTransitionsPercentile: FeatureWrapper<Double>?
-//  let placeTimeNormality: FeatureWrapper<Condition>?
-//  let weekdayOccurrenceProportion: FeatureWrapper<[Double]>?
+  let currentTime: CurrentTimeFeature
+  let daytimeOccurrenceProportion: DaytimeOccurrenceProportionFeature
+  let departureNormality: DepartureNormalityFeature
+  let dwellDuration: DwellDurationFeature
+  let dwellStart: DwellStartFeature
+  let elevenToThreeProportion: ElevenToThreeProportionFeature
+  let isDwellingLonger: IsDwellingLongerFeature
+  let isWeekend: IsWeekendFeature
+  let medianDwellTime: MedianDwellDurationFeature
+  let nineToFiveProportion: NineToFiveProportionFeature
+  let partOfDay: PartOfDayFeature
+  let placeRankInboundTransitionsPercentile: PlaceRankInboundTransitionsPercentileFeature
+  let rankTotalDurationPercentile: RankTotalDurationPercentileFeature
+  let placeRankOutboundTransitionsPercentile: PlaceRankOutboundTransitionsPercentileFeature
+  let placeNormality: PlaceNormalityFeature
+  let weekdayOccurrenceProportion: WeekdayOccurrenceProportionFeature
 
   init() {
     dwell = DwellFeature()
@@ -34,6 +34,22 @@ internal final class FeatureState {
     battery = BatteryFeature()
     checkInOccurrences = CheckInOccurrencesFeature().source(dwell.state)
     checkOutOccurrences = CheckOutOccurrencesFeature().source(dwell.state)
+    currentTime = CurrentTimeFeature()
+    daytimeOccurrenceProportion = DaytimeOccurrenceProportionFeature().source(dwell.state)
+    departureNormality = DepartureNormalityFeature().source(dwell.state)
+    dwellDuration = DwellDurationFeature().source(dwell.state)
+    dwellStart = DwellStartFeature().source(dwell.state)
+    elevenToThreeProportion = ElevenToThreeProportionFeature().source(dwell.state)
+    isDwellingLonger = IsDwellingLongerFeature().source(dwell.state)
+    isWeekend = IsWeekendFeature()
+    medianDwellTime = MedianDwellDurationFeature().source(dwell.state)
+    nineToFiveProportion = NineToFiveProportionFeature().source(dwell.state)
+    partOfDay = PartOfDayFeature()
+    placeRankInboundTransitionsPercentile = PlaceRankInboundTransitionsPercentileFeature().source(dwell.state)
+    rankTotalDurationPercentile = RankTotalDurationPercentileFeature().source(dwell.state)
+    placeRankOutboundTransitionsPercentile = PlaceRankOutboundTransitionsPercentileFeature().source(dwell.state)
+    placeNormality = PlaceNormalityFeature().source(dwell.state)
+    weekdayOccurrenceProportion = WeekdayOccurrenceProportionFeature().source(dwell.state)
   }
 
   func update(atDate date: Date) {
@@ -44,6 +60,21 @@ internal final class FeatureState {
     battery.update(atDate: date)
     checkInOccurrences.update(atDate: date)
     checkOutOccurrences.update(atDate: date)
+    currentTime.update(atDate: date)
+    departureNormality.update(atDate: date)
+    dwellDuration.update(atDate: date)
+    dwellStart.update(atDate: date)
+    elevenToThreeProportion.update(atDate: date)
+    isDwellingLonger.update(atDate: date)
+    isWeekend.update(atDate: date)
+    medianDwellTime.update(atDate: date)
+    nineToFiveProportion.update(atDate: date)
+    partOfDay.update(atDate: date)
+    placeRankInboundTransitionsPercentile.update(atDate: date)
+    rankTotalDurationPercentile.update(atDate: date)
+    placeRankOutboundTransitionsPercentile.update(atDate: date)
+    placeNormality.update(atDate: date)
+    weekdayOccurrenceProportion.update(atDate: date)
   }
 
 }

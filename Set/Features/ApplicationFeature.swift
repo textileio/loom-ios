@@ -14,7 +14,8 @@ internal class ApplicationFeature: FeatureProducer {
 
   func produce(atDate date: Date = now) -> (UIApplicationState, Feature)? {
     let state: UIApplicationState = UIApplication.shared.applicationState
-    let vector = state.encode()
+    let vector: [Double] = state.encode()
+
     return (
       state,
       Feature(name: name, created: now, header: header, vector: vector, version: version)
