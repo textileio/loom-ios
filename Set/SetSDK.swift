@@ -2,6 +2,7 @@ import Foundation
 import RxSwift
 import RxCocoa
 import RealmSwift
+import CoreLocation
 
 internal protocol NowProvider {
   static var now: Date { get }
@@ -337,6 +338,40 @@ public class SetSDK {
     placesUpdates
       .flatMap { Observable.from($0.removed) }
       .bind(onNext: locationState.handleRemove)
+      .disposed(by: disposeBag)
+
+
+    /* 
+      This function will monitor Wifi arrivals when GPS visits are the main source of information.
+      * If a Wifi arrival is observed
+      * * when not arrived at a gps location
+      * * and the wifi has a known location 
+      * Register an arrival to the gps location 
+    */
+    configuration.wifiVisitsProvider.arrivalWifiRecord.asObservable()
+      .withLatestFrom(configuration.visitsProvider.enabled) { $0 }
+      .filter { $0.1 }
+      .map { input -> (VisitsEvent, Cluster)? in
+        guard
+        let record = input.0, // we are connected to wifi
+          //self.locationState.currentState.value == .unknown, // we aren't already in a gps location
+          let wifi = self.wifiLocations.find(byBSSID: record.bssid),
+          let clusterId = wifi.clusterId, // our connected wifi has a gps location
+          let cluster = self.placesSketch.find(byId: clusterId) // our cluster is known
+        else {
+          return nil
+        }
+        let action: VisitsAction = .arrive(time: record.recordDate)
+        // Create an Arrival event
+        let event = VisitsEvent(
+          action: action,
+          coordinate: CLLocationCoordinate2DMake(cluster.median[1], cluster.median[0]),
+          horizontalAccuracy: 10
+        )
+        return (event, cluster)
+      }
+      .map { $0! }
+      .bind(onNext: self.locationState.update)
       .disposed(by: disposeBag)
 
     // This should run always. Since it will keep updating our WifiLocations with geo when available
