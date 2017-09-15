@@ -157,8 +157,7 @@ internal final class ContextManager: Updatable {
       case .tracked(let event, let conditions):
         // For now, only consider count-based and any* conditions
         guard let customEvents = SetSDK.instance.customEventsSketch,
-              let eventHist = customEvents.find(byEventName: event),
-              customEvents.histograms.count > 0 // This might be redundant?
+              let eventHist = customEvents.find(byEventName: event)
           else { return false }
         let results = conditions.map { matchTracked(eventHist, condition: $0) }
         guard !results.contains(false) else { return false }
