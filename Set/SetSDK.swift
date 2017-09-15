@@ -143,6 +143,7 @@ public class SetSDK {
   internal var contextManager: ContextManager!
 
   internal var dwellTimePrediction: DwellTimePrediction!
+  internal var eventContextPrediction: EventContextPrediction!
 
   internal let pendingDeviceToken: Variable<String?> = Variable(nil)
   internal let latestUserInfo: Variable<UserInfo> = Variable(UserInfo())
@@ -651,6 +652,9 @@ public class SetSDK {
       durationFF5BinNet.optimizerData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       durationFF5BinNet.localLogUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
+      // Persist event context states to local storage
+      eventContextPrediction.eventCollectionData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
       // Persist context data to local storage
       contextManager.stateCollection.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       contextManager.handlerUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -906,6 +910,10 @@ public class SetSDK {
     
     // Create predictions
     dwellTimePrediction = DwellTimePrediction()
+
+    let eventContextData = realm.value?.object(ofType: RealmEventContextData.self, forPrimaryKey: "event_context")
+      .flatMap { EventContextData(persisted: $0) }
+    eventContextPrediction = EventContextPrediction(contextData: eventContextData)
   }
 
   @objc private func applicationDidBecomeActive(_ notification: NSNotification) {

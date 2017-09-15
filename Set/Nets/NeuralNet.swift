@@ -129,7 +129,7 @@ internal final class NeuralNet: Interpreter {
   func validate(value: Double, date: Date, association: String?) {
     guard
           /* Not needed until we add learning back in
-          let optimizer = network.optimizer,
+          let optimizer = model.optimizer,
           */
           config.capabilities.contains(.update)
       else { return }
@@ -150,14 +150,14 @@ internal final class NeuralNet: Interpreter {
     /* NOTE: Learning is disabled until we're confident the model is working
     // Back-propagate with the corrected output
     if inputs.count > 0 && targets.count == inputs.count {
-      network.train(input: Matrix<Double>(inputs), target: Matrix<Double>(targets))
+      model.train(input: Matrix<Double>(inputs), target: Matrix<Double>(targets))
 
       // Update stored optimizer data
       let cache = optimizer.cache.map { $0.map { SetNetUtils.doubles(fromMatrix: $0) } }
       latestOptimizerData.value = SetOptimizerData(name: config.name, iterations: optimizer.iterations, cache: cache, version: config.version)
 
       // Update stored layer data
-      for (i, layer) in network.layers.enumerated() {
+      for (i, layer) in model.layers.enumerated() {
         let weights = layer.weights.map { SetNetUtils.doubles(fromMatrix: $0) }
         latestLayerData.value = SetLayerData(name: config.name, id: layer.id, weights: weights, order: i, version: config.version)
       }

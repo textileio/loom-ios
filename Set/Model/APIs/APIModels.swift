@@ -1,6 +1,21 @@
 import Foundation
 import CoreLocation
 
+public struct EventStats {
+  public let label: String?
+  public let first: Date?
+  public let last: Date?
+  public let total: Int
+
+  init(label: String, total: Int = 0, first: Date? = nil, last: Date? = nil) {
+    self.label = label
+    self.first = first
+    self.last = last
+    self.total = total
+  }
+}
+
+
 public struct Place {
   public let id: String
   public let location: CLLocationCoordinate2D?
@@ -156,6 +171,15 @@ public enum DurationPrediction: TimeInterval {
     case .veryLongTime:
       return "a week"
     }
+  }
+}
+
+public struct EventPrediction {
+  var events: [String]
+  var confidence: Double
+
+  func description() -> String {
+    return events.joined(separator: " and ")
   }
 }
 
@@ -539,6 +563,7 @@ public enum Context {
 //  case beforeDepartFrom(type: PlaceType)
   case notAtPlace(type: PlaceType) // TODO: Add conditions to negated place
   case onTrip(type: TripType, from: PlaceType, to: PlaceType)
+  case optimized(event: String)
   case onWifi
   case notOnWifi
   case pluggedIn

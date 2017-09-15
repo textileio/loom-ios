@@ -50,6 +50,11 @@ extension Context {
       let conditionAny: [Any] = params["conditions"] as? [Any] ?? []
       let conditions = conditionAny.map { Condition(object: $0) }.flatMap { $0 }.map { $0! }
       self = .tracked(event: event, conditions: conditions)
+    case "optimized":
+      guard let params = value as? [String : Any],
+            let event = params["event"] as? String
+        else { return nil }
+      self = .optimized(event: event)
     case "arrivedAt":
       guard let params = value as? [String : Any] else { return nil }
       let parsedType = Context.parsePlaceTypeJSON(params["type"])
