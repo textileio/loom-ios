@@ -69,7 +69,7 @@ internal final class ContextManager: Updatable {
 
     // Handle deletions
     let newHandlerIds = handlers.map { $0.id }
-    for (id, handler) in self.handlers where !newHandlerIds.contains(id) {
+    for (id, handler) in self.handlers where !newHandlerIds.contains(id) && handler.remote {
       self.handlers.removeValue(forKey: id)
       update.removed.insert(handler)
     }
@@ -149,6 +149,10 @@ internal final class ContextManager: Updatable {
 
       case .any:
         break
+
+      case .optimized(let event):
+        // If the current 'context' doesn't match a past event context, then return false
+        guard matchOptimized(event: event) else { return false }
 
       case .tracked(let event, let conditions):
         // For now, only consider count-based and any* conditions
@@ -685,6 +689,12 @@ internal final class ContextManager: Updatable {
       // If we didn't catch any of the count-based conditions, just pass along as if it passed
       return true
     }
+  }
+
+  private func matchOptimized(event: String) -> Bool {
+    guard let eventContextPrediction = SetSDK.instance.eventContextPrediction.prediction.value
+      else { return false }
+    return eventContextPrediction.events.contains(event)
   }
 
   private func matchTracked(event: String, condition: Condition) -> Bool {
