@@ -1,6 +1,5 @@
 import Foundation
 import RxSwift
-import RxCocoa
 import RealmSwift
 
 internal protocol NowProvider {
