@@ -341,9 +341,8 @@ public class SetSDK {
       .bind(onNext: locationState.handleRemove)
       .disposed(by: disposeBag)
 
-
     /* 
-      This function will monitor Wifi arrivals when GPS visits are the main source of information.
+      This method will monitor Wifi arrivals when GPS visits are the main source of information.
       * If a Wifi arrival is observed
       * * when not arrived at a gps location
       * * and the wifi has a known location 
@@ -371,7 +370,8 @@ public class SetSDK {
         )
         return (event, cluster)
       }
-      .map { $0! }
+      .filter { $0 != nil }
+      .map{ $0! }
       .bind(onNext: self.locationState.update)
       .disposed(by: disposeBag)
 
