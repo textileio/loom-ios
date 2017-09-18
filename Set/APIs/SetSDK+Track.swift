@@ -5,7 +5,7 @@ public extension SetSDK {
   public static func track(event: String, date: Date = now) {
     guard
       !SetSDK.internalEvents.contains(event),
-      SetSDK.instance.eventContextPrediction != nil // ensures that SDK has launched
+      SetSDK.instance.running // ensures that SDK has launched
     else { return }
 
     SetSDK.instance.eventContextPrediction.add(event: event)
