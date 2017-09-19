@@ -2,7 +2,10 @@ import UIKit
 import RxSwift
 
 internal final class FeatureState {
-  let dwell: DwellFeature
+
+  private let input: Variable<FeatureProducerInput?> = Variable(nil)
+  private let disposeBag: DisposeBag = DisposeBag()
+
   let activity: ActivityFeature
   let application: ApplicationFeature
   let arrivalNormality: ArrivalNormalityFeature
@@ -15,66 +18,68 @@ internal final class FeatureState {
   let dwellDuration: DwellDurationFeature
   let dwellStart: DwellStartFeature
   let elevenToThreeProportion: ElevenToThreeProportionFeature
-  let isDwellingLonger: IsDwellingLongerFeature
   let isWeekend: IsWeekendFeature
   let medianDwellTime: MedianDwellDurationFeature
   let nineToFiveProportion: NineToFiveProportionFeature
   let partOfDay: PartOfDayFeature
+  let placeDurationNormality: PlaceDurationNormalityFeature
   let placeRankInboundTransitionsPercentile: PlaceRankInboundTransitionsPercentileFeature
   let rankTotalDurationPercentile: RankTotalDurationPercentileFeature
   let placeRankOutboundTransitionsPercentile: PlaceRankOutboundTransitionsPercentileFeature
   let placeNormality: PlaceNormalityFeature
   let weekdayOccurrenceProportion: WeekdayOccurrenceProportionFeature
+  let wifi: WifiFeature
 
-  init() {
-    dwell = DwellFeature()
+  init(instance: SetSDK) {
     activity = ActivityFeature()
+      .input(input, disposedBy: disposeBag)
     application = ApplicationFeature()
-    arrivalNormality = ArrivalNormalityFeature().source(dwell.state)
+      .input(input, disposedBy: disposeBag)
+    arrivalNormality = ArrivalNormalityFeature(source: instance.checkInSketch)
+      .input(input, disposedBy: disposeBag)
     battery = BatteryFeature()
-    checkInOccurrences = CheckInOccurrencesFeature().source(dwell.state)
-    checkOutOccurrences = CheckOutOccurrencesFeature().source(dwell.state)
-    currentTime = CurrentTimeFeature()
-    daytimeOccurrenceProportion = DaytimeOccurrenceProportionFeature().source(dwell.state)
-    departureNormality = DepartureNormalityFeature().source(dwell.state)
-    dwellDuration = DwellDurationFeature().source(dwell.state)
-    dwellStart = DwellStartFeature().source(dwell.state)
-    elevenToThreeProportion = ElevenToThreeProportionFeature().source(dwell.state)
-    isDwellingLonger = IsDwellingLongerFeature().source(dwell.state)
+      .input(input, disposedBy: disposeBag)
+    checkInOccurrences = CheckInOccurrencesFeature(source: instance.checkInSketch)
+      .input(input, disposedBy: disposeBag)
+    checkOutOccurrences = CheckOutOccurrencesFeature(source: instance.checkOutSketch)
+      .input(input, disposedBy: disposeBag)
+    currentTime = CurrentTimeFeature().input(input, disposedBy: disposeBag)
+    daytimeOccurrenceProportion = DaytimeOccurrenceProportionFeature(source: instance.occurrencesSketch)
+      .input(input, disposedBy: disposeBag)
+    departureNormality = DepartureNormalityFeature(source: instance.checkOutSketch)
+      .input(input, disposedBy: disposeBag)
+    dwellDuration = DwellDurationFeature(source: instance.dwellTimesSketch)
+      .input(input, disposedBy: disposeBag)
+    dwellStart = DwellStartFeature()
+      .input(input, disposedBy: disposeBag)
+    elevenToThreeProportion = ElevenToThreeProportionFeature(source: instance.occurrencesSketch)
+      .input(input, disposedBy: disposeBag)
     isWeekend = IsWeekendFeature()
-    medianDwellTime = MedianDwellDurationFeature().source(dwell.state)
-    nineToFiveProportion = NineToFiveProportionFeature().source(dwell.state)
+      .input(input, disposedBy: disposeBag)
+    medianDwellTime = MedianDwellDurationFeature(source: instance.dwellTimesSketch)
+      .input(input, disposedBy: disposeBag)
+    nineToFiveProportion = NineToFiveProportionFeature(source: instance.occurrencesSketch)
+      .input(input, disposedBy: disposeBag)
     partOfDay = PartOfDayFeature()
-    placeRankInboundTransitionsPercentile = PlaceRankInboundTransitionsPercentileFeature().source(dwell.state)
-    rankTotalDurationPercentile = RankTotalDurationPercentileFeature().source(dwell.state)
-    placeRankOutboundTransitionsPercentile = PlaceRankOutboundTransitionsPercentileFeature().source(dwell.state)
-    placeNormality = PlaceNormalityFeature().source(dwell.state)
-    weekdayOccurrenceProportion = WeekdayOccurrenceProportionFeature().source(dwell.state)
+      .input(input, disposedBy: disposeBag)
+    placeDurationNormality = PlaceDurationNormalityFeature(source: instance.durationsSketch)
+      .input(input, disposedBy: disposeBag)
+    placeRankInboundTransitionsPercentile = PlaceRankInboundTransitionsPercentileFeature(source: instance.transitionsSketch)
+      .input(input, disposedBy: disposeBag)
+    rankTotalDurationPercentile = RankTotalDurationPercentileFeature(source: instance.dwellTimesSketch)
+      .input(input, disposedBy: disposeBag)
+    placeRankOutboundTransitionsPercentile = PlaceRankOutboundTransitionsPercentileFeature(source: instance.transitionsSketch)
+      .input(input, disposedBy: disposeBag)
+    placeNormality = PlaceNormalityFeature(source: instance.occurrencesSketch)
+      .input(input, disposedBy: disposeBag)
+    weekdayOccurrenceProportion = WeekdayOccurrenceProportionFeature(source: instance.weekDaySketch)
+      .input(input, disposedBy: disposeBag)
+    wifi = WifiFeature()
+      .input(instance.wifiLocationState.currentState, disposedBy: disposeBag)
   }
 
-  func update(atDate date: Date) {
-    dwell.update(atDate: date)
-    activity.update(atDate: date)
-    application.update(atDate: date)
-    arrivalNormality.update(atDate: date)
-    battery.update(atDate: date)
-    checkInOccurrences.update(atDate: date)
-    checkOutOccurrences.update(atDate: date)
-    currentTime.update(atDate: date)
-    departureNormality.update(atDate: date)
-    dwellDuration.update(atDate: date)
-    dwellStart.update(atDate: date)
-    elevenToThreeProportion.update(atDate: date)
-    isDwellingLonger.update(atDate: date)
-    isWeekend.update(atDate: date)
-    medianDwellTime.update(atDate: date)
-    nineToFiveProportion.update(atDate: date)
-    partOfDay.update(atDate: date)
-    placeRankInboundTransitionsPercentile.update(atDate: date)
-    rankTotalDurationPercentile.update(atDate: date)
-    placeRankOutboundTransitionsPercentile.update(atDate: date)
-    placeNormality.update(atDate: date)
-    weekdayOccurrenceProportion.update(atDate: date)
+  func update(input: FeatureProducerInput) {
+    self.input.value = input
   }
 
 }

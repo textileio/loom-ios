@@ -2,22 +2,25 @@ import Foundation
 import RxSwift
 
 /// Predicted probability of dwelling at a place for an additional 15 min, 1 hr, 8 hrs, 16 hrs, and longer
-internal class DwellDurationFeature: FeatureProducer, Consumer {
-  typealias E = DurationPredictionBounds
-  typealias I = Dwell
+internal final class DwellDurationFeature: SketchSketchFeatureProducer {
+  typealias T = DurationPredictionBounds
+  typealias S = Durations
+  let source: Durations
 
-  let state: Variable<DurationPredictionBounds?> = Variable(nil)
-  let input: Variable<Dwell?> = Variable(nil)
-  let output: Variable<Feature?> = Variable(nil)
+  let state: Variable<(DurationPredictionBounds, Feature)?> = Variable(nil)
 
   var name = "checkInOccurrences"
-  var header = Occurrences.BinBoundary.all.map { $0.description }
+  var header = Durations.BinBoundary.all.map { $0.description }
 
-  func produce(atDate date: Date = now) -> (DurationPredictionBounds, Feature)? {
+  init(source: Durations) {
+    self.source = source
+  }
+
+  func produce(input: FeatureProducerInput) -> (DurationPredictionBounds, Feature)? {
     let boundaries: [Durations.BinBoundary] = Durations.BinBoundary.all
     guard
-      let input = input.value,
-      let encoded = SetSDK.instance.dwellTimesSketch.encode(id: input.id, duration: input.duration, boundaries: boundaries),
+      let place = input.place,
+      let encoded = source.encode(id: place.id, duration: place.duration, boundaries: boundaries),
       let maxProbability = encoded.1.max(),
       let maxProbabilityIndex = encoded.1.index(of: maxProbability),
       let boundary: Durations.BinBoundary = boundaries[safe: maxProbabilityIndex]
@@ -39,7 +42,7 @@ internal class DwellDurationFeature: FeatureProducer, Consumer {
 
     return (
       state,
-      Feature(name: name, created: now, header: header, vector: encoded.1, version: version, association: input.id)
+      toFeature(encoded.1, date: input.date, association: place.id)
     )
   }
 

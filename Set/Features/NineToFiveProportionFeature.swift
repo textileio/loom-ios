@@ -2,13 +2,12 @@ import Foundation
 import RxSwift
 
 /// Probability proportion of time a user spends at a given place between 9am and 5pm
-internal class NineToFiveProportionFeature: FeatureProducer, Consumer {
-  typealias E = Double
-  typealias I = Dwell
+internal final class NineToFiveProportionFeature: SketchSketchFeatureProducer {
+  typealias T = Double
+  typealias S = Occurrences
+  let source: Occurrences
 
-  let state: Variable<Double?> = Variable(nil)
-  let input: Variable<Dwell?> = Variable(nil)
-  let output: Variable<Feature?> = Variable(nil)
+  let state: Variable<(Double, Feature)?> = Variable(nil)
 
   var name = "nineToFiveProportion"
   var header = ["proportion"]
@@ -16,17 +15,21 @@ internal class NineToFiveProportionFeature: FeatureProducer, Consumer {
   let start: Double = Date.oneHour * 9
   let window: Double = Date.oneHour * 8
 
-  func produce(atDate date: Date = now) -> (Double, Feature)? {
+  init(source: Occurrences) {
+    self.source = source
+  }
+
+  func produce(input: FeatureProducerInput) -> (Double, Feature)? {
     guard
-      let input = input.value,
-      let histogram = SetSDK.instance.occurrencesSketch.find(byAssociation: input.id)
+      let place = input.place,
+      let histogram = source.find(byAssociation: place.id)
       else { return nil }
 
     let state: Double = histogram.probWindow(start, withWindow: window, isCentered: false, withWrap: false)
 
     return (
       state,
-      Feature(name: name, created: now, header: header, vector: [state], version: version, association: input.id)
+      toFeature([state], date: input.date, association: place.id)
     )
   }
 

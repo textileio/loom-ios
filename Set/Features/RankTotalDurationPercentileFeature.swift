@@ -2,26 +2,38 @@ import Foundation
 import RxSwift
 
 /// Rank of inbound transitions relative to all other places
-internal class RankTotalDurationPercentileFeature: FeatureProducer, Consumer {
-  typealias E = Double
-  typealias I = Dwell
+internal final class RankTotalDurationPercentileFeature: SketchSketchFeatureProducer {
+  typealias T = PlaceFrequencyNormality
+  typealias S = Durations
+  let source: Durations
 
-  let state: Variable<Double?> = Variable(nil)
-  let input: Variable<Dwell?> = Variable(nil)
-  let output: Variable<Feature?> = Variable(nil)
+  let state: Variable<(PlaceFrequencyNormality, Feature)?> = Variable(nil)
 
   var name = "rankTotalDurationPercentile"
   var header = ["percentile"]
 
-  func produce(atDate date: Date = now) -> (Double, Feature)? {
+  init(source: Durations) {
+    self.source = source
+  }
+
+  func produce(input: FeatureProducerInput) -> (PlaceFrequencyNormality, Feature)? {
     guard
-      let input = input.value,
-      let state = SetSDK.instance.dwellTimesSketch.rankTotalDurationPercentile(forId: input.id, limitTo: 20)
+      let place = input.place,
+      let percentile = source.rankTotalDurationPercentile(forId: place.id, limitTo: 20)
       else { return nil }
+
+    let state: PlaceFrequencyNormality
+    if percentile < 0.25 {
+      state = .rare(place: place)
+    } else if percentile < 0.75 {
+      state = .some(place: place)
+    } else {
+      state = .often(place: place)
+    }
 
     return (
       state,
-      Feature(name: name, created: now, header: header, vector: [state], version: version, association: input.id)
+      toFeature([percentile], date: input.date, association: place.id)
     )
   }
 

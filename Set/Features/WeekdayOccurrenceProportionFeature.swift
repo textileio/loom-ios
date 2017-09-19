@@ -2,7 +2,7 @@ import Foundation
 import RxSwift
 
 /// Relative frequency of occurrences at a given place for each day of the week
-internal class WeekdayOccurrenceProportionFeature: FeatureProducer, Consumer {
+internal final class WeekdayOccurrenceProportionFeature: SketchSketchFeatureProducer {
 
   enum WeekdayOccurrenceBin: String {
     case sunday
@@ -18,20 +18,23 @@ internal class WeekdayOccurrenceProportionFeature: FeatureProducer, Consumer {
     }
   }
 
-  typealias E = WeekdayOccurrenceBin
-  typealias I = Dwell
+  typealias T = WeekdayOccurrenceBin
+  typealias S = Occurrences
+  let source: Occurrences
 
-  let state: Variable<WeekdayOccurrenceBin?> = Variable(nil)
-  let input: Variable<Dwell?> = Variable(nil)
-  let output: Variable<Feature?> = Variable(nil)
+  let state: Variable<(WeekdayOccurrenceBin, Feature)?> = Variable(nil)
 
   var name = "weekdayOccurrenceProportion"
   var header = WeekdayOccurrenceBin.all.map { $0.rawValue }
 
-  func produce(atDate date: Date = now) -> (WeekdayOccurrenceBin, Feature)? {
+  init(source: Occurrences) {
+    self.source = source
+  }
+
+  func produce(input: FeatureProducerInput) -> (WeekdayOccurrenceBin, Feature)? {
     guard
-      let input = input.value,
-      let histogram = SetSDK.instance.weekDaySketch.find(byAssociation: input.id)
+      let place = input.place,
+      let histogram = source.find(byAssociation: place.id)
       else { return nil }
 
     var counts: [Double] = Array.init(repeating: 0.0, count: WeekdayOccurrenceBin.all.count)
@@ -48,7 +51,7 @@ internal class WeekdayOccurrenceProportionFeature: FeatureProducer, Consumer {
 
     return (
       state,
-      Feature(name: name, created: now, header: header, vector: vector, version: version, association: input.id)
+      toFeature(vector, date: input.date, association: place.id)
     )
   }
 

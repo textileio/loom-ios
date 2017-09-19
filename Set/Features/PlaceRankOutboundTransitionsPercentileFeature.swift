@@ -2,26 +2,29 @@ import Foundation
 import RxSwift
 
 /// Rank of outbound transitions relative to all other places
-internal class PlaceRankOutboundTransitionsPercentileFeature: FeatureProducer, Consumer {
-  typealias E = Double
-  typealias I = Dwell
+internal final class PlaceRankOutboundTransitionsPercentileFeature: SketchFeatureProducer {
+  typealias T = Double
+  typealias S = Transitions
+  let source: Transitions
 
-  let state: Variable<Double?> = Variable(nil)
-  let input: Variable<Dwell?> = Variable(nil)
-  let output: Variable<Feature?> = Variable(nil)
+  let state: Variable<(Double, Feature)?> = Variable(nil)
 
   var name = "placeRankOutboundTransitionsPercentile"
   var header = ["percentile"]
 
-  func produce(atDate date: Date = now) -> (Double, Feature)? {
+  init(source: Transitions) {
+    self.source = source
+  }
+
+  func produce(input: FeatureProducerInput) -> (Double, Feature)? {
     guard
-      let input = input.value,
-      let state = SetSDK.instance.transitionsSketch.rankOutboundPercentile(forPlaceId: input.id)
+      let place = input.place,
+      let state = source.rankOutboundPercentile(forPlaceId: place.id)
       else { return nil }
 
     return (
       state,
-      Feature(name: name, created: now, header: header, vector: [state], version: version, association: input.id)
+      toFeature([state], date: input.date, association: place.id)
     )
   }
 

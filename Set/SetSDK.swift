@@ -539,15 +539,15 @@ public class SetSDK {
       .share()
 
     // 🍁 Feed departure into the net as a correction
-    let durationFF5BinNetValidations = locationState.completedDwells
-      .validate(net: durationFF5BinNet)
-      .share()
+//    let durationFF5BinNetValidations = locationState.completedDwells
+//      .validate(net: durationFF5BinNet)
+//      .share()
 
-    let homeWorkFF3BinNetFeedback = homeWorkFF3BinNet.localLogUpdates
-      .reduce(with: AnyNeuralNetReducer<Label>(HomeWorkFF3BinNetReducer()))
+//    let homeWorkFF3BinNetFeedback = homeWorkFF3BinNet.localLogUpdates
+//      .reduce(with: AnyNeuralNetReducer<Label>(HomeWorkFF3BinNetReducer()))
 
     // 🍁
-    let labelsSketchUpdates = Observable.of(labelMerges, labelRemovals, homeWorkFF3BinNetFeedback)
+    let labelsSketchUpdates = Observable.of(labelMerges, labelRemovals/*, homeWorkFF3BinNetFeedback*/)
       .merge()
       .share()
 
@@ -563,7 +563,7 @@ public class SetSDK {
       dwellTimeUpdates.map { _ in () },
       occurrencesUpdates.map { _ in () },
       durationsUpdates.map { _ in () },
-      durationFF5BinNetValidations.map { _ in () },
+//      durationFF5BinNetValidations.map { _ in () },
       customEventsUpdates.map { _ in () },
       placesUpdates.map { _ in () },
       wifiLocationUpdates.map { _ in () },
@@ -645,12 +645,12 @@ public class SetSDK {
       durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist feature state updates to local storage
-      featureManager.stateCollection.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      featureManager.stateCollection.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist net updates to local storage
-      durationFF5BinNet.layerData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      durationFF5BinNet.optimizerData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      durationFF5BinNet.localLogUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      durationFF5BinNet.layerData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      durationFF5BinNet.optimizerData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      durationFF5BinNet.localLogUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist context data to local storage
       contextManager.stateCollection.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -669,8 +669,8 @@ public class SetSDK {
       transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
       placesUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
       wifiLocationUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-      durationFF5BinNet.remoteLogUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-      homeWorkFF3BinNet.remoteLogUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+//      durationFF5BinNet.remoteLogUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+//      homeWorkFF3BinNet.remoteLogUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
       // TODO: sync labels. Issue #225
       // labelsSketchUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
 
@@ -873,7 +873,8 @@ public class SetSDK {
     // Create feature state
     let featureCollection = realm.value?.object(ofType: RealmFeatureCollection.self, forPrimaryKey: "feature_state")
       .flatMap { FeatureCollection(persisted: $0) }
-    featureManager = FeatureManager(featureCollection: featureCollection)
+//    featureManager = FeatureManager(featureCollection: featureCollection)
+    featureManager = FeatureManager()
 
     // Create nets
     let durationFF5BinNetConfig = DurationFF5BinNetConfig()
@@ -886,13 +887,13 @@ public class SetSDK {
     let durationFF5BinNetLogs: [InterpreterLog] = realm.value?.objects(RealmNetLog.self)
       .filter("name == %@", durationFF5BinNetConfig.name)
       .map { InterpreterLog(persisted: $0) } ?? []
-    durationFF5BinNet = NeuralNet(configuration: durationFF5BinNetConfig, layerData: durationFF5BinNetLayerData, optimizerData: durationFF5BinNetOptimizerData, logs: durationFF5BinNetLogs)
+//    durationFF5BinNet = NeuralNet(configuration: durationFF5BinNetConfig, layerData: durationFF5BinNetLayerData, optimizerData: durationFF5BinNetOptimizerData, logs: durationFF5BinNetLogs)
 
     let homeWorkFF3BinNetConfig = HomeWorkFF3BinNetConfig()
     let homeWorkFF3BinNetLogs: [InterpreterLog] = realm.value?.objects(RealmNetLog.self)
       .filter("name == %@", homeWorkFF3BinNetConfig.name)
       .map { InterpreterLog(persisted: $0) } ?? []
-    homeWorkFF3BinNet = NeuralNet(configuration: homeWorkFF3BinNetConfig, logs: homeWorkFF3BinNetLogs)
+//    homeWorkFF3BinNet = NeuralNet(configuration: homeWorkFF3BinNetConfig, logs: homeWorkFF3BinNetLogs)
 
     // Register nets
 //    featureManager.register(net: durationFF5BinNet)

@@ -2,7 +2,7 @@ import Foundation
 import RxSwift
 
 /// Relative frequency of occurrences at a given place for each 3-hour windows of a day
-internal class DaytimeOccurrenceProportionFeature: FeatureProducer, Consumer {
+internal final class DaytimeOccurrenceProportionFeature: SketchSketchFeatureProducer {
 
   enum DaytimeOccurrenceBin: TimeInterval, CustomStringConvertible {
     case first = 0
@@ -44,32 +44,35 @@ internal class DaytimeOccurrenceProportionFeature: FeatureProducer, Consumer {
     }
   }
 
-  typealias E = DaytimeOccurrenceBin
-  typealias I = Dwell
+  typealias T = DaytimeOccurrenceBin
+  typealias S = Occurrences
+  let source: Occurrences
 
-  let state: Variable<DaytimeOccurrenceBin?> = Variable(nil)
-  let input: Variable<Dwell?> = Variable(nil)
-  let output: Variable<Feature?> = Variable(nil)
+  let state: Variable<(DaytimeOccurrenceBin, Feature)?> = Variable(nil)
 
   var name = "daytimeOccurrenceProportion"
   var header = DaytimeOccurrenceBin.all.map { $0.description }
 
-  func produce(atDate date: Date = now) -> (DaytimeOccurrenceBin, Feature)? {
+  init(source: Occurrences) {
+    self.source = source
+  }
+
+  func produce(input: FeatureProducerInput) -> (DaytimeOccurrenceBin, Feature)? {
     let bins: [DaytimeOccurrenceBin] = DaytimeOccurrenceBin.all
     guard
-      let input = input.value,
-      let daytime = SetSDK.instance.occurrencesSketch.find(byAssociation: input.id),
+      let place = input.place,
+      let histogram = source.find(byAssociation: place.id),
       let first = bins.first,
       let last = bins.last
       else { return nil }
 
     let span: (Double, Double) = (first.rawValue, last.rawValue)
     let vector: [Double] = bins.map { bin in
-      return daytime.probWindow(bin.rawValue,
-                                withWindow: DaytimeOccurrenceBin.window,
-                                isCentered: false,
-                                withWrap: false,
-                                withSpan: span)
+      return histogram.probWindow(bin.rawValue,
+                                  withWindow: DaytimeOccurrenceBin.window,
+                                  isCentered: false,
+                                  withWrap: false,
+                                  withSpan: span)
     }
 
     guard let maxProbability = vector.max(),
@@ -79,7 +82,7 @@ internal class DaytimeOccurrenceProportionFeature: FeatureProducer, Consumer {
 
     return (
       state,
-      Feature(name: name, created: now, header: header, vector: vector, version: version, association: input.id)
+      toFeature(vector, date: input.date, association: place.id)
     )
   }
 

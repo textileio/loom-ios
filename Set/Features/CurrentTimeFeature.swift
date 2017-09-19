@@ -2,21 +2,20 @@ import Foundation
 import RxSwift
 
 /// Current time
-internal class CurrentTimeFeature: FeatureProducer {
-  typealias E = Date
+internal final class CurrentTimeFeature: FeatureProducer {
+  typealias T = Date
 
-  let state: Variable<Date?> = Variable(nil)
-  let output: Variable<Feature?> = Variable(nil)
+  let state: Variable<(Date, Feature)?> = Variable(nil)
 
   var name = "currentTime"
   var header = Date.header
 
-  func produce(atDate date: Date = now) -> (Date, Feature)? {
-    let vector: [Double] = date.encode().map { Double($0) }
+  func produce(input: FeatureProducerInput) -> (Date, Feature)? {
+    let vector: [Double] = input.date.encode().map { Double($0) }
 
     return (
-      date,
-      Feature(name: name, created: now, header: header, vector: vector, version: version)
+      input.date,
+      toFeature(vector, date: input.date)
     )
   }
 

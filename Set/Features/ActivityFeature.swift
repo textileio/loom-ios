@@ -2,16 +2,17 @@ import Foundation
 import RxSwift
 
 /// 1-hot encoded ActivityType
-internal class ActivityFeature: FeatureProducer {
-  typealias E = ActivityType
+internal final class ActivityFeature: FeatureProducer {
+  typealias T = ActivityType
 
-  let state: Variable<ActivityType?> = Variable(nil)
-  let output: Variable<Feature?> = Variable(nil)
+  let state: Variable<(ActivityType, Feature)?> = Variable(nil)
 
   var name = "activity"
   var header = ActivityType.header
 
-  func produce(atDate date: Date = now) -> (ActivityType, Feature)? {
+  func produce(input: FeatureProducerInput) -> (ActivityType, Feature)? {
+    // TODO: Grabbing latest activity records doesn't seem to work, forcing a query won't
+    // work either since that method is async
     guard
       let latestRecord = SetSDK.instance.configuration.activityRecordProvider.activityRecords.last
       else { return nil }
@@ -19,7 +20,7 @@ internal class ActivityFeature: FeatureProducer {
 
     return (
       latestRecord.activity,
-      Feature(name: name, created: now, header: header, vector: vector, version: version)
+      toFeature(vector, date: input.date)
     )
   }
 

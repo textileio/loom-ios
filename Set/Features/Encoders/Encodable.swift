@@ -3,7 +3,7 @@ import Foundation
 protocol Encodable {
   var length: Int { get }
   var hotBinIndex: Int { get }
-  func encode() -> FeatureVector
+  func encode() -> [Double]
 }
 
 protocol EncodableEnum: Encodable {
@@ -21,7 +21,7 @@ extension EncodableEnum where T == Int {
     return value
   }
 
-  func encode() -> FeatureVector {
+  func encode() -> [Double] {
     var vector = [Double](repeating: 0.0, count: length)
     for i in vector.indices where i == value {
       vector[i] = 1.0

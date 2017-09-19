@@ -83,22 +83,23 @@ internal final class NeuralNet: Interpreter {
     let result = model.predict(input: [input])
 
     // Get the output bins and interpret the result values
-    guard
-      let output = result.last,
-      let interpretation = config.interpret(collection: collection, output: output)
-      else { return nil }
-
-    // Create the feature that will be passed to the global state for others to consume
-    let feature = Feature(name: config.name,
-                          created: collection.created,
-                          header: config.header,
-                          values: interpretation.values,
-                          vector: output,
-                          version: config.version,
-                          association: interpretation.association)
-
-    // Create a log
-    return InterpreterLog(name: config.name, created: collection.created, input: collection, output: feature)
+    return nil
+//    guard
+//      let output = result.last,
+//      let interpretation = config.interpret(collection: collection, output: output)
+//      else { return nil }
+//
+//    // Create the feature that will be passed to the global state for others to consume
+//    let feature = Feature(name: config.name,
+//                          created: collection.created,
+//                          header: config.header,
+//                          values: interpretation.values,
+//                          vector: output,
+//                          version: config.version,
+//                          association: interpretation.association)
+//
+//    // Create a log
+//    return InterpreterLog(name: config.name, created: collection.created, input: collection, output: feature)
   }
 
   func feed(collection: FeatureCollection) -> Feature? {

@@ -3,39 +3,41 @@ import RxSwift
 
 /// Categorical feature that encodes if a user has arrived earlier, as normal, or later than normal
 // TODO: Should probably test this for edge cases that might wraparound?
-internal class ArrivalNormalityFeature: FeatureProducer, Consumer {
-  typealias E = TimeNormality
-  typealias I = Dwell
+internal final class ArrivalNormalityFeature: SketchSketchFeatureProducer {
+  typealias T = PlaceTimeNormality
+  typealias S = Occurrences
+  let source: Occurrences
 
-  let state: Variable<TimeNormality?> = Variable(nil)
-  let input: Variable<Dwell?> = Variable(nil)
-  let output: Variable<Feature?> = Variable(nil)
+  let state: Variable<(PlaceTimeNormality, Feature)?> = Variable(nil)
 
-  var name = "arrivalNormality"
-  var header = TimeNormality.header
+  let name = "arrivalNormality"
+  let header = PlaceTimeNormality.header
 
-  func produce(atDate date: Date = now) -> (TimeNormality, Feature)? {
+  init(source: Occurrences) {
+    self.source = source
+  }
+
+  func produce(input: FeatureProducerInput) -> (PlaceTimeNormality, Feature)? {
     guard
-      let input = input.value,
-      let start = input.start,
-      let checkIn = SetSDK.instance.checkInSketch.find(byAssociation: input.id)
+      let place = input.place,
+      let histogram = source.find(byAssociation: place.id)
       else { return nil }
 
-    let value: Double = SetSDK.instance.checkInSketch.valueOf(start, inTimeZone: checkIn.timeZone)
-    let probability: Double = checkIn.cdf(value)
-    let state: TimeNormality
+    let value: Double = source.valueOf(place.start, inTimeZone: histogram.timeZone)
+    let probability: Double = histogram.cdf(value)
+    let state: PlaceTimeNormality
     if probability <= 0.05 {
-      state = .early
+      state = .early(place: place)
     } else if probability >= 0.95 {
-      state = .late
+      state = .late(place: place)
     } else {
-      state = .normal
+      state = .normal(place: place)
     }
     let vector: [Double] = state.encode()
 
     return (
       state,
-      Feature(name: name, created: now, header: header, vector: vector, version: version, association: input.id)
+      toFeature(vector, date: input.date, association: place.id)
     )
   }
 

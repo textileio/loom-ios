@@ -267,10 +267,10 @@ extension Feature: Persistable {
     if let parsedHeader = try? JSONSerialization.jsonObject(with: persisted.header, options: []) {
       header = parsedHeader as? [String]
     }
-    var values: [Double]?
-    if let parsedValues = try? JSONSerialization.jsonObject(with: persisted.values, options: []) {
-      values = parsedValues as? [Double]
-    }
+//    var values: [Double]?
+//    if let parsedValues = try? JSONSerialization.jsonObject(with: persisted.values, options: []) {
+//      values = parsedValues as? [Double]
+//    }
     var vector: [Double]?
     if let parsedVector = try? JSONSerialization.jsonObject(with: persisted.vector, options: []) {
       vector = parsedVector as? [Double]
@@ -278,7 +278,7 @@ extension Feature: Persistable {
     self.init(name: persisted.name,
               created: persisted.created,
               header: header ?? [],
-              values: values ?? [],
+//              values: values ?? [],
               vector: vector ?? [],
               version: persisted.version,
               association: persisted.association,
@@ -287,13 +287,13 @@ extension Feature: Persistable {
 
   var persistableRepresentation: RealmFeature {
     let headerData: Data? = try? JSONSerialization.data(withJSONObject: header, options: [])
-    let valuesData: Data? = try? JSONSerialization.data(withJSONObject: values, options: [])
+//    let valuesData: Data? = try? JSONSerialization.data(withJSONObject: values, options: [])
     let vectorData: Data? = try? JSONSerialization.data(withJSONObject: vector, options: [])
     let model = RealmFeature()
     model.name = name
     model.created = created
     model.header = headerData ?? Data()
-    model.values = valuesData ?? Data()
+//    model.values = valuesData ?? Data()
     model.vector = vectorData ?? Data()
     model.version = version
     model.association = association

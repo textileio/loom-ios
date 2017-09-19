@@ -3,16 +3,15 @@ import RxSwift
 import UIKit
 
 /// 1-hot encoded UIDeviceBatteryState
-internal class BatteryFeature: FeatureProducer {
-  typealias E = UIDeviceBatteryState
+internal final class BatteryFeature: FeatureProducer {
+  typealias T = UIDeviceBatteryState
 
-  let state: Variable<UIDeviceBatteryState?> = Variable(nil)
-  let output: Variable<Feature?> = Variable(nil)
+  let state: Variable<(UIDeviceBatteryState, Feature)?> = Variable(nil)
 
   var name = "battery"
   var header = UIDeviceBatteryState.header
 
-  func produce(atDate date: Date = now) -> (UIDeviceBatteryState, Feature)? {
+  func produce(input: FeatureProducerInput) -> (UIDeviceBatteryState, Feature)? {
     let originalStatus = UIDevice.current.isBatteryMonitoringEnabled
     UIDevice.current.isBatteryMonitoringEnabled = true
     let state: UIDeviceBatteryState = UIDevice.current.batteryState
@@ -22,7 +21,7 @@ internal class BatteryFeature: FeatureProducer {
 
     return (
       state,
-      Feature(name: name, created: now, header: header, vector: vector, version: version)
+      toFeature(vector, date: input.date)
     )
   }
 

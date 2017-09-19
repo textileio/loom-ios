@@ -1,13 +1,10 @@
 import Foundation
 
-internal typealias FeatureVector = [Double]
-//internal typealias FeatureVectorMask = (type: FeatureType, mask: [Int])
-
 internal struct Feature {
   let name: String
   let created: Date
   let header: [String]
-  let vector: FeatureVector
+  let vector: [Double]
   let version: Int
   let association: String?
   let id: String
@@ -16,7 +13,7 @@ internal struct Feature {
     return vector.map { Int($0) }
   }
 
-  init(name: String, created: Date, header: [String], vector: FeatureVector, version: Int = 1, association: String? = nil, id: String = UUID().uuidString) {
+  init(name: String, created: Date, header: [String], vector: [Double], version: Int = 1, association: String? = nil, id: String = UUID().uuidString) {
     self.name = name
     self.created = created
     self.header = header

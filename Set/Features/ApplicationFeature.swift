@@ -3,22 +3,21 @@ import RxSwift
 import UIKit
 
 /// 1-hot encoded UIApplicationState
-internal class ApplicationFeature: FeatureProducer {
-  typealias E = UIApplicationState
+internal final class ApplicationFeature: FeatureProducer {
+  typealias T = UIApplicationState
 
-  let state: Variable<UIApplicationState?> = Variable(nil)
-  let output: Variable<Feature?> = Variable(nil)
+  let state: Variable<(UIApplicationState, Feature)?> = Variable(nil)
 
   var name = "application"
   var header = UIApplicationState.header
 
-  func produce(atDate date: Date = now) -> (UIApplicationState, Feature)? {
+  func produce(input: FeatureProducerInput) -> (UIApplicationState, Feature)? {
     let state: UIApplicationState = UIApplication.shared.applicationState
     let vector: [Double] = state.encode()
 
     return (
       state,
-      Feature(name: name, created: now, header: header, vector: vector, version: version)
+      toFeature(vector, date: input.date)
     )
   }
 

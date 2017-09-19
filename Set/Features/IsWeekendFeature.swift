@@ -2,20 +2,18 @@ import Foundation
 import RxSwift
 
 /// Categorical feature that encodes if user is in a weekend or no
-internal class IsWeekendFeature: FeatureProducer {
-  typealias E = Bool
+internal final class IsWeekendFeature: FeatureProducer {
+  typealias T = Bool
 
-  let state: Variable<Bool?> = Variable(nil)
-  let output: Variable<Feature?> = Variable(nil)
+  let state: Variable<(Bool, Feature)?> = Variable(nil)
 
   var name = "isWeekend"
   var header = ["weekend"]
 
-  func produce(atDate date: Date = now) -> (Bool, Feature)? {
-
+  func produce(input: FeatureProducerInput) -> (Bool, Feature)? {
     guard
       let calendar = NSCalendar(calendarIdentifier: NSCalendar.Identifier.gregorian),
-      let weekday = calendar.components([.weekday], from: date).weekday
+      let weekday = calendar.components([.weekday], from: input.date).weekday
       else { return nil }
 
     let state: Bool = weekday == 1 || weekday == 7
@@ -23,7 +21,7 @@ internal class IsWeekendFeature: FeatureProducer {
 
     return (
       state,
-      Feature(name: name, created: now, header: header, vector: vector, version: version)
+      toFeature(vector, date: input.date)
     )
   }
 

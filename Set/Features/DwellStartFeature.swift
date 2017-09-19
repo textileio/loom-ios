@@ -2,26 +2,23 @@ import Foundation
 import RxSwift
 
 /// Dwell start time
-internal class DwellStartFeature: FeatureProducer, Consumer {
-  typealias E = Date
+internal final class DwellStartFeature: FeatureProducer {
+  typealias T = Date
 
-  let state: Variable<Date?> = Variable(nil)
-  let input: Variable<Dwell?> = Variable(nil)
-  let output: Variable<Feature?> = Variable(nil)
+  let state: Variable<(Date, Feature)?> = Variable(nil)
 
   var name = "dwellStart"
   var header = Date.header
 
-  func produce(atDate date: Date = now) -> (Date, Feature)? {
+  func produce(input: FeatureProducerInput) -> (Date, Feature)? {
     guard
-      let input = input.value,
-      let start = input.start
+      let place = input.place
       else { return nil }
-    let vector: [Double] = start.encode().map { Double($0) }
+    let vector: [Double] = place.start.encode().map { Double($0) }
 
     return (
-      start,
-      Feature(name: name, created: now, header: header, vector: vector, version: version, association: input.id)
+      place.start,
+      toFeature(vector, date: input.date, association: place.id)
     )
   }
 

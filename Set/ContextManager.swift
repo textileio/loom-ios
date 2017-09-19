@@ -28,15 +28,133 @@ internal final class ContextManager: Updatable {
     .share()
   private let latestHandlerUpdate: Variable<SketchUpdate<ContextHandler>?> = Variable(nil)
 
-  let stationaryContext = StationaryContext().initialize(SetSDK.instance.featureManager.activityState)
+  private let instance: SetSDK
+  private let disposeBag: DisposeBag = DisposeBag()
 
-  init(stateCollection collection: ContextStateCollection? = nil, handlers: [ContextHandler] = []) {
+  private let arrival: ArrivalContext
+  private let earlyArrival: EarlyArrivalContext
+  private let normalArrival: NormalArrivalContext
+  private let lateArrival: LateArrivalContext
+
+  private let departure: DepartureContext
+  private let earlyDeparture: EarlyDepartureContext
+  private let normalDeparture: NormalDepartureContext
+  private let lateDeparture: LateDepartureContext
+
+  private let atPlace: AtPlaceContext
+  private let atPlaceEarly: AtPlaceEarlyContext
+  private let atPlaceNormalTime: AtPlaceNormalTimeContext
+  private let atPlaceLate: AtPlaceLateContext
+  private let atPlaceNormalDuration: AtPlaceNormalDurationContext
+  private let atPlaceLonger: AtPlaceLongerContext
+  private let atPlaceRarely: AtPlaceRarelyContext
+  private let atPlaceSometimes: AtPlaceSometimesContext
+  private let atPlaceOften: AtPlaceOftenContext
+
+//  private let onTrip: OnTripContext
+
+  private let stationary: StationaryContext
+  private let moving: MovingContext
+  private let walking: WalkingContext
+  private let running: RunningContext
+  private let cycling: CyclingContext
+  private let automotive: AutomotiveContext
+
+  private let weekend: WeekendContext
+  private let morning: MorningContext
+  private let afternoon: AfternoonContext
+  private let evening: EveningContext
+  private let night: NightContext
+
+  private let foreground: ForegroundContext
+  private let background: BackgroundContext
+  private let onWifi: OnWifiContext
+  private let pluggedIn: PluggedInContext
+
+  init(instance: SetSDK = SetSDK.instance, stateCollection collection: ContextStateCollection? = nil, handlers: [ContextHandler] = []) {
+    self.instance = instance
+
+    arrival = ArrivalContext()
+      .input(instance.featureManager.state.arrivalNormality.state, disposedBy: disposeBag)
+    earlyArrival = EarlyArrivalContext()
+      .input(instance.featureManager.state.arrivalNormality.state, disposedBy: disposeBag)
+    normalArrival = NormalArrivalContext()
+      .input(instance.featureManager.state.arrivalNormality.state, disposedBy: disposeBag)
+    lateArrival = LateArrivalContext()
+      .input(instance.featureManager.state.arrivalNormality.state, disposedBy: disposeBag)
+
+    departure = DepartureContext()
+      .input(instance.featureManager.state.departureNormality.state, disposedBy: disposeBag)
+    earlyDeparture = EarlyDepartureContext()
+      .input(instance.featureManager.state.departureNormality.state, disposedBy: disposeBag)
+    normalDeparture = NormalDepartureContext()
+      .input(instance.featureManager.state.departureNormality.state, disposedBy: disposeBag)
+    lateDeparture = LateDepartureContext()
+      .input(instance.featureManager.state.departureNormality.state, disposedBy: disposeBag)
+
+    atPlace = AtPlaceContext()
+      .input(instance.featureManager.state.placeNormality.state, disposedBy: disposeBag)
+    atPlaceEarly = AtPlaceEarlyContext()
+      .input(instance.featureManager.state.placeNormality.state, disposedBy: disposeBag)
+    atPlaceNormalTime = AtPlaceNormalTimeContext()
+      .input(instance.featureManager.state.placeNormality.state, disposedBy: disposeBag)
+    atPlaceLate = AtPlaceLateContext()
+      .input(instance.featureManager.state.placeNormality.state, disposedBy: disposeBag)
+
+    atPlaceNormalDuration = AtPlaceNormalDurationContext()
+      .input(instance.featureManager.state.placeDurationNormality.state, disposedBy: disposeBag)
+    atPlaceLonger = AtPlaceLongerContext()
+      .input(instance.featureManager.state.placeDurationNormality.state, disposedBy: disposeBag)
+
+    atPlaceRarely = AtPlaceRarelyContext()
+      .input(instance.featureManager.state.rankTotalDurationPercentile.state, disposedBy: disposeBag)
+    atPlaceSometimes = AtPlaceSometimesContext()
+      .input(instance.featureManager.state.rankTotalDurationPercentile.state, disposedBy: disposeBag)
+    atPlaceOften = AtPlaceOftenContext()
+      .input(instance.featureManager.state.rankTotalDurationPercentile.state, disposedBy: disposeBag)
+
+//  onTrip = OnTripContext()
+
+    stationary = StationaryContext()
+      .input(instance.featureManager.state.activity.state, disposedBy: disposeBag)
+    moving = MovingContext()
+      .input(instance.featureManager.state.activity.state, disposedBy: disposeBag)
+    walking = WalkingContext()
+      .input(instance.featureManager.state.activity.state, disposedBy: disposeBag)
+    running = RunningContext()
+      .input(instance.featureManager.state.activity.state, disposedBy: disposeBag)
+    cycling = CyclingContext()
+      .input(instance.featureManager.state.activity.state, disposedBy: disposeBag)
+    automotive = AutomotiveContext()
+      .input(instance.featureManager.state.activity.state, disposedBy: disposeBag)
+
+    weekend = WeekendContext()
+      .input(instance.featureManager.state.isWeekend.state, disposedBy: disposeBag)
+
+    morning = MorningContext()
+      .input(instance.featureManager.state.partOfDay.state, disposedBy: disposeBag)
+    afternoon = AfternoonContext()
+      .input(instance.featureManager.state.partOfDay.state, disposedBy: disposeBag)
+    evening = EveningContext()
+      .input(instance.featureManager.state.partOfDay.state, disposedBy: disposeBag)
+    night = NightContext()
+      .input(instance.featureManager.state.partOfDay.state, disposedBy: disposeBag)
+
+    foreground = ForegroundContext()
+      .input(instance.featureManager.state.application.state, disposedBy: disposeBag)
+    background = BackgroundContext()
+      .input(instance.featureManager.state.application.state, disposedBy: disposeBag)
+
+    pluggedIn = PluggedInContext()
+      .input(instance.featureManager.state.battery.state, disposedBy: disposeBag)
+
+    onWifi = OnWifiContext()
+      .input(instance.featureManager.state.wifi.state, disposedBy: disposeBag)
+
     latestStateCollection.value = collection
     for handler in handlers {
       self.handlers[handler.id] = handler
     }
-
-//    stationaryContext
   }
 
   /// Registers a ContextHandler describing conditions when met, will notify the caller
@@ -245,7 +363,8 @@ internal final class ContextManager: Updatable {
         guard state.moving != nil else { return false }
 
       case .notMoving:
-        guard stationaryContext.state.value == nil else { return false }
+        return false
+//        guard stationaryContext.state.value == nil else { return false }
 
       case .walking:
         guard state.walking != nil else { return false }
@@ -313,308 +432,310 @@ internal final class ContextManager: Updatable {
 
   /// Generate current state from core and model output features.
   func update() {
-    let features: [String: Feature] = SetSDK.instance.featureManager.state
-    let lastState: ContextStateCollection? = latestStateCollection.value
-    var arrival: PlaceContextState?
-    var earlyArrival: PlaceContextState?
-    var normalArrival: PlaceContextState?
-    var lateArrival: PlaceContextState?
-    var departure: PlaceContextState?
-    var earlyDeparture: PlaceContextState?
-    var normalDeparture: PlaceContextState?
-    var lateDeparture: PlaceContextState?
-    var atPlace: PlaceContextState?
-    var atPlaceEarly: PlaceContextState?
-    var atPlaceNormalTime: PlaceContextState?
-    var atPlaceLate: PlaceContextState?
-    var atPlaceNormalDuration: PlaceContextState?
-    var atPlaceLonger: PlaceContextState?
-    var atPlaceRarely: PlaceContextState?
-    var atPlaceSometimes: PlaceContextState?
-    var atPlaceOften: PlaceContextState?
-    var trip: TripContextState?
-    var wifi: ContextState?
-    var pluggedIn: ContextState?
-    var stationary: ContextState?
-    var moving: ContextState?
-    var walking: ContextState?
-    var running: ContextState?
-    var cycling: ContextState?
-    var automotive: ContextState?
-    var weekend: ContextState?
-    var morning: ContextState?
-    var afternoon: ContextState?
-    var evening: ContextState?
-    var night: ContextState?
-    var foreground: ContextState?
-    var background: ContextState?
 
-    // Handle place states
-    //---------------------------------------------------------------------------------------
+//    var arrival: PlaceContextState?
+//    var earlyArrival: PlaceContextState?
+//    var normalArrival: PlaceContextState?
+//    var lateArrival: PlaceContextState?
+//    var departure: PlaceContextState?
+//    var earlyDeparture: PlaceContextState?
+//    var normalDeparture: PlaceContextState?
+//    var lateDeparture: PlaceContextState?
+//    var atPlace: PlaceContextState?
+//    var atPlaceEarly: PlaceContextState?
+//    var atPlaceNormalTime: PlaceContextState?
+//    var atPlaceLate: PlaceContextState?
+//    var atPlaceNormalDuration: PlaceContextState?
+//    var atPlaceLonger: PlaceContextState?
+//    var atPlaceRarely: PlaceContextState?
+//    var atPlaceSometimes: PlaceContextState?
+//    var atPlaceOften: PlaceContextState?
 
-    if let currentPlace = getCurrentPlace() {
-      let label = SetSDK.instance.labelsSketch.find(byAssociation: currentPlace.id).first.flatMap { $0.text }
-      let place = Place(id: currentPlace.id, location: currentPlace.location, label: label)
+//    var trip: TripContextState?
+//    var wifi: ContextState?
+//    var pluggedIn: ContextState?
 
-      // Update arrival
-      arrival = PlaceContextState(name: "arrival", bounds: .current(start: currentPlace.start, end: nil), confidence: 1, place: place)
+//    var stationary: ContextState?
+//    var moving: ContextState?
+//    var walking: ContextState?
+//    var running: ContextState?
+//    var cycling: ContextState?
+//    var automotive: ContextState?
+//    var weekend: ContextState?
+//    var morning: ContextState?
+//    var afternoon: ContextState?
+//    var evening: ContextState?
+//    var night: ContextState?
+//    var foreground: ContextState?
+//    var background: ContextState?
 
-      // Update arrival time normality types
-      if let arrivalTiming = features[FeatureType.arrivalTiming.rawValue] {
-        if arrivalTiming.intVector[0] == 1 {
-          let start: Date = lastState?.earlyArrival?.bounds.rawBounds.start ?? now
-          earlyArrival = PlaceContextState(name: "earlyArrival", bounds: .current(start: start, end: nil), confidence: 1, place: place)
-        } else if arrivalTiming.intVector[1] == 1 {
-          let start: Date = lastState?.normalArrival?.bounds.rawBounds.start ?? now
-          normalArrival = PlaceContextState(name: "normalArrival", bounds: .current(start: start, end: nil), confidence: 1, place: place)
-        } else if arrivalTiming.intVector[2] == 1 {
-          let start: Date = lastState?.lateArrival?.bounds.rawBounds.start ?? now
-          lateArrival = PlaceContextState(name: "lateArrival", bounds: .current(start: start, end: nil), confidence: 1, place: place)
-        }
-      }
-
-      // Update at place
-      atPlace = PlaceContextState(name: "atPlace", bounds: .current(start: currentPlace.start, end: nil), confidence: 1, place: place)
-
-      // Update at place time normality types
-      if let placeTimeNormality = features[FeatureType.placeTimeNormality.rawValue] {
-        if placeTimeNormality.intVector[0] == 1 {
-          let start: Date = lastState?.atPlaceEarly?.bounds.rawBounds.start ?? now
-          atPlaceEarly = PlaceContextState(name: "atPlaceEarly", bounds: .current(start: start, end: nil), confidence: 1, place: place)
-        } else if placeTimeNormality.intVector[1] == 1 {
-          let start: Date = lastState?.atPlaceNormalTime?.bounds.rawBounds.start ?? now
-          atPlaceNormalTime = PlaceContextState(name: "atPlaceNormalTime", bounds: .current(start: start, end: nil), confidence: 1, place: place)
-        } else if placeTimeNormality.intVector[2] == 1 {
-          let start: Date = lastState?.atPlaceLate?.bounds.rawBounds.start ?? now
-          atPlaceLate = PlaceContextState(name: "atPlaceLate", bounds: .current(start: start, end: nil), confidence: 1, place: place)
-        }
-      }
-
-      // Update at place duration normality types
-      if let dwellDuration = features[FeatureType.dwellDuration.rawValue], dwellDuration.intVector[0] == 0 {
-        let start: Date = lastState?.atPlaceNormalDuration?.bounds.rawBounds.start ?? now
-        atPlaceNormalDuration = PlaceContextState(name: "atPlaceNormalDuration", bounds: .current(start: start, end: nil), confidence: 1, place: place)
-      } else {
-        let start: Date = lastState?.atPlaceLonger?.bounds.rawBounds.start ?? now
-        atPlaceLonger = PlaceContextState(name: "atPlaceLonger", bounds: .current(start: start, end: nil), confidence: 1, place: place)
-      }
-
-      // Update at place frequency conditions
-      if let rankTotalDurationPercentile = features[FeatureType.rankTotalDurationPercentile.rawValue] {
-        if rankTotalDurationPercentile.vector[0] < 0.25 { // Lower percentile
-          let start: Date = lastState?.atPlaceRarely?.bounds.rawBounds.start ?? now
-          atPlaceRarely = PlaceContextState(name: "atPlaceRarely", bounds: .current(start: start, end: nil), confidence: 1, place: place)
-        } else if rankTotalDurationPercentile.vector[0] < 0.75 {
-          let start: Date = lastState?.atPlaceSometimes?.bounds.rawBounds.start ?? now
-          atPlaceSometimes = PlaceContextState(name: "atPlaceSometimes", bounds: .current(start: start, end: nil), confidence: 1, place: place)
-        } else {
-          let start: Date = lastState?.atPlaceOften?.bounds.rawBounds.start ?? now
-          atPlaceOften = PlaceContextState(name: "atPlaceOften", bounds: .current(start: start, end: nil), confidence: 1, place: place)
-        }
-      }
-
-    }
-
-    // Handle trip states
-    //---------------------------------------------------------------------------------------
-
-    if let currentTrip = getCurrentTrip() {
-      let label = SetSDK.instance.labelsSketch.find(byAssociation: currentTrip.id).first.flatMap { $0.text }
-      let place = Place(id: currentTrip.id, location: currentTrip.location, label: label)
-
-      // Update departure
-      departure = PlaceContextState(name: "departure", bounds: .current(start: currentTrip.start, end: nil), confidence: 1, place: place)
-
-      // Handle departure time normality
-      let departureTiming = features[FeatureType.departureTiming.rawValue]
-
-      // Update departure time normality types
-      if let departureTiming = departureTiming {
-        if departureTiming.intVector[0] == 1 {
-          let start: Date = lastState?.earlyDeparture?.bounds.rawBounds.start ?? now
-          earlyDeparture = PlaceContextState(name: "earlyDeparture", bounds: .current(start: start, end: nil), confidence: 1, place: place)
-        } else if departureTiming.intVector[1] == 1 {
-          let start: Date = lastState?.normalDeparture?.bounds.rawBounds.start ?? now
-          normalDeparture = PlaceContextState(name: "normalDeparture", bounds: .current(start: start, end: nil), confidence: 1, place: place)
-        } else if departureTiming.intVector[2] == 1 {
-          let start: Date = lastState?.lateDeparture?.bounds.rawBounds.start ?? now
-          lateDeparture = PlaceContextState(name: "lateDeparture", bounds: .current(start: start, end: nil), confidence: 1, place: place)
-        }
-      }
-
-      // Update trip
-      let tripMode: TripMode = TripMode(rawValue: SetSDK.instance.locationState.tripMonitor.pimaryMode.description) ?? .unknown
-      let tripDistance = SetSDK.instance.locationState.tripMonitor.distance
-
-      // If place has a physical location, try predicting destination
-      if let fromLocation = place.location,
-         let predictedTrip = SetSDK.getDestination(from: fromLocation, atTime: currentTrip.start, depth: 1)?.first {
-        let actualTrip = Trip(id: predictedTrip.trip.id, start: place, distance: tripDistance, mode: tripMode)
-        trip = TripContextState(name: "trip", bounds: predictedTrip.bounds, confidence: predictedTrip.confidence, trip: actualTrip)
-      } else {
-        let tripId: String = lastState?.trip?.trip.id ?? UUID().uuidString
-        let actualTrip = Trip(id: tripId, start: place, distance: tripDistance, mode: tripMode)
-        trip = TripContextState(name: "trip", bounds: .current(start: currentTrip.start, end: nil), confidence: 1, trip: actualTrip)
-      }
-    }
-
-    // Handle network states
-    //---------------------------------------------------------------------------------------
-
-    // Update wifi
-    if case .place = SetSDK.instance.wifiLocationState.currentState.value {
-      let start: Date = lastState?.wifi?.bounds.rawBounds.start ?? now
-      wifi = ContextState(name: "wifi", bounds: .current(start: start, end: nil), confidence: 1)
-    }
-
-    // Handle battery states
-    //---------------------------------------------------------------------------------------
-
-    // Update pluggedIn
-    if let battery = features[FeatureType.batteryState.rawValue],
-       battery.intVector[2] == 1 || battery.intVector[3] == 1 {
-      let start: Date = lastState?.pluggedIn?.bounds.rawBounds.start ?? now
-      pluggedIn = ContextState(name: "pluggedIn", bounds: .current(start: start, end: nil), confidence: 1)
-    }
-
-    // Handle activity states
-    //---------------------------------------------------------------------------------------
-
-    if let activity = features[FeatureType.activityState.rawValue] {
-
-      // Update stationary
-      if activity.intVector[0] == 1 {
-        let start: Date = lastState?.stationary?.bounds.rawBounds.start ?? now
-        stationary = ContextState(name: "stationary", bounds: .current(start: start, end: nil), confidence: 1)
-      }
-
-      // Update moving
-      if activity.intVector[0] == 0 {
-        let start: Date = lastState?.moving?.bounds.rawBounds.start ?? now
-        moving = ContextState(name: "moving", bounds: .current(start: start, end: nil), confidence: 1)
-      }
-
-      // Update walking
-      if activity.intVector[1] == 1 {
-        let start: Date = lastState?.walking?.bounds.rawBounds.start ?? now
-        walking = ContextState(name: "walking", bounds: .current(start: start, end: nil), confidence: 1)
-      }
-
-      // Update running
-      if activity.intVector[2] == 1 {
-        let start: Date = lastState?.running?.bounds.rawBounds.start ?? now
-        running = ContextState(name: "running", bounds: .current(start: start, end: nil), confidence: 1)
-      }
-
-      // Update automotive
-      if activity.intVector[3] == 1 {
-        let start: Date = lastState?.automotive?.bounds.rawBounds.start ?? now
-        automotive = ContextState(name: "automotive", bounds: .current(start: start, end: nil), confidence: 1)
-      }
-
-      // Update cycling
-      if activity.intVector[4] == 1 {
-        let start: Date = lastState?.cycling?.bounds.rawBounds.start ?? now
-        cycling = ContextState(name: "cycling", bounds: .current(start: start, end: nil), confidence: 1)
-      }
-
-    }
-
-    // Handle day-of-week states
-    //---------------------------------------------------------------------------------------
-
-    // Update weekend
-    if let isWeekend = features[FeatureType.isWeekend.rawValue],
-       isWeekend.intVector[0] == 1 {
-      let start: Date = lastState?.weekend?.bounds.rawBounds.start ?? now
-      weekend = ContextState(name: "weekend", bounds: .current(start: start, end: nil), confidence: 1)
-    }
-
-    // Handle part-of-day states
-    //---------------------------------------------------------------------------------------
-
-    if let partOfDay = features[FeatureType.partOfDay.rawValue] {
-
-      // Update morning
-      if partOfDay.intVector[0] == 1 {
-        let start: Date = lastState?.morning?.bounds.rawBounds.start ?? now
-        morning = ContextState(name: "morning", bounds: .current(start: start, end: nil), confidence: 1)
-      }
-
-      // Update afternoon
-      if partOfDay.intVector[1] == 1 {
-        let start: Date = lastState?.afternoon?.bounds.rawBounds.start ?? now
-        afternoon = ContextState(name: "afternoon", bounds: .current(start: start, end: nil), confidence: 1)
-      }
-
-      // Update evening
-      if partOfDay.intVector[2] == 1 {
-        let start: Date = lastState?.evening?.bounds.rawBounds.start ?? now
-        evening = ContextState(name: "evening", bounds: .current(start: start, end: nil), confidence: 1)
-      }
-
-      // Update night
-      if partOfDay.intVector[3] == 1 {
-        let start: Date = lastState?.night?.bounds.rawBounds.start ?? now
-        night = ContextState(name: "night", bounds: .current(start: start, end: nil), confidence: 1)
-      }
-
-    }
-
-    // Handle app-state states
-    //---------------------------------------------------------------------------------------
-
-    if let appInForeground = features[FeatureType.appInForeground.rawValue] {
-
-      // Update foreground
-      if appInForeground.intVector[0] == 1 {
-        let start: Date = lastState?.foreground?.bounds.rawBounds.start ?? now
-        foreground = ContextState(name: "foreground", bounds: .current(start: start, end: nil), confidence: 1)
-      }
-
-      // Update background
-      if appInForeground.intVector[0] == 0 {
-        let start: Date = lastState?.background?.bounds.rawBounds.start ?? now
-        background = ContextState(name: "background", bounds: .current(start: start, end: nil), confidence: 1)
-      }
-
-    }
+//    // Handle place states
+//    //---------------------------------------------------------------------------------------
+//
+//    if let currentPlace = getCurrentPlace() {
+//      let label = SetSDK.instance.labelsSketch.find(byAssociation: currentPlace.id).first.flatMap { $0.text }
+//      let place = Place(id: currentPlace.id, location: currentPlace.location, label: label)
+//
+//      // Update arrival
+//      arrival = PlaceContextState(name: "arrival", bounds: .current(start: currentPlace.start, end: nil), confidence: 1, place: place)
+//
+//      // Update arrival time normality types
+//      if let arrivalTiming = features[FeatureType.arrivalTiming.rawValue] {
+//        if arrivalTiming.intVector[0] == 1 {
+//          let start: Date = lastState?.earlyArrival?.bounds.rawBounds.start ?? now
+//          earlyArrival = PlaceContextState(name: "earlyArrival", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+//        } else if arrivalTiming.intVector[1] == 1 {
+//          let start: Date = lastState?.normalArrival?.bounds.rawBounds.start ?? now
+//          normalArrival = PlaceContextState(name: "normalArrival", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+//        } else if arrivalTiming.intVector[2] == 1 {
+//          let start: Date = lastState?.lateArrival?.bounds.rawBounds.start ?? now
+//          lateArrival = PlaceContextState(name: "lateArrival", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+//        }
+//      }
+//
+//      // Update at place
+//      atPlace = PlaceContextState(name: "atPlace", bounds: .current(start: currentPlace.start, end: nil), confidence: 1, place: place)
+//
+//      // Update at place time normality types
+//      if let placeTimeNormality = features[FeatureType.placeTimeNormality.rawValue] {
+//        if placeTimeNormality.intVector[0] == 1 {
+//          let start: Date = lastState?.atPlaceEarly?.bounds.rawBounds.start ?? now
+//          atPlaceEarly = PlaceContextState(name: "atPlaceEarly", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+//        } else if placeTimeNormality.intVector[1] == 1 {
+//          let start: Date = lastState?.atPlaceNormalTime?.bounds.rawBounds.start ?? now
+//          atPlaceNormalTime = PlaceContextState(name: "atPlaceNormalTime", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+//        } else if placeTimeNormality.intVector[2] == 1 {
+//          let start: Date = lastState?.atPlaceLate?.bounds.rawBounds.start ?? now
+//          atPlaceLate = PlaceContextState(name: "atPlaceLate", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+//        }
+//      }
+//
+//      // Update at place duration normality types
+//      if let dwellDuration = features[FeatureType.dwellDuration.rawValue], dwellDuration.intVector[0] == 0 {
+//        let start: Date = lastState?.atPlaceNormalDuration?.bounds.rawBounds.start ?? now
+//        atPlaceNormalDuration = PlaceContextState(name: "atPlaceNormalDuration", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+//      } else {
+//        let start: Date = lastState?.atPlaceLonger?.bounds.rawBounds.start ?? now
+//        atPlaceLonger = PlaceContextState(name: "atPlaceLonger", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+//      }
+//
+//      // Update at place frequency conditions
+//      if let rankTotalDurationPercentile = features[FeatureType.rankTotalDurationPercentile.rawValue] {
+//        if rankTotalDurationPercentile.vector[0] < 0.25 { // Lower percentile
+//          let start: Date = lastState?.atPlaceRarely?.bounds.rawBounds.start ?? now
+//          atPlaceRarely = PlaceContextState(name: "atPlaceRarely", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+//        } else if rankTotalDurationPercentile.vector[0] < 0.75 {
+//          let start: Date = lastState?.atPlaceSometimes?.bounds.rawBounds.start ?? now
+//          atPlaceSometimes = PlaceContextState(name: "atPlaceSometimes", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+//        } else {
+//          let start: Date = lastState?.atPlaceOften?.bounds.rawBounds.start ?? now
+//          atPlaceOften = PlaceContextState(name: "atPlaceOften", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+//        }
+//      }
+//
+//    }
+//
+//    // Handle trip states
+//    //---------------------------------------------------------------------------------------
+//
+//    if let currentTrip = getCurrentTrip() {
+//      let label = SetSDK.instance.labelsSketch.find(byAssociation: currentTrip.id).first.flatMap { $0.text }
+//      let place = Place(id: currentTrip.id, location: currentTrip.location, label: label)
+//
+//      // Update departure
+//      departure = PlaceContextState(name: "departure", bounds: .current(start: currentTrip.start, end: nil), confidence: 1, place: place)
+//
+//      // Handle departure time normality
+//      let departureTiming = features[FeatureType.departureTiming.rawValue]
+//
+//      // Update departure time normality types
+//      if let departureTiming = departureTiming {
+//        if departureTiming.intVector[0] == 1 {
+//          let start: Date = lastState?.earlyDeparture?.bounds.rawBounds.start ?? now
+//          earlyDeparture = PlaceContextState(name: "earlyDeparture", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+//        } else if departureTiming.intVector[1] == 1 {
+//          let start: Date = lastState?.normalDeparture?.bounds.rawBounds.start ?? now
+//          normalDeparture = PlaceContextState(name: "normalDeparture", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+//        } else if departureTiming.intVector[2] == 1 {
+//          let start: Date = lastState?.lateDeparture?.bounds.rawBounds.start ?? now
+//          lateDeparture = PlaceContextState(name: "lateDeparture", bounds: .current(start: start, end: nil), confidence: 1, place: place)
+//        }
+//      }
+//
+//      // Update trip
+//      let tripMode: TripMode = TripMode(rawValue: SetSDK.instance.locationState.tripMonitor.pimaryMode.description) ?? .unknown
+//      let tripDistance = SetSDK.instance.locationState.tripMonitor.distance
+//
+//      // If place has a physical location, try predicting destination
+//      if let fromLocation = place.location,
+//         let predictedTrip = SetSDK.getDestination(from: fromLocation, atTime: currentTrip.start, depth: 1)?.first {
+//        let actualTrip = Trip(id: predictedTrip.trip.id, start: place, distance: tripDistance, mode: tripMode)
+//        trip = TripContextState(name: "trip", bounds: predictedTrip.bounds, confidence: predictedTrip.confidence, trip: actualTrip)
+//      } else {
+//        let tripId: String = lastState?.trip?.trip.id ?? UUID().uuidString
+//        let actualTrip = Trip(id: tripId, start: place, distance: tripDistance, mode: tripMode)
+//        trip = TripContextState(name: "trip", bounds: .current(start: currentTrip.start, end: nil), confidence: 1, trip: actualTrip)
+//      }
+//    }
+//
+//    // Handle network states
+//    //---------------------------------------------------------------------------------------
+//
+//    // Update wifi
+//    if case .place = SetSDK.instance.wifiLocationState.currentState.value {
+//      let start: Date = lastState?.wifi?.bounds.rawBounds.start ?? now
+//      wifi = ContextState(name: "wifi", bounds: .current(start: start, end: nil), confidence: 1)
+//    }
+//
+//    // Handle battery states
+//    //---------------------------------------------------------------------------------------
+//
+//    // Update pluggedIn
+//    if let battery = features[FeatureType.batteryState.rawValue],
+//       battery.intVector[2] == 1 || battery.intVector[3] == 1 {
+//      let start: Date = lastState?.pluggedIn?.bounds.rawBounds.start ?? now
+//      pluggedIn = ContextState(name: "pluggedIn", bounds: .current(start: start, end: nil), confidence: 1)
+//    }
+//
+//    // Handle activity states
+//    //---------------------------------------------------------------------------------------
+//
+//    if let activity = features[FeatureType.activityState.rawValue] {
+//
+//      // Update stationary
+//      if activity.intVector[0] == 1 {
+//        let start: Date = lastState?.stationary?.bounds.rawBounds.start ?? now
+//        stationary = ContextState(name: "stationary", bounds: .current(start: start, end: nil), confidence: 1)
+//      }
+//
+//      // Update moving
+//      if activity.intVector[0] == 0 {
+//        let start: Date = lastState?.moving?.bounds.rawBounds.start ?? now
+//        moving = ContextState(name: "moving", bounds: .current(start: start, end: nil), confidence: 1)
+//      }
+//
+//      // Update walking
+//      if activity.intVector[1] == 1 {
+//        let start: Date = lastState?.walking?.bounds.rawBounds.start ?? now
+//        walking = ContextState(name: "walking", bounds: .current(start: start, end: nil), confidence: 1)
+//      }
+//
+//      // Update running
+//      if activity.intVector[2] == 1 {
+//        let start: Date = lastState?.running?.bounds.rawBounds.start ?? now
+//        running = ContextState(name: "running", bounds: .current(start: start, end: nil), confidence: 1)
+//      }
+//
+//      // Update automotive
+//      if activity.intVector[3] == 1 {
+//        let start: Date = lastState?.automotive?.bounds.rawBounds.start ?? now
+//        automotive = ContextState(name: "automotive", bounds: .current(start: start, end: nil), confidence: 1)
+//      }
+//
+//      // Update cycling
+//      if activity.intVector[4] == 1 {
+//        let start: Date = lastState?.cycling?.bounds.rawBounds.start ?? now
+//        cycling = ContextState(name: "cycling", bounds: .current(start: start, end: nil), confidence: 1)
+//      }
+//
+//    }
+//
+//    // Handle day-of-week states
+//    //---------------------------------------------------------------------------------------
+//
+//    // Update weekend
+//    if let isWeekend = features[FeatureType.isWeekend.rawValue],
+//       isWeekend.intVector[0] == 1 {
+//      let start: Date = lastState?.weekend?.bounds.rawBounds.start ?? now
+//      weekend = ContextState(name: "weekend", bounds: .current(start: start, end: nil), confidence: 1)
+//    }
+//
+//    // Handle part-of-day states
+//    //---------------------------------------------------------------------------------------
+//
+//    if let partOfDay = features[FeatureType.partOfDay.rawValue] {
+//
+//      // Update morning
+//      if partOfDay.intVector[0] == 1 {
+//        let start: Date = lastState?.morning?.bounds.rawBounds.start ?? now
+//        morning = ContextState(name: "morning", bounds: .current(start: start, end: nil), confidence: 1)
+//      }
+//
+//      // Update afternoon
+//      if partOfDay.intVector[1] == 1 {
+//        let start: Date = lastState?.afternoon?.bounds.rawBounds.start ?? now
+//        afternoon = ContextState(name: "afternoon", bounds: .current(start: start, end: nil), confidence: 1)
+//      }
+//
+//      // Update evening
+//      if partOfDay.intVector[2] == 1 {
+//        let start: Date = lastState?.evening?.bounds.rawBounds.start ?? now
+//        evening = ContextState(name: "evening", bounds: .current(start: start, end: nil), confidence: 1)
+//      }
+//
+//      // Update night
+//      if partOfDay.intVector[3] == 1 {
+//        let start: Date = lastState?.night?.bounds.rawBounds.start ?? now
+//        night = ContextState(name: "night", bounds: .current(start: start, end: nil), confidence: 1)
+//      }
+//
+//    }
+//
+//    // Handle app-state states
+//    //---------------------------------------------------------------------------------------
+//
+//    if let appInForeground = features[FeatureType.appInForeground.rawValue] {
+//
+//      // Update foreground
+//      if appInForeground.intVector[0] == 1 {
+//        let start: Date = lastState?.foreground?.bounds.rawBounds.start ?? now
+//        foreground = ContextState(name: "foreground", bounds: .current(start: start, end: nil), confidence: 1)
+//      }
+//
+//      // Update background
+//      if appInForeground.intVector[0] == 0 {
+//        let start: Date = lastState?.background?.bounds.rawBounds.start ?? now
+//        background = ContextState(name: "background", bounds: .current(start: start, end: nil), confidence: 1)
+//      }
+//
+//    }
 
     latestStateCollection.value = ContextStateCollection(id: "context_state",
                                                          created: now,
-                                                         arrival: arrival,
-                                                         earlyArrival: earlyArrival,
-                                                         normalArrival: normalArrival,
-                                                         lateArrival: lateArrival,
-                                                         departure: departure,
-                                                         earlyDeparture: earlyDeparture,
-                                                         normalDeparture: normalDeparture,
-                                                         lateDeparture: lateDeparture,
-                                                         atPlace: atPlace,
-                                                         atPlaceEarly: atPlaceEarly,
-                                                         atPlaceNormalTime: atPlaceNormalTime,
-                                                         atPlaceLate: atPlaceLate,
-                                                         atPlaceNormalDuration: atPlaceNormalDuration,
-                                                         atPlaceLonger: atPlaceLonger,
-                                                         atPlaceRarely: atPlaceRarely,
-                                                         atPlaceSometimes: atPlaceSometimes,
-                                                         atPlaceOften: atPlaceOften,
-                                                         trip: trip,
-                                                         wifi: wifi,
-                                                         pluggedIn: pluggedIn,
-                                                         stationary: stationary,
-                                                         moving: moving,
-                                                         walking: walking,
-                                                         running: running,
-                                                         cycling: cycling,
-                                                         automotive: automotive,
-                                                         weekend: weekend,
-                                                         morning: morning,
-                                                         afternoon: afternoon,
-                                                         evening: evening,
-                                                         night: night,
-                                                         foreground: foreground,
-                                                         background: background)
+//                                                         arrival: arrival,
+//                                                         earlyArrival: earlyArrival,
+//                                                         normalArrival: normalArrival,
+//                                                         lateArrival: lateArrival,
+//                                                         departure: departure,
+//                                                         earlyDeparture: earlyDeparture,
+//                                                         normalDeparture: normalDeparture,
+//                                                         lateDeparture: lateDeparture,
+//                                                         atPlace: atPlace,
+//                                                         atPlaceEarly: atPlaceEarly,
+//                                                         atPlaceNormalTime: atPlaceNormalTime,
+//                                                         atPlaceLate: atPlaceLate,
+//                                                         atPlaceNormalDuration: atPlaceNormalDuration,
+//                                                         atPlaceLonger: atPlaceLonger,
+//                                                         atPlaceRarely: atPlaceRarely,
+//                                                         atPlaceSometimes: atPlaceSometimes,
+//                                                         atPlaceOften: atPlaceOften,
+//                                                         trip: trip,
+//                                                         wifi: wifi,
+//                                                         pluggedIn: pluggedIn,
+                                                         stationary: stationary.state.value,
+//                                                         moving: moving,
+//                                                         walking: walking,
+//                                                         running: running,
+//                                                         cycling: cycling,
+//                                                         automotive: automotive,
+                                                         weekend: weekend.state.value
+//                                                         morning: morning,
+//                                                         afternoon: afternoon,
+//                                                         evening: evening,
+//                                                         night: night,
+//                                                         foreground: foreground,
+//                                                         background: background
+    )
 
     matchHandlers()
   }

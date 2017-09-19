@@ -1,35 +1,49 @@
 import Foundation
 import RxSwift
+import CoreLocation
 
 internal final class FeatureManager: Updatable {
 
-  private(set) var state: FeatureState = FeatureState()
+  private let instance: SetSDK
+  let state: FeatureState
 
-  lazy private(set) var stateCollection: Observable<FeatureCollection> = self.latestStateCollection
-    .asObservable()
-    .filter { $0 != nil }
-    .map { $0! }
-    .share()
-
-  let latestStateCollection: Variable<FeatureCollection?> = Variable(nil)
-
-  func update() {
-    state.update(atDate: now)
-
-    // Update latest state as a feature collection
-//    var features: [Feature] = []
-//    for (_, feature) in state {
-//      features.append(feature.copy(withId: feature.name))
-//    }
-//    latestStateCollection.value = FeatureCollection(features: features, created: result.updated, id: "feature_state")
+  init(instance: SetSDK = SetSDK.instance) {
+    self.instance = instance
+    self.state = FeatureState(instance: instance)
   }
 
-//  func getHotBinIndex(forFeature name: String) -> Int? {
-//    guard let feature = state[name],
-//          let max = feature.vector.max(),
-//          let bin = feature.vector.index(of: max)
-//    else { return nil }
-//    return bin
-//  }
+  func update() {
+    state.update(input: getInput())
+  }
+
+  func getInput() -> FeatureProducerInput {
+    var place: CurrentPlace?
+
+    if instance.locationEnabled.value,
+       case .place(let cluster, let begin, _) = instance.locationState.currentState.value {
+      let label = instance.labelsSketch.find(byAssociation: cluster.id).first.flatMap { $0.text }
+      place = CurrentPlace(id: cluster.id,
+                           start: begin,
+                           duration: instance.locationState.currentState.value.duration,
+                           location: CLLocationCoordinate2D(latitude: cluster.median[1],
+                                                            longitude: cluster.median[0]),
+                           label: label)
+    } else if !instance.locationEnabled.value,
+              case .place(let wifi, let begin, _) = instance.wifiLocationState.currentState.value {
+      var location: CLLocationCoordinate2D?
+      if let clusterId = wifi.clusterId,
+         let cluster = instance.placesSketch.find(byId: clusterId) {
+        location = CLLocationCoordinate2D(latitude: cluster.median[1], longitude: cluster.median[0])
+      }
+      let label = instance.labelsSketch.find(byAssociation: wifi.id).first.flatMap { $0.text }
+      place = CurrentPlace(id: wifi.id,
+                           start: begin,
+                           duration: instance.wifiLocationState.currentState.value.duration,
+                           location: location,
+                           label: label)
+    }
+
+    return FeatureProducerInput(date: now, place: place)
+  }
 
 }
