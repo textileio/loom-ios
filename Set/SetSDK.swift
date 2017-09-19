@@ -209,8 +209,6 @@ public class SetSDK {
       return
     }
 
-    running = true
-
     self.configuration = configuration
     self.apiClient = SetAPIClient(configuration: configuration)
 
@@ -258,6 +256,7 @@ public class SetSDK {
       .subscribe(onNext: { [weak self] _ in
         self?.startModel(withConfiguration: configuration)
         DispatchQueue.main.async {
+          self?.running = true
           completion(nil)
         }
       }, onError: { [weak self] error in

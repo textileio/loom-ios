@@ -15,6 +15,7 @@ public extension SetSDK {
    let nextDestinations = SetSDK.getDestination(from: currentLocation, atTime: now)
    */
   public static func getDestination(from: CLLocationCoordinate2D, atTime time: Date = now, minDistance: Double? = nil, maxDistance: Double? = 50000, depth: Int = 3) -> [TripContextState]? {
+    guard SetSDK.instance.running else { return [] }
     let set = SetSDK.instance
     var predictions = set.allNextFromMarkovPoint(location: from,
                                                  time: time,
