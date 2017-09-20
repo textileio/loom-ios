@@ -26,9 +26,8 @@ internal final class ContextManager: Updatable {
 
   init(instance: SetSDK = SetSDK.instance, stateCollection collection: ContextStateCollection? = nil, handlers: [ContextHandler] = []) {
     self.instance = instance
-    self.state = ContextStateState(instance: instance)
+    self.state = ContextStateState(instance: instance, collection: collection)
 
-//    latestStateCollection.value = collection
     for handler in handlers {
       self.handlers[handler.id] = handler
     }

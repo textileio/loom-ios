@@ -4,7 +4,16 @@ import CoreLocation
 internal protocol ContextProducer: Producer {
   associatedtype T
   typealias I = (T, Feature)
+  func set(state: E?) -> Self
   func reduce(input: (T, Feature)) -> Bool
+}
+
+extension ContextProducer {
+
+  func set(state: E?) -> Self {
+    self.state.value = state
+    return self
+  }
 }
 
 extension ContextProducer where E == ContextState, I == (T, Feature) {
@@ -22,7 +31,6 @@ extension ContextProducer where E == ContextState, I == (T, Feature) {
   func match() -> Bool {
     return state.value != nil
   }
-
 }
 
 extension ContextProducer where E == PlaceContextState, I == (T, Feature) {
@@ -30,7 +38,6 @@ extension ContextProducer where E == PlaceContextState, I == (T, Feature) {
   func match(type: PlaceType, ignoreNilPlaceWithAnyType: Bool = false) -> Bool {
     return matchPlace(type: type, place: state.value?.place)
   }
-
 }
 
 extension ContextProducer where E == TripContextState, I == (T, Feature) {
@@ -56,7 +63,6 @@ extension ContextProducer where E == TripContextState, I == (T, Feature) {
       return trip.mode == .automotive
     }
   }
-
 }
 
 extension ContextProducer where E == PlaceContextState, I == (T, Feature), T: CurrentPlaceProvider {
@@ -70,7 +76,6 @@ extension ContextProducer where E == PlaceContextState, I == (T, Feature), T: Cu
                              bounds: .current(start: input.0.place.start, end: nil),
                              confidence: 1, place: place)
   }
-
 }
 
 extension ContextProducer where E == PlaceContextState, I == (T, Feature), T: CurrentTripProvider {
@@ -84,7 +89,6 @@ extension ContextProducer where E == PlaceContextState, I == (T, Feature), T: Cu
                              bounds: .current(start: input.0.trip.start, end: nil),
                              confidence: 1, place: place)
   }
-
 }
 
 extension ContextProducer where E == TripContextState, I == (T, Feature), T: CurrentTripProvider {
@@ -110,7 +114,6 @@ extension ContextProducer where E == TripContextState, I == (T, Feature), T: Cur
     let trip = Trip(id: tripId, start: from, distance: distance, mode: mode)
     return TripContextState(name: name, bounds: .current(start: input.0.trip.start, end: nil), confidence: 1, trip: trip)
   }
-
 }
 
 private func matchPlace(type: PlaceType, place: Place?, ignoreNilPlaceWithAnyType: Bool = false) -> Bool {
