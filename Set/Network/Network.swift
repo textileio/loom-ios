@@ -1,6 +1,5 @@
 import Foundation
 import RxSwift
-import RxCocoa
 
 extension ObservableType where Self.E == (HTTPURLResponse, Data) {
   func filterSuccessfulStatusCodes() -> Observable<(HTTPURLResponse, Data)> {
