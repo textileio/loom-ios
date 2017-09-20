@@ -298,8 +298,8 @@ public final class ContextStateCollection {
   let atPlaceRarely: PlaceContextState?
   let atPlaceSometimes: PlaceContextState?
   let atPlaceOften: PlaceContextState?
-  let trip: TripContextState?
-  let wifi: ContextState?
+  let onTrip: TripContextState?
+  let onWifi: ContextState?
   let pluggedIn: ContextState?
   let stationary: ContextState?
   let moving: ContextState?
@@ -334,8 +334,8 @@ public final class ContextStateCollection {
        atPlaceRarely: PlaceContextState? = nil,
        atPlaceSometimes: PlaceContextState? = nil,
        atPlaceOften: PlaceContextState? = nil,
-       trip: TripContextState? = nil,
-       wifi: ContextState? = nil,
+       onTrip: TripContextState? = nil,
+       onWifi: ContextState? = nil,
        pluggedIn: ContextState? = nil,
        stationary: ContextState? = nil,
        moving: ContextState? = nil,
@@ -369,8 +369,8 @@ public final class ContextStateCollection {
     self.atPlaceRarely = atPlaceRarely
     self.atPlaceSometimes = atPlaceSometimes
     self.atPlaceOften = atPlaceOften
-    self.trip = trip
-    self.wifi = wifi
+    self.onTrip = onTrip
+    self.onWifi = onWifi
     self.pluggedIn = pluggedIn
     self.stationary = stationary
     self.moving = moving
@@ -406,8 +406,8 @@ public final class ContextStateCollection {
     dict += PlaceContextState.toDict(atPlaceRarely)
     dict += PlaceContextState.toDict(atPlaceSometimes)
     dict += PlaceContextState.toDict(atPlaceOften)
-    dict += TripContextState.toDict(trip)
-    dict += ContextState.toDict(wifi)
+    dict += TripContextState.toDict(onTrip)
+    dict += ContextState.toDict(onWifi)
     dict += ContextState.toDict(pluggedIn)
     dict += ContextState.toDict(stationary)
     dict += ContextState.toDict(moving)

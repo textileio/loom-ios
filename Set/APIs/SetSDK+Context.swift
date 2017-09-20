@@ -79,7 +79,7 @@ public extension SetSDK {
   ///
   /// - Returns: An optional ContextStateCollection
   public static func getLatest() -> ContextStateCollection? {
-    return SetSDK.instance.contextManager.latestStateCollection.value
+    return SetSDK.instance.contextManager.state.latestCollection.value
   }
 
 }

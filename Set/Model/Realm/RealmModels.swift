@@ -641,8 +641,8 @@ class RealmContextStateCollection: Object {
   dynamic var atPlaceRarely: RealmPlaceContextState?
   dynamic var atPlaceSometimes: RealmPlaceContextState?
   dynamic var atPlaceOften: RealmPlaceContextState?
-  dynamic var trip: RealmTripContextState?
-  dynamic var wifi: RealmContextState?
+  dynamic var onTrip: RealmTripContextState?
+  dynamic var onWifi: RealmContextState?
   dynamic var cell: RealmContextState?
   dynamic var reachable: RealmContextState?
   dynamic var pluggedIn: RealmContextState?

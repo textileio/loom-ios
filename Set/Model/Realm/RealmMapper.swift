@@ -909,8 +909,8 @@ extension ContextStateCollection: Persistable {
               atPlaceRarely: persisted.atPlaceRarely.flatMap { PlaceContextState.init(persisted: $0) },
               atPlaceSometimes: persisted.atPlaceSometimes.flatMap { PlaceContextState.init(persisted: $0) },
               atPlaceOften: persisted.atPlaceOften.flatMap { PlaceContextState.init(persisted: $0) },
-              trip: persisted.trip.flatMap { TripContextState.init(persisted: $0) },
-              wifi: persisted.wifi.flatMap { ContextState.init(persisted: $0) },
+              onTrip: persisted.onTrip.flatMap { TripContextState.init(persisted: $0) },
+              onWifi: persisted.onWifi.flatMap { ContextState.init(persisted: $0) },
               pluggedIn: persisted.pluggedIn.flatMap { ContextState.init(persisted: $0) },
               stationary: persisted.stationary.flatMap { ContextState.init(persisted: $0) },
               moving: persisted.moving.flatMap { ContextState.init(persisted: $0) },
@@ -948,8 +948,8 @@ extension ContextStateCollection: Persistable {
     model.atPlaceRarely = atPlaceRarely.flatMap { $0.persistableRepresentation }
     model.atPlaceSometimes = atPlaceSometimes.flatMap { $0.persistableRepresentation }
     model.atPlaceOften = atPlaceOften.flatMap { $0.persistableRepresentation }
-    model.trip = trip.flatMap { $0.persistableRepresentation }
-    model.wifi = wifi.flatMap { $0.persistableRepresentation }
+    model.onTrip = onTrip.flatMap { $0.persistableRepresentation }
+    model.onWifi = onWifi.flatMap { $0.persistableRepresentation }
     model.pluggedIn = pluggedIn.flatMap { $0.persistableRepresentation }
     model.stationary = stationary.flatMap { $0.persistableRepresentation }
     model.moving = moving.flatMap { $0.persistableRepresentation }

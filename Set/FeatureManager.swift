@@ -18,32 +18,76 @@ internal final class FeatureManager: Updatable {
 
   func getInput() -> FeatureProducerInput {
     var place: CurrentPlace?
+    var trip: CurrentTrip?
 
-    if instance.locationEnabled.value,
-       case .place(let cluster, let begin, _) = instance.locationState.currentState.value {
-      let label = instance.labelsSketch.find(byAssociation: cluster.id).first.flatMap { $0.text }
-      place = CurrentPlace(id: cluster.id,
+    // First, check location-enabled place and trip
+    if instance.locationEnabled.value {
+      switch instance.locationState.currentState.value {
+
+      case .place(let cluster, let begin, _):
+        let label = instance.labelsSketch.find(byAssociation: cluster.id).first.flatMap { $0.text }
+        place = CurrentPlace(id: cluster.id,
+                             start: begin,
+                             duration: instance.locationState.currentState.value.duration,
+                             location: CLLocationCoordinate2D(latitude: cluster.median[1],
+                                                              longitude: cluster.median[0]),
+                             label: label)
+
+      case .trip(let begin, let from, _):
+        let mode = TripMode(rawValue: instance.locationState.tripMonitor.pimaryMode.description)
+        let label = instance.labelsSketch.find(byAssociation: from.id).first.flatMap { $0.text }
+        trip = CurrentTrip(startId: from.id,
                            start: begin,
                            duration: instance.locationState.currentState.value.duration,
-                           location: CLLocationCoordinate2D(latitude: cluster.median[1],
-                                                            longitude: cluster.median[0]),
-                           label: label)
-    } else if !instance.locationEnabled.value,
-              case .place(let wifi, let begin, _) = instance.wifiLocationState.currentState.value {
-      var location: CLLocationCoordinate2D?
-      if let clusterId = wifi.clusterId,
-         let cluster = instance.placesSketch.find(byId: clusterId) {
-        location = CLLocationCoordinate2D(latitude: cluster.median[1], longitude: cluster.median[0])
+                           distance: instance.locationState.tripMonitor.distance,
+                           mode: mode,
+                           startLocation: CLLocationCoordinate2D(latitude: from.median[1],
+                                                                 longitude: from.median[0]),
+                           startLabel: label)
+
+      case .unknown:
+        break
       }
-      let label = instance.labelsSketch.find(byAssociation: wifi.id).first.flatMap { $0.text }
-      place = CurrentPlace(id: wifi.id,
+
+    // Fallback to wifi-based place and trip
+    } else {
+      switch instance.wifiLocationState.currentState.value {
+
+      case .place(let location, let begin, _):
+        var coordinate: CLLocationCoordinate2D?
+        if let clusterId = location.clusterId,
+           let cluster = instance.placesSketch.find(byId: clusterId) {
+          coordinate = CLLocationCoordinate2D(latitude: cluster.median[1], longitude: cluster.median[0])
+        }
+        let label = instance.labelsSketch.find(byAssociation: location.id).first.flatMap { $0.text }
+        place = CurrentPlace(id: location.id,
+                             start: begin,
+                             duration: instance.wifiLocationState.currentState.value.duration,
+                             location: coordinate,
+                             label: label)
+
+      case .trip(let begin, let from, _):
+        var coordinate: CLLocationCoordinate2D?
+        if let clusterId = from.clusterId,
+           let cluster = instance.placesSketch.find(byId: clusterId) {
+          coordinate = CLLocationCoordinate2D(latitude: cluster.median[1], longitude: cluster.median[0])
+        }
+        let label = instance.labelsSketch.find(byAssociation: from.id).first.flatMap { $0.text }
+        trip = CurrentTrip(startId: from.id,
                            start: begin,
                            duration: instance.wifiLocationState.currentState.value.duration,
-                           location: location,
-                           label: label)
+                           distance: nil,
+                           mode: nil,
+                           startLocation: coordinate,
+                           startLabel: label)
+
+      case .unknown:
+        break
+
+      }
     }
 
-    return FeatureProducerInput(date: now, place: place)
+    return FeatureProducerInput(date: now, place: place, trip: trip)
   }
 
 }

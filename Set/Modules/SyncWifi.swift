@@ -16,9 +16,9 @@ class SyncWifi: Updatable {
   private let MinBatchSizeNoBatteryNoWifi = 8000
   private let MaxBatchSize = 100
 
-  lazy private var onWifi: Observable<Bool> = SetSDK.instance.contextManager.stateCollection
+  lazy private var onWifi: Observable<Bool> = SetSDK.instance.contextManager.state.collection
     .map { collection -> Bool in
-    return collection.wifi != nil
+    return collection.onWifi != nil
   }
 
   private lazy var syncWifiAction: Action<Void, Void> = Action(

@@ -653,7 +653,7 @@ public class SetSDK {
 //      durationFF5BinNet.localLogUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist context data to local storage
-      contextManager.stateCollection.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      contextManager.state.collection.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       contextManager.handlerUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       contextManager.events.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
