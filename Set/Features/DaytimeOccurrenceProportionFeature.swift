@@ -4,7 +4,7 @@ import RxSwift
 /// Relative frequency of occurrences at a given place for each 3-hour windows of a day
 internal final class DaytimeOccurrenceProportionFeature: SketchSketchFeatureProducer {
 
-  enum DaytimeOccurrenceBin: TimeInterval, CustomStringConvertible {
+  enum Value: TimeInterval, CustomStringConvertible {
     case first = 0
     case second = 10800
     case third = 21600
@@ -14,7 +14,7 @@ internal final class DaytimeOccurrenceProportionFeature: SketchSketchFeatureProd
     case seventh = 64800
     case eighth = 75600
 
-    static var all: [DaytimeOccurrenceBin] {
+    static var all: [Value] {
       return [.first, .second, .third, .fourth, .fifth, .sixth, .seventh, .eighth]
     }
 
@@ -44,21 +44,21 @@ internal final class DaytimeOccurrenceProportionFeature: SketchSketchFeatureProd
     }
   }
 
-  typealias T = DaytimeOccurrenceBin
+  typealias T = Value
   typealias S = Occurrences
   let source: Occurrences
 
-  let state: Variable<(DaytimeOccurrenceBin, Feature)?> = Variable(nil)
+  let state: Variable<(Value, Feature)?> = Variable(nil)
 
   let name = "daytimeOccurrenceProportion"
-  let header = DaytimeOccurrenceBin.all.map { $0.description }
+  let header = Value.all.map { $0.description }
 
   init(source: Occurrences) {
     self.source = source
   }
 
-  func produce(input: FeatureProducerInput) -> (DaytimeOccurrenceBin, Feature)? {
-    let bins: [DaytimeOccurrenceBin] = DaytimeOccurrenceBin.all
+  func produce(input: FeatureProducerInput) -> (Value, Feature)? {
+    let bins: [Value] = Value.all
     guard
       let place = input.place,
       let histogram = source.find(byAssociation: place.id),
@@ -69,7 +69,7 @@ internal final class DaytimeOccurrenceProportionFeature: SketchSketchFeatureProd
     let span: (Double, Double) = (first.rawValue, last.rawValue)
     let vector: [Double] = bins.map { bin in
       return histogram.probWindow(bin.rawValue,
-                                  withWindow: DaytimeOccurrenceBin.window,
+                                  withWindow: Value.window,
                                   isCentered: false,
                                   withWrap: false,
                                   withSpan: span)
@@ -82,7 +82,7 @@ internal final class DaytimeOccurrenceProportionFeature: SketchSketchFeatureProd
 
     return (
       state,
-      toFeature(vector, date: input.date, association: place.id)
+      toFeature(vector, date: input.date, association: place.id, tickId: input.tickId)
     )
   }
 

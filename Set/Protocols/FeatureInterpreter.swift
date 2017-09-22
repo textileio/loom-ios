@@ -24,14 +24,28 @@ extension FeatureInterpreter where E == (T, Feature), I == (V, FeatureCollection
   func input(_ input: Observable<V?>, features: Observable<Feature?>..., disposedBy: DisposeBag) -> Self {
     Observable.combineLatest(features)
       .withLatestFrom(input) { $0 }
+      .filter { features, input in
+        // Ensure all features are from the same tick
+        let filtered: [Feature] = features.flatMap { $0 }
+        guard filtered.count > 0 else {
+          return true
+        }
+        guard let tickId: String = filtered.first?.tickId,
+              filtered.first(where: { $0.tickId != tickId }) == nil else {
+          return false
+        }
+        return true
+      }
       .map { [weak self] features, input -> (T, Feature)? in
         let filtered: [Feature] = features.flatMap { $0 }
         guard let `self` = self,
               let input = input,
-              features.count == filtered.count else {
+              features.count == filtered.count
+          else {
           return nil
         }
-        let collection: FeatureCollection = FeatureCollection(features: filtered)
+        let tickId: String = filtered.first?.tickId ?? UUID().uuidString
+        let collection: FeatureCollection = FeatureCollection(features: filtered, id: tickId)
         return self.produce(input: (input, collection))
       }
       .bind(to: state)
@@ -51,7 +65,7 @@ extension FeatureInterpreter where E == (T, Feature), I == (V, FeatureCollection
       return nil
     }
 
-    let feature: Feature = toFeature(vector, date: input.1.created, association: value.1)
+    let feature: Feature = toFeature(vector, date: input.1.created, association: value.1, tickId: input.1.id)
     let log = InterpreterLog(name: name, created: feature.created, input: input.1, output: feature)
 
     sync(log: log)

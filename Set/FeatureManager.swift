@@ -76,8 +76,6 @@ internal final class FeatureManager: Updatable {
         trip = CurrentTrip(startId: from.id,
                            start: begin,
                            duration: instance.wifiLocationState.currentState.value.duration,
-                           distance: nil,
-                           mode: nil,
                            startLocation: coordinate,
                            startLabel: label)
 
@@ -87,7 +85,12 @@ internal final class FeatureManager: Updatable {
       }
     }
 
-    return FeatureProducerInput(date: now, place: place, trip: trip)
+    return FeatureProducerInput(date: now,
+                                tickId: UUID().uuidString,
+                                place: place,
+                                trip: trip,
+                                gpsLocationState: instance.locationState.currentState.value,
+                                wifiLocationState: instance.wifiLocationState.currentState.value)
   }
 
 }

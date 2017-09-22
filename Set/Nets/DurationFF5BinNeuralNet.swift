@@ -2,7 +2,7 @@ import Foundation
 import RxSwift
 
 internal final class DurationFF5BinNeuralNet: NeuralNet, FeatureInterpreter, InterpreterLogSyncer, InterpreterLogValidator {
-  static let name: String = "duration_ff_5bin"
+  static let name: String = "durationFF5Bin"
   static let version: Int = 7
 
   typealias T = DurationPredictionBounds

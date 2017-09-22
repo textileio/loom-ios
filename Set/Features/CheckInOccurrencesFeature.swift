@@ -33,7 +33,7 @@ internal final class CheckInOccurrencesFeature: SketchSketchFeatureProducer {
 
     return (
       state,
-      toFeature(encoded.1, date: input.date, association: place.id)
+      toFeature(encoded.1, date: input.date, association: place.id, tickId: input.tickId)
     )
   }
 

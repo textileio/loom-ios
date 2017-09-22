@@ -35,8 +35,8 @@ extension FeatureProducer where E == (T, Feature) {
       }
   }
 
-  func toFeature(_ vector: [Double], date: Date, association: String? = nil) -> Feature {
-    return Feature(name: name, created: date, header: header, vector: vector, version: version, association: association)
+  func toFeature(_ vector: [Double], date: Date, association: String? = nil, tickId: String) -> Feature {
+    return Feature(name: name, created: date, header: header, vector: vector, version: version, association: association, tickId: tickId)
   }
 }
 

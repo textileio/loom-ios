@@ -16,13 +16,13 @@ internal final class WeekendContext: ContextProducer {
 
 internal final class MorningContext: ContextProducer {
   typealias E = ContextState
-  typealias T = PartOfDay
+  typealias T = PartOfDayFeature.Value
 
   let state: Variable<ContextState?> = Variable(nil)
 
-  let name: String = PartOfDay.morning.description
+  let name: String = PartOfDayFeature.Value.morning.description
 
-  func reduce(input: (PartOfDay, Feature)) -> Bool {
+  func reduce(input: (PartOfDayFeature.Value, Feature)) -> Bool {
     guard case .morning = input.0 else { return false }
     return true
   }
@@ -30,13 +30,13 @@ internal final class MorningContext: ContextProducer {
 
 internal final class AfternoonContext: ContextProducer {
   typealias E = ContextState
-  typealias T = PartOfDay
+  typealias T = PartOfDayFeature.Value
 
   let state: Variable<ContextState?> = Variable(nil)
 
-  let name: String = PartOfDay.afternoon.description
+  let name: String = PartOfDayFeature.Value.afternoon.description
 
-  func reduce(input: (PartOfDay, Feature)) -> Bool {
+  func reduce(input: (PartOfDayFeature.Value, Feature)) -> Bool {
     guard case .afternoon = input.0 else { return false }
     return true
   }
@@ -44,13 +44,13 @@ internal final class AfternoonContext: ContextProducer {
 
 internal final class EveningContext: ContextProducer {
   typealias E = ContextState
-  typealias T = PartOfDay
+  typealias T = PartOfDayFeature.Value
 
   let state: Variable<ContextState?> = Variable(nil)
 
-  let name: String = PartOfDay.evening.description
+  let name: String = PartOfDayFeature.Value.evening.description
 
-  func reduce(input: (PartOfDay, Feature)) -> Bool {
+  func reduce(input: (PartOfDayFeature.Value, Feature)) -> Bool {
     guard case .evening = input.0 else { return false }
     return true
   }
@@ -58,13 +58,13 @@ internal final class EveningContext: ContextProducer {
 
 internal final class NightContext: ContextProducer {
   typealias E = ContextState
-  typealias T = PartOfDay
+  typealias T = PartOfDayFeature.Value
 
   let state: Variable<ContextState?> = Variable(nil)
 
-  let name: String = PartOfDay.night.description
+  let name: String = PartOfDayFeature.Value.night.description
 
-  func reduce(input: (PartOfDay, Feature)) -> Bool {
+  func reduce(input: (PartOfDayFeature.Value, Feature)) -> Bool {
     guard case .night = input.0 else { return false }
     return true
   }

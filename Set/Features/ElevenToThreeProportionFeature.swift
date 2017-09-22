@@ -29,7 +29,7 @@ internal final class ElevenToThreeProportionFeature: SketchSketchFeatureProducer
 
     return (
       state,
-      toFeature([state], date: input.date, association: place.id)
+      toFeature([state], date: input.date, association: place.id, tickId: input.tickId)
     )
   }
 

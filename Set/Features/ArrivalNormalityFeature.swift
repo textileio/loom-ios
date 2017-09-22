@@ -4,20 +4,20 @@ import RxSwift
 /// Categorical feature that encodes if a user has arrived earlier, as normal, or later than normal
 // TODO: Should probably test this for edge cases that might wraparound?
 internal final class ArrivalNormalityFeature: SketchSketchFeatureProducer {
-  typealias T = PlaceTimeNormality
+  typealias T = PlaceNormalityFeature.Value
   typealias S = Occurrences
   let source: Occurrences
 
-  let state: Variable<(PlaceTimeNormality, Feature)?> = Variable(nil)
+  let state: Variable<(PlaceNormalityFeature.Value, Feature)?> = Variable(nil)
 
   let name = "arrivalNormality"
-  let header = PlaceTimeNormality.header
+  let header = PlaceNormalityFeature.Value.header
 
   init(source: Occurrences) {
     self.source = source
   }
 
-  func produce(input: FeatureProducerInput) -> (PlaceTimeNormality, Feature)? {
+  func produce(input: FeatureProducerInput) -> (PlaceNormalityFeature.Value, Feature)? {
     guard
       let place = input.place,
       let histogram = source.find(byAssociation: place.id)
@@ -25,7 +25,7 @@ internal final class ArrivalNormalityFeature: SketchSketchFeatureProducer {
 
     let value: Double = source.valueOf(place.start, inTimeZone: histogram.timeZone)
     let probability: Double = histogram.cdf(value)
-    let state: PlaceTimeNormality
+    let state: PlaceNormalityFeature.Value
     if probability <= 0.05 {
       state = .early(place: place)
     } else if probability >= 0.95 {
@@ -37,7 +37,7 @@ internal final class ArrivalNormalityFeature: SketchSketchFeatureProducer {
 
     return (
       state,
-      toFeature(vector, date: input.date, association: place.id)
+      toFeature(vector, date: input.date, association: place.id, tickId: input.tickId)
     )
   }
 

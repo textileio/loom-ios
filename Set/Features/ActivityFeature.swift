@@ -20,7 +20,7 @@ internal final class ActivityFeature: FeatureProducer {
 
     return (
       latestRecord.activity,
-      toFeature(vector, date: input.date)
+      toFeature(vector, date: input.date, tickId: input.tickId)
     )
   }
 

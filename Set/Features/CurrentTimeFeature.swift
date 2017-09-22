@@ -15,7 +15,7 @@ internal final class CurrentTimeFeature: FeatureProducer {
 
     return (
       input.date,
-      toFeature(vector, date: input.date)
+      toFeature(vector, date: input.date, tickId: input.tickId)
     )
   }
 

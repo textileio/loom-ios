@@ -4,17 +4,17 @@ import RxSwift
 /// Median dwell time for a given place, as well as the fraction of the day that this dwell duration encompasses
 internal final class MedianDwellDurationFeature: SketchSketchFeatureProducer {
 
-  struct MedianDwell {
+  struct Value {
     let duration: TimeInterval
     let median: Double
     let proportion: Double
   }
 
-  typealias T = MedianDwell
+  typealias T = Value
   typealias S = Durations
   let source: Durations
 
-  let state: Variable<(MedianDwell, Feature)?> = Variable(nil)
+  let state: Variable<(Value, Feature)?> = Variable(nil)
 
   let name = "medianDwellDuration"
   let header = ["median", "fraction_of_median"]
@@ -24,7 +24,7 @@ internal final class MedianDwellDurationFeature: SketchSketchFeatureProducer {
     self.source = source
   }
 
-  func produce(input: FeatureProducerInput) -> (MedianDwell, Feature)? {
+  func produce(input: FeatureProducerInput) -> (Value, Feature)? {
     guard
       let place = input.place,
       let median = source.median(id: place.id)
@@ -33,11 +33,10 @@ internal final class MedianDwellDurationFeature: SketchSketchFeatureProducer {
     let fraction: Double = place.duration / median.0
     let scaled: Double = fraction > 1.0 ? 1.0 : fraction
     let vector: [Double] = [median.1, scaled]
-    let state: MedianDwell = MedianDwell(duration: place.duration, median: median.0, proportion: median.1)
 
     return (
-      state,
-      toFeature(vector, date: input.date, association: place.id)
+      Value(duration: place.duration, median: median.0, proportion: median.1),
+      toFeature(vector, date: input.date, association: place.id, tickId: input.tickId)
     )
   }
 

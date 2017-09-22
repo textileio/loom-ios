@@ -1,6 +1,24 @@
 import UIKit
 import RxSwift
 
+internal struct FeatureProducerInput {
+  let date: Date
+  let tickId: String
+  let place: CurrentPlace?
+  let trip: CurrentTrip?
+  let gpsLocationState: LocationState.State?
+  let wifiLocationState: WifiLocationState.WifiState?
+
+  init(date: Date, tickId: String, place: CurrentPlace? = nil, trip: CurrentTrip? = nil, gpsLocationState: LocationState.State? = nil, wifiLocationState: WifiLocationState.WifiState? = nil) {
+    self.date = date
+    self.tickId = tickId
+    self.place = place
+    self.trip = trip
+    self.gpsLocationState = gpsLocationState
+    self.wifiLocationState = wifiLocationState
+  }
+}
+
 internal final class FeatureState {
 
   private let input: Variable<FeatureProducerInput?> = Variable(nil)
@@ -75,7 +93,7 @@ internal final class FeatureState {
     weekdayOccurrenceProportion = WeekdayOccurrenceProportionFeature(source: instance.weekDaySketch)
       .input(input, disposedBy: disposeBag)
     wifi = WifiFeature()
-      .input(instance.wifiLocationState.currentState, disposedBy: disposeBag)
+      .input(input, disposedBy: disposeBag)
   }
 
   func update(input: FeatureProducerInput) {

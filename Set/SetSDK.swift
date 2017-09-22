@@ -138,8 +138,8 @@ public class SetSDK {
   internal var wifiLocationState: WifiLocationState!
 
   internal var featureManager: FeatureManager!
-  internal var durationFF5BinNet: DurationFF5BinNeuralNet!
-  internal var homeWorkFF3BinNet: HomeWorkFF3BinNeuralNet!
+  internal var durationNeuralNet: DurationFF5BinNeuralNet!
+  internal var homeWorkNeuralNet: HomeWorkFF2BinNeuralNet!
 
   internal var contextManager: ContextManager!
 
@@ -539,15 +539,16 @@ public class SetSDK {
       .share()
 
     // 🍁 Feed departure into the net as a correction
+    // TODO: Validate from wifi dwell too?
 //    let durationFF5BinNetValidations = locationState.completedDwells
-//      .validate(net: durationFF5BinNet)
+//      .validate(net: durationNeuralNet)
 //      .share()
 
-//    let homeWorkFF3BinNetFeedback = homeWorkFF3BinNet.localLogUpdates
-//      .reduce(with: AnyNeuralNetReducer<Label>(HomeWorkFF3BinNetReducer()))
+    let labelUpdates = homeWorkNeuralNet.state.asObservable()
+      .updateSketch(labels: labelsSketch)
 
     // 🍁
-    let labelsSketchUpdates = Observable.of(labelMerges, labelRemovals/*, homeWorkFF3BinNetFeedback*/)
+    let labelsSketchUpdates = Observable.of(labelMerges, labelRemovals, labelUpdates)
       .merge()
       .share()
 
@@ -669,8 +670,8 @@ public class SetSDK {
       transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
       placesUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
       wifiLocationUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-//      durationFF5BinNet.remoteLogUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-//      homeWorkFF3BinNet.remoteLogUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+      durationNeuralNet.logs.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+      homeWorkNeuralNet.logs.subscribe(syncer.writer()).addDisposableTo(disposeBag)
       // TODO: sync labels. Issue #225
       // labelsSketchUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
 
@@ -871,8 +872,6 @@ public class SetSDK {
     transitionLogsSketch = TransitionLogs()
 
     // Create feature state
-    let featureCollection = realm.value?.object(ofType: RealmFeatureCollection.self, forPrimaryKey: "feature_state")
-      .flatMap { FeatureCollection(persisted: $0) }
     featureManager = FeatureManager()
 
     // Create nets
@@ -885,7 +884,7 @@ public class SetSDK {
 //    let durationFF5BinNetLogs: [InterpreterLog] = realm.value?.objects(RealmNetLog.self)
 //      .filter("name == %@", DurationFF5BinNeuralNet.name)
 //      .map { InterpreterLog(persisted: $0) } ?? []
-    durationFF5BinNet = DurationFF5BinNeuralNet(layerData: durationFF5BinNetLayerData, optimizerData: durationFF5BinNetOptimizerData)
+    durationNeuralNet = DurationFF5BinNeuralNet(layerData: durationFF5BinNetLayerData, optimizerData: durationFF5BinNetOptimizerData)
       .input(featureManager.state.dwellDuration.value(),
              features:
              featureManager.state.currentTime.feature(),
@@ -898,7 +897,7 @@ public class SetSDK {
              featureManager.state.medianDwellTime.feature(),
              disposedBy: disposeBag)
 
-    homeWorkFF3BinNet = HomeWorkFF3BinNeuralNet()
+    homeWorkNeuralNet = HomeWorkFF2BinNeuralNet()
       .input(featureManager.state.dwellStart.value(),
              features:
              featureManager.state.rankTotalDurationPercentile.feature(),

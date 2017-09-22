@@ -49,7 +49,7 @@ internal final class DwellDurationFeature: SketchSketchFeatureProducer {
 
     return (
       Value(place: place, boundaries: boundaries, prediction: bounds),
-      toFeature(encoded.1, date: input.date, association: place.id)
+      toFeature(encoded.1, date: input.date, association: place.id, tickId: input.tickId)
     )
   }
 

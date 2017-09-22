@@ -21,7 +21,7 @@ internal final class BatteryFeature: FeatureProducer {
 
     return (
       state,
-      toFeature(vector, date: input.date)
+      toFeature(vector, date: input.date, tickId: input.tickId)
     )
   }
 

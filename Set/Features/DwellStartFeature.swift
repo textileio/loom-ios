@@ -18,7 +18,7 @@ internal final class DwellStartFeature: FeatureProducer {
 
     return (
       place,
-      toFeature(vector, date: input.date, association: place.id)
+      toFeature(vector, date: input.date, association: place.id, tickId: input.tickId)
     )
   }
 

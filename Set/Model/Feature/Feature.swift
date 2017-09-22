@@ -8,8 +8,9 @@ internal struct Feature {
   let version: Int
   let association: String?
   let id: String
+  let tickId: String // not persisted
 
-  init(name: String, created: Date, header: [String], vector: [Double], version: Int = 1, association: String? = nil, id: String = UUID().uuidString) {
+  init(name: String, created: Date, header: [String], vector: [Double], version: Int = 1, association: String? = nil, tickId: String = UUID().uuidString, id: String = UUID().uuidString) {
     self.name = name
     self.created = created
     self.header = header
@@ -17,6 +18,7 @@ internal struct Feature {
     self.version = version
     self.association = association
     self.id = id
+    self.tickId = tickId
   }
 
 }

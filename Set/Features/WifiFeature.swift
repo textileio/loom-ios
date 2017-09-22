@@ -4,19 +4,19 @@ import RxSwift
 /// WiFi information
 internal final class WifiFeature: FeatureProducer {
   typealias T = WifiLocationState.WifiState
-  typealias I = WifiLocationState.WifiState
 
   let state: Variable<(WifiLocationState.WifiState, Feature)?> = Variable(nil)
 
   let name = "wifi"
   let header = WifiLocationState.WifiState.header
 
-  func produce(input: WifiLocationState.WifiState) -> (WifiLocationState.WifiState, Feature)? {
-    let vector: [Double] = input.encode()
+  func produce(input: FeatureProducerInput) -> (WifiLocationState.WifiState, Feature)? {
+    guard let state = input.wifiLocationState else { return nil }
+    let vector: [Double] = state.encode()
 
     return (
-      input,
-      toFeature(vector, date: now)
+      state,
+      toFeature(vector, date: now, tickId: input.tickId)
     )
   }
 
