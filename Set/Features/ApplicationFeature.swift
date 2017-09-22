@@ -8,8 +8,8 @@ internal final class ApplicationFeature: FeatureProducer {
 
   let state: Variable<(UIApplicationState, Feature)?> = Variable(nil)
 
-  var name = "application"
-  var header = UIApplicationState.header
+  let name = "application"
+  let header = UIApplicationState.header
 
   func produce(input: FeatureProducerInput) -> (UIApplicationState, Feature)? {
     let state: UIApplicationState = UIApplication.shared.applicationState

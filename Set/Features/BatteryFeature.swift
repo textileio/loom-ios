@@ -8,8 +8,8 @@ internal final class BatteryFeature: FeatureProducer {
 
   let state: Variable<(UIDeviceBatteryState, Feature)?> = Variable(nil)
 
-  var name = "battery"
-  var header = UIDeviceBatteryState.header
+  let name = "battery"
+  let header = UIDeviceBatteryState.header
 
   func produce(input: FeatureProducerInput) -> (UIDeviceBatteryState, Feature)? {
     let originalStatus = UIDevice.current.isBatteryMonitoringEnabled

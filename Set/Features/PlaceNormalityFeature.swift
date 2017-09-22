@@ -10,8 +10,8 @@ internal final class PlaceNormalityFeature: SketchSketchFeatureProducer {
 
   let state: Variable<(PlaceTimeNormality, Feature)?> = Variable(nil)
 
-  var name = "placeNormality"
-  var header = PlaceTimeNormality.header
+  let name = "placeNormality"
+  let header = PlaceTimeNormality.header
 
   init(source: Occurrences) {
     self.source = source

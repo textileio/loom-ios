@@ -1,7 +1,7 @@
 import Foundation
 import RxSwift
 
-internal final class HomeWorkFF3BinNetConfig: NeuralNetConfiguration {
+internal struct HomeWorkFF3BinNeuralNetConfig: NeuralNetConfiguration {
   let layers: [Layer] = [
     Dense(units: 32,
           activation: Tanh(),
@@ -29,37 +29,12 @@ internal final class HomeWorkFF3BinNetConfig: NeuralNetConfiguration {
                                                              elements: HomeWorkFF3BinNetNeuronProperties.layer3Biases)))
   ]
   let optimizer: Optimizer? = nil
-
-  // MARK: InterpreterConfiguration
-
-  let name = "home_work_ff_3bin"
-  let header = ["predicted_homish"]
-  let version = 6
-//  let coreFeatureTypes: [FeatureType] = [
-//    .rankTotalDurationPercentile,
-//    .placeRankOutboundTransitionsPercentile,
-//    .placeRankInboundTransitionsPercentile,
-//    .weekdayOccurrenceProp,
-//    .daytimeOccurrenceProp,
-//    .medianDwellTime
-//  ]
-  let dynamicFeatureTypes: [(String, Int)] = []
-//  let columnMasks: [FeatureVectorMask] = [
-//    (type: .daytimeOccurrenceProp, mask: [0, 0, 0, 0, 0, 0, 0, 0]),
-//    (type: .medianDwellTime, mask: [1, 0])
-//  ]
-  let outputVectorSize = 2
-  let capabilities: [InterpreterCapability] = [.log]
-
-  func interpret(collection: FeatureCollection, output: [Double]) -> (association: String?, values: [Double])? {
-//    guard
-//      let rankTotalDurationPercentile = collection.get(byName: FeatureType.rankTotalDurationPercentile.rawValue),
-//      let placeId = rankTotalDurationPercentile.association
-//      else { return nil }
-//    let homeBin: Double = output[0] < 0.50 ? 0: 1
-//    let workBin: Double = output[1] < 0.50 ? 0: 1
-//    return (placeId, [homeBin, workBin])
-    return nil
-  }
-
+  let mask: [[Int]] = [
+    [1],
+    [1],
+    [1],
+    [1, 1, 1, 1, 1, 1, 1],
+    [0, 0, 0, 0, 0, 0, 0, 0],
+    [1, 0]
+  ]
 }

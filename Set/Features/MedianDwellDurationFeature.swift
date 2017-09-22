@@ -16,9 +16,9 @@ internal final class MedianDwellDurationFeature: SketchSketchFeatureProducer {
 
   let state: Variable<(MedianDwell, Feature)?> = Variable(nil)
 
-  var name = "medianDwellDuration"
-  var header = ["median", "fraction_of_median"]
-  var version = 2
+  let name = "medianDwellDuration"
+  let header = ["median", "fraction_of_median"]
+  let version = 2
 
   init(source: Durations) {
     self.source = source

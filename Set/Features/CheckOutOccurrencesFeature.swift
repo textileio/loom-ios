@@ -9,8 +9,8 @@ internal final class CheckOutOccurrencesFeature: SketchSketchFeatureProducer {
 
   let state: Variable<(DatePrediction, Feature)?> = Variable(nil)
 
-  var name = "checkOutOccurrences"
-  var header = Occurrences.BinBoundary.all.map { $0.description }
+  let name = "checkOutOccurrences"
+  let header = Occurrences.BinBoundary.header
 
   init(source: Occurrences) {
     self.source = source

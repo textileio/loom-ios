@@ -1,7 +1,6 @@
 import Foundation
-import RxSwift
 
-internal final class DurationFF5BinNetConfig: NeuralNetConfiguration {
+internal struct DurationFF5BinNeuralNetConfig: NeuralNetConfiguration {
   let layers: [Layer] = [
     Dense(units: 64,
           activation: ReLU(),
@@ -29,73 +28,16 @@ internal final class DurationFF5BinNetConfig: NeuralNetConfiguration {
                                                              elements: DurationFF5BinNetNeuronProperties.layer3Biases)))
   ]
   let optimizer: Optimizer? = RMSProp(loss: CategoricalCrossentropy())
-
-  // Gets the index of the bin that the given value falls into
-  func getBinIndex(fromBins bins: [Double], forValue value: Double) -> Int {
-    var index = 0
-    for (i, val) in bins.enumerated() where value > val {
-      index = i
-    }
-    return index
-  }
-
-  // Turns a prediction's hot bin into a meaningful duration and time span.
-//  private func getValues(duration: Feature, timestamp: Double, bin: Int) -> [Double] {
-//    let predictedDurationStart = duration.values[bin]
-//    let predictedTimestampStart = timestamp + predictedDurationStart
-//    var predictedDurationEnd: Double
-//    var predictedTimestampEnd: Double
-//    if bin == duration.values.count - 1 {
-//      predictedDurationEnd = -1.0 // open ended
-//      predictedTimestampEnd = -1.0 // open ended
-//    } else {
-//      predictedDurationEnd = duration.values[bin + 1]
-//      predictedTimestampEnd = timestamp + predictedDurationEnd
-//    }
-//    return [predictedDurationStart, predictedDurationEnd, predictedTimestampStart, predictedTimestampEnd]
-//  }
-
-  // MARK: InterpreterConfiguration
-
-  let name = "duration_ff_5bin"
-  let header = ["predicted_duration_start", "predicted_duration_end", "predicted_timestamp_start", "predicted_timestamp_end"]
-  let version = 7
-//  let coreFeatureTypes: [FeatureType] = [
-//    .currentTime,
-//    .dwellStart,
-//    .dwellDuration,
-//    .checkInOccurrences,
-//    .checkOutOccurrences,
-//    .batteryState,
-//    .nineToFiveProportion,
-//    .medianDwellTime
-//  ]
-  let dynamicFeatureTypes: [(String, Int)] = []
-//  let columnMasks: [FeatureVectorMask] = [
-//    (type: .currentTime, mask: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 1, 0, 0, 0]),
-//    (type: .dwellStart, mask: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]),
-//    (type: .batteryState, mask: [0, 0, 0, 0, 0]),
-//    (type: .nineToFiveProportion, mask: [0]),
-//    (type: .medianDwellTime, mask: [0, 0])
-//  ]
-  let outputVectorSize = 5
-  let capabilities: [InterpreterCapability] = [.update, .log]
-
-  func interpret(collection: FeatureCollection, output: [Double]) -> (association: String?, values: [Double])? {
-    guard
-      let max = output.max(),
-      let bin = output.index(of: max)//,
-//      let dwellStart = collection.get(byName: FeatureType.dwellStart.rawValue),
-//      let dwellDuration = collection.get(byName: FeatureType.dwellDuration.rawValue),
-//      let dwellStartTimestamp = dwellStart.values.first
-      else { return nil }
-
-    // Get the duration and time span represented by the output's hot bin
-//    let values = getValues(duration: dwellDuration, timestamp: dwellStartTimestamp, bin: bin)
-
-//    return (dwellStart.association, values)
-    return nil
-  }
+  let mask: [[Int]] = [
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 1, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1],
+    [0, 0, 0, 0, 0],
+    [0],
+    [0, 0]
+  ]
 
 //  func validate(logs: [InterpreterLog], value: Double, date: Date, association: String?) -> [InterpreterLog] {
 //    guard let association = association else { return [] }

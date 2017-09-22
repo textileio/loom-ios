@@ -50,8 +50,8 @@ internal final class DaytimeOccurrenceProportionFeature: SketchSketchFeatureProd
 
   let state: Variable<(DaytimeOccurrenceBin, Feature)?> = Variable(nil)
 
-  var name = "daytimeOccurrenceProportion"
-  var header = DaytimeOccurrenceBin.all.map { $0.description }
+  let name = "daytimeOccurrenceProportion"
+  let header = DaytimeOccurrenceBin.all.map { $0.description }
 
   init(source: Occurrences) {
     self.source = source

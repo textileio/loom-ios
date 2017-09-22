@@ -9,10 +9,6 @@ internal struct Feature {
   let association: String?
   let id: String
 
-  var intVector: [Int] {
-    return vector.map { Int($0) }
-  }
-
   init(name: String, created: Date, header: [String], vector: [Double], version: Int = 1, association: String? = nil, id: String = UUID().uuidString) {
     self.name = name
     self.created = created
@@ -21,10 +17,6 @@ internal struct Feature {
     self.version = version
     self.association = association
     self.id = id
-  }
-
-  func copy(withId id: String) -> Feature {
-    return Feature(name: name, created: created, header: header, vector: vector, version: version, association: association, id: id)
   }
 
 }

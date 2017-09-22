@@ -3,21 +3,21 @@ import RxSwift
 
 /// Dwell start time
 internal final class DwellStartFeature: FeatureProducer {
-  typealias T = Date
+  typealias T = CurrentPlace
 
-  let state: Variable<(Date, Feature)?> = Variable(nil)
+  let state: Variable<(CurrentPlace, Feature)?> = Variable(nil)
 
-  var name = "dwellStart"
-  var header = Date.header
+  let name = "dwellStart"
+  let header = Date.header
 
-  func produce(input: FeatureProducerInput) -> (Date, Feature)? {
+  func produce(input: FeatureProducerInput) -> (CurrentPlace, Feature)? {
     guard
       let place = input.place
       else { return nil }
     let vector: [Double] = place.start.encode().map { Double($0) }
 
     return (
-      place.start,
+      place,
       toFeature(vector, date: input.date, association: place.id)
     )
   }

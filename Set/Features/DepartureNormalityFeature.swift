@@ -10,8 +10,8 @@ internal final class DepartureNormalityFeature: SketchSketchFeatureProducer {
 
   let state: Variable<(TripTimeNormality, Feature)?> = Variable(nil)
 
-  var name = "departureNormality"
-  var header = TripTimeNormality.header
+  let name = "departureNormality"
+  let header = TripTimeNormality.header
 
   init(source: Occurrences) {
     self.source = source

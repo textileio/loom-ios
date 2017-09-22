@@ -14,24 +14,26 @@ extension Producer {
   func input(_ input: Variable<I?>, disposedBy: DisposeBag) -> Self {
     input.asObservable()
       .map { [weak self] input -> E? in
-        guard let `self` = self, let input = input else { return nil }
+        guard let `self` = self, let input = input else {
+          return nil
+        }
         return self.produce(input: input)
       }
       .bind(to: state)
       .disposed(by: disposedBy)
-
     return self
   }
 
   func input(_ input: Variable<I>, disposedBy: DisposeBag) -> Self {
     input.asObservable()
       .map { [weak self] input -> E? in
-        guard let `self` = self else { return nil }
+        guard let `self` = self else {
+          return nil
+        }
         return self.produce(input: input)
       }
       .bind(to: state)
       .disposed(by: disposedBy)
-
     return self
   }
 }

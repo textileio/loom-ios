@@ -7,8 +7,8 @@ internal final class ActivityFeature: FeatureProducer {
 
   let state: Variable<(ActivityType, Feature)?> = Variable(nil)
 
-  var name = "activity"
-  var header = ActivityType.header
+  let name = "activity"
+  let header = ActivityType.header
 
   func produce(input: FeatureProducerInput) -> (ActivityType, Feature)? {
     // TODO: Grabbing latest activity records doesn't seem to work, forcing a query won't

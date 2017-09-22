@@ -138,8 +138,8 @@ public class SetSDK {
   internal var wifiLocationState: WifiLocationState!
 
   internal var featureManager: FeatureManager!
-  internal var durationFF5BinNet: NeuralNet!
-  internal var homeWorkFF3BinNet: NeuralNet!
+  internal var durationFF5BinNet: DurationFF5BinNeuralNet!
+  internal var homeWorkFF3BinNet: HomeWorkFF3BinNeuralNet!
 
   internal var contextManager: ContextManager!
 
@@ -873,31 +873,41 @@ public class SetSDK {
     // Create feature state
     let featureCollection = realm.value?.object(ofType: RealmFeatureCollection.self, forPrimaryKey: "feature_state")
       .flatMap { FeatureCollection(persisted: $0) }
-//    featureManager = FeatureManager(featureCollection: featureCollection)
     featureManager = FeatureManager()
 
     // Create nets
-    let durationFF5BinNetConfig = DurationFF5BinNetConfig()
     let durationFF5BinNetLayerData: [LayerData] = realm.value?.objects(RealmLayerData.self)
-      .filter("name == %@", durationFF5BinNetConfig.name)
+      .filter("name == %@", DurationFF5BinNeuralNet.name)
       .map { LayerData(persisted: $0) } ?? []
     let durationFF5BinNetOptimizerData: OptimizerData? = realm.value?.objects(RealmOptimizerData.self)
-      .filter("name == %@", durationFF5BinNetConfig.name)
+      .filter("name == %@", DurationFF5BinNeuralNet.name)
       .map { OptimizerData(persisted: $0) }.first
-    let durationFF5BinNetLogs: [InterpreterLog] = realm.value?.objects(RealmNetLog.self)
-      .filter("name == %@", durationFF5BinNetConfig.name)
-      .map { InterpreterLog(persisted: $0) } ?? []
-//    durationFF5BinNet = NeuralNet(configuration: durationFF5BinNetConfig, layerData: durationFF5BinNetLayerData, optimizerData: durationFF5BinNetOptimizerData, logs: durationFF5BinNetLogs)
+//    let durationFF5BinNetLogs: [InterpreterLog] = realm.value?.objects(RealmNetLog.self)
+//      .filter("name == %@", DurationFF5BinNeuralNet.name)
+//      .map { InterpreterLog(persisted: $0) } ?? []
+    durationFF5BinNet = DurationFF5BinNeuralNet(layerData: durationFF5BinNetLayerData, optimizerData: durationFF5BinNetOptimizerData)
+      .input(featureManager.state.dwellDuration.value(),
+             features:
+             featureManager.state.currentTime.feature(),
+             featureManager.state.dwellStart.feature(),
+             featureManager.state.dwellDuration.feature(),
+             featureManager.state.checkInOccurrences.feature(),
+             featureManager.state.checkOutOccurrences.feature(),
+             featureManager.state.battery.feature(),
+             featureManager.state.nineToFiveProportion.feature(),
+             featureManager.state.medianDwellTime.feature(),
+             disposedBy: disposeBag)
 
-    let homeWorkFF3BinNetConfig = HomeWorkFF3BinNetConfig()
-    let homeWorkFF3BinNetLogs: [InterpreterLog] = realm.value?.objects(RealmNetLog.self)
-      .filter("name == %@", homeWorkFF3BinNetConfig.name)
-      .map { InterpreterLog(persisted: $0) } ?? []
-//    homeWorkFF3BinNet = NeuralNet(configuration: homeWorkFF3BinNetConfig, logs: homeWorkFF3BinNetLogs)
-
-    // Register nets
-//    featureManager.register(net: durationFF5BinNet)
-//    featureManager.register(net: homeWorkFF3BinNet)
+    homeWorkFF3BinNet = HomeWorkFF3BinNeuralNet()
+      .input(featureManager.state.dwellStart.value(),
+             features:
+             featureManager.state.rankTotalDurationPercentile.feature(),
+             featureManager.state.placeRankOutboundTransitionsPercentile.feature(),
+             featureManager.state.placeRankInboundTransitionsPercentile.feature(),
+             featureManager.state.weekdayOccurrenceProportion.feature(),
+             featureManager.state.daytimeOccurrenceProportion.feature(),
+             featureManager.state.medianDwellTime.feature(),
+             disposedBy: disposeBag)
 
     // Create context manager
     let stateCollection = realm.value?.object(ofType: RealmContextStateCollection.self, forPrimaryKey: "context_state")

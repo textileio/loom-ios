@@ -8,8 +8,8 @@ internal final class WifiFeature: FeatureProducer {
 
   let state: Variable<(WifiLocationState.WifiState, Feature)?> = Variable(nil)
 
-  var name = "wifi"
-  var header = WifiLocationState.WifiState.header
+  let name = "wifi"
+  let header = WifiLocationState.WifiState.header
 
   func produce(input: WifiLocationState.WifiState) -> (WifiLocationState.WifiState, Feature)? {
     let vector: [Double] = input.encode()

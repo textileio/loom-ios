@@ -9,8 +9,8 @@ internal final class RankTotalDurationPercentileFeature: SketchSketchFeatureProd
 
   let state: Variable<(PlaceFrequencyNormality, Feature)?> = Variable(nil)
 
-  var name = "rankTotalDurationPercentile"
-  var header = ["percentile"]
+  let name = "rankTotalDurationPercentile"
+  let header = ["percentile"]
 
   init(source: Durations) {
     self.source = source

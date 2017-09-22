@@ -14,6 +14,14 @@ extension Occurrences {
       return [.zero, .fifteenMinutes, .oneHour, .fourHours, .eightHours, .sixteenHours]
     }
 
+    static var header: [String] {
+      var result: [String] = []
+      for i in 0..<BinBoundary.all.count-1 {
+        result.append(BinBoundary.all[i].description + "-" + BinBoundary.all[i+1].description)
+      }
+      return result
+    }
+
     public var description: String {
       switch self {
       case .zero:

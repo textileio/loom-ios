@@ -7,8 +7,8 @@ internal final class CurrentTimeFeature: FeatureProducer {
 
   let state: Variable<(Date, Feature)?> = Variable(nil)
 
-  var name = "currentTime"
-  var header = Date.header
+  let name = "currentTime"
+  let header = Date.header
 
   func produce(input: FeatureProducerInput) -> (Date, Feature)? {
     let vector: [Double] = input.date.encode().map { Double($0) }

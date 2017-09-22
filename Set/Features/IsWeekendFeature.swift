@@ -7,8 +7,8 @@ internal final class IsWeekendFeature: FeatureProducer {
 
   let state: Variable<(Bool, Feature)?> = Variable(nil)
 
-  var name = "isWeekend"
-  var header = ["weekend"]
+  let name = "isWeekend"
+  let header = ["weekend"]
 
   func produce(input: FeatureProducerInput) -> (Bool, Feature)? {
     guard

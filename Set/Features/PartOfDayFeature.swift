@@ -7,8 +7,8 @@ internal final class PartOfDayFeature: FeatureProducer {
 
   let state: Variable<(PartOfDay, Feature)?> = Variable(nil)
 
-  var name = "partOfDay"
-  var header = PartOfDay.header
+  let name = "partOfDay"
+  let header = PartOfDay.header
 
   func produce(input: FeatureProducerInput) -> (PartOfDay, Feature)? {
     guard

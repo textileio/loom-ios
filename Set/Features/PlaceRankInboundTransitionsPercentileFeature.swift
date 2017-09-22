@@ -9,8 +9,8 @@ internal final class PlaceRankInboundTransitionsPercentileFeature: SketchFeature
 
   let state: Variable<(Double, Feature)?> = Variable(nil)
 
-  var name = "placeRankInboundTransitionsPercentile"
-  var header = ["percentile"]
+  let name = "placeRankInboundTransitionsPercentile"
+  let header = ["percentile"]
 
   init(source: Transitions) {
     self.source = source

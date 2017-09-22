@@ -9,8 +9,8 @@ internal final class NineToFiveProportionFeature: SketchSketchFeatureProducer {
 
   let state: Variable<(Double, Feature)?> = Variable(nil)
 
-  var name = "nineToFiveProportion"
-  var header = ["proportion"]
+  let name = "nineToFiveProportion"
+  let header = ["proportion"]
 
   let start: Double = Date.oneHour * 9
   let window: Double = Date.oneHour * 8
