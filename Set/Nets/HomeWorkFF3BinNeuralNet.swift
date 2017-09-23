@@ -2,8 +2,6 @@ import Foundation
 import RxSwift
 
 internal final class HomeWorkFF2BinNeuralNet: NeuralNet, FeatureInterpreter, InterpreterLogSyncer {
-  static let name: String = "homeWorkFF3Bin"
-  static let version: Int = 6
 
   struct Value {
     let place: CurrentPlace
@@ -16,16 +14,24 @@ internal final class HomeWorkFF2BinNeuralNet: NeuralNet, FeatureInterpreter, Int
 
   let state: Variable<(Value, Feature)?> = Variable(nil)
 
-  var name: String = HomeWorkFF2BinNeuralNet.name
-  let header: [String] = NeuralNet.header(length: 2)
-  let version: Int = HomeWorkFF2BinNeuralNet.version
-
   lazy private(set) var logs: Observable<SketchUpdate<InterpreterLog>> = self.latestLog.filterAndShare()
   let latestLog: Variable<SketchUpdate<InterpreterLog>?> = Variable(nil)
 
   convenience init() {
     let configuration = HomeWorkFF2BinNeuralNetConfig()
-    self.init(configuration: configuration, version: HomeWorkFF2BinNeuralNet.version)
+    self.init(configuration: configuration, name: "homeWorkFF3Bin", length: 2, version: 6)
+  }
+
+  func initialize(with featureState: FeatureState, disposedBy: DisposeBag) {
+    self.input(featureState.dwellStart.value(),
+               features:
+               featureState.rankTotalDurationPercentile.feature(),
+               featureState.placeRankOutboundTransitionsPercentile.feature(),
+               featureState.placeRankInboundTransitionsPercentile.feature(),
+               featureState.weekdayOccurrenceProportion.feature(),
+               featureState.daytimeOccurrenceProportion.feature(),
+               featureState.medianDwellTime.feature(),
+               disposedBy: disposedBy)
   }
 
   func interpret(input: CurrentPlace, output: [Double]) -> (Value?, String?) {

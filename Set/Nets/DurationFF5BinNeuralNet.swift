@@ -1,18 +1,13 @@
 import Foundation
 import RxSwift
+import RealmSwift
 
 internal final class DurationFF5BinNeuralNet: NeuralNet, FeatureInterpreter, InterpreterLogSyncer, InterpreterLogValidator {
-  static let name: String = "durationFF5Bin"
-  static let version: Int = 7
-
   typealias T = DurationPredictionBounds
   typealias V = DwellDurationFeature.Value
+  typealias R = DwellSummary
 
   let state: Variable<(DurationPredictionBounds, Feature)?> = Variable(nil)
-
-  var name: String = DurationFF5BinNeuralNet.name
-  let header: [String] = NeuralNet.header(length: 5)
-  let version: Int = DurationFF5BinNeuralNet.version
 
   lazy private(set) var updates: Observable<SketchUpdate<InterpreterLog>> = self.latestUpdate.filterAndShare()
   let latestUpdate: Variable<SketchUpdate<InterpreterLog>?> = Variable(nil)
@@ -20,9 +15,24 @@ internal final class DurationFF5BinNeuralNet: NeuralNet, FeatureInterpreter, Int
   lazy private(set) var logs: Observable<SketchUpdate<InterpreterLog>> = self.latestLog.filterAndShare()
   let latestLog: Variable<SketchUpdate<InterpreterLog>?> = Variable(nil)
 
-  convenience init(layerData: [LayerData] = [], optimizerData: OptimizerData? = nil) {
+  convenience init(realm: Realm?) {
     let configuration = DurationFF5BinNeuralNetConfig()
-    self.init(configuration: configuration, version: DurationFF5BinNeuralNet.version, layerData: layerData, optimizerData: optimizerData)
+    let optimizer = RMSProp(loss: CategoricalCrossentropy())
+    self.init(realm: realm, configuration: configuration, name: "durationFF5Bin", length: 5, version: 7, optimizer: optimizer)
+  }
+
+  func initialize(with featureState: FeatureState, disposedBy: DisposeBag) {
+    self.input(featureState.dwellDuration.value(),
+               features:
+               featureState.currentTime.feature(),
+               featureState.dwellStart.feature(),
+               featureState.dwellDuration.feature(),
+               featureState.checkInOccurrences.feature(),
+               featureState.checkOutOccurrences.feature(),
+               featureState.battery.feature(),
+               featureState.nineToFiveProportion.feature(),
+               featureState.medianDwellTime.feature(),
+               disposedBy: disposedBy)
   }
 
   func interpret(input: DwellDurationFeature.Value, output: [Double]) -> (DurationPredictionBounds?, String?) {
@@ -50,4 +60,61 @@ internal final class DurationFF5BinNeuralNet: NeuralNet, FeatureInterpreter, Int
 
     return (state, input.place.id)
   }
+
+  func validate(logs: [InterpreterLog], with actual: DwellSummary) -> [InterpreterLog] {
+    var validated: [InterpreterLog] = []
+
+    // Validate each log with the observed duration value
+    for log in logs {
+      guard let output = log.output,
+            output.association == actual.placeId,
+            let max = output.vector.max(),
+            let selectedBin = output.vector.index(of: max),
+            let validationData = log.validationData,
+            let initialDuration = validationData[safe: 1]
+        else {
+        continue
+      }
+
+      // Determine the correct bin index from the observed duration value
+      let correctBin = getBinIndex(forValue: actual.duration, initialDuration: initialDuration)
+
+      // If the log output is correct, mark it as validated
+      guard selectedBin != correctBin else {
+        validated.append(log.validate())
+        continue
+      }
+
+      // Create the correct output vector
+      let vector = OneHotEncoder.encode(labels: [correctBin], count: header.count).map { Double($0) }
+
+      // Mark the log as validated and add the correction
+      validated.append(log.validate(correction: Feature(name: output.name,
+                                                        created: actual.endTimestamp,
+                                                        header: output.header,
+                                                        vector: vector,
+                                                        version: output.version,
+                                                        association: output.association)))
+    }
+
+    let trainingData = getTrainingData(fromValidatedLogs: validated)
+    train(inputs: trainingData.inputs, targets: trainingData.targets)
+
+    return validated
+  }
+
+  func getValidationData(input: DwellDurationFeature.Value) -> [Double]? {
+    return [input.place.start.timeIntervalSince1970, input.place.duration]
+  }
+
+  // Gets the index of the bin that the given value falls into
+  private func getBinIndex(forValue value: Double, initialDuration: Double) -> Int {
+    var index: Int = 0
+    let bins: [Double] = Durations.BinBoundary.all.map { $0.rawValue + initialDuration }
+    for (i, val) in bins.enumerated() where value > val {
+      index = i
+    }
+    return index
+  }
+
 }

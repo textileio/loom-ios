@@ -540,9 +540,9 @@ public class SetSDK {
 
     // 🍁 Feed departure into the net as a correction
     // TODO: Validate from wifi dwell too?
-//    let durationFF5BinNetValidations = locationState.completedDwells
-//      .validate(net: durationNeuralNet)
-//      .share()
+    let durationNeuralNetValidations = locationState.completedDwells
+      .validate(net: durationNeuralNet)
+      .share()
 
     let labelUpdates = homeWorkNeuralNet.state.asObservable()
       .updateSketch(labels: labelsSketch)
@@ -564,7 +564,7 @@ public class SetSDK {
       dwellTimeUpdates.map { _ in () },
       occurrencesUpdates.map { _ in () },
       durationsUpdates.map { _ in () },
-//      durationFF5BinNetValidations.map { _ in () },
+      durationNeuralNetValidations.map { _ in () },
       customEventsUpdates.map { _ in () },
       placesUpdates.map { _ in () },
       wifiLocationUpdates.map { _ in () },
@@ -645,13 +645,10 @@ public class SetSDK {
       transitionsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
-      // Persist feature state updates to local storage
-//      featureManager.stateCollection.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-
       // Persist net updates to local storage
-//      durationFF5BinNet.layerData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-//      durationFF5BinNet.optimizerData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-//      durationFF5BinNet.localLogUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      durationNeuralNet.layerData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      durationNeuralNet.optimizerData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      durationNeuralNet.updates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist context data to local storage
       contextManager.state.collection.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -875,38 +872,11 @@ public class SetSDK {
     featureManager = FeatureManager()
 
     // Create nets
-    let durationFF5BinNetLayerData: [LayerData] = realm.value?.objects(RealmLayerData.self)
-      .filter("name == %@", DurationFF5BinNeuralNet.name)
-      .map { LayerData(persisted: $0) } ?? []
-    let durationFF5BinNetOptimizerData: OptimizerData? = realm.value?.objects(RealmOptimizerData.self)
-      .filter("name == %@", DurationFF5BinNeuralNet.name)
-      .map { OptimizerData(persisted: $0) }.first
-//    let durationFF5BinNetLogs: [InterpreterLog] = realm.value?.objects(RealmNetLog.self)
-//      .filter("name == %@", DurationFF5BinNeuralNet.name)
-//      .map { InterpreterLog(persisted: $0) } ?? []
-    durationNeuralNet = DurationFF5BinNeuralNet(layerData: durationFF5BinNetLayerData, optimizerData: durationFF5BinNetOptimizerData)
-      .input(featureManager.state.dwellDuration.value(),
-             features:
-             featureManager.state.currentTime.feature(),
-             featureManager.state.dwellStart.feature(),
-             featureManager.state.dwellDuration.feature(),
-             featureManager.state.checkInOccurrences.feature(),
-             featureManager.state.checkOutOccurrences.feature(),
-             featureManager.state.battery.feature(),
-             featureManager.state.nineToFiveProportion.feature(),
-             featureManager.state.medianDwellTime.feature(),
-             disposedBy: disposeBag)
+    durationNeuralNet = DurationFF5BinNeuralNet(realm: realm.value)
+    durationNeuralNet.initialize(with: featureManager.state, disposedBy: disposeBag)
 
     homeWorkNeuralNet = HomeWorkFF2BinNeuralNet()
-      .input(featureManager.state.dwellStart.value(),
-             features:
-             featureManager.state.rankTotalDurationPercentile.feature(),
-             featureManager.state.placeRankOutboundTransitionsPercentile.feature(),
-             featureManager.state.placeRankInboundTransitionsPercentile.feature(),
-             featureManager.state.weekdayOccurrenceProportion.feature(),
-             featureManager.state.daytimeOccurrenceProportion.feature(),
-             featureManager.state.medianDwellTime.feature(),
-             disposedBy: disposeBag)
+    homeWorkNeuralNet.initialize(with: featureManager.state, disposedBy: disposeBag)
 
     // Create context manager
     let stateCollection = realm.value?.object(ofType: RealmContextStateCollection.self, forPrimaryKey: "context_state")

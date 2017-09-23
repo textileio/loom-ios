@@ -267,37 +267,30 @@ extension Feature: Persistable {
     if let parsedHeader = try? JSONSerialization.jsonObject(with: persisted.header, options: []) {
       header = parsedHeader as? [String]
     }
-//    var values: [Double]?
-//    if let parsedValues = try? JSONSerialization.jsonObject(with: persisted.values, options: []) {
-//      values = parsedValues as? [Double]
-//    }
     var vector: [Double]?
     if let parsedVector = try? JSONSerialization.jsonObject(with: persisted.vector, options: []) {
       vector = parsedVector as? [Double]
     }
-    self.init(name: persisted.name,
+    self.init(id: persisted.id,
+              name: persisted.name,
               created: persisted.created,
               header: header ?? [],
-//              values: values ?? [],
               vector: vector ?? [],
               version: persisted.version,
-              association: persisted.association,
-              id: persisted.id)
+              association: persisted.association)
   }
 
   var persistableRepresentation: RealmFeature {
     let headerData: Data? = try? JSONSerialization.data(withJSONObject: header, options: [])
-//    let valuesData: Data? = try? JSONSerialization.data(withJSONObject: values, options: [])
     let vectorData: Data? = try? JSONSerialization.data(withJSONObject: vector, options: [])
     let model = RealmFeature()
+    model.id = id
     model.name = name
     model.created = created
     model.header = headerData ?? Data()
-//    model.values = valuesData ?? Data()
     model.vector = vectorData ?? Data()
     model.version = version
     model.association = association
-    model.id = id
     return model
   }
 
@@ -332,29 +325,40 @@ extension FeatureCollection: Persistable {
 
 extension InterpreterLog: Persistable {
 
-  internal init(persisted: RealmNetLog) {
-    self.init(name: persisted.name,
+  internal init(persisted: RealmInterpreterLog) {
+    var validationData: [Double]?
+    if let persistedValidationData = persisted.validationData,
+       let parsedValidationData = try? JSONSerialization.jsonObject(with: persistedValidationData, options: []) {
+      validationData = parsedValidationData as? [Double]
+    }
+    self.init(id: persisted.id,
+              name: persisted.name,
               created: persisted.created,
               input: FeatureCollection(persisted: persisted.input!),
               output: persisted.output != nil ? Feature(persisted: persisted.output!): nil,
+              validationData: validationData,
               validated: persisted.validated,
-              correction: persisted.correction != nil ? Feature(persisted: persisted.correction!): nil,
-              id: persisted.id)
+              correction: persisted.correction != nil ? Feature(persisted: persisted.correction!): nil)
   }
 
-  var persistableRepresentation: RealmNetLog {
-    let model = RealmNetLog()
+  var persistableRepresentation: RealmInterpreterLog {
+    var validationDataData: Data?
+    if let validationData = validationData {
+      validationDataData = try? JSONSerialization.data(withJSONObject: validationData, options: [])
+    }
+    let model = RealmInterpreterLog()
+    model.id = id
     model.name = name
     model.created = created
     model.input = input.persistableRepresentation
     model.output = output?.persistableRepresentation
+    model.validationData = validationDataData
     model.validated = validated
     model.correction = correction?.persistableRepresentation
-    model.id = id
     return model
   }
 
-  func delete(persisted: RealmNetLog) {
+  func delete(persisted: RealmInterpreterLog) {
     if let input = persisted.input {
       input.features.forEach { feature in
         feature.realm?.delete(feature)

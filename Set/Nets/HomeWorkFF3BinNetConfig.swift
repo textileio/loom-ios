@@ -28,7 +28,6 @@ internal struct HomeWorkFF2BinNeuralNetConfig: NeuralNetConfiguration {
                                                              columns: 2,
                                                              elements: HomeWorkFF3BinNetNeuronProperties.layer3Biases)))
   ]
-  let optimizer: Optimizer? = nil
   let mask: [[Int]] = [
     [1],
     [1],

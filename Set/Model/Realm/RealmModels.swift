@@ -21,7 +21,7 @@ let baseRealmConfig = Realm.Configuration(
     RealmTransition.self,
     RealmFeature.self,
     RealmFeatureCollection.self,
-    RealmNetLog.self,
+    RealmInterpreterLog.self,
     RealmLayerData.self,
     RealmOptimizerData.self,
     RealmGPSTripSummary.self,
@@ -374,11 +374,12 @@ class RealmFeatureCollection: Object {
   }
 }
 
-class RealmNetLog: Object {
+class RealmInterpreterLog: Object {
   dynamic var id: String = ""
   dynamic var name: String = ""
   dynamic var created: Date = now
   dynamic var input: RealmFeatureCollection?
+  dynamic var validationData: Data?
   dynamic var output: RealmFeature?
   dynamic var validated: Bool = false
   dynamic var correction: RealmFeature?

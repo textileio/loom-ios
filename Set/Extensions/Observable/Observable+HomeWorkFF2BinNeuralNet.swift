@@ -15,15 +15,7 @@ extension ObservableType where Self.E == HomeWorkFF2BinNeuralNet.E? {
 
           let featureState: FeatureState = FeatureState(instance: instance)
           let net: HomeWorkFF2BinNeuralNet = HomeWorkFF2BinNeuralNet()
-            .input(featureState.dwellStart.value(),
-                   features:
-                   featureState.rankTotalDurationPercentile.feature(),
-                   featureState.placeRankOutboundTransitionsPercentile.feature(),
-                   featureState.placeRankInboundTransitionsPercentile.feature(),
-                   featureState.weekdayOccurrenceProportion.feature(),
-                   featureState.daytimeOccurrenceProportion.feature(),
-                   featureState.medianDwellTime.feature(),
-                   disposedBy: instance.disposeBag)
+          net.initialize(with: featureState, disposedBy: instance.disposeBag)
 
           let place: CurrentPlace = CurrentPlace(id: home.id, start: now)
           let input: FeatureProducerInput = FeatureProducerInput(date: now, tickId: UUID().uuidString, place: place)

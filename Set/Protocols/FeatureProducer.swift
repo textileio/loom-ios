@@ -2,6 +2,7 @@ import Foundation
 import RxSwift
 
 internal protocol FeatureConfiguration {
+  var name: String { get }
   var header: [String] { get }
   var version: Int { get }
 }
