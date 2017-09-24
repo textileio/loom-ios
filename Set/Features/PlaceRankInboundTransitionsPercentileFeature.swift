@@ -19,7 +19,7 @@ internal final class PlaceRankInboundTransitionsPercentileFeature: SketchFeature
   func produce(input: FeatureProducerInput) -> (Double, Feature)? {
     guard
       let place = input.place,
-      let state = source.rankInboundPercentile(forPlaceId: place.id)
+      let state = source.rankInboundPercentile(forPlaceId: place.id, limitTo: 20)
       else { return nil }
 
     return (

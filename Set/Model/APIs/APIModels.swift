@@ -72,7 +72,7 @@ public struct DatePrediction {
   public var windowStart: Date {
     return date - window / 2.0
   }
-  
+
   public var windowEnd: Date {
     return date + window / 2.0
   }
@@ -133,7 +133,7 @@ public enum DurationPrediction: TimeInterval {
   case oneDay = 86400
   case veryLongTime = 604800 // 1 week
 
-  func description() -> String {
+  public func description() -> String {
     switch self {
     case .verySoon:
       return "1 minute"
@@ -159,6 +159,15 @@ public enum DurationPrediction: TimeInterval {
   }
 }
 
+public struct EventPrediction {
+  public var events: [String]
+  public var confidence: Double
+
+  public func description() -> String {
+    return events.joined(separator: " and ")
+  }
+}
+
 public enum DurationPredictionBounds {
   case min(value: DurationPrediction, confidence: Double)
   case max(value: DurationPrediction, confidence: Double)
@@ -166,7 +175,7 @@ public enum DurationPredictionBounds {
   case exactly(value: DurationPrediction, confidence: Double)
   case none
 
-  func description() -> String {
+  public func description() -> String {
     switch self {
     case let .min(value, _):
       return "at least \(value.description())"
@@ -181,7 +190,7 @@ public enum DurationPredictionBounds {
     }
   }
 
-  func confidence() -> Double {
+  public func confidence() -> Double {
     switch self {
     case let .min(_, confidence):
       return confidence
@@ -214,7 +223,7 @@ public struct ContextState: State {
     self.confidence = confidence
   }
 
-  public static func toDict(_ state: ContextState?) -> [String : Any] {
+  static func toDict(_ state: ContextState?) -> [String : Any] {
     var dict: [String : Any] = [:]
     guard let state = state else { return dict }
     dict["\(state.name)"] = true
@@ -236,7 +245,7 @@ public struct PlaceContextState: State {
     self.place = place
   }
 
-  public static func toDict(_ state: PlaceContextState?) -> [String : Any] {
+  static func toDict(_ state: PlaceContextState?) -> [String : Any] {
     var dict: [String : Any] = [:]
     guard let state = state else { return dict }
     dict["\(state.name)"] = true
@@ -262,7 +271,7 @@ public struct TripContextState: State {
     self.trip = trip
   }
 
-  public static func toDict(_ state: TripContextState?) -> [String : Any] {
+  static func toDict(_ state: TripContextState?) -> [String : Any] {
     var dict: [String : Any] = [:]
     guard let state = state else { return dict }
     dict["\(state.name)"] = true
@@ -280,40 +289,40 @@ public struct TripContextState: State {
 
 public final class ContextStateCollection {
   let id: String
-  let created: Date
-  let arrival: PlaceContextState?
-  let earlyArrival: PlaceContextState?
-  let normalArrival: PlaceContextState?
-  let lateArrival: PlaceContextState?
-  let departure: PlaceContextState?
-  let earlyDeparture: PlaceContextState?
-  let normalDeparture: PlaceContextState?
-  let lateDeparture: PlaceContextState?
-  let atPlace: PlaceContextState?
-  let atPlaceEarly: PlaceContextState?
-  let atPlaceNormalTime: PlaceContextState?
-  let atPlaceLate: PlaceContextState?
-  let atPlaceNormalDuration: PlaceContextState?
-  let atPlaceLonger: PlaceContextState?
-  let atPlaceRarely: PlaceContextState?
-  let atPlaceSometimes: PlaceContextState?
-  let atPlaceOften: PlaceContextState?
-  let onTrip: TripContextState?
-  let onWifi: ContextState?
-  let pluggedIn: ContextState?
-  let stationary: ContextState?
-  let moving: ContextState?
-  let walking: ContextState?
-  let running: ContextState?
-  let cycling: ContextState?
-  let automotive: ContextState?
-  let weekend: ContextState?
-  let morning: ContextState?
-  let afternoon: ContextState?
-  let evening: ContextState?
-  let night: ContextState?
-  let foreground: ContextState?
-  let background: ContextState?
+  public let created: Date
+  public let arrival: PlaceContextState?
+  public let earlyArrival: PlaceContextState?
+  public let normalArrival: PlaceContextState?
+  public let lateArrival: PlaceContextState?
+  public let departure: PlaceContextState?
+  public let earlyDeparture: PlaceContextState?
+  public let normalDeparture: PlaceContextState?
+  public let lateDeparture: PlaceContextState?
+  public let atPlace: PlaceContextState?
+  public let atPlaceEarly: PlaceContextState?
+  public let atPlaceNormalTime: PlaceContextState?
+  public let atPlaceLate: PlaceContextState?
+  public let atPlaceNormalDuration: PlaceContextState?
+  public let atPlaceLonger: PlaceContextState?
+  public let atPlaceRarely: PlaceContextState?
+  public let atPlaceSometimes: PlaceContextState?
+  public let atPlaceOften: PlaceContextState?
+  public let onTrip: TripContextState?
+  public let onWifi: ContextState?
+  public let pluggedIn: ContextState?
+  public let stationary: ContextState?
+  public let moving: ContextState?
+  public let walking: ContextState?
+  public let running: ContextState?
+  public let cycling: ContextState?
+  public let automotive: ContextState?
+  public let weekend: ContextState?
+  public let morning: ContextState?
+  public let afternoon: ContextState?
+  public let evening: ContextState?
+  public let night: ContextState?
+  public let foreground: ContextState?
+  public let background: ContextState?
 
   init(id: String,
        created: Date = now,
@@ -435,7 +444,7 @@ public enum EventType {
   case end(bounds: Bounds, state: ContextStateCollection)
   case data(bounds: Bounds, state: ContextStateCollection)
 
-  var bounds: Bounds {
+  public var bounds: Bounds {
     switch self {
     case .start(let bounds, _):
       return bounds
@@ -446,7 +455,7 @@ public enum EventType {
     }
   }
 
-  var state: ContextStateCollection {
+  public var state: ContextStateCollection {
     switch self {
     case .start(_, let state):
       return state
@@ -539,6 +548,7 @@ public enum Context {
 //  case beforeDepartFrom(type: PlaceType)
   case notAtPlace(type: PlaceType) // TODO: Add conditions to negated place
   case onTrip(type: TripType, from: PlaceType, to: PlaceType)
+  case optimized(event: String)
   case onWifi
   case notOnWifi
   case pluggedIn
@@ -572,14 +582,28 @@ public enum Context {
 
 public struct ContextEvent {
   let id: String
-  let type: EventType
-  let handlerId: String
-  let created: Date
+  public let type: EventType
+  public let handlerId: String
+  public let created: Date
 
   init(id: String = UUID().uuidString, type: EventType, handlerId: String, created: Date) {
     self.id = id
     self.type = type
     self.handlerId = handlerId
     self.created = created
+  }
+}
+
+public struct EventStats {
+  public let label: String?
+  public let first: Date?
+  public let last: Date?
+  public let total: Int
+
+  init(label: String, total: Int = 0, first: Date? = nil, last: Date? = nil) {
+    self.label = label
+    self.first = first
+    self.last = last
+    self.total = total
   }
 }

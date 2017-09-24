@@ -98,7 +98,7 @@ class Transitions: Sketch {
 
    - Returns: A Double representing the rank percentile.
    */
-  func rankOutboundPercentile(forPlaceId id: String) -> Double? {
+  func rankOutboundPercentile(forPlaceId id: String, limitTo top: Int? = nil) -> Double? {
     var groups: [String: Int] = [:]
     for transition in transitions {
       if groups[transition.leftId] == nil {
@@ -111,6 +111,13 @@ class Transitions: Sketch {
     for (_, count) in groups where count <= targetCount {
       countLower += 1
     }
+    // pins the fraction to a stable denominator
+    if let top = top {
+      if countLower + top < groups.count {
+        return 0.0
+      }
+      return Double(countLower - (groups.count - top)) / Double(top)
+    }
     return Double(countLower) / Double(groups.count)
   }
 
@@ -122,7 +129,7 @@ class Transitions: Sketch {
 
    - Returns: A Double representing the rank percentile.
    */
-  func rankInboundPercentile(forPlaceId id: String) -> Double? {
+  func rankInboundPercentile(forPlaceId id: String, limitTo top: Int? = nil) -> Double? {
     var groups: [String: Int] = [:]
     for transition in transitions {
       if groups[transition.rightId] == nil {
@@ -134,6 +141,13 @@ class Transitions: Sketch {
     var countLower = 0
     for (_, count) in groups where count <= targetCount {
       countLower += 1
+    }
+    // pins the fraction to a stable denominator
+    if let top = top {
+      if countLower + top < groups.count {
+        return 0.0
+      }
+      return Double(countLower - (groups.count - top)) / Double(top)
     }
     return Double(countLower) / Double(groups.count)
   }

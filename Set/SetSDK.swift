@@ -1,6 +1,5 @@
 import Foundation
 import RxSwift
-import RxCocoa
 import RealmSwift
 
 internal protocol NowProvider {
@@ -144,6 +143,7 @@ public class SetSDK {
   internal var contextManager: ContextManager!
 
   internal var dwellTimePrediction: DwellTimePrediction!
+  internal var eventContextPrediction: EventContextPrediction!
 
   internal let pendingDeviceToken: Variable<String?> = Variable(nil)
   internal let latestUserInfo: Variable<UserInfo> = Variable(UserInfo())
@@ -208,8 +208,6 @@ public class SetSDK {
       return
     }
 
-    running = true
-
     self.configuration = configuration
     self.apiClient = SetAPIClient(configuration: configuration)
 
@@ -257,6 +255,7 @@ public class SetSDK {
       .subscribe(onNext: { [weak self] _ in
         self?.startModel(withConfiguration: configuration)
         DispatchQueue.main.async {
+          self?.running = true
           completion(nil)
         }
       }, onError: { [weak self] error in
@@ -650,6 +649,9 @@ public class SetSDK {
       durationNeuralNet.optimizerData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       durationNeuralNet.updates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
+      // Persist event context states to local storage
+      eventContextPrediction.eventCollectionData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
       // Persist context data to local storage
       contextManager.state.collection.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       contextManager.handlerUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -887,6 +889,10 @@ public class SetSDK {
     
     // Create predictions
     dwellTimePrediction = DwellTimePrediction()
+
+    let eventContextData = realm.value?.object(ofType: RealmEventContextData.self, forPrimaryKey: "event_context")
+      .flatMap { EventContextData(persisted: $0) }
+    eventContextPrediction = EventContextPrediction(contextData: eventContextData)
   }
 
   @objc private func applicationDidBecomeActive(_ notification: NSNotification) {

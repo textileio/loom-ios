@@ -19,7 +19,7 @@ internal final class HomeWorkFF2BinNeuralNet: NeuralNet, FeatureInterpreter, Int
 
   convenience init() {
     let configuration = HomeWorkFF2BinNeuralNetConfig()
-    self.init(configuration: configuration, name: "homeWorkFF3Bin", length: 2, version: 6)
+    self.init(configuration: configuration, name: "homeWorkFF3Bin", length: 2, version: 7)
   }
 
   func initialize(with featureState: FeatureState, disposedBy: DisposeBag) {

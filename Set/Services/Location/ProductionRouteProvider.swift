@@ -14,7 +14,6 @@ class ProductionRouteProvider: NSObject, RouteProvider {
 
   override init() {
     super.init()
-    locationManager.allowsBackgroundLocationUpdates = true
     locationManager.pausesLocationUpdatesAutomatically = false
     locationManager.delegate = self
   }
@@ -22,6 +21,7 @@ class ProductionRouteProvider: NSObject, RouteProvider {
   func start(location: Point?) {
     started = true
     if case .authorizedAlways = CLLocationManager.authorizationStatus() {
+      locationManager.allowsBackgroundLocationUpdates = true
       locationManager.startMonitoringSignificantLocationChanges()
     }
     process(point: location, withRadius: 1000)
@@ -70,6 +70,7 @@ extension ProductionRouteProvider: CLLocationManagerDelegate {
   func locationManager(_ manager: CLLocationManager, didChangeAuthorization status: CLAuthorizationStatus) {
     switch status {
     case .authorizedAlways where started == true:
+      locationManager.allowsBackgroundLocationUpdates = true
       locationManager.startMonitoringSignificantLocationChanges()
       process(point: lastLocation)
     default:
