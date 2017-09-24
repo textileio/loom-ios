@@ -75,8 +75,6 @@ struct ModelMatrixRow {
 }
 
 extension SetSDK {
-  /* Begin New 
-  */
 
   func roundTimeUpToWhole(_ time: Date, minutes: Int = 15) -> Date {
     // This section just makes the api always give back whole 5 minute dates

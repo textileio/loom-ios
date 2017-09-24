@@ -55,117 +55,117 @@ internal final class ContextStateState: Updatable {
 
   init(instance: SetSDK, collection: ContextStateCollection? = nil) {
     self.instance = instance
-    let features: FeatureState = instance.featureManager.state
+    let featureState: FeatureState = instance.featureManager.state
 
     arrival = ArrivalContext()
-      .input(features.arrivalNormality.state, disposedBy: disposeBag)
+      .input(featureState.arrivalNormality.state, disposedBy: disposeBag)
       .set(state: collection?.arrival)
     earlyArrival = EarlyArrivalContext()
-      .input(features.arrivalNormality.state, disposedBy: disposeBag)
+      .input(featureState.arrivalNormality.state, disposedBy: disposeBag)
       .set(state: collection?.earlyArrival)
     normalArrival = NormalArrivalContext()
-      .input(features.arrivalNormality.state, disposedBy: disposeBag)
+      .input(featureState.arrivalNormality.state, disposedBy: disposeBag)
       .set(state: collection?.normalArrival)
     lateArrival = LateArrivalContext()
-      .input(features.arrivalNormality.state, disposedBy: disposeBag)
+      .input(featureState.arrivalNormality.state, disposedBy: disposeBag)
       .set(state: collection?.lateArrival)
 
     departure = DepartureContext()
-      .input(features.departureNormality.state, disposedBy: disposeBag)
+      .input(featureState.departureNormality.state, disposedBy: disposeBag)
       .set(state: collection?.departure)
     earlyDeparture = EarlyDepartureContext()
-      .input(features.departureNormality.state, disposedBy: disposeBag)
+      .input(featureState.departureNormality.state, disposedBy: disposeBag)
       .set(state: collection?.earlyDeparture)
     normalDeparture = NormalDepartureContext()
-      .input(features.departureNormality.state, disposedBy: disposeBag)
+      .input(featureState.departureNormality.state, disposedBy: disposeBag)
       .set(state: collection?.normalDeparture)
     lateDeparture = LateDepartureContext()
-      .input(features.departureNormality.state, disposedBy: disposeBag)
+      .input(featureState.departureNormality.state, disposedBy: disposeBag)
       .set(state: collection?.lateDeparture)
 
     atPlace = AtPlaceContext()
-      .input(features.placeNormality.state, disposedBy: disposeBag)
+      .input(featureState.placeNormality.state, disposedBy: disposeBag)
       .set(state: collection?.atPlace)
     atPlaceEarly = AtPlaceEarlyContext()
-      .input(features.placeNormality.state, disposedBy: disposeBag)
+      .input(featureState.placeNormality.state, disposedBy: disposeBag)
       .set(state: collection?.atPlaceEarly)
     atPlaceNormalTime = AtPlaceNormalTimeContext()
-      .input(features.placeNormality.state, disposedBy: disposeBag)
+      .input(featureState.placeNormality.state, disposedBy: disposeBag)
       .set(state: collection?.atPlaceNormalTime)
     atPlaceLate = AtPlaceLateContext()
-      .input(features.placeNormality.state, disposedBy: disposeBag)
+      .input(featureState.placeNormality.state, disposedBy: disposeBag)
       .set(state: collection?.atPlaceLate)
 
     atPlaceNormalDuration = AtPlaceNormalDurationContext()
-      .input(features.placeDurationNormality.state, disposedBy: disposeBag)
+      .input(featureState.placeDurationNormality.state, disposedBy: disposeBag)
       .set(state: collection?.atPlaceNormalDuration)
     atPlaceLonger = AtPlaceLongerContext()
-      .input(features.placeDurationNormality.state, disposedBy: disposeBag)
+      .input(featureState.placeDurationNormality.state, disposedBy: disposeBag)
       .set(state: collection?.atPlaceLonger)
 
     atPlaceRarely = AtPlaceRarelyContext()
-      .input(features.rankTotalDurationPercentile.state, disposedBy: disposeBag)
+      .input(featureState.rankTotalDurationPercentile.state, disposedBy: disposeBag)
       .set(state: collection?.atPlaceRarely)
     atPlaceSometimes = AtPlaceSometimesContext()
-      .input(features.rankTotalDurationPercentile.state, disposedBy: disposeBag)
+      .input(featureState.rankTotalDurationPercentile.state, disposedBy: disposeBag)
       .set(state: collection?.atPlaceSometimes)
     atPlaceOften = AtPlaceOftenContext()
-      .input(features.rankTotalDurationPercentile.state, disposedBy: disposeBag)
+      .input(featureState.rankTotalDurationPercentile.state, disposedBy: disposeBag)
       .set(state: collection?.atPlaceOften)
 
     onTrip = OnTripContext()
-      .input(features.departureNormality.state, disposedBy: disposeBag)
+      .input(featureState.departureNormality.state, disposedBy: disposeBag)
       .set(state: collection?.onTrip)
 
     stationary = StationaryContext()
-      .input(features.activity.state, disposedBy: disposeBag)
+      .input(featureState.activity.state, disposedBy: disposeBag)
       .set(state: collection?.stationary)
     moving = MovingContext()
-      .input(features.activity.state, disposedBy: disposeBag)
+      .input(featureState.activity.state, disposedBy: disposeBag)
       .set(state: collection?.moving)
     walking = WalkingContext()
-      .input(features.activity.state, disposedBy: disposeBag)
+      .input(featureState.activity.state, disposedBy: disposeBag)
       .set(state: collection?.walking)
     running = RunningContext()
-      .input(features.activity.state, disposedBy: disposeBag)
+      .input(featureState.activity.state, disposedBy: disposeBag)
       .set(state: collection?.running)
     cycling = CyclingContext()
-      .input(features.activity.state, disposedBy: disposeBag)
+      .input(featureState.activity.state, disposedBy: disposeBag)
       .set(state: collection?.cycling)
     automotive = AutomotiveContext()
-      .input(features.activity.state, disposedBy: disposeBag)
+      .input(featureState.activity.state, disposedBy: disposeBag)
       .set(state: collection?.automotive)
 
     weekend = WeekendContext()
-      .input(features.isWeekend.state, disposedBy: disposeBag)
+      .input(featureState.isWeekend.state, disposedBy: disposeBag)
       .set(state: collection?.weekend)
 
     morning = MorningContext()
-      .input(features.partOfDay.state, disposedBy: disposeBag)
+      .input(featureState.partOfDay.state, disposedBy: disposeBag)
       .set(state: collection?.morning)
     afternoon = AfternoonContext()
-      .input(features.partOfDay.state, disposedBy: disposeBag)
+      .input(featureState.partOfDay.state, disposedBy: disposeBag)
       .set(state: collection?.afternoon)
     evening = EveningContext()
-      .input(features.partOfDay.state, disposedBy: disposeBag)
+      .input(featureState.partOfDay.state, disposedBy: disposeBag)
       .set(state: collection?.evening)
     night = NightContext()
-      .input(features.partOfDay.state, disposedBy: disposeBag)
+      .input(featureState.partOfDay.state, disposedBy: disposeBag)
       .set(state: collection?.night)
 
     foreground = ForegroundContext()
-      .input(features.application.state, disposedBy: disposeBag)
+      .input(featureState.application.state, disposedBy: disposeBag)
       .set(state: collection?.foreground)
     background = BackgroundContext()
-      .input(features.application.state, disposedBy: disposeBag)
+      .input(featureState.application.state, disposedBy: disposeBag)
       .set(state: collection?.background)
 
     pluggedIn = PluggedInContext()
-      .input(features.battery.state, disposedBy: disposeBag)
+      .input(featureState.battery.state, disposedBy: disposeBag)
       .set(state: collection?.pluggedIn)
 
     onWifi = OnWifiContext()
-      .input(features.wifi.state, disposedBy: disposeBag)
+      .input(featureState.wifi.state, disposedBy: disposeBag)
       .set(state: collection?.onWifi)
 
     latestCollection.value = collection
@@ -218,6 +218,9 @@ internal final class ContextStateState: Updatable {
 
     case .any:
       return true
+
+    case .optimized(let event):
+      return matchOptimized(event: event)
 
     case .tracked(let event, let conditions):
       // For now, only consider count-based and any* conditions
@@ -441,6 +444,15 @@ internal final class ContextStateState: Updatable {
     default:
       return true
     }
+  }
+
+  private func matchOptimized(event: String) -> Bool {
+    guard
+      let eventContextPrediction = instance.eventContextPrediction.prediction.value
+      else {
+      return false
+    }
+    return eventContextPrediction.events.contains(event)
   }
 
   private func matchTracked(_ histogram: Histogram, condition: Condition) -> Bool {

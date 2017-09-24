@@ -1,14 +1,14 @@
 import Foundation
 
 internal struct EventContextData {
-  let name: String
   let id: String
-  let contexts: [String: [FeatureVector]]?
+  let name: String
+  let contexts: [String: [[Double]]]?
   let version: Int
 
-  init(name: String, id: String = UUID().uuidString, contexts: [String: [FeatureVector]]? = nil, version: Int = 1) {
-    self.name = name
+  init(id: String = UUID().uuidString, name: String, contexts: [String: [[Double]]]? = nil, version: Int = 1) {
     self.id = id
+    self.name = name
     self.contexts = contexts ?? [:]
     self.version = version
   }

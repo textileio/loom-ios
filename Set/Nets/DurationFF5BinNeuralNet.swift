@@ -108,7 +108,7 @@ internal final class DurationFF5BinNeuralNet: NeuralNet, FeatureInterpreter, Int
   }
 
   // Gets the index of the bin that the given value falls into
-  private func getBinIndex(forValue value: Double, initialDuration: Double) -> Int {
+  func getBinIndex(forValue value: Double, initialDuration: Double) -> Int {
     var index: Int = 0
     let bins: [Double] = Durations.BinBoundary.all.map { $0.rawValue + initialDuration }
     for (i, val) in bins.enumerated() where value > val {

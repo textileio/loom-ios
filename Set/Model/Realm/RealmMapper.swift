@@ -378,12 +378,12 @@ extension InterpreterLog: Persistable {
 extension EventContextData: Persistable {
 
   internal init(persisted: RealmEventContextData) {
-    var eventCollection: [String: [FeatureVector]]?
+    var eventCollection: [String: [[Double]]]?
     if let persistedEvents = persisted.contexts,
        let parsedEvents = try? JSONSerialization.jsonObject(with: persistedEvents, options: []) {
-      eventCollection = parsedEvents as? [String: [FeatureVector]]
+      eventCollection = parsedEvents as? [String: [[Double]]]
     }
-    self.init(name: persisted.name, id: persisted.id, contexts: eventCollection, version: persisted.version)
+    self.init(id: persisted.id, name: persisted.name, contexts: eventCollection, version: persisted.version)
   }
 
   var persistableRepresentation: RealmEventContextData {

@@ -5,7 +5,7 @@ internal final class EventContextPrediction: Prediction {
   typealias T = EventPrediction
   private let trackingCount: Int = 5 // TODO: Make this configurable
   let version = 1
-  private var eventCollection: [String: [FeatureVector]]
+  private var eventCollection: [String: [[Double]]]
 
   let prediction: Variable<EventPrediction?> = Variable(nil)
 
