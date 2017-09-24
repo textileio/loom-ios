@@ -142,7 +142,6 @@ public class SetSDK {
 
   internal var contextManager: ContextManager!
 
-  internal var dwellTimePrediction: DwellTimePrediction!
   internal var eventContextPrediction: EventContextPrediction!
 
   internal let pendingDeviceToken: Variable<String?> = Variable(nil)
@@ -289,7 +288,9 @@ public class SetSDK {
     syncWifi = nil
     featureManager = nil
     contextManager = nil
-    dwellTimePrediction = nil
+    durationNeuralNet = nil
+    homeWorkNeuralNet = nil
+    eventContextPrediction = nil
     disposeBag = DisposeBag()
     running = false
   }
@@ -713,7 +714,6 @@ public class SetSDK {
     updatables.append(configuration.wifiVisitsProvider)
     updatables.append(featureManager)
     updatables.append(contextManager)
-    updatables.append(dwellTimePrediction)
     if configuration.usePersistence {
       updatables.append(syncPoints)
       updatables.append(syncWifi)
@@ -888,7 +888,6 @@ public class SetSDK {
     contextManager = ContextManager(stateCollection: stateCollection, handlers: handlers)
     
     // Create predictions
-    dwellTimePrediction = DwellTimePrediction()
 
     let eventContextData = realm.value?.object(ofType: RealmEventContextData.self, forPrimaryKey: "event_context")
       .flatMap { EventContextData(persisted: $0) }

@@ -4,7 +4,7 @@ public extension SetSDK {
 
   public static func getDwellTimePrediction() -> DurationPredictionBounds? {
     guard SetSDK.instance.running else { return nil }
-    return SetSDK.instance.dwellTimePrediction.prediction.value
+    return SetSDK.instance.durationNeuralNet.state.value?.0
   }
 
   public static func getContextEventPrediction() -> EventPrediction? {
