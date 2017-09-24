@@ -347,7 +347,6 @@ class RealmFeature: Object {
   dynamic var name: String = ""
   dynamic var created: Date = now
   dynamic var header: Data = Data()
-//  dynamic var values: Data = Data()
   dynamic var vector: Data = Data()
   dynamic var version: Int = 1
   dynamic var association: String?

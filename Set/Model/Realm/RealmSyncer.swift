@@ -124,7 +124,6 @@ extension InterpreterLog: Syncable {
         "name": feature.name,
         "created": feature.created.milliseconds,
         "header": feature.header,
-//        "values": feature.values,
         "vector": feature.vector,
         "version": feature.version
       ]
@@ -139,7 +138,6 @@ extension InterpreterLog: Syncable {
         "name": output.name,
         "created": output.created.milliseconds,
         "header": output.header,
-//        "values": output.values,
         "vector": output.vector,
         "version": output.version
       ]
@@ -153,7 +151,6 @@ extension InterpreterLog: Syncable {
         "name": correction.name,
         "created": correction.created.milliseconds,
         "header": correction.header,
-//        "values": correction.values,
         "vector": correction.vector,
         "version": correction.version
       ]

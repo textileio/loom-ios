@@ -7,17 +7,6 @@ internal protocol NeuralNetConfiguration {
   var mask: [[Int]] { get }
 }
 
-extension NeuralNetConfiguration {
-
-  func getMask() -> [Int] {
-    var result: [Int] = []
-    for row in mask {
-      result.append(contentsOf: row)
-    }
-    return result
-  }
-}
-
 internal class NeuralNet: FeatureConfiguration {
 
   static func header(length: Int) -> [String] {
