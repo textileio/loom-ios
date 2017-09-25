@@ -892,6 +892,7 @@ public class SetSDK {
     let eventContextData = realm.value?.object(ofType: RealmEventContextData.self, forPrimaryKey: "event_context")
       .flatMap { EventContextData(persisted: $0) }
     eventContext = EventContext(contextData: eventContextData)
+    eventContext.initialize(with: featureManager.state, disposedBy: disposeBag)
   }
 
   @objc private func applicationDidBecomeActive(_ notification: NSNotification) {

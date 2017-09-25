@@ -55,7 +55,7 @@ extension CustomEvents {
         // Currently, we don't match on anything other than anys and conditionals (>, <, etc)
         // This means something like .tracked(conditions: [.highFrequency]) will always return false for now...
       default:
-        continue
+        return false
       }
     }
 
