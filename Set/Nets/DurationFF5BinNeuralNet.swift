@@ -22,9 +22,7 @@ internal final class DurationFF5BinNeuralNet: NeuralNet, FeatureInterpreter, Int
   }
 
   func initialize(with featureState: FeatureState, disposedBy: DisposeBag) {
-    input(featureState.dwellDuration.value(),
-          features:
-          featureState.currentTime.feature(),
+    input(featureState.currentTime.feature(),
           featureState.dwellStart.feature(),
           featureState.dwellDuration.feature(),
           featureState.checkInOccurrences.feature(),
@@ -32,6 +30,7 @@ internal final class DurationFF5BinNeuralNet: NeuralNet, FeatureInterpreter, Int
           featureState.battery.feature(),
           featureState.nineToFiveProportion.feature(),
           featureState.medianDwellTime.feature(),
+          withValue: featureState.dwellDuration.value(),
           disposedBy: disposedBy)
   }
 

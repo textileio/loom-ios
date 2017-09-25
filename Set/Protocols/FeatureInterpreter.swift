@@ -39,10 +39,10 @@ internal protocol FeatureInterpreter: FeatureProducer {
 
 extension FeatureInterpreter where E == (T, Feature), I == (V, FeatureCollection) {
 
-  func input(_ input: Observable<V?>, features: Observable<Feature?>..., disposedBy: DisposeBag) {
-    Observable.combineLatest(features)
-      .withLatestFrom(input) { $0 }
-      .filter { features, input in
+  func input(_ drivers: Observable<Feature?>..., withValue value: Observable<V?>, disposedBy: DisposeBag) {
+    Observable.combineLatest(drivers)
+      .withLatestFrom(value) { $0 }
+      .filter { features, value in
         // Ensure all features are from the same tick
         let filtered: [Feature] = features.flatMap { $0 }
         guard filtered.count > 0 else {
@@ -54,24 +54,39 @@ extension FeatureInterpreter where E == (T, Feature), I == (V, FeatureCollection
         }
         return true
       }
-      .map { [weak self] features, input -> (T, Feature)? in
+      .map { [weak self] features, value -> (T, Feature)? in
         let filtered: [Feature] = features.flatMap { $0 }
         guard let `self` = self,
-              let input = input,
+              let value = value,
               features.count == filtered.count
           else {
           return nil
         }
         let tickId: String = filtered.first?.tickId ?? UUID().uuidString
         let collection: FeatureCollection = FeatureCollection(features: filtered, id: tickId)
-        return self.produce(input: (input, collection))
+        return self.produce(input: (value, collection))
       }
       .bind(to: state)
       .disposed(by: disposedBy)
   }
-}
 
-extension FeatureInterpreter where E == (T, Feature), I == (V, FeatureCollection) {
+  func input(_ driver: Observable<V?>, withFeatures features: Observable<Feature?>..., disposedBy: DisposeBag) {
+    driver.asObservable()
+      .withLatestFrom(Observable.combineLatest(features)) { $0 }
+      .map { [weak self] driver, features -> (T, Feature)? in
+        let filtered: [Feature] = features.flatMap { $0 }
+        guard let `self` = self,
+              let driver = driver,
+              features.count == filtered.count
+          else {
+          return nil
+        }
+        let collection: FeatureCollection = FeatureCollection(features: filtered)
+        return self.produce(input: (driver, collection))
+      }
+      .bind(to: state)
+      .disposed(by: disposedBy)
+  }
 
   func produce(input: (V, FeatureCollection)) -> (T, Feature)? {
     guard let vector = getVector(withCollection: input.1) else {
@@ -94,8 +109,16 @@ extension FeatureInterpreter where E == (T, Feature), I == (V, FeatureCollection
     return (state, feature)
   }
 
-  func getValidationData(input: V) -> [Double]? { return nil }
+  func getVector(withCollection collection: FeatureCollection) -> [Double]? {
+    return collection.toVector()
+  }
+
+  func getValidationData(input: V) -> [Double]? {
+    return nil
+  }
+
   func sync(update: SketchUpdate<InterpreterLog>) {}
+
   func save(update: SketchUpdate<InterpreterLog>) {}
 }
 
@@ -132,6 +155,12 @@ extension FeatureInterpreter where E == (T, Feature), I == (V, FeatureCollection
 }
 
 extension FeatureInterpreter where E == (T, Feature), I == (V, FeatureCollection), Self: NeuralNet, Self: InterpreterLogValidator {
+
+  func getVector(withCollection collection: FeatureCollection) -> [Double]? {
+    let input = collection.toVector(withMask: configuration.mask)
+    let result = model.predict(input: [input])
+    return result.last
+  }
 
   func getTrainingData(fromValidatedLogs logs: [InterpreterLog]) -> (inputs: [[Double]], targets: [[Double]]) {
     var inputs: [[Double]] = []

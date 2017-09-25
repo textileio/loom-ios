@@ -11,26 +11,26 @@ internal protocol Producer: class {
 
 extension Producer {
 
-  func input(_ input: Variable<I?>, disposedBy: DisposeBag) -> Self {
-    input.asObservable()
-      .map { [weak self] input -> E? in
-        guard let `self` = self, let input = input else {
+  func input(_ driver: Variable<I?>, disposedBy: DisposeBag) -> Self {
+    driver.asObservable()
+      .map { [weak self] driver -> E? in
+        guard let `self` = self, let driver = driver else {
           return nil
         }
-        return self.produce(input: input)
+        return self.produce(input: driver)
       }
       .bind(to: state)
       .disposed(by: disposedBy)
     return self
   }
 
-  func input(_ input: Variable<I>, disposedBy: DisposeBag) -> Self {
-    input.asObservable()
-      .map { [weak self] input -> E? in
+  func input(_ driver: Variable<I>, disposedBy: DisposeBag) -> Self {
+    driver.asObservable()
+      .map { [weak self] driver -> E? in
         guard let `self` = self else {
           return nil
         }
-        return self.produce(input: input)
+        return self.produce(input: driver)
       }
       .bind(to: state)
       .disposed(by: disposedBy)

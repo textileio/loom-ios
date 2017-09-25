@@ -142,7 +142,7 @@ public class SetSDK {
 
   internal var contextManager: ContextManager!
 
-  internal var eventContextPrediction: EventContextPrediction!
+  internal var eventContext: EventContext!
 
   internal let pendingDeviceToken: Variable<String?> = Variable(nil)
   internal let latestUserInfo: Variable<UserInfo> = Variable(UserInfo())
@@ -290,7 +290,7 @@ public class SetSDK {
     contextManager = nil
     durationNeuralNet = nil
     homeWorkNeuralNet = nil
-    eventContextPrediction = nil
+    eventContext = nil
     disposeBag = DisposeBag()
     running = false
   }
@@ -651,7 +651,7 @@ public class SetSDK {
       durationNeuralNet.updates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist event context states to local storage
-      eventContextPrediction.eventCollectionData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      eventContext.contextData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist context data to local storage
       contextManager.state.collection.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -891,7 +891,7 @@ public class SetSDK {
 
     let eventContextData = realm.value?.object(ofType: RealmEventContextData.self, forPrimaryKey: "event_context")
       .flatMap { EventContextData(persisted: $0) }
-    eventContextPrediction = EventContextPrediction(contextData: eventContextData)
+    eventContext = EventContext(contextData: eventContextData)
   }
 
   @objc private func applicationDidBecomeActive(_ notification: NSNotification) {

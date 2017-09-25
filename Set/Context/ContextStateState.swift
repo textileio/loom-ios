@@ -220,10 +220,10 @@ internal final class ContextStateState: Updatable {
       return true
 
     case .optimized(let event):
-      guard let eventContextPrediction = instance.eventContextPrediction.prediction.value else {
+      guard let prediction = instance.eventContext.state.value?.0 else {
         return false
       }
-      return eventContextPrediction.events.contains(event)
+      return prediction.events.contains(event)
 
     case .tracked(let event, let conditions):
       return instance.customEventsSketch.match(conditions: conditions, forEventName: event)

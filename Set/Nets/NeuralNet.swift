@@ -82,13 +82,6 @@ internal class NeuralNet: FeatureConfiguration {
     }
   }
 
-  // Get a predection from the model
-  func getVector(withCollection collection: FeatureCollection) -> [Double]? {
-    let input = collection.toVector(withMask: configuration.mask)
-    let result = model.predict(input: [input])
-    return result.last
-  }
-
   // Back-propagate with the corrected output
   func train(inputs: [[Double]], targets: [[Double]]) {
     if inputs.count > 0 && targets.count == inputs.count {
