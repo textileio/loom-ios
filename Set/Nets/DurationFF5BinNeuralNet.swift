@@ -22,17 +22,17 @@ internal final class DurationFF5BinNeuralNet: NeuralNet, FeatureInterpreter, Int
   }
 
   func initialize(with featureState: FeatureState, disposedBy: DisposeBag) {
-    self.input(featureState.dwellDuration.value(),
-               features:
-               featureState.currentTime.feature(),
-               featureState.dwellStart.feature(),
-               featureState.dwellDuration.feature(),
-               featureState.checkInOccurrences.feature(),
-               featureState.checkOutOccurrences.feature(),
-               featureState.battery.feature(),
-               featureState.nineToFiveProportion.feature(),
-               featureState.medianDwellTime.feature(),
-               disposedBy: disposedBy)
+    input(featureState.dwellDuration.value(),
+          features:
+          featureState.currentTime.feature(),
+          featureState.dwellStart.feature(),
+          featureState.dwellDuration.feature(),
+          featureState.checkInOccurrences.feature(),
+          featureState.checkOutOccurrences.feature(),
+          featureState.battery.feature(),
+          featureState.nineToFiveProportion.feature(),
+          featureState.medianDwellTime.feature(),
+          disposedBy: disposedBy)
   }
 
   func interpret(input: DwellDurationFeature.Value, output: [Double]) -> (DurationPredictionBounds?, String?) {

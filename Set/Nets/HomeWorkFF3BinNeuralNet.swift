@@ -23,15 +23,15 @@ internal final class HomeWorkFF2BinNeuralNet: NeuralNet, FeatureInterpreter, Int
   }
 
   func initialize(with featureState: FeatureState, disposedBy: DisposeBag) {
-    self.input(featureState.dwellStart.value(),
-               features:
-               featureState.rankTotalDurationPercentile.feature(),
-               featureState.placeRankOutboundTransitionsPercentile.feature(),
-               featureState.placeRankInboundTransitionsPercentile.feature(),
-               featureState.weekdayOccurrenceProportion.feature(),
-               featureState.daytimeOccurrenceProportion.feature(),
-               featureState.medianDwellTime.feature(),
-               disposedBy: disposedBy)
+    input(featureState.dwellStart.value(),
+          features:
+          featureState.rankTotalDurationPercentile.feature(),
+          featureState.placeRankOutboundTransitionsPercentile.feature(),
+          featureState.placeRankInboundTransitionsPercentile.feature(),
+          featureState.weekdayOccurrenceProportion.feature(),
+          featureState.daytimeOccurrenceProportion.feature(),
+          featureState.medianDwellTime.feature(),
+          disposedBy: disposedBy)
   }
 
   func interpret(input: CurrentPlace, output: [Double]) -> (Value?, String?) {

@@ -220,17 +220,13 @@ internal final class ContextStateState: Updatable {
       return true
 
     case .optimized(let event):
-      return matchOptimized(event: event)
-
-    case .tracked(let event, let conditions):
-      // For now, only consider count-based and any* conditions
-      guard let events = instance.customEventsSketch,
-            let histogram = events.find(byEventName: event)
-        else {
+      guard let eventContextPrediction = instance.eventContextPrediction.prediction.value else {
         return false
       }
-      let results = conditions.map { matchTracked(histogram, condition: $0) }
-      return !results.contains(false)
+      return eventContextPrediction.events.contains(event)
+
+    case .tracked(let event, let conditions):
+      return instance.customEventsSketch.match(conditions: conditions, forEventName: event)
 
     case .arrivedAt(let type, let conditions):
       guard arrival.match(type: type) else {
@@ -287,6 +283,12 @@ internal final class ContextStateState: Updatable {
         return false
       }
 
+      // Check count-based conditions
+      guard instance.checkInSketch.match(conditions: conditions,
+                                         forAssociation: atPlace.state.value?.place.id) else {
+        return false
+      }
+
       for condition in conditions {
         switch condition {
         case .normalDuration:
@@ -319,11 +321,6 @@ internal final class ContextStateState: Updatable {
           }
         case .highFrequency:
           guard atPlaceOften.match(type: type) else {
-            return false
-          }
-        case .lessThan, .lessThanOrEqualTo, .equalTo, .greaterThan, .greaterThanOrEqualTo:
-          guard let place = atPlace.state.value?.place,
-                matchPlaceCount(place: place, condition: condition) else {
             return false
           }
         default:
@@ -417,83 +414,4 @@ internal final class ContextStateState: Updatable {
       return background.match()
     }
   }
-
-  private func matchPlaceCount(place: Place, condition: Condition) -> Bool {
-    guard let checkIns = instance.checkInSketch.find(byAssociation: place.id)
-      else {
-      return false
-    }
-
-    // TODO: Include past interval
-    switch condition {
-    case let .lessThan(count, _):
-      return checkIns.count < count
-
-    case let .lessThanOrEqualTo(count, _):
-      return checkIns.count <= count
-
-    case let .equalTo(count, _):
-      return checkIns.count == count
-
-    case let .greaterThanOrEqualTo(count, _):
-      return checkIns.count >= count
-
-    case let .greaterThan(count, _):
-      return checkIns.count > count
-
-    default:
-      return true
-    }
-  }
-
-  private func matchOptimized(event: String) -> Bool {
-    guard
-      let eventContextPrediction = instance.eventContextPrediction.prediction.value
-      else {
-      return false
-    }
-    return eventContextPrediction.events.contains(event)
-  }
-
-  private func matchTracked(_ histogram: Histogram, condition: Condition) -> Bool {
-    switch condition {
-    case let .lessThan(count, interval):
-      // We check for the number of events within the time interval since now - window
-      let value = Date(timeIntervalSinceNow: -interval).timeIntervalSince1970
-      // Compute difference between total count seen so far, and total count as of window time ago
-      // Not the most efficient way to query the histogram, but until we are using a proper time-series data structure
-      // it'll do just fine. It's only slow for extremely long time-series.
-      let sum = histogram.count - Int(round(histogram.sum(value)))
-      return sum < count
-
-    case let .lessThanOrEqualTo(count, interval):
-      let value = Date(timeIntervalSinceNow: -interval).timeIntervalSince1970
-      let sum = histogram.count - Int(round(histogram.sum(value)))
-      return sum <= count
-
-    case let .equalTo(count, interval):
-      let value = Date(timeIntervalSinceNow: -interval).timeIntervalSince1970
-      let sum = histogram.count - Int(round(histogram.sum(value)))
-      return sum == count
-
-    case let .greaterThanOrEqualTo(count, interval):
-      let value = Date(timeIntervalSinceNow: -interval).timeIntervalSince1970
-      let sum = histogram.count - Int(round(histogram.sum(value)))
-      return sum >= count
-
-    case let .greaterThan(count, interval):
-      let value = Date(timeIntervalSinceNow: -interval).timeIntervalSince1970
-      let sum = histogram.count - Int(round(histogram.sum(value)))
-      return sum > count
-
-    case .any, .anyTime, .anyDuration, .anyFrequency:
-      return true
-
-    // Currently, we don't match on anything other than anys and conditionals (>, <, etc)
-    // This means something like .tracked(conditions: [.highFrequency]) will always return false for now...
-    default:
-      return false
-    }
-  }
-
 }
