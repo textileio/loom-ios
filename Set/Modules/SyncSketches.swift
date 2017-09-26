@@ -10,16 +10,11 @@ class SyncSketches: Updatable {
 
   private let disposeBag = DisposeBag()
 
-  private let MinBatchSize = 50
-  private let MinBatchSizeNoBattery = 7000
-  private let MinBatchSizeNoWifi = 9000
-  private let MinBatchSizeNoBatteryNoWifi = 12000
+  private let MinBatchSize = 1
+  private let MinBatchSizeNoBattery = 4000
+  private let MinBatchSizeNoWifi = 6000
+  private let MinBatchSizeNoBatteryNoWifi = 8000
   private let MaxBatchSize = 50
-
-  lazy private var onWifi: Observable<Bool> = SetSDK.instance.contextManager.stateCollection
-    .map { collection -> Bool in
-    return collection.wifi != nil
-  }
 
   private lazy var syncSketchesAction: Action<Void, Void> = Action(
     workFactory: { [unowned self] _ -> Observable<Void> in
@@ -39,9 +34,12 @@ class SyncSketches: Updatable {
 
   private func syncSketches() -> Observable<Void> {
     return Observable.just(realm.objects(SyncAction.self).sorted(byKeyPath: "created", ascending: true))
-      .withLatestFrom(onWifi) { $0 }
-      .flatMap { [weak self] actions, onWifi -> Observable<[SyncAction]> in
+      .flatMap { [weak self] actions -> Observable<[SyncAction]> in
         guard let `self` = self else { return Observable.empty() }
+        var onWifi = false
+        if case .place = SetSDK.instance.wifiLocationState.currentState.value {
+          onWifi = true
+        }
         // monitor battery for a second
         let originalStatus = UIDevice.current.isBatteryMonitoringEnabled
         UIDevice.current.isBatteryMonitoringEnabled = true
