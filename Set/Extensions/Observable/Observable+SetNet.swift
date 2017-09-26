@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 
 extension ObservableType where Self.E == GPSDwellSummary {
   func validate(net: NeuralNet) -> Observable<Void> {

@@ -1,6 +1,5 @@
 import Foundation
 import CoreMotion
-import RxSwift
 
 class ProductionActivityRecordProvider: ActivityRecordProvider {
 

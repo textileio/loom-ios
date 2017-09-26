@@ -1,5 +1,4 @@
 import RealmSwift
-import RxSwift
 import UIKit
 
 class SyncWifi: Updatable {

@@ -1,7 +1,6 @@
 import Foundation
 import CoreLocation
 import CoreMotion
-import RxSwift
 
 internal class PermissionsManager {
 

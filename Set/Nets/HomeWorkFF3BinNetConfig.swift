@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 
 internal final class HomeWorkFF3BinNetConfig: NeuralNetConfiguration {
   let layers: [Layer] = [

@@ -1,4 +1,3 @@
-import RxSwift
 import RealmSwift
 
 struct RealmChangeset {

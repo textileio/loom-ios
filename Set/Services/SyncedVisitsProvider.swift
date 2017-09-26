@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 
 class SyncedVisitsProvider: VisitsProvider, RouteProvider, WifiVisitsProvider {
 

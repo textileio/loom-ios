@@ -1,4 +1,3 @@
-import RxSwift
 
 extension Sketch {
   func add(_ input: T) -> Observable<SketchUpdate<C>> {

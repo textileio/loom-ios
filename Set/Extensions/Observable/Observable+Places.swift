@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 import CoreLocation
 
 extension ObservableType where Self.E == Point {

@@ -1,5 +1,4 @@
 import CoreLocation
-import RxSwift
 import SystemConfiguration.CaptiveNetwork
 
 class WifiVisits: NSObject, WifiVisitsProvider {

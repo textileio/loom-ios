@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 
 internal final class DwellTimePrediction: Prediction {
   typealias T = DurationPredictionBounds

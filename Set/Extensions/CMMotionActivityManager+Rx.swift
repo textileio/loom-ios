@@ -1,9 +1,5 @@
 import CoreMotion
 
-#if !RX_NO_MODULE
-  import RxSwift
-#endif
-
 extension CMMotionActivityManager {
   static public func rx_manager(createActivityManager: @escaping () throws -> CMMotionActivityManager = { CMMotionActivityManager() }) -> Observable<ActivityManager> {
     return Observable.create { observer in

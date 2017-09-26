@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 
 internal protocol Interpreter {
   associatedtype C

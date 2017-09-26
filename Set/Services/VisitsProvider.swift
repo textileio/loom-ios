@@ -1,5 +1,4 @@
 import CoreLocation
-import RxSwift
 
 struct VisitsEvent: CustomStringConvertible {
   let action: VisitsAction

@@ -7,10 +7,6 @@
 //
 
 import CoreLocation
-#if !RX_NO_MODULE
-    import RxSwift
-    import RxCocoa
-#endif
 
 extension Reactive where Base: CLLocationManager {
 

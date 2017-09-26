@@ -1,4 +1,3 @@
-import RxSwift
 import CoreLocation
 
 class SyncedPointsLocationService: VisitsProvider {
