@@ -100,4 +100,12 @@ internal final class FeatureState {
     self.input.value = input
   }
 
+  public var all: [FeatureProducer] {
+    return [activity, application, arrivalNormality, battery, checkInOccurrences, checkOutOccurrences, currentTime,
+            daytimeOccurrenceProportion, departureNormality, dwellDuration, dwellStart, elevenToThreeProportion,
+            isWeekend, medianDwellTime, nineToFiveProportion, partOfDay, placeDurationNormality,
+            placeRankInboundTransitionsPercentile, placeRankOutboundTransitionsPercentile, placeNormality,
+            weekdayOccurrenceProportion, wifi]
+  }
+
 }
