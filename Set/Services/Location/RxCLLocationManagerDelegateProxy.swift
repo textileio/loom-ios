@@ -8,22 +8,10 @@
 
 import CoreLocation
 
-extension CLLocationManager/*: HasDelegate*/ {
-  typealias Delegate = CLLocationManagerDelegate
-}
-
 class RxCLLocationManagerDelegateProxy
   : DelegateProxy<CLLocationManager, CLLocationManagerDelegate>
     , DelegateProxyType
-, CLLocationManagerDelegate {
-
-  static func currentDelegate(for object: CLLocationManager) -> CLLocationManagerDelegate? {
-    return object.delegate
-  }
-  
-  static func setCurrentDelegate(_ delegate: CLLocationManagerDelegate?, to object: CLLocationManager) {
-    object.delegate = delegate
-  }
+    , CLLocationManagerDelegate {
 
   init(parentObject: CLLocationManager) {
     super.init(parentObject: parentObject, delegateProxy: RxCLLocationManagerDelegateProxy.self)
@@ -35,6 +23,14 @@ class RxCLLocationManagerDelegateProxy
 
   internal lazy var didUpdateLocationsSubject = PublishSubject<[CLLocation]>()
   internal lazy var didFailWithErrorSubject = PublishSubject<Error>()
+
+  class func currentDelegate(for object: ParentObject) -> CLLocationManagerDelegate? {
+    return object.delegate
+  }
+
+  class func setCurrentDelegate(_ delegate: CLLocationManagerDelegate?, to object: ParentObject) {
+    object.delegate = delegate
+  }
 
   func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
     _forwardToDelegate?.locationManager?(manager, didUpdateLocations: locations)
