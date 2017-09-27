@@ -2,7 +2,7 @@ import Foundation
 import RxSwift
 
 /// Used for the argument type of Durations.add()
-struct DurationsInput {
+internal struct DurationsInput {
   let id: String
   let duration: Double?
   let type: Histogram.ContainerType
@@ -15,7 +15,7 @@ struct DurationsInput {
 }
 
 /// Sketch of duration histograms for each state
-class Durations: Histograms {
+internal final class Durations: Histograms {
   /// Collection of duration histograms
   var histograms: Set<Histogram>
   // The number of bins to seed at the start of a new histogram

@@ -1,7 +1,7 @@
 import Foundation
 import RxSwift
 
-internal final class EventContext: FeatureInterpreter {
+internal final class EventContextInterpreter: FeatureInterpreter {
   typealias T = EventPrediction
   typealias V = String
 
@@ -31,7 +31,7 @@ internal final class EventContext: FeatureInterpreter {
 
   func initialize(with featureState: FeatureState, disposedBy: DisposeBag) {
     input(event.asObservable(),
-          withFeatures:
+          withRequiredFeatures:
           featureState.currentTime.feature(),
           featureState.partOfDay.feature(),
           disposedBy: disposedBy)

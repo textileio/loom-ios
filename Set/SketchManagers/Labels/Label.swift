@@ -1,6 +1,6 @@
 import Foundation
 
-final class Label: Sketchable {
+internal final class Label: Sketchable {
   /// String identifier
   var text:        String
   var association:  String
@@ -25,8 +25,8 @@ final class Label: Sketchable {
 }
 
 // MARK: Hashable
-func == (lhs: Label, rhs: Label) -> Bool {
+internal func == (lhs: Label, rhs: Label) -> Bool {
   return lhs.id == rhs.id }
-func != (lhs: Label, rhs: Label) -> Bool {
+internal func != (lhs: Label, rhs: Label) -> Bool {
   return !(lhs.id == rhs.id)
 }

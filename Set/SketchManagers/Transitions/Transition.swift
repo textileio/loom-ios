@@ -1,7 +1,7 @@
 import Foundation
 
 /// A Transition of any two object's by unique ID
-final class Transition: Sketchable {
+internal final class Transition: Sketchable {
   /// String identifier
   var id: String
   /// Left identifier
@@ -54,8 +54,8 @@ final class Transition: Sketchable {
 }
 
 // MARK: Hashable
-func == (lhs: Transition, rhs: Transition) -> Bool {
+internal func == (lhs: Transition, rhs: Transition) -> Bool {
   return lhs.id == rhs.id }
-func != (lhs: Transition, rhs: Transition) -> Bool {
+internal func != (lhs: Transition, rhs: Transition) -> Bool {
   return !(lhs.id == rhs.id)
 }

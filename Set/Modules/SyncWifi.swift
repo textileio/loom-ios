@@ -2,7 +2,7 @@ import RealmSwift
 import RxSwift
 import UIKit
 
-class SyncWifi: Updatable {
+internal final class SyncWifi: Updatable {
 
   private let configuration: Configuration
   private let realm: Realm

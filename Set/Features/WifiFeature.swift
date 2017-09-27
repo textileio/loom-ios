@@ -11,6 +11,7 @@ internal final class WifiFeature: FeatureProducer {
   let header = WifiLocationState.WifiState.header
 
   func produce(input: FeatureProducerInput) -> (WifiLocationState.WifiState, Feature)? {
+    print("wifi feature updated")
     guard let state = input.wifiLocationState else { return nil }
     let vector: [Double] = state.encode()
 

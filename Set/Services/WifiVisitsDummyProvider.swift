@@ -47,7 +47,7 @@ func simulationWifiData (_ refDate: Double = 504576000.0) -> [WifiVisitsEvent] {
   ]
 }
 
-class WifiVisitsDummyProvider: WifiVisitsSimulation {
+internal final class WifiVisitsDummyProvider: WifiVisitsSimulation {
 
   var data = simulationWifiData()
 

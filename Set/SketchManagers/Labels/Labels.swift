@@ -1,7 +1,7 @@
 import Foundation
 import RxSwift
 
-class Labels: Sketch {
+internal final class Labels: Sketch {
 
   /// String identifier
   var id: String

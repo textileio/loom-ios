@@ -1,7 +1,7 @@
 import Foundation
 import RxSwift
 
-protocol SketchSketch {
+internal protocol SketchSketch {
   // swiftlint:disable type_name
   /// Input type
   associatedtype T

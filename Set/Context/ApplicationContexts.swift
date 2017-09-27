@@ -10,6 +10,7 @@ internal final class ForegroundContext: ContextProducer {
   let name: String = "foreground"
 
   func reduce(input: (UIApplicationState, Feature)) -> Bool {
+    print("foreground context updated")
     guard case .active = input.0 else { return false }
     return true
   }
@@ -24,6 +25,7 @@ internal final class BackgroundContext: ContextProducer {
   let name: String = "background"
 
   func reduce(input: (UIApplicationState, Feature)) -> Bool {
+    print("background context updated")
     guard case .active = input.0 else { return true }
     return false
   }
@@ -38,6 +40,7 @@ internal final class PluggedInContext: ContextProducer {
   let name: String = "pluggedIn"
 
   func reduce(input: (UIDeviceBatteryState, Feature)) -> Bool {
+    print("plugged in context updated")
     switch input.0 {
     case .charging, .full:
       return true
@@ -56,6 +59,7 @@ internal final class OnWifiContext: ContextProducer {
   let name: String = "onWifi"
 
   func reduce(input: (WifiLocationState.WifiState, Feature)) -> Bool {
+    print("on wifi context updated")
     switch input.0 {
     case .place:
       return true

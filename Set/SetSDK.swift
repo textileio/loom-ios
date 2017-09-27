@@ -110,7 +110,7 @@ public struct Configuration {
 
 public class SetSDK {
 
-  private static let triggerMinInterval: TimeInterval = 1.0
+  internal static let triggerMinInterval: TimeInterval = 1.0
   internal static let touchInterval: TimeInterval = 3600.0
   internal static let internalEvents: [String] = ["app-active"]
 
@@ -142,7 +142,8 @@ public class SetSDK {
 
   internal var contextManager: ContextManager!
 
-  internal var eventContext: EventContext!
+  internal var eventContextInterpreter: EventContextInterpreter!
+  internal var passThroughInterpreter: PassThroughInterpreter!
 
   internal let pendingDeviceToken: Variable<String?> = Variable(nil)
   internal let latestUserInfo: Variable<UserInfo> = Variable(UserInfo())
@@ -187,7 +188,10 @@ public class SetSDK {
       self.updatables.forEach { $0.update() }
 
       // Send any pending context events to server
-      self.uploadContextEvents(completion: completion)
+      self.uploadContextEvents {
+        print("TRIGGER DONE")
+        completion()
+      }
     }
   }
 
@@ -290,7 +294,8 @@ public class SetSDK {
     contextManager = nil
     durationNeuralNet = nil
     homeWorkNeuralNet = nil
-    eventContext = nil
+    eventContextInterpreter = nil
+    passThroughInterpreter = nil
     disposeBag = DisposeBag()
     running = false
   }
@@ -651,7 +656,7 @@ public class SetSDK {
       durationNeuralNet.updates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist event context states to local storage
-      eventContext.contextData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      eventContextInterpreter.contextData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist context data to local storage
       contextManager.state.collection.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -672,6 +677,10 @@ public class SetSDK {
       wifiLocationUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
       durationNeuralNet.logs.subscribe(syncer.writer()).addDisposableTo(disposeBag)
       homeWorkNeuralNet.logs.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+      passThroughInterpreter.logs.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+      passThroughInterpreter.state.asObservable().subscribe(onNext: { _ in
+        print("pass through state updated")
+      })
       // TODO: sync labels. Issue #225
       // labelsSketchUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
 
@@ -887,12 +896,15 @@ public class SetSDK {
       .map { ContextHandler(persisted: $0) } ?? []
     contextManager = ContextManager(stateCollection: stateCollection, handlers: handlers)
     
-    // Create predictions
+    // Create interpreters
 
     let eventContextData = realm.value?.object(ofType: RealmEventContextData.self, forPrimaryKey: "event_context")
       .flatMap { EventContextData(persisted: $0) }
-    eventContext = EventContext(contextData: eventContextData)
-    eventContext.initialize(with: featureManager.state, disposedBy: disposeBag)
+    eventContextInterpreter = EventContextInterpreter(contextData: eventContextData)
+    eventContextInterpreter.initialize(with: featureManager.state, disposedBy: disposeBag)
+
+    passThroughInterpreter = PassThroughInterpreter()
+    passThroughInterpreter.initialize(with: featureManager.state, disposedBy: disposeBag)
   }
 
   @objc private func applicationDidBecomeActive(_ notification: NSNotification) {

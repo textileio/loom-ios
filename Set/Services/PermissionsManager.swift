@@ -3,7 +3,7 @@ import CoreLocation
 import CoreMotion
 import RxSwift
 
-internal class PermissionsManager {
+internal final class PermissionsManager {
 
   private let activityManager = CMMotionActivityManager()
   private let queue = OperationQueue()

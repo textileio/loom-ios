@@ -1,7 +1,7 @@
 import CoreLocation
 import RxSwift
 
-struct WifiRecord {
+internal struct WifiRecord {
   var key:        String
   let bssid:      String
   let ssid:       String
@@ -15,7 +15,7 @@ struct WifiRecord {
   }
 }
 
-struct WifiVisitsEvent: CustomStringConvertible {
+internal struct WifiVisitsEvent: CustomStringConvertible {
   let action: VisitsAction
   let bssid: String
   let ssid: String
@@ -25,7 +25,7 @@ struct WifiVisitsEvent: CustomStringConvertible {
   }
 }
 
-protocol WifiVisitsProvider: Updatable {
+internal protocol WifiVisitsProvider: Updatable {
   var wifiVisitEvents: Observable<WifiVisitsEvent> { get }
   var arrivalWifiRecord: Variable<WifiRecord?> { get set }
   var latestWifiRecord: Variable<WifiRecord?> { get set }
@@ -35,7 +35,7 @@ protocol WifiVisitsProvider: Updatable {
   func update()
 }
 
-protocol WifiVisitsSimulation: WifiVisitsProvider {
+internal protocol WifiVisitsSimulation: WifiVisitsProvider {
   func resetData()
   func simulate() -> Bool
 }

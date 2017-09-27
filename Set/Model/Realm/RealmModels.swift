@@ -42,7 +42,7 @@ let baseRealmConfig = Realm.Configuration(
   ]
 )
 
-class Token: Object {
+internal final class Token: Object {
   dynamic var accessToken: String = ""
   dynamic var accessTokenExpiration: Date = now
   dynamic var refreshToken: String = ""
@@ -63,13 +63,13 @@ class Token: Object {
   }
 }
 
-enum TokenScope: String {
+internal enum TokenScope: String {
   case none
   case client
   case user
 }
 
-class TokenData {
+internal final class TokenData {
   
   static private(set) var instance: TokenData!
   
@@ -112,7 +112,7 @@ class TokenData {
   }
 }
 
-class RealmUserInfo: Object {
+internal final class RealmUserInfo: Object {
   static let keyValue = "user_info"
   dynamic var key: String = RealmUserInfo.keyValue
 
@@ -129,7 +129,7 @@ class RealmUserInfo: Object {
   }
 }
 
-class RealmWifiLocation: Object {
+internal final class RealmWifiLocation: Object {
   dynamic var locationId: String = ""
   dynamic var id: String = ""
   dynamic var bssid: String = ""
@@ -146,7 +146,7 @@ class RealmWifiLocation: Object {
   }
 }
 
-class RealmWifiVisitsEvent: Object {
+internal final class RealmWifiVisitsEvent: Object {
   dynamic var id: String = UUID().uuidString
   dynamic var bssid: String = ""
   dynamic var ssid: String = ""
@@ -178,7 +178,7 @@ class RealmWifiVisitsEvent: Object {
   }
 }
 
-class RealmWifiRecord: Object {
+internal final class RealmWifiRecord: Object {
   dynamic var key: String = ""
   dynamic var id: String = ""
   dynamic var bssid: String = ""
@@ -194,7 +194,7 @@ class RealmWifiRecord: Object {
   }
 }
 
-class RealmPoint: Object {
+internal final class RealmPoint: Object {
   dynamic var id: String = ""
   dynamic var recordTime: Date = now
   dynamic var type: String = ""
@@ -245,7 +245,7 @@ class RealmPoint: Object {
   }
 }
 
-class RealmPlace: Object {
+internal final class RealmPlace: Object {
   dynamic var id: String = ""
   dynamic var count: Int = 1
   dynamic var mass: Double = 0.0
@@ -272,7 +272,7 @@ class RealmPlace: Object {
   }
 }
 
-class RealmLabel: Object {
+internal final class RealmLabel: Object {
   dynamic var id: String = ""
   dynamic var text: String = ""
   dynamic var association: String = ""
@@ -288,7 +288,7 @@ class RealmLabel: Object {
   }
 }
 
-class RealmBin: Object {
+internal final class RealmBin: Object {
   dynamic var id: String = ""
   dynamic var center: Double = 0.0
   dynamic var count: Int = 1
@@ -304,7 +304,7 @@ class RealmBin: Object {
   }
 }
 
-class RealmHistogram: Object {
+internal final class RealmHistogram: Object {
   dynamic var id: String = ""
   dynamic var association: String?
   dynamic var kmax: Int = 48
@@ -324,7 +324,7 @@ class RealmHistogram: Object {
   }
 }
 
-class RealmTransition: Object {
+internal final class RealmTransition: Object {
   dynamic var id: String = ""
   dynamic var leftId: String = ""
   dynamic var rightId: String = ""
@@ -342,7 +342,7 @@ class RealmTransition: Object {
   }
 }
 
-class RealmFeature: Object {
+internal final class RealmFeature: Object {
   dynamic var id: String = ""
   dynamic var name: String = ""
   dynamic var created: Date = now
@@ -360,7 +360,7 @@ class RealmFeature: Object {
   }
 }
 
-class RealmFeatureCollection: Object {
+internal final class RealmFeatureCollection: Object {
   dynamic var id: String = ""
   var features = List<RealmFeature>()
   dynamic var created: Date = now
@@ -374,7 +374,7 @@ class RealmFeatureCollection: Object {
   }
 }
 
-class RealmInterpreterLog: Object {
+internal final class RealmInterpreterLog: Object {
   dynamic var id: String = ""
   dynamic var name: String = ""
   dynamic var created: Date = now
@@ -393,7 +393,7 @@ class RealmInterpreterLog: Object {
   }
 }
 
-class RealmEventContextData: Object {
+internal final class RealmEventContextData: Object {
   dynamic var id: String = ""
   dynamic var name: String = ""
   dynamic var contexts: Data?
@@ -408,7 +408,7 @@ class RealmEventContextData: Object {
   }
 }
 
-class RealmLayerData: Object {
+internal final class RealmLayerData: Object {
   dynamic var id: String = ""
   dynamic var name: String = ""
   dynamic var weights: Data?
@@ -424,7 +424,7 @@ class RealmLayerData: Object {
   }
 }
 
-class RealmOptimizerData: Object {
+internal final class RealmOptimizerData: Object {
   dynamic var name: String = ""
   dynamic var iterations: Int = 0
   dynamic var cache: Data = Data()
@@ -439,7 +439,7 @@ class RealmOptimizerData: Object {
   }
 }
 
-class RealmGPSTripSummary: Object {
+internal final class RealmGPSTripSummary: Object {
   static let keyValue = "trip_summary"
   dynamic var key: String = RealmGPSTripSummary.keyValue
   dynamic var previousDwell: RealmGPSDwellSummary?
@@ -459,7 +459,7 @@ class RealmGPSTripSummary: Object {
   }
 }
 
-class RealmGPSDwellSummary: Object {
+internal final class RealmGPSDwellSummary: Object {
   static let keyValue = "dwell_summary"
   dynamic var key: String = RealmGPSDwellSummary.keyValue
   dynamic var beginTimestamp: Date = now
@@ -475,7 +475,7 @@ class RealmGPSDwellSummary: Object {
   }
 }
 
-class RealmActivityRecord: Object {
+internal final class RealmActivityRecord: Object {
   dynamic var id: String = ""
   dynamic var stationary = false
   dynamic var walking = false
@@ -511,7 +511,7 @@ class RealmActivityRecord: Object {
   }
 }
 
-class RealmState: Object {
+internal final class RealmState: Object {
   static let keyValue = "location_state"
   dynamic var key: String = RealmState.keyValue
   dynamic var type: String = ""
@@ -529,7 +529,7 @@ class RealmState: Object {
   }
 }
 
-class RealmWifiTripSummary: Object {
+internal final class RealmWifiTripSummary: Object {
   static let keyValue = "wifi_trip_summary"
   dynamic var key: String = RealmWifiTripSummary.keyValue
   dynamic var previousDwell: RealmWifiDwellSummary?
@@ -547,7 +547,7 @@ class RealmWifiTripSummary: Object {
   }
 }
 
-class RealmWifiDwellSummary: Object {
+internal final class RealmWifiDwellSummary: Object {
   static let keyValue = "wifi_dwell_summary"
   dynamic var key: String = RealmWifiDwellSummary.keyValue
   dynamic var beginTimestamp: Date = now
@@ -563,7 +563,7 @@ class RealmWifiDwellSummary: Object {
   }
 }
 
-class RealmWifiState: Object {
+internal final class RealmWifiState: Object {
   static let keyValue = "wifi_location_state"
   dynamic var key: String = RealmWifiState.keyValue
   dynamic var type: String = ""
@@ -581,7 +581,7 @@ class RealmWifiState: Object {
   }
 }
 
-class RealmBounds: Object {
+internal final class RealmBounds: Object {
   dynamic var id: String = ""
   dynamic var type: String = ""
   dynamic var start: Date?
@@ -600,7 +600,7 @@ class RealmBounds: Object {
   }
 }
 
-class RealmContextState: Object {
+internal class RealmContextState: Object {
   dynamic var name: String = ""
   dynamic var bounds: RealmBounds?
   dynamic var confidence: Double = 0
@@ -614,7 +614,7 @@ class RealmContextState: Object {
   }
 }
 
-class RealmPlaceContextState: RealmContextState {
+internal final class RealmPlaceContextState: RealmContextState {
   dynamic var placeId: String = ""
   dynamic var withLocation: Int = 0
   dynamic var placeLocationX: Double = 0
@@ -622,7 +622,7 @@ class RealmPlaceContextState: RealmContextState {
   dynamic var placeLabel: String?
 }
 
-class RealmTripContextState: RealmContextState {
+internal final class RealmTripContextState: RealmContextState {
   dynamic var tripId: String = ""
   dynamic var tripMode: String = ""
   dynamic var tripLabel: String?
@@ -637,7 +637,7 @@ class RealmTripContextState: RealmContextState {
   dynamic var endLabel: String?
 }
 
-class RealmContextStateCollection: Object {
+internal final class RealmContextStateCollection: Object {
   dynamic var id: String = ""
   dynamic var created: Date = now
   dynamic var arrival: RealmPlaceContextState?
@@ -685,7 +685,7 @@ class RealmContextStateCollection: Object {
   }
 }
 
-class RealmContext: Object {
+internal final class RealmContext: Object {
   dynamic var id: String = ""
   dynamic var typeA: String = ""
   dynamic var typeB: String = ""
@@ -706,7 +706,7 @@ class RealmContext: Object {
   }
 }
 
-class RealmCondition: Object {
+internal final class RealmCondition: Object {
   dynamic var id: String = ""
   dynamic var type: String = ""
   dynamic var count: Int = 0
@@ -721,7 +721,7 @@ class RealmCondition: Object {
   }
 }
 
-class RealmContextHandler: Object {
+internal final class RealmContextHandler: Object {
   dynamic var id: String = ""
   var context = List<RealmContext>()
   dynamic var delay: Double = 0
@@ -741,7 +741,7 @@ class RealmContextHandler: Object {
   }
 }
 
-class RealmContextEvent: Object {
+internal final class RealmContextEvent: Object {
   dynamic var id: String = ""
   dynamic var handlerId: String = ""
   dynamic var type: String = ""
