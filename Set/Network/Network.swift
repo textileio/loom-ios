@@ -1,7 +1,7 @@
 import Foundation
 
-extension ObservableType where Self.E == (HTTPURLResponse, Data) {
-  func filterSuccessfulStatusCodes() -> Observable<(HTTPURLResponse, Data)> {
+extension ObservableType where Self.E == (response: HTTPURLResponse, data: Data) {
+  func filterSuccessfulStatusCodes() -> Observable<(response: HTTPURLResponse, data: Data)> {
     return self.map { responseAndData in
       if (200...399).contains(responseAndData.0.statusCode) {
         return responseAndData
@@ -12,7 +12,7 @@ extension ObservableType where Self.E == (HTTPURLResponse, Data) {
   }
 }
 
-extension ObservableType where Self.E == (HTTPURLResponse, Data) {
+extension ObservableType where Self.E == (response: HTTPURLResponse, data: Data) {
   func mapJSON(failsOnEmptyData: Bool = true) -> Observable<Any> {
     return self
       .filterSuccessfulStatusCodes()
@@ -29,7 +29,7 @@ extension ObservableType where Self.E == (HTTPURLResponse, Data) {
   }
 }
 
-extension ObservableType where Self.E == (HTTPURLResponse, Data) {
+extension ObservableType where Self.E == (response: HTTPURLResponse, data: Data) {
   func toToken() -> Observable<Token> {
     return self
       .mapJSON()
@@ -80,9 +80,9 @@ class Network {
   }()
   private lazy var session: URLSession = URLSession(configuration: self.sessionConfig)
 
-  func request(_ target: SetAPI, isRetry: Bool = false) -> Observable<(HTTPURLResponse, Data)> {
+  func request(_ target: SetAPI, isRetry: Bool = false) -> Observable<(response: HTTPURLResponse, data: Data)> {
     return Observable.deferred { [unowned self] in
-      let actualRequest: Observable<(HTTPURLResponse, Data)>
+      let actualRequest: Observable<(response: HTTPURLResponse, data: Data)>
       if self.shouldStub {
         let sampleResponseData = self.stubResponseGenerator(target)
         if let url = self.createUrl(forTarget: target),
@@ -101,7 +101,7 @@ class Network {
           return actualRequest
         }
         .observeOn(MainScheduler.instance)
-        .flatMap { [unowned self] response, data -> Observable<(HTTPURLResponse, Data)> in
+        .flatMap { [unowned self] response, data -> Observable<(response: HTTPURLResponse, data: Data)> in
           if response.statusCode == 401 {
             if isRetry {
               return Observable.just((response, data))

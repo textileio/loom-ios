@@ -1,7 +1,7 @@
 import CoreMotion
 
 extension CMMotionActivityManager {
-  static public func rx_manager(createActivityManager: @escaping () throws -> CMMotionActivityManager = { CMMotionActivityManager() }) -> Observable<ActivityManager> {
+  static func rx_manager(createActivityManager: @escaping () throws -> CMMotionActivityManager = { CMMotionActivityManager() }) -> Observable<ActivityManager> {
     return Observable.create { observer in
       do {
         let activityManager = try createActivityManager()
@@ -18,7 +18,7 @@ extension CMMotionActivityManager {
 var activityKey: UInt8  = 0
 
 extension CMMotionActivityManager {
-  public var rx_activity: Observable<CMMotionActivity> {
+  var rx_activity: Observable<CMMotionActivity> {
     return memoize(key: &activityKey) {
       Observable.create { [weak self] observer in
         guard let activityManager = self else {
@@ -57,10 +57,10 @@ extension CMMotionActivityManager {
   }
 }
 
-public struct ActivityManager {
-  public let activity: Observable<CMMotionActivity>?
+struct ActivityManager {
+  let activity: Observable<CMMotionActivity>?
 
-  public init(activityManager: CMMotionActivityManager) {
+  init(activityManager: CMMotionActivityManager) {
     if CMMotionActivityManager.isActivityAvailable() {
       self.activity = activityManager.rx_activity
     }

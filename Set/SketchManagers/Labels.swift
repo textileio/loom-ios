@@ -98,7 +98,7 @@ class Labels: Sketch {
     return returns
   }
 
-  func associationsAndTypes(byText text: String) -> [(label: Label, type: AnyClass.Type)] {
+  func associationsAndTypes(byText text: String) -> [(label: Label, type: AnyClass)] {
     return labels.filter({ $0.text == text }).map { exists in
       guard let tag = exists.id.components(separatedBy: "+").first, tag == "wifi" else {
         return (exists, WifiLocation.self)
