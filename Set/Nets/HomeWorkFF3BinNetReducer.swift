@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 
 internal class HomeWorkFF3BinNetReducer: NeuralNetReducer {
   typealias T = Label

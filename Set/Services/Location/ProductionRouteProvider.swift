@@ -1,6 +1,5 @@
 import Foundation
 import CoreLocation
-import RxSwift
 
 class ProductionRouteProvider: NSObject, RouteProvider {
 

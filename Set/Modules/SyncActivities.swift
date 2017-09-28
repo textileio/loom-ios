@@ -1,5 +1,4 @@
 import RealmSwift
-import RxSwift
 import UIKit
 
 class SyncActivities: Updatable {
