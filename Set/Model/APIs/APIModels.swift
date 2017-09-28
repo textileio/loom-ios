@@ -15,7 +15,6 @@ public struct EventStats {
   }
 }
 
-
 public struct Place {
   public let id: String
   public let location: CLLocationCoordinate2D?
