@@ -93,7 +93,11 @@ class WifiVisits: NSObject, WifiVisitsProvider {
       } else if self.latestWifiRecord.value == nil {
         self.arrive(arrival: newRecord)
       } else {
-        self.latestWifiRecord.value = newRecord
+        if case .unknown = SetSDK.instance.wifiLocationState.currentState.value {
+          self.arrive(arrival: newRecord)
+        } else {
+          self.latestWifiRecord.value = newRecord
+        }
       }
       return
     }

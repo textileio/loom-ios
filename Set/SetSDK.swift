@@ -896,8 +896,8 @@ public class SetSDK {
     homeWorkFF3BinNet = NeuralNet(configuration: homeWorkFF3BinNetConfig, logs: homeWorkFF3BinNetLogs)
 
     // Register nets
-//    featureManager.register(net: durationFF5BinNet)
-//    featureManager.register(net: homeWorkFF3BinNet)
+    featureManager.register(net: durationFF5BinNet)
+    featureManager.register(net: homeWorkFF3BinNet)
 
     // Create context manager
     let stateCollection = realm.value?.object(ofType: RealmContextStateCollection.self, forPrimaryKey: "context_state")
