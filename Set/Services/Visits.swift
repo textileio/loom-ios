@@ -1,5 +1,4 @@
 import CoreLocation
-import RxSwift
 
 class Visits: NSObject, VisitsProvider {
 

@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 
 extension Variable where Element == SketchUpdate<InterpreterLog>? {
     func filterAndShare() -> Observable<SketchUpdate<InterpreterLog>> {

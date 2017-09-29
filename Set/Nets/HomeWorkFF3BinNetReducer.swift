@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 
 internal class HomeWorkFF3BinNetReducer: NeuralNetReducer {
   typealias T = Label
@@ -25,7 +24,8 @@ internal class HomeWorkFF3BinNetReducer: NeuralNetReducer {
       var existingBin: Double = 0
       if let home = set.labelsSketch.find(byText: "home").first {
         if home.id == placeId {
-          existingBin = 1.0
+          // all good, no change
+          return update
         } else {
           let result = set.featureManager.generate(coreTypes: set.homeWorkFF3BinNet.config.coreFeatureTypes,
                                                    placeId: home.id)
@@ -36,6 +36,16 @@ internal class HomeWorkFF3BinNetReducer: NeuralNetReducer {
           if let log = set.homeWorkFF3BinNet.execute(collection: FeatureCollection(features: features, created: result.updated)) {
             existingBin = log.output?.vector.first ?? 0
           }
+
+          // A sigmoid function decay from 0->360 days, 15% decay by 360 days of inactivity
+          // https://imgur.com/a/cF7lV
+          let halfLife = 360.0
+          let daysOld = now.timeIntervalSince(home.updated) / (3600 * 24.0)
+          let xShift = 12 * (daysOld / (2*halfLife))
+          let sigmoidF = daysOld > halfLife ? 0.5 : 1 - (1 / (1 + exp(-(xShift - 6))))
+
+          existingBin *= sigmoidF
+
         }
       }
 

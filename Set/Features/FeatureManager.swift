@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 
 internal enum FeatureType: String {
   case activityState = "activity_state"

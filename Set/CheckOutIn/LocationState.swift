@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 import CoreLocation
 
 struct GPSTripSummary: CustomStringConvertible, TripSummarizable {

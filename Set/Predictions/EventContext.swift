@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 
 internal final class EventContextPrediction: Prediction {
   typealias T = EventPrediction

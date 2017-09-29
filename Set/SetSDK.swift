@@ -1,6 +1,4 @@
 import Foundation
-import RxSwift
-import RxCocoa
 import RealmSwift
 import CoreLocation
 
@@ -210,8 +208,6 @@ public class SetSDK {
       return
     }
 
-    running = true
-
     self.configuration = configuration
     self.apiClient = SetAPIClient(configuration: configuration)
 
@@ -259,6 +255,7 @@ public class SetSDK {
       .subscribe(onNext: { [weak self] _ in
         self?.startModel(withConfiguration: configuration)
         DispatchQueue.main.async {
+          self?.running = true
           completion(nil)
         }
       }, onError: { [weak self] error in
@@ -934,8 +931,8 @@ public class SetSDK {
     homeWorkFF3BinNet = NeuralNet(configuration: homeWorkFF3BinNetConfig, logs: homeWorkFF3BinNetLogs)
 
     // Register nets
-//    featureManager.register(net: durationFF5BinNet)
-//    featureManager.register(net: homeWorkFF3BinNet)
+    featureManager.register(net: durationFF5BinNet)
+    featureManager.register(net: homeWorkFF3BinNet)
 
     // Create context manager
     let stateCollection = realm.value?.object(ofType: RealmContextStateCollection.self, forPrimaryKey: "context_state")

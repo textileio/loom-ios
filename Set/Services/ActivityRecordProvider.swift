@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 import CoreMotion
 
 struct ActivityRecord: Sketchable {

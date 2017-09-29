@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 
 internal protocol Prediction: Updatable {
   associatedtype T

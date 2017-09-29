@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 
 struct WifiTripSummary: CustomStringConvertible, TripSummarizable {
   let previousDwell: WifiDwellSummary?

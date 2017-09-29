@@ -1,5 +1,4 @@
 import RealmSwift
-import RxSwift
 import UIKit
 
 class SyncPoints: Updatable {
@@ -15,11 +14,6 @@ class SyncPoints: Updatable {
   private let MinBatchSizeNoWifi = 6000
   private let MinBatchSizeNoBatteryNoWifi = 8000
   private let MaxBatchSize = 100
-
-  lazy private var onWifi: Observable<Bool> = SetSDK.instance.contextManager.stateCollection
-    .map { collection -> Bool in
-    return collection.wifi != nil
-  }
 
   private lazy var syncPointsAction: Action<Void, Void> = Action(
     workFactory: { [unowned self] _ -> Observable<Void> in
@@ -39,9 +33,12 @@ class SyncPoints: Updatable {
 
   private func syncPoints() -> Observable<Void> {
     return Observable.just(realm.objects(RealmPoint.self).filter("synced == false"))
-      .withLatestFrom(onWifi) { $0 }
-      .flatMap { [weak self] points, onWifi -> Observable<[RealmPoint]> in
+      .flatMap { [weak self] points -> Observable<[RealmPoint]> in
         guard let `self` = self else { return Observable.empty() }
+        var onWifi = false
+        if case .place = SetSDK.instance.wifiLocationState.currentState.value {
+          onWifi = true
+        }
         // monitor battery for a second
         let originalStatus = UIDevice.current.isBatteryMonitoringEnabled
         UIDevice.current.isBatteryMonitoringEnabled = true

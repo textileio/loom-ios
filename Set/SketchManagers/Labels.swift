@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 
 class Labels: Sketch {
 
@@ -31,7 +30,9 @@ class Labels: Sketch {
   func add(_ input: Label, unique: Bool) -> SketchUpdate<Label> {
     var update = SketchUpdate<Label>()
 
-    if unique == false && find(byText: input.text, byAssociation: input.association).first != nil {
+    if let same = find(byText: input.text, byAssociation: input.association).first, let idx = labels.index(of: same) {
+      labels[idx].updated = input.created
+      update.changed.insert(labels[idx])
       return update
     }
 
@@ -97,7 +98,7 @@ class Labels: Sketch {
     return returns
   }
 
-  func associationsAndTypes(byText text: String) -> [(label: Label, type: AnyClass.Type)] {
+  func associationsAndTypes(byText text: String) -> [(label: Label, type: AnyClass)] {
     return labels.filter({ $0.text == text }).map { exists in
       guard let tag = exists.id.components(separatedBy: "+").first, tag == "wifi" else {
         return (exists, WifiLocation.self)

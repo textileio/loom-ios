@@ -1,6 +1,5 @@
 import Foundation
 import CoreMotion
-import RxSwift
 
 class ProductionActivityRecordProvider: ActivityRecordProvider {
 
@@ -62,6 +61,10 @@ class ProductionActivityRecordProvider: ActivityRecordProvider {
   }
 
   private func query(completion: (() -> Void)? = nil) {
+    guard SetSDK.instance.latestUserInfo.value.motionActivityEnabled else {
+      completion?()
+      return
+    }
     dispatchQueue.async { [unowned self] in
       let start = self.activityRecords.last?.timestamp.addingTimeInterval(1) ?? self.launchDate
       let end = now

@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 import CoreLocation
 
 internal final class ContextManager: Updatable {
@@ -156,7 +155,10 @@ internal final class ContextManager: Updatable {
 
       case .tracked(let event, let conditions):
         // For now, only consider count-based and any* conditions
-        let results = conditions.map { matchTracked(event: event, condition: $0) }
+        guard let customEvents = SetSDK.instance.customEventsSketch,
+              let eventHist = customEvents.find(byEventName: event)
+          else { return false }
+        let results = conditions.map { matchTracked(eventHist, condition: $0) }
         guard !results.contains(false) else { return false }
 
       case .arrivedAt(let type, let conditions):
@@ -697,15 +699,11 @@ internal final class ContextManager: Updatable {
     return eventContextPrediction.events.contains(event)
   }
 
-  private func matchTracked(event: String, condition: Condition) -> Bool {
-    guard let customEvents = SetSDK.instance.customEventsSketch,
-          let eventHist = customEvents.find(byEventName: event),
-          customEvents.histograms.count > 0
-      else { return false }
+  private func matchTracked(_ eventHist: Histogram, condition: Condition) -> Bool {
     switch condition {
     case let .lessThan(count, interval):
       // We check for the number of events within the time interval since now - window
-      let value = customEvents.valueOf(Date(timeIntervalSinceNow: -interval))
+      let value = Date(timeIntervalSinceNow: -interval).timeIntervalSince1970
       // Compute difference between total count seen so far, and total count as of window time ago
       // Not the most efficient way to query the histogram, but until we are using a proper time-series data structure
       // it'll do just fine. It's only slow for extremely long time-series.
@@ -713,22 +711,22 @@ internal final class ContextManager: Updatable {
       return sum < count
 
     case let .lessThanOrEqualTo(count, interval):
-      let value = customEvents.valueOf(Date(timeIntervalSinceNow: -interval))
+      let value = Date(timeIntervalSinceNow: -interval).timeIntervalSince1970
       let sum = eventHist.count - Int(round(eventHist.sum(value)))
       return sum <= count
 
     case let .equalTo(count, interval):
-      let value = customEvents.valueOf(Date(timeIntervalSinceNow: -interval))
+      let value = Date(timeIntervalSinceNow: -interval).timeIntervalSince1970
       let sum = eventHist.count - Int(round(eventHist.sum(value)))
       return sum == count
 
     case let .greaterThanOrEqualTo(count, interval):
-      let value = customEvents.valueOf(Date(timeIntervalSinceNow: -interval))
+      let value = Date(timeIntervalSinceNow: -interval).timeIntervalSince1970
       let sum = eventHist.count - Int(round(eventHist.sum(value)))
       return sum >= count
 
     case let .greaterThan(count, interval):
-      let value = customEvents.valueOf(Date(timeIntervalSinceNow: -interval))
+      let value = Date(timeIntervalSinceNow: -interval).timeIntervalSince1970
       let sum = eventHist.count - Int(round(eventHist.sum(value)))
       return sum > count
 
