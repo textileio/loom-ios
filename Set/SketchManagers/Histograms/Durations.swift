@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 
 /// Used for the argument type of Durations.add()
 internal struct DurationsInput {

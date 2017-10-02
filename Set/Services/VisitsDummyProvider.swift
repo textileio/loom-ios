@@ -1,6 +1,5 @@
 import Foundation
 import CoreLocation
-import RxSwift
 
 func simulationGPSData (_ refDate: Double = 504576000.0) -> [VisitsEvent] {
 return [

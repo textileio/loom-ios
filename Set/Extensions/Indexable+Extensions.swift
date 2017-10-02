@@ -7,7 +7,7 @@ extension Collection {
   /// Behavior is undefined if there is no such N.
   /// From http://stackoverflow.com/a/40226976/1256988
   /// Note: Assumes input is pre-sorted
-  func binarySearch(_ predicate: (Self._Element) -> Bool) -> Self.Index {
+  func binarySearch(_ predicate: (Self.Element) -> Bool) -> Self.Index {
     var low = startIndex
     var high = endIndex
     while low != high {

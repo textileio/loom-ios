@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 
 extension ObservableType where Self.E == SketchUpdate<Transition> {
   func getLatest(current currentLatest: (Transition, (Cluster, Cluster))?, places placesSketch: Clusters) -> Observable<(Transition, (Cluster, Cluster))?> {

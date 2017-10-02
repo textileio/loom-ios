@@ -1,6 +1,5 @@
 import Foundation
 import RealmSwift
-import RxSwift
 
 internal enum SyncActionType: String {
   case create

@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 
 /// Used for the argument type of Transitions.add()
 internal struct TransitionsInput {

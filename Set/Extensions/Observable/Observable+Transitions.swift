@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 
 extension ObservableType where Self.E == [(updated: String, removed: String)] {
   func syncMerges(to transitionsSketch: Transitions) -> Observable<SketchUpdate<Transition>> {

@@ -1,5 +1,4 @@
 import CoreLocation
-import RxSwift
 
 internal struct WifiRecord {
   var key:        String
