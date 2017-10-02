@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 
 /// Rank of outbound transitions relative to all other places
 internal final class PlaceRankOutboundTransitionsPercentileFeature: SketchFeatureProducer {
@@ -18,14 +17,14 @@ internal final class PlaceRankOutboundTransitionsPercentileFeature: SketchFeatur
   }
 
   func produce(input: FeatureProducerInput) -> (Double, Feature)? {
-    guard
-      let place = input.place,
-      let state = source.rankOutboundPercentile(forPlaceId: place.id, limitTo: 20)
-      else { return nil }
+    guard let place = input.place,
+          let state = source.rankOutboundPercentile(forPlaceId: place.id, limitTo: 20) else {
+      return nil
+    }
 
     return (
       state,
-      toFeature([state], date: input.date, association: place.id, tickId: input.tickId)
+      toFeature([state], date: input.date, association: place.id)
     )
   }
 

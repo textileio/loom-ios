@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 
 /// Part of day
 internal final class PartOfDayFeature: FeatureProducer {
@@ -56,17 +55,17 @@ internal final class PartOfDayFeature: FeatureProducer {
   let header = Value.header
 
   func produce(input: FeatureProducerInput) -> (Value, Feature)? {
-    guard
-      let calendar = NSCalendar(calendarIdentifier: NSCalendar.Identifier.gregorian),
-      let hour = calendar.components([.hour], from: input.date).hour
-      else { return nil }
+    guard let calendar = NSCalendar(calendarIdentifier: NSCalendar.Identifier.gregorian),
+          let hour = calendar.components([.hour], from: input.date).hour else {
+      return nil
+    }
 
     let state: Value = Value.from(hour: hour)
     let vector: [Double] = state.encode()
 
     return (
       state,
-      toFeature(vector, date: input.date, tickId: input.tickId)
+      toFeature(vector, date: input.date)
     )
   }
 

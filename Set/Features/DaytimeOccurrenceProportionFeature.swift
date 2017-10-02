@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 
 /// Relative frequency of occurrences at a given place for each 3-hour windows of a day
 internal final class DaytimeOccurrenceProportionFeature: SketchSketchFeatureProducer {
@@ -60,12 +59,12 @@ internal final class DaytimeOccurrenceProportionFeature: SketchSketchFeatureProd
 
   func produce(input: FeatureProducerInput) -> (Value, Feature)? {
     let bins: [Value] = Value.all
-    guard
-      let place = input.place,
-      let histogram = source.find(byAssociation: place.id),
-      let first = bins.first,
-      let last = bins.last
-      else { return nil }
+    guard let place = input.place,
+          let histogram = source.find(byAssociation: place.id),
+          let first = bins.first,
+          let last = bins.last else {
+      return nil
+    }
 
     let span: (Double, Double) = (first.rawValue, last.rawValue)
     let vector: [Double] = bins.map { bin in
@@ -78,12 +77,13 @@ internal final class DaytimeOccurrenceProportionFeature: SketchSketchFeatureProd
 
     guard let maxProbability = vector.max(),
           let maxProbabilityIndex = vector.index(of: maxProbability),
-          let state = bins[safe: maxProbabilityIndex]
-      else { return nil }
+          let state = bins[safe: maxProbabilityIndex] else {
+      return nil
+    }
 
     return (
       state,
-      toFeature(vector, date: input.date, association: place.id, tickId: input.tickId)
+      toFeature(vector, date: input.date, association: place.id)
     )
   }
 

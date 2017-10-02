@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 
 internal struct HomeWorkFF2BinNeuralNetConfig: NeuralNetConfiguration {
   let layers: [Layer] = [

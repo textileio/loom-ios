@@ -1,9 +1,9 @@
 import Foundation
-import RxSwift
 
 internal final class EventContextInterpreter: FeatureInterpreter {
   typealias T = EventPrediction
   typealias V = String
+  typealias I = (String, FeatureCollection) // This will get nicer in Swift 4
 
   let state: Variable<(EventPrediction, Feature)?> = Variable(nil)
   var tickId: String?
@@ -58,8 +58,8 @@ internal final class EventContextInterpreter: FeatureInterpreter {
     )
   }
 
-  func getVector(withCollection collection: FeatureCollection) -> [Double]? {
-    return collection.toVector(withMask: mask)
+  func getVector(collection: FeatureCollection) -> [Double]? {
+    return collection.getVector(mask: mask)
   }
 
   func add(event: String) {

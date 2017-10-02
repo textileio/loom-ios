@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 
 /// Median dwell time for a given place, as well as the fraction of the day that this dwell duration encompasses
 internal final class MedianDwellDurationFeature: SketchSketchFeatureProducer {
@@ -26,10 +25,10 @@ internal final class MedianDwellDurationFeature: SketchSketchFeatureProducer {
   }
 
   func produce(input: FeatureProducerInput) -> (Value, Feature)? {
-    guard
-      let place = input.place,
-      let median = source.median(id: place.id)
-      else { return nil }
+    guard let place = input.place,
+          let median = source.median(id: place.id) else {
+      return nil
+    }
 
     let fraction: Double = place.duration / median.0
     let scaled: Double = fraction > 1.0 ? 1.0 : fraction
@@ -37,7 +36,7 @@ internal final class MedianDwellDurationFeature: SketchSketchFeatureProducer {
 
     return (
       Value(duration: place.duration, median: median.0, proportion: median.1),
-      toFeature(vector, date: input.date, association: place.id, tickId: input.tickId)
+      toFeature(vector, date: input.date, association: place.id)
     )
   }
 

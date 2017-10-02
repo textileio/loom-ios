@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 
 /// Predicted probability of arriving at a place between now and 15 mins, 1 hr, 8 hrs, 16 hrs, 24 hrs, and longer
 internal final class CheckInOccurrencesFeature: SketchSketchFeatureProducer {
@@ -19,13 +18,13 @@ internal final class CheckInOccurrencesFeature: SketchSketchFeatureProducer {
 
   func produce(input: FeatureProducerInput) -> (DatePrediction, Feature)? {
     let boundaries: [Occurrences.BinBoundary] = Occurrences.BinBoundary.all
-    guard
-      let place = input.place,
-      let encoded = source.encode(id: place.id, date: input.date, boundaries: boundaries),
-      let maxProbability = encoded.1.max(),
-      let maxProbabilityIndex = encoded.1.index(of: maxProbability),
-      let boundary: Occurrences.BinBoundary = boundaries[safe: maxProbabilityIndex]
-      else { return nil }
+    guard let place = input.place,
+          let encoded = source.encode(id: place.id, date: input.date, boundaries: boundaries),
+          let maxProbability = encoded.1.max(),
+          let maxProbabilityIndex = encoded.1.index(of: maxProbability),
+          let boundary: Occurrences.BinBoundary = boundaries[safe: maxProbabilityIndex] else {
+      return nil
+    }
 
     let center: Date = input.date.addingTimeInterval(boundary.rawValue / 2)
     let state: DatePrediction = DatePrediction(center,
@@ -34,7 +33,7 @@ internal final class CheckInOccurrencesFeature: SketchSketchFeatureProducer {
 
     return (
       state,
-      toFeature(encoded.1, date: input.date, association: place.id, tickId: input.tickId)
+      toFeature(encoded.1, date: input.date, association: place.id)
     )
   }
 

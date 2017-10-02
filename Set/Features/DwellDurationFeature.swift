@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 
 /// Predicted probability of dwelling at a place for an additional 15 min, 1 hr, 8 hrs, 16 hrs, and longer
 internal final class DwellDurationFeature: SketchSketchFeatureProducer {
@@ -26,13 +25,13 @@ internal final class DwellDurationFeature: SketchSketchFeatureProducer {
 
   func produce(input: FeatureProducerInput) -> (Value, Feature)? {
     let boundaries: [Durations.BinBoundary] = Durations.BinBoundary.all
-    guard
-      let place = input.place,
-      let encoded = source.encode(id: place.id, duration: place.duration, boundaries: boundaries),
-      let maxProbability = encoded.1.max(),
-      let maxProbabilityIndex = encoded.1.index(of: maxProbability),
-      let boundary: Durations.BinBoundary = boundaries[safe: maxProbabilityIndex]
-      else { return nil }
+    guard let place = input.place,
+          let encoded = source.encode(id: place.id, duration: place.duration, boundaries: boundaries),
+          let maxProbability = encoded.1.max(),
+          let maxProbabilityIndex = encoded.1.index(of: maxProbability),
+          let boundary: Durations.BinBoundary = boundaries[safe: maxProbabilityIndex] else {
+      return nil
+    }
 
     let bounds: DurationPredictionBounds
     switch boundary {
@@ -50,7 +49,7 @@ internal final class DwellDurationFeature: SketchSketchFeatureProducer {
 
     return (
       Value(place: place, boundaries: boundaries, prediction: bounds),
-      toFeature(encoded.1, date: input.date, association: place.id, tickId: input.tickId)
+      toFeature(encoded.1, date: input.date, association: place.id)
     )
   }
 

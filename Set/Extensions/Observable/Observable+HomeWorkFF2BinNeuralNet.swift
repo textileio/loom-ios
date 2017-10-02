@@ -1,5 +1,3 @@
-import RxSwift
-
 extension ObservableType where Self.E == HomeWorkFF2BinNeuralNet.E? {
   func updateSketch(labels sketch: Labels, instance: SetSDK = SetSDK.instance) -> Observable<(SketchUpdate<Label>)> {
     return self

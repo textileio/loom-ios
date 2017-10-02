@@ -1,12 +1,8 @@
 import Foundation
-import RxSwift
 
 internal final class AtPlaceContext: ContextProducer {
-  typealias E = PlaceContextState
   typealias T = PlaceNormalityFeature.Value
-
   let state: Variable<PlaceContextState?> = Variable(nil)
-
   let name: String = "atPace"
 
   func reduce(input: (PlaceNormalityFeature.Value, Feature)) -> Bool {
@@ -15,11 +11,8 @@ internal final class AtPlaceContext: ContextProducer {
 }
 
 internal final class AtPlaceEarlyContext: ContextProducer {
-  typealias E = PlaceContextState
   typealias T = PlaceNormalityFeature.Value
-
   let state: Variable<PlaceContextState?> = Variable(nil)
-
   let name: String = "atPlaceEarly"
 
   func reduce(input: (PlaceNormalityFeature.Value, Feature)) -> Bool {
@@ -29,11 +22,8 @@ internal final class AtPlaceEarlyContext: ContextProducer {
 }
 
 internal final class AtPlaceNormalTimeContext: ContextProducer {
-  typealias E = PlaceContextState
   typealias T = PlaceNormalityFeature.Value
-
   let state: Variable<PlaceContextState?> = Variable(nil)
-
   let name: String = "atPlaceNormalTime"
 
   func reduce(input: (PlaceNormalityFeature.Value, Feature)) -> Bool {
@@ -43,11 +33,8 @@ internal final class AtPlaceNormalTimeContext: ContextProducer {
 }
 
 internal final class AtPlaceLateContext: ContextProducer {
-  typealias E = PlaceContextState
   typealias T = PlaceNormalityFeature.Value
-
   let state: Variable<PlaceContextState?> = Variable(nil)
-
   let name: String = "atPlaceLate"
 
   func reduce(input: (PlaceNormalityFeature.Value, Feature)) -> Bool {
@@ -57,11 +44,8 @@ internal final class AtPlaceLateContext: ContextProducer {
 }
 
 internal final class AtPlaceNormalDurationContext: ContextProducer {
-  typealias E = PlaceContextState
   typealias T = PlaceDurationNormalityFeature.Value
-
   let state: Variable<PlaceContextState?> = Variable(nil)
-
   let name: String = "atPlaceNormalDuration"
 
   func reduce(input: (PlaceDurationNormalityFeature.Value, Feature)) -> Bool {
@@ -71,11 +55,8 @@ internal final class AtPlaceNormalDurationContext: ContextProducer {
 }
 
 internal final class AtPlaceLongerContext: ContextProducer {
-  typealias E = PlaceContextState
   typealias T = PlaceDurationNormalityFeature.Value
-
   let state: Variable<PlaceContextState?> = Variable(nil)
-
   let name: String = "atPlaceLonger"
 
   func reduce(input: (PlaceDurationNormalityFeature.Value, Feature)) -> Bool {
@@ -85,11 +66,8 @@ internal final class AtPlaceLongerContext: ContextProducer {
 }
 
 internal final class AtPlaceRarelyContext: ContextProducer {
-  typealias E = PlaceContextState
   typealias T = RankTotalDurationPercentileFeature.Value
-
   let state: Variable<PlaceContextState?> = Variable(nil)
-
   let name: String = "atPlaceRarely"
 
   func reduce(input: (RankTotalDurationPercentileFeature.Value, Feature)) -> Bool {
@@ -99,11 +77,8 @@ internal final class AtPlaceRarelyContext: ContextProducer {
 }
 
 internal final class AtPlaceSometimesContext: ContextProducer {
-  typealias E = PlaceContextState
   typealias T = RankTotalDurationPercentileFeature.Value
-
   let state: Variable<PlaceContextState?> = Variable(nil)
-
   let name: String = "atPlaceSometimes"
 
   func reduce(input: (RankTotalDurationPercentileFeature.Value, Feature)) -> Bool {
@@ -113,11 +88,8 @@ internal final class AtPlaceSometimesContext: ContextProducer {
 }
 
 internal final class AtPlaceOftenContext: ContextProducer {
-  typealias E = PlaceContextState
   typealias T = RankTotalDurationPercentileFeature.Value
-
   let state: Variable<PlaceContextState?> = Variable(nil)
-
   let name: String = "atPlaceOften"
 
   func reduce(input: (RankTotalDurationPercentileFeature.Value, Feature)) -> Bool {

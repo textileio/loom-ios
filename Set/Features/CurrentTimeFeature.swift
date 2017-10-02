@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 
 /// Current time
 internal final class CurrentTimeFeature: FeatureProducer {
@@ -16,7 +15,7 @@ internal final class CurrentTimeFeature: FeatureProducer {
 
     return (
       input.date,
-      toFeature(vector, date: input.date, tickId: input.tickId)
+      toFeature(vector, date: input.date)
     )
   }
 

@@ -301,9 +301,9 @@ extension Feature: Persistable {
 extension FeatureCollection: Persistable {
 
   internal init(persisted: RealmFeatureCollection) {
-    self.init(features: persisted.features.map { Feature(persisted: $0) },
-              created: persisted.created,
-              id: persisted.id)
+    self.init(id: persisted.id,
+              features: persisted.features.map { Feature(persisted: $0) },
+              created: persisted.created)
   }
 
   var persistableRepresentation: RealmFeatureCollection {

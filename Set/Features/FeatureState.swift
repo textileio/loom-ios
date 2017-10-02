@@ -1,5 +1,4 @@
 import UIKit
-import RxSwift
 
 internal struct FeatureProducerInput {
   let date: Date

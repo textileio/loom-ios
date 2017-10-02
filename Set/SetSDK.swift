@@ -188,7 +188,6 @@ public class SetSDK {
 
       // Send any pending context events to server
       self.uploadContextEvents {
-        print("TRIGGER DONE")
         completion()
       }
     }
@@ -677,13 +676,6 @@ public class SetSDK {
       durationNeuralNet.logs.subscribe(syncer.writer()).addDisposableTo(disposeBag)
       homeWorkNeuralNet.logs.subscribe(syncer.writer()).addDisposableTo(disposeBag)
       passThroughInterpreter.logs.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-      passThroughInterpreter.state.asObservable().subscribe(onNext: { state in
-        if let state = state {
-          print("pass through state updated with non-nil")
-        } else {
-          print("pass through state updated with nil")
-        }
-      })
       // TODO: sync labels. Issue #225
       // labelsSketchUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
 
@@ -892,15 +884,7 @@ public class SetSDK {
     homeWorkNeuralNet = HomeWorkFF2BinNeuralNet()
     homeWorkNeuralNet.initialize(with: featureManager.state, disposedBy: disposeBag)
 
-    // Create context manager
-    let stateCollection = realm.value?.object(ofType: RealmContextStateCollection.self, forPrimaryKey: "context_state")
-      .flatMap { ContextStateCollection(persisted: $0) }
-    let handlers: [ContextHandler] = realm.value?.objects(RealmContextHandler.self)
-      .map { ContextHandler(persisted: $0) } ?? []
-    contextManager = ContextManager(stateCollection: stateCollection, handlers: handlers)
-    
     // Create interpreters
-
     let eventContextData = realm.value?.object(ofType: RealmEventContextData.self, forPrimaryKey: "event_context")
       .flatMap { EventContextData(persisted: $0) }
     eventContextInterpreter = EventContextInterpreter(contextData: eventContextData)
@@ -908,6 +892,13 @@ public class SetSDK {
 
     passThroughInterpreter = PassThroughInterpreter()
     passThroughInterpreter.initialize(with: featureManager.state, disposedBy: disposeBag)
+
+    // Create context manager
+    let stateCollection = realm.value?.object(ofType: RealmContextStateCollection.self, forPrimaryKey: "context_state")
+      .flatMap { ContextStateCollection(persisted: $0) }
+    let handlers: [ContextHandler] = realm.value?.objects(RealmContextHandler.self)
+      .map { ContextHandler(persisted: $0) } ?? []
+    contextManager = ContextManager(stateCollection: stateCollection, handlers: handlers)
   }
 
   @objc private func applicationDidBecomeActive(_ notification: NSNotification) {

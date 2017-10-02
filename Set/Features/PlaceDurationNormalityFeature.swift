@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 
 /// Categorical feature that encodes if user is at a place longer than normal or not
 // TODO: Test to see if using cdf is more appropriate?
@@ -47,10 +46,10 @@ internal final class PlaceDurationNormalityFeature: SketchSketchFeatureProducer 
   }
 
   func produce(input: FeatureProducerInput) -> (Value, Feature)? {
-    guard
-      let place = input.place,
-      let histogram = source.find(byAssociation: place.id)
-      else { return nil }
+    guard let place = input.place,
+          let histogram = source.find(byAssociation: place.id) else {
+      return nil
+    }
 
     let quantile: Double = histogram.quantiles(0.95) ?? 0.0
     let state: Value
@@ -63,7 +62,7 @@ internal final class PlaceDurationNormalityFeature: SketchSketchFeatureProducer 
 
     return (
       state,
-      toFeature(vector, date: input.date, association: place.id, tickId: input.tickId)
+      toFeature(vector, date: input.date, association: place.id)
     )
   }
 

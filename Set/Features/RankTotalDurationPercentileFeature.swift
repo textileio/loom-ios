@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 
 /// Rank of inbound transitions relative to all other places
 internal final class RankTotalDurationPercentileFeature: SketchSketchFeatureProducer {
@@ -51,10 +50,10 @@ internal final class RankTotalDurationPercentileFeature: SketchSketchFeatureProd
   }
 
   func produce(input: FeatureProducerInput) -> (Value, Feature)? {
-    guard
-      let place = input.place,
-      let percentile = source.rankTotalDurationPercentile(forId: place.id, limitTo: 20)
-      else { return nil }
+    guard let place = input.place,
+          let percentile = source.rankTotalDurationPercentile(forId: place.id, limitTo: 20) else {
+      return nil
+    }
 
     let state: Value
     if percentile < 0.25 {
@@ -67,7 +66,7 @@ internal final class RankTotalDurationPercentileFeature: SketchSketchFeatureProd
 
     return (
       state,
-      toFeature([percentile], date: input.date, association: place.id, tickId: input.tickId)
+      toFeature([percentile], date: input.date, association: place.id)
     )
   }
 

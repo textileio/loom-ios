@@ -1,10 +1,10 @@
 import Foundation
-import RxSwift
 import RealmSwift
 
 internal final class DurationFF5BinNeuralNet: NeuralNet, FeatureInterpreter, InterpreterLogSyncer, InterpreterLogValidator {
   typealias T = DurationPredictionBounds
   typealias V = DwellDurationFeature.Value
+  typealias I = (DwellDurationFeature.Value, FeatureCollection) // This will get nicer in Swift 4
   typealias R = DwellSummary
 
   let state: Variable<(DurationPredictionBounds, Feature)?> = Variable(nil)
@@ -38,8 +38,7 @@ internal final class DurationFF5BinNeuralNet: NeuralNet, FeatureInterpreter, Int
   func interpret(input: DwellDurationFeature.Value, output: [Double]) -> (DurationPredictionBounds?, String?) {
     guard let max = output.max(),
           let hot = output.index(of: max),
-          let boundary: Durations.BinBoundary = input.boundaries[safe: hot]
-      else {
+          let boundary: Durations.BinBoundary = input.boundaries[safe: hot] else {
       return (nil, nil)
     }
 
@@ -71,8 +70,7 @@ internal final class DurationFF5BinNeuralNet: NeuralNet, FeatureInterpreter, Int
             let max = output.vector.max(),
             let selectedBin = output.vector.index(of: max),
             let validationData = log.validationData,
-            let initialDuration = validationData[safe: 1]
-        else {
+            let initialDuration = validationData[safe: 1] else {
         continue
       }
 

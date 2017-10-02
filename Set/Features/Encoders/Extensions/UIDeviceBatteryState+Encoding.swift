@@ -19,8 +19,7 @@ extension UIDeviceBatteryState: CustomStringConvertible, EncodableEnum {
       UIDeviceBatteryState.unknown.description,
       UIDeviceBatteryState.unplugged.description,
       UIDeviceBatteryState.charging.description,
-      UIDeviceBatteryState.full.description,
-      "level"
+      UIDeviceBatteryState.full.description
     ]
   }
   var value: Int { return self.rawValue }

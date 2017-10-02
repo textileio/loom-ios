@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 import RealmSwift
 
 internal protocol InterpreterLogSyncer {
@@ -28,16 +27,16 @@ extension InterpreterLogValidator {
 
 internal protocol FeatureInterpreter: FeatureProducer {
   associatedtype V
-  typealias I = (V, FeatureCollection)
   func initialize(with featureState: FeatureState, disposedBy: DisposeBag)
   func interpret(input: V, output: [Double]) -> (T?, String?)
-  func getVector(withCollection collection: FeatureCollection) -> [Double]?
+  func getHeader(collection: FeatureCollection) -> [String]
+  func getVector(collection: FeatureCollection) -> [Double]?
   func getValidationData(input: V) -> [Double]?
   func sync(update: SketchUpdate<InterpreterLog>)
   func save(update: SketchUpdate<InterpreterLog>)
 }
 
-extension FeatureInterpreter where E == (T, Feature), I == (V, FeatureCollection) {
+extension FeatureInterpreter where E == (T, Feature) {
 
   func input(_ features: Observable<Feature?>..., withValue value: Observable<V?>, disposedBy: DisposeBag) {
     Observable.combineLatest(features)
@@ -50,6 +49,9 @@ extension FeatureInterpreter where E == (T, Feature), I == (V, FeatureCollection
           return nil
         }
         return self?.produce(input: input)
+      }
+      .filter { [weak self] state in
+        return !(self?.state.value == nil && state == nil)
       }
       .bind(to: state)
       .disposed(by: disposedBy)
@@ -67,6 +69,9 @@ extension FeatureInterpreter where E == (T, Feature), I == (V, FeatureCollection
         }
         return self?.produce(input: input)
       }
+      .filter { [weak self] state in
+        return !(self?.state.value == nil && state == nil)
+      }
       .bind(to: state)
       .disposed(by: disposedBy)
   }
@@ -79,7 +84,7 @@ extension FeatureInterpreter where E == (T, Feature), I == (V, FeatureCollection
     }
     let tickId: String = items.first?.tickId ?? UUID().uuidString
     let filtered: [Feature] = items.filter { !$0.placeHolder }
-    let collection: FeatureCollection = FeatureCollection(features: filtered, id: tickId)
+    let collection: FeatureCollection = FeatureCollection(id: tickId, features: filtered)
     return (value, collection)
   }
 
@@ -92,7 +97,8 @@ extension FeatureInterpreter where E == (T, Feature), I == (V, FeatureCollection
   }
 
   func produce(input: (V, FeatureCollection)) -> (T, Feature)? {
-    guard let vector = getVector(withCollection: input.1) else {
+    tickId = input.1.id
+    guard let vector = getVector(collection: input.1) else {
       return nil
     }
     let value = interpret(input: input.0, output: vector)
@@ -100,7 +106,8 @@ extension FeatureInterpreter where E == (T, Feature), I == (V, FeatureCollection
       return nil
     }
 
-    let feature: Feature = toFeature(vector, date: input.1.created, association: value.1, tickId: input.1.id)
+    let header: [String] = getHeader(collection: input.1)
+    let feature: Feature = toFeature(vector, header: header, date: input.1.created, association: value.1)
     let validationData: [Double]? = getValidationData(input: input.0)
     let log = InterpreterLog(name: name, created: feature.created, input: input.1, output: feature, validationData: validationData)
 
@@ -112,8 +119,12 @@ extension FeatureInterpreter where E == (T, Feature), I == (V, FeatureCollection
     return (state, feature)
   }
 
-  func getVector(withCollection collection: FeatureCollection) -> [Double]? {
-    return collection.toVector()
+  func getHeader(collection: FeatureCollection) -> [String] {
+    return header
+  }
+
+  func getVector(collection: FeatureCollection) -> [Double]? {
+    return collection.getVector()
   }
 
   func getValidationData(input: V) -> [Double]? {
@@ -125,14 +136,14 @@ extension FeatureInterpreter where E == (T, Feature), I == (V, FeatureCollection
   func save(update: SketchUpdate<InterpreterLog>) {}
 }
 
-extension FeatureInterpreter where E == (T, Feature), I == (V, FeatureCollection), Self: InterpreterLogSyncer {
+extension FeatureInterpreter where E == (T, Feature), Self: InterpreterLogSyncer {
 
   func sync(update: SketchUpdate<InterpreterLog>) {
     latestLog.value = update
   }
 }
 
-extension FeatureInterpreter where E == (T, Feature), I == (V, FeatureCollection), Self: InterpreterLogValidator {
+extension FeatureInterpreter where E == (T, Feature), Self: InterpreterLogValidator {
 
   func save(update: SketchUpdate<InterpreterLog>) {
     latestUpdate.value = update
@@ -157,10 +168,10 @@ extension FeatureInterpreter where E == (T, Feature), I == (V, FeatureCollection
   }
 }
 
-extension FeatureInterpreter where E == (T, Feature), I == (V, FeatureCollection), Self: NeuralNet, Self: InterpreterLogValidator {
+extension FeatureInterpreter where E == (T, Feature), Self: NeuralNet, Self: InterpreterLogValidator {
 
-  func getVector(withCollection collection: FeatureCollection) -> [Double]? {
-    let input = collection.toVector(withMask: configuration.mask)
+  func getVector(collection: FeatureCollection) -> [Double]? {
+    let input = collection.getVector(mask: configuration.mask)
     let result = model.predict(input: [input])
     return result.last
   }
@@ -170,7 +181,7 @@ extension FeatureInterpreter where E == (T, Feature), I == (V, FeatureCollection
     var targets: [[Double]] = []
     for log in logs {
       guard let output = log.output else { continue }
-      inputs.append(log.input.toVector(withMask: configuration.mask.flatMap { $0 }))
+      inputs.append(log.input.getVector(mask: configuration.mask.flatMap { $0 }))
       targets.append(log.correction?.vector ?? output.vector)
     }
     return (inputs, targets)

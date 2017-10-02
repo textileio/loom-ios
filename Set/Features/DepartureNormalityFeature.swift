@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 
 /// Categorical feature that encodes if a user has departed earlier, as normal, or later than normal
 // TODO: Should probably test this for edge cases that might wraparound?
@@ -52,10 +51,10 @@ internal final class DepartureNormalityFeature: SketchSketchFeatureProducer {
   }
 
   func produce(input: FeatureProducerInput) -> (Value, Feature)? {
-    guard
-      let trip = input.trip,
-      let histogram = source.find(byAssociation: trip.startId)
-      else { return nil }
+    guard let trip = input.trip,
+          let histogram = source.find(byAssociation: trip.startId) else {
+      return nil
+    }
 
     let value: Double = source.valueOf(input.date, inTimeZone: histogram.timeZone)
     let probability: Double = histogram.cdf(value)
@@ -71,7 +70,7 @@ internal final class DepartureNormalityFeature: SketchSketchFeatureProducer {
 
     return (
       state,
-      toFeature(vector, date: input.date, association: trip.startId, tickId: input.tickId)
+      toFeature(vector, date: input.date, association: trip.startId)
     )
   }
 

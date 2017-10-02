@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 
 /// Categorical feature that encodes if a user has arrived earlier, as normal, or later than normal
 // TODO: Should probably test this for edge cases that might wraparound?
@@ -19,10 +18,10 @@ internal final class ArrivalNormalityFeature: SketchSketchFeatureProducer {
   }
 
   func produce(input: FeatureProducerInput) -> (PlaceNormalityFeature.Value, Feature)? {
-    guard
-      let place = input.place,
-      let histogram = source.find(byAssociation: place.id)
-      else { return nil }
+    guard let place = input.place,
+          let histogram = source.find(byAssociation: place.id) else {
+      return nil
+    }
 
     let value: Double = source.valueOf(place.start, inTimeZone: histogram.timeZone)
     let probability: Double = histogram.cdf(value)
@@ -38,7 +37,7 @@ internal final class ArrivalNormalityFeature: SketchSketchFeatureProducer {
 
     return (
       state,
-      toFeature(vector, date: input.date, association: place.id, tickId: input.tickId)
+      toFeature(vector, date: input.date, association: place.id)
     )
   }
 

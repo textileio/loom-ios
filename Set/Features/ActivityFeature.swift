@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 
 /// 1-hot encoded ActivityType
 internal final class ActivityFeature: FeatureProducer {
@@ -14,14 +13,14 @@ internal final class ActivityFeature: FeatureProducer {
   func produce(input: FeatureProducerInput) -> (ActivityType, Feature)? {
     // TODO: Grabbing latest activity records doesn't seem to work, forcing a query won't
     // work either since that method is async
-    guard
-      let latestRecord = SetSDK.instance.configuration.activityRecordProvider.activityRecords.last
-      else { return nil }
+    guard let latestRecord = SetSDK.instance.configuration.activityRecordProvider.activityRecords.last else {
+      return nil
+    }
     let vector: [Double] = latestRecord.activity.encode()
 
     return (
       latestRecord.activity,
-      toFeature(vector, date: input.date, tickId: input.tickId)
+      toFeature(vector, date: input.date)
     )
   }
 

@@ -1,14 +1,26 @@
 import Foundation
 import CoreLocation
 
-internal protocol ContextProducer: Producer {
+internal protocol ContextProducer: StateProducer {
   associatedtype T
-  typealias I = (T, Feature)
   func set(state: E?) -> Self
-  func reduce(input: (T, Feature)) -> Bool
+  func reduce(input: I) -> Bool
 }
 
 extension ContextProducer {
+
+  func input(_ input: Variable<I?>, disposedBy: DisposeBag) -> Self {
+    input.asObservable()
+      .map { [weak self] input -> E? in
+        guard let input = input else {
+          return nil
+        }
+        return self?.produce(input: input)
+      }
+      .bind(to: state)
+      .disposed(by: disposedBy)
+    return self
+  }
 
   func set(state: E?) -> Self {
     self.state.value = state

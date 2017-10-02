@@ -1,12 +1,8 @@
 import Foundation
-import RxSwift
 
 internal final class WeekendContext: ContextProducer {
-  typealias E = ContextState
   typealias T = Bool
-
   let state: Variable<ContextState?> = Variable(nil)
-
   let name: String = "weekend"
 
   func reduce(input: (Bool, Feature)) -> Bool {
@@ -15,11 +11,8 @@ internal final class WeekendContext: ContextProducer {
 }
 
 internal final class MorningContext: ContextProducer {
-  typealias E = ContextState
   typealias T = PartOfDayFeature.Value
-
   let state: Variable<ContextState?> = Variable(nil)
-
   let name: String = PartOfDayFeature.Value.morning.description
 
   func reduce(input: (PartOfDayFeature.Value, Feature)) -> Bool {
@@ -29,11 +22,8 @@ internal final class MorningContext: ContextProducer {
 }
 
 internal final class AfternoonContext: ContextProducer {
-  typealias E = ContextState
   typealias T = PartOfDayFeature.Value
-
   let state: Variable<ContextState?> = Variable(nil)
-
   let name: String = PartOfDayFeature.Value.afternoon.description
 
   func reduce(input: (PartOfDayFeature.Value, Feature)) -> Bool {
@@ -43,11 +33,8 @@ internal final class AfternoonContext: ContextProducer {
 }
 
 internal final class EveningContext: ContextProducer {
-  typealias E = ContextState
   typealias T = PartOfDayFeature.Value
-
   let state: Variable<ContextState?> = Variable(nil)
-
   let name: String = PartOfDayFeature.Value.evening.description
 
   func reduce(input: (PartOfDayFeature.Value, Feature)) -> Bool {
@@ -57,11 +44,8 @@ internal final class EveningContext: ContextProducer {
 }
 
 internal final class NightContext: ContextProducer {
-  typealias E = ContextState
   typealias T = PartOfDayFeature.Value
-
   let state: Variable<ContextState?> = Variable(nil)
-
   let name: String = PartOfDayFeature.Value.night.description
 
   func reduce(input: (PartOfDayFeature.Value, Feature)) -> Bool {

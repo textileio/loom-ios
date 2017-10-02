@@ -144,7 +144,6 @@ internal final class ContextManager: Updatable {
 
   /// Generate current state from core and model output features.
   func update() {
-    print("context updating !!!!!!")
     state.update()
     matchHandlers()
   }

@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 import UIKit
 
 /// 1-hot encoded UIDeviceBatteryState
@@ -10,10 +9,9 @@ internal final class BatteryFeature: FeatureProducer {
   var tickId: String?
 
   let name = "battery"
-  let header = UIDeviceBatteryState.header
+  let header = UIDeviceBatteryState.header + ["level"]
 
   func produce(input: FeatureProducerInput) -> (UIDeviceBatteryState, Feature)? {
-    print("battery feature updated")
     let originalStatus = UIDevice.current.isBatteryMonitoringEnabled
     UIDevice.current.isBatteryMonitoringEnabled = true
     let state: UIDeviceBatteryState = UIDevice.current.batteryState
@@ -23,7 +21,7 @@ internal final class BatteryFeature: FeatureProducer {
 
     return (
       state,
-      toFeature(vector, date: input.date, tickId: input.tickId)
+      toFeature(vector, date: input.date)
     )
   }
 

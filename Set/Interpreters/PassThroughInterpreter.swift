@@ -1,45 +1,20 @@
 import Foundation
-import RxSwift
 
 internal final class PassThroughInterpreter: FeatureInterpreter, InterpreterLogSyncer {
   typealias T = Date
   typealias V = Date
+  typealias I = (Date, FeatureCollection) // This will get nicer in Swift 4
 
   let state: Variable<(Date, Feature)?> = Variable(nil)
   var tickId: String?
 
   let name = "passThrough"
-  var header: [String] = []
+  let header: [String] = []
 
   lazy private(set) var logs: Observable<SketchUpdate<InterpreterLog>> = self.latestLog.filterAndShare()
   let latestLog: Variable<SketchUpdate<InterpreterLog>?> = Variable(nil)
 
   func initialize(with featureState: FeatureState, disposedBy: DisposeBag) {
-    header.append(contentsOf: featureState.activity.header)
-    header.append(contentsOf: featureState.activity.header)
-    header.append(contentsOf: featureState.application.header)
-    header.append(contentsOf: featureState.arrivalNormality.header)
-    header.append(contentsOf: featureState.battery.header)
-    header.append(contentsOf: featureState.checkInOccurrences.header)
-    header.append(contentsOf: featureState.checkOutOccurrences.header)
-    header.append(contentsOf: featureState.currentTime.header)
-    header.append(contentsOf: featureState.daytimeOccurrenceProportion.header)
-    header.append(contentsOf: featureState.departureNormality.header)
-    header.append(contentsOf: featureState.dwellDuration.header)
-    header.append(contentsOf: featureState.dwellStart.header)
-    header.append(contentsOf: featureState.elevenToThreeProportion.header)
-    header.append(contentsOf: featureState.isWeekend.header)
-    header.append(contentsOf: featureState.medianDwellTime.header)
-    header.append(contentsOf: featureState.nineToFiveProportion.header)
-    header.append(contentsOf: featureState.partOfDay.header)
-    header.append(contentsOf: featureState.placeDurationNormality.header)
-    header.append(contentsOf: featureState.placeRankInboundTransitionsPercentile.header)
-    header.append(contentsOf: featureState.rankTotalDurationPercentile.header)
-    header.append(contentsOf: featureState.placeRankOutboundTransitionsPercentile.header)
-    header.append(contentsOf: featureState.placeNormality.header)
-    header.append(contentsOf: featureState.weekdayOccurrenceProportion.header)
-    header.append(contentsOf: featureState.wifi.header)
-
     input(featureState.activity.feature(require: false),
           featureState.application.feature(require: false),
           featureState.arrivalNormality.feature(require: false),
@@ -71,6 +46,7 @@ internal final class PassThroughInterpreter: FeatureInterpreter, InterpreterLogS
     return (input, nil)
   }
 
+  func getHeader(collection: FeatureCollection) -> [String] {
+    return collection.getHeader()
+  }
 }
-
-

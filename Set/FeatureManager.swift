@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 import CoreLocation
 
 internal final class FeatureManager: Updatable {

@@ -1,5 +1,4 @@
 import Foundation
-import RxSwift
 
 internal final class HomeWorkFF2BinNeuralNet: NeuralNet, FeatureInterpreter, InterpreterLogSyncer {
 
@@ -11,6 +10,7 @@ internal final class HomeWorkFF2BinNeuralNet: NeuralNet, FeatureInterpreter, Int
 
   typealias T = Value
   typealias V = CurrentPlace
+  typealias I = (CurrentPlace, FeatureCollection) // This will get nicer in Swift 4
 
   let state: Variable<(Value, Feature)?> = Variable(nil)
   var tickId: String?
@@ -36,8 +36,7 @@ internal final class HomeWorkFF2BinNeuralNet: NeuralNet, FeatureInterpreter, Int
 
   func interpret(input: CurrentPlace, output: [Double]) -> (Value?, String?) {
     guard let home = output[safe: 0],
-          let work = output[safe: 1]
-      else {
+          let work = output[safe: 1] else {
       return (nil, nil)
     }
 

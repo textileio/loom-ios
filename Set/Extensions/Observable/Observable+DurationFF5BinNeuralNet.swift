@@ -1,5 +1,3 @@
-import RxSwift
-
 extension ObservableType where Self.E == GPSDwellSummary {
   func validate(net: DurationFF5BinNeuralNet) -> Observable<Void> {
     return self
