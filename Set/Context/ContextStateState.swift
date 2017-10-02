@@ -220,7 +220,7 @@ internal final class ContextStateState: Updatable {
       return true
 
     case .optimized(let event):
-      guard let prediction = instance.eventContext.state.value?.0 else {
+      guard let prediction = instance.eventContextInterpreter.state.value?.0 else {
         return false
       }
       return prediction.events.contains(event)

@@ -6,6 +6,7 @@ internal final class ActivityFeature: FeatureProducer {
   typealias T = ActivityType
 
   let state: Variable<(ActivityType, Feature)?> = Variable(nil)
+  var tickId: String?
 
   let name = "activity"
   let header = ActivityType.header

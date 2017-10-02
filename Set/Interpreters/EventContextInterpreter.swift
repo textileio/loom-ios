@@ -1,11 +1,12 @@
 import Foundation
 import RxSwift
 
-internal final class EventContext: FeatureInterpreter {
+internal final class EventContextInterpreter: FeatureInterpreter {
   typealias T = EventPrediction
   typealias V = String
 
   let state: Variable<(EventPrediction, Feature)?> = Variable(nil)
+  var tickId: String?
 
   let name = "eventPrediction"
   let header: [String] = Date.header + PartOfDayFeature.Value.header

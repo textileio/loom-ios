@@ -50,6 +50,7 @@ internal final class PartOfDayFeature: FeatureProducer {
   typealias T = Value
 
   let state: Variable<(Value, Feature)?> = Variable(nil)
+  var tickId: String?
 
   let name = "partOfDay"
   let header = Value.header

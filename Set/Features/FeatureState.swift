@@ -99,5 +99,4 @@ internal final class FeatureState {
   func update(input: FeatureProducerInput) {
     self.input.value = input
   }
-
 }

@@ -1,7 +1,7 @@
 import CoreLocation
 import RxSwift
 
-class Visits: NSObject, VisitsProvider {
+internal final class Visits: NSObject, VisitsProvider {
 
   lazy private(set) var enabled: Observable<Bool> = self.enabledVariable
     .asObservable()

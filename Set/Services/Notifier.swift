@@ -1,7 +1,7 @@
 import Foundation
 import UserNotifications
 
-class Notifier: NSObject {
+internal final class Notifier: NSObject {
 
   override init() {
     super.init()

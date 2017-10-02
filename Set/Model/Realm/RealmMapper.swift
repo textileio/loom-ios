@@ -4,7 +4,7 @@ import RealmSwift
 import RxSwift
 import CoreMotion
 
-protocol Persistable {
+internal protocol Persistable {
   associatedtype PersistableType: Object
   var persistableRepresentation: PersistableType { get }
   init(persisted: PersistableType)
@@ -1531,7 +1531,7 @@ extension ContextEvent: Persistable {
   }
 }
 
-struct RealmMapper {
+internal struct RealmMapper {
   var realm: Realm
 
   init(realm: Realm) {

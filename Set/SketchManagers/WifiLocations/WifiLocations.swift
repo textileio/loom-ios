@@ -1,7 +1,7 @@
 import Foundation
 import RxSwift
 
-class WifiLocations: Sketch {
+internal final class WifiLocations: Sketch {
 
   /// String identifier
   var id: String

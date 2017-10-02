@@ -2,26 +2,26 @@ import Foundation
 import RealmSwift
 import RxSwift
 
-enum SyncActionType: String {
+internal enum SyncActionType: String {
   case create
   case update
   case delete
 }
 
-enum SyncableType: String {
+internal enum SyncableType: String {
   case transitionLog
   case place
   case netLog
   case wifiLocation
 }
 
-protocol Syncable {
+internal protocol Syncable {
   static var type: SyncableType { get }
   var association: String { get }
   func toString() -> String?
 }
 
-class SyncAction: Object {
+internal final class SyncAction: Object {
   dynamic var id: String = UUID().uuidString
   dynamic var association: String = ""
   dynamic var type: String = ""
@@ -187,7 +187,7 @@ extension WifiLocation: Syncable {
   }
 }
 
-struct RealmSyncer {
+internal struct RealmSyncer {
   var realm: Realm
 
   init(realm: Realm) {
@@ -247,5 +247,4 @@ struct RealmSyncer {
       }
     }
   }
-
 }

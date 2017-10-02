@@ -2,7 +2,7 @@ import Foundation
 import CoreMotion
 import RxSwift
 
-class ProductionActivityRecordProvider: ActivityRecordProvider {
+internal final class ProductionActivityRecordProvider: ActivityRecordProvider {
 
   var activityRecords: [ActivityRecord] = []
 
@@ -90,7 +90,7 @@ class ProductionActivityRecordProvider: ActivityRecordProvider {
   }
 }
 
-extension CMMotionActivity {
+internal extension CMMotionActivity {
   func toActivityRecord() -> ActivityRecord {
     return ActivityRecord(
       stationary: stationary,

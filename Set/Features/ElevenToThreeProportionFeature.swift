@@ -8,6 +8,7 @@ internal final class ElevenToThreeProportionFeature: SketchSketchFeatureProducer
   let source: Occurrences
 
   let state: Variable<(Double, Feature)?> = Variable(nil)
+  var tickId: String?
 
   let name = "elevenToThreeProportion"
   let header = ["proportion"]

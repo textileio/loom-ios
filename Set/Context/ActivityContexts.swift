@@ -10,6 +10,7 @@ internal final class StationaryContext: ContextProducer {
   let name: String = "stationary"
 
   func reduce(input: (ActivityType, Feature)) -> Bool {
+    print("updating stationary context")
     guard case .stationary = input.0 else { return false }
     return true
   }

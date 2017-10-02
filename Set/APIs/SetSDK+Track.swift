@@ -7,8 +7,8 @@ public extension SetSDK {
           SetSDK.instance.running else {
       return
     }
-    SetSDK.instance.eventContext.add(event: event)
     SetSDK.instance.customEventsSketch.add(event: event, date: date)
+    SetSDK.instance.eventContextInterpreter.add(event: event)
   }
 
   public static func stats(event: String) -> EventStats {

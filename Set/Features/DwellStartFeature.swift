@@ -6,6 +6,7 @@ internal final class DwellStartFeature: FeatureProducer {
   typealias T = CurrentPlace
 
   let state: Variable<(CurrentPlace, Feature)?> = Variable(nil)
+  var tickId: String?
 
   let name = "dwellStart"
   let header = Date.header

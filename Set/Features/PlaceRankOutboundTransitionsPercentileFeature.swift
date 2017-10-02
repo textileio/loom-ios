@@ -8,6 +8,7 @@ internal final class PlaceRankOutboundTransitionsPercentileFeature: SketchFeatur
   let source: Transitions
 
   let state: Variable<(Double, Feature)?> = Variable(nil)
+  var tickId: String?
 
   let name = "placeRankOutboundTransitionsPercentile"
   let header = ["percentile"]

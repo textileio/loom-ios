@@ -8,6 +8,7 @@ internal final class DurationFF5BinNeuralNet: NeuralNet, FeatureInterpreter, Int
   typealias R = DwellSummary
 
   let state: Variable<(DurationPredictionBounds, Feature)?> = Variable(nil)
+  var tickId: String?
 
   lazy private(set) var updates: Observable<SketchUpdate<InterpreterLog>> = self.latestUpdate.filterAndShare()
   let latestUpdate: Variable<SketchUpdate<InterpreterLog>?> = Variable(nil)

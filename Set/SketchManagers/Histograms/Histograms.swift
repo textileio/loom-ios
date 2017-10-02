@@ -1,7 +1,7 @@
 import Foundation
 import RxSwift
 
-protocol Histograms: SketchSketch {
+internal protocol Histograms: SketchSketch {
   /// Collection of occurence histograms
   var histograms: Set<Histogram> { get set }
 }

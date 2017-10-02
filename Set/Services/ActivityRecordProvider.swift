@@ -2,7 +2,7 @@ import Foundation
 import RxSwift
 import CoreMotion
 
-struct ActivityRecord: Sketchable {
+internal struct ActivityRecord: Sketchable {
 
   static func ==(lhs: ActivityRecord, rhs: ActivityRecord) -> Bool {
     return lhs.id == rhs.id
@@ -67,7 +67,7 @@ struct ActivityRecord: Sketchable {
   }
 }
 
-protocol ActivityRecordProvider: Updatable {
+internal protocol ActivityRecordProvider: Updatable {
   /// The cache of Activity records that can be set to reflect persisted data
   var activityRecords: [ActivityRecord] { get set }
 

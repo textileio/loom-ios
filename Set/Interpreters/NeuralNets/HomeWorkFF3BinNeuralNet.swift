@@ -13,6 +13,7 @@ internal final class HomeWorkFF2BinNeuralNet: NeuralNet, FeatureInterpreter, Int
   typealias V = CurrentPlace
 
   let state: Variable<(Value, Feature)?> = Variable(nil)
+  var tickId: String?
 
   lazy private(set) var logs: Observable<SketchUpdate<InterpreterLog>> = self.latestLog.filterAndShare()
   let latestLog: Variable<SketchUpdate<InterpreterLog>?> = Variable(nil)

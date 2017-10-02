@@ -18,6 +18,7 @@ internal protocol FeatureProducer: Producer, FeatureConfiguration {
   associatedtype T
   typealias E = (T, Feature)
   typealias I = FeatureProducerInput
+  var tickId: String? { get set }
 }
 
 extension FeatureProducer where E == (T, Feature) {
@@ -29,14 +30,21 @@ extension FeatureProducer where E == (T, Feature) {
       }
   }
 
-  func feature() -> Observable<Feature?> {
+  func feature(require: Bool = true) -> Observable<Feature?> {
     return state.asObservable()
-      .map { value in
-        return value?.1
+      .map { [weak self] value in
+        if require || value?.1 != nil {
+          return value?.1
+        }
+        guard let tickId = self?.tickId else {
+          return nil
+        }
+        return Feature.placeHolder(tickId: tickId)
       }
   }
 
   func toFeature(_ vector: [Double], date: Date, association: String? = nil, tickId: String) -> Feature {
+    self.tickId = tickId
     return Feature(name: name, created: date, header: header, vector: vector, version: version, association: association, tickId: tickId)
   }
 }

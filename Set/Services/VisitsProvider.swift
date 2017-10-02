@@ -1,7 +1,7 @@
 import CoreLocation
 import RxSwift
 
-struct VisitsEvent: CustomStringConvertible {
+internal struct VisitsEvent: CustomStringConvertible {
   let action: VisitsAction
   let coordinate: CLLocationCoordinate2D
   let horizontalAccuracy: CLLocationAccuracy
@@ -11,14 +11,14 @@ struct VisitsEvent: CustomStringConvertible {
   }
 }
 
-protocol VisitsProvider {
+internal protocol VisitsProvider {
   var enabled: Observable<Bool> { get }
   var events: Observable<VisitsEvent> { get }
   func start()
   func stop()
 }
 
-protocol VisitsSimulation: VisitsProvider {
+internal protocol VisitsSimulation: VisitsProvider {
   func resetData()
   func simulate() -> Bool
 }

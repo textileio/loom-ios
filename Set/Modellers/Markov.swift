@@ -1,7 +1,7 @@
 import Foundation
 import CoreLocation
 
-public struct MarkovPrediction {
+internal struct MarkovPrediction {
   let leftId: String?
   let rightId: String
   let arrival: DatePrediction
@@ -17,7 +17,7 @@ public struct MarkovPrediction {
   }
 }
 
-struct ModelMatrixRow {
+internal struct ModelMatrixRow {
   var leftId: String
   var rightId: String
   var knownTransitions: Int
@@ -74,7 +74,7 @@ struct ModelMatrixRow {
   }
 }
 
-extension SetSDK {
+internal extension SetSDK {
 
   func roundTimeUpToWhole(_ time: Date, minutes: Int = 15) -> Date {
     // This section just makes the api always give back whole 5 minute dates

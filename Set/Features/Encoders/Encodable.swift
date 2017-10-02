@@ -1,12 +1,12 @@
 import Foundation
 
-protocol Encodable {
+internal protocol Encodable {
   var length: Int { get }
   var hotBinIndex: Int { get }
   func encode() -> [Double]
 }
 
-protocol EncodableEnum: Encodable {
+internal protocol EncodableEnum: Encodable {
   associatedtype T
   var value: T { get }
   static var header: [String] { get }
