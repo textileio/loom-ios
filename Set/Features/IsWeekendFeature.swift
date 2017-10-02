@@ -6,6 +6,7 @@ internal final class IsWeekendFeature: FeatureProducer {
   typealias T = Bool
 
   let state: Variable<(Bool, Feature)?> = Variable(nil)
+  var tickId: String?
 
   let name = "isWeekend"
   let header = ["weekend"]

@@ -6,6 +6,7 @@ internal final class WifiFeature: FeatureProducer {
   typealias T = WifiLocationState.WifiState
 
   let state: Variable<(WifiLocationState.WifiState, Feature)?> = Variable(nil)
+  var tickId: String?
 
   let name = "wifi"
   let header = WifiLocationState.WifiState.header

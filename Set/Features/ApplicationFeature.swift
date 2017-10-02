@@ -7,6 +7,7 @@ internal final class ApplicationFeature: FeatureProducer {
   typealias T = UIApplicationState
 
   let state: Variable<(UIApplicationState, Feature)?> = Variable(nil)
+  var tickId: String?
 
   let name = "application"
   let header = UIApplicationState.header

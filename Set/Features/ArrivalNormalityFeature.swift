@@ -9,6 +9,7 @@ internal final class ArrivalNormalityFeature: SketchSketchFeatureProducer {
   let source: Occurrences
 
   let state: Variable<(PlaceNormalityFeature.Value, Feature)?> = Variable(nil)
+  var tickId: String?
 
   let name = "arrivalNormality"
   let header = PlaceNormalityFeature.Value.header

@@ -6,6 +6,7 @@ internal final class EventContextInterpreter: FeatureInterpreter {
   typealias V = String
 
   let state: Variable<(EventPrediction, Feature)?> = Variable(nil)
+  var tickId: String?
 
   let name = "eventPrediction"
   let header: [String] = Date.header + PartOfDayFeature.Value.header
@@ -31,7 +32,7 @@ internal final class EventContextInterpreter: FeatureInterpreter {
 
   func initialize(with featureState: FeatureState, disposedBy: DisposeBag) {
     input(event.asObservable(),
-          withRequiredFeatures:
+          withFeatures:
           featureState.currentTime.feature(),
           featureState.partOfDay.feature(),
           disposedBy: disposedBy)

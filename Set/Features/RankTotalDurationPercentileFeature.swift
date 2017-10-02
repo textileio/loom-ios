@@ -41,6 +41,7 @@ internal final class RankTotalDurationPercentileFeature: SketchSketchFeatureProd
   let source: Durations
 
   let state: Variable<(Value, Feature)?> = Variable(nil)
+  var tickId: String?
 
   let name = "rankTotalDurationPercentile"
   let header = ["percentile"]

@@ -37,6 +37,7 @@ internal final class PlaceDurationNormalityFeature: SketchSketchFeatureProducer 
   let source: Durations
 
   let state: Variable<(Value, Feature)?> = Variable(nil)
+  var tickId: String?
 
   let name = "placeDurationNormality"
   let header = Value.header

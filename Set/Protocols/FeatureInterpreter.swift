@@ -39,54 +39,56 @@ internal protocol FeatureInterpreter: FeatureProducer {
 
 extension FeatureInterpreter where E == (T, Feature), I == (V, FeatureCollection) {
 
-  func input(_ drivers: Observable<Feature?>..., withValue value: Observable<V?>, requireAllDrivers: Bool = true, disposedBy: DisposeBag) {
-    Observable.combineLatest(drivers)
+  func input(_ features: Observable<Feature?>..., withValue value: Observable<V?>, disposedBy: DisposeBag) {
+    Observable.combineLatest(features)
       .withLatestFrom(value) { $0 }
       .filter { [weak self] features, _ in
         self?.fromSameTick(features) ?? false
       }
       .map { [weak self] features, value -> (T, Feature)? in
-        let filtered: [Feature] = features.flatMap { $0 }
-        guard let `self` = self,
-              let value = value,
-              !requireAllDrivers || features.count == filtered.count else {
+        guard let input = self?.getInput(value, features) else {
           return nil
         }
-        let tickId: String = filtered.first?.tickId ?? UUID().uuidString
-        let collection: FeatureCollection = FeatureCollection(features: filtered, id: tickId)
-        return self.produce(input: (value, collection))
+        return self?.produce(input: input)
       }
       .bind(to: state)
       .disposed(by: disposedBy)
   }
 
-  func input(_ driver: Observable<V?>, withRequiredFeatures features: Observable<Feature?>..., disposedBy: DisposeBag) {
-    driver.asObservable()
+  func input(_ value: Observable<V?>, withFeatures features: Observable<Feature?>..., disposedBy: DisposeBag) {
+    value.asObservable()
       .withLatestFrom(Observable.combineLatest(features)) { $0 }
-      .map { [weak self] driver, features -> (T, Feature)? in
-        let filtered: [Feature] = features.flatMap { $0 }
-        guard let driver = driver,
-              features.count == filtered.count else {
+      .filter { [weak self] _, features in
+        self?.fromSameTick(features) ?? false
+      }
+      .map { [weak self] value, features -> (T, Feature)? in
+        guard let input = self?.getInput(value, features) else {
           return nil
         }
-        let collection: FeatureCollection = FeatureCollection(features: filtered)
-        return self?.produce(input: (driver, collection))
+        return self?.produce(input: input)
       }
       .bind(to: state)
       .disposed(by: disposedBy)
   }
 
-  // Returns whether or not all features are from the same tick
+  func getInput(_ value: V?, _ features: [Feature?]) -> (V, FeatureCollection)? {
+    let items: [Feature] = features.flatMap { $0 }
+    guard let value = value,
+          features.count == items.count else {
+      return nil
+    }
+    let tickId: String = items.first?.tickId ?? UUID().uuidString
+    let filtered: [Feature] = items.filter { !$0.placeHolder }
+    let collection: FeatureCollection = FeatureCollection(features: filtered, id: tickId)
+    return (value, collection)
+  }
+
   func fromSameTick(_ features: [Feature?]) -> Bool {
     let filtered: [Feature] = features.flatMap { $0 }
-    guard filtered.count > 0 else {
+    guard let tickId: String = filtered.first?.tickId else {
       return true
     }
-    guard let tickId: String = filtered.first?.tickId,
-          filtered.first(where: { $0.tickId != tickId }) == nil else {
-      return false
-    }
-    return true
+    return filtered.first(where: { $0.tickId != tickId }) == nil
   }
 
   func produce(input: (V, FeatureCollection)) -> (T, Feature)? {

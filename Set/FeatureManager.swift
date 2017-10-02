@@ -81,7 +81,6 @@ internal final class FeatureManager: Updatable {
 
       case .unknown:
         break
-
       }
     }
 

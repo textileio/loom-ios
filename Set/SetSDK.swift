@@ -21,7 +21,7 @@ internal struct ManualNowProvider: NowProvider {
 
 internal var nowProvider: NowProvider.Type = RealTimeNowProvider.self
 
-var now: Date {
+internal var now: Date {
   return nowProvider.now
 }
 
@@ -678,8 +678,12 @@ public class SetSDK {
       durationNeuralNet.logs.subscribe(syncer.writer()).addDisposableTo(disposeBag)
       homeWorkNeuralNet.logs.subscribe(syncer.writer()).addDisposableTo(disposeBag)
       passThroughInterpreter.logs.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-      passThroughInterpreter.state.asObservable().subscribe(onNext: { _ in
-        print("pass through state updated")
+      passThroughInterpreter.state.asObservable().subscribe(onNext: { state in
+        if let state = state {
+          print("pass through state updated with non-nil")
+        } else {
+          print("pass through state updated with nil")
+        }
       })
       // TODO: sync labels. Issue #225
       // labelsSketchUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)

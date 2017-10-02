@@ -42,6 +42,7 @@ internal final class DepartureNormalityFeature: SketchSketchFeatureProducer {
   let source: Occurrences
 
   let state: Variable<(Value, Feature)?> = Variable(nil)
+  var tickId: String?
 
   let name = "departureNormality"
   let header = Value.header

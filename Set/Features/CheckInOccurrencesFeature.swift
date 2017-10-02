@@ -8,6 +8,7 @@ internal final class CheckInOccurrencesFeature: SketchSketchFeatureProducer {
   let source: Occurrences
 
   let state: Variable<(DatePrediction, Feature)?> = Variable(nil)
+  var tickId: String?
 
   let name = "checkInOccurrences"
   let header = Occurrences.BinBoundary.header
