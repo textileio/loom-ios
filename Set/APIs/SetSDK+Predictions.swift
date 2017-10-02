@@ -15,5 +15,4 @@ public extension SetSDK {
     }
     return SetSDK.instance.eventContextInterpreter.state.value?.0
   }
-
 }

@@ -43,6 +43,7 @@ internal final class HomeWorkFF2BinNeuralNet: NeuralNet, FeatureInterpreter, Int
 
     return (
       Value(place: input, isHome: home > 0.95, isWork: work > 0.95),
-      input.id)
+      input.id
+    )
   }
 }
