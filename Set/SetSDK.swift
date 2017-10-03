@@ -342,6 +342,19 @@ public class SetSDK {
       .bind(onNext: locationState.handleRemove)
       .disposed(by: disposeBag)
 
+    /* 
+      This method will monitor Wifi arrivals when GPS visits are the main source of information.
+      * If a Wifi arrival is observed
+      * * when not arrived at a gps location
+      * * and the wifi has a known location 
+      * Register an arrival to the gps location 
+    */
+    configuration.wifiVisitsProvider.arrivalWifiRecord.asObservable()
+      .withLatestFrom(configuration.visitsProvider.enabled) { $0 }
+      .convertWifiArrivals(wifiLocations: wifiLocations, placesSketch: placesSketch)
+      .bind(onNext: self.locationState.update)
+      .disposed(by: disposeBag)
+
     // This should run always. Since it will keep updating our WifiLocations with geo when available
     let wifiLocationAdditions = Observable.combineLatest(self.locationState.currentState.asObservable(), configuration.wifiVisitsProvider.latestWifiRecord.asObservable())
       .filter { $0.1 != nil }
