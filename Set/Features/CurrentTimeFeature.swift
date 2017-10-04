@@ -5,7 +5,6 @@ internal final class CurrentTimeFeature: FeatureProducer {
   typealias T = Date
 
   let state: Variable<(Date, Feature)?> = Variable(nil)
-  var tickId: String?
 
   let name = "currentTime"
   let header = Date.header
@@ -18,5 +17,4 @@ internal final class CurrentTimeFeature: FeatureProducer {
       toFeature(vector, date: input.date)
     )
   }
-
 }

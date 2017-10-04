@@ -3,7 +3,7 @@ import Foundation
 /// Part of day
 internal final class PartOfDayFeature: FeatureProducer {
 
-  internal enum Value: Int, CustomStringConvertible, EncodableEnum {
+  enum Value: Int, CustomStringConvertible, EncodableEnum {
     case morning
     case afternoon
     case evening
@@ -49,7 +49,6 @@ internal final class PartOfDayFeature: FeatureProducer {
   typealias T = Value
 
   let state: Variable<(Value, Feature)?> = Variable(nil)
-  var tickId: String?
 
   let name = "partOfDay"
   let header = Value.header
@@ -68,5 +67,4 @@ internal final class PartOfDayFeature: FeatureProducer {
       toFeature(vector, date: input.date)
     )
   }
-
 }

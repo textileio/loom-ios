@@ -6,7 +6,6 @@ internal final class ApplicationFeature: FeatureProducer {
   typealias T = UIApplicationState
 
   let state: Variable<(UIApplicationState, Feature)?> = Variable(nil)
-  var tickId: String?
 
   let name = "application"
   let header = UIApplicationState.header
@@ -20,5 +19,4 @@ internal final class ApplicationFeature: FeatureProducer {
       toFeature(vector, date: input.date)
     )
   }
-
 }

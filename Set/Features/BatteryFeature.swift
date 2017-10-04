@@ -6,7 +6,6 @@ internal final class BatteryFeature: FeatureProducer {
   typealias T = UIDeviceBatteryState
 
   let state: Variable<(UIDeviceBatteryState, Feature)?> = Variable(nil)
-  var tickId: String?
 
   let name = "battery"
   let header = UIDeviceBatteryState.header + ["level"]
@@ -24,5 +23,4 @@ internal final class BatteryFeature: FeatureProducer {
       toFeature(vector, date: input.date)
     )
   }
-
 }

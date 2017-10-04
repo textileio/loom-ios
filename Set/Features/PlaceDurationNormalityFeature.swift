@@ -4,7 +4,7 @@ import Foundation
 // TODO: Test to see if using cdf is more appropriate?
 internal final class PlaceDurationNormalityFeature: SketchSketchFeatureProducer {
 
-  internal enum Value: EncodableEnum, CurrentPlaceProvider {
+  enum Value: EncodableEnum, CurrentPlaceProvider {
     case normal(place: CurrentPlace)
     case long(place: CurrentPlace)
 
@@ -36,7 +36,6 @@ internal final class PlaceDurationNormalityFeature: SketchSketchFeatureProducer 
   let source: Durations
 
   let state: Variable<(Value, Feature)?> = Variable(nil)
-  var tickId: String?
 
   let name = "placeDurationNormality"
   let header = Value.header
@@ -65,5 +64,4 @@ internal final class PlaceDurationNormalityFeature: SketchSketchFeatureProducer 
       toFeature(vector, date: input.date, association: place.id)
     )
   }
-
 }

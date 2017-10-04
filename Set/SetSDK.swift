@@ -725,6 +725,9 @@ public class SetSDK {
     updatables.append(configuration.wifiVisitsProvider)
     updatables.append(featureManager)
     updatables.append(contextManager)
+    updatables.append(homeWorkNeuralNet)
+    updatables.append(durationNeuralNet)
+    updatables.append(passThroughInterpreter)
     if configuration.usePersistence {
       updatables.append(syncPoints)
       updatables.append(syncWifi)
@@ -885,20 +888,16 @@ public class SetSDK {
     featureManager = FeatureManager()
 
     // Create nets
-    durationNeuralNet = DurationFF5BinNeuralNet(realm: realm.value)
-    durationNeuralNet.initialize(with: featureManager.state, disposedBy: disposeBag)
+    durationNeuralNet = DurationFF5BinNeuralNet(realm: realm.value, featureState: featureManager.state)
 
-    homeWorkNeuralNet = HomeWorkFF2BinNeuralNet()
-    homeWorkNeuralNet.initialize(with: featureManager.state, disposedBy: disposeBag)
+    homeWorkNeuralNet = HomeWorkFF2BinNeuralNet(featureState: featureManager.state)
 
     // Create interpreters
     let eventContextData = realm.value?.object(ofType: RealmEventContextData.self, forPrimaryKey: "event_context")
       .flatMap { EventContextData(persisted: $0) }
-    eventContextInterpreter = EventContextInterpreter(contextData: eventContextData)
-    eventContextInterpreter.initialize(with: featureManager.state, disposedBy: disposeBag)
+    eventContextInterpreter = EventContextInterpreter(contextData: eventContextData, featureState: featureManager.state)
 
-    passThroughInterpreter = PassThroughInterpreter()
-    passThroughInterpreter.initialize(with: featureManager.state, disposedBy: disposeBag)
+    passThroughInterpreter = PassThroughInterpreter(featureState: featureManager.state)
 
     // Create context manager
     let stateCollection = realm.value?.object(ofType: RealmContextStateCollection.self, forPrimaryKey: "context_state")

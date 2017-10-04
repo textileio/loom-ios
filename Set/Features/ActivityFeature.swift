@@ -6,7 +6,6 @@ internal final class ActivityFeature: FeatureProducer {
   let source: ActivityRecordProvider
 
   let state: Variable<(ActivityType, Feature)?> = Variable(nil)
-  var tickId: String?
 
   let name = "activity"
   let header = ActivityType.header
@@ -28,5 +27,4 @@ internal final class ActivityFeature: FeatureProducer {
       toFeature(vector, date: input.date)
     )
   }
-
 }
