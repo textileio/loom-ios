@@ -24,6 +24,10 @@ internal var now: Date {
   return nowProvider.now
 }
 
+internal func getNow() -> Date {
+  return now
+}
+
 public struct Configuration {
   public let clientId: String
   public let clientSecret: String
@@ -177,7 +181,7 @@ public class SetSDK {
 
   // This should only be called by SetSDK+Notifications.
   // All other cases should use pushReceived.onNext(()) which is throttled.
-  internal func trigger(_ forceGetRemoteContextHandlers: Bool = false, completion: @escaping () -> Void = { _ in }) {
+  internal func trigger(_ forceGetRemoteContextHandlers: Bool = false, completion: @escaping () -> Void = {  }) {
     guard running else { return }
 
     // Check remote handlers
@@ -344,7 +348,7 @@ public class SetSDK {
 
     // Monitor wifi arrivals under gps
     configuration.wifiVisitsProvider.arrivalWifiRecord.asObservable()
-      .withLatestFrom(configuration.visitsProvider.enabled) { $0 }
+      .withLatestFrom(configuration.visitsProvider.enabled) { ($0, $1) }
       .convertWifiArrivals(wifiLocations: wifiLocations, placesSketch: placesSketch)
       .bind(onNext: self.locationState.update)
       .disposed(by: disposeBag)
@@ -403,11 +407,11 @@ public class SetSDK {
     // Create versions of wifi trips and dwells that don't send any data
     // when the GPS based visits provider is enabled
     let gpsToggledWifiTrips = wifiLocationState.completedTrips
-      .withLatestFrom(configuration.visitsProvider.enabled) { $0 }
+      .withLatestFrom(configuration.visitsProvider.enabled) { ($0, $1) }
       .filter { !$0.1 }
       .map { $0.0 }
     let gpsToggledWifiDwells = wifiLocationState.completedDwells
-      .withLatestFrom(configuration.visitsProvider.enabled) { $0 }
+      .withLatestFrom(configuration.visitsProvider.enabled) { ($0, $1) }
       .filter { !$0.1 }
       .map { $0.0 }
 

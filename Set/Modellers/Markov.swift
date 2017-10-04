@@ -132,13 +132,13 @@ internal extension SetSDK {
     let connectionThreshold = 3 // could be increased in the future
     var searchTargets = getTargets(leftId: leftId, minDistanceInMeters: minDistanceInMeters, maxDistanceInMeters: maxDistanceInMeters)
 
-    let totalTargetData = searchTargets.reduce(0, { $0.0 + $0.1.count })
+    let totalTargetData = searchTargets.reduce(0, { $0 + $1.count })
 
     if totalTargetData < connectionThreshold {
       var maxD = 25000.0 // 25km search default for fromUnknown
       if let md = maxDistanceInMeters { maxD = md }
       let newTargets = getTargetsFromUnknown(leftId: leftId, minDistanceInMeters: minDistanceInMeters, maxDistanceInMeters: maxDistanceInMeters, maxNeighborInMeters: maxD)
-      if newTargets.reduce(0, { $0.0 + $0.1.count }) > totalTargetData {
+      if newTargets.reduce(0, { $0 + $1.count }) > totalTargetData {
         searchTargets = newTargets
         fromUnknown = true
       }
@@ -196,7 +196,7 @@ internal extension SetSDK {
     let searchTimes = getSearchTimes(time: time, searchSpace: searchSpace, increment: 15.0 * 60, knownEndTime: knownEndTime)
 
         // Count up all the transitions out of this Place
-    let allTransitionsCount = targets.reduce(0) { $0.0 + $0.1.count }
+    let allTransitionsCount = targets.reduce(0) { $0 + $1.count }
 
     // We aren't going to worry about the day of week right now
     var useWeekday = false

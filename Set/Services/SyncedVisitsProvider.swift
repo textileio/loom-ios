@@ -75,7 +75,7 @@ internal final class SyncedVisitsProvider: VisitsProvider, RouteProvider, WifiVi
     let wifiVisitEventResults = apiClient.getSyncedWifiVisits(start: begin, stop: end)
       .map { $0.map { RecordType.wifi(value: $0) } }
 
-    let combined = Observable.zip(pointResults, wifiVisitEventResults) { ($0.0 + $0.1).sorted() }
+    let combined = Observable.zip(pointResults, wifiVisitEventResults) { ($0 + $1).sorted() }
 
     let throttled = combined
       .flatMap {

@@ -22,7 +22,7 @@ internal final class SyncSketches: Updatable {
   )
 
   func update() {
-    syncSketchesAction.execute()
+    syncSketchesAction.execute(())
   }
 
   init(configuration: Configuration) {
@@ -83,7 +83,7 @@ internal final class SyncSketches: Updatable {
       do {
         try self?.realm.safeWrite {
           self?.realm.delete(objects)
-          observer.onNext()
+          observer.onNext(())
           observer.onCompleted()
         }
       } catch {

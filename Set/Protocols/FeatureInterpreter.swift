@@ -40,7 +40,7 @@ extension FeatureInterpreter where E == (T, Feature) {
 
   func input(_ features: Observable<Feature?>..., withValue value: Observable<V?>, disposedBy: DisposeBag) {
     Observable.combineLatest(features)
-      .withLatestFrom(value) { $0 }
+      .withLatestFrom(value) { ($0, $1) }
       .filter { [weak self] features, _ in
         self?.fromSameTick(features) ?? false
       }
@@ -59,7 +59,7 @@ extension FeatureInterpreter where E == (T, Feature) {
 
   func input(_ value: Observable<V?>, withFeatures features: Observable<Feature?>..., disposedBy: DisposeBag) {
     value.asObservable()
-      .withLatestFrom(Observable.combineLatest(features)) { $0 }
+      .withLatestFrom(Observable.combineLatest(features)) { ($0, $1) }
       .filter { [weak self] _, features in
         self?.fromSameTick(features) ?? false
       }

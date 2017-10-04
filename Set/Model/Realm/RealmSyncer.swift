@@ -21,12 +21,12 @@ internal protocol Syncable {
 }
 
 internal final class SyncAction: Object {
-  dynamic var id: String = UUID().uuidString
-  dynamic var association: String = ""
-  dynamic var type: String = ""
-  dynamic var action: String = ""
-  dynamic var data: String?
-  dynamic var created: Date = now
+  @objc dynamic var id: String = UUID().uuidString
+  @objc dynamic var association: String = ""
+  @objc dynamic var type: String = ""
+  @objc dynamic var action: String = ""
+  @objc dynamic var data: String?
+  @objc dynamic var created: Date = now
 
   override static func primaryKey() -> String? {
     return "id"

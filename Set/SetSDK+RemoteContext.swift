@@ -2,7 +2,7 @@ import Foundation
 
 internal extension SetSDK {
 
-  func checkRemoteContextHandlers(forceGet: Bool = false, completion: @escaping () -> Void = { _ in }) {
+  func checkRemoteContextHandlers(forceGet: Bool = false, completion: @escaping () -> Void = {  }) {
     if !forceGet {
       let lastSeen = latestUserInfo.value.lastSeen ?? Date.distantPast
       guard now.timeIntervalSince(lastSeen) > SetSDK.touchInterval else {

@@ -22,7 +22,7 @@ internal final class SyncWifi: Updatable {
   )
 
   func update() {
-    syncWifiAction.execute()
+    syncWifiAction.execute(())
   }
 
   init(configuration: Configuration) {
@@ -88,7 +88,7 @@ internal final class SyncWifi: Updatable {
           for wifi in wifi {
             wifi.synced = true
           }
-          observer.onNext()
+          observer.onNext(())
           observer.onCompleted()
         }
       } catch {
@@ -105,14 +105,14 @@ internal final class SyncWifi: Updatable {
         do {
           try self?.realm.safeWrite {
             self?.realm.delete(objects)
-            observer.onNext()
+            observer.onNext(())
             observer.onCompleted()
           }
         } catch {
           observer.onError(error)
         }
       } else {
-        observer.onNext()
+        observer.onNext(())
         observer.onCompleted()
       }
       return Disposables.create()

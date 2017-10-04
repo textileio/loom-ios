@@ -43,12 +43,12 @@ let baseRealmConfig = Realm.Configuration(
 )
 
 internal final class Token: Object {
-  dynamic var accessToken: String = ""
-  dynamic var accessTokenExpiration: Date = now
-  dynamic var refreshToken: String = ""
-  dynamic var refreshTokenExpiration: Date = now
-  dynamic var subjectId: String = ""
-  dynamic var scope: String = TokenScope.none.rawValue
+  @objc dynamic var accessToken: String = ""
+  @objc dynamic var accessTokenExpiration: Date = now
+  @objc dynamic var refreshToken: String = ""
+  @objc dynamic var refreshTokenExpiration: Date = now
+  @objc dynamic var subjectId: String = ""
+  @objc dynamic var scope: String = TokenScope.none.rawValue
   
   override static func primaryKey() -> String? {
     return "scope"
@@ -114,11 +114,11 @@ internal final class TokenData {
 
 internal final class RealmUserInfo: Object {
   static let keyValue = "user_info"
-  dynamic var key: String = RealmUserInfo.keyValue
+  @objc dynamic var key: String = RealmUserInfo.keyValue
 
-  dynamic var deviceToken: String?
-  dynamic var lastSeen: Date?
-  dynamic var motionActivityEnabled = false
+  @objc dynamic var deviceToken: String?
+  @objc dynamic var lastSeen: Date?
+  @objc dynamic var motionActivityEnabled = false
 
   override static func primaryKey() -> String? {
     return "key"
@@ -130,12 +130,12 @@ internal final class RealmUserInfo: Object {
 }
 
 internal final class RealmWifiLocation: Object {
-  dynamic var locationId: String = ""
-  dynamic var id: String = ""
-  dynamic var bssid: String = ""
-  dynamic var ssid: String = ""
-  dynamic var clusterId: String?
-  dynamic var recordDate: Date = now
+  @objc dynamic var locationId: String = ""
+  @objc dynamic var id: String = ""
+  @objc dynamic var bssid: String = ""
+  @objc dynamic var ssid: String = ""
+  @objc dynamic var clusterId: String?
+  @objc dynamic var recordDate: Date = now
 
   override static func primaryKey() -> String? {
     return "locationId"
@@ -147,13 +147,13 @@ internal final class RealmWifiLocation: Object {
 }
 
 internal final class RealmWifiVisitsEvent: Object {
-  dynamic var id: String = UUID().uuidString
-  dynamic var bssid: String = ""
-  dynamic var ssid: String = ""
-  dynamic var event: String = ""
-  dynamic var timestamp: Date = now
-  dynamic var secondaryTimestamp: Date?
-  dynamic var synced: Bool = false
+  @objc dynamic var id: String = UUID().uuidString
+  @objc dynamic var bssid: String = ""
+  @objc dynamic var ssid: String = ""
+  @objc dynamic var event: String = ""
+  @objc dynamic var timestamp: Date = now
+  @objc dynamic var secondaryTimestamp: Date?
+  @objc dynamic var synced: Bool = false
 
   func toJSON() -> [String: Any] {
     var properties: [String : Any] = [
@@ -179,11 +179,11 @@ internal final class RealmWifiVisitsEvent: Object {
 }
 
 internal final class RealmWifiRecord: Object {
-  dynamic var key: String = ""
-  dynamic var id: String = ""
-  dynamic var bssid: String = ""
-  dynamic var ssid: String = ""
-  dynamic var recordDate: Date = now
+  @objc dynamic var key: String = ""
+  @objc dynamic var id: String = ""
+  @objc dynamic var bssid: String = ""
+  @objc dynamic var ssid: String = ""
+  @objc dynamic var recordDate: Date = now
 
   override static func primaryKey() -> String? {
     return "key"
@@ -195,21 +195,21 @@ internal final class RealmWifiRecord: Object {
 }
 
 internal final class RealmPoint: Object {
-  dynamic var id: String = ""
-  dynamic var recordTime: Date = now
-  dynamic var type: String = ""
-  dynamic var longitude: Double = 0
-  dynamic var latitude: Double = 0
-  dynamic var altitude: Double = 0
-  dynamic var horizontalAccuracy: Double = 0
-  dynamic var verticalAccuracy: Double = 0
-  dynamic var course: Double = 0
-  dynamic var speed: Double = 0
-  dynamic var timestamp: Date = now
-  dynamic var timestamp2: Date?
-  dynamic var onRoute: Bool = false
-  dynamic var inSummary: Bool = false
-  dynamic var synced: Bool = false
+  @objc dynamic var id: String = ""
+  @objc dynamic var recordTime: Date = now
+  @objc dynamic var type: String = ""
+  @objc dynamic var longitude: Double = 0
+  @objc dynamic var latitude: Double = 0
+  @objc dynamic var altitude: Double = 0
+  @objc dynamic var horizontalAccuracy: Double = 0
+  @objc dynamic var verticalAccuracy: Double = 0
+  @objc dynamic var course: Double = 0
+  @objc dynamic var speed: Double = 0
+  @objc dynamic var timestamp: Date = now
+  @objc dynamic var timestamp2: Date?
+  @objc dynamic var onRoute: Bool = false
+  @objc dynamic var inSummary: Bool = false
+  @objc dynamic var synced: Bool = false
 
   override static func primaryKey() -> String? {
     return "id"
@@ -246,22 +246,22 @@ internal final class RealmPoint: Object {
 }
 
 internal final class RealmPlace: Object {
-  dynamic var id: String = ""
-  dynamic var count: Int = 1
-  dynamic var mass: Double = 0.0
-  dynamic var medianX: Double = 0.0
-  dynamic var medianY: Double = 0.0
-  dynamic var rawMedianX: Double = 0.0
-  dynamic var rawMedianY: Double = 0.0
-  dynamic var neighborId: String = ""
-  dynamic var distToNeighbor: Double = 0.0
-  dynamic var createdAt = now
-  dynamic var lastUpdate = now
-  dynamic var predictedParent: String?
-  dynamic var varianceX: Double = 0.0
-  dynamic var varianceY: Double = 0.0
-  dynamic var latestPointCovariance: Double = 0.0
-  dynamic var label: String?
+  @objc dynamic var id: String = ""
+  @objc dynamic var count: Int = 1
+  @objc dynamic var mass: Double = 0.0
+  @objc dynamic var medianX: Double = 0.0
+  @objc dynamic var medianY: Double = 0.0
+  @objc dynamic var rawMedianX: Double = 0.0
+  @objc dynamic var rawMedianY: Double = 0.0
+  @objc dynamic var neighborId: String = ""
+  @objc dynamic var distToNeighbor: Double = 0.0
+  @objc dynamic var createdAt = now
+  @objc dynamic var lastUpdate = now
+  @objc dynamic var predictedParent: String?
+  @objc dynamic var varianceX: Double = 0.0
+  @objc dynamic var varianceY: Double = 0.0
+  @objc dynamic var latestPointCovariance: Double = 0.0
+  @objc dynamic var label: String?
 
   override static func primaryKey() -> String? {
     return "id"
@@ -273,11 +273,11 @@ internal final class RealmPlace: Object {
 }
 
 internal final class RealmLabel: Object {
-  dynamic var id: String = ""
-  dynamic var text: String = ""
-  dynamic var association: String = ""
-  dynamic var updated: Date = now
-  dynamic var created: Date = now
+  @objc dynamic var id: String = ""
+  @objc dynamic var text: String = ""
+  @objc dynamic var association: String = ""
+  @objc dynamic var updated: Date = now
+  @objc dynamic var created: Date = now
 
   override static func primaryKey() -> String? {
     return "id"
@@ -289,11 +289,11 @@ internal final class RealmLabel: Object {
 }
 
 internal final class RealmBin: Object {
-  dynamic var id: String = ""
-  dynamic var center: Double = 0.0
-  dynamic var count: Int = 1
-  dynamic var bucketId: String = ""
-  dynamic var parentId: String = ""
+  @objc dynamic var id: String = ""
+  @objc dynamic var center: Double = 0.0
+  @objc dynamic var count: Int = 1
+  @objc dynamic var bucketId: String = ""
+  @objc dynamic var parentId: String = ""
 
   override static func primaryKey() -> String? {
     return "id"
@@ -305,15 +305,15 @@ internal final class RealmBin: Object {
 }
 
 internal final class RealmHistogram: Object {
-  dynamic var id: String = ""
-  dynamic var association: String?
-  dynamic var kmax: Int = 48
-  dynamic var domainMin: Double = Double.greatestFiniteMagnitude
-  dynamic var domainMax: Double = Double.leastNormalMagnitude
-  dynamic var isWeighted: Bool = false
-  dynamic var isGrowable: Bool = true
-  dynamic var type: Int = 0
-  dynamic var timeZone: String = "GMT"
+  @objc dynamic var id: String = ""
+  @objc dynamic var association: String?
+  @objc dynamic var kmax: Int = 48
+  @objc dynamic var domainMin: Double = Double.greatestFiniteMagnitude
+  @objc dynamic var domainMax: Double = Double.leastNormalMagnitude
+  @objc dynamic var isWeighted: Bool = false
+  @objc dynamic var isGrowable: Bool = true
+  @objc dynamic var type: Int = 0
+  @objc dynamic var timeZone: String = "GMT"
 
   override static func primaryKey() -> String? {
     return "id"
@@ -325,13 +325,13 @@ internal final class RealmHistogram: Object {
 }
 
 internal final class RealmTransition: Object {
-  dynamic var id: String = ""
-  dynamic var leftId: String = ""
-  dynamic var rightId: String = ""
-  dynamic var count: Int = 1
-  dynamic var between: Double = 0.0
-  dynamic var lastObserved: Date = now
-  dynamic var parentId: String = ""
+  @objc dynamic var id: String = ""
+  @objc dynamic var leftId: String = ""
+  @objc dynamic var rightId: String = ""
+  @objc dynamic var count: Int = 1
+  @objc dynamic var between: Double = 0.0
+  @objc dynamic var lastObserved: Date = now
+  @objc dynamic var parentId: String = ""
 
   override static func primaryKey() -> String? {
     return "id"
@@ -343,13 +343,13 @@ internal final class RealmTransition: Object {
 }
 
 internal final class RealmFeature: Object {
-  dynamic var id: String = ""
-  dynamic var name: String = ""
-  dynamic var created: Date = now
-  dynamic var header: Data = Data()
-  dynamic var vector: Data = Data()
-  dynamic var version: Int = 1
-  dynamic var association: String?
+  @objc dynamic var id: String = ""
+  @objc dynamic var name: String = ""
+  @objc dynamic var created: Date = now
+  @objc dynamic var header: Data = Data()
+  @objc dynamic var vector: Data = Data()
+  @objc dynamic var version: Int = 1
+  @objc dynamic var association: String?
 
   override static func primaryKey() -> String? {
     return "id"
@@ -361,9 +361,9 @@ internal final class RealmFeature: Object {
 }
 
 internal final class RealmFeatureCollection: Object {
-  dynamic var id: String = ""
+  @objc dynamic var id: String = ""
   var features = List<RealmFeature>()
-  dynamic var created: Date = now
+  @objc dynamic var created: Date = now
 
   override static func primaryKey() -> String? {
     return "id"
@@ -375,14 +375,14 @@ internal final class RealmFeatureCollection: Object {
 }
 
 internal final class RealmInterpreterLog: Object {
-  dynamic var id: String = ""
-  dynamic var name: String = ""
-  dynamic var created: Date = now
-  dynamic var input: RealmFeatureCollection?
-  dynamic var validationData: Data?
-  dynamic var output: RealmFeature?
-  dynamic var validated: Bool = false
-  dynamic var correction: RealmFeature?
+  @objc dynamic var id: String = ""
+  @objc dynamic var name: String = ""
+  @objc dynamic var created: Date = now
+  @objc dynamic var input: RealmFeatureCollection?
+  @objc dynamic var validationData: Data?
+  @objc dynamic var output: RealmFeature?
+  @objc dynamic var validated: Bool = false
+  @objc dynamic var correction: RealmFeature?
 
   override static func primaryKey() -> String? {
     return "id"
@@ -394,10 +394,10 @@ internal final class RealmInterpreterLog: Object {
 }
 
 internal final class RealmEventContextData: Object {
-  dynamic var id: String = ""
-  dynamic var name: String = ""
-  dynamic var contexts: Data?
-  dynamic var version: Int = 0
+  @objc dynamic var id: String = ""
+  @objc dynamic var name: String = ""
+  @objc dynamic var contexts: Data?
+  @objc dynamic var version: Int = 0
 
   override static func primaryKey() -> String? {
     return "id"
@@ -409,11 +409,11 @@ internal final class RealmEventContextData: Object {
 }
 
 internal final class RealmLayerData: Object {
-  dynamic var id: String = ""
-  dynamic var name: String = ""
-  dynamic var weights: Data?
-  dynamic var order: Int = 0
-  dynamic var version: Int = 0
+  @objc dynamic var id: String = ""
+  @objc dynamic var name: String = ""
+  @objc dynamic var weights: Data?
+  @objc dynamic var order: Int = 0
+  @objc dynamic var version: Int = 0
 
   override static func primaryKey() -> String? {
     return "id"
@@ -425,10 +425,10 @@ internal final class RealmLayerData: Object {
 }
 
 internal final class RealmOptimizerData: Object {
-  dynamic var name: String = ""
-  dynamic var iterations: Int = 0
-  dynamic var cache: Data = Data()
-  dynamic var version: Int = 0
+  @objc dynamic var name: String = ""
+  @objc dynamic var iterations: Int = 0
+  @objc dynamic var cache: Data = Data()
+  @objc dynamic var version: Int = 0
 
   override static func primaryKey() -> String? {
     return "name"
@@ -441,14 +441,14 @@ internal final class RealmOptimizerData: Object {
 
 internal final class RealmGPSTripSummary: Object {
   static let keyValue = "trip_summary"
-  dynamic var key: String = RealmGPSTripSummary.keyValue
-  dynamic var previousDwell: RealmGPSDwellSummary?
-  dynamic var beginTimestamp: Date = now
-  dynamic var beginPlace: RealmPlace?
-  dynamic var endTimestamp: Date = now
-  dynamic var endPlace: RealmPlace?
-  dynamic var distance: Double = 0
-  dynamic var primaryMode: Int = -1
+  @objc dynamic var key: String = RealmGPSTripSummary.keyValue
+  @objc dynamic var previousDwell: RealmGPSDwellSummary?
+  @objc dynamic var beginTimestamp: Date = now
+  @objc dynamic var beginPlace: RealmPlace?
+  @objc dynamic var endTimestamp: Date = now
+  @objc dynamic var endPlace: RealmPlace?
+  @objc dynamic var distance: Double = 0
+  @objc dynamic var primaryMode: Int = -1
 
   override static func primaryKey() -> String? {
     return "key"
@@ -461,10 +461,10 @@ internal final class RealmGPSTripSummary: Object {
 
 internal final class RealmGPSDwellSummary: Object {
   static let keyValue = "dwell_summary"
-  dynamic var key: String = RealmGPSDwellSummary.keyValue
-  dynamic var beginTimestamp: Date = now
-  dynamic var place: RealmPlace?
-  dynamic var endTimestamp: Date = now
+  @objc dynamic var key: String = RealmGPSDwellSummary.keyValue
+  @objc dynamic var beginTimestamp: Date = now
+  @objc dynamic var place: RealmPlace?
+  @objc dynamic var endTimestamp: Date = now
 
   override static func primaryKey() -> String? {
     return "key"
@@ -476,17 +476,17 @@ internal final class RealmGPSDwellSummary: Object {
 }
 
 internal final class RealmActivityRecord: Object {
-  dynamic var id: String = ""
-  dynamic var stationary = false
-  dynamic var walking = false
-  dynamic var running = false
-  dynamic var automotive = false
-  dynamic var cycling = false
-  dynamic var unknown = false
-  dynamic var timestamp: Date = now
-  dynamic var confidence: Int = -1
-  dynamic var onRoute: Bool = false
-  dynamic var synced: Bool = false
+  @objc dynamic var id: String = ""
+  @objc dynamic var stationary = false
+  @objc dynamic var walking = false
+  @objc dynamic var running = false
+  @objc dynamic var automotive = false
+  @objc dynamic var cycling = false
+  @objc dynamic var unknown = false
+  @objc dynamic var timestamp: Date = now
+  @objc dynamic var confidence: Int = -1
+  @objc dynamic var onRoute: Bool = false
+  @objc dynamic var synced: Bool = false
 
   override static func primaryKey() -> String? {
     return "id"
@@ -513,12 +513,12 @@ internal final class RealmActivityRecord: Object {
 
 internal final class RealmState: Object {
   static let keyValue = "location_state"
-  dynamic var key: String = RealmState.keyValue
-  dynamic var type: String = ""
-  dynamic var begin: Date?
-  dynamic var cluster: RealmPlace?
-  dynamic var tripSummary: RealmGPSTripSummary?
-  dynamic var dwellSummary: RealmGPSDwellSummary?
+  @objc dynamic var key: String = RealmState.keyValue
+  @objc dynamic var type: String = ""
+  @objc dynamic var begin: Date?
+  @objc dynamic var cluster: RealmPlace?
+  @objc dynamic var tripSummary: RealmGPSTripSummary?
+  @objc dynamic var dwellSummary: RealmGPSDwellSummary?
 
   override static func primaryKey() -> String? {
     return "key"
@@ -531,12 +531,12 @@ internal final class RealmState: Object {
 
 internal final class RealmWifiTripSummary: Object {
   static let keyValue = "wifi_trip_summary"
-  dynamic var key: String = RealmWifiTripSummary.keyValue
-  dynamic var previousDwell: RealmWifiDwellSummary?
-  dynamic var beginTimestamp: Date = now
-  dynamic var beginLocation: RealmWifiLocation?
-  dynamic var endTimestamp: Date = now
-  dynamic var endLocation: RealmWifiLocation?
+  @objc dynamic var key: String = RealmWifiTripSummary.keyValue
+  @objc dynamic var previousDwell: RealmWifiDwellSummary?
+  @objc dynamic var beginTimestamp: Date = now
+  @objc dynamic var beginLocation: RealmWifiLocation?
+  @objc dynamic var endTimestamp: Date = now
+  @objc dynamic var endLocation: RealmWifiLocation?
 
   override static func primaryKey() -> String? {
     return "key"
@@ -549,10 +549,10 @@ internal final class RealmWifiTripSummary: Object {
 
 internal final class RealmWifiDwellSummary: Object {
   static let keyValue = "wifi_dwell_summary"
-  dynamic var key: String = RealmWifiDwellSummary.keyValue
-  dynamic var beginTimestamp: Date = now
-  dynamic var location: RealmWifiLocation?
-  dynamic var endTimestamp: Date = now
+  @objc dynamic var key: String = RealmWifiDwellSummary.keyValue
+  @objc dynamic var beginTimestamp: Date = now
+  @objc dynamic var location: RealmWifiLocation?
+  @objc dynamic var endTimestamp: Date = now
 
   override static func primaryKey() -> String? {
     return "key"
@@ -565,12 +565,12 @@ internal final class RealmWifiDwellSummary: Object {
 
 internal final class RealmWifiState: Object {
   static let keyValue = "wifi_location_state"
-  dynamic var key: String = RealmWifiState.keyValue
-  dynamic var type: String = ""
-  dynamic var begin: Date?
-  dynamic var location: RealmWifiLocation?
-  dynamic var tripSummary: RealmWifiTripSummary?
-  dynamic var dwellSummary: RealmWifiDwellSummary?
+  @objc dynamic var key: String = RealmWifiState.keyValue
+  @objc dynamic var type: String = ""
+  @objc dynamic var begin: Date?
+  @objc dynamic var location: RealmWifiLocation?
+  @objc dynamic var tripSummary: RealmWifiTripSummary?
+  @objc dynamic var dwellSummary: RealmWifiDwellSummary?
 
   override static func primaryKey() -> String? {
     return "key"
@@ -582,14 +582,14 @@ internal final class RealmWifiState: Object {
 }
 
 internal final class RealmBounds: Object {
-  dynamic var id: String = ""
-  dynamic var type: String = ""
-  dynamic var start: Date?
-  dynamic var startWindow: Double = 0
-  dynamic var startConfidence: Double = 0
-  dynamic var end: Date?
-  dynamic var endWindow: Double = 0
-  dynamic var endConfidence: Double = 0
+  @objc dynamic var id: String = ""
+  @objc dynamic var type: String = ""
+  @objc dynamic var start: Date?
+  @objc dynamic var startWindow: Double = 0
+  @objc dynamic var startConfidence: Double = 0
+  @objc dynamic var end: Date?
+  @objc dynamic var endWindow: Double = 0
+  @objc dynamic var endConfidence: Double = 0
 
   override static func primaryKey() -> String? {
     return "id"
@@ -601,9 +601,9 @@ internal final class RealmBounds: Object {
 }
 
 internal class RealmContextState: Object {
-  dynamic var name: String = ""
-  dynamic var bounds: RealmBounds?
-  dynamic var confidence: Double = 0
+  @objc dynamic var name: String = ""
+  @objc dynamic var bounds: RealmBounds?
+  @objc dynamic var confidence: Double = 0
 
   override static func primaryKey() -> String? {
     return "name"
@@ -615,66 +615,66 @@ internal class RealmContextState: Object {
 }
 
 internal final class RealmPlaceContextState: RealmContextState {
-  dynamic var placeId: String = ""
-  dynamic var withLocation: Int = 0
-  dynamic var placeLocationX: Double = 0
-  dynamic var placeLocationY: Double = 0
-  dynamic var placeLabel: String?
+  @objc dynamic var placeId: String = ""
+  @objc dynamic var withLocation: Int = 0
+  @objc dynamic var placeLocationX: Double = 0
+  @objc dynamic var placeLocationY: Double = 0
+  @objc dynamic var placeLabel: String?
 }
 
 internal final class RealmTripContextState: RealmContextState {
-  dynamic var tripId: String = ""
-  dynamic var tripMode: String = ""
-  dynamic var tripLabel: String?
-  dynamic var tripDistance: Double = 0
-  dynamic var startId: String = ""
-  dynamic var startLocationX: Double = 0
-  dynamic var startLocationY: Double = 0
-  dynamic var startLabel: String?
-  dynamic var endId: String?
-  dynamic var endLocationX: Double = 0
-  dynamic var endLocationY: Double = 0
-  dynamic var endLabel: String?
+  @objc dynamic var tripId: String = ""
+  @objc dynamic var tripMode: String = ""
+  @objc dynamic var tripLabel: String?
+  @objc dynamic var tripDistance: Double = 0
+  @objc dynamic var startId: String = ""
+  @objc dynamic var startLocationX: Double = 0
+  @objc dynamic var startLocationY: Double = 0
+  @objc dynamic var startLabel: String?
+  @objc dynamic var endId: String?
+  @objc dynamic var endLocationX: Double = 0
+  @objc dynamic var endLocationY: Double = 0
+  @objc dynamic var endLabel: String?
 }
 
 internal final class RealmContextStateCollection: Object {
-  dynamic var id: String = ""
-  dynamic var created: Date = now
-  dynamic var arrival: RealmPlaceContextState?
-  dynamic var earlyArrival: RealmPlaceContextState?
-  dynamic var normalArrival: RealmPlaceContextState?
-  dynamic var lateArrival: RealmPlaceContextState?
-  dynamic var departure: RealmPlaceContextState?
-  dynamic var earlyDeparture: RealmPlaceContextState?
-  dynamic var normalDeparture: RealmPlaceContextState?
-  dynamic var lateDeparture: RealmPlaceContextState?
-  dynamic var atPlace: RealmPlaceContextState?
-  dynamic var atPlaceEarly: RealmPlaceContextState?
-  dynamic var atPlaceNormalTime: RealmPlaceContextState?
-  dynamic var atPlaceLate: RealmPlaceContextState?
-  dynamic var atPlaceNormalDuration: RealmPlaceContextState?
-  dynamic var atPlaceLonger: RealmPlaceContextState?
-  dynamic var atPlaceRarely: RealmPlaceContextState?
-  dynamic var atPlaceSometimes: RealmPlaceContextState?
-  dynamic var atPlaceOften: RealmPlaceContextState?
-  dynamic var onTrip: RealmTripContextState?
-  dynamic var onWifi: RealmContextState?
-  dynamic var cell: RealmContextState?
-  dynamic var reachable: RealmContextState?
-  dynamic var pluggedIn: RealmContextState?
-  dynamic var stationary: RealmContextState?
-  dynamic var moving: RealmContextState?
-  dynamic var walking: RealmContextState?
-  dynamic var running: RealmContextState?
-  dynamic var cycling: RealmContextState?
-  dynamic var automotive: RealmContextState?
-  dynamic var weekend: RealmContextState?
-  dynamic var morning: RealmContextState?
-  dynamic var afternoon: RealmContextState?
-  dynamic var evening: RealmContextState?
-  dynamic var night: RealmContextState?
-  dynamic var foreground: RealmContextState?
-  dynamic var background: RealmContextState?
+  @objc dynamic var id: String = ""
+  @objc dynamic var created: Date = now
+  @objc dynamic var arrival: RealmPlaceContextState?
+  @objc dynamic var earlyArrival: RealmPlaceContextState?
+  @objc dynamic var normalArrival: RealmPlaceContextState?
+  @objc dynamic var lateArrival: RealmPlaceContextState?
+  @objc dynamic var departure: RealmPlaceContextState?
+  @objc dynamic var earlyDeparture: RealmPlaceContextState?
+  @objc dynamic var normalDeparture: RealmPlaceContextState?
+  @objc dynamic var lateDeparture: RealmPlaceContextState?
+  @objc dynamic var atPlace: RealmPlaceContextState?
+  @objc dynamic var atPlaceEarly: RealmPlaceContextState?
+  @objc dynamic var atPlaceNormalTime: RealmPlaceContextState?
+  @objc dynamic var atPlaceLate: RealmPlaceContextState?
+  @objc dynamic var atPlaceNormalDuration: RealmPlaceContextState?
+  @objc dynamic var atPlaceLonger: RealmPlaceContextState?
+  @objc dynamic var atPlaceRarely: RealmPlaceContextState?
+  @objc dynamic var atPlaceSometimes: RealmPlaceContextState?
+  @objc dynamic var atPlaceOften: RealmPlaceContextState?
+  @objc dynamic var onTrip: RealmTripContextState?
+  @objc dynamic var onWifi: RealmContextState?
+  @objc dynamic var cell: RealmContextState?
+  @objc dynamic var reachable: RealmContextState?
+  @objc dynamic var pluggedIn: RealmContextState?
+  @objc dynamic var stationary: RealmContextState?
+  @objc dynamic var moving: RealmContextState?
+  @objc dynamic var walking: RealmContextState?
+  @objc dynamic var running: RealmContextState?
+  @objc dynamic var cycling: RealmContextState?
+  @objc dynamic var automotive: RealmContextState?
+  @objc dynamic var weekend: RealmContextState?
+  @objc dynamic var morning: RealmContextState?
+  @objc dynamic var afternoon: RealmContextState?
+  @objc dynamic var evening: RealmContextState?
+  @objc dynamic var night: RealmContextState?
+  @objc dynamic var foreground: RealmContextState?
+  @objc dynamic var background: RealmContextState?
 
   override static func primaryKey() -> String? {
     return "id"
@@ -686,15 +686,15 @@ internal final class RealmContextStateCollection: Object {
 }
 
 internal final class RealmContext: Object {
-  dynamic var id: String = ""
-  dynamic var typeA: String = ""
-  dynamic var typeB: String = ""
-  dynamic var typeC: String = ""
-  dynamic var typeD: String = ""
-  dynamic var locationAX: Double = 0
-  dynamic var locationAY: Double = 0
-  dynamic var locationBX: Double = 0
-  dynamic var locationBY: Double = 0
+  @objc dynamic var id: String = ""
+  @objc dynamic var typeA: String = ""
+  @objc dynamic var typeB: String = ""
+  @objc dynamic var typeC: String = ""
+  @objc dynamic var typeD: String = ""
+  @objc dynamic var locationAX: Double = 0
+  @objc dynamic var locationAY: Double = 0
+  @objc dynamic var locationBX: Double = 0
+  @objc dynamic var locationBY: Double = 0
   var conditions = List<RealmCondition>()
 
   override static func primaryKey() -> String? {
@@ -707,10 +707,10 @@ internal final class RealmContext: Object {
 }
 
 internal final class RealmCondition: Object {
-  dynamic var id: String = ""
-  dynamic var type: String = ""
-  dynamic var count: Int = 0
-  dynamic var interval: Double = 0
+  @objc dynamic var id: String = ""
+  @objc dynamic var type: String = ""
+  @objc dynamic var count: Int = 0
+  @objc dynamic var interval: Double = 0
 
   override static func primaryKey() -> String? {
     return "id"
@@ -722,15 +722,15 @@ internal final class RealmCondition: Object {
 }
 
 internal final class RealmContextHandler: Object {
-  dynamic var id: String = ""
+  @objc dynamic var id: String = ""
   var context = List<RealmContext>()
-  dynamic var delay: Double = 0
-  dynamic var type: String = ""
-  dynamic var remote: Bool = false
-  dynamic var updated: Int = 0
-  dynamic var start: Date?
-  dynamic var matchCount: Int = 0
-  dynamic var notifyStartAfter: Date?
+  @objc dynamic var delay: Double = 0
+  @objc dynamic var type: String = ""
+  @objc dynamic var remote: Bool = false
+  @objc dynamic var updated: Int = 0
+  @objc dynamic var start: Date?
+  @objc dynamic var matchCount: Int = 0
+  @objc dynamic var notifyStartAfter: Date?
 
   override static func primaryKey() -> String? {
     return "id"
@@ -742,12 +742,12 @@ internal final class RealmContextHandler: Object {
 }
 
 internal final class RealmContextEvent: Object {
-  dynamic var id: String = ""
-  dynamic var handlerId: String = ""
-  dynamic var type: String = ""
-  dynamic var created: Date = Date()
-  dynamic var bounds: RealmBounds?
-  dynamic var pending: Bool = false
+  @objc dynamic var id: String = ""
+  @objc dynamic var handlerId: String = ""
+  @objc dynamic var type: String = ""
+  @objc dynamic var created: Date = Date()
+  @objc dynamic var bounds: RealmBounds?
+  @objc dynamic var pending: Bool = false
 
   override static func primaryKey() -> String? {
     return "id"
