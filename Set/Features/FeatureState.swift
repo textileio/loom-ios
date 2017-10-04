@@ -48,7 +48,7 @@ internal final class FeatureState {
   let wifi: WifiFeature
 
   init(instance: SetSDK) {
-    activity = ActivityFeature()
+    activity = ActivityFeature(source: instance.configuration.activityRecordProvider)
       .input(input, disposedBy: disposeBag)
     application = ApplicationFeature()
       .input(input, disposedBy: disposeBag)
