@@ -12,7 +12,6 @@ internal final class EventContextInterpreter: FeatureInterpreter {
 
   let featureState: FeatureState
 
-  private var event: String?
   private var collection: [String: [[Double]]]
   private let mask: [[Int]] = [
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0],
