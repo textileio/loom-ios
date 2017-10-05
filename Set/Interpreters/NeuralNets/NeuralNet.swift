@@ -63,7 +63,7 @@ internal class NeuralNet: FeatureConfiguration {
         .filter("name == %@", name)
         .map({ OptimizerData(persisted: $0)}).first {
       let cache: [[Matrix<Double>]] = optimizerData.version == version ? optimizerData.cache.map {
-        $0.map { Matrix<Double>($0) }
+        $0.map { Matrix<Double>(unpack: $0) }
       } : []
       optimizer.initialize(iterations: optimizerData.iterations, cache: cache)
     }
@@ -75,7 +75,7 @@ internal class NeuralNet: FeatureConfiguration {
     for (i, layer) in configuration.layers.enumerated() {
       if let data = layerData.first(where: { $0.order == i }) {
         let weights = data.version == version ? data.weights.map {
-          Matrix<Double>($0)
+          Matrix<Double>(unpack: $0)
         } : nil
         model.add(layer: layer, id: data.id, weights: weights)
         continue
@@ -87,7 +87,8 @@ internal class NeuralNet: FeatureConfiguration {
   // Back-propagate with the corrected output
   func train(inputs: [[Double]], targets: [[Double]]) {
     if inputs.count > 0 && targets.count == inputs.count {
-      model.train(input: Matrix<Double>(inputs), target: Matrix<Double>(targets))
+      model.train(input: Matrix<Double>(unpack: inputs),
+                  target: Matrix<Double>(unpack: targets))
 
       // Update stored optimizer data
       let cache = optimizer.cache.map { $0.map { NeuralNetUtils.doubles(fromMatrix: $0) } }
@@ -104,8 +105,8 @@ internal class NeuralNet: FeatureConfiguration {
 
 internal struct NeuralNetUtils {
   static func doubles(fromMatrix matrix: Matrix<Double>) -> [[Double]] {
-    return stride(from: 0, to: matrix.elements.count, by: matrix.columns).map {
-      Array(matrix.elements[$0..<min($0 + matrix.columns, matrix.elements.count)])
+    return stride(from: 0, to: matrix.grid.count, by: matrix.columns).map {
+      Array(matrix.grid[$0..<min($0 + matrix.columns, matrix.grid.count)])
     }
   }
 }
