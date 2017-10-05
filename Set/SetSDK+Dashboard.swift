@@ -1,8 +1,8 @@
 import Foundation
 
-extension SetSDK {
+internal extension SetSDK {
 
-  internal func getPoints() -> Observable<([Point], RealmChangeset?)> {
+  func getPoints() -> Observable<([Point], RealmChangeset?)> {
     return realm.asObservable()
       .filter { $0 != nil }
       .map { $0! }

@@ -1,10 +1,10 @@
 import Foundation
 
-protocol TripSummarizable {
+internal protocol TripSummarizable {
   var summary: TripSummary { get }
 }
 
-struct TripSummary {
+internal struct TripSummary {
   let leftId: String
   let dwellDuration: Double?
   let dwellEndTimestamp: Date?
@@ -14,11 +14,11 @@ struct TripSummary {
   let tripDuration: TimeInterval
 }
 
-protocol DwellSummarizable {
+internal protocol DwellSummarizable {
   var summary: DwellSummary { get }
 }
 
-struct DwellSummary {
+internal struct DwellSummary {
   let beginTimestamp: Date
   let placeId: String
   let endTimestamp: Date

@@ -1,7 +1,7 @@
 import RealmSwift
 import UIKit
 
-class SyncSketches: Updatable {
+internal final class SyncSketches: Updatable {
 
   private let configuration: Configuration
   private let realm: Realm

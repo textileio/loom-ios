@@ -5,7 +5,7 @@ internal final class TripMonitor {
 
   var distance: CLLocationDistance {
     return route.enumerated().reduce(CLLocationDistance(0)) { distance, offsetAndElement in
-      let nextOffset = UInt(offsetAndElement.offset + 1)
+      let nextOffset = offsetAndElement.offset + 1
       guard let nextLocation = route[safe: nextOffset] else { return distance }
       return distance + offsetAndElement.element.location.distance(from: nextLocation.location)
     }
@@ -16,7 +16,7 @@ internal final class TripMonitor {
       .filter { $0.hasKnownType }
       .enumerated().reduce([ActivityType : TimeInterval]()) { results, offsetAndElement in
         var results = results
-        let nextOffset = UInt(offsetAndElement.offset + 1)
+        let nextOffset = offsetAndElement.offset + 1
         // FIXME: The last activity duration is calculated relative to the current time. Since 
         // there can be a delay in queried motion activity data, this could mean that the activity
         // of the last logged ActivityRecord is getting too much duration.

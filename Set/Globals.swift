@@ -1,6 +1,6 @@
 import Foundation
 
-struct Globals {
+internal struct Globals {
 
   static let mainAsyncScheduler = MainScheduler.asyncInstance
   static let backgroundWorkScheduler = ConcurrentDispatchQueueScheduler(queue: DispatchQueue(label: "SetBackgroundWork"))

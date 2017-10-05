@@ -1,7 +1,7 @@
 import Foundation
 
 /// Used for the argument type of Occurrences.add()
-struct OccurrencesInput {
+internal struct OccurrencesInput {
   let id: String
   let date: Date
   let type: Histogram.ContainerType
@@ -13,7 +13,7 @@ struct OccurrencesInput {
   }
 }
 
-enum OccurrencesBasis {
+internal enum OccurrencesBasis {
   case day
   case week
   case weekday
@@ -42,7 +42,7 @@ private func getWeekday(fromDate date: Date, inTimeZone timeZone: TimeZone) -> D
 }
 
 /// Sketch of occurence histograms for each places
-class Occurrences: Histograms {
+internal final class Occurrences: Histograms {
   /// Collection of occurence histograms
   var histograms: Set<Histogram>
   var basis: OccurrencesBasis

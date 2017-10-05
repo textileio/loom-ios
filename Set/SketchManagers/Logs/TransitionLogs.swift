@@ -1,6 +1,6 @@
 import Foundation
 
-class TransitionLogs: Sketch {
+internal final class TransitionLogs: Sketch {
 
   var id: String
   var logs: [TransitionLog]

@@ -1,6 +1,6 @@
 import Foundation
 
-final class WifiLocation: Sketchable {
+internal final class WifiLocation: Sketchable {
   var id:            String
   var recordDate:    Date
   let bssid:         String
@@ -34,8 +34,8 @@ final class WifiLocation: Sketchable {
 }
 
 // MARK: Hashable
-func == (lhs: WifiLocation, rhs: WifiLocation) -> Bool {
+internal func == (lhs: WifiLocation, rhs: WifiLocation) -> Bool {
   return lhs.locationId == rhs.locationId }
-func != (lhs: WifiLocation, rhs: WifiLocation) -> Bool {
+internal func != (lhs: WifiLocation, rhs: WifiLocation) -> Bool {
   return !(lhs.locationId == rhs.locationId)
 }

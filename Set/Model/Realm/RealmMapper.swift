@@ -3,7 +3,7 @@ import CoreLocation
 import RealmSwift
 import CoreMotion
 
-protocol Persistable {
+internal protocol Persistable {
   associatedtype PersistableType: Object
   var persistableRepresentation: PersistableType { get }
   init(persisted: PersistableType)
@@ -266,37 +266,30 @@ extension Feature: Persistable {
     if let parsedHeader = try? JSONSerialization.jsonObject(with: persisted.header, options: []) {
       header = parsedHeader as? [String]
     }
-    var values: [Double]?
-    if let parsedValues = try? JSONSerialization.jsonObject(with: persisted.values, options: []) {
-      values = parsedValues as? [Double]
-    }
     var vector: [Double]?
     if let parsedVector = try? JSONSerialization.jsonObject(with: persisted.vector, options: []) {
       vector = parsedVector as? [Double]
     }
-    self.init(name: persisted.name,
+    self.init(id: persisted.id,
+              name: persisted.name,
               created: persisted.created,
               header: header ?? [],
-              values: values ?? [],
               vector: vector ?? [],
               version: persisted.version,
-              association: persisted.association,
-              id: persisted.id)
+              association: persisted.association)
   }
 
   var persistableRepresentation: RealmFeature {
     let headerData: Data? = try? JSONSerialization.data(withJSONObject: header, options: [])
-    let valuesData: Data? = try? JSONSerialization.data(withJSONObject: values, options: [])
     let vectorData: Data? = try? JSONSerialization.data(withJSONObject: vector, options: [])
     let model = RealmFeature()
+    model.id = id
     model.name = name
     model.created = created
     model.header = headerData ?? Data()
-    model.values = valuesData ?? Data()
     model.vector = vectorData ?? Data()
     model.version = version
     model.association = association
-    model.id = id
     return model
   }
 
@@ -308,9 +301,9 @@ extension Feature: Persistable {
 extension FeatureCollection: Persistable {
 
   internal init(persisted: RealmFeatureCollection) {
-    self.init(features: persisted.features.map { Feature(persisted: $0) },
-              created: persisted.created,
-              id: persisted.id)
+    self.init(id: persisted.id,
+              features: persisted.features.map { Feature(persisted: $0) },
+              created: persisted.created)
   }
 
   var persistableRepresentation: RealmFeatureCollection {
@@ -331,29 +324,40 @@ extension FeatureCollection: Persistable {
 
 extension InterpreterLog: Persistable {
 
-  internal init(persisted: RealmNetLog) {
-    self.init(name: persisted.name,
+  internal init(persisted: RealmInterpreterLog) {
+    var validationData: [Double]?
+    if let persistedValidationData = persisted.validationData,
+       let parsedValidationData = try? JSONSerialization.jsonObject(with: persistedValidationData, options: []) {
+      validationData = parsedValidationData as? [Double]
+    }
+    self.init(id: persisted.id,
+              name: persisted.name,
               created: persisted.created,
               input: FeatureCollection(persisted: persisted.input!),
               output: persisted.output != nil ? Feature(persisted: persisted.output!): nil,
+              validationData: validationData,
               validated: persisted.validated,
-              correction: persisted.correction != nil ? Feature(persisted: persisted.correction!): nil,
-              id: persisted.id)
+              correction: persisted.correction != nil ? Feature(persisted: persisted.correction!): nil)
   }
 
-  var persistableRepresentation: RealmNetLog {
-    let model = RealmNetLog()
+  var persistableRepresentation: RealmInterpreterLog {
+    var validationDataData: Data?
+    if let validationData = validationData {
+      validationDataData = try? JSONSerialization.data(withJSONObject: validationData, options: [])
+    }
+    let model = RealmInterpreterLog()
+    model.id = id
     model.name = name
     model.created = created
     model.input = input.persistableRepresentation
     model.output = output?.persistableRepresentation
+    model.validationData = validationDataData
     model.validated = validated
     model.correction = correction?.persistableRepresentation
-    model.id = id
     return model
   }
 
-  func delete(persisted: RealmNetLog) {
+  func delete(persisted: RealmInterpreterLog) {
     if let input = persisted.input {
       input.features.forEach { feature in
         feature.realm?.delete(feature)
@@ -373,12 +377,12 @@ extension InterpreterLog: Persistable {
 extension EventContextData: Persistable {
 
   internal init(persisted: RealmEventContextData) {
-    var eventCollection: [String: [FeatureVector]]?
+    var eventCollection: [String: [[Double]]]?
     if let persistedEvents = persisted.contexts,
        let parsedEvents = try? JSONSerialization.jsonObject(with: persistedEvents, options: []) {
-      eventCollection = parsedEvents as? [String: [FeatureVector]]
+      eventCollection = parsedEvents as? [String: [[Double]]]
     }
-    self.init(name: persisted.name, id: persisted.id, contexts: eventCollection, version: persisted.version)
+    self.init(id: persisted.id, name: persisted.name, contexts: eventCollection, version: persisted.version)
   }
 
   var persistableRepresentation: RealmEventContextData {
@@ -937,8 +941,8 @@ extension ContextStateCollection: Persistable {
               atPlaceRarely: persisted.atPlaceRarely.flatMap { PlaceContextState.init(persisted: $0) },
               atPlaceSometimes: persisted.atPlaceSometimes.flatMap { PlaceContextState.init(persisted: $0) },
               atPlaceOften: persisted.atPlaceOften.flatMap { PlaceContextState.init(persisted: $0) },
-              trip: persisted.trip.flatMap { TripContextState.init(persisted: $0) },
-              wifi: persisted.wifi.flatMap { ContextState.init(persisted: $0) },
+              onTrip: persisted.onTrip.flatMap { TripContextState.init(persisted: $0) },
+              onWifi: persisted.onWifi.flatMap { ContextState.init(persisted: $0) },
               pluggedIn: persisted.pluggedIn.flatMap { ContextState.init(persisted: $0) },
               stationary: persisted.stationary.flatMap { ContextState.init(persisted: $0) },
               moving: persisted.moving.flatMap { ContextState.init(persisted: $0) },
@@ -976,8 +980,8 @@ extension ContextStateCollection: Persistable {
     model.atPlaceRarely = atPlaceRarely.flatMap { $0.persistableRepresentation }
     model.atPlaceSometimes = atPlaceSometimes.flatMap { $0.persistableRepresentation }
     model.atPlaceOften = atPlaceOften.flatMap { $0.persistableRepresentation }
-    model.trip = trip.flatMap { $0.persistableRepresentation }
-    model.wifi = wifi.flatMap { $0.persistableRepresentation }
+    model.onTrip = onTrip.flatMap { $0.persistableRepresentation }
+    model.onWifi = onWifi.flatMap { $0.persistableRepresentation }
     model.pluggedIn = pluggedIn.flatMap { $0.persistableRepresentation }
     model.stationary = stationary.flatMap { $0.persistableRepresentation }
     model.moving = moving.flatMap { $0.persistableRepresentation }
@@ -1526,7 +1530,7 @@ extension ContextEvent: Persistable {
   }
 }
 
-struct RealmMapper {
+internal struct RealmMapper {
   var realm: Realm
 
   init(realm: Realm) {

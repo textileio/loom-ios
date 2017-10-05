@@ -1,10 +1,10 @@
 import Foundation
 
-extension SetSDK {
+internal extension SetSDK {
 
-  internal func checkRemoteContextHandlers(forceGet: Bool = false, completion: @escaping () -> Void = { _ in }) {
+  func checkRemoteContextHandlers(forceGet: Bool = false, completion: @escaping () -> Void = { _ in }) {
     if !forceGet {
-      let lastSeen = latestUserInfo.value.lastSeen ?? Date.longAgo
+      let lastSeen = latestUserInfo.value.lastSeen ?? Date.distantPast
       guard now.timeIntervalSince(lastSeen) > SetSDK.touchInterval else {
         return completion()
       }
@@ -22,7 +22,7 @@ extension SetSDK {
       .disposed(by: disposeBag)
   }
 
-  internal func uploadContextEvents(completion: @escaping () -> Void) {
+  func uploadContextEvents(completion: @escaping () -> Void) {
     guard let results = realm.value?.objects(RealmContextEvent.self).filter("pending == false"),
           results.count > 0
       else {

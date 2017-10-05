@@ -53,7 +53,7 @@ extension ObservableType where Self.E == (response: HTTPURLResponse, data: Data)
   }
 }
 
-enum NetworkError: Error {
+internal enum NetworkError: Error {
   case statusCode(response: HTTPURLResponse, data: Data)
   case jsonMapping(response: HTTPURLResponse, data: Data)
   case stubResponseCreation
@@ -61,13 +61,13 @@ enum NetworkError: Error {
   case jsonSerialization
 }
 
-enum HTTPMethod: String {
+internal enum HTTPMethod: String {
   case get = "GET"
   case post = "POST"
   case put = "PUT"
 }
 
-class Network {
+internal final class Network {
 
   weak var apiClient: SetAPIClient!
   private let shouldStub: Bool

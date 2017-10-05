@@ -1,6 +1,6 @@
 import Foundation
 
-enum SetAPI {
+internal enum SetAPI {
   case registerClient(clientId: String, clientSecret: String, bundleId: String)
   case registerUser(clientId: String, userId: String)
   case createUser(clientId: String)

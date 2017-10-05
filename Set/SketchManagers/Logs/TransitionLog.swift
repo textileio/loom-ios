@@ -1,6 +1,6 @@
 import Foundation
 
-final class TransitionLog: Sketchable {
+internal final class TransitionLog: Sketchable {
   var id: String
   var leftId: String
   var leftStart: Date
@@ -30,8 +30,8 @@ final class TransitionLog: Sketchable {
 }
 
 // MARK: Hashable
-func == (lhs: TransitionLog, rhs: TransitionLog) -> Bool {
+internal func == (lhs: TransitionLog, rhs: TransitionLog) -> Bool {
   return lhs.id == rhs.id }
-func != (lhs: TransitionLog, rhs: TransitionLog) -> Bool {
+internal func != (lhs: TransitionLog, rhs: TransitionLog) -> Bool {
   return !(lhs.id == rhs.id)
 }

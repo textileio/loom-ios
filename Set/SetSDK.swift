@@ -20,7 +20,7 @@ internal struct ManualNowProvider: NowProvider {
 
 internal var nowProvider: NowProvider.Type = RealTimeNowProvider.self
 
-var now: Date {
+internal var now: Date {
   return nowProvider.now
 }
 
@@ -109,7 +109,7 @@ public struct Configuration {
 
 public class SetSDK {
 
-  private static let triggerMinInterval: TimeInterval = 1.0
+  internal static let triggerMinInterval: TimeInterval = 1.0
   internal static let touchInterval: TimeInterval = 3600.0
   internal static let internalEvents: [String] = ["app-active"]
 
@@ -136,13 +136,13 @@ public class SetSDK {
   internal var wifiLocationState: WifiLocationState!
 
   internal var featureManager: FeatureManager!
-  internal var durationFF5BinNet: NeuralNet!
-  internal var homeWorkFF3BinNet: NeuralNet!
+  internal var durationNeuralNet: DurationFF5BinNeuralNet!
+  internal var homeWorkNeuralNet: HomeWorkFF2BinNeuralNet!
 
   internal var contextManager: ContextManager!
 
-  internal var dwellTimePrediction: DwellTimePrediction!
-  internal var eventContextPrediction: EventContextPrediction!
+  internal var eventContextInterpreter: EventContextInterpreter!
+  internal var passThroughInterpreter: PassThroughInterpreter!
 
   internal let pendingDeviceToken: Variable<String?> = Variable(nil)
   internal let latestUserInfo: Variable<UserInfo> = Variable(UserInfo())
@@ -187,7 +187,9 @@ public class SetSDK {
       self.updatables.forEach { $0.update() }
 
       // Send any pending context events to server
-      self.uploadContextEvents(completion: completion)
+      self.uploadContextEvents {
+        completion()
+      }
     }
   }
 
@@ -288,7 +290,10 @@ public class SetSDK {
     syncWifi = nil
     featureManager = nil
     contextManager = nil
-    dwellTimePrediction = nil
+    durationNeuralNet = nil
+    homeWorkNeuralNet = nil
+    eventContextInterpreter = nil
+    passThroughInterpreter = nil
     disposeBag = DisposeBag()
     running = false
   }
@@ -337,20 +342,14 @@ public class SetSDK {
       .bind(onNext: locationState.handleRemove)
       .disposed(by: disposeBag)
 
-    /* 
-      This method will monitor Wifi arrivals when GPS visits are the main source of information.
-      * If a Wifi arrival is observed
-      * * when not arrived at a gps location
-      * * and the wifi has a known location 
-      * Register an arrival to the gps location 
-    */
+    // Monitor wifi arrivals under gps
     configuration.wifiVisitsProvider.arrivalWifiRecord.asObservable()
       .withLatestFrom(configuration.visitsProvider.enabled) { $0 }
       .convertWifiArrivals(wifiLocations: wifiLocations, placesSketch: placesSketch)
       .bind(onNext: self.locationState.update)
       .disposed(by: disposeBag)
 
-    // This should run always. Since it will keep updating our WifiLocations with geo when available
+    // Update WifiLocations with geo when available
     let wifiLocationAdditions = Observable.combineLatest(self.locationState.currentState.asObservable(), configuration.wifiVisitsProvider.latestWifiRecord.asObservable())
       .filter { $0.1 != nil }
       .map { (currentState, wifiRecord) in
@@ -550,15 +549,16 @@ public class SetSDK {
       .share()
 
     // 🍁 Feed departure into the net as a correction
-    let durationFF5BinNetValidations = locationState.completedDwells
-      .validate(net: durationFF5BinNet)
+    // TODO: Validate from wifi dwell too?
+    let durationNeuralNetValidations = locationState.completedDwells
+      .validate(net: durationNeuralNet)
       .share()
 
-    let homeWorkFF3BinNetFeedback = homeWorkFF3BinNet.localLogUpdates
-      .reduce(with: AnySetNetReducer<Label>(HomeWorkFF3BinNetReducer()))
+    let labelUpdates = homeWorkNeuralNet.state.asObservable()
+      .updateSketch(labels: labelsSketch)
 
     // 🍁
-    let labelsSketchUpdates = Observable.of(labelMerges, labelRemovals, homeWorkFF3BinNetFeedback)
+    let labelsSketchUpdates = Observable.of(labelMerges, labelRemovals, labelUpdates)
       .merge()
       .share()
 
@@ -574,7 +574,7 @@ public class SetSDK {
       dwellTimeUpdates.map { _ in () },
       occurrencesUpdates.map { _ in () },
       durationsUpdates.map { _ in () },
-      durationFF5BinNetValidations.map { _ in () },
+      durationNeuralNetValidations.map { _ in () },
       customEventsUpdates.map { _ in () },
       placesUpdates.map { _ in () },
       wifiLocationUpdates.map { _ in () },
@@ -655,19 +655,16 @@ public class SetSDK {
       transitionsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
-      // Persist feature state updates to local storage
-      featureManager.stateCollection.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-
       // Persist net updates to local storage
-      durationFF5BinNet.layerData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      durationFF5BinNet.optimizerData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      durationFF5BinNet.localLogUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      durationNeuralNet.layerData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      durationNeuralNet.optimizerData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      durationNeuralNet.updates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist event context states to local storage
-      eventContextPrediction.eventCollectionData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      eventContextInterpreter.contextData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist context data to local storage
-      contextManager.stateCollection.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      contextManager.state.collection.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       contextManager.handlerUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       contextManager.events.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
@@ -683,8 +680,9 @@ public class SetSDK {
       transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
       placesUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
       wifiLocationUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-      durationFF5BinNet.remoteLogUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-      homeWorkFF3BinNet.remoteLogUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+      durationNeuralNet.logs.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+      homeWorkNeuralNet.logs.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+      passThroughInterpreter.logs.subscribe(syncer.writer()).addDisposableTo(disposeBag)
       // TODO: sync labels. Issue #225
       // labelsSketchUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
 
@@ -727,7 +725,9 @@ public class SetSDK {
     updatables.append(configuration.wifiVisitsProvider)
     updatables.append(featureManager)
     updatables.append(contextManager)
-    updatables.append(dwellTimePrediction)
+    updatables.append(homeWorkNeuralNet)
+    updatables.append(durationNeuralNet)
+    updatables.append(passThroughInterpreter)
     if configuration.usePersistence {
       updatables.append(syncPoints)
       updatables.append(syncWifi)
@@ -885,32 +885,19 @@ public class SetSDK {
     transitionLogsSketch = TransitionLogs()
 
     // Create feature state
-    let featureCollection = realm.value?.object(ofType: RealmFeatureCollection.self, forPrimaryKey: "feature_state")
-      .flatMap { FeatureCollection(persisted: $0) }
-    featureManager = FeatureManager(featureCollection: featureCollection)
+    featureManager = FeatureManager()
 
     // Create nets
-    let durationFF5BinNetConfig = DurationFF5BinNetConfig()
-    let durationFF5BinNetLayerData: [LayerData] = realm.value?.objects(RealmLayerData.self)
-      .filter("name == %@", durationFF5BinNetConfig.name)
-      .map { LayerData(persisted: $0) } ?? []
-    let durationFF5BinNetOptimizerData: OptimizerData? = realm.value?.objects(RealmOptimizerData.self)
-      .filter("name == %@", durationFF5BinNetConfig.name)
-      .map { OptimizerData(persisted: $0) }.first
-    let durationFF5BinNetLogs: [InterpreterLog] = realm.value?.objects(RealmNetLog.self)
-      .filter("name == %@", durationFF5BinNetConfig.name)
-      .map { InterpreterLog(persisted: $0) } ?? []
-    durationFF5BinNet = NeuralNet(configuration: durationFF5BinNetConfig, layerData: durationFF5BinNetLayerData, optimizerData: durationFF5BinNetOptimizerData, logs: durationFF5BinNetLogs)
+    durationNeuralNet = DurationFF5BinNeuralNet(realm: realm.value, featureState: featureManager.state)
 
-    let homeWorkFF3BinNetConfig = HomeWorkFF3BinNetConfig()
-    let homeWorkFF3BinNetLogs: [InterpreterLog] = realm.value?.objects(RealmNetLog.self)
-      .filter("name == %@", homeWorkFF3BinNetConfig.name)
-      .map { InterpreterLog(persisted: $0) } ?? []
-    homeWorkFF3BinNet = NeuralNet(configuration: homeWorkFF3BinNetConfig, logs: homeWorkFF3BinNetLogs)
+    homeWorkNeuralNet = HomeWorkFF2BinNeuralNet(featureState: featureManager.state)
 
-    // Register nets
-    featureManager.register(net: durationFF5BinNet)
-    featureManager.register(net: homeWorkFF3BinNet)
+    // Create interpreters
+    let eventContextData = realm.value?.object(ofType: RealmEventContextData.self, forPrimaryKey: "event_context")
+      .flatMap { EventContextData(persisted: $0) }
+    eventContextInterpreter = EventContextInterpreter(contextData: eventContextData, featureState: featureManager.state)
+
+    passThroughInterpreter = PassThroughInterpreter(featureState: featureManager.state)
 
     // Create context manager
     let stateCollection = realm.value?.object(ofType: RealmContextStateCollection.self, forPrimaryKey: "context_state")
@@ -918,13 +905,6 @@ public class SetSDK {
     let handlers: [ContextHandler] = realm.value?.objects(RealmContextHandler.self)
       .map { ContextHandler(persisted: $0) } ?? []
     contextManager = ContextManager(stateCollection: stateCollection, handlers: handlers)
-    
-    // Create predictions
-    dwellTimePrediction = DwellTimePrediction()
-
-    let eventContextData = realm.value?.object(ofType: RealmEventContextData.self, forPrimaryKey: "event_context")
-      .flatMap { EventContextData(persisted: $0) }
-    eventContextPrediction = EventContextPrediction(contextData: eventContextData)
   }
 
   @objc private func applicationDidBecomeActive(_ notification: NSNotification) {

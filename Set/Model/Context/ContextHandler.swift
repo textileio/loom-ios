@@ -1,7 +1,6 @@
 import Foundation
 
-/// Enum describing whether to match _any_ or _all_ contexts
-enum ContextHandlerType: String {
+internal enum ContextHandlerType: String {
   case all
   case any
 }
@@ -80,5 +79,4 @@ internal struct ContextHandler: Sketchable {
     self.matchCount = 0
     self.notifyStartAfter = nil
   }
-
 }

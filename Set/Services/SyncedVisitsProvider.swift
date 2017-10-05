@@ -1,6 +1,6 @@
 import Foundation
 
-class SyncedVisitsProvider: VisitsProvider, RouteProvider, WifiVisitsProvider {
+internal final class SyncedVisitsProvider: VisitsProvider, RouteProvider, WifiVisitsProvider {
 
   private enum RecordType: Comparable {
     case point(value: Point)

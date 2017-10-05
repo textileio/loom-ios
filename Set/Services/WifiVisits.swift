@@ -1,7 +1,7 @@
 import CoreLocation
 import SystemConfiguration.CaptiveNetwork
 
-class WifiVisits: NSObject, WifiVisitsProvider {
+internal final class WifiVisits: NSObject, WifiVisitsProvider {
 
   var arrivalWifiRecord = Variable<WifiRecord?>(nil)
   var latestWifiRecord = Variable<WifiRecord?>(nil)

@@ -1,26 +1,26 @@
 import Foundation
 import RealmSwift
 
-enum SyncActionType: String {
+internal enum SyncActionType: String {
   case create
   case update
   case delete
 }
 
-enum SyncableType: String {
+internal enum SyncableType: String {
   case transitionLog
   case place
   case netLog
   case wifiLocation
 }
 
-protocol Syncable {
+internal protocol Syncable {
   static var type: SyncableType { get }
   var association: String { get }
   func toString() -> String?
 }
 
-class SyncAction: Object {
+internal final class SyncAction: Object {
   dynamic var id: String = UUID().uuidString
   dynamic var association: String = ""
   dynamic var type: String = ""
@@ -123,7 +123,6 @@ extension InterpreterLog: Syncable {
         "name": feature.name,
         "created": feature.created.milliseconds,
         "header": feature.header,
-        "values": feature.values,
         "vector": feature.vector,
         "version": feature.version
       ]
@@ -138,7 +137,6 @@ extension InterpreterLog: Syncable {
         "name": output.name,
         "created": output.created.milliseconds,
         "header": output.header,
-        "values": output.values,
         "vector": output.vector,
         "version": output.version
       ]
@@ -152,7 +150,6 @@ extension InterpreterLog: Syncable {
         "name": correction.name,
         "created": correction.created.milliseconds,
         "header": correction.header,
-        "values": correction.values,
         "vector": correction.vector,
         "version": correction.version
       ]
@@ -189,7 +186,7 @@ extension WifiLocation: Syncable {
   }
 }
 
-struct RealmSyncer {
+internal struct RealmSyncer {
   var realm: Realm
 
   init(realm: Realm) {
@@ -249,5 +246,4 @@ struct RealmSyncer {
       }
     }
   }
-
 }
