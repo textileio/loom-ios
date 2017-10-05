@@ -11,9 +11,10 @@ internal protocol StateProducer: class {
 extension StateProducer {
 
   func update(_ input: Variable<I?>) {
-    guard let input = input.value else {
-      return
+    if let input = input.value {
+      state.value = produce(input: input)
+    } else {
+      state.value = nil
     }
-    state.value = produce(input: input)
   }
 }
