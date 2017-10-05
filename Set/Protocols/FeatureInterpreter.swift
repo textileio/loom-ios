@@ -27,7 +27,7 @@ extension InterpreterLogValidator {
 
 internal protocol FeatureInterpreter: FeatureProducer {
   associatedtype V
-  func initialize(with featureState: FeatureState, disposedBy: DisposeBag)
+  var featureState: FeatureState { get }
   func interpret(input: V, output: [Double]) -> (T?, String?)
   func getHeader(collection: FeatureCollection) -> [String]
   func getVector(collection: FeatureCollection) -> [Double]?
@@ -36,68 +36,20 @@ internal protocol FeatureInterpreter: FeatureProducer {
   func save(update: SketchUpdate<InterpreterLog>)
 }
 
-extension FeatureInterpreter where E == (T, Feature) {
+extension FeatureInterpreter where E == (T, Feature), I == (V, FeatureCollection) {
 
-  func input(_ features: Observable<Feature?>..., withValue value: Observable<V?>, disposedBy: DisposeBag) {
-    Observable.combineLatest(features)
-      .withLatestFrom(value) { $0 }
-      .filter { [weak self] features, _ in
-        self?.fromSameTick(features) ?? false
-      }
-      .map { [weak self] features, value -> (T, Feature)? in
-        guard let input = self?.getInput(value, features) else {
-          return nil
-        }
-        return self?.produce(input: input)
-      }
-      .filter { [weak self] state in
-        return !(self?.state.value == nil && state == nil)
-      }
-      .bind(to: state)
-      .disposed(by: disposedBy)
-  }
-
-  func input(_ value: Observable<V?>, withFeatures features: Observable<Feature?>..., disposedBy: DisposeBag) {
-    value.asObservable()
-      .withLatestFrom(Observable.combineLatest(features)) { $0 }
-      .filter { [weak self] _, features in
-        self?.fromSameTick(features) ?? false
-      }
-      .map { [weak self] value, features -> (T, Feature)? in
-        guard let input = self?.getInput(value, features) else {
-          return nil
-        }
-        return self?.produce(input: input)
-      }
-      .filter { [weak self] state in
-        return !(self?.state.value == nil && state == nil)
-      }
-      .bind(to: state)
-      .disposed(by: disposedBy)
-  }
-
-  func getInput(_ value: V?, _ features: [Feature?]) -> (V, FeatureCollection)? {
-    let items: [Feature] = features.flatMap { $0 }
-    guard let value = value,
-          features.count == items.count else {
-      return nil
-    }
-    let tickId: String = items.first?.tickId ?? UUID().uuidString
-    let filtered: [Feature] = items.filter { !$0.placeHolder }
-    let collection: FeatureCollection = FeatureCollection(id: tickId, features: filtered)
-    return (value, collection)
-  }
-
-  func fromSameTick(_ features: [Feature?]) -> Bool {
+  func update(_ features: Feature?..., requireAll: Bool = true, withValue value: V?) {
     let filtered: [Feature] = features.flatMap { $0 }
-    guard let tickId: String = filtered.first?.tickId else {
-      return true
+    if let value = value,
+          !requireAll || features.count == filtered.count {
+      let collection: FeatureCollection = FeatureCollection(features: filtered)
+      state.value = produce(input: (value, collection))
+    } else {
+      state.value = nil
     }
-    return filtered.first(where: { $0.tickId != tickId }) == nil
   }
 
   func produce(input: (V, FeatureCollection)) -> (T, Feature)? {
-    tickId = input.1.id
     guard let vector = getVector(collection: input.1) else {
       return nil
     }
@@ -136,14 +88,14 @@ extension FeatureInterpreter where E == (T, Feature) {
   func save(update: SketchUpdate<InterpreterLog>) {}
 }
 
-extension FeatureInterpreter where E == (T, Feature), Self: InterpreterLogSyncer {
+extension FeatureInterpreter where E == (T, Feature), I == (V, FeatureCollection), Self: InterpreterLogSyncer {
 
   func sync(update: SketchUpdate<InterpreterLog>) {
     latestLog.value = update
   }
 }
 
-extension FeatureInterpreter where E == (T, Feature), Self: InterpreterLogValidator {
+extension FeatureInterpreter where E == (T, Feature), I == (V, FeatureCollection), Self: InterpreterLogValidator {
 
   func save(update: SketchUpdate<InterpreterLog>) {
     latestUpdate.value = update
@@ -168,7 +120,7 @@ extension FeatureInterpreter where E == (T, Feature), Self: InterpreterLogValida
   }
 }
 
-extension FeatureInterpreter where E == (T, Feature), Self: NeuralNet, Self: InterpreterLogValidator {
+extension FeatureInterpreter where E == (T, Feature), I == (V, FeatureCollection), Self: NeuralNet, Self: InterpreterLogValidator {
 
   func getVector(collection: FeatureCollection) -> [Double]? {
     let input = collection.getVector(mask: configuration.mask)

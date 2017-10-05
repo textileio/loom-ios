@@ -7,3 +7,14 @@ internal protocol StateProducer: class {
   var state: Variable<E?> { get }
   func produce(input: I) -> E?
 }
+
+extension StateProducer {
+
+  func update(_ input: Variable<I?>) {
+    if let input = input.value {
+      state.value = produce(input: input)
+    } else {
+      state.value = nil
+    }
+  }
+}

@@ -13,12 +13,12 @@ extension ObservableType where Self.E == HomeWorkFF2BinNeuralNet.E? {
           }
 
           let featureState: FeatureState = FeatureState(instance: instance)
-          let net: HomeWorkFF2BinNeuralNet = HomeWorkFF2BinNeuralNet()
-          net.initialize(with: featureState, disposedBy: instance.disposeBag)
+          let net: HomeWorkFF2BinNeuralNet = HomeWorkFF2BinNeuralNet(featureState: featureState)
 
-          let place: CurrentPlace = CurrentPlace(id: label.association, start: now)
-          let input: FeatureProducerInput = FeatureProducerInput(date: now, tickId: UUID().uuidString, place: place)
-          featureState.update(input: input)
+          let place: CurrentPlace = CurrentPlace(id: home.id, start: now)
+          let input: FeatureProducerInput = FeatureProducerInput(date: now, place: place)
+          featureState.update(input)
+          net.update()
 
           if let oldState = net.state.value, (oldState.0.isHome && state.0.isHome) || (oldState.0.isWork && state.0.isWork) {
             // A sigmoid function decay from 0->360 days, 15% decay by 360 days of inactivity

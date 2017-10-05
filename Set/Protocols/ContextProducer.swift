@@ -9,19 +9,6 @@ internal protocol ContextProducer: StateProducer {
 
 extension ContextProducer {
 
-  func input(_ input: Variable<I?>, disposedBy: DisposeBag) -> Self {
-    input.asObservable()
-      .map { [weak self] input -> E? in
-        guard let input = input else {
-          return nil
-        }
-        return self?.produce(input: input)
-      }
-      .bind(to: state)
-      .disposed(by: disposedBy)
-    return self
-  }
-
   func set(state: E?) -> Self {
     self.state.value = state
     return self

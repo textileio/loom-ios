@@ -48,7 +48,6 @@ internal final class DaytimeOccurrenceProportionFeature: SketchSketchFeatureProd
   let source: Occurrences
 
   let state: Variable<(Value, Feature)?> = Variable(nil)
-  var tickId: String?
 
   let name = "daytimeOccurrenceProportion"
   let header = Value.all.map { $0.description }
@@ -86,5 +85,4 @@ internal final class DaytimeOccurrenceProportionFeature: SketchSketchFeatureProd
       toFeature(vector, date: input.date, association: place.id)
     )
   }
-
 }

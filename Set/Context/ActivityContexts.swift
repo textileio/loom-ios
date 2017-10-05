@@ -6,8 +6,7 @@ internal final class StationaryContext: ContextProducer {
   let name: String = "stationary"
 
   func reduce(input: (ActivityType, Feature)) -> Bool {
-    guard case .stationary = input.0 else { return false }
-    return true
+    return input.0 == .stationary
   }
 }
 
@@ -17,8 +16,7 @@ internal final class MovingContext: ContextProducer {
   let name: String = "moving"
 
   func reduce(input: (ActivityType, Feature)) -> Bool {
-    guard case .stationary = input.0 else { return true }
-    return false
+    return input.0 != .stationary
   }
 }
 
@@ -28,8 +26,7 @@ internal final class WalkingContext: ContextProducer {
   let name: String = "walking"
 
   func reduce(input: (ActivityType, Feature)) -> Bool {
-    guard case .walking = input.0 else { return false }
-    return true
+    return input.0 == .walking
   }
 }
 
@@ -39,8 +36,7 @@ internal final class RunningContext: ContextProducer {
   let name: String = "running"
 
   func reduce(input: (ActivityType, Feature)) -> Bool {
-    guard case .running = input.0 else { return false }
-    return true
+    return input.0 == .running
   }
 }
 
@@ -50,8 +46,7 @@ internal final class AutomotiveContext: ContextProducer {
   let name: String = "automotive"
 
   func reduce(input: (ActivityType, Feature)) -> Bool {
-    guard case .automotive = input.0 else { return false }
-    return true
+    return input.0 == .automotive
   }
 }
 
@@ -61,7 +56,6 @@ internal final class CyclingContext: ContextProducer {
   let name: String = "cycling"
 
   func reduce(input: (ActivityType, Feature)) -> Bool {
-    guard case .cycling = input.0 else { return false }
-    return true
+    return input.0 == .cycling
   }
 }

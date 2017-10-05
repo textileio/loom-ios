@@ -4,7 +4,7 @@ import Foundation
 // TODO: Should probably test this for edge cases that might wraparound?
 internal final class DepartureNormalityFeature: SketchSketchFeatureProducer {
 
-  internal enum Value: EncodableEnum, CurrentTripProvider {
+  enum Value: EncodableEnum, CurrentTripProvider {
     case early(trip: CurrentTrip)
     case normal(trip: CurrentTrip)
     case late(trip: CurrentTrip)
@@ -41,7 +41,6 @@ internal final class DepartureNormalityFeature: SketchSketchFeatureProducer {
   let source: Occurrences
 
   let state: Variable<(Value, Feature)?> = Variable(nil)
-  var tickId: String?
 
   let name = "departureNormality"
   let header = Value.header
@@ -73,5 +72,4 @@ internal final class DepartureNormalityFeature: SketchSketchFeatureProducer {
       toFeature(vector, date: input.date, association: trip.startId)
     )
   }
-
 }

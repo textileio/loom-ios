@@ -7,8 +7,7 @@ internal final class ForegroundContext: ContextProducer {
   let name: String = "foreground"
 
   func reduce(input: (UIApplicationState, Feature)) -> Bool {
-    guard case .active = input.0 else { return false }
-    return true
+    return input.0 == .active
   }
 }
 
@@ -18,8 +17,7 @@ internal final class BackgroundContext: ContextProducer {
   let name: String = "background"
 
   func reduce(input: (UIApplicationState, Feature)) -> Bool {
-    guard case .active = input.0 else { return true }
-    return false
+    return input.0 != .active
   }
 }
 

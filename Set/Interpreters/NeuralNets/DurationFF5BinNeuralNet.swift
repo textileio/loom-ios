@@ -1,14 +1,13 @@
 import Foundation
 import RealmSwift
 
-internal final class DurationFF5BinNeuralNet: NeuralNet, FeatureInterpreter, InterpreterLogSyncer, InterpreterLogValidator {
+internal final class DurationFF5BinNeuralNet: NeuralNet, FeatureInterpreter, InterpreterLogSyncer, InterpreterLogValidator, Updatable {
   typealias T = DurationPredictionBounds
   typealias V = DwellDurationFeature.Value
   typealias I = (DwellDurationFeature.Value, FeatureCollection) // This will get nicer in Swift 4
   typealias R = DwellSummary
 
   let state: Variable<(DurationPredictionBounds, Feature)?> = Variable(nil)
-  var tickId: String?
 
   lazy private(set) var updates: Observable<SketchUpdate<InterpreterLog>> = self.latestUpdate.filterAndShare()
   let latestUpdate: Variable<SketchUpdate<InterpreterLog>?> = Variable(nil)
@@ -16,23 +15,22 @@ internal final class DurationFF5BinNeuralNet: NeuralNet, FeatureInterpreter, Int
   lazy private(set) var logs: Observable<SketchUpdate<InterpreterLog>> = self.latestLog.filterAndShare()
   let latestLog: Variable<SketchUpdate<InterpreterLog>?> = Variable(nil)
 
-  convenience init(realm: Realm?) {
+  convenience init(realm: Realm?, featureState: FeatureState) {
     let configuration = DurationFF5BinNeuralNetConfig()
     let optimizer = RMSProp(loss: CategoricalCrossentropy())
-    self.init(realm: realm, configuration: configuration, name: "durationFF5Bin", length: 5, version: 7, optimizer: optimizer)
+    self.init(realm: realm, featureState: featureState, configuration: configuration, name: "durationFF5Bin", length: 5, version: 7, optimizer: optimizer)
   }
 
-  func initialize(with featureState: FeatureState, disposedBy: DisposeBag) {
-    input(featureState.currentTime.feature(),
-          featureState.dwellStart.feature(),
-          featureState.dwellDuration.feature(),
-          featureState.checkInOccurrences.feature(),
-          featureState.checkOutOccurrences.feature(),
-          featureState.battery.feature(),
-          featureState.nineToFiveProportion.feature(),
-          featureState.medianDwellTime.feature(),
-          withValue: featureState.dwellDuration.value(),
-          disposedBy: disposedBy)
+  func update() {
+    update(featureState.currentTime.feature(),
+           featureState.dwellStart.feature(),
+           featureState.dwellDuration.feature(),
+           featureState.checkInOccurrences.feature(),
+           featureState.checkOutOccurrences.feature(),
+           featureState.battery.feature(),
+           featureState.nineToFiveProportion.feature(),
+           featureState.medianDwellTime.feature(),
+           withValue: featureState.dwellDuration.value())
   }
 
   func interpret(input: DwellDurationFeature.Value, output: [Double]) -> (DurationPredictionBounds?, String?) {
@@ -114,5 +112,4 @@ internal final class DurationFF5BinNeuralNet: NeuralNet, FeatureInterpreter, Int
     }
     return index
   }
-
 }

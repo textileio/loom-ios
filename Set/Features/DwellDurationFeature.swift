@@ -14,7 +14,6 @@ internal final class DwellDurationFeature: SketchSketchFeatureProducer {
   let source: Durations
 
   let state: Variable<(Value, Feature)?> = Variable(nil)
-  var tickId: String?
 
   let name = "dwellDuration"
   let header = Durations.BinBoundary.all.map { $0.description }
@@ -52,5 +51,4 @@ internal final class DwellDurationFeature: SketchSketchFeatureProducer {
       toFeature(encoded.1, date: input.date, association: place.id)
     )
   }
-
 }
