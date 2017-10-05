@@ -728,10 +728,10 @@ public class SetSDK {
     updatables.append(configuration.activityRecordProvider)
     updatables.append(configuration.wifiVisitsProvider)
     updatables.append(featureManager)
-    updatables.append(contextManager)
     updatables.append(homeWorkNeuralNet)
     updatables.append(durationNeuralNet)
     updatables.append(passThroughInterpreter)
+    updatables.append(contextManager) // This should always be last
     if configuration.usePersistence {
       updatables.append(syncPoints)
       updatables.append(syncWifi)

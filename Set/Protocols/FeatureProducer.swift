@@ -32,10 +32,11 @@ extension FeatureProducer where E == (T, Feature) {
 extension FeatureProducer where E == (T, Feature), I == FeatureProducerInput {
 
   func update(_ input: FeatureProducerInput?) {
-    guard let input = input else {
-      return
+    if let input = input {
+      state.value = produce(input: input)
+    } else {
+      state.value = nil
     }
-    state.value = produce(input: input)
   }
 
 }
