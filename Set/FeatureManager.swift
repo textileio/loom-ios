@@ -12,7 +12,7 @@ internal final class FeatureManager: Updatable {
   }
 
   func update() {
-    state.update(input: getInput())
+    state.update(getInput())
   }
 
   func getInput() -> FeatureProducerInput {
@@ -84,7 +84,6 @@ internal final class FeatureManager: Updatable {
     }
 
     return FeatureProducerInput(date: now,
-                                tickId: UUID().uuidString,
                                 place: place,
                                 trip: trip,
                                 gpsLocationState: instance.locationState.currentState.value,

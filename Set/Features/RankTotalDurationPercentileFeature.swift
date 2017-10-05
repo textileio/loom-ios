@@ -3,7 +3,7 @@ import Foundation
 /// Rank of inbound transitions relative to all other places
 internal final class RankTotalDurationPercentileFeature: SketchSketchFeatureProducer {
 
-  internal enum Value: CurrentPlaceProvider, EncodableEnum {
+  enum Value: EncodableEnum, CurrentPlaceProvider {
     case rare(place: CurrentPlace)
     case some(place: CurrentPlace)
     case often(place: CurrentPlace)
@@ -40,7 +40,6 @@ internal final class RankTotalDurationPercentileFeature: SketchSketchFeatureProd
   let source: Durations
 
   let state: Variable<(Value, Feature)?> = Variable(nil)
-  var tickId: String?
 
   let name = "rankTotalDurationPercentile"
   let header = ["percentile"]
@@ -69,5 +68,4 @@ internal final class RankTotalDurationPercentileFeature: SketchSketchFeatureProd
       toFeature([percentile], date: input.date, association: place.id)
     )
   }
-
 }

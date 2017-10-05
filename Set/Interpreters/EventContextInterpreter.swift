@@ -6,12 +6,12 @@ internal final class EventContextInterpreter: FeatureInterpreter {
   typealias I = (String, FeatureCollection) // This will get nicer in Swift 4
 
   let state: Variable<(EventPrediction, Feature)?> = Variable(nil)
-  var tickId: String?
 
   let name = "eventPrediction"
   let header: [String] = Date.header + PartOfDayFeature.Value.header
 
-  let event: Variable<String?> = Variable(nil)
+  let featureState: FeatureState
+
   private var collection: [String: [[Double]]]
   private let mask: [[Int]] = [
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0],
@@ -26,16 +26,9 @@ internal final class EventContextInterpreter: FeatureInterpreter {
     .share()
   private let latestContextData: Variable<EventContextData?> = Variable(nil)
 
-  init(contextData: EventContextData?) {
+  init(contextData: EventContextData?, featureState: FeatureState) {
     collection = contextData.map { $0.contexts ?? [:] } ?? [:]
-  }
-
-  func initialize(with featureState: FeatureState, disposedBy: DisposeBag) {
-    input(event.asObservable(),
-          withFeatures:
-          featureState.currentTime.feature(),
-          featureState.partOfDay.feature(),
-          disposedBy: disposedBy)
+    self.featureState = featureState
   }
 
   func interpret(input: String, output: [Double]) -> (EventPrediction?, String?) {
@@ -63,6 +56,8 @@ internal final class EventContextInterpreter: FeatureInterpreter {
   }
 
   func add(event: String) {
-    self.event.value = event
+    update(featureState.currentTime.feature(),
+           featureState.partOfDay.feature(),
+           withValue: event)
   }
 }

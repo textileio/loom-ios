@@ -2,15 +2,13 @@ import UIKit
 
 internal struct FeatureProducerInput {
   let date: Date
-  let tickId: String
   let place: CurrentPlace?
   let trip: CurrentTrip?
   let gpsLocationState: LocationState.State?
   let wifiLocationState: WifiLocationState.WifiState?
 
-  init(date: Date, tickId: String, place: CurrentPlace? = nil, trip: CurrentTrip? = nil, gpsLocationState: LocationState.State? = nil, wifiLocationState: WifiLocationState.WifiState? = nil) {
+  init(date: Date, place: CurrentPlace? = nil, trip: CurrentTrip? = nil, gpsLocationState: LocationState.State? = nil, wifiLocationState: WifiLocationState.WifiState? = nil) {
     self.date = date
-    self.tickId = tickId
     self.place = place
     self.trip = trip
     self.gpsLocationState = gpsLocationState
@@ -19,10 +17,6 @@ internal struct FeatureProducerInput {
 }
 
 internal final class FeatureState {
-
-  private let input: Variable<FeatureProducerInput?> = Variable(nil)
-  private let disposeBag: DisposeBag = DisposeBag()
-
   let activity: ActivityFeature
   let application: ApplicationFeature
   let arrivalNormality: ArrivalNormalityFeature
@@ -49,53 +43,53 @@ internal final class FeatureState {
 
   init(instance: SetSDK) {
     activity = ActivityFeature(source: instance.configuration.activityRecordProvider)
-      .input(input, disposedBy: disposeBag)
     application = ApplicationFeature()
-      .input(input, disposedBy: disposeBag)
     arrivalNormality = ArrivalNormalityFeature(source: instance.checkInSketch)
-      .input(input, disposedBy: disposeBag)
     battery = BatteryFeature()
-      .input(input, disposedBy: disposeBag)
     checkInOccurrences = CheckInOccurrencesFeature(source: instance.checkInSketch)
-      .input(input, disposedBy: disposeBag)
     checkOutOccurrences = CheckOutOccurrencesFeature(source: instance.checkOutSketch)
-      .input(input, disposedBy: disposeBag)
-    currentTime = CurrentTimeFeature().input(input, disposedBy: disposeBag)
+    currentTime = CurrentTimeFeature()
     daytimeOccurrenceProportion = DaytimeOccurrenceProportionFeature(source: instance.occurrencesSketch)
-      .input(input, disposedBy: disposeBag)
     departureNormality = DepartureNormalityFeature(source: instance.checkOutSketch)
-      .input(input, disposedBy: disposeBag)
     dwellDuration = DwellDurationFeature(source: instance.dwellTimesSketch)
-      .input(input, disposedBy: disposeBag)
     dwellStart = DwellStartFeature()
-      .input(input, disposedBy: disposeBag)
     elevenToThreeProportion = ElevenToThreeProportionFeature(source: instance.occurrencesSketch)
-      .input(input, disposedBy: disposeBag)
     isWeekend = IsWeekendFeature()
-      .input(input, disposedBy: disposeBag)
     medianDwellTime = MedianDwellDurationFeature(source: instance.dwellTimesSketch)
-      .input(input, disposedBy: disposeBag)
     nineToFiveProportion = NineToFiveProportionFeature(source: instance.occurrencesSketch)
-      .input(input, disposedBy: disposeBag)
     partOfDay = PartOfDayFeature()
-      .input(input, disposedBy: disposeBag)
     placeDurationNormality = PlaceDurationNormalityFeature(source: instance.durationsSketch)
-      .input(input, disposedBy: disposeBag)
     placeRankInboundTransitionsPercentile = PlaceRankInboundTransitionsPercentileFeature(source: instance.transitionsSketch)
-      .input(input, disposedBy: disposeBag)
     rankTotalDurationPercentile = RankTotalDurationPercentileFeature(source: instance.dwellTimesSketch)
-      .input(input, disposedBy: disposeBag)
     placeRankOutboundTransitionsPercentile = PlaceRankOutboundTransitionsPercentileFeature(source: instance.transitionsSketch)
-      .input(input, disposedBy: disposeBag)
     placeNormality = PlaceNormalityFeature(source: instance.occurrencesSketch)
-      .input(input, disposedBy: disposeBag)
     weekdayOccurrenceProportion = WeekdayOccurrenceProportionFeature(source: instance.weekDaySketch)
-      .input(input, disposedBy: disposeBag)
     wifi = WifiFeature()
-      .input(input, disposedBy: disposeBag)
   }
 
-  func update(input: FeatureProducerInput) {
-    self.input.value = input
+  func update(_ input: FeatureProducerInput) {
+    activity.update(input)
+    application.update(input)
+    arrivalNormality.update(input)
+    battery.update(input)
+    checkInOccurrences.update(input)
+    checkOutOccurrences.update(input)
+    currentTime.update(input)
+    daytimeOccurrenceProportion.update(input)
+    departureNormality.update(input)
+    dwellDuration.update(input)
+    dwellStart.update(input)
+    elevenToThreeProportion.update(input)
+    isWeekend.update(input)
+    medianDwellTime.update(input)
+    nineToFiveProportion.update(input)
+    partOfDay.update(input)
+    placeDurationNormality.update(input)
+    placeRankInboundTransitionsPercentile.update(input)
+    rankTotalDurationPercentile.update(input)
+    placeRankOutboundTransitionsPercentile.update(input)
+    placeNormality.update(input)
+    weekdayOccurrenceProportion.update(input)
+    wifi.update(input)
   }
 }

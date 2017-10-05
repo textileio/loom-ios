@@ -14,7 +14,6 @@ internal final class MedianDwellDurationFeature: SketchSketchFeatureProducer {
   let source: Durations
 
   let state: Variable<(Value, Feature)?> = Variable(nil)
-  var tickId: String?
 
   let name = "medianDwellDuration"
   let header = ["median", "fraction_of_median"]
@@ -39,5 +38,4 @@ internal final class MedianDwellDurationFeature: SketchSketchFeatureProducer {
       toFeature(vector, date: input.date, association: place.id)
     )
   }
-
 }

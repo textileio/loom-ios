@@ -16,8 +16,7 @@ internal final class MorningContext: ContextProducer {
   let name: String = PartOfDayFeature.Value.morning.description
 
   func reduce(input: (PartOfDayFeature.Value, Feature)) -> Bool {
-    guard case .morning = input.0 else { return false }
-    return true
+    return input.0 == .morning
   }
 }
 
@@ -27,8 +26,7 @@ internal final class AfternoonContext: ContextProducer {
   let name: String = PartOfDayFeature.Value.afternoon.description
 
   func reduce(input: (PartOfDayFeature.Value, Feature)) -> Bool {
-    guard case .afternoon = input.0 else { return false }
-    return true
+    return input.0 == .afternoon
   }
 }
 
@@ -38,8 +36,7 @@ internal final class EveningContext: ContextProducer {
   let name: String = PartOfDayFeature.Value.evening.description
 
   func reduce(input: (PartOfDayFeature.Value, Feature)) -> Bool {
-    guard case .evening = input.0 else { return false }
-    return true
+    return input.0 == .evening
   }
 }
 
@@ -49,7 +46,6 @@ internal final class NightContext: ContextProducer {
   let name: String = PartOfDayFeature.Value.night.description
 
   func reduce(input: (PartOfDayFeature.Value, Feature)) -> Bool {
-    guard case .night = input.0 else { return false }
-    return true
+    return input.0 == .night
   }
 }

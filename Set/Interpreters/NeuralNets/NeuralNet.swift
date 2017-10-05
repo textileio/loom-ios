@@ -20,6 +20,8 @@ internal class NeuralNet: FeatureConfiguration {
   let header: [String]
   let version: Int
 
+  let featureState: FeatureState
+
   let realm: Realm?
   let model: Sequential
   let optimizer: Optimizer!
@@ -39,11 +41,12 @@ internal class NeuralNet: FeatureConfiguration {
     .share()
   let latestOptimizerData: Variable<OptimizerData?> = Variable(nil)
 
-  init(realm: Realm? = nil, configuration: NeuralNetConfiguration, name: String, length: Int, version: Int, optimizer: Optimizer? = nil) {
+  init(realm: Realm? = nil, featureState: FeatureState, configuration: NeuralNetConfiguration, name: String, length: Int, version: Int, optimizer: Optimizer? = nil) {
     guard configuration.layers.count > 0 else {
       fatalError("Net missing layers")
     }
     self.realm = realm
+    self.featureState = featureState
     self.configuration = configuration
     self.name = name
     header = NeuralNet.header(length: length)

@@ -22,7 +22,6 @@ internal final class WeekdayOccurrenceProportionFeature: SketchSketchFeatureProd
   let source: Occurrences
 
   let state: Variable<(WeekdayOccurrenceBin, Feature)?> = Variable(nil)
-  var tickId: String?
 
   let name = "weekdayOccurrenceProportion"
   let header = WeekdayOccurrenceBin.all.map { $0.rawValue }
@@ -55,5 +54,4 @@ internal final class WeekdayOccurrenceProportionFeature: SketchSketchFeatureProd
       toFeature(vector, date: input.date, association: place.id)
     )
   }
-
 }

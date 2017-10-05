@@ -1,6 +1,6 @@
 import Foundation
 
-internal final class HomeWorkFF2BinNeuralNet: NeuralNet, FeatureInterpreter, InterpreterLogSyncer {
+internal final class HomeWorkFF2BinNeuralNet: NeuralNet, FeatureInterpreter, InterpreterLogSyncer, Updatable {
 
   struct Value {
     let place: CurrentPlace
@@ -13,25 +13,23 @@ internal final class HomeWorkFF2BinNeuralNet: NeuralNet, FeatureInterpreter, Int
   typealias I = (CurrentPlace, FeatureCollection) // This will get nicer in Swift 4
 
   let state: Variable<(Value, Feature)?> = Variable(nil)
-  var tickId: String?
 
   lazy private(set) var logs: Observable<SketchUpdate<InterpreterLog>> = self.latestLog.filterAndShare()
   let latestLog: Variable<SketchUpdate<InterpreterLog>?> = Variable(nil)
 
-  convenience init() {
+  convenience init(featureState: FeatureState) {
     let configuration = HomeWorkFF2BinNeuralNetConfig()
-    self.init(configuration: configuration, name: "homeWorkFF3Bin", length: 2, version: 7)
+    self.init(featureState: featureState, configuration: configuration, name: "homeWorkFF2Bin", length: 2, version: 7)
   }
 
-  func initialize(with featureState: FeatureState, disposedBy: DisposeBag) {
-    input(featureState.rankTotalDurationPercentile.feature(),
-          featureState.placeRankOutboundTransitionsPercentile.feature(),
-          featureState.placeRankInboundTransitionsPercentile.feature(),
-          featureState.weekdayOccurrenceProportion.feature(),
-          featureState.daytimeOccurrenceProportion.feature(),
-          featureState.medianDwellTime.feature(),
-          withValue: featureState.dwellStart.value(),
-          disposedBy: disposedBy)
+  func update() {
+    update(featureState.rankTotalDurationPercentile.feature(),
+           featureState.placeRankOutboundTransitionsPercentile.feature(),
+           featureState.placeRankInboundTransitionsPercentile.feature(),
+           featureState.weekdayOccurrenceProportion.feature(),
+           featureState.daytimeOccurrenceProportion.feature(),
+           featureState.medianDwellTime.feature(),
+           withValue: featureState.dwellStart.value())
   }
 
   func interpret(input: CurrentPlace, output: [Double]) -> (Value?, String?) {
