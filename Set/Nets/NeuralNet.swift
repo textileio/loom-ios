@@ -59,14 +59,16 @@ internal final class NeuralNet: Interpreter {
     // Load persisted optimizer data
     if let optimizerData = optimizerData,
        let optimizer = config.optimizer {
-      let cache: [[Matrix<Double>]] = optimizerData.version == config.version ? optimizerData.cache.map { $0.map { Matrix<Double>($0) } } : []
+      let cache: [[Matrix<Double>]] = optimizerData.version == config.version ? optimizerData.cache.map { $0.map { Matrix<Double>(unpack: $0) } } : []
       optimizer.initialize(iterations: optimizerData.iterations, cache: cache)
     }
 
     // Load persisted layer data
     for (i, layer) in config.layers.enumerated() {
       if let data = layerData.first(where: { $0.order == i }) {
-        let weights = data.version == config.version ? data.weights.map { Matrix<Double>($0) } : nil
+        let weights = data.version == config.version ? data.weights.map {
+          Matrix<Double>(unpack: $0)
+          } : nil
         self.model.add(layer: layer, id: data.id, weights: weights)
         continue
       }
@@ -182,8 +184,8 @@ internal final class NeuralNet: Interpreter {
 internal struct NeuralNetUtils {
 
   static func doubles(fromMatrix matrix: Matrix<Double>) -> [[Double]] {
-    return stride(from: 0, to: matrix.elements.count, by: matrix.columns).map {
-      Array(matrix.elements[$0..<min($0 + matrix.columns, matrix.elements.count)])
+    return stride(from: 0, to: matrix.grid.count, by: matrix.columns).map {
+      Array(matrix.grid[$0..<min($0 + matrix.columns, matrix.grid.count)])
     }
   }
 
