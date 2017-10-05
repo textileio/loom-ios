@@ -2,12 +2,13 @@ import Foundation
 
 public extension SetSDK {
 
-  public static func track(event: String, date: Date = now) {
+  public static func track(event: String, date: Date? = nil) {
     guard !SetSDK.internalEvents.contains(event),
           SetSDK.instance.running else {
       return
     }
-    SetSDK.instance.customEventsSketch.add(event: event, date: date)
+    let time = date == nil ? now : date!
+    SetSDK.instance.customEventsSketch.add(event: event, date: time)
     SetSDK.instance.eventContextInterpreter.add(event: event)
   }
 

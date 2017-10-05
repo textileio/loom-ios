@@ -95,7 +95,7 @@ internal final class Labels: Sketch {
 
   func find(byText text: String, byAssociation association: String) -> [Label] {
     let returns = labels.filter{ $0.text == text && $0.association == association }
-    return returns
+    return Array(returns)
   }
 
   func associationsAndTypes(byText text: String) -> [(label: Label, type: AnyClass)] {
