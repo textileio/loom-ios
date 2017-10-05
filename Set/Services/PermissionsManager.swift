@@ -2,7 +2,7 @@ import Foundation
 import CoreLocation
 import CoreMotion
 
-internal class PermissionsManager {
+internal final class PermissionsManager {
 
   private let activityManager = CMMotionActivityManager()
   private let queue = OperationQueue()

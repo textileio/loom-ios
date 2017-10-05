@@ -70,7 +70,7 @@ return [
   ]
 }
 
-class VisitsDummyProvider: VisitsSimulation {
+internal final class VisitsDummyProvider: VisitsSimulation {
   var data = simulationGPSData()
 
   lazy private(set) var enabled: Observable<Bool> = self.enabledVariable

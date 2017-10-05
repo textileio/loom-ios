@@ -1,6 +1,6 @@
 import Foundation
 
-enum VisitsAction: CustomStringConvertible {
+internal enum VisitsAction: CustomStringConvertible {
   case arrive(time: Date)
   case depart(arrivalTime: Date?, departureTime: Date)
 

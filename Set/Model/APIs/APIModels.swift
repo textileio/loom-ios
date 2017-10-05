@@ -1,20 +1,6 @@
 import Foundation
 import CoreLocation
 
-public struct EventStats {
-  public let label: String?
-  public let first: Date?
-  public let last: Date?
-  public let total: Int
-
-  init(label: String, total: Int = 0, first: Date? = nil, last: Date? = nil) {
-    self.label = label
-    self.first = first
-    self.last = last
-    self.total = total
-  }
-}
-
 public struct Place {
   public let id: String
   public let location: CLLocationCoordinate2D?
@@ -86,7 +72,7 @@ public struct DatePrediction {
   public var windowStart: Date {
     return date - window / 2.0
   }
-  
+
   public var windowEnd: Date {
     return date + window / 2.0
   }
@@ -321,8 +307,8 @@ public final class ContextStateCollection {
   public let atPlaceRarely: PlaceContextState?
   public let atPlaceSometimes: PlaceContextState?
   public let atPlaceOften: PlaceContextState?
-  public let trip: TripContextState?
-  public let wifi: ContextState?
+  public let onTrip: TripContextState?
+  public let onWifi: ContextState?
   public let pluggedIn: ContextState?
   public let stationary: ContextState?
   public let moving: ContextState?
@@ -357,8 +343,8 @@ public final class ContextStateCollection {
        atPlaceRarely: PlaceContextState? = nil,
        atPlaceSometimes: PlaceContextState? = nil,
        atPlaceOften: PlaceContextState? = nil,
-       trip: TripContextState? = nil,
-       wifi: ContextState? = nil,
+       onTrip: TripContextState? = nil,
+       onWifi: ContextState? = nil,
        pluggedIn: ContextState? = nil,
        stationary: ContextState? = nil,
        moving: ContextState? = nil,
@@ -392,8 +378,8 @@ public final class ContextStateCollection {
     self.atPlaceRarely = atPlaceRarely
     self.atPlaceSometimes = atPlaceSometimes
     self.atPlaceOften = atPlaceOften
-    self.trip = trip
-    self.wifi = wifi
+    self.onTrip = onTrip
+    self.onWifi = onWifi
     self.pluggedIn = pluggedIn
     self.stationary = stationary
     self.moving = moving
@@ -429,8 +415,8 @@ public final class ContextStateCollection {
     dict += PlaceContextState.toDict(atPlaceRarely)
     dict += PlaceContextState.toDict(atPlaceSometimes)
     dict += PlaceContextState.toDict(atPlaceOften)
-    dict += TripContextState.toDict(trip)
-    dict += ContextState.toDict(wifi)
+    dict += TripContextState.toDict(onTrip)
+    dict += ContextState.toDict(onWifi)
     dict += ContextState.toDict(pluggedIn)
     dict += ContextState.toDict(stationary)
     dict += ContextState.toDict(moving)
@@ -559,8 +545,7 @@ public enum Context {
   case arrivedAt(type: PlaceType, conditions: [Condition])
   case departedFrom(type: PlaceType, conditions: [Condition])
   case atPlace(type: PlaceType, conditions: [Condition])
-//  case beforeDepartFrom(type: PlaceType)
-  case notAtPlace(type: PlaceType) // TODO: Add conditions to negated place
+  case notAtPlace(type: PlaceType)
   case onTrip(type: TripType, from: PlaceType, to: PlaceType)
   case optimized(event: String)
   case onWifi
@@ -605,5 +590,19 @@ public struct ContextEvent {
     self.type = type
     self.handlerId = handlerId
     self.created = created
+  }
+}
+
+public struct EventStats {
+  public let label: String?
+  public let first: Date?
+  public let last: Date?
+  public let total: Int
+
+  init(label: String, total: Int = 0, first: Date? = nil, last: Date? = nil) {
+    self.label = label
+    self.first = first
+    self.last = last
+    self.total = total
   }
 }

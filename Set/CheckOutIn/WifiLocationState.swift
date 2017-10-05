@@ -1,6 +1,6 @@
 import Foundation
 
-struct WifiTripSummary: CustomStringConvertible, TripSummarizable {
+internal struct WifiTripSummary: CustomStringConvertible, TripSummarizable {
   let previousDwell: WifiDwellSummary?
   let beginTimestamp: Date
   let beginLocation: WifiLocation
@@ -20,7 +20,7 @@ struct WifiTripSummary: CustomStringConvertible, TripSummarizable {
   }
 }
 
-struct WifiDwellSummary: CustomStringConvertible, DwellSummarizable {
+internal struct WifiDwellSummary: CustomStringConvertible, DwellSummarizable {
   let beginTimestamp: Date
   let location: WifiLocation
   let endTimestamp: Date
@@ -38,7 +38,7 @@ struct WifiDwellSummary: CustomStringConvertible, DwellSummarizable {
   }
 }
 
-class WifiLocationState {
+internal final class WifiLocationState {
   // TODO: Should there be a max limit on trip durtation/dwell time?
   // Issue #173
   enum WifiState {

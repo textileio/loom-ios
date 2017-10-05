@@ -1,7 +1,7 @@
 import RealmSwift
 import UIKit
 
-class SyncPoints: Updatable {
+internal final class SyncPoints: Updatable {
   
   private let configuration: Configuration
   private let realm: Realm

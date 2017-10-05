@@ -1,7 +1,7 @@
 import Foundation
 
 /// Used for the argument type of Transitions.add()
-struct TransitionsInput {
+internal struct TransitionsInput {
   let leftId: String
   let rightId: String
   let value: Double
@@ -12,7 +12,7 @@ struct TransitionsInput {
 /// Transitions is a set of Transitions from any Id -> Id pair
 /// Examples include PlaceId -> PlaceId, StateId -> StateId, PlaceId->ActivityId, etc
 /// Transitions are Directional. A -> B does not equal B -> A
-class Transitions: Sketch {
+internal final class Transitions: Sketch {
   /// String identifier
   var id: String
   /// Set collection of current bins

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Used for the argument type of CustomEvents.add()
-struct CustomEventInput {
+internal struct CustomEventInput {
   let id: String
   let date: Date
   let type: Histogram.ContainerType
@@ -14,7 +14,7 @@ struct CustomEventInput {
 }
 
 /// Sketch of custom event histograms for each event type
-class CustomEvents: Histograms {
+internal final class CustomEvents: Histograms {
   /// Collection of custom event histograms
   var histograms: Set<Histogram>
 

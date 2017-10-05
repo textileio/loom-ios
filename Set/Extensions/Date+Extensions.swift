@@ -13,8 +13,8 @@ extension Date {
     }()
   }
 
-  static var longAgo: Date {
-    return Date(timeIntervalSince1970: 0)
+  static var oneHour: TimeInterval {
+    return 3600
   }
 
   var iso8601: String {

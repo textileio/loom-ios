@@ -22,8 +22,10 @@ extension Collection {
   }
 }
 
-extension Array {
-  subscript (safe index: UInt) -> Element? {
-    return Int(index) < count ? self[Int(index)] : nil
+extension Collection {
+
+  // Returns the element at the specified index if it is within bounds, otherwise nil.
+  subscript (safe index: Index) -> Generator.Element? {
+    return indices.contains(index) ? self[index] : nil
   }
 }

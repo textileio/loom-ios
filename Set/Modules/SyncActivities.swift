@@ -1,7 +1,7 @@
 import RealmSwift
 import UIKit
 
-class SyncActivities: Updatable {
+internal final class SyncActivities: Updatable {
 
   private let configuration: Configuration
   private let realm: Realm

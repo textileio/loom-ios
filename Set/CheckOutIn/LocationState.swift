@@ -1,7 +1,7 @@
 import Foundation
 import CoreLocation
 
-struct GPSTripSummary: CustomStringConvertible, TripSummarizable {
+internal struct GPSTripSummary: CustomStringConvertible, TripSummarizable {
   let previousDwell: GPSDwellSummary?
   let beginTimestamp: Date
   let beginPlace: Cluster
@@ -24,7 +24,7 @@ struct GPSTripSummary: CustomStringConvertible, TripSummarizable {
   }
 }
 
-struct GPSDwellSummary: CustomStringConvertible, DwellSummarizable {
+internal struct GPSDwellSummary: CustomStringConvertible, DwellSummarizable {
   let beginTimestamp: Date
   let place: Cluster
   let endTimestamp: Date
@@ -42,7 +42,7 @@ struct GPSDwellSummary: CustomStringConvertible, DwellSummarizable {
   }
 }
 
-class LocationState {
+internal final class LocationState {
 
   // TODO: Should there be a max limit on trip durtation/dwell time?
   // Issue #173

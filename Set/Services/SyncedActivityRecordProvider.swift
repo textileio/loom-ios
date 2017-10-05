@@ -1,6 +1,6 @@
 import Foundation
 
-class SyncedActivityRecordProvider: ActivityRecordProvider {
+internal final class SyncedActivityRecordProvider: ActivityRecordProvider {
 
   var activityRecords: [ActivityRecord] = []
 
@@ -13,9 +13,7 @@ class SyncedActivityRecordProvider: ActivityRecordProvider {
 
   private let disposeBag = DisposeBag()
 
-  func update() {
-//    query()
-  }
+  func update() {}
 
   func queryActivityStarting(from start: Date, to end: Date, forceUpdate: Bool, withHandler handler: @escaping (ArraySlice<ActivityRecord>) -> Void) {
     if forceUpdate {

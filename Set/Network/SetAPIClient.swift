@@ -1,7 +1,7 @@
 import CoreLocation
 import CoreMotion
 
-class SetAPIClient {
+internal final class SetAPIClient {
   
   let configuration: Configuration
   
