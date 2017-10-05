@@ -6,6 +6,16 @@ internal final class HomeWorkFF2BinNeuralNet: NeuralNet, FeatureInterpreter, Int
     case home(place: CurrentPlace)
     case work(place: CurrentPlace)
     case unknown
+    var text: String? {
+      switch self {
+      case .home(_):
+        return "home"
+      case .work(_):
+        return "work"
+      case .unknown:
+        return nil
+      }
+    }
   }
 
   typealias T = Value

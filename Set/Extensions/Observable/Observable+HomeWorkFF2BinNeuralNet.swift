@@ -3,9 +3,8 @@ extension ObservableType where Self.E == HomeWorkFF2BinNeuralNet.E? {
   func updateHome(labels sketch: Labels, instance: SetSDK = SetSDK.instance) -> Observable<(SketchUpdate<Label>)> {
     return self
       .map { state -> SketchUpdate<Label>? in
-        guard let state = state, case .home(let home) = state.0 else { return nil }
+        guard let state = state, let labelText = state.0.text, case .home(let home) = state.0 else { return nil }
 
-        let labelText = "home"
         if let label = sketch.find(byText: labelText).first {
           guard label.association != home.id else {
             return nil
@@ -34,9 +33,8 @@ extension ObservableType where Self.E == HomeWorkFF2BinNeuralNet.E? {
   func updateWork(labels sketch: Labels, instance: SetSDK = SetSDK.instance) -> Observable<(SketchUpdate<Label>)> {
     return self
       .map { state -> SketchUpdate<Label>? in
-        guard let state = state, case .work(let work) = state.0 else { return nil }
+        guard let state = state, let labelText = state.0.text, case .work(let work) = state.0 else { return nil }
 
-        let labelText = "work"
         if let label = sketch.find(byText: labelText).first {
           guard label.association != work.id else {
             return nil
