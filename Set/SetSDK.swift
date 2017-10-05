@@ -558,10 +558,16 @@ public class SetSDK {
       .validate(net: durationNeuralNet)
       .share()
 
-    let labelUpdates = homeWorkNeuralNet.state.asObservable()
-      .updateSketch(labels: labelsSketch)
+    let homeUpdates = homeWorkNeuralNet.state.asObservable()
+      .updateHome(labels: labelsSketch)
 
-    // 🍁
+    let workUpdates = homeWorkNeuralNet.state.asObservable()
+      .updateWork(labels: labelsSketch)
+
+    let labelUpdates = Observable.of(homeUpdates, workUpdates)
+      .merge()
+      .share()
+
     let labelsSketchUpdates = Observable.of(labelMerges, labelRemovals, labelUpdates)
       .merge()
       .share()
