@@ -2,10 +2,20 @@ import Foundation
 
 internal final class HomeWorkFF2BinNeuralNet: NeuralNet, FeatureInterpreter, InterpreterLogSyncer, Updatable {
 
-  struct Value {
-    let place: CurrentPlace
-    let isHome: Bool
-    let isWork: Bool
+  enum Value {
+    case home(place: CurrentPlace)
+    case work(place: CurrentPlace)
+    case unknown
+    var text: String? {
+      switch self {
+      case .home(_):
+        return "home"
+      case .work(_):
+        return "work"
+      case .unknown:
+        return nil
+      }
+    }
   }
 
   typealias T = Value
@@ -33,14 +43,26 @@ internal final class HomeWorkFF2BinNeuralNet: NeuralNet, FeatureInterpreter, Int
   }
 
   func interpret(input: CurrentPlace, output: [Double]) -> (Value?, String?) {
+    print(input)
     guard let home = output[safe: 0],
           let work = output[safe: 1] else {
-      return (nil, nil)
+      return ( nil, nil)
     }
-
-    return (
-      Value(place: input, isHome: home > 0.95, isWork: work > 0.95),
-      input.id
-    )
+    if home > 0.95 {
+      return (
+        Value.home(place: input),
+        input.id
+      )
+    } else if work > 0.95 {
+      return (
+        Value.work(place: input),
+        input.id
+      )
+    } else {
+      return (
+        Value.unknown,
+        input.id
+      )
+    }
   }
 }
