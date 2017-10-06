@@ -9,11 +9,11 @@ internal final class SyncPoints: Updatable {
 
   private let disposeBag = DisposeBag()
 
-  private let MinBatchSize = 1
-  private let MinBatchSizeNoBattery = 4000
-  private let MinBatchSizeNoWifi = 6000
-  private let MinBatchSizeNoBatteryNoWifi = 8000
-  private let MaxBatchSize = 100
+  private let minBatchSize = 1
+  private let minBatchSizeNoBattery = 4000
+  private let minBatchSizeNoWifi = 6000
+  private let minBatchSizeNoBatteryNoWifi = 8000
+  private let maxBatchSize = 100
 
   private lazy var syncPointsAction: Action<Void, Void> = Action(
     workFactory: { [unowned self] _ -> Observable<Void> in
@@ -46,21 +46,21 @@ internal final class SyncPoints: Updatable {
         UIDevice.current.isBatteryMonitoringEnabled = originalStatus
         let willSync = self.configuration.syncToServer
         // set battery monitoring back to original state
-        if willSync && !onBattery && !onWifi && points.count < self.MinBatchSizeNoBatteryNoWifi {
+        if willSync && !onBattery && !onWifi && points.count < self.minBatchSizeNoBatteryNoWifi {
           return Observable.empty()
-        } else if willSync && !onBattery && onWifi && points.count < self.MinBatchSizeNoBattery {
+        } else if willSync && !onBattery && onWifi && points.count < self.minBatchSizeNoBattery {
           return Observable.empty()
-        } else if willSync && onBattery && !onWifi && points.count < self.MinBatchSizeNoWifi {
+        } else if willSync && onBattery && !onWifi && points.count < self.minBatchSizeNoWifi {
           return Observable.empty()
-        } else if willSync && onBattery && onWifi && points.count < self.MinBatchSize {
+        } else if willSync && onBattery && onWifi && points.count < self.minBatchSize {
           return Observable.empty()
-        } else if !willSync && points.count < self.MinBatchSize {
+        } else if !willSync && points.count < self.minBatchSize {
           // only ensures that on non-sync it behaves with minbatch
           return Observable.empty()
         } else {
           // Get up to max point and sync, calling recursively when done
           guard points.count > 0 else { return Observable.empty() }
-          let endCount = min(self.MaxBatchSize, points.count)
+          let endCount = min(self.maxBatchSize, points.count)
           let pointsToUpload = points[0..<endCount]
           let pointsArray = Array(pointsToUpload)
           if willSync {
