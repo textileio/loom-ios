@@ -1,6 +1,6 @@
 # Change Log
 
-## 0.9.8 (2015-03-07)
+## 0.9.8 (2017-03-07)
 
 - Updated podspec
 - Added CHANGELOG.md
