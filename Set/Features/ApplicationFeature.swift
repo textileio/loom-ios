@@ -11,7 +11,7 @@ internal final class ApplicationFeature: FeatureProducer {
   let header = UIApplicationState.header
 
   func produce(input: FeatureProducerInput) -> (UIApplicationState, Feature)? {
-    let state: UIApplicationState = UIApplication.shared.applicationState
+    let state: UIApplicationState = input.applicationState
     let vector: [Double] = state.encode()
 
     return (

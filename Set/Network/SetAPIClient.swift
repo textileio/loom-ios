@@ -146,7 +146,7 @@ internal final class SetAPIClient {
           let type: PointType = PointType(rawValue: typeString) ?? .unknown
           let longitude = coordinates[0]
           let latitude = coordinates[1]
-          let recordTime = (properties["recordTime"] as? Double).flatMap({ Date(millisecondsSince1970: $0) }) ?? timestamp
+          let recordTime = (properties["record_time"] as? Double).flatMap({ Date(millisecondsSince1970: $0) }) ?? timestamp
           let timestamp2 = (properties["timestamp2"] as? Double).flatMap { Date(millisecondsSince1970: $0) }
           let coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
           let location = CLLocation(coordinate: coordinate,

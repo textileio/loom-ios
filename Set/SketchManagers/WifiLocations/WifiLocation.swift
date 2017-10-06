@@ -1,11 +1,11 @@
 import Foundation
 
 internal final class WifiLocation: Sketchable {
-  var id:            String
-  var recordDate:    Date
-  let bssid:         String
-  let ssid:          String
-  var clusterId:     String?
+  var id: String
+  var recordDate: Date
+  let bssid: String
+  let ssid: String
+  var clusterId: String?
 
   let locationId: String
 

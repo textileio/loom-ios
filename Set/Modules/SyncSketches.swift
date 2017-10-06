@@ -13,7 +13,7 @@ internal final class SyncSketches: Updatable {
   private let MinBatchSizeNoBattery = 4000
   private let MinBatchSizeNoWifi = 6000
   private let MinBatchSizeNoBatteryNoWifi = 8000
-  private let MaxBatchSize = 50
+  private let MaxBatchSize = 10
 
   private lazy var syncSketchesAction: Action<Void, Void> = Action(
     workFactory: { [unowned self] _ -> Observable<Void> in

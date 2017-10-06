@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import CoreLocation
 
 internal final class FeatureManager: Updatable {
@@ -82,6 +83,8 @@ internal final class FeatureManager: Updatable {
         break
       }
     }
+
+    UIDevice.current.isBatteryMonitoringEnabled = true
 
     return FeatureProducerInput(date: now,
                                 place: place,
