@@ -41,7 +41,7 @@ extension FeatureInterpreter where E == (T, Feature), I == (V, FeatureCollection
   func update(_ features: Feature?..., requireAll: Bool = true, withValue value: V?) {
     let filtered: [Feature] = features.flatMap { $0 }
     if let value = value,
-      !requireAll || features.count == filtered.count {
+       !requireAll || features.count == filtered.count {
       let collection: FeatureCollection = FeatureCollection(features: filtered)
       state.value = produce(input: (value, collection))
     } else {

@@ -9,11 +9,11 @@ internal final class SyncSketches: Updatable {
 
   private let disposeBag = DisposeBag()
 
-  private let MinBatchSize = 1
-  private let MinBatchSizeNoBattery = 4000
-  private let MinBatchSizeNoWifi = 6000
-  private let MinBatchSizeNoBatteryNoWifi = 8000
-  private let MaxBatchSize = 50
+  private let minBatchSize = 1
+  private let minBatchSizeNoBattery = 4000
+  private let minBatchSizeNoWifi = 6000
+  private let minBatchSizeNoBatteryNoWifi = 8000
+  private let maxBatchSize = 10
 
   private lazy var syncSketchesAction: Action<Void, Void> = Action(
     workFactory: { [unowned self] _ -> Observable<Void> in
@@ -46,21 +46,21 @@ internal final class SyncSketches: Updatable {
         UIDevice.current.isBatteryMonitoringEnabled = originalStatus
         let willSync = self.configuration.syncToServer
         // set battery monitoring back to original state
-        if willSync && !onBattery && !onWifi && actions.count < self.MinBatchSizeNoBatteryNoWifi {
+        if willSync && !onBattery && !onWifi && actions.count < self.minBatchSizeNoBatteryNoWifi {
           return Observable.empty()
-        } else if willSync && !onBattery && onWifi && actions.count < self.MinBatchSizeNoBattery {
+        } else if willSync && !onBattery && onWifi && actions.count < self.minBatchSizeNoBattery {
           return Observable.empty()
-        } else if willSync && onBattery && !onWifi && actions.count < self.MinBatchSizeNoWifi {
+        } else if willSync && onBattery && !onWifi && actions.count < self.minBatchSizeNoWifi {
           return Observable.empty()
-        } else if willSync && onBattery && onWifi && actions.count < self.MinBatchSize {
+        } else if willSync && onBattery && onWifi && actions.count < self.minBatchSize {
           return Observable.empty()
-        } else if !willSync && actions.count < self.MinBatchSize {
+        } else if !willSync && actions.count < self.minBatchSize {
           // only ensures that on non-sync it behaves with minbatch
           return Observable.empty()
         } else {
           // Get up to max and sync, calling recursively when done
           guard actions.count > 0 else { return Observable.empty() }
-          let endCount = min(self.MaxBatchSize, actions.count)
+          let endCount = min(self.maxBatchSize, actions.count)
           let actionsToUpload = actions[0..<endCount]
           let actionsArray = Array(actionsToUpload)
           if willSync {

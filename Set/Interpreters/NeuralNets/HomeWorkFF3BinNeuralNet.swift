@@ -43,26 +43,20 @@ internal final class HomeWorkFF2BinNeuralNet: NeuralNet, FeatureInterpreter, Int
   }
 
   func interpret(input: CurrentPlace, output: [Double]) -> (Value?, String?) {
-    print(input)
     guard let home = output[safe: 0],
           let work = output[safe: 1] else {
       return ( nil, nil)
     }
+
+    let state: Value
     if home > 0.95 {
-      return (
-        Value.home(place: input),
-        input.id
-      )
+      state = .home(place: input)
     } else if work > 0.95 {
-      return (
-        Value.work(place: input),
-        input.id
-      )
+      state = .work(place: input)
     } else {
-      return (
-        Value.unknown,
-        input.id
-      )
+      state = .unknown
     }
+
+    return (state, input.id)
   }
 }

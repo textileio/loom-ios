@@ -3,7 +3,11 @@ extension ObservableType where Self.E == HomeWorkFF2BinNeuralNet.E? {
   func updateHome(labels sketch: Labels, instance: SetSDK = SetSDK.instance) -> Observable<(SketchUpdate<Label>)> {
     return self
       .map { state -> SketchUpdate<Label>? in
-        guard let state = state, let labelText = state.0.text, case .home(let home) = state.0 else { return nil }
+        guard let state = state,
+              let labelText = state.0.text,
+              case .home(let home) = state.0 else {
+          return nil
+        }
 
         if let label = sketch.find(byText: labelText).first {
           guard label.association != home.id else {
@@ -18,7 +22,7 @@ extension ObservableType where Self.E == HomeWorkFF2BinNeuralNet.E? {
           featureState.update(input)
           net.update()
 
-          if let oldState = net.state.value, case .home(_) = oldState.0 {
+          if let oldState = net.state.value, case .home = oldState.0 {
             let decay = getDecay(updated: label.updated)
             if oldState.1.vector[0] * decay > state.1.vector[0] {
               return nil
@@ -33,7 +37,11 @@ extension ObservableType where Self.E == HomeWorkFF2BinNeuralNet.E? {
   func updateWork(labels sketch: Labels, instance: SetSDK = SetSDK.instance) -> Observable<(SketchUpdate<Label>)> {
     return self
       .map { state -> SketchUpdate<Label>? in
-        guard let state = state, let labelText = state.0.text, case .work(let work) = state.0 else { return nil }
+        guard let state = state,
+              let labelText = state.0.text,
+              case .work(let work) = state.0 else {
+          return nil
+        }
 
         if let label = sketch.find(byText: labelText).first {
           guard label.association != work.id else {
@@ -48,7 +56,7 @@ extension ObservableType where Self.E == HomeWorkFF2BinNeuralNet.E? {
           featureState.update(input)
           net.update()
 
-          if let oldState = net.state.value, case .work(_) = oldState.0 {
+          if let oldState = net.state.value, case .work = oldState.0 {
             let decay = getDecay(updated: label.updated)
             if oldState.1.vector[1] * decay > state.1.vector[1] {
               return nil

@@ -222,7 +222,7 @@ internal final class RealmPoint: Object {
   func toJSON() -> [String: Any] {
     var properties: [String : Any] = [
       "id": id,
-      "recordTime": recordTime.milliseconds,
+      "record_time": recordTime.milliseconds,
       "type": type,
       "altitude": altitude,
       "horizontal_accuracy": horizontalAccuracy,

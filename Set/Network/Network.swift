@@ -75,7 +75,6 @@ internal final class Network {
 
   private let sessionConfig: URLSessionConfiguration = {
     var config = URLSessionConfiguration.default
-    config.httpMaximumConnectionsPerHost = 1
     return config
   }()
   private lazy var session: URLSession = URLSession(configuration: self.sessionConfig)

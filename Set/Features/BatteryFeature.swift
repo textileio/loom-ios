@@ -11,12 +11,9 @@ internal final class BatteryFeature: FeatureProducer {
   let header = UIDeviceBatteryState.header + ["level"]
 
   func produce(input: FeatureProducerInput) -> (UIDeviceBatteryState, Feature)? {
-    let originalStatus = UIDevice.current.isBatteryMonitoringEnabled
-    UIDevice.current.isBatteryMonitoringEnabled = true
-    let state: UIDeviceBatteryState = UIDevice.current.batteryState
+    let state: UIDeviceBatteryState = input.batteryState
     var vector: [Double] = state.encode()
-    vector.append(Double(UIDevice.current.batteryLevel))
-    UIDevice.current.isBatteryMonitoringEnabled = originalStatus
+    vector.append(Double(input.batteryLevel))
 
     return (
       state,
