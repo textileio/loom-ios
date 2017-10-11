@@ -11,8 +11,8 @@ internal final class ElevenToThreeProportionFeature: SketchSketchFeatureProducer
   let name = "elevenToThreeProportion"
   let header = ["proportion"]
 
-  let start: Double = Date.oneHour * 11
-  let window: Double = Date.oneHour * 4
+  let start: Double = TimeInterval.oneHour * 11
+  let window: Double = TimeInterval.oneHour * 4
 
   init(source: Occurrences) {
     self.source = source
