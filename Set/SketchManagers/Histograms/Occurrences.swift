@@ -52,8 +52,9 @@ internal final class Occurrences: Histograms {
 
    - Parameters:
    - histograms: A set of histograms to seed with
+   - basis: The time span within which all occurrences should be measured.
 
-   - Returns: A sketch of occurence histograms.
+   - Returns: A sketch of occurrences histograms.
    */
   init(histograms: Set<Histogram> = [], basis: OccurrencesBasis = .week) {
     self.histograms = histograms
