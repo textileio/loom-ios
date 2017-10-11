@@ -5,14 +5,12 @@ extension Occurrences {
   internal enum BinBoundary: Double, CustomStringConvertible {
     case zero = 0
     case fifteenMinutes = 900
-    case oneHour = 3_600
-    case fourHours = 14_400
-    case eightHours = 28_800
-    case sixteenHours = 57_600
-    //case twentyFourHours = 86_400
+    case oneHour = 3600
+    case fourHours = 14400
+    case eightHours = 28800
+    case sixteenHours = 57600
 
     static var all: [BinBoundary] {
-      // Note that `all` does _not_ contain the twentyFourHours enum value
       return [.zero, .fifteenMinutes, .oneHour, .fourHours, .eightHours, .sixteenHours]
     }
 
@@ -38,8 +36,6 @@ extension Occurrences {
         return "eightHours"
       case .sixteenHours:
         return "sixteenHours"
-      //case .twentyFourHours:
-      //  return "twentyFourHours"
       }
     }
   }
