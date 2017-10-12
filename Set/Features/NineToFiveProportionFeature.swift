@@ -23,7 +23,7 @@ internal final class NineToFiveProportionFeature: SketchSketchFeatureProducer {
           let histogram = source.find(byAssociation: place.id) else {
       return nil
     }
-
+    
     let state: Double = histogram.probWindow(start, withWindow: window, isCentered: false, withWrap: false)
 
     return (
