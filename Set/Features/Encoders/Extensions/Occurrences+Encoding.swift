@@ -51,7 +51,8 @@ extension Occurrences {
           let last = boundaries.last
       else { return nil }
 
-    let span: (Double, Double) = (first.rawValue, last.rawValue)
+    //let span: (Double, Double) = (first.rawValue, last.rawValue)
+    let span: (Double, Double) = (0, TimeInterval.oneDay) // Hard-coded to full 24hour span
     var start: Double = self.valueOf(date, inTimeZone: hist.timeZone)
 
     for i in 0..<boundaries.count-1 {
