@@ -12,7 +12,9 @@ internal final class BatteryFeature: FeatureProducer {
 
   func produce(input: FeatureProducerInput) -> (UIDeviceBatteryState, Feature)? {
     let state: UIDeviceBatteryState = input.batteryState
+    // Encode battery state to onehot encoding: [.unknown, .unplugged, .charging, .full]
     var vector: [Double] = state.encode()
+    // Add battery level as 5th vector element
     vector.append(Double(input.batteryLevel))
 
     return (
