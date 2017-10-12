@@ -17,10 +17,6 @@ internal struct DurationsInput {
 internal final class Durations: Histograms {
   /// Collection of duration histograms
   var histograms: Set<Histogram>
-  // The number of bins to seed at the start of a new histogram
-  var seedBinCount: Int = 12*4
-  // the Double stride between each seed bin
-  var seedBinStride: Double = 15 * 60
   /**
    Initializes a new collection of durations histograms.
 
