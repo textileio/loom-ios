@@ -162,10 +162,10 @@ public class SetSDK {
 
   internal lazy private(set) var permissionsManager: PermissionsManager = PermissionsManager(userInfo: self.latestUserInfo)
 
-  private var syncPoints: SyncPoints!
-  private var syncActivities: SyncActivities!
-  private var syncSketches: SyncSketches!
-  private var syncWifi: SyncWifi!
+//  private var syncPoints: SyncPoints!
+//  private var syncActivities: SyncActivities!
+//  private var syncSketches: SyncSketches!
+//  private var syncWifi: SyncWifi!
 
   internal var running = false
 
@@ -289,9 +289,6 @@ public class SetSDK {
     realm.value = nil
     configuration = nil
     apiClient = nil
-    syncPoints = nil
-    syncSketches = nil
-    syncWifi = nil
     featureManager = nil
     contextManager = nil
     durationNeuralNet = nil
@@ -637,11 +634,11 @@ public class SetSDK {
       // Persist place updates to local storage
       placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
-      // Persist visits provider data (Points)
-      visitsEvents.toPoints().subscribe(mapper.writer()).addDisposableTo(disposeBag)
-
-      // Persist route provider data (Points)
-      locationData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      // Persist visits provider data (Points)
+//      visitsEvents.toPoints().subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//
+//      // Persist route provider data (Points)
+//      locationData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist activity record provider data (new ActivityRecords)
       configuration.activityRecordProvider.updates.observeOn(MainScheduler.instance).subscribe(mapper.bulkWriter()).addDisposableTo(disposeBag)
@@ -698,10 +695,20 @@ public class SetSDK {
 
       // Create sync objects to sync raw data to server (only synced remotely if config says to)
       //--------------------------------------------------------------------------------------
-      syncPoints = SyncPoints(configuration: configuration)
-      syncWifi = SyncWifi(configuration: configuration)
-      syncActivities = SyncActivities(configuration: configuration)
-      syncSketches = SyncSketches(configuration: configuration)
+//      syncPoints = SyncPoints(configuration: configuration)
+//      syncWifi = SyncWifi(configuration: configuration)
+//      syncActivities = SyncActivities(configuration: configuration)
+//      syncSketches = SyncSketches(configuration: configuration)
+
+      // Subscribe upload writers to the streams we are interested in uploading
+      //--------------------------------------------------------------------------------------
+      let uploader = StreamUploader(realm: realm, apiClient: configuration.network.apiClient)
+
+      // Upload visits provider data (Points)
+      visitsEvents.toPoints().subscribe(uploader.writer()).addDisposableTo(disposeBag)
+
+      // Upload route provider data (Points)
+      locationData.subscribe(uploader.writer()).addDisposableTo(disposeBag)
     }
 
     // Feed some internal properties to expose data to the Dashboard app
@@ -739,10 +746,10 @@ public class SetSDK {
     updatables.append(passThroughInterpreter)
     updatables.append(contextManager) // This should always be last
     if configuration.usePersistence {
-      updatables.append(syncPoints)
-      updatables.append(syncWifi)
-      updatables.append(syncActivities)
-      updatables.append(syncSketches)
+//      updatables.append(syncPoints)
+//      updatables.append(syncWifi)
+//      updatables.append(syncActivities)
+//      updatables.append(syncSketches)
     }
 
     // Trigger features and models

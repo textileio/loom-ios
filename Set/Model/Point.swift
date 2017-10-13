@@ -24,26 +24,16 @@ internal struct Point: Sketchable {
   let type: PointType
   let location: CLLocation
   let secondaryTimestamp: Date?
-  let onRoute: Bool
-  let inSummary: Bool
-  let synced: Bool
 
   var hashValue: Int {
     return id.hashValue
   }
 
-  init(id: String = UUID().uuidString, recordTime: Date = now, type: PointType, location: CLLocation, secondaryTimestamp: Date? = nil, onRoute: Bool = false, inSummary: Bool = false, synced: Bool = false) {
+  init(id: String = UUID().uuidString, recordTime: Date = now, type: PointType, location: CLLocation, secondaryTimestamp: Date? = nil) {
     self.id = id
     self.recordTime = recordTime
     self.type = type
     self.location = location
     self.secondaryTimestamp = secondaryTimestamp
-    self.onRoute = onRoute
-    self.inSummary = inSummary
-    self.synced = synced
-  }
-
-  func update(onRoute: Bool? = nil, inSummary: Bool? = nil, synced: Bool? = nil) -> Point {
-    return Point(id: id, recordTime: recordTime, type: type, location: location, secondaryTimestamp: secondaryTimestamp, onRoute: onRoute ?? self.onRoute, inSummary: inSummary ?? self.inSummary, synced: synced ?? self.synced)
   }
 }

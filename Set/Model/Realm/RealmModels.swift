@@ -153,21 +153,6 @@ internal final class RealmWifiVisitsEvent: Object {
   @objc dynamic var event: String = ""
   @objc dynamic var timestamp: Date = now
   @objc dynamic var secondaryTimestamp: Date?
-  @objc dynamic var synced: Bool = false
-
-  func toJSON() -> [String: Any] {
-    var properties: [String : Any] = [
-      "id": id,
-      "bssid": bssid,
-      "ssid": ssid,
-      "event": event,
-      "timestamp": timestamp.milliseconds
-    ]
-    if let secondaryTimestamp = secondaryTimestamp {
-      properties["secondaryTimestamp"] = secondaryTimestamp.milliseconds
-    }
-    return properties
-  }
 
   override static func primaryKey() -> String? {
     return "id"
@@ -207,9 +192,6 @@ internal final class RealmPoint: Object {
   @objc dynamic var speed: Double = 0
   @objc dynamic var timestamp: Date = now
   @objc dynamic var timestamp2: Date?
-  @objc dynamic var onRoute: Bool = false
-  @objc dynamic var inSummary: Bool = false
-  @objc dynamic var synced: Bool = false
 
   override static func primaryKey() -> String? {
     return "id"
@@ -217,31 +199,6 @@ internal final class RealmPoint: Object {
 
   override class func shouldIncludeInDefaultSchema() -> Bool {
     return false
-  }
-
-  func toJSON() -> [String: Any] {
-    var properties: [String : Any] = [
-      "id": id,
-      "record_time": recordTime.milliseconds,
-      "type": type,
-      "altitude": altitude,
-      "horizontal_accuracy": horizontalAccuracy,
-      "vertical_accuracy": verticalAccuracy,
-      "course": course,
-      "speed": speed,
-      "timestamp": timestamp.milliseconds
-    ]
-    if let timestamp2 = timestamp2 {
-      properties["timestamp2"] = timestamp2.milliseconds
-    }
-    return [
-      "geometry": [
-        "coordinates": [longitude, latitude],
-        "type": "Point"
-      ],
-      "properties": properties,
-      "type": "Feature"
-    ]
   }
 }
 
@@ -485,8 +442,6 @@ internal final class RealmActivityRecord: Object {
   @objc dynamic var unknown = false
   @objc dynamic var timestamp: Date = now
   @objc dynamic var confidence: Int = -1
-  @objc dynamic var onRoute: Bool = false
-  @objc dynamic var synced: Bool = false
 
   override static func primaryKey() -> String? {
     return "id"
@@ -494,20 +449,6 @@ internal final class RealmActivityRecord: Object {
 
   override class func shouldIncludeInDefaultSchema() -> Bool {
     return false
-  }
-
-  func toJSON() -> [String: Any] {
-    return [
-      "id": id,
-      "stationary": stationary,
-      "walking": walking,
-      "running": running,
-      "automotive": automotive,
-      "cycling": cycling,
-      "unknown": unknown,
-      "timestamp": timestamp.milliseconds,
-      "confidence": confidence
-    ]
   }
 }
 

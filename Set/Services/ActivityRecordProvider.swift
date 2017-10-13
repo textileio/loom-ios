@@ -20,8 +20,6 @@ internal struct ActivityRecord: Sketchable {
   let unknown: Bool
   let timestamp: Date
   let confidence: CMMotionActivityConfidence
-  let onRoute: Bool
-  let synced: Bool
 
   var activity: ActivityType {
     if walking {
@@ -47,7 +45,7 @@ internal struct ActivityRecord: Sketchable {
     return id.hashValue
   }
 
-  init(id: String = UUID().uuidString, stationary: Bool, walking: Bool, running: Bool, automotive: Bool, cycling: Bool, unknown: Bool, timestamp: Date, confidence: CMMotionActivityConfidence, onRoute: Bool = false, synced: Bool = false) {
+  init(id: String = UUID().uuidString, stationary: Bool, walking: Bool, running: Bool, automotive: Bool, cycling: Bool, unknown: Bool, timestamp: Date, confidence: CMMotionActivityConfidence) {
     self.id = id
     self.stationary = stationary
     self.walking = walking
@@ -57,12 +55,6 @@ internal struct ActivityRecord: Sketchable {
     self.unknown = unknown
     self.timestamp = timestamp
     self.confidence = confidence
-    self.onRoute = onRoute
-    self.synced = synced
-  }
-
-  func update(onRoute: Bool? = nil, synced: Bool? = nil) -> ActivityRecord {
-    return ActivityRecord(id: id, stationary: stationary, walking: walking, running: running, automotive: automotive, cycling: cycling, unknown: unknown, timestamp: timestamp, confidence: confidence, onRoute: onRoute ?? self.onRoute, synced: synced ?? self.synced)
   }
 }
 

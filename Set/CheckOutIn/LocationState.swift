@@ -130,12 +130,6 @@ internal final class LocationState {
       var tripSummary: GPSTripSummary?
       if case .trip(let begin, let beginPlace, let dwellSummary) = currentState.value {
 
-        // Mark current route points as not on route and in summary
-        tripMonitor.removeOnRouteFlagAndAddInSummaryFlagToCurrentRoute()
-
-        // Mark current activities as not on route
-        tripMonitor.removeAllFlagsFromCurrentActivities()
-
         // Create new trip summary
         tripSummary = GPSTripSummary(
           previousDwell: dwellSummary,
@@ -148,12 +142,7 @@ internal final class LocationState {
           primaryMode: tripMonitor.pimaryMode
         )
 
-        if let lastTripSummary = completedTrip.value {
-          // Mark old route points as not in summary
-          tripMonitor.removeAllFlags(fromRoute: lastTripSummary.route)
-        }
-
-        // Finally, update current trip summary
+        // Update current trip summary
         completedTrip.value = tripSummary
 
         SetSDK.instance.notifier.displayNotification(title: "Trip Summary", body: tripSummary!.description)
@@ -182,11 +171,7 @@ internal final class LocationState {
       let location = CLLocation(coordinate: coord, altitude: 0, horizontalAccuracy: event.horizontalAccuracy, verticalAccuracy: 0, timestamp: departureTime)
       currentState.value = .trip(begin: departureTime, from: place, dwellSummary: dwellSummary)
 
-      // Clear existing trip data just to be safe
-      tripMonitor.removeAllFlagsFromCurrentRoute()
-      tripMonitor.removeAllFlagsFromCurrentActivities()
       tripMonitor.stop()
-
       tripMonitor.start(withPoint: Point(type: .trip, location: location))
     }
   }

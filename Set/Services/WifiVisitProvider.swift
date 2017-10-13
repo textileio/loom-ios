@@ -14,13 +14,27 @@ internal struct WifiRecord {
   }
 }
 
-internal struct WifiVisitsEvent: CustomStringConvertible {
+internal struct WifiVisitsEvent: Sketchable, CustomStringConvertible {
+
+  static func ==(lhs: WifiVisitsEvent, rhs: WifiVisitsEvent) -> Bool {
+    return lhs.id == rhs.id
+  }
+
+  static func !=(lhs: WifiVisitsEvent, rhs: WifiVisitsEvent) -> Bool {
+    return !(lhs.id == rhs.id)
+  }
+
+  let id = UUID().uuidString
   let action: VisitsAction
   let bssid: String
   let ssid: String
 
   var description: String {
     return "\(String(describing: action)), ssid: \(ssid) bssid: \(bssid)"
+  }
+
+  var hashValue: Int {
+    return id.hashValue
   }
 }
 

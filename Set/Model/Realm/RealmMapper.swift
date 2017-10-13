@@ -108,10 +108,7 @@ extension Point: Persistable {
               recordTime: persisted.recordTime,
               type: type,
               location: location,
-              secondaryTimestamp: persisted.timestamp2,
-              onRoute: persisted.onRoute,
-              inSummary: persisted.inSummary,
-              synced: persisted.synced)
+              secondaryTimestamp: persisted.timestamp2)
   }
 
   var persistableRepresentation: RealmPoint {
@@ -128,9 +125,6 @@ extension Point: Persistable {
     model.speed = location.speed
     model.timestamp = location.timestamp
     model.timestamp2 = secondaryTimestamp
-    model.onRoute = onRoute
-    model.inSummary = inSummary
-    model.synced = synced
     return model
   }
 
@@ -468,15 +462,12 @@ extension OptimizerData: Persistable {
 extension GPSTripSummary: Persistable {
 
   internal init(persisted: RealmGPSTripSummary) {
-    let route = persisted.realm?.objects(RealmPoint.self)
-      .filter("inSummary == %@", true)
-      .map { Point(persisted: $0) } ?? [Point]()
     self.init(previousDwell: persisted.previousDwell.flatMap { GPSDwellSummary(persisted: $0) },
               beginTimestamp: persisted.beginTimestamp,
               beginPlace: Cluster(persisted: persisted.beginPlace ?? RealmPlace()),
               endTimestamp: persisted.endTimestamp,
               endPlace: Cluster(persisted: persisted.endPlace ?? RealmPlace()),
-              route: route,
+              route: [], // TODO: figure out how to persist this with core data
               distance: persisted.distance,
               primaryMode: ActivityType.from(int: persisted.primaryMode))
   }
@@ -522,7 +513,7 @@ extension GPSDwellSummary: Persistable {
 extension WifiVisitsEvent: Persistable {
   var persistableRepresentation: RealmWifiVisitsEvent {
     let model = RealmWifiVisitsEvent()
-    model.id = UUID().uuidString
+    model.id = id
     model.bssid = bssid
     model.ssid = ssid
     model.event = action.eventType
@@ -603,10 +594,7 @@ extension ActivityRecord: Persistable {
       cycling: persisted.cycling,
       unknown: persisted.unknown,
       timestamp: persisted.timestamp,
-      confidence: CMMotionActivityConfidence(rawValue: persisted.confidence)!,
-      onRoute: persisted.onRoute,
-      synced: persisted.synced
-    )
+      confidence: CMMotionActivityConfidence(rawValue: persisted.confidence)!)
   }
 
   var persistableRepresentation: RealmActivityRecord {
@@ -620,8 +608,6 @@ extension ActivityRecord: Persistable {
     model.unknown = unknown
     model.timestamp = timestamp
     model.confidence = confidence.rawValue
-    model.onRoute = onRoute
-    model.synced = synced
     return model
   }
 

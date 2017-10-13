@@ -6,7 +6,8 @@ internal extension SetSDK {
     if !forceGet {
       let lastSeen = latestUserInfo.value.lastSeen ?? Date.distantPast
       guard now.timeIntervalSince(lastSeen) > SetSDK.touchInterval else {
-        return completion()
+        completion()
+        return
       }
     }
 
@@ -23,18 +24,12 @@ internal extension SetSDK {
   }
 
   func uploadContextEvents(completion: @escaping () -> Void) {
-    guard let results = realm.value?.objects(RealmContextEvent.self).filter("pending == false"),
-          results.count > 0
-      else {
-      return completion()
+    guard let results = realm.value?.objects(RealmContextEvent.self),
+          results.count > 0 else {
+      completion()
+      return
     }
     let events = Array(results)
-
-    try! realm.value?.safeWrite {
-      for event in events {
-        event.pending = true
-      }
-    }
 
     apiClient.uploadContextEvents(events: events)
       .subscribe(onNext: { [weak self] _ in
@@ -44,15 +39,9 @@ internal extension SetSDK {
           self?.realm.value?.delete(bounds)
         }
         completion()
-      }, onError: { [weak self] _ in
-        try! self?.realm.value?.safeWrite {
-          for event in events {
-            event.pending = false
-          }
-        }
+      }, onError: { _ in
         completion()
       })
       .disposed(by: disposeBag)
   }
-
 }
