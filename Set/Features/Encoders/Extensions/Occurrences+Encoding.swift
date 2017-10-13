@@ -3,15 +3,22 @@ import Foundation
 extension Occurrences {
 
   internal enum BinBoundary: Double, CustomStringConvertible {
+//    case zero = 0
+//    case fifteenMinutes = 900
+//    case oneHour = 3600
+//    case fourHours = 14400
+//    case eightHours = 28800
+//    case sixteenHours = 57600
+
     case zero = 0
     case fifteenMinutes = 900
     case oneHour = 3600
-    case fourHours = 14400
     case eightHours = 28800
     case sixteenHours = 57600
+    case oneDay = 86400
 
     static var all: [BinBoundary] {
-      return [.zero, .fifteenMinutes, .oneHour, .fourHours, .eightHours, .sixteenHours]
+      return [.zero, .fifteenMinutes, .oneHour, .eightHours, .sixteenHours, .oneDay]
     }
 
     static var header: [String] {
@@ -30,12 +37,12 @@ extension Occurrences {
         return "fifteenMinutes"
       case .oneHour:
         return "oneHour"
-      case .fourHours:
-        return "fourHours"
       case .eightHours:
         return "eightHours"
       case .sixteenHours:
         return "sixteenHours"
+      case .oneDay:
+        return "oneDay"
       }
     }
   }
@@ -51,11 +58,11 @@ extension Occurrences {
           let last = boundaries.last
       else { return nil }
 
-    //let span: (Double, Double) = (first.rawValue, last.rawValue)
-    let span: (Double, Double) = (0, TimeInterval.oneDay) // Hard-coded to full 24hour span
+    let span: (Double, Double) = (first.rawValue, last.rawValue)
     var start: Double = self.valueOf(date, inTimeZone: hist.timeZone)
 
-    for i in 0..<boundaries.count-1 {
+    // -2 because we omit every predicting the 24hr bin
+    for i in 0..<boundaries.count-2 {
       start += boundaries[i].rawValue
       let window: Double = boundaries[i+1].rawValue - boundaries[i].rawValue
       let probability: Double = hist.probWindow(start,

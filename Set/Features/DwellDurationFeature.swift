@@ -43,7 +43,9 @@ internal final class DwellDurationFeature: SketchSketchFeatureProducer {
     case .eightHours:
       bounds = .minMax(minValue: .eightHours, maxValue: .sixteenHours, confidence: maxProbability)
     case .sixteenHours:
-      bounds = .min(value: .sixteenHours, confidence: maxProbability)
+      bounds = .minMax(minValue: .sixteenHours, maxValue: .oneDay, confidence: maxProbability)
+    case .oneDay:
+      bounds = .min(value: .oneDay, confidence: maxProbability)
     }
 
     return (
