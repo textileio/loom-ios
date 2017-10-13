@@ -52,7 +52,9 @@ internal final class DurationFF5BinNeuralNet: NeuralNet, FeatureInterpreter, Int
     case .eightHours:
       state = .minMax(minValue: .eightHours, maxValue: .sixteenHours, confidence: confidence)
     case .sixteenHours:
-      state = .min(value: .sixteenHours, confidence: confidence)
+      state = .minMax(minValue: .sixteenHours, maxValue: .oneDay, confidence: confidence)
+    case .oneDay:
+      state = .min(value: .oneDay, confidence: confidence)
     }
 
     return (state, input.place.id)

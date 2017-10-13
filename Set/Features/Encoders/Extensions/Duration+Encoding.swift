@@ -8,9 +8,10 @@ extension Durations {
     case oneHour = 3600
     case eightHours = 28800
     case sixteenHours = 57600
+    case oneDay = 86400
 
     static var all: [BinBoundary] {
-      return [.zero, .fifteenMinutes, .oneHour, .eightHours, .sixteenHours]
+      return [.zero, .fifteenMinutes, .oneHour, .eightHours, .sixteenHours, .oneDay]
     }
 
     public var description: String {
@@ -25,6 +26,8 @@ extension Durations {
         return "eightHours"
       case .sixteenHours:
         return "sixteenHours"
+      case .oneDay:
+        return "oneDay"
       }
     }
   }
