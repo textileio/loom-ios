@@ -24,7 +24,7 @@ internal final class CheckInOccurrencesFeature: SketchSketchFeatureProducer {
           let boundary: Occurrences.BinBoundary = boundaries[safe: maxProbabilityIndex] else {
       return nil
     }
-    // This handles the max predictin state
+    // This handles the max prediction state
     var center: Date = input.date.addingTimeInterval(boundary.rawValue)
     var window = boundary.rawValue
     
