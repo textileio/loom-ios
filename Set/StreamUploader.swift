@@ -53,7 +53,7 @@ extension Streamable {
 
 extension Point: Streamable {
   var streamType: StreamType { return .gpsEvent }
-  var streamAssociation: String { return id }
+  var streamId: String { return id }
   var streamTimestamp: Date { return recordTime }
 
   var streamData: [String : Any] {

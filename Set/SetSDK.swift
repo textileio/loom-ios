@@ -192,7 +192,7 @@ public class SetSDK {
 
       // Send any pending context events to server
       self.uploadContextEvents {
-        completion()
+        self.uploadStreamData(completion: completion)
       }
     }
   }
@@ -702,7 +702,7 @@ public class SetSDK {
 
       // Subscribe upload writers to the streams we are interested in uploading
       //--------------------------------------------------------------------------------------
-      let uploader = StreamUploader(realm: realm, apiClient: configuration.network.apiClient)
+      let uploader = StreamUploader(realm: realm)
 
       // Upload visits provider data (Points)
       visitsEvents.toPoints().subscribe(uploader.writer()).addDisposableTo(disposeBag)
@@ -843,13 +843,13 @@ public class SetSDK {
     }
 
     // Create location state
-    let tripRoute: [Point] = realm.value?.objects(RealmPoint.self)
-      .filter("onRoute == %@", true).map { Point(persisted: $0) } ?? []
-    let tripActivities: [ActivityRecord] = realm.value?.objects(RealmActivityRecord.self)
-      .filter("onRoute == %@", true).map { ActivityRecord(persisted: $0) } ?? []
+//    let tripRoute: [Point] = realm.value?.objects(RealmPoint.self)
+//      .filter("onRoute == %@", true).map { Point(persisted: $0) } ?? []
+//    let tripActivities: [ActivityRecord] = realm.value?.objects(RealmActivityRecord.self)
+//      .filter("onRoute == %@", true).map { ActivityRecord(persisted: $0) } ?? []
     let state: LocationState.State = realm.value?.object(ofType: RealmState.self, forPrimaryKey: RealmState.keyValue)
       .flatMap({ LocationState.State(persisted: $0) }) ?? .unknown
-    locationState = LocationState(state: state, configuration: configuration, activityRecordProvider: configuration.activityRecordProvider, tripRoute: tripRoute, tripActivities: tripActivities)
+    locationState = LocationState(state: state, configuration: configuration, activityRecordProvider: configuration.activityRecordProvider, tripRoute: [], tripActivities: [])
 
     let wifiState: WifiLocationState.WifiState = realm.value?.object(ofType: RealmWifiState.self, forPrimaryKey: RealmWifiState.keyValue)
       .flatMap({ WifiLocationState.WifiState(persisted: $0) }) ?? .unknown

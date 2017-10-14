@@ -7,6 +7,7 @@ internal enum SetAPI {
   case registerDeviceToken(clientId: String, userId: String, deviceToken: String)
   case refreshToken(expiredToken: String, refreshToken: String)
   case uploadContextEvents(clientId: String, userId: String, eventsJSON: [[String : Any]])
+  case uploadStreamData(clientId: String, userId: String, dataJSON: [[String : Any]])
   case uploadPoints(clientId: String, userId: String, pointsJSON: [[String: Any]])
   case uploadWifi(clientId: String, userId: String, wifiJSON: [[String: Any]])
   case uploadActivities(clientId: String, userId: String, recordsJSON: [[String: Any]])
@@ -42,6 +43,8 @@ extension SetAPI {
       return "/applications/\(clientId)/users/\(userId)/recipes"
     case .uploadContextEvents(let clientId, let userId, _):
       return "/applications/\(clientId)/users/\(userId)/recipes/events"
+    case .uploadStreamData(let clientId, let userId, _):
+      return "/applications/\(clientId)/users/\(userId)/streams"
     case .uploadPoints(let clientId, let userId, _), .getPoints(let clientId, let userId, _, _):
       return "/applications/\(clientId)/users/\(userId)/points"
     case .uploadWifi(let clientId, let userId, _), .getWifi(let clientId, let userId, _, _):
@@ -55,7 +58,7 @@ extension SetAPI {
 
   var method: HTTPMethod {
     switch self {
-    case .registerUser, .registerDeviceToken, .uploadContextEvents, .uploadPoints, .uploadWifi, .uploadActivities:
+    case .registerUser, .registerDeviceToken, .uploadContextEvents, .uploadStreamData, .uploadPoints, .uploadWifi, .uploadActivities:
       return .put
     case .registerClient, .createUser, .refreshToken, .syncSketches:
       return .post
@@ -90,6 +93,10 @@ extension SetAPI {
     case .uploadContextEvents(_, _, let eventsJSON):
       return [
         "events": eventsJSON
+      ]
+    case .uploadStreamData(_, _, let dataJSON):
+      return [
+        "data": dataJSON
       ]
     case .uploadPoints(_, _, let pointsJSON):
       return [
@@ -134,6 +141,8 @@ extension SetAPI {
       return futureExpiringTokenFromData(stubbedResponse("Token"))
     case .getContextHandlers:
       return "[]".utf8Encoded
+//    case .getStreamData:
+//      return "{\"gpsEvent\": [], \"wifiEvent\": [], \"activityRecord\": [], \"applicationState\": [], \"batteryState\": []]".utf8Encoded
     default:
       return "".utf8Encoded
     }
@@ -145,7 +154,7 @@ extension SetAPI {
       return .none
     case .registerUser, .createUser:
       return .client
-    case .registerDeviceToken, .uploadContextEvents, .uploadPoints, .uploadWifi, .getWifi, .getContextHandlers, .getPoints, .uploadActivities, .getActivities, .syncSketches:
+    case .registerDeviceToken, .uploadContextEvents, .uploadStreamData, .uploadPoints, .uploadWifi, .getWifi, .getContextHandlers, .getPoints, .uploadActivities, .getActivities, .syncSketches:
       return .user
     default:
       return .none

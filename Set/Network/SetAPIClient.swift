@@ -55,8 +55,15 @@ internal final class SetAPIClient {
       .map { _ in return }
   }
 
+  func uploadStreamData(data: [StreamData]) -> Observable<Void> {
+    let dataJSON = data.map { $0.toJSON() }
+    return configuration.network.request(.uploadStreamData(clientId: configuration.clientId, userId: configuration.userId, dataJSON: dataJSON))
+      .filterSuccessfulStatusCodes()
+      .map { _ in return }
+  }
+
   func uploadPoints(_ points: [RealmPoint]) -> Observable<[RealmPoint]> {
-    let pointsJSON = points.map { $0.toJSON() }
+    let pointsJSON = [[String : Any]]() //points.map { $0.toJSON() }
     return configuration.network.request(.uploadPoints(clientId: configuration.clientId, userId: configuration.userId, pointsJSON: pointsJSON))
       .filterSuccessfulStatusCodes()
       .map { _ in return points }
@@ -71,7 +78,7 @@ internal final class SetAPIClient {
   }
 
   func uploadWifi(_ wifi: [RealmWifiVisitsEvent]) -> Observable<[RealmWifiVisitsEvent]> {
-    let wifiJSON = wifi.map { $0.toJSON() }
+    let wifiJSON = [[String : Any]]() // wifi.map { $0.toJSON() }
     return configuration.network.request(.uploadWifi(clientId: configuration.clientId, userId: configuration.userId, wifiJSON: wifiJSON))
       .filterSuccessfulStatusCodes()
       .map { _ in return wifi }
@@ -86,7 +93,7 @@ internal final class SetAPIClient {
   }
 
   func uploadActivities(_ records: [RealmActivityRecord]) -> Observable<[RealmActivityRecord]> {
-    let recordsJSON = records.map { $0.toJSON() }
+    let recordsJSON = [[String : Any]]() //records.map { $0.toJSON() }
     return configuration.network.request(.uploadActivities(clientId: configuration.clientId, userId: configuration.userId, recordsJSON: recordsJSON))
       .filterSuccessfulStatusCodes()
       .map { _ in return records }

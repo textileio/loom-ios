@@ -38,7 +38,8 @@ let baseRealmConfig = Realm.Configuration(
     RealmCondition.self,
     RealmContextHandler.self,
     RealmContextEvent.self,
-    SyncAction.self
+    SyncAction.self,
+    StreamData.self
   ]
 )
 
