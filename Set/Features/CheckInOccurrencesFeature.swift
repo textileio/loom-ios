@@ -27,20 +27,15 @@ internal final class CheckInOccurrencesFeature: SketchSketchFeatureProducer {
     // This handles the max prediction state
     var center: Date = input.date.addingTimeInterval(boundary.rawValue)
     var window = boundary.rawValue
-    
+
     // Handles finding the midpoint between boundaries for all other states
     if let nextBoundary = boundaries[safe: maxProbabilityIndex + 1] {
       window = (nextBoundary.rawValue - boundary.rawValue)
       center = input.date.addingTimeInterval(boundary.rawValue + window / 2)
     }
 
-    let state: DatePrediction = DatePrediction(center,
-                                               window: window,
-                                               confidence: maxProbability)
+    let state: DatePrediction = DatePrediction(center, window: window, confidence: maxProbability)
 
-    return (
-      state,
-      toFeature(encoded.1, date: input.date, association: place.id)
-    )
+    return (state, toFeature(encoded.1, date: input.date, association: place.id))
   }
 }
