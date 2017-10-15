@@ -24,8 +24,12 @@ internal extension SetSDK {
 
     apiClient.uploadStreamData(data: data)
       .subscribe(onNext: { [weak self] _ in
-        try! self?.realm.value?.safeWrite {
-          self?.realm.value?.delete(data)
+        do {
+          try self?.realm.value?.safeWrite {
+            self?.realm.value?.delete(data)
+          }
+        } catch {
+          // Object may have already been deleted.
         }
         completion()
       }, onError: { _ in

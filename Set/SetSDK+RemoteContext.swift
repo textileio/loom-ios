@@ -34,9 +34,13 @@ internal extension SetSDK {
     apiClient.uploadContextEvents(events: events)
       .subscribe(onNext: { [weak self] _ in
         let bounds: [RealmBounds] = events.map { $0.bounds }.flatMap { $0 }
-        try! self?.realm.value?.safeWrite {
-          self?.realm.value?.delete(events)
-          self?.realm.value?.delete(bounds)
+        do {
+          try self?.realm.value?.safeWrite {
+            self?.realm.value?.delete(events)
+            self?.realm.value?.delete(bounds)
+          }
+        } catch {
+          // Objects may have already been deleted.
         }
         completion()
       }, onError: { _ in

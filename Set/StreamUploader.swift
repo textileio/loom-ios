@@ -69,17 +69,55 @@ extension Point: Streamable {
       "speed": location.speed,
       "timestamp": location.timestamp.milliseconds
     ]
-    if let timestamp2 = secondaryTimestamp {
-      data["timestamp2"] = timestamp2.milliseconds
+    if let secondaryTimestamp = secondaryTimestamp {
+      data["secondaryTimestamp"] = secondaryTimestamp.milliseconds
     }
     return data
   }
 }
 
-internal final class StreamUploader {
+extension WifiVisitsEvent: Streamable {
+  var streamType: StreamType { return .wifiEvent }
+  var streamId: String { return id }
+  var streamTimestamp: Date { return action.primaryTimestamp }
 
+  var streamData: [String : Any] {
+    var data: [String : Any] = [
+      "id": id,
+      "bssid": bssid,
+      "ssid": ssid,
+      "event": action.eventType,
+      "timestamp": action.primaryTimestamp.milliseconds
+    ]
+    if let secondaryTimestamp = action.secondaryTimestamp {
+      data["secondaryTimestamp"] = secondaryTimestamp.milliseconds
+    }
+    return data
+  }
+}
+
+extension ActivityRecord: Streamable {
+  var streamType: StreamType { return .activityRecord }
+  var streamId: String { return id }
+  var streamTimestamp: Date { return timestamp }
+
+  var streamData: [String : Any] {
+    return [
+      "id": id,
+      "stationary": stationary,
+      "walking": walking,
+      "running": running,
+      "automotive": automotive,
+      "cycling": cycling,
+      "unknown": unknown,
+      "timestamp": timestamp.milliseconds,
+      "confidence": confidence.rawValue
+    ]
+  }
+}
+
+internal final class StreamUploader {
   private let realm: Realm
-  private let maxBatchSize = 100
 
   init(realm: Realm) {
     self.realm = realm
@@ -89,16 +127,33 @@ internal final class StreamUploader {
     return AnyObserver<C> { event in
       switch event {
       case .next(let object):
-        try! self.realm.write {
-          let data = StreamData()
-          data.id = object.streamId
-          data.type = object.streamType.rawValue
-          data.timestamp = object.streamTimestamp
-          data.data = object.encodeStreamData()
-          self.realm.add(data)
-        }
+        self.add([object])
       default:
         break
+      }
+    }
+  }
+
+  func writer<C>() -> AnyObserver<Array<C>> where C: Streamable {
+    return AnyObserver<Array<C>> { event in
+      switch event {
+      case .next(let objects):
+        self.add(objects)
+      default:
+        break
+      }
+    }
+  }
+
+  private func add(_ objects: [Streamable]) {
+    try! self.realm.write {
+      for object in objects {
+        let data = StreamData()
+        data.id = object.streamId
+        data.type = object.streamType.rawValue
+        data.timestamp = object.streamTimestamp
+        data.data = object.encodeStreamData()
+        self.realm.add(data)
       }
     }
   }
