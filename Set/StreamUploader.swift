@@ -6,7 +6,7 @@ internal final class StreamData: Object {
   @objc dynamic var id: String = ""
   @objc dynamic var type: String = ""
   @objc dynamic var timestamp: Date = now
-  @objc dynamic var data: String = ""
+  @objc dynamic var data: Data = Data()
 
   override static func primaryKey() -> String? {
     return "_id"
@@ -17,12 +17,16 @@ internal final class StreamData: Object {
   }
 
   func toJSON() -> [String: Any] {
-    return [
+    var json: [String: Any] = [
       "id": id,
       "type": type,
-      "timestamp": timestamp.milliseconds,
-      "data": data
+      "timestamp": timestamp.milliseconds
     ]
+    if let parsedData = try? JSONSerialization.jsonObject(with: data, options: []),
+       let dataJSON = parsedData as? [String : Any] {
+      json["data"] = dataJSON
+    }
+    return json
   }
 }
 
@@ -43,11 +47,9 @@ internal protocol Streamable {
 
 extension Streamable {
 
-  func encodeStreamData() -> String? {
-    guard let data = try? JSONSerialization.data(withJSONObject: streamData, options: []) else {
-      return nil
-    }
-    return String(data: data, encoding: .utf8)
+  func encodeStreamData() -> Data {
+    let encoded = try? JSONSerialization.data(withJSONObject: streamData, options: [])
+    return encoded ?? Data()
   }
 }
 
@@ -92,9 +94,7 @@ internal final class StreamUploader {
           data.id = object.streamId
           data.type = object.streamType.rawValue
           data.timestamp = object.streamTimestamp
-          if let encoded = object.encodeStreamData() {
-            data.data = encoded
-          }
+          data.data = object.encodeStreamData()
           self.realm.add(data)
         }
       default:
