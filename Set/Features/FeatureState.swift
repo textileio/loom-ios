@@ -3,7 +3,7 @@ import UIKit
 internal struct FeatureProducerInput {
   let date: Date
   let applicationState: ApplicationState?
-  let batteryState: UIDeviceBatteryState
+  let batteryState: BatteryState?
   let batteryLevel: Float
   let place: CurrentPlace?
   let trip: CurrentTrip?
@@ -12,8 +12,7 @@ internal struct FeatureProducerInput {
 
   init(date: Date,
        applicationState: ApplicationState? = nil,
-       batteryState: UIDeviceBatteryState = UIDevice.current.batteryState,
-       batteryLevel: Float = UIDevice.current.batteryLevel,
+       batteryState: BatteryState? = nil,
        place: CurrentPlace? = nil,
        trip: CurrentTrip? = nil,
        gpsLocationState: LocationState.State? = nil,

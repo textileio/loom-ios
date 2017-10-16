@@ -87,6 +87,7 @@ internal final class FeatureManager: Updatable {
     UIDevice.current.isBatteryMonitoringEnabled = true
     return FeatureProducerInput(date: now,
                                 applicationState: instance.configuration.applicationStateProvider.state.value,
+                                batteryState: instance.configuration.batteryStateProvider.state.value,
                                 place: place,
                                 trip: trip,
                                 gpsLocationState: instance.locationState.currentState.value,

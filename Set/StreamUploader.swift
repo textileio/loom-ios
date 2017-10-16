@@ -31,11 +31,11 @@ internal final class StreamData: Object {
 }
 
 internal enum StreamType: String {
+  case applicationState
+  case batteryState
   case gpsEvent
   case wifiEvent
   case activityRecord
-  case applicationState
-  case batteryState
 }
 
 internal protocol Streamable {
@@ -50,6 +50,31 @@ extension Streamable {
   func encodeStreamData() -> Data {
     let encoded = try? JSONSerialization.data(withJSONObject: streamData, options: [])
     return encoded ?? Data()
+  }
+}
+
+extension ApplicationState: Streamable {
+  var streamType: StreamType { return .applicationState }
+  var streamId: String { return id }
+  var streamTimestamp: Date { return timestamp }
+
+  var streamData: [String : Any] {
+    return [
+      "value": value.rawValue
+    ]
+  }
+}
+
+extension BatteryState: Streamable {
+  var streamType: StreamType { return .batteryState }
+  var streamId: String { return id }
+  var streamTimestamp: Date { return timestamp }
+
+  var streamData: [String : Any] {
+    return [
+      "value1": value.0.rawValue,
+      "value2": value.1
+    ]
   }
 }
 
@@ -108,18 +133,6 @@ extension ActivityRecord: Streamable {
       "cycling": cycling,
       "unknown": unknown,
       "confidence": confidence.rawValue
-    ]
-  }
-}
-
-extension ApplicationState: Streamable {
-  var streamType: StreamType { return .applicationState }
-  var streamId: String { return id }
-  var streamTimestamp: Date { return timestamp }
-
-  var streamData: [String : Any] {
-    return [
-      "value": value.rawValue
     ]
   }
 }

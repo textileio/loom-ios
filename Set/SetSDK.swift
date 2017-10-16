@@ -36,6 +36,7 @@ public struct Configuration {
   internal let bundleId: String?
   internal let countryCode: String?
   internal let applicationStateProvider: ApplicationStateProvider
+  internal let batteryStateProvider: BatteryStateProvider
   internal let visitsProvider: VisitsProvider
   internal let routeProvider: RouteProvider
   internal var activityRecordProvider: ActivityRecordProvider
@@ -73,6 +74,7 @@ public struct Configuration {
       bundleId: bundleId,
       countryCode: countryCode,
       applicationStateProvider: ProductionApplicationStateProvider(),
+      batteryStateProvider: ProductionBatteryStateProvider(),
       visitsProvider: Visits(),
       routeProvider: ProductionRouteProvider(),
       activityRecordProvider: ProductionActivityRecordProvider(),
@@ -84,7 +86,7 @@ public struct Configuration {
     )
   }
 
-  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, applicationStateProvider: ApplicationStateProvider, visitsProvider: VisitsProvider, routeProvider: RouteProvider , activityRecordProvider: ActivityRecordProvider, wifiVisitsProvider: WifiVisitsProvider, network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
+  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, applicationStateProvider: ApplicationStateProvider, batteryStateProvider: BatteryStateProvider, visitsProvider: VisitsProvider, routeProvider: RouteProvider , activityRecordProvider: ActivityRecordProvider, wifiVisitsProvider: WifiVisitsProvider, network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
     self.clientId = clientId
     self.clientSecret = clientSecret
     self.userId = userId
@@ -92,6 +94,7 @@ public struct Configuration {
     self.bundleId = bundleId
     self.countryCode = countryCode
     self.applicationStateProvider = applicationStateProvider
+    self.batteryStateProvider = batteryStateProvider
     self.visitsProvider = visitsProvider
     self.routeProvider = routeProvider
     self.activityRecordProvider = activityRecordProvider
@@ -687,6 +690,9 @@ public class SetSDK {
 
       // Upload application state provider data (ApplicationStates)
       configuration.applicationStateProvider.updates.subscribe(uploader.writer()).addDisposableTo(disposeBag)
+
+      // Upload battery state provider data (BatteryStates)
+      configuration.batteryStateProvider.updates.subscribe(uploader.writer()).addDisposableTo(disposeBag)
 
       // Upload visits provider data (Points)
       visitsEvents.toPoints().subscribe(uploader.writer()).addDisposableTo(disposeBag)
