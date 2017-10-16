@@ -12,7 +12,7 @@ extension CustomEvents {
       switch condition {
       case let .lessThan(count, interval):
         // We check for the number of events within the time interval since now - window
-        let value = Date(timeIntervalSinceNow: -interval).timeIntervalSince1970
+        let value = now.addingTimeInterval(-interval).timeIntervalSince1970
         // Compute difference between total count seen so far, and total count as of window time ago
         // Not the most efficient way to query the histogram, but until we are using a proper time-series data structure
         // it'll do just fine. It's only slow for extremely long time-series.
@@ -22,28 +22,28 @@ extension CustomEvents {
         }
 
       case let .lessThanOrEqualTo(count, interval):
-        let value = Date(timeIntervalSinceNow: -interval).timeIntervalSince1970
+        let value = now.addingTimeInterval(-interval).timeIntervalSince1970
         let sum = histogram.count - Int(round(histogram.sum(value)))
         guard sum <= count else {
           return false
         }
 
       case let .equalTo(count, interval):
-        let value = Date(timeIntervalSinceNow: -interval).timeIntervalSince1970
+        let value = now.addingTimeInterval(-interval).timeIntervalSince1970
         let sum = histogram.count - Int(round(histogram.sum(value)))
         guard sum == count else {
           return false
         }
 
       case let .greaterThanOrEqualTo(count, interval):
-        let value = Date(timeIntervalSinceNow: -interval).timeIntervalSince1970
+        let value = now.addingTimeInterval(-interval).timeIntervalSince1970
         let sum = histogram.count - Int(round(histogram.sum(value)))
         guard sum >= count else {
           return false
         }
 
       case let .greaterThan(count, interval):
-        let value = Date(timeIntervalSinceNow: -interval).timeIntervalSince1970
+        let value = now.addingTimeInterval(-interval).timeIntervalSince1970
         let sum = histogram.count - Int(round(histogram.sum(value)))
         guard sum > count else {
           return false
