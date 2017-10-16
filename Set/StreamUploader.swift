@@ -83,11 +83,9 @@ extension WifiVisitsEvent: Streamable {
 
   var streamData: [String : Any] {
     var data: [String : Any] = [
-      "id": id,
       "bssid": bssid,
       "ssid": ssid,
-      "event": action.eventType,
-      "timestamp": action.primaryTimestamp.milliseconds
+      "event": action.eventType
     ]
     if let secondaryTimestamp = action.secondaryTimestamp {
       data["secondaryTimestamp"] = secondaryTimestamp.milliseconds
@@ -103,15 +101,25 @@ extension ActivityRecord: Streamable {
 
   var streamData: [String : Any] {
     return [
-      "id": id,
       "stationary": stationary,
       "walking": walking,
       "running": running,
       "automotive": automotive,
       "cycling": cycling,
       "unknown": unknown,
-      "timestamp": timestamp.milliseconds,
       "confidence": confidence.rawValue
+    ]
+  }
+}
+
+extension ApplicationState: Streamable {
+  var streamType: StreamType { return .applicationState }
+  var streamId: String { return id }
+  var streamTimestamp: Date { return timestamp }
+
+  var streamData: [String : Any] {
+    return [
+      "value": value.rawValue
     ]
   }
 }

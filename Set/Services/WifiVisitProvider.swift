@@ -14,27 +14,21 @@ internal struct WifiRecord {
   }
 }
 
-internal struct WifiVisitsEvent: Sketchable, CustomStringConvertible {
-
-  static func ==(lhs: WifiVisitsEvent, rhs: WifiVisitsEvent) -> Bool {
-    return lhs.id == rhs.id
-  }
-
-  static func !=(lhs: WifiVisitsEvent, rhs: WifiVisitsEvent) -> Bool {
-    return !(lhs.id == rhs.id)
-  }
-
-  let id = UUID().uuidString
+internal struct WifiVisitsEvent: CustomStringConvertible {
+  let id: String
   let action: VisitsAction
   let bssid: String
   let ssid: String
 
-  var description: String {
-    return "\(String(describing: action)), ssid: \(ssid) bssid: \(bssid)"
+  init(id: String = UUID().uuidString, action: VisitsAction, bssid: String, ssid: String) {
+    self.id = id
+    self.action = action
+    self.bssid = bssid
+    self.ssid = ssid
   }
 
-  var hashValue: Int {
-    return id.hashValue
+  var description: String {
+    return "\(String(describing: action)), ssid: \(ssid) bssid: \(bssid)"
   }
 }
 
@@ -52,4 +46,3 @@ internal protocol WifiVisitsSimulation: WifiVisitsProvider {
   func resetData()
   func simulate() -> Bool
 }
-

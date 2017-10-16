@@ -2,7 +2,7 @@ import UIKit
 
 internal struct FeatureProducerInput {
   let date: Date
-  let applicationState: UIApplicationState
+  let applicationState: ApplicationState?
   let batteryState: UIDeviceBatteryState
   let batteryLevel: Float
   let place: CurrentPlace?
@@ -11,7 +11,7 @@ internal struct FeatureProducerInput {
   let wifiLocationState: WifiLocationState.WifiState?
 
   init(date: Date,
-       applicationState: UIApplicationState = UIApplication.shared.applicationState,
+       applicationState: ApplicationState? = nil,
        batteryState: UIDeviceBatteryState = UIDevice.current.batteryState,
        batteryLevel: Float = UIDevice.current.batteryLevel,
        place: CurrentPlace? = nil,

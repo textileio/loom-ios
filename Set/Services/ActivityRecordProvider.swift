@@ -1,16 +1,7 @@
 import Foundation
 import CoreMotion
 
-internal struct ActivityRecord: Sketchable {
-
-  static func ==(lhs: ActivityRecord, rhs: ActivityRecord) -> Bool {
-    return lhs.id == rhs.id
-  }
-
-  static func !=(lhs: ActivityRecord, rhs: ActivityRecord) -> Bool {
-    return !(lhs.id == rhs.id)
-  }
-
+internal struct ActivityRecord {
   let id: String
   let stationary: Bool
   let walking: Bool
@@ -39,10 +30,6 @@ internal struct ActivityRecord: Sketchable {
 
   var hasKnownType: Bool {
     return !unknown && ( stationary || walking || running || automotive || cycling )
-  }
-
-  var hashValue: Int {
-    return id.hashValue
   }
 
   init(id: String = UUID().uuidString, stationary: Bool, walking: Bool, running: Bool, automotive: Bool, cycling: Bool, unknown: Bool, timestamp: Date, confidence: CMMotionActivityConfidence) {

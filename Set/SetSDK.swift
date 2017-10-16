@@ -35,6 +35,7 @@ public struct Configuration {
   public let shareUserData: Bool
   internal let bundleId: String?
   internal let countryCode: String?
+  internal let applicationStateProvider: ApplicationStateProvider
   internal let visitsProvider: VisitsProvider
   internal let routeProvider: RouteProvider
   internal var activityRecordProvider: ActivityRecordProvider
@@ -71,6 +72,7 @@ public struct Configuration {
       shareUserData: shareUserData,
       bundleId: bundleId,
       countryCode: countryCode,
+      applicationStateProvider: ProductionApplicationStateProvider(),
       visitsProvider: Visits(),
       routeProvider: ProductionRouteProvider(),
       activityRecordProvider: ProductionActivityRecordProvider(),
@@ -82,13 +84,14 @@ public struct Configuration {
     )
   }
 
-  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, visitsProvider: VisitsProvider, routeProvider: RouteProvider , activityRecordProvider: ActivityRecordProvider, wifiVisitsProvider: WifiVisitsProvider, network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
+  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, applicationStateProvider: ApplicationStateProvider, visitsProvider: VisitsProvider, routeProvider: RouteProvider , activityRecordProvider: ActivityRecordProvider, wifiVisitsProvider: WifiVisitsProvider, network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
     self.clientId = clientId
     self.clientSecret = clientSecret
     self.userId = userId
     self.shareUserData = shareUserData
     self.bundleId = bundleId
     self.countryCode = countryCode
+    self.applicationStateProvider = applicationStateProvider
     self.visitsProvider = visitsProvider
     self.routeProvider = routeProvider
     self.activityRecordProvider = activityRecordProvider
@@ -682,6 +685,9 @@ public class SetSDK {
       //--------------------------------------------------------------------------------------
       let uploader = StreamUploader(realm: realm)
 
+      // Upload application state provider data (ApplicationStates)
+      configuration.applicationStateProvider.updates.subscribe(uploader.writer()).addDisposableTo(disposeBag)
+
       // Upload visits provider data (Points)
       visitsEvents.toPoints().subscribe(uploader.writer()).addDisposableTo(disposeBag)
 
@@ -723,6 +729,7 @@ public class SetSDK {
 
     // Add all Updatable things to updatables
     //--------------------------------------------------------------------------------------
+    updatables.append(configuration.applicationStateProvider)
     updatables.append(configuration.activityRecordProvider)
     updatables.append(configuration.wifiVisitsProvider)
     updatables.append(featureManager)
@@ -779,6 +786,10 @@ public class SetSDK {
                                            name:NSNotification.Name.UIApplicationDidBecomeActive,
                                            object: nil)
     NotificationCenter.default.addObserver(self,
+                                           selector:#selector(applicationDidBecomeActive(_:)),
+                                           name:NSNotification.Name.UIApplicationDidBecomeActive,
+                                           object: nil)
+    NotificationCenter.default.addObserver(self,
                                            selector:#selector(applicationDidEnterBackground(_:)),
                                            name:NSNotification.Name.UIApplicationDidEnterBackground,
                                            object: nil)
@@ -825,10 +836,7 @@ public class SetSDK {
     }
 
     // Create location state
-//    let tripRoute: [Point] = realm.value?.objects(RealmPoint.self)
-//      .filter("onRoute == %@", true).map { Point(persisted: $0) } ?? []
-//    let tripActivities: [ActivityRecord] = realm.value?.objects(RealmActivityRecord.self)
-//      .filter("onRoute == %@", true).map { ActivityRecord(persisted: $0) } ?? []
+    // TODO: Figure out how to load trip route and activities from CoreData
     let state: LocationState.State = realm.value?.object(ofType: RealmState.self, forPrimaryKey: RealmState.keyValue)
       .flatMap({ LocationState.State(persisted: $0) }) ?? .unknown
     locationState = LocationState(state: state, configuration: configuration, activityRecordProvider: configuration.activityRecordProvider, tripRoute: [], tripActivities: [])

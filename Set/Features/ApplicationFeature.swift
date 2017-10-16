@@ -11,7 +11,9 @@ internal final class ApplicationFeature: FeatureProducer {
   let header = UIApplicationState.header
 
   func produce(input: FeatureProducerInput) -> (UIApplicationState, Feature)? {
-    let state: UIApplicationState = input.applicationState
+    guard let state: UIApplicationState = input.applicationState?.value else {
+      return nil
+    }
     let vector: [Double] = state.encode()
 
     return (

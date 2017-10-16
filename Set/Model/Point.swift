@@ -9,16 +9,7 @@ internal enum PointType: String {
   case unknown
 }
 
-internal struct Point: Sketchable {
-
-  static func ==(lhs: Point, rhs: Point) -> Bool {
-    return lhs.id == rhs.id
-  }
-
-  static func !=(lhs: Point, rhs: Point) -> Bool {
-    return !(lhs.id == rhs.id)
-  }
-
+internal struct Point {
   let id: String
   let recordTime: Date
   let type: PointType
