@@ -1,5 +1,4 @@
 import Foundation
-import UIKit
 import CoreLocation
 
 internal final class FeatureManager: Updatable {
@@ -84,14 +83,17 @@ internal final class FeatureManager: Updatable {
       }
     }
 
-    UIDevice.current.isBatteryMonitoringEnabled = true
+    // TODO: Grabbing latest activity record doesn't seem to work.
+    // Forcing a query won't work either since that method is async.
+    // #287
     return FeatureProducerInput(date: now,
                                 applicationState: instance.configuration.applicationStateProvider.state.value,
                                 batteryState: instance.configuration.batteryStateProvider.state.value,
-                                place: place,
-                                trip: trip,
                                 gpsLocationState: instance.locationState.currentState.value,
-                                wifiLocationState: instance.wifiLocationState.currentState.value)
+                                wifiLocationState: instance.wifiLocationState.currentState.value,
+                                activity: instance.configuration.activityRecordProvider.activityRecords.last,
+                                place: place,
+                                trip: trip)
   }
 
 }

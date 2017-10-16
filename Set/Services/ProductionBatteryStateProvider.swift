@@ -10,6 +10,9 @@ internal final class ProductionBatteryStateProvider: BatteryStateProvider {
     .share()
 
   func update() {
+    if !UIDevice.current.isBatteryMonitoringEnabled {
+      UIDevice.current.isBatteryMonitoringEnabled = true
+    }
     state.value = BatteryState(value: (UIDevice.current.batteryState, UIDevice.current.batteryLevel), timestamp: now)
   }
 }

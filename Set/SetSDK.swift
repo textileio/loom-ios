@@ -736,6 +736,7 @@ public class SetSDK {
     // Add all Updatable things to updatables
     //--------------------------------------------------------------------------------------
     updatables.append(configuration.applicationStateProvider)
+    updatables.append(configuration.batteryStateProvider)
     updatables.append(configuration.activityRecordProvider)
     updatables.append(configuration.wifiVisitsProvider)
     updatables.append(featureManager)

@@ -16,7 +16,7 @@ extension UserInfo: Persistable {
     self.init(deviceToken: persisted.deviceToken, lastSeen: persisted.lastSeen, motionActivityEnabled: persisted.motionActivityEnabled)
   }
 
-  var persistableRepresentation: RealmUserInfo {
+  internal var persistableRepresentation: RealmUserInfo {
     let model = RealmUserInfo()
     model.deviceToken = deviceToken
     model.lastSeen = lastSeen
@@ -24,7 +24,7 @@ extension UserInfo: Persistable {
     return model
   }
 
-  func delete(persisted: RealmUserInfo) {
+  internal func delete(persisted: RealmUserInfo) {
     persisted.realm?.delete(persisted)
   }
 }
@@ -35,7 +35,7 @@ extension WifiLocation: Persistable {
     self.init(bssid: persisted.bssid, ssid: persisted.ssid, recordDate: persisted.recordDate, clusterId: persisted.clusterId, id: persisted.id, locationId: persisted.locationId)
   }
 
-  var persistableRepresentation: RealmWifiLocation {
+  internal var persistableRepresentation: RealmWifiLocation {
     let location = RealmWifiLocation()
     location.id = id
     location.bssid = bssid
@@ -46,7 +46,7 @@ extension WifiLocation: Persistable {
     return location
   }
 
-  func delete(persisted: RealmWifiLocation) {
+  internal func delete(persisted: RealmWifiLocation) {
     persisted.realm?.delete(persisted)
   }
 }
@@ -57,7 +57,7 @@ extension Label: Persistable {
     self.init(text: persisted.text, association: persisted.association, id: persisted.id)
   }
 
-  var persistableRepresentation: RealmLabel {
+  internal var persistableRepresentation: RealmLabel {
     let label = RealmLabel()
     label.id = id
     label.text = text
@@ -67,7 +67,7 @@ extension Label: Persistable {
     return label
   }
 
-  func delete(persisted: RealmLabel) {
+  internal func delete(persisted: RealmLabel) {
     persisted.realm?.delete(persisted)
   }
 }
@@ -78,7 +78,7 @@ extension WifiRecord: Persistable {
     self.init(bssid: persisted.bssid, ssid: persisted.ssid, recordDate: persisted.recordDate)
   }
 
-  var persistableRepresentation: RealmWifiRecord {
+  internal var persistableRepresentation: RealmWifiRecord {
     let record = RealmWifiRecord()
     record.key = key
     record.bssid = bssid
@@ -87,7 +87,7 @@ extension WifiRecord: Persistable {
     return record
   }
 
-  func delete(persisted: RealmWifiRecord) {
+  internal func delete(persisted: RealmWifiRecord) {
     persisted.realm?.delete(persisted)
   }
 }
@@ -111,7 +111,7 @@ extension Point: Persistable {
               secondaryTimestamp: persisted.timestamp2)
   }
 
-  var persistableRepresentation: RealmPoint {
+  internal var persistableRepresentation: RealmPoint {
     let model = RealmPoint()
     model.id = id
     model.recordTime = recordTime
@@ -128,7 +128,7 @@ extension Point: Persistable {
     return model
   }
 
-  func delete(persisted: RealmPoint) {
+  internal func delete(persisted: RealmPoint) {
     persisted.realm?.delete(persisted)
   }
 }
@@ -150,7 +150,7 @@ extension Cluster: Persistable {
     latestPointCovariance = persisted.latestPointCovariance
   }
 
-  var persistableRepresentation: RealmPlace {
+  internal var persistableRepresentation: RealmPlace {
     let model = RealmPlace()
     model.id = id
     model.count = count
@@ -170,7 +170,7 @@ extension Cluster: Persistable {
     return model
   }
 
-  func delete(persisted: RealmPlace) {
+  internal func delete(persisted: RealmPlace) {
     persisted.realm?.delete(persisted)
   }
 }
@@ -182,7 +182,7 @@ extension Transition: Persistable {
     count = persisted.count
   }
 
-  var persistableRepresentation: RealmTransition {
+  internal var persistableRepresentation: RealmTransition {
     let model = RealmTransition()
     model.id = id
     model.leftId = leftId
@@ -194,7 +194,7 @@ extension Transition: Persistable {
     return model
   }
 
-  func delete(persisted: RealmTransition) {
+  internal func delete(persisted: RealmTransition) {
     persisted.realm?.delete(persisted)
   }
 }
@@ -212,7 +212,7 @@ extension Histogram: Persistable {
     domainMax = persisted.domainMax
   }
 
-  var persistableRepresentation: RealmHistogram {
+  internal var persistableRepresentation: RealmHistogram {
     let model = RealmHistogram()
     model.id = id
     model.association = association
@@ -226,7 +226,7 @@ extension Histogram: Persistable {
     return model
   }
 
-  func delete(persisted: RealmHistogram) {
+  internal func delete(persisted: RealmHistogram) {
     persisted.realm?.delete(persisted)
   }
 }
@@ -238,7 +238,7 @@ extension Bin: Persistable {
     bucketId = persisted.bucketId
   }
 
-  var persistableRepresentation: RealmBin {
+  internal var persistableRepresentation: RealmBin {
     let model = RealmBin()
     model.id = id
     model.center = center
@@ -248,7 +248,7 @@ extension Bin: Persistable {
     return model
   }
 
-  func delete(persisted: RealmBin) {
+  internal func delete(persisted: RealmBin) {
     persisted.realm?.delete(persisted)
   }
 }
@@ -273,7 +273,7 @@ extension Feature: Persistable {
               association: persisted.association)
   }
 
-  var persistableRepresentation: RealmFeature {
+  internal var persistableRepresentation: RealmFeature {
     let headerData: Data? = try? JSONSerialization.data(withJSONObject: header, options: [])
     let vectorData: Data? = try? JSONSerialization.data(withJSONObject: vector, options: [])
     let model = RealmFeature()
@@ -287,7 +287,7 @@ extension Feature: Persistable {
     return model
   }
 
-  func delete(persisted: RealmFeature) {
+  internal func delete(persisted: RealmFeature) {
     persisted.realm?.delete(persisted)
   }
 }
@@ -300,7 +300,7 @@ extension FeatureCollection: Persistable {
               created: persisted.created)
   }
 
-  var persistableRepresentation: RealmFeatureCollection {
+  internal var persistableRepresentation: RealmFeatureCollection {
     let model = RealmFeatureCollection()
     model.features += features.map { $0.persistableRepresentation }
     model.created = created
@@ -308,7 +308,7 @@ extension FeatureCollection: Persistable {
     return model
   }
 
-  func delete(persisted: RealmFeatureCollection) {
+  internal func delete(persisted: RealmFeatureCollection) {
     persisted.features.forEach { feature in
       feature.realm?.delete(feature)
     }
@@ -334,7 +334,7 @@ extension InterpreterLog: Persistable {
               correction: persisted.correction != nil ? Feature(persisted: persisted.correction!): nil)
   }
 
-  var persistableRepresentation: RealmInterpreterLog {
+  internal var persistableRepresentation: RealmInterpreterLog {
     var validationDataData: Data?
     if let validationData = validationData {
       validationDataData = try? JSONSerialization.data(withJSONObject: validationData, options: [])
@@ -351,7 +351,7 @@ extension InterpreterLog: Persistable {
     return model
   }
 
-  func delete(persisted: RealmInterpreterLog) {
+  internal func delete(persisted: RealmInterpreterLog) {
     if let input = persisted.input {
       input.features.forEach { feature in
         feature.realm?.delete(feature)
@@ -379,7 +379,7 @@ extension EventContextData: Persistable {
     self.init(id: persisted.id, name: persisted.name, contexts: eventCollection, version: persisted.version)
   }
 
-  var persistableRepresentation: RealmEventContextData {
+  internal var persistableRepresentation: RealmEventContextData {
     var eventData: Data?
     if let eventCollection = contexts {
       eventData = try? JSONSerialization.data(withJSONObject: eventCollection, options: [])
@@ -392,7 +392,7 @@ extension EventContextData: Persistable {
     return model
   }
 
-  func delete(persisted: RealmEventContextData) {
+  internal func delete(persisted: RealmEventContextData) {
     persisted.realm?.delete(persisted)
   }
 }
@@ -412,7 +412,7 @@ extension LayerData: Persistable {
               version: persisted.version)
   }
 
-  var persistableRepresentation: RealmLayerData {
+  internal var persistableRepresentation: RealmLayerData {
     var weightsData: Data?
     if let weights = weights {
       weightsData = try? JSONSerialization.data(withJSONObject: weights, options: [])
@@ -426,7 +426,7 @@ extension LayerData: Persistable {
     return model
   }
 
-  func delete(persisted: RealmLayerData) {
+  internal func delete(persisted: RealmLayerData) {
     persisted.realm?.delete(persisted)
   }
 }
@@ -444,7 +444,7 @@ extension OptimizerData: Persistable {
               version: persisted.version)
   }
 
-  var persistableRepresentation: RealmOptimizerData {
+  internal var persistableRepresentation: RealmOptimizerData {
     let cacheData: Data? = try? JSONSerialization.data(withJSONObject: cache, options: [])
     let model = RealmOptimizerData()
     model.name = name
@@ -454,7 +454,7 @@ extension OptimizerData: Persistable {
     return model
   }
 
-  func delete(persisted: RealmOptimizerData) {
+  internal func delete(persisted: RealmOptimizerData) {
     persisted.realm?.delete(persisted)
   }
 }
@@ -472,7 +472,7 @@ extension GPSTripSummary: Persistable {
               primaryMode: ActivityType.from(int: persisted.primaryMode))
   }
 
-  var persistableRepresentation: RealmGPSTripSummary {
+  internal var persistableRepresentation: RealmGPSTripSummary {
     let model = RealmGPSTripSummary()
     model.previousDwell = previousDwell.flatMap { $0.persistableRepresentation }
     model.beginTimestamp = beginTimestamp
@@ -484,7 +484,7 @@ extension GPSTripSummary: Persistable {
     return model
   }
 
-  func delete(persisted: RealmGPSTripSummary) {
+  internal func delete(persisted: RealmGPSTripSummary) {
     persisted.realm?.delete(persisted)
   }
 }
@@ -497,7 +497,7 @@ extension GPSDwellSummary: Persistable {
               endTimestamp: persisted.endTimestamp)
   }
 
-  var persistableRepresentation: RealmGPSDwellSummary {
+  internal var persistableRepresentation: RealmGPSDwellSummary {
     let model = RealmGPSDwellSummary()
     model.beginTimestamp = beginTimestamp
     model.place = place.persistableRepresentation
@@ -505,13 +505,24 @@ extension GPSDwellSummary: Persistable {
     return model
   }
 
-  func delete(persisted: RealmGPSDwellSummary) {
+  internal func delete(persisted: RealmGPSDwellSummary) {
     persisted.realm?.delete(persisted)
   }
 }
 
 extension WifiVisitsEvent: Persistable {
-  var persistableRepresentation: RealmWifiVisitsEvent {
+
+  internal init(persisted: RealmWifiVisitsEvent) {
+    var action: VisitsAction
+    if persisted.event == VisitsAction.arriveValue {
+      action = .arrive(time: persisted.timestamp)
+    } else {
+      action = .depart(arrivalTime: persisted.secondaryTimestamp, departureTime: persisted.timestamp)
+    }
+    self.init(id: persisted.id, action: action, bssid: persisted.bssid, ssid: persisted.ssid)
+  }
+
+  internal var persistableRepresentation: RealmWifiVisitsEvent {
     let model = RealmWifiVisitsEvent()
     model.id = id
     model.bssid = bssid
@@ -522,22 +533,13 @@ extension WifiVisitsEvent: Persistable {
     return model
   }
 
-  init(persisted: RealmWifiVisitsEvent) {
-    self.bssid = persisted.bssid
-    self.ssid = persisted.ssid
-    if persisted.event == VisitsAction.arriveValue {
-      self.action = .arrive(time: persisted.timestamp)
-    } else {
-      self.action = .depart(arrivalTime: persisted.secondaryTimestamp, departureTime: persisted.timestamp)
-    }
-
-  }
-  func delete(persisted: RealmWifiVisitsEvent) {
+  internal func delete(persisted: RealmWifiVisitsEvent) {
     persisted.realm?.delete(persisted)
   }
 }
 
 extension WifiTripSummary: Persistable {
+
   internal init(persisted: RealmWifiTripSummary) {
     self.init(previousDwell: persisted.previousDwell.flatMap { WifiDwellSummary(persisted: $0) },
               beginTimestamp: persisted.beginTimestamp,
@@ -546,7 +548,7 @@ extension WifiTripSummary: Persistable {
               endLocation: WifiLocation(persisted: persisted.endLocation ?? RealmWifiLocation()))
   }
 
-  var persistableRepresentation: RealmWifiTripSummary {
+  internal var persistableRepresentation: RealmWifiTripSummary {
     let model = RealmWifiTripSummary()
     model.previousDwell = previousDwell.flatMap { $0.persistableRepresentation }
     model.beginTimestamp = beginTimestamp
@@ -556,7 +558,7 @@ extension WifiTripSummary: Persistable {
     return model
   }
 
-  func delete(persisted: RealmWifiTripSummary) {
+  internal func delete(persisted: RealmWifiTripSummary) {
     persisted.realm?.delete(persisted)
   }
 }
@@ -569,7 +571,7 @@ extension WifiDwellSummary: Persistable {
               endTimestamp: persisted.endTimestamp)
   }
 
-  var persistableRepresentation: RealmWifiDwellSummary {
+  internal var persistableRepresentation: RealmWifiDwellSummary {
     let model = RealmWifiDwellSummary()
     model.beginTimestamp = beginTimestamp
     model.location = location.persistableRepresentation
@@ -577,7 +579,7 @@ extension WifiDwellSummary: Persistable {
     return model
   }
 
-  func delete(persisted: RealmWifiDwellSummary) {
+  internal func delete(persisted: RealmWifiDwellSummary) {
     persisted.realm?.delete(persisted)
   }
 }
@@ -597,7 +599,7 @@ extension ActivityRecord: Persistable {
       confidence: CMMotionActivityConfidence(rawValue: persisted.confidence)!)
   }
 
-  var persistableRepresentation: RealmActivityRecord {
+  internal var persistableRepresentation: RealmActivityRecord {
     let model = RealmActivityRecord()
     model.id = id
     model.stationary = stationary
@@ -611,7 +613,7 @@ extension ActivityRecord: Persistable {
     return model
   }
 
-  func delete(persisted: RealmActivityRecord) {
+  internal func delete(persisted: RealmActivityRecord) {
     persisted.realm?.delete(persisted)
   }
 }
@@ -631,7 +633,7 @@ extension LocationState.State: Persistable {
     }
   }
 
-  var persistableRepresentation: RealmState {
+  internal var persistableRepresentation: RealmState {
     let model = RealmState()
     model.begin = begin
     switch self {
@@ -649,7 +651,7 @@ extension LocationState.State: Persistable {
     return model
   }
 
-  func delete(persisted: RealmState) {
+  internal func delete(persisted: RealmState) {
     if let tripSummary = persisted.tripSummary {
       persisted.realm?.delete(tripSummary)
     }
@@ -675,7 +677,7 @@ extension WifiLocationState.WifiState: Persistable {
     }
   }
 
-  var persistableRepresentation: RealmWifiState {
+  internal var persistableRepresentation: RealmWifiState {
     let model = RealmWifiState()
     model.begin = begin
     switch self {
@@ -693,7 +695,7 @@ extension WifiLocationState.WifiState: Persistable {
     return model
   }
 
-  func delete(persisted: RealmWifiState) {
+  internal func delete(persisted: RealmWifiState) {
     if let tripSummary = persisted.tripSummary {
       persisted.realm?.delete(tripSummary)
     }
@@ -733,7 +735,7 @@ extension Bounds: Persistable {
     }
   }
 
-  var persistableRepresentation: RealmBounds {
+  internal var persistableRepresentation: RealmBounds {
     let model = RealmBounds()
     switch self {
     case .unknown:
@@ -766,21 +768,21 @@ extension Bounds: Persistable {
     return model
   }
 
-  func delete(persisted: RealmBounds) {
+  internal func delete(persisted: RealmBounds) {
     persisted.realm?.delete(persisted)
   }
 }
 
 extension State {
   
-  static func baseState(persisted: RealmContextState) -> ContextState {
+  internal static func baseState(persisted: RealmContextState) -> ContextState {
     let bounds: Bounds = persisted.bounds.flatMap { Bounds(persisted: $0) } ?? .unknown
     return ContextState(name: persisted.name,
                         bounds: bounds,
                         confidence: persisted.confidence)
   }
 
-  var basePersistableRepresentation: RealmContextState {
+  internal var basePersistableRepresentation: RealmContextState {
     let model = RealmContextState()
     model.name = name
     model.bounds = bounds.persistableRepresentation
@@ -796,7 +798,7 @@ extension ContextState: Persistable {
     self = ContextState.baseState(persisted: persisted)
   }
 
-  var persistableRepresentation: RealmContextState {
+  internal var persistableRepresentation: RealmContextState {
     let model = RealmContextState()
     let baseModel = basePersistableRepresentation
     model.name = baseModel.name
@@ -806,7 +808,7 @@ extension ContextState: Persistable {
     return model
   }
 
-  func delete(persisted: RealmContextState) {
+  internal func delete(persisted: RealmContextState) {
     if let bounds = persisted.bounds {
       bounds.realm?.delete(bounds)
     }
@@ -828,7 +830,7 @@ extension PlaceContextState: Persistable {
     self.init(name: base.name, bounds: base.bounds, confidence: base.confidence, place: place)
   }
 
-  var persistableRepresentation: RealmPlaceContextState {
+  internal var persistableRepresentation: RealmPlaceContextState {
     let model = RealmPlaceContextState()
     let baseModel = basePersistableRepresentation
     model.name = baseModel.name
@@ -843,7 +845,7 @@ extension PlaceContextState: Persistable {
     return model
   }
 
-  func delete(persisted: RealmPlaceContextState) {
+  internal func delete(persisted: RealmPlaceContextState) {
     if let bounds = persisted.bounds {
       bounds.realm?.delete(bounds)
     }
@@ -875,7 +877,7 @@ extension TripContextState: Persistable {
     self.init(name: base.name, bounds: base.bounds, confidence: base.confidence, trip: trip)
   }
 
-  var persistableRepresentation: RealmTripContextState {
+  internal var persistableRepresentation: RealmTripContextState {
     let model = RealmTripContextState()
     let baseModel = basePersistableRepresentation
     model.name = baseModel.name
@@ -897,7 +899,7 @@ extension TripContextState: Persistable {
     return model
   }
 
-  func delete(persisted: RealmTripContextState) {
+  internal func delete(persisted: RealmTripContextState) {
     if let bounds = persisted.bounds {
       bounds.realm?.delete(bounds)
     }
@@ -945,7 +947,7 @@ extension ContextStateCollection: Persistable {
               background: persisted.background.flatMap { ContextState.init(persisted: $0) })
   }
 
-  var persistableRepresentation: RealmContextStateCollection {
+  internal var persistableRepresentation: RealmContextStateCollection {
     let model = RealmContextStateCollection()
     model.id = id
     model.created = created
@@ -985,7 +987,7 @@ extension ContextStateCollection: Persistable {
     return model
   }
 
-  func delete(persisted: RealmContextStateCollection) {
+  internal func delete(persisted: RealmContextStateCollection) {
     persisted.realm?.delete(persisted)
   }
 }
@@ -1033,7 +1035,7 @@ extension Condition: Persistable {
     }
   }
 
-  var persistableRepresentation: RealmCondition {
+  internal var persistableRepresentation: RealmCondition {
     let model = RealmCondition()
     switch self {
     case .any:
@@ -1084,7 +1086,7 @@ extension Condition: Persistable {
     return model
   }
 
-  func delete(persisted: RealmCondition) {
+  internal func delete(persisted: RealmCondition) {
     persisted.realm?.delete(persisted)
   }
 }
@@ -1245,7 +1247,7 @@ extension Context: Persistable {
     }
   }
 
-  var persistableRepresentation: RealmContext {
+  internal var persistableRepresentation: RealmContext {
     let model = RealmContext()
     switch self {
     case .any:
@@ -1393,7 +1395,7 @@ extension Context: Persistable {
     return model
   }
 
-  func delete(persisted: RealmContext) {
+  internal func delete(persisted: RealmContext) {
     persisted.realm?.delete(persisted)
     persisted.conditions.forEach { $0.realm?.delete($0) }
   }
@@ -1416,7 +1418,7 @@ extension ContextHandler: Persistable {
               notifyStartAfter: persisted.notifyStartAfter)
   }
 
-  var persistableRepresentation: RealmContextHandler {
+  internal var persistableRepresentation: RealmContextHandler {
     let model = RealmContextHandler()
     model.id = id
     let contextList = List<RealmContext>()
@@ -1454,7 +1456,7 @@ extension ContextHandler: Persistable {
     return model
   }
 
-  func delete(persisted: RealmContextHandler) {
+  internal func delete(persisted: RealmContextHandler) {
     persisted.context.forEach { $0.realm?.delete($0) }
     persisted.realm?.delete(persisted)
   }
@@ -1488,7 +1490,7 @@ extension ContextEvent: Persistable {
     self.init(id: persisted.id, type: eventType, handlerId: persisted.handlerId, created: persisted.created)
   }
 
-  var persistableRepresentation: RealmContextEvent {
+  internal var persistableRepresentation: RealmContextEvent {
     let model = RealmContextEvent()
     model.id = id
     model.handlerId = handlerId
@@ -1508,7 +1510,7 @@ extension ContextEvent: Persistable {
     return model
   }
 
-  func delete(persisted: RealmContextEvent) {
+  internal func delete(persisted: RealmContextEvent) {
     if let bounds = persisted.bounds {
       bounds.realm?.delete(bounds)
     }
