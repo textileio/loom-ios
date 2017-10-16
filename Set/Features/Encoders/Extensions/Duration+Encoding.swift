@@ -41,17 +41,19 @@ extension Durations {
     guard let hist = self.find(byAssociation: id) else { return nil }
 
     var left: Double = 0.0
-    for i in 0..<boundaries.count {
+    for i in 1..<boundaries.count {
       let window: Double = duration + boundaries[i].rawValue
-      let probability: Double = 0.5 - hist.probWindow(left,
-                                                      withWindow: window,
-                                                      isCentered: false,
-                                                      withWrap: false,
-                                                      withSpan: (0.0, hist.domainMax))
-      values[i] = window
-      results[i] = probability
+      let probability: Double = hist.probWindow(left, withWindow: window, isCentered: false, withWrap: false, withSpan: (0.0, hist.domainMax))
+      values[i-1] = window
+      results[i-1] = probability
       left = boundaries[i].rawValue.nextUp
     }
+
+    // Add the last bin for > 1 day
+    let window: Double = hist.domainMax - duration
+    let probability: Double = hist.probWindow(left, withWindow: window, isCentered: false, withWrap: false, withSpan: (0.0, hist.domainMax))
+    values[values.count - 1] = window // TODO: Do we really want to return the 'exact' window?
+    results[results.count - 1] = probability
 
     return (values, results)
   }
