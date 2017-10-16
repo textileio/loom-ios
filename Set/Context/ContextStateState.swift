@@ -1,6 +1,6 @@
 import UIKit
 
-internal final class ContextStateState: Updatable {
+internal final class  ContextStateState: Updatable {
 
   private let instance: SetSDK
   private let disposeBag: DisposeBag = DisposeBag()
