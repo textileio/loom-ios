@@ -85,7 +85,7 @@ internal final class FeatureManager: Updatable {
     }
 
     UIDevice.current.isBatteryMonitoringEnabled = true
-
+    
     return FeatureProducerInput(date: now,
                                 place: place,
                                 trip: trip,
