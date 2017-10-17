@@ -66,13 +66,14 @@ internal final class ContextManager: Updatable {
 
     // Handle deletions
     let newHandlerIds = handlers.map { $0.id }
+    
     for (id, handler) in self.handlers where !newHandlerIds.contains(id) && handler.remote {
       self.handlers.removeValue(forKey: id)
       update.removed.insert(handler)
     }
 
     // Handle changes and additions
-    for handler in handlers {
+    for handler in handlers where handler.remote {
       if let existing = self.handlers[handler.id] {
         guard handler.updated > existing.updated else { continue }
         self.handlers[handler.id] = handler
