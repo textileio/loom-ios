@@ -20,7 +20,6 @@ internal final class HomeWorkFF2BinNeuralNet: NeuralNet, FeatureInterpreter, Int
 
   typealias T = Value
   typealias V = CurrentPlace
-  typealias I = (CurrentPlace, FeatureCollection) // This will get nicer in Swift 4
 
   let state: Variable<(Value, Feature)?> = Variable(nil)
 
