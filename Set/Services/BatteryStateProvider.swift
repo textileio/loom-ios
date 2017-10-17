@@ -6,7 +6,7 @@ internal struct BatteryState {
   let value: (UIDeviceBatteryState, Float)
   let timestamp: Date
 
-  init(id: String = UUID().uuidString, value: (UIDeviceBatteryState, Float), timestamp: Date) {
+  init(id: String = UUID().uuidString, _ value: (UIDeviceBatteryState, Float), timestamp: Date = now) {
     self.id = id
     self.value = value
     self.timestamp = timestamp

@@ -1,4 +1,3 @@
-import Foundation
 import UIKit
 
 internal final class ProductionApplicationStateProvider: ApplicationStateProvider {
@@ -10,6 +9,6 @@ internal final class ProductionApplicationStateProvider: ApplicationStateProvide
     .share()
 
   func update() {
-    state.value = ApplicationState(value: UIApplication.shared.applicationState, timestamp: now)
+    state.value = ApplicationState(UIApplication.shared.applicationState, timestamp: now)
   }
 }

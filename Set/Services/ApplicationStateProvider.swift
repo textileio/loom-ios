@@ -6,7 +6,7 @@ internal struct ApplicationState {
   let value: UIApplicationState
   let timestamp: Date
 
-  init(id: String = UUID().uuidString, value: UIApplicationState, timestamp: Date) {
+  init(id: String = UUID().uuidString, _ value: UIApplicationState, timestamp: Date = now) {
     self.id = id
     self.value = value
     self.timestamp = timestamp

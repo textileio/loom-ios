@@ -1,4 +1,3 @@
-import Foundation
 import UIKit
 
 internal final class ProductionBatteryStateProvider: BatteryStateProvider {
@@ -13,6 +12,6 @@ internal final class ProductionBatteryStateProvider: BatteryStateProvider {
     if !UIDevice.current.isBatteryMonitoringEnabled {
       UIDevice.current.isBatteryMonitoringEnabled = true
     }
-    state.value = BatteryState(value: (UIDevice.current.batteryState, UIDevice.current.batteryLevel), timestamp: now)
+    state.value = BatteryState((UIDevice.current.batteryState, UIDevice.current.batteryLevel), timestamp: now)
   }
 }
