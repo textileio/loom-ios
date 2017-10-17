@@ -29,18 +29,17 @@ internal extension SetSDK {
       completion()
       return
     }
-    let events = Array(results)
+    let events: [RealmContextEvent] = Array(results)
 
     apiClient.uploadContextEvents(events: events)
       .subscribe(onNext: { [weak self] _ in
-        do {
-          let bounds: [RealmBounds] = events.map { $0.bounds }.flatMap { $0 }
-          try self?.realm.value?.safeWrite {
-            self?.realm.value?.delete(events)
-            self?.realm.value?.delete(bounds)
-          }
-        } catch {
-          // Objects may have already been deleted.
+        let deletable = events.filter { event in
+          return !event.isInvalidated
+        }
+        let deletableBounds: [RealmBounds] = deletable.map { $0.bounds }.flatMap { $0 }
+        try! self?.realm.value?.safeWrite {
+          self?.realm.value?.delete(deletable)
+          self?.realm.value?.delete(deletableBounds)
         }
         completion()
       }, onError: { _ in

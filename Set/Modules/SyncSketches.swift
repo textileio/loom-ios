@@ -7,7 +7,7 @@ internal final class SyncSketches: Updatable {
   private let realm: Realm
   private let apiClient: SetAPIClient
   private let disposeBag = DisposeBag()
-  private let maxBatchSize = 10
+  private let maxBatchSize = 50
 
   private let maxInterval: TimeInterval = 10
   private var started: Date = now

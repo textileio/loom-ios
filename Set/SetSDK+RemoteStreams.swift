@@ -3,7 +3,7 @@ import Foundation
 internal extension SetSDK {
 
   func uploadStreamData(completion: @escaping () -> Void) {
-    let maxBatchSize = 100
+    let maxBatchSize = 500
 
     guard configuration.syncToServer else {
       completion()
@@ -16,7 +16,7 @@ internal extension SetSDK {
       return
     }
     let endCount = min(maxBatchSize, results.count)
-    let data = Array(results[0..<endCount])
+    let data: [StreamData] = Array(results[0..<endCount])
     guard data.count > 0 else {
       completion()
       return
@@ -24,14 +24,17 @@ internal extension SetSDK {
 
     apiClient.uploadStreamData(data: data)
       .subscribe(onNext: { [weak self] _ in
-        do {
-          try self?.realm.value?.safeWrite {
-            self?.realm.value?.delete(data)
-          }
-        } catch {
-          // Object may have already been deleted.
+        let deletable = data.filter { data in
+          return !data.isInvalidated
         }
-        completion()
+        try! self?.realm.value?.safeWrite {
+          self?.realm.value?.delete(deletable)
+        }
+        if results.count > data.count {
+          self?.uploadStreamData(completion: completion)
+        } else {
+          completion()
+        }
       }, onError: { _ in
         completion()
       })

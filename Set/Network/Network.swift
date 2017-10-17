@@ -118,7 +118,7 @@ internal final class Network {
             }
           }
           return Observable.just((response, data))
-      }
+        }
     }
   }
 
