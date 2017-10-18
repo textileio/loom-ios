@@ -35,12 +35,13 @@ extension ObservableType where Self.E == (response: HTTPURLResponse, data: Data)
       .mapJSON()
       .map { json -> Token in
         guard let dict = json as? [String : Any],
-          let accessToken = dict["access_token"] as? String,
-          let expiresAt = dict["expires_at"] as? Double,
-          let refreshToken = dict["refresh_token"] as? String,
-          let refreshExpiresAt = dict["refresh_expires_at"] as? Double,
-          let subjectId = dict["subject_id"] as? String
-          else { throw SetError.jsonDecodingError }
+              let accessToken = dict["access_token"] as? String,
+              let expiresAt = dict["expires_at"] as? Double,
+              let refreshToken = dict["refresh_token"] as? String,
+              let refreshExpiresAt = dict["refresh_expires_at"] as? Double,
+              let subjectId = dict["subject_id"] as? String else {
+          throw SetError.jsonDecodingError
+        }
 
         let token = Token()
         token.accessToken = accessToken
@@ -85,8 +86,7 @@ internal final class Network {
       if self.shouldStub {
         let sampleResponseData = self.stubResponseGenerator(target)
         if let url = self.createUrl(forTarget: target),
-          let httpResponse = HTTPURLResponse(url: url, statusCode: sampleResponseData.0, httpVersion: nil, headerFields: nil)
-        {
+           let httpResponse = HTTPURLResponse(url: url, statusCode: sampleResponseData.0, httpVersion: nil, headerFields: nil) {
           actualRequest = Observable.just((httpResponse, sampleResponseData.1))
         } else {
           actualRequest = Observable.error(NetworkError.stubResponseCreation)
@@ -148,7 +148,9 @@ internal final class Network {
   }
 
   private func createRequest(forTarget target: SetAPI) throws -> URLRequest {
-    guard let url = createUrl(forTarget: target) else { throw NetworkError.malformedEndpoint }
+    guard let url = createUrl(forTarget: target) else {
+      throw NetworkError.malformedEndpoint
+    }
 
     // Build the request
 
@@ -156,7 +158,9 @@ internal final class Network {
     request.httpMethod = target.method.rawValue
 
     if target.method != .get, let parameters = target.parameters {
-      guard let jsonData = try? JSONSerialization.data(withJSONObject: parameters, options: []) else { throw NetworkError.jsonSerialization }
+      guard let jsonData = try? JSONSerialization.data(withJSONObject: parameters, options: []) else {
+        throw NetworkError.jsonSerialization
+      }
       request.httpBody = jsonData
       request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
     }
@@ -191,13 +195,16 @@ internal final class Network {
     if let token = token {
       return  apiClient.refreshToken(token, forScope: tokenScope)
         .catchError { [weak self] e -> Observable<Token> in
-          guard let `self` = self else { throw SetError.internalError }
+          guard let `self` = self else {
+            throw SetError.internalError
+          }
 
           // If we have any error other than 401 from the server, just let the request error out
           guard let error = e as? NetworkError,
-            case .statusCode(let response, _) = error,
-            response.statusCode == 401
-            else { throw e }
+                case .statusCode(let response, _) = error,
+                response.statusCode == 401 else {
+            throw e
+          }
 
           // 401, the refresh token was no good
           switch tokenScope {

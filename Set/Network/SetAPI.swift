@@ -108,10 +108,8 @@ extension SetAPI {
     switch self {
     case .registerClient, .registerUser, .createUser, .refreshToken:
       return futureExpiringTokenFromData(stubbedResponse("Token"))
-//    case .getContextHandlers:
-//      return "[]".utf8Encoded
-    case .getStreamData:
-      return "{\"applicationStates\": [], \"batteryStates\": [], \"gpsEvents\": [], \"wifiEvents\": [], \"activityRecords\": []]".utf8Encoded
+    case .getContextHandlers, .getStreamData:
+      return "[]".utf8Encoded
     default:
       return "".utf8Encoded
     }
