@@ -33,6 +33,7 @@ extension Condition {
       default:
         return nil
       }
+      return
     }
     // Try to parse as dictionary
     guard let dict = object as? [String: Any], dict.count > 0 else { return nil }

@@ -224,7 +224,7 @@ internal final class ContextStateState: Updatable {
           guard lateArrival.match(type: type) else {
             return false
           }
-        default: // Ignore duration and frequency conditions
+        default: // TODO: Include duration and frequency conditions
           break
         }
       }
@@ -249,7 +249,7 @@ internal final class ContextStateState: Updatable {
           guard lateDeparture.match(type: type) else {
             return false
           }
-        default: // Ignore duration and frequency conditions
+        default: // TODO: Include duration and frequency conditions
           break
         }
       }

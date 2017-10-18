@@ -8,7 +8,7 @@ extension Occurrences {
       histogram = find(byAssociation: association)
     }
 
-    // TODO: Include past interval
+    // TODO: Include past interval (consider internal <= 0 to be "all time")
     for condition in conditions {
       switch condition {
       case let .lessThan(count, _):
