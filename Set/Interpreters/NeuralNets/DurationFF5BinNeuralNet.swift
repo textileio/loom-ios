@@ -34,7 +34,8 @@ internal final class DurationFF5BinNeuralNet: NeuralNet, FeatureInterpreter, Int
   }
 
   func interpret(input: DwellDurationFeature.Value, output: [Double]) -> (DurationPredictionBounds?, String?) {
-    guard let max = output.max(),
+    guard output.count == input.boundaries.count,
+          let max = output.max(),
           let hot = output.index(of: max),
           let boundary: Durations.BinBoundary = input.boundaries[safe: hot] else {
       return (nil, nil)
