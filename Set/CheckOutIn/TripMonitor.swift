@@ -49,20 +49,7 @@ internal final class TripMonitor {
   private let activityRecordProvider: ActivityRecordProvider
 
   var route: [Point] = []
-//  lazy private(set) var routeUpdates: Observable<SketchUpdate<Point>> = self.latestRouteUpdate
-//    .asObservable()
-//    .filter { $0 != nil }
-//    .map { $0! }
-//    .share()
-//  let latestRouteUpdate: Variable<SketchUpdate<Point>?> = Variable(nil)
-
   var activities: [ActivityRecord] = []
-//  lazy private(set) var activityUpdates: Observable<SketchUpdate<ActivityRecord>> = self.latestActivityUpdate
-//    .asObservable()
-//    .filter { $0 != nil }
-//    .map { $0! }
-//    .share()
-//  let latestActivityUpdate: Variable<SketchUpdate<ActivityRecord>?> = Variable(nil)
 
   private var disposeBag = DisposeBag()
 
