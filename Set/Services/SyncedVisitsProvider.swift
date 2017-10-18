@@ -67,13 +67,15 @@ internal final class SyncedVisitsProvider: VisitsProvider, RouteProvider, WifiVi
 
     let scheduler = SerialDispatchQueueScheduler(internalSerialQueueName: "ReplayQueue")
 
-    let pointsRequest = gpsEnabled.value ? apiClient.getSyncedPoints(start: begin, stop: end) : Observable.just([])
+    let request = gpsEnabled.value ?
+      apiClient.getStreamData(start: begin, stop: end, types: .gpsEvent, .wifiEvent) :
+      apiClient.getStreamData(start: begin, stop: end, types: .wifiEvent)
 
-    let pointResults = pointsRequest
-      .map { $0.map { RecordType.point(value: $0) } }
+    let pointResults = request
+      .map { $0.gpsEvents.map { RecordType.point(value: $0) } }
 
-    let wifiVisitEventResults = apiClient.getSyncedWifiVisits(start: begin, stop: end)
-      .map { $0.map { RecordType.wifi(value: $0) } }
+    let wifiVisitEventResults = request
+      .map { $0.wifiEvents.map { RecordType.wifi(value: $0) } }
 
     let combined = Observable.zip(pointResults, wifiVisitEventResults) { ($0 + $1).sorted() }
 
