@@ -56,8 +56,9 @@ internal struct ContextHandler: Sketchable {
           let delayInt = json["delay"] as? Int,
           let contextJson = json["context"] as? [String: Any],
           let remote = json["remote"] as? Bool,
-          let updated = json["updated"] as? Int
-      else { return nil }
+          let updated = json["updated"] as? Int else {
+      return nil
+    }
     self.id = id
     var context: [Context] = []
     for (name, value) in contextJson {
@@ -65,7 +66,9 @@ internal struct ContextHandler: Sketchable {
         context.append(entry)
       }
     }
-    guard context.count > 0 else { return nil }
+    guard context.count > 0 else {
+      return nil
+    }
     self.context = context
     if delayInt == 0 {
       self.timing = .upon

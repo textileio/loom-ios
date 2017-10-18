@@ -38,6 +38,22 @@ internal enum StreamType: String {
   case activityRecord
 }
 
+internal struct StreamRequest {
+  let applicationStates: [ApplicationState]
+  let batteryStates: [BatteryState]
+  let gpsEvents: [Point]
+  let wifiEvents: [WifiVisitsEvent]
+  let activityRecords: [ActivityRecord]
+
+  init(applicationStates: [ApplicationState] = [], batteryStates: [BatteryState] = [], gpsEvents: [Point] = [], wifiEvents: [WifiVisitsEvent] = [], activityRecords: [ActivityRecord] = []) {
+    self.applicationStates = applicationStates
+    self.batteryStates = batteryStates
+    self.gpsEvents = gpsEvents
+    self.wifiEvents = wifiEvents
+    self.activityRecords = activityRecords
+  }
+}
+
 internal protocol Streamable {
   var streamType: StreamType { get }
   var streamId: String { get }

@@ -43,6 +43,34 @@ internal struct ActivityRecord {
     self.timestamp = timestamp
     self.confidence = confidence
   }
+
+  init?(json: [String: Any]?) {
+    guard let json = json,
+          let id = json["id"] as? String,
+          let timestamp = json["timestamp"] as? Double,
+          let data = json["data"] as? [String: Any] else {
+      return nil
+    }
+    self.id = id
+    self.timestamp = Date(millisecondsSince1970: timestamp)
+    guard let stationary = data["stationary"] as? Bool,
+          let walking = data["walking"] as? Bool,
+          let running = data["running"] as? Bool,
+          let automotive = data["automotive"] as? Bool,
+          let cycling = data["cycling"] as? Bool,
+          let unknown = data["unknown"] as? Bool,
+          let confidenceRaw = data["confidence"] as? Int,
+          let confidence = CMMotionActivityConfidence(rawValue: confidenceRaw) else {
+      return nil
+    }
+    self.stationary = stationary
+    self.walking = walking
+    self.running = running
+    self.automotive = automotive
+    self.cycling = cycling
+    self.unknown = unknown
+    self.confidence = confidence
+  }
 }
 
 internal protocol ActivityRecordProvider: Updatable {

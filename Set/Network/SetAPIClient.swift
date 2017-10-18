@@ -2,9 +2,14 @@ import CoreLocation
 import CoreMotion
 
 internal final class SetAPIClient {
-  
+
   let configuration: Configuration
-  
+
+  init(configuration: Configuration) {
+    self.configuration = configuration
+    self.configuration.network.apiClient = self
+  }
+
   func registerClient() -> Observable<Token> {
     guard let bundleId = configuration.bundleId else { return Observable.error(SetError.missingBundleId) }
     return configuration.network.request(.registerClient(clientId: configuration.clientId, clientSecret: configuration.clientSecret, bundleId: bundleId))
@@ -55,65 +60,6 @@ internal final class SetAPIClient {
       .map { _ in return }
   }
 
-  func uploadStreamData(data: [StreamData]) -> Observable<Void> {
-    let dataJSON = data.map { $0.toJSON() }
-    return configuration.network.request(.uploadStreamData(clientId: configuration.clientId, userId: configuration.userId, dataJSON: dataJSON))
-      .filterSuccessfulStatusCodes()
-      .map { _ in return }
-  }
-
-  func uploadPoints(_ points: [RealmPoint]) -> Observable<[RealmPoint]> {
-    let pointsJSON = [[String : Any]]() //points.map { $0.toJSON() }
-    return configuration.network.request(.uploadPoints(clientId: configuration.clientId, userId: configuration.userId, pointsJSON: pointsJSON))
-      .filterSuccessfulStatusCodes()
-      .map { _ in return points }
-      .catchError { error -> Observable<[RealmPoint]> in
-        if case NetworkError.statusCode(let response, _) = error, response.statusCode == 409 {
-          // The data already exists on the server
-          return Observable.just(points)
-        } else {
-          throw error
-        }
-      }
-  }
-
-  func uploadWifi(_ wifi: [RealmWifiVisitsEvent]) -> Observable<[RealmWifiVisitsEvent]> {
-    let wifiJSON = [[String : Any]]() // wifi.map { $0.toJSON() }
-    return configuration.network.request(.uploadWifi(clientId: configuration.clientId, userId: configuration.userId, wifiJSON: wifiJSON))
-      .filterSuccessfulStatusCodes()
-      .map { _ in return wifi }
-      .catchError { error -> Observable<[RealmWifiVisitsEvent]> in
-        if case NetworkError.statusCode(let response, _) = error, response.statusCode == 409 {
-          // The data already exists on the server
-          return Observable.just(wifi)
-        } else {
-          throw error
-        }
-    }
-  }
-
-  func uploadActivities(_ records: [RealmActivityRecord]) -> Observable<[RealmActivityRecord]> {
-    let recordsJSON = [[String : Any]]() //records.map { $0.toJSON() }
-    return configuration.network.request(.uploadActivities(clientId: configuration.clientId, userId: configuration.userId, recordsJSON: recordsJSON))
-      .filterSuccessfulStatusCodes()
-      .map { _ in return records }
-      .catchError { error -> Observable<[RealmActivityRecord]> in
-        if case NetworkError.statusCode(let response, _) = error, response.statusCode == 409 {
-          // The data already exists on the server
-          return Observable.just(records)
-        } else {
-          throw error
-        }
-      }
-  }
-
-  func syncSketches(_ actions: [SyncAction]) -> Observable<[SyncAction]> {
-    let actionsJSON = actions.map { $0.toJSON() }
-    return configuration.network.request(.syncSketches(clientId: configuration.clientId, userId: configuration.userId, actionsJSON: actionsJSON))
-      .filterSuccessfulStatusCodes()
-      .map { _ in return actions }
-  }
-
   func getRemoteContextHandlers() -> Observable<[ContextHandler]> {
     return configuration.network.request(.getContextHandlers(clientId: configuration.clientId, userId: configuration.userId))
       .filterSuccessfulStatusCodes()
@@ -129,116 +75,63 @@ internal final class SetAPIClient {
       }
   }
 
-  func getSyncedPoints(start: Date, stop: Date) -> Observable<[Point]> {
-    return configuration.network.request(.getPoints(clientId: configuration.clientId, userId: configuration.userId, start: start, stop: stop))
+  func uploadStreamData(data: [StreamData]) -> Observable<Void> {
+    let dataJSON = data.map { $0.toJSON() }
+    return configuration.network.request(.uploadStreamData(clientId: configuration.clientId, userId: configuration.userId, dataJSON: dataJSON))
       .filterSuccessfulStatusCodes()
-      .mapJSON()
-      .map { json -> [Point] in
-        guard let dict = json as? [String: Any],
-          let featuresArray = dict["features"] as? [Any]
-        else { return [] }
-        return featuresArray.flatMap { feature -> Point? in
-          guard let coordinates = ((feature as? [String : Any])?["geometry"] as? [String : Any])?["coordinates"] as? [Double],
-                let properties = ((feature as? [String : Any])?["properties"] as? [String : Any]),
-                let id = properties["id"] as? String,
-                let typeString = properties["type"] as? String,
-                let timestamp = (properties["timestamp"] as? Double).flatMap({ Date(millisecondsSince1970: $0) }),
-                let horizontalAccuracy = properties["horizontal_accuracy"] as? Double,
-                let verticalAccuracy = properties["vertical_accuracy"] as? Double,
-                let course = properties["course"] as? Double,
-                let speed = properties["speed"] as? Double,
-                let altitude = properties["altitude"] as? Double
-            else { return nil }
-
-          let type: PointType = PointType(rawValue: typeString) ?? .unknown
-          let longitude = coordinates[0]
-          let latitude = coordinates[1]
-          let recordTime = (properties["record_time"] as? Double).flatMap({ Date(millisecondsSince1970: $0) }) ?? timestamp
-          let timestamp2 = (properties["timestamp2"] as? Double).flatMap { Date(millisecondsSince1970: $0) }
-          let coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
-          let location = CLLocation(coordinate: coordinate,
-                                    altitude: altitude,
-                                    horizontalAccuracy: horizontalAccuracy,
-                                    verticalAccuracy: verticalAccuracy,
-                                    course: course,
-                                    speed: speed,
-                                    timestamp: timestamp)
-          return Point(id: id, recordTime: recordTime, type: type, location: location, secondaryTimestamp: timestamp2)
-        }
-      }
+      .map { _ in return }
   }
 
-  func getSyncedWifiVisits(start: Date, stop: Date) -> Observable<[WifiVisitsEvent]> {
-    return configuration.network.request(.getWifi(clientId: configuration.clientId, userId: configuration.userId, start: start, stop: stop))
+  func getStreamData(start: Date, stop: Date, types: StreamType...) -> Observable<StreamRequest> {
+    return configuration.network.request(.getStreamData(clientId: configuration.clientId, userId: configuration.userId, start: start, stop: stop, types: types))
       .filterSuccessfulStatusCodes()
       .mapJSON()
-      .map { json -> [WifiVisitsEvent] in
-        guard let dict = json as? [String: Any],
-          let featuresArray = dict["features"] as? [Any]
-        else { return [] }
-        return featuresArray.flatMap { feature -> WifiVisitsEvent? in
-          guard let data = feature as? [String : Any],
-            let bssid = data["bssid"] as? String,
-            let ssid = data["ssid"] as? String,
-            let timestamp = (data["timestamp"] as? Double).flatMap({ Date(millisecondsSince1970: $0) }),
-            let event = data["event"] as? String
-          else { return nil }
-          let action: VisitsAction
-          switch event {
-          case VisitsAction.arriveValue:
-            action = .arrive(time: timestamp)
-          case VisitsAction.departValue:
-            let secondaryTimestamp = (data["secondaryTimestamp"] as? Double).flatMap { Date(millisecondsSince1970: $0) }
-            action = .depart(arrivalTime: secondaryTimestamp, departureTime: timestamp)
-          default:
-            return nil
-          }
-          return WifiVisitsEvent(action: action, bssid: bssid, ssid: ssid)
+      .map { data -> StreamRequest in
+        guard let json = data as? [String: Any],
+              let applicationStatesJSON = json["applicationStates"] as? [Any],
+              let batteryStatesJSON = json["batteryStates"] as? [Any],
+              let gpsEventsJSON = json["gpsEvents"] as? [Any],
+              let wifiEventsJSON = json["wifiEvents"] as? [Any],
+              let activityRecordsJSON = json["activityRecords"] as? [Any] else {
+          return StreamRequest()
         }
-      }
-  }
-
-  func getSyncedActivities(start: Date, stop: Date) -> Observable<[ActivityRecord]> {
-    return configuration.network.request(.getActivities(clientId: configuration.clientId, userId: configuration.userId, start: start, stop: stop))
-      .filterSuccessfulStatusCodes()
-      .mapJSON()
-      .map { json -> [ActivityRecord] in
-        guard let dict = json as? [String: Any],
-              let activitiesArray = dict["activities"] as? [Any]
-          else { return [] }
-        return activitiesArray
-          .map { activity -> ActivityRecord? in
-            guard let record = activity as? [String : Any],
-                  let id = record["id"] as? String,
-                  let timestampMilliseconds = record["timestamp"] as? Double,
-                  let stationary = record["stationary"] as? Bool,
-                  let walking = record["walking"] as? Bool,
-                  let running = record["running"] as? Bool,
-                  let automotive = record["automotive"] as? Bool,
-                  let cycling = record["cycling"] as? Bool,
-                  let unknown = record["unknown"] as? Bool,
-                  let confidenceInt = record["confidence"] as? Int
-              else { return nil }
-
-            let confidence = CMMotionActivityConfidence(rawValue: confidenceInt)!
-            let timestamp = Date(millisecondsSince1970: timestampMilliseconds)
-            return ActivityRecord(id: id,
-                                  stationary: stationary,
-                                  walking: walking,
-                                  running: running,
-                                  automotive: automotive,
-                                  cycling: cycling,
-                                  unknown: unknown,
-                                  timestamp: timestamp,
-                                  confidence: confidence)
+        let applicationStates: [ApplicationState] = applicationStatesJSON
+          .map { data in
+            return ApplicationState(json: data as? [String : Any])
           }
           .flatMap { $0 }
+        let batteryStates: [BatteryState] = batteryStatesJSON
+          .map { data in
+            return BatteryState(json: data as? [String : Any])
+          }
+          .flatMap { $0 }
+        let gpsEvents: [Point] = gpsEventsJSON
+          .map { data in
+            return Point(json: data as? [String : Any])
+          }
+          .flatMap { $0 }
+        let wifiEvents: [WifiVisitsEvent] = wifiEventsJSON
+          .map { data in
+            return WifiVisitsEvent(json: data as? [String : Any])
+          }
+          .flatMap { $0 }
+        let activityRecords: [ActivityRecord] = activityRecordsJSON
+          .map { data in
+            return ActivityRecord(json: data as? [String : Any])
+          }
+          .flatMap { $0 }
+        return StreamRequest(applicationStates: applicationStates,
+                             batteryStates: batteryStates,
+                             gpsEvents: gpsEvents,
+                             wifiEvents: wifiEvents,
+                             activityRecords: activityRecords)
       }
   }
 
-  init(configuration: Configuration) {
-    self.configuration = configuration
-    self.configuration.network.apiClient = self
+  func syncSketches(_ actions: [SyncAction]) -> Observable<[SyncAction]> {
+    let actionsJSON = actions.map { $0.toJSON() }
+    return configuration.network.request(.syncSketches(clientId: configuration.clientId, userId: configuration.userId, actionsJSON: actionsJSON))
+      .filterSuccessfulStatusCodes()
+      .map { _ in return actions }
   }
-  
 }
