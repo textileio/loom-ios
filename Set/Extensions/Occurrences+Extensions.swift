@@ -9,6 +9,7 @@ extension Occurrences {
     }
 
     // TODO: Include past interval (consider internal <= 0 to be "all time")
+    // #321
     for condition in conditions {
       switch condition {
       case let .lessThan(count, _):

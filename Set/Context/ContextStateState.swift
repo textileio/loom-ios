@@ -210,6 +210,8 @@ internal final class ContextStateState: Updatable {
         return false
       }
 
+      // TODO: Include count-based conditions
+      // #320
       for condition in conditions {
         switch condition {
         case .normalTime:
@@ -224,7 +226,7 @@ internal final class ContextStateState: Updatable {
           guard lateArrival.match(type: type) else {
             return false
           }
-        default: // TODO: Include duration and frequency conditions
+        default:
           break
         }
       }
@@ -235,6 +237,8 @@ internal final class ContextStateState: Updatable {
         return false
       }
 
+      // TODO: Include count-based conditions
+      // #320
       for condition in conditions {
         switch condition {
         case .normalTime:
@@ -249,7 +253,7 @@ internal final class ContextStateState: Updatable {
           guard lateDeparture.match(type: type) else {
             return false
           }
-        default: // TODO: Include duration and frequency conditions
+        default:
           break
         }
       }

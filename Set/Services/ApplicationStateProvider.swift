@@ -15,7 +15,7 @@ internal struct ApplicationState {
   init?(json: [String: Any]?) {
     guard let json = json,
           let id = json["id"] as? String,
-          let timestamp = json["timestamp"] as? Double,
+          let timestamp = json["timestamp"] as? Int,
           let data = json["data"] as? [String: Any] else {
       return nil
     }

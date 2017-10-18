@@ -30,7 +30,7 @@ internal struct WifiVisitsEvent: CustomStringConvertible {
   init?(json: [String: Any]?) {
     guard let json = json,
           let id = json["id"] as? String,
-          let timestamp = json["timestamp"] as? Double,
+          let timestamp = json["timestamp"] as? Int,
           let data = json["data"] as? [String: Any] else {
       return nil
     }
@@ -45,7 +45,7 @@ internal struct WifiVisitsEvent: CustomStringConvertible {
     case VisitsAction.arriveValue:
       action = .arrive(time: Date(millisecondsSince1970: timestamp))
     case VisitsAction.departValue:
-      let secondaryTimestamp = (data["secondaryTimestamp"] as? Double).flatMap {
+      let secondaryTimestamp = (data["secondaryTimestamp"] as? Int).flatMap {
         Date(millisecondsSince1970: $0)
       }
       action = .depart(arrivalTime: secondaryTimestamp, departureTime: Date(millisecondsSince1970: timestamp))
