@@ -93,7 +93,7 @@ internal extension SetSDK {
     // TODO: Do these updates even make sense?
     var leftId = "location"
     if case .place(let cluster, let begin, _) = locationState.currentState.value,
-      let parent = placesSketch.getClusterForPoint(toPoint: [location.longitude, location.latitude], toleranceInMeters: 100),
+      let parent = placesSketch.getClusterForPoint(toPoint: [location.longitude, location.latitude]),
       cluster.id == parent.id {
       leftId = parent.id
       // If we know the place, lets see if we have information about dwell duration
