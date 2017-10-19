@@ -3,7 +3,6 @@ import Foundation
 internal final class EventContextInterpreter: FeatureInterpreter {
   typealias T = EventPrediction
   typealias V = String
-  typealias I = (String, FeatureCollection) // This will get nicer in Swift 4
 
   let state: Variable<(EventPrediction, Feature)?> = Variable(nil)
 

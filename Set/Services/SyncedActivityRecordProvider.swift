@@ -27,10 +27,10 @@ internal final class SyncedActivityRecordProvider: ActivityRecordProvider {
 
   private func query(completion: (() -> Void)? = nil) {
     let start = self.activityRecords.last?.timestamp.addingTimeInterval(1) ?? launchDate
-    apiClient.getSyncedActivities(start: start, stop: now)
-      .bind { [weak self] activityRecords in
-        self?.updatesSubject.onNext(activityRecords)
-        self?.activityRecords.append(contentsOf: activityRecords)
+    apiClient.getStreamData(start: start, stop: now, types: .activityRecord)
+      .bind { [weak self] request in
+        self?.updatesSubject.onNext(request.activityRecords)
+        self?.activityRecords.append(contentsOf: request.activityRecords)
         completion?()
       }
       .disposed(by: disposeBag)

@@ -3,7 +3,6 @@ import Foundation
 internal final class PassThroughInterpreter: FeatureInterpreter, InterpreterLogSyncer, Updatable {
   typealias T = Date
   typealias V = Date
-  typealias I = (Date, FeatureCollection) // This will get nicer in Swift 4
 
   let state: Variable<(Date, Feature)?> = Variable(nil)
 

@@ -25,7 +25,7 @@ extension InterpreterLogValidator {
   }
 }
 
-internal protocol FeatureInterpreter: FeatureProducer {
+internal protocol FeatureInterpreter: FeatureProducer where I == (V, FeatureCollection) {
   associatedtype V
   var featureState: FeatureState { get }
   func interpret(input: V, output: [Double]) -> (T?, String?)
@@ -36,7 +36,7 @@ internal protocol FeatureInterpreter: FeatureProducer {
   func save(update: SketchUpdate<InterpreterLog>)
 }
 
-extension FeatureInterpreter where E == (T, Feature), I == (V, FeatureCollection) {
+extension FeatureInterpreter {
 
   func update(_ features: Feature?..., requireAll: Bool = true, withValue value: V?) {
     let filtered: [Feature] = features.flatMap { $0 }
@@ -88,14 +88,14 @@ extension FeatureInterpreter where E == (T, Feature), I == (V, FeatureCollection
   func save(update: SketchUpdate<InterpreterLog>) {}
 }
 
-extension FeatureInterpreter where E == (T, Feature), I == (V, FeatureCollection), Self: InterpreterLogSyncer {
+extension FeatureInterpreter where Self: InterpreterLogSyncer {
 
   func sync(update: SketchUpdate<InterpreterLog>) {
     latestLog.value = update
   }
 }
 
-extension FeatureInterpreter where E == (T, Feature), I == (V, FeatureCollection), Self: InterpreterLogValidator {
+extension FeatureInterpreter where Self: InterpreterLogValidator {
 
   func save(update: SketchUpdate<InterpreterLog>) {
     latestUpdate.value = update
@@ -120,7 +120,7 @@ extension FeatureInterpreter where E == (T, Feature), I == (V, FeatureCollection
   }
 }
 
-extension FeatureInterpreter where E == (T, Feature), I == (V, FeatureCollection), Self: NeuralNet, Self: InterpreterLogValidator {
+extension FeatureInterpreter where Self: NeuralNet, Self: InterpreterLogValidator {
 
   func getVector(collection: FeatureCollection) -> [Double]? {
     let input = collection.getVector(mask: configuration.mask)
@@ -139,4 +139,3 @@ extension FeatureInterpreter where E == (T, Feature), I == (V, FeatureCollection
     return (inputs, targets)
   }
 }
-

@@ -10,11 +10,11 @@ extension FeatureConfiguration {
   var version: Int { return 1 }
 }
 
-internal protocol FeatureProducer: StateProducer, FeatureConfiguration {
+internal protocol FeatureProducer: FeatureConfiguration, StateProducer where E == (T, Feature) {
   associatedtype T
 }
 
-extension FeatureProducer where E == (T, Feature) {
+extension FeatureProducer {
 
   func value() -> T? {
     return state.value?.0
@@ -29,7 +29,7 @@ extension FeatureProducer where E == (T, Feature) {
   }
 }
 
-extension FeatureProducer where E == (T, Feature), I == FeatureProducerInput {
+extension FeatureProducer where I == FeatureProducerInput {
 
   func update(_ input: FeatureProducerInput?) {
     if let input = input {

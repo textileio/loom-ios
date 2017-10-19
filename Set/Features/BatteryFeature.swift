@@ -1,21 +1,22 @@
-import Foundation
 import UIKit
 
 /// 1-hot encoded UIDeviceBatteryState
 internal final class BatteryFeature: FeatureProducer {
-  typealias T = UIDeviceBatteryState
+  typealias T = BatteryState
 
-  let state: Variable<(UIDeviceBatteryState, Feature)?> = Variable(nil)
+  let state: Variable<(BatteryState, Feature)?> = Variable(nil)
 
   let name = "battery"
   let header = UIDeviceBatteryState.header + ["level"]
 
-  func produce(input: FeatureProducerInput) -> (UIDeviceBatteryState, Feature)? {
-    let state: UIDeviceBatteryState = input.batteryState
+  func produce(input: FeatureProducerInput) -> (BatteryState, Feature)? {
+    guard let state: BatteryState = input.batteryState else {
+      return nil
+    }
     // Encode battery state to onehot encoding: [.unknown, .unplugged, .charging, .full]
-    var vector: [Double] = state.encode()
+    var vector: [Double] = state.value.0.encode()
     // Add battery level as 5th vector element
-    vector.append(Double(input.batteryLevel))
+    vector.append(Double(state.value.1))
 
     return (
       state,

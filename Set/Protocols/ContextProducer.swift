@@ -1,7 +1,7 @@
 import Foundation
 import CoreLocation
 
-internal protocol ContextProducer: StateProducer {
+internal protocol ContextProducer: StateProducer where E: State, I == (T, Feature) {
   associatedtype T
   func set(state: E?) -> Self
   func reduce(input: I) -> Bool
@@ -15,7 +15,7 @@ extension ContextProducer {
   }
 }
 
-extension ContextProducer where E == ContextState, I == (T, Feature) {
+extension ContextProducer where E == ContextState {
 
   func produce(input: (T, Feature)) -> ContextState? {
     guard reduce(input: input) else {
@@ -32,14 +32,14 @@ extension ContextProducer where E == ContextState, I == (T, Feature) {
   }
 }
 
-extension ContextProducer where E == PlaceContextState, I == (T, Feature) {
+extension ContextProducer where E == PlaceContextState {
 
   func match(type: PlaceType, ignoreNilPlaceWithAnyType: Bool = false) -> Bool {
     return matchPlace(type: type, place: state.value?.place)
   }
 }
 
-extension ContextProducer where E == TripContextState, I == (T, Feature) {
+extension ContextProducer where E == TripContextState {
 
   func match(type: TripType, from: PlaceType, to: PlaceType) -> Bool {
     guard let trip = state.value?.trip,
@@ -64,7 +64,7 @@ extension ContextProducer where E == TripContextState, I == (T, Feature) {
   }
 }
 
-extension ContextProducer where E == PlaceContextState, I == (T, Feature), T: CurrentPlaceProvider {
+extension ContextProducer where E == PlaceContextState, T: CurrentPlaceProvider {
 
   func produce(input: (T, Feature)) -> PlaceContextState? {
     guard reduce(input: input) else {
@@ -77,7 +77,7 @@ extension ContextProducer where E == PlaceContextState, I == (T, Feature), T: Cu
   }
 }
 
-extension ContextProducer where E == PlaceContextState, I == (T, Feature), T: CurrentTripProvider {
+extension ContextProducer where E == PlaceContextState, T: CurrentTripProvider {
 
   func produce(input: (T, Feature)) -> PlaceContextState? {
     guard reduce(input: input) else {
@@ -90,7 +90,7 @@ extension ContextProducer where E == PlaceContextState, I == (T, Feature), T: Cu
   }
 }
 
-extension ContextProducer where E == TripContextState, I == (T, Feature), T: CurrentTripProvider {
+extension ContextProducer where E == TripContextState, T: CurrentTripProvider {
 
   func produce(input: (T, Feature)) -> TripContextState? {
     guard reduce(input: input) else {

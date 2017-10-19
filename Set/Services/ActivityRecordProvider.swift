@@ -1,16 +1,7 @@
 import Foundation
 import CoreMotion
 
-internal struct ActivityRecord: Sketchable {
-
-  static func ==(lhs: ActivityRecord, rhs: ActivityRecord) -> Bool {
-    return lhs.id == rhs.id
-  }
-
-  static func !=(lhs: ActivityRecord, rhs: ActivityRecord) -> Bool {
-    return !(lhs.id == rhs.id)
-  }
-
+internal struct ActivityRecord {
   let id: String
   let stationary: Bool
   let walking: Bool
@@ -20,8 +11,6 @@ internal struct ActivityRecord: Sketchable {
   let unknown: Bool
   let timestamp: Date
   let confidence: CMMotionActivityConfidence
-  let onRoute: Bool
-  let synced: Bool
 
   var activity: ActivityType {
     if walking {
@@ -43,11 +32,7 @@ internal struct ActivityRecord: Sketchable {
     return !unknown && ( stationary || walking || running || automotive || cycling )
   }
 
-  var hashValue: Int {
-    return id.hashValue
-  }
-
-  init(id: String = UUID().uuidString, stationary: Bool, walking: Bool, running: Bool, automotive: Bool, cycling: Bool, unknown: Bool, timestamp: Date, confidence: CMMotionActivityConfidence, onRoute: Bool = false, synced: Bool = false) {
+  init(id: String = UUID().uuidString, stationary: Bool, walking: Bool, running: Bool, automotive: Bool, cycling: Bool, unknown: Bool, timestamp: Date, confidence: CMMotionActivityConfidence) {
     self.id = id
     self.stationary = stationary
     self.walking = walking
@@ -57,12 +42,34 @@ internal struct ActivityRecord: Sketchable {
     self.unknown = unknown
     self.timestamp = timestamp
     self.confidence = confidence
-    self.onRoute = onRoute
-    self.synced = synced
   }
 
-  func update(onRoute: Bool? = nil, synced: Bool? = nil) -> ActivityRecord {
-    return ActivityRecord(id: id, stationary: stationary, walking: walking, running: running, automotive: automotive, cycling: cycling, unknown: unknown, timestamp: timestamp, confidence: confidence, onRoute: onRoute ?? self.onRoute, synced: synced ?? self.synced)
+  init?(json: [String: Any]?) {
+    guard let json = json,
+          let id = json["id"] as? String,
+          let timestamp = json["timestamp"] as? Int,
+          let data = json["data"] as? [String: Any] else {
+      return nil
+    }
+    self.id = id
+    self.timestamp = Date(millisecondsSince1970: timestamp)
+    guard let stationary = data["stationary"] as? Bool,
+          let walking = data["walking"] as? Bool,
+          let running = data["running"] as? Bool,
+          let automotive = data["automotive"] as? Bool,
+          let cycling = data["cycling"] as? Bool,
+          let unknown = data["unknown"] as? Bool,
+          let confidenceRaw = data["confidence"] as? Int,
+          let confidence = CMMotionActivityConfidence(rawValue: confidenceRaw) else {
+      return nil
+    }
+    self.stationary = stationary
+    self.walking = walking
+    self.running = running
+    self.automotive = automotive
+    self.cycling = cycling
+    self.unknown = unknown
+    self.confidence = confidence
   }
 }
 

@@ -1,31 +1,31 @@
-import UIKit
+import Foundation
 
 internal struct FeatureProducerInput {
   let date: Date
-  let applicationState: UIApplicationState
-  let batteryState: UIDeviceBatteryState
-  let batteryLevel: Float
-  let place: CurrentPlace?
-  let trip: CurrentTrip?
+  let applicationState: ApplicationState?
+  let batteryState: BatteryState?
   let gpsLocationState: LocationState.State?
   let wifiLocationState: WifiLocationState.WifiState?
+  let activity: ActivityRecord?
+  let place: CurrentPlace?
+  let trip: CurrentTrip?
 
   init(date: Date,
-       applicationState: UIApplicationState = UIApplication.shared.applicationState,
-       batteryState: UIDeviceBatteryState = UIDevice.current.batteryState,
-       batteryLevel: Float = UIDevice.current.batteryLevel,
-       place: CurrentPlace? = nil,
-       trip: CurrentTrip? = nil,
+       applicationState: ApplicationState? = nil,
+       batteryState: BatteryState? = nil,
        gpsLocationState: LocationState.State? = nil,
-       wifiLocationState: WifiLocationState.WifiState? = nil) {
+       wifiLocationState: WifiLocationState.WifiState? = nil,
+       activity: ActivityRecord? = nil,
+       place: CurrentPlace? = nil,
+       trip: CurrentTrip? = nil) {
     self.date = date
     self.applicationState = applicationState
     self.batteryState = batteryState
-    self.batteryLevel = batteryLevel
-    self.place = place
-    self.trip = trip
     self.gpsLocationState = gpsLocationState
     self.wifiLocationState = wifiLocationState
+    self.activity = activity
+    self.place = place
+    self.trip = trip
   }
 }
 
@@ -55,7 +55,7 @@ internal final class FeatureState {
   let wifi: WifiFeature
 
   init(instance: SetSDK) {
-    activity = ActivityFeature(source: instance.configuration.activityRecordProvider)
+    activity = ActivityFeature()
     application = ApplicationFeature()
     arrivalNormality = ArrivalNormalityFeature(source: instance.checkInSketch)
     battery = BatteryFeature()

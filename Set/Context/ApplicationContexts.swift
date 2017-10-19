@@ -1,22 +1,21 @@
 import Foundation
-import UIKit
 
 internal final class ForegroundContext: ContextProducer {
-  typealias T = UIApplicationState
+  typealias T = ApplicationState
   let state: Variable<ContextState?> = Variable(nil)
   let name: String = "foreground"
 
-  func reduce(input: (UIApplicationState, Feature)) -> Bool {
-    return input.0 == .active
+  func reduce(input: (ApplicationState, Feature)) -> Bool {
+    return input.0.value == .active
   }
 }
 
 internal final class BackgroundContext: ContextProducer {
-  typealias T = UIApplicationState
+  typealias T = ApplicationState
   let state: Variable<ContextState?> = Variable(nil)
   let name: String = "background"
 
-  func reduce(input: (UIApplicationState, Feature)) -> Bool {
-    return input.0 == .background
+  func reduce(input: (ApplicationState, Feature)) -> Bool {
+    return input.0.value == .background
   }
 }

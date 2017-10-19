@@ -35,6 +35,8 @@ public struct Configuration {
   public let shareUserData: Bool
   internal let bundleId: String?
   internal let countryCode: String?
+  internal let applicationStateProvider: ApplicationStateProvider
+  internal let batteryStateProvider: BatteryStateProvider
   internal let visitsProvider: VisitsProvider
   internal let routeProvider: RouteProvider
   internal var activityRecordProvider: ActivityRecordProvider
@@ -71,6 +73,8 @@ public struct Configuration {
       shareUserData: shareUserData,
       bundleId: bundleId,
       countryCode: countryCode,
+      applicationStateProvider: ProductionApplicationStateProvider(),
+      batteryStateProvider: ProductionBatteryStateProvider(),
       visitsProvider: Visits(),
       routeProvider: ProductionRouteProvider(),
       activityRecordProvider: ProductionActivityRecordProvider(),
@@ -82,13 +86,15 @@ public struct Configuration {
     )
   }
 
-  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, visitsProvider: VisitsProvider, routeProvider: RouteProvider , activityRecordProvider: ActivityRecordProvider, wifiVisitsProvider: WifiVisitsProvider, network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
+  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, applicationStateProvider: ApplicationStateProvider, batteryStateProvider: BatteryStateProvider, visitsProvider: VisitsProvider, routeProvider: RouteProvider , activityRecordProvider: ActivityRecordProvider, wifiVisitsProvider: WifiVisitsProvider, network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
     self.clientId = clientId
     self.clientSecret = clientSecret
     self.userId = userId
     self.shareUserData = shareUserData
     self.bundleId = bundleId
     self.countryCode = countryCode
+    self.applicationStateProvider = applicationStateProvider
+    self.batteryStateProvider = batteryStateProvider
     self.visitsProvider = visitsProvider
     self.routeProvider = routeProvider
     self.activityRecordProvider = activityRecordProvider
@@ -162,11 +168,6 @@ public class SetSDK {
 
   internal lazy private(set) var permissionsManager: PermissionsManager = PermissionsManager(userInfo: self.latestUserInfo)
 
-  private var syncPoints: SyncPoints!
-  private var syncActivities: SyncActivities!
-  private var syncSketches: SyncSketches!
-  private var syncWifi: SyncWifi!
-
   internal var running = false
 
   internal let pushReceived = PublishSubject<Void>()
@@ -192,7 +193,9 @@ public class SetSDK {
 
       // Send any pending context events to server
       self.uploadContextEvents {
-        completion()
+        self.uploadStreamData {
+          self.uploadSyncActions(completion: completion)
+        }
       }
     }
   }
@@ -289,9 +292,6 @@ public class SetSDK {
     realm.value = nil
     configuration = nil
     apiClient = nil
-    syncPoints = nil
-    syncSketches = nil
-    syncWifi = nil
     featureManager = nil
     contextManager = nil
     durationNeuralNet = nil
@@ -612,9 +612,6 @@ public class SetSDK {
       // Persist labels
       labelsSketchUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
-      // Persist wifi visit events
-      wifiVisitEvents.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-
       // Persist wifiLocations
       wifiLocationUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
@@ -636,19 +633,6 @@ public class SetSDK {
 
       // Persist place updates to local storage
       placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-
-      // Persist visits provider data (Points)
-      visitsEvents.toPoints().subscribe(mapper.writer()).addDisposableTo(disposeBag)
-
-      // Persist route provider data (Points)
-      locationData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-
-      // Persist activity record provider data (new ActivityRecords)
-      configuration.activityRecordProvider.updates.observeOn(MainScheduler.instance).subscribe(mapper.bulkWriter()).addDisposableTo(disposeBag)
-
-      // Persist trip monitor route and activity updates (changed Points, changed ActivityRecords)
-      locationState.tripMonitor.routeUpdates.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      locationState.tripMonitor.activityUpdates.asObservable().observeOn(MainScheduler.instance).subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist location state (LocationState.State)
       locationState.currentState.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -696,12 +680,28 @@ public class SetSDK {
       // TODO: sync labels. Issue #225
       // labelsSketchUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
 
-      // Create sync objects to sync raw data to server (only synced remotely if config says to)
+      // Subscribe upload writers to the streams we are interested in uploading
       //--------------------------------------------------------------------------------------
-      syncPoints = SyncPoints(configuration: configuration)
-      syncWifi = SyncWifi(configuration: configuration)
-      syncActivities = SyncActivities(configuration: configuration)
-      syncSketches = SyncSketches(configuration: configuration)
+      let persister = StreamPersister(realm: realm)
+
+      // Upload application state provider data (ApplicationStates)
+      configuration.applicationStateProvider.updates.subscribe(persister.writer()).addDisposableTo(disposeBag)
+
+      // Upload battery state provider data (BatteryStates)
+      configuration.batteryStateProvider.updates.subscribe(persister.writer()).addDisposableTo(disposeBag)
+
+      // Upload visits provider data (Points)
+      visitsEvents.toPoints().subscribe(persister.writer()).addDisposableTo(disposeBag)
+
+      // Upload route provider data (Points)
+      locationData.subscribe(persister.writer()).addDisposableTo(disposeBag)
+
+      // Upload wifi visits provider data (WifiVisitsEvents)
+      wifiVisitEvents.subscribe(persister.writer()).addDisposableTo(disposeBag)
+
+      // Upload activity record provider data (ActivityRecords)
+      configuration.activityRecordProvider.updates.observeOn(MainScheduler.instance)
+        .subscribe(persister.writer()).addDisposableTo(disposeBag)
     }
 
     // Feed some internal properties to expose data to the Dashboard app
@@ -731,6 +731,8 @@ public class SetSDK {
 
     // Add all Updatable things to updatables
     //--------------------------------------------------------------------------------------
+    updatables.append(configuration.applicationStateProvider)
+    updatables.append(configuration.batteryStateProvider)
     updatables.append(configuration.activityRecordProvider)
     updatables.append(configuration.wifiVisitsProvider)
     updatables.append(featureManager)
@@ -738,12 +740,6 @@ public class SetSDK {
     updatables.append(durationNeuralNet)
     updatables.append(passThroughInterpreter)
     updatables.append(contextManager) // This should always be last
-    if configuration.usePersistence {
-      updatables.append(syncPoints)
-      updatables.append(syncWifi)
-      updatables.append(syncActivities)
-      updatables.append(syncSketches)
-    }
 
     // Trigger features and models
     //--------------------------------------------------------------------------------------
@@ -836,13 +832,10 @@ public class SetSDK {
     }
 
     // Create location state
-    let tripRoute: [Point] = realm.value?.objects(RealmPoint.self)
-      .filter("onRoute == %@", true).map { Point(persisted: $0) } ?? []
-    let tripActivities: [ActivityRecord] = realm.value?.objects(RealmActivityRecord.self)
-      .filter("onRoute == %@", true).map { ActivityRecord(persisted: $0) } ?? []
+    // TODO: Figure out how to load trip route and activities from CoreData
     let state: LocationState.State = realm.value?.object(ofType: RealmState.self, forPrimaryKey: RealmState.keyValue)
       .flatMap({ LocationState.State(persisted: $0) }) ?? .unknown
-    locationState = LocationState(state: state, configuration: configuration, activityRecordProvider: configuration.activityRecordProvider, tripRoute: tripRoute, tripActivities: tripActivities)
+    locationState = LocationState(state: state, configuration: configuration, activityRecordProvider: configuration.activityRecordProvider, tripRoute: [], tripActivities: [])
 
     let wifiState: WifiLocationState.WifiState = realm.value?.object(ofType: RealmWifiState.self, forPrimaryKey: RealmWifiState.keyValue)
       .flatMap({ WifiLocationState.WifiState(persisted: $0) }) ?? .unknown

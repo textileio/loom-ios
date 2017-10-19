@@ -6,7 +6,8 @@ internal extension SetSDK {
     if !forceGet {
       let lastSeen = latestUserInfo.value.lastSeen ?? Date.distantPast
       guard now.timeIntervalSince(lastSeen) > SetSDK.touchInterval else {
-        return completion()
+        completion()
+        return
       }
     }
 
@@ -23,36 +24,27 @@ internal extension SetSDK {
   }
 
   func uploadContextEvents(completion: @escaping () -> Void) {
-    guard let results = realm.value?.objects(RealmContextEvent.self).filter("pending == false"),
-          results.count > 0
-      else {
-      return completion()
+    guard let results = realm.value?.objects(RealmContextEvent.self),
+          results.count > 0 else {
+      completion()
+      return
     }
-    let events = Array(results)
-
-    try! realm.value?.safeWrite {
-      for event in events {
-        event.pending = true
-      }
-    }
+    let events: [RealmContextEvent] = Array(results)
 
     apiClient.uploadContextEvents(events: events)
       .subscribe(onNext: { [weak self] _ in
-        let bounds: [RealmBounds] = events.map { $0.bounds }.flatMap { $0 }
+        let deletable = events.filter { event in
+          return !event.isInvalidated
+        }
+        let deletableBounds: [RealmBounds] = deletable.map { $0.bounds }.flatMap { $0 }
         try! self?.realm.value?.safeWrite {
-          self?.realm.value?.delete(events)
-          self?.realm.value?.delete(bounds)
+          self?.realm.value?.delete(deletable)
+          self?.realm.value?.delete(deletableBounds)
         }
         completion()
-      }, onError: { [weak self] _ in
-        try! self?.realm.value?.safeWrite {
-          for event in events {
-            event.pending = false
-          }
-        }
+      }, onError: { _ in
         completion()
       })
       .disposed(by: disposeBag)
   }
-
 }

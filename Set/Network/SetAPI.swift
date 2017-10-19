@@ -6,15 +6,11 @@ internal enum SetAPI {
   case createUser(clientId: String)
   case registerDeviceToken(clientId: String, userId: String, deviceToken: String)
   case refreshToken(expiredToken: String, refreshToken: String)
-  case uploadContextEvents(clientId: String, userId: String, eventsJSON: [[String : Any]])
-  case uploadPoints(clientId: String, userId: String, pointsJSON: [[String: Any]])
-  case uploadWifi(clientId: String, userId: String, wifiJSON: [[String: Any]])
-  case uploadActivities(clientId: String, userId: String, recordsJSON: [[String: Any]])
   case getContextHandlers(clientId: String, userId: String)
-  case getPoints(clientId: String, userId: String, start: Date, stop: Date)
-  case getWifi(clientId: String, userId: String, start: Date, stop: Date)
-  case getActivities(clientId: String, userId: String, start: Date, stop: Date)
-  case syncSketches(clientId: String, userId: String, actionsJSON: [[String: Any]])
+  case uploadContextEvents(clientId: String, userId: String, eventsJSON: [[String : Any]])
+  case getStreamData(clientId: String, userId: String, start: Date, stop: Date, types: [StreamType])
+  case uploadStreamData(clientId: String, userId: String, dataJSON: [[String : Any]])
+  case uploadSyncActions(clientId: String, userId: String, actionsJSON: [[String: Any]])
 }
 
 extension SetAPI {
@@ -42,24 +38,22 @@ extension SetAPI {
       return "/applications/\(clientId)/users/\(userId)/recipes"
     case .uploadContextEvents(let clientId, let userId, _):
       return "/applications/\(clientId)/users/\(userId)/recipes/events"
-    case .uploadPoints(let clientId, let userId, _), .getPoints(let clientId, let userId, _, _):
-      return "/applications/\(clientId)/users/\(userId)/points"
-    case .uploadWifi(let clientId, let userId, _), .getWifi(let clientId, let userId, _, _):
-      return "/applications/\(clientId)/users/\(userId)/wifi"
-    case .uploadActivities(let clientId, let userId, _), .getActivities(let clientId, let userId, _, _):
-      return "/applications/\(clientId)/users/\(userId)/activities"
-    case .syncSketches(let clientId, let userId, _):
+    case .getStreamData(let clientId, let userId, _, _, _):
+      return "/applications/\(clientId)/users/\(userId)/streams"
+    case .uploadStreamData(let clientId, let userId, _):
+      return "/applications/\(clientId)/users/\(userId)/streams"
+    case .uploadSyncActions(let clientId, let userId, _):
       return "/applications/\(clientId)/users/\(userId)/sketches"
     }
   }
 
   var method: HTTPMethod {
     switch self {
-    case .registerUser, .registerDeviceToken, .uploadContextEvents, .uploadPoints, .uploadWifi, .uploadActivities:
+    case .registerUser, .registerDeviceToken, .uploadContextEvents, .uploadStreamData:
       return .put
-    case .registerClient, .createUser, .refreshToken, .syncSketches:
+    case .registerClient, .createUser, .refreshToken, .uploadSyncActions:
       return .post
-    case .getContextHandlers, .getPoints, .getWifi, .getActivities:
+    case .getContextHandlers, .getStreamData:
       return .get
     }
   }
@@ -78,50 +72,32 @@ extension SetAPI {
       ]
     case .createUser:
       return nil
+    case .registerDeviceToken(_, _, let deviceToken):
+      return [
+        "deviceToken": deviceToken
+      ]
     case .refreshToken(let expiredToken, let refreshToken):
       return [
         "access_token" : expiredToken,
         "refresh_token": refreshToken
       ]
-    case .registerDeviceToken(_, _, let deviceToken):
-      return [
-        "deviceToken": deviceToken
-      ]
+    case .getContextHandlers:
+      return nil
     case .uploadContextEvents(_, _, let eventsJSON):
       return [
         "events": eventsJSON
       ]
-    case .uploadPoints(_, _, let pointsJSON):
+    case .getStreamData(_, _, let start, let stop, let types):
       return [
-        "features": pointsJSON,
-        "type": "FeatureCollection"
+        "start": start.milliseconds,
+        "stop": stop.milliseconds,
+        "types": types.map { $0.rawValue }.joined(separator: ",")
       ]
-    case .uploadWifi(_, _, let wifiJSON):
+    case .uploadStreamData(_, _, let dataJSON):
       return [
-        "features": wifiJSON
+        "data": dataJSON
       ]
-    case .uploadActivities(_, _, let recordsJSON):
-      return [
-        "activities": recordsJSON
-      ]
-    case .getContextHandlers:
-      return nil
-    case .getPoints(_, _, let start, let stop):
-      return [
-        "start": Int(start.timeIntervalSince1970 * 1000),
-        "stop": Int(stop.timeIntervalSince1970 * 1000)
-      ]
-    case .getWifi(_, _, let start, let stop):
-      return [
-        "start": Int(start.timeIntervalSince1970 * 1000),
-        "stop": Int(stop.timeIntervalSince1970 * 1000)
-      ]
-    case .getActivities(_, _, let start, let stop):
-      return [
-        "start": Int(start.timeIntervalSince1970 * 1000),
-        "stop": Int(stop.timeIntervalSince1970 * 1000)
-      ]
-    case .syncSketches(_, _, let actionsJSON):
+    case .uploadSyncActions(_, _, let actionsJSON):
       return [
         "actions": actionsJSON
       ]
@@ -132,7 +108,7 @@ extension SetAPI {
     switch self {
     case .registerClient, .registerUser, .createUser, .refreshToken:
       return futureExpiringTokenFromData(stubbedResponse("Token"))
-    case .getContextHandlers:
+    case .getContextHandlers, .getStreamData:
       return "[]".utf8Encoded
     default:
       return "".utf8Encoded
@@ -145,7 +121,7 @@ extension SetAPI {
       return .none
     case .registerUser, .createUser:
       return .client
-    case .registerDeviceToken, .uploadContextEvents, .uploadPoints, .uploadWifi, .getWifi, .getContextHandlers, .getPoints, .uploadActivities, .getActivities, .syncSketches:
+    case .registerDeviceToken, .uploadContextEvents, .getContextHandlers, .uploadStreamData, .getStreamData, .uploadSyncActions:
       return .user
     default:
       return .none

@@ -4,7 +4,6 @@ import RealmSwift
 internal final class DurationFF5BinNeuralNet: NeuralNet, FeatureInterpreter, InterpreterLogSyncer, InterpreterLogValidator, Updatable {
   typealias T = DurationPredictionBounds
   typealias V = DwellDurationFeature.Value
-  typealias I = (DwellDurationFeature.Value, FeatureCollection) // This will get nicer in Swift 4
   typealias R = DwellSummary
 
   let state: Variable<(DurationPredictionBounds, Feature)?> = Variable(nil)
