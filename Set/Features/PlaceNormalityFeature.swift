@@ -55,21 +55,29 @@ internal final class PlaceNormalityFeature: SketchSketchFeatureProducer {
       return nil
     }
 
+    // Convert input date to seconds from midnight
     let value: Double = source.valueOf(input.date, inTimeZone: histogram.timeZone)
-    let probability: Double = histogram.cdf(value)
+    // Compute circular mean seconds from midnight (default to midnight?)
+    let mean = radians(fromDegrees: (histogram.circularMean(withSpan: (0, TimeInterval.oneDay)) ?? 0.0) / 240)
+    // Compute circular standard deviation in seconds from midnight (default to one hour?)
+    let stdDev = histogram.circularStd(withSpan: (0, TimeInterval.oneDay)) ?? TimeInterval.oneHour
+    //let lower = mean - stdDev * 2, upper = mean + stdDev * 2
+    // TODO: Simplify and reduce number of back/forth conversions
+    // Convert seconds from midnight to radians (1sec = 360/(24 * 3600) = 1/240th deg) = 1 / (240 * (π / 180)) rad
+    let radian = radians(fromDegrees: value / 240)
+    // Compute distance in radians between value and mean and revert to seconds from midnight
+    let dist = degrees(fromRadians: atan2(sin(radian - mean), cos(radian - mean))) * 240
+
     let state: Value
-    if probability <= 0.05 {
-      state = .early(place: place)
-    } else if probability >= 0.95 {
-      state = .late(place: place)
-    } else {
+    if abs(dist) <= stdDev * 2 { // If we're within two standard deviations of the mean...
       state = .normal(place: place)
+    } else if dist < 0 { // If we have a negative distance...
+      state = .early(place: place)
+    } else { // If we have a positive distance...
+      state = .late(place: place)
     }
     let vector: [Double] = state.encode()
 
-    return (
-      state,
-      toFeature(vector, date: input.date, association: place.id)
-    )
+    return (state, toFeature(vector, date: input.date, association: place.id))
   }
 }
