@@ -1,7 +1,6 @@
 import Foundation
 
 /// Categorical feature that encodes if a user is at a place earlier, as normal, or later than normal
-// TODO: Should probably test this for edge cases that might wraparound?
 internal final class PlaceNormalityFeature: SketchSketchFeatureProducer {
 
   enum Value: EncodableEnum, CurrentPlaceProvider {
@@ -61,8 +60,6 @@ internal final class PlaceNormalityFeature: SketchSketchFeatureProducer {
     let mean = radians(fromDegrees: (histogram.circularMean(withSpan: (0, TimeInterval.oneDay)) ?? 0.0) / 240)
     // Compute circular standard deviation in seconds from midnight (default to one hour?)
     let stdDev = histogram.circularStd(withSpan: (0, TimeInterval.oneDay)) ?? TimeInterval.oneHour
-    //let lower = mean - stdDev * 2, upper = mean + stdDev * 2
-    // TODO: Simplify and reduce number of back/forth conversions
     // Convert seconds from midnight to radians (1sec = 360/(24 * 3600) = 1/240th deg) = 1 / (240 * (π / 180)) rad
     let radian = radians(fromDegrees: value / 240)
     // Compute distance in radians between value and mean and revert to seconds from midnight
