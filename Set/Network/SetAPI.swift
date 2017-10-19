@@ -10,7 +10,7 @@ internal enum SetAPI {
   case uploadContextEvents(clientId: String, userId: String, eventsJSON: [[String : Any]])
   case getStreamData(clientId: String, userId: String, start: Date, stop: Date, types: [StreamType])
   case uploadStreamData(clientId: String, userId: String, dataJSON: [[String : Any]])
-  case syncSketches(clientId: String, userId: String, actionsJSON: [[String: Any]])
+  case uploadSyncActions(clientId: String, userId: String, actionsJSON: [[String: Any]])
 }
 
 extension SetAPI {
@@ -42,7 +42,7 @@ extension SetAPI {
       return "/applications/\(clientId)/users/\(userId)/streams"
     case .uploadStreamData(let clientId, let userId, _):
       return "/applications/\(clientId)/users/\(userId)/streams"
-    case .syncSketches(let clientId, let userId, _):
+    case .uploadSyncActions(let clientId, let userId, _):
       return "/applications/\(clientId)/users/\(userId)/sketches"
     }
   }
@@ -51,7 +51,7 @@ extension SetAPI {
     switch self {
     case .registerUser, .registerDeviceToken, .uploadContextEvents, .uploadStreamData:
       return .put
-    case .registerClient, .createUser, .refreshToken, .syncSketches:
+    case .registerClient, .createUser, .refreshToken, .uploadSyncActions:
       return .post
     case .getContextHandlers, .getStreamData:
       return .get
@@ -97,7 +97,7 @@ extension SetAPI {
       return [
         "data": dataJSON
       ]
-    case .syncSketches(_, _, let actionsJSON):
+    case .uploadSyncActions(_, _, let actionsJSON):
       return [
         "actions": actionsJSON
       ]
@@ -121,7 +121,7 @@ extension SetAPI {
       return .none
     case .registerUser, .createUser:
       return .client
-    case .registerDeviceToken, .uploadContextEvents, .getContextHandlers, .uploadStreamData, .getStreamData, .syncSketches:
+    case .registerDeviceToken, .uploadContextEvents, .getContextHandlers, .uploadStreamData, .getStreamData, .uploadSyncActions:
       return .user
     default:
       return .none

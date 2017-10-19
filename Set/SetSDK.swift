@@ -168,8 +168,6 @@ public class SetSDK {
 
   internal lazy private(set) var permissionsManager: PermissionsManager = PermissionsManager(userInfo: self.latestUserInfo)
 
-  private var syncSketches: SyncSketches!
-
   internal var running = false
 
   internal let pushReceived = PublishSubject<Void>()
@@ -195,7 +193,9 @@ public class SetSDK {
 
       // Send any pending context events to server
       self.uploadContextEvents {
-        self.uploadStreamData(completion: completion)
+        self.uploadStreamData {
+          self.uploadSyncActions(completion: completion)
+        }
       }
     }
   }
@@ -680,32 +680,28 @@ public class SetSDK {
       // TODO: sync labels. Issue #225
       // labelsSketchUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
 
-      // Create sync objects to sync raw data to server (only synced remotely if config says to)
-      //--------------------------------------------------------------------------------------
-      syncSketches = SyncSketches(configuration: configuration)
-
       // Subscribe upload writers to the streams we are interested in uploading
       //--------------------------------------------------------------------------------------
-      let uploader = StreamUploader(realm: realm)
+      let persister = StreamPersister(realm: realm)
 
       // Upload application state provider data (ApplicationStates)
-      configuration.applicationStateProvider.updates.subscribe(uploader.writer()).addDisposableTo(disposeBag)
+      configuration.applicationStateProvider.updates.subscribe(persister.writer()).addDisposableTo(disposeBag)
 
       // Upload battery state provider data (BatteryStates)
-      configuration.batteryStateProvider.updates.subscribe(uploader.writer()).addDisposableTo(disposeBag)
+      configuration.batteryStateProvider.updates.subscribe(persister.writer()).addDisposableTo(disposeBag)
 
       // Upload visits provider data (Points)
-      visitsEvents.toPoints().subscribe(uploader.writer()).addDisposableTo(disposeBag)
+      visitsEvents.toPoints().subscribe(persister.writer()).addDisposableTo(disposeBag)
 
       // Upload route provider data (Points)
-      locationData.subscribe(uploader.writer()).addDisposableTo(disposeBag)
+      locationData.subscribe(persister.writer()).addDisposableTo(disposeBag)
 
       // Upload wifi visits provider data (WifiVisitsEvents)
-      wifiVisitEvents.subscribe(uploader.writer()).addDisposableTo(disposeBag)
+      wifiVisitEvents.subscribe(persister.writer()).addDisposableTo(disposeBag)
 
       // Upload activity record provider data (ActivityRecords)
       configuration.activityRecordProvider.updates.observeOn(MainScheduler.instance)
-        .subscribe(uploader.writer()).addDisposableTo(disposeBag)
+        .subscribe(persister.writer()).addDisposableTo(disposeBag)
     }
 
     // Feed some internal properties to expose data to the Dashboard app
@@ -744,9 +740,6 @@ public class SetSDK {
     updatables.append(durationNeuralNet)
     updatables.append(passThroughInterpreter)
     updatables.append(contextManager) // This should always be last
-    if configuration.usePersistence {
-      updatables.append(syncSketches)
-    }
 
     // Trigger features and models
     //--------------------------------------------------------------------------------------
@@ -788,10 +781,6 @@ public class SetSDK {
 
     // Add application state listeners
     //--------------------------------------------------------------------------------------
-    NotificationCenter.default.addObserver(self,
-                                           selector:#selector(applicationDidBecomeActive(_:)),
-                                           name:NSNotification.Name.UIApplicationDidBecomeActive,
-                                           object: nil)
     NotificationCenter.default.addObserver(self,
                                            selector:#selector(applicationDidBecomeActive(_:)),
                                            name:NSNotification.Name.UIApplicationDidBecomeActive,

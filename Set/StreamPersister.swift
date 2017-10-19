@@ -153,7 +153,7 @@ extension ActivityRecord: Streamable {
   }
 }
 
-internal final class StreamUploader {
+internal final class StreamPersister {
   private let realm: Realm
 
   init(realm: Realm) {
