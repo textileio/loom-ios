@@ -3,7 +3,7 @@ import Foundation
 internal extension SetSDK {
 
   func uploadSyncActions(completion: @escaping () -> Void) {
-    let maxBatchSize = 100
+    let maxBatchSize = 50
 
     guard configuration.syncToServer else {
       completion()
