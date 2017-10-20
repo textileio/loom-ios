@@ -122,7 +122,7 @@ internal final class Cycles: Sketch {
       cycle.transitions = updatedTransitions
       updatesStaging.append(cycle)
     }
-    return internalCycleMerge(updatedCycles: updatedStaging)
+    return internalCycleMerge(updatedCycles: updatesStaging)
   }
 
   func remove(byAssociation association: String) -> SketchUpdate<Cycle> {
