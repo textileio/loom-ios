@@ -2,19 +2,18 @@ import Foundation
 
 internal struct OrderedTransition {
   let transitionId: String
-  let position: Int
+  var position: Int
 }
 
 internal final class Cycle: Sketchable {
   // state id of the start/end of the cycle
   var initialAssociation:   String
   // an array of strictly ordered transitions
-  var transitions:        [OrderedTransition]
+  var transitions:          [OrderedTransition]
   // count of how many times we've seen this cycle
   var observations:         Int
-  // Has the cycle been closed (returned back to initialAssociation
+  // Has the cycle been closed (returned back to initialAssociation)
   var closed:               Bool
-  var lastObserved:         Date
   var updated:              Date
   let created:              Date
 
@@ -30,6 +29,10 @@ internal final class Cycle: Sketchable {
     return rightId
   }
 
+  var sequenceId: String {
+    return transitions.map{ $0.transitionId }.joined()
+  }
+
   /// For Hashable
   var hashValue: Int {
     return id.hashValue
@@ -41,7 +44,6 @@ internal final class Cycle: Sketchable {
     self.transitions = transitions
     self.observations = observations
     self.closed = false
-    self.lastObserved = now
     self.updated = now
     self.created = now
   }
@@ -51,8 +53,7 @@ internal final class Cycle: Sketchable {
     if let (_, lastTransition) = self.transitions.enumerated().max(by: { $0.element.position < $1.element.position }) {
       position = lastTransition.position + 1
     }
-    self.lastObserved = transition.lastObserved
-    self.updated = now
+    self.updated = transition.lastObserved
     // add the transition to our list
     self.transitions.append(OrderedTransition(transitionId: transition.id, position: position))
   }

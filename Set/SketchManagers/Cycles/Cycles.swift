@@ -69,30 +69,47 @@ internal final class Cycles: Sketch {
 
     // check to see if we have a working cycle to continue
     if let incomplete = getIncomplete() {
-      // check that we didn't miss any transitions
-      print(incomplete.rightMostId)
-      let bbbbb = cycles
-      if incomplete.rightMostId == input.leftId {
-        incomplete.insert(input)
 
-        // check if we should close the cycle
-        if input.rightId == self.initialAssociation {
-          incomplete.closed = true
-        }
-        cycles.update(with: incomplete)
-        update.changed.insert(incomplete)
-      } else {
+      guard incomplete.rightMostId == input.leftId else {
         // if we missed transistions, just drop the cycle
         cycles.remove(incomplete)
         update.removed.insert(incomplete)
+        return update.distinct()
       }
-    }
+      
+      incomplete.insert(input)
 
+      // check if we should close the cycle
+      if input.rightId == self.initialAssociation {
+        incomplete.closed = true
+
+        // check that it isn't a duplicate cycle
+        for cycle in cycles where
+          cycle.id != incomplete.id &&
+          cycle.transitions.count == incomplete.transitions.count &&
+          cycle.sequenceId == incomplete.sequenceId {
+            // it is a duplicate, so remove it, and increment the count on the existing
+            cycle.observations += 1
+            cycle.updated = incomplete.updated
+            cycles.update(with: cycle)
+            cycles.remove(incomplete)
+            update.changed.insert(cycle)
+            update.merged.insert((updated: cycle, removed: incomplete), at: 0)
+            return update.distinct()
+        }
+      }
+
+      cycles.update(with: incomplete)
+      update.changed.insert(incomplete)
+    }
     return update.distinct()
   }
 
   func merge(_ primaryId: String, withId: String) -> SketchUpdate<Cycle> {
     var update = SketchUpdate<Cycle>()
+    for cycle in cycles.filter({ $0.transitions.map{$0.transitionId}.contains(withId)}) {
+      // TODO
+    }
     return update.distinct()
   }
 
