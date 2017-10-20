@@ -42,7 +42,7 @@ internal final class EventContextInterpreter: FeatureInterpreter {
       }
     }
 
-    latestContextData.value = EventContextData(name: "event_context", contexts: collection, version: version)
+    latestContextData.value = EventContextData(contexts: collection, version: version)
 
     return (
       EventPrediction(events: matches, confidence: 1.0),
