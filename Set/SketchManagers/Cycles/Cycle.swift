@@ -29,6 +29,7 @@ internal final class Cycle: Sketchable {
     return rightId
   }
 
+  /* A unique ID for any full cycle. This method could be improved later */
   var sequenceId: String {
     return transitions.map{ $0.transitionId }.joined()
   }

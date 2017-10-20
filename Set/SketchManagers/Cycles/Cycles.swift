@@ -106,16 +106,74 @@ internal final class Cycles: Sketch {
   }
 
   func merge(_ primaryId: String, withId: String) -> SketchUpdate<Cycle> {
-    var update = SketchUpdate<Cycle>()
-    for cycle in cycles.filter({ $0.transitions.map{$0.transitionId}.contains(withId)}) {
-      // TODO
+    var updatesStaging = [Cycle]()
+    // check first to see if there are any to merge
+    for cycle in cycles.filter({ $0.transitions.map{ $0.transitionId }.contains(withId)}) {
+      // go through the transitions and do the replacements
+      let updatedTransitions = cycle.transitions.enumerated().map({ (index: Int, transition: OrderedTransition) -> OrderedTransition? in
+        guard transition.transitionId == withId else { return transition }
+        let updated = OrderedTransition(transitionId: primaryId, position: transition.position)
+        // make sure a merge didn't leave us with a double transition
+        if index > 0 && updated.transitionId == cycle.transitions[safe: index - 1]?.transitionId {
+          return nil
+        }
+        return updated
+      }).flatMap{ $0 }
+      cycle.transitions = updatedTransitions
+      updatesStaging.append(cycle)
     }
-    return update.distinct()
+    return internalCycleMerge(updatedCycles: updatedStaging)
   }
 
   func remove(byAssociation association: String) -> SketchUpdate<Cycle> {
+    var updatesStaging = [Cycle]()
+    // check first to see if there are any to update
+    for cycle in cycles.filter({ $0.transitions.map{ $0.transitionId }.contains(association)}) {
+      // go through the transitions and do the drops
+      let removed = cycle.transitions.enumerated().map({ (index: Int, transition: OrderedTransition) -> OrderedTransition? in
+        guard transition.transitionId == association else { return nil }
+        return transition
+      })
+      // in case it led to any back to backs, update
+      let deduped = removed.enumerated().flatMap { index, element in
+        return index > 0 && removed[index - 1]?.transitionId == element?.transitionId ? nil : element
+      }
+      cycle.transitions = deduped
+      updatesStaging.append(cycle)
+    }
+
+    return internalCycleMerge(updatedCycles: updatesStaging)
+
+  }
+
+  /*
+  Handles merging two cycles with the same sequences
+   */
+  func internalCycleMerge(updatedCycles: [Cycle]) -> SketchUpdate<Cycle> {
     var update = SketchUpdate<Cycle>()
+    var staging = updatedCycles
+    // check to see if any of our tidy updated cycles arleady existed
+    for (index, cycle) in staging.enumerated() {
+      // if it existed, updated the counts of the existing and drop the current
+      if let existing = cycles.filter({ $0.sequenceId == cycle.sequenceId }).first {
+        existing.observations += cycle.observations
+        existing.closed = true ? cycle.closed == true : existing.closed
+        existing.updated = [existing.updated, cycle.updated].max() ?? existing.updated
+        cycles.update(with: existing)
+        update.changed.insert(existing)
+        cycles.remove(cycle)
+        update.removed.insert(cycle)
+        staging.remove(at: index)
+      }
+    }
+
+    // finally register all our udpates
+    for cycle in staging {
+      cycles.update(with: cycle)
+      update.changed.insert(cycle)
+    }
     return update.distinct()
+
   }
 
   func getIncomplete() -> Cycle? {
