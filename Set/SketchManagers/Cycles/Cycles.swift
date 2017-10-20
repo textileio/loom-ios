@@ -26,8 +26,8 @@ internal final class Cycles: Sketch {
     self.initialAssociation = initialAssociation
 
     var update = SketchUpdate<Cycle>()
-    // Drop any incomplete cycle
-    if let incomplete = getIncomplete() {
+    // Drop any incomplete cycle IF it didn't start from the correct place
+    if let incomplete = getIncomplete(), incomplete.initialAssociation != initialAssociation {
       cycles.remove(incomplete)
       update.removed.insert(incomplete)
     }
@@ -46,8 +46,7 @@ internal final class Cycles: Sketch {
     }
 
     // Create a new incomplete transition to work from
-    let transition = OrderedTransition(transitionId: input.id, position: 0)
-    let newCycle = Cycle(initialAssociation: initialAssociation, observations: 1, transitions: [transition])
+    let newCycle: Cycle = Cycle(initialAssociation: initialAssociation, observations: 1, transitions: [input.id])
 
     // add it to our cyles
     cycles.insert(newCycle)
@@ -60,8 +59,26 @@ internal final class Cycles: Sketch {
   func add(_ input: Transition) -> SketchUpdate<Cycle> {
     var update = SketchUpdate<Cycle>()
     guard let initialAssociation = initialAssociation else {
-      return update
+      /*
+      if no initialAssociation, we'll hang onto just the single transition
+      incase our starting spot becomes our initialAssociation spot on the
+      next step.
+      This will help us gather the very first cycle after home is detected.
+      */
+
+      if let incomplete = getIncomplete() {
+        cycles.remove(incomplete)
+        update.removed.insert(incomplete)
+      }
+
+      // Create a new incomplete transition to work from
+      let newCycle = Cycle(initialAssociation: input.leftId, observations: 1, transitions: [input.id])
+      // add it to our cyles
+      cycles.insert(newCycle)
+
+      return update.distinct()
     }
+
     // check to see if input starts from our initialAssociation
     if input.leftId == initialAssociation {
       return startFromInitialAssociation(input)
@@ -108,48 +125,47 @@ internal final class Cycles: Sketch {
   func merge(_ primaryId: String, withId: String) -> SketchUpdate<Cycle> {
     var updatesStaging = [Cycle]()
     // check first to see if there are any to merge
-    for cycle in cycles.filter({ $0.transitions.map{ $0.transitionId }.contains(withId)}) {
+    for cycle in cycles.filter({ $0.transitions.contains(withId)}) {
       // go through the transitions and do the replacements
-      let updatedTransitions = cycle.transitions.enumerated().map({ (index: Int, transition: OrderedTransition) -> OrderedTransition? in
-        guard transition.transitionId == withId else { return transition }
-        let updated = OrderedTransition(transitionId: primaryId, position: transition.position)
-        // make sure a merge didn't leave us with a double transition
-        if index > 0 && updated.transitionId == cycle.transitions[safe: index - 1]?.transitionId {
-          return nil
-        }
-        return updated
-      }).flatMap{ $0 }
-      cycle.transitions = updatedTransitions
+      let updated: [String?] = cycle.transitions.map({ (transition: String) -> String? in
+        guard transition == withId else { return transition }
+        return primaryId
+      })
+      // in case it led to any back to backs, update
+      let deduped = updated.enumerated().flatMap { index, element in
+        return index > 0 && updated[index - 1] == element ? nil : element
+      }
+
+      cycle.transitions = deduped
       updatesStaging.append(cycle)
     }
-    return internalCycleMerge(updatedCycles: updatesStaging)
+    return combineDuplicateCycles(updatedCycles: updatesStaging)
   }
 
   func remove(byAssociation association: String) -> SketchUpdate<Cycle> {
     var updatesStaging = [Cycle]()
     // check first to see if there are any to update
-    for cycle in cycles.filter({ $0.transitions.map{ $0.transitionId }.contains(association)}) {
+    for cycle in cycles.filter({ $0.transitions.contains(association)}) {
       // go through the transitions and do the drops
-      let removed = cycle.transitions.enumerated().map({ (index: Int, transition: OrderedTransition) -> OrderedTransition? in
-        guard transition.transitionId == association else { return nil }
+      let removed: [String?] = cycle.transitions.map({ (transition: String) -> String? in
+        guard transition == association else { return nil }
         return transition
       })
-      // in case it led to any back to backs, update
       let deduped = removed.enumerated().flatMap { index, element in
-        return index > 0 && removed[index - 1]?.transitionId == element?.transitionId ? nil : element
+        return index > 0 && removed[index - 1] == element ? nil : element
       }
       cycle.transitions = deduped
       updatesStaging.append(cycle)
     }
 
-    return internalCycleMerge(updatedCycles: updatesStaging)
+    return combineDuplicateCycles(updatedCycles: updatesStaging)
 
   }
 
   /*
   Handles merging two cycles with the same sequences
    */
-  func internalCycleMerge(updatedCycles: [Cycle]) -> SketchUpdate<Cycle> {
+  func combineDuplicateCycles(updatedCycles: [Cycle]) -> SketchUpdate<Cycle> {
     var update = SketchUpdate<Cycle>()
     var staging = updatedCycles
     // check to see if any of our tidy updated cycles arleady existed
@@ -181,7 +197,7 @@ internal final class Cycles: Sketch {
   }
 
   func find(byAssociation association: String) -> [Cycle] {
-    return cycles.filter{ $0.transitions.map{ $0.transitionId }.contains(association) }
+    return cycles.filter{ $0.transitions.contains(association) }
   }
 }
 

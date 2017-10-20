@@ -1,15 +1,10 @@
 import Foundation
 
-internal struct OrderedTransition {
-  let transitionId: String
-  var position: Int
-}
-
 internal final class Cycle: Sketchable {
   // state id of the start/end of the cycle
   var initialAssociation:   String
-  // an array of strictly ordered transitions
-  var transitions:          [OrderedTransition]
+  // an array of strictly ordered transitions IDs
+  var transitions:          [String]
   // count of how many times we've seen this cycle
   var observations:         Int
   // Has the cycle been closed (returned back to initialAssociation)
@@ -23,7 +18,7 @@ internal final class Cycle: Sketchable {
    rightId of the transition that is most recent in the cycle
    */
   var rightMostId: String? {
-    guard let latest = transitions.max (by: { $0.position < $1.position }), let rightId = latest.transitionId.components(separatedBy: "->").last else {
+    guard let latest = transitions.last, let rightId = latest.components(separatedBy: "->").last else {
       return nil
     }
     return rightId
@@ -31,7 +26,7 @@ internal final class Cycle: Sketchable {
 
   /* A unique ID for any full cycle. This method could be improved later */
   var sequenceId: String {
-    return transitions.map{ $0.transitionId }.joined()
+    return transitions.joined()
   }
 
   /// For Hashable
@@ -39,7 +34,7 @@ internal final class Cycle: Sketchable {
     return id.hashValue
   }
 
-  init(initialAssociation: String, observations: Int = 0, transitions: [OrderedTransition] = [], id: String? = nil) {
+  init(initialAssociation: String, observations: Int = 0, transitions: [String] = [], id: String? = nil) {
     self.id = id ?? UUID().uuidString
     self.initialAssociation = initialAssociation
     self.transitions = transitions
@@ -50,13 +45,9 @@ internal final class Cycle: Sketchable {
   }
 
   func insert(_ transition: Transition) {
-    var position = 0
-    if let (_, lastTransition) = self.transitions.enumerated().max(by: { $0.element.position < $1.element.position }) {
-      position = lastTransition.position + 1
-    }
     self.updated = transition.lastObserved
     // add the transition to our list
-    self.transitions.append(OrderedTransition(transitionId: transition.id, position: position))
+    self.transitions.append(transition.id)
   }
 }
 
