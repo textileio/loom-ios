@@ -195,7 +195,7 @@ internal final class Transitions: Sketch {
       transitions.insert(assoc)
       update.added.insert(assoc)
     }
-    count += 1
+    self.count += 1
     return update.distinct()
   }
 
