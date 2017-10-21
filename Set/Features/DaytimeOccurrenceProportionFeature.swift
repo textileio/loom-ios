@@ -18,7 +18,7 @@ internal final class DaytimeOccurrenceProportionFeature: SketchSketchFeatureProd
     }
 
     static var window: TimeInterval {
-      return 10800
+      return 10800 // 3 Hours
     }
 
     public var description: String {
@@ -65,7 +65,7 @@ internal final class DaytimeOccurrenceProportionFeature: SketchSketchFeatureProd
       return nil
     }
 
-    let span: (Double, Double) = (first.rawValue, last.rawValue)
+    let span: (Double, Double) = (0.0, TimeInterval.oneDay)
     let vector: [Double] = bins.map { bin in
       return histogram.probWindow(bin.rawValue,
                                   withWindow: Value.window,
