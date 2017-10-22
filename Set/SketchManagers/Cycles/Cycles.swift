@@ -23,6 +23,9 @@ internal final class Cycles: Sketch {
   }
 
   func setInitialAssociation(initialAssociation: String? = nil) -> SketchUpdate<Cycle> {
+    guard self.initialAssociation != initialAssociation else {
+      return SketchUpdate<Cycle>()
+    }
     self.initialAssociation = initialAssociation
 
     var update = SketchUpdate<Cycle>()
