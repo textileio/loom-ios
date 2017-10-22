@@ -62,23 +62,6 @@ internal final class Cycles: Sketch {
   func add(_ input: Transition) -> SketchUpdate<Cycle> {
     var update = SketchUpdate<Cycle>()
     guard let initialAssociation = initialAssociation else {
-      /*
-      if no initialAssociation, we'll hang onto just the single transition
-      incase our starting spot becomes our initialAssociation spot on the
-      next step.
-      This will help us gather the very first cycle after home is detected.
-      */
-
-      if let incomplete = getIncomplete() {
-        cycles.remove(incomplete)
-        update.removed.insert(incomplete)
-      }
-
-      // Create a new incomplete transition to work from
-      let newCycle = Cycle(initialAssociation: input.leftId, observations: 1, transitions: [input.id])
-      // add it to our cyles
-      cycles.insert(newCycle)
-
       return update.distinct()
     }
 
