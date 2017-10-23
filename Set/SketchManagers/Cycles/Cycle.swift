@@ -4,7 +4,7 @@ internal final class Cycle: Sketchable {
   // state id of the start/end of the cycle
   var initialAssociation:   String
   // an array of strictly ordered transitions IDs
-  var transitions:          [String]
+  var states:          [String]
   // count of how many times we've seen this cycle
   var observations:         Int
   // Has the cycle been closed (returned back to initialAssociation)
@@ -17,16 +17,21 @@ internal final class Cycle: Sketchable {
   /*
    rightId of the transition that is most recent in the cycle
    */
+
   var rightMostId: String? {
-    guard let latest = transitions.last, let rightId = latest.components(separatedBy: "->").last else {
-      return nil
-    }
-    return rightId
+    return states.last
   }
+
+//  var rightMostId: String? {
+//    guard let latest = transitions.last, let rightId = latest.components(separatedBy: "->").last else {
+//      return nil
+//    }
+//    return rightId
+//  }
 
   /* A unique ID for any full cycle. This method could be improved later */
   var sequenceId: String {
-    return transitions.joined()
+    return states.joined()
   }
 
   /// For Hashable
@@ -34,20 +39,19 @@ internal final class Cycle: Sketchable {
     return id.hashValue
   }
 
-  init(initialAssociation: String, observations: Int = 0, transitions: [String] = [], id: String? = nil) {
+  init(initialAssociation: String, observations: Int = 0, states: [String] = [], id: String? = nil) {
     self.id = id ?? UUID().uuidString
     self.initialAssociation = initialAssociation
-    self.transitions = transitions
+    self.states = states
     self.observations = observations
     self.closed = false
     self.updated = now
     self.created = now
   }
 
-  func insert(_ transition: Transition) {
-    self.updated = transition.lastObserved
-    // add the transition to our list
-    self.transitions.append(transition.id)
+  func insert(state: String, updated: Date) {
+    self.updated = updated
+    self.states.append(state)
   }
 }
 

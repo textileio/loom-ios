@@ -49,7 +49,9 @@ internal final class Cycles: Sketch {
     }
 
     // Create a new incomplete transition to work from
-    let newCycle: Cycle = Cycle(initialAssociation: initialAssociation, observations: 1, transitions: [input.id])
+    let newCycle: Cycle = Cycle(initialAssociation: initialAssociation, observations: 1, states: [initialAssociation])
+    // add our first transition
+    newCycle.insert(state: input.rightId, updated: input.lastObserved)
 
     // add it to our cyles
     cycles.insert(newCycle)
@@ -79,8 +81,9 @@ internal final class Cycles: Sketch {
         update.removed.insert(incomplete)
         return update.distinct()
       }
-      
-      incomplete.insert(input)
+
+      // insert it into our cycle
+      incomplete.insert(state: input.rightId, updated: input.lastObserved)
 
       // check if we should close the cycle
       if input.rightId == self.initialAssociation {
@@ -89,7 +92,7 @@ internal final class Cycles: Sketch {
         // check that it isn't a duplicate cycle
         for cycle in cycles where
           cycle.id != incomplete.id &&
-          cycle.transitions.count == incomplete.transitions.count &&
+          cycle.states.count == incomplete.states.count &&
           cycle.sequenceId == incomplete.sequenceId {
             // it is a duplicate, so remove it, and increment the count on the existing
             cycle.observations += 1
@@ -108,39 +111,50 @@ internal final class Cycles: Sketch {
     return update.distinct()
   }
 
+  // Merges based on associationId of cluster merges
   func merge(_ primaryId: String, withId: String) -> SketchUpdate<Cycle> {
     var updatesStaging = [Cycle]()
+    // update our global initial state if necessary
+    if self.initialAssociation == withId {
+      self.initialAssociation = primaryId
+    }
     // check first to see if there are any to merge
-    for cycle in cycles.filter({ $0.transitions.contains(withId)}) {
+    for cycle in cycles.filter({ $0.states.contains(withId)}) {
       // go through the transitions and do the replacements
-      let updated: [String?] = cycle.transitions.map({ (transition: String) -> String? in
-        guard transition == withId else { return transition }
+      let updated: [String?] = cycle.states.map({ (state: String) -> String? in
+        guard state == withId else { return state }
         return primaryId
       })
       // in case it led to any back to backs, update
       let deduped = updated.enumerated().flatMap { index, element in
         return index > 0 && updated[index - 1] == element ? nil : element
       }
-
-      cycle.transitions = deduped
+      // update cases where initial state id changes
+      if cycle.initialAssociation == withId {
+        cycle.initialAssociation = primaryId
+      }
+      cycle.states = deduped
       updatesStaging.append(cycle)
     }
+
     return combineDuplicateCycles(updatedCycles: updatesStaging)
   }
 
+  // Takes a cluster associationId
   func remove(byAssociation association: String) -> SketchUpdate<Cycle> {
     var updatesStaging = [Cycle]()
     // check first to see if there are any to update
-    for cycle in cycles.filter({ $0.transitions.contains(association)}) {
+    for cycle in cycles.filter({ $0.states.contains(association)}) {
       // go through the transitions and do the drops
-      let removed: [String?] = cycle.transitions.map({ (transition: String) -> String? in
-        guard transition == association else { return nil }
-        return transition
+      let removed: [String?] = cycle.states.map({ (state: String) -> String? in
+        guard state == association else { return nil }
+        return state
       })
       let deduped = removed.enumerated().flatMap { index, element in
         return index > 0 && removed[index - 1] == element ? nil : element
       }
-      cycle.transitions = deduped
+
+      cycle.states = deduped
       updatesStaging.append(cycle)
     }
 
@@ -157,7 +171,7 @@ internal final class Cycles: Sketch {
     // check to see if any of our tidy updated cycles arleady existed
     for (index, cycle) in staging.enumerated() {
       // if it existed, updated the counts of the existing and drop the current
-      if let existing = cycles.filter({ $0.sequenceId == cycle.sequenceId }).first {
+      if let existing = cycles.filter({ $0.sequenceId == cycle.sequenceId && $0.id != cycle.id }).first {
         existing.observations += cycle.observations
         existing.closed = true ? cycle.closed == true : existing.closed
         existing.updated = [existing.updated, cycle.updated].max() ?? existing.updated
@@ -183,7 +197,7 @@ internal final class Cycles: Sketch {
   }
 
   func find(byAssociation association: String) -> [Cycle] {
-    return cycles.filter{ $0.transitions.contains(association) }
+    return cycles.filter{ $0.states.contains(association) }
   }
 }
 
