@@ -42,10 +42,8 @@ extension ObservableType where Self.E == TripSummary {
   func updateSketch(cycles sketch: Cycles) -> Observable<(SketchUpdate<Cycle>)> {
     return self
       .flatMap { tripSummary -> Observable<(SketchUpdate<Cycle>)> in
-        guard let dwellDuration = tripSummary.dwellDuration else { return Observable.empty() }
         print("from", tripSummary.leftId, "to", tripSummary.rightId, "d", tripSummary.tripDuration)
         return sketch.add(tripSummary)
-//        return Observable.from(cycleAdditions)
     }
   }
 }
