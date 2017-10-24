@@ -48,9 +48,9 @@ internal final class Cycles: Sketch {
 
   /// Starts a new partial cycle from the initialAssociation
   ///
-  /// - Parameter input: The initial transition out of initialAssociation
+  /// - Parameter input: The initial TripSummary out of initialAssociation
   /// - Returns: A SketchUpdate
-  internal func startFromInitialAssociation(_ input: Transition) -> SketchUpdate<Cycle> {
+  internal func startFromInitialAssociation(_ input: TripSummary) -> SketchUpdate<Cycle> {
     var update = SketchUpdate<Cycle>()
     guard let initialAssociation = initialAssociation else {
       return update
@@ -62,10 +62,10 @@ internal final class Cycles: Sketch {
     }
 
     // Create a new incomplete transition to work from
-    let newCycle: Cycle = Cycle(initialAssociation: initialAssociation, observations: 1, states: [initialAssociation])
+    let newCycle: Cycle = Cycle(initialAssociation: initialAssociation, observations: 1, states: [initialAssociation], start: input.dwellEndTimestamp ?? input.rightStart.addingTimeInterval(-1 * input.tripDuration))
 
     // add our first transition
-    newCycle.insert(state: input.rightId, updated: input.lastObserved, duration: input.value)
+    newCycle.insert(state: input.rightId, updated: input.rightStart)
 
     // add it to our cyles
     cycles.insert(newCycle)
@@ -79,7 +79,7 @@ internal final class Cycles: Sketch {
   ///
   /// - Parameter input: The latest Transition
   /// - Returns: A SketchUpdate
-  func add(_ input: Transition) -> SketchUpdate<Cycle> {
+  func add(_ input: TripSummary) -> SketchUpdate<Cycle> {
     var update = SketchUpdate<Cycle>()
     guard let initialAssociation = initialAssociation else {
       return update.distinct()
@@ -101,7 +101,7 @@ internal final class Cycles: Sketch {
       }
 
       // insert it into our cycle
-      incomplete.insert(state: input.rightId, updated: input.lastObserved)
+      incomplete.insert(state: input.rightId, updated: input.rightStart)
 
       // check if we should close the cycle
       if input.rightId == self.initialAssociation {

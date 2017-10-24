@@ -23,13 +23,6 @@ internal final class Cycle: Sketchable {
     return states.last
   }
 
-//  var rightMostId: String? {
-//    guard let latest = transitions.last, let rightId = latest.components(separatedBy: "->").last else {
-//      return nil
-//    }
-//    return rightId
-//  }
-
   /* A unique ID for any full cycle. This method could be improved later */
   var sequenceId: String {
     return states.joined()
@@ -40,22 +33,22 @@ internal final class Cycle: Sketchable {
     return id.hashValue
   }
 
-  init(initialAssociation: String, observations: Int = 0, states: [String] = [], id: String? = nil) {
+  init(initialAssociation: String, observations: Int = 0, states: [String] = [], start: Date, id: String? = nil) {
     self.id = id ?? UUID().uuidString
     self.initialAssociation = initialAssociation
     self.states = states
     self.observations = observations
     self.duration = 0.0
     self.closed = false
-    self.updated = now
-    self.created = now
+    self.updated = start
+    self.created = start
   }
 
   func insert(state: String, updated: Date, duration: Double? = nil) {
     self.updated = updated
     self.states.append(state)
-    if let d = duration, closed == false {
-      self.duration += d
+    if self.closed == false {
+      self.duration = self.updated.timeIntervalSince(self.created)
     }
   }
 }

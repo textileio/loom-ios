@@ -43,15 +43,8 @@ extension ObservableType where Self.E == TripSummary {
     return self
       .flatMap { tripSummary -> Observable<(SketchUpdate<Cycle>)> in
         guard let dwellDuration = tripSummary.dwellDuration else { return Observable.empty() }
-        let input = TransitionsInput(
-          leftId: tripSummary.leftId,
-          rightId: tripSummary.rightId,
-          value: dwellDuration,
-          between: tripSummary.tripDuration,
-          created: tripSummary.rightStart
-        )
         print("from", tripSummary.leftId, "to", tripSummary.rightId, "d", tripSummary.tripDuration)
-        return sketch.add(input)
+        return sketch.add(tripSummary)
 //        return Observable.from(cycleAdditions)
     }
   }
