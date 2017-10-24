@@ -35,14 +35,13 @@ internal final class Cycles: Sketch {
     guard self.initialAssociation != initialAssociation else {
       return SketchUpdate<Cycle>()
     }
-    self.initialAssociation = initialAssociation
-
     var update = SketchUpdate<Cycle>()
     // Drop any incomplete cycle IF it didn't start from the correct place
     if let incomplete = getIncomplete(), incomplete.initialAssociation != initialAssociation {
       cycles.remove(incomplete)
       update.removed.insert(incomplete)
     }
+    self.initialAssociation = initialAssociation
     return update.distinct()
   }
 
