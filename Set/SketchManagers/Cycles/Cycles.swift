@@ -259,6 +259,15 @@ extension Cycles {
   /// - Parameter from: An Optional(from: String) of a known external state that the partial cycle should currently be stopped at. E.g. ending = "A" would allow a partial cycle of "home->X->A" but would return nil if the partial cycle was "home->X->A->B".
   /// - Returns: A tuple of the predicted next state, stateId: String, and the likelihood (0.0->1.0) that this is the next state.
   func getNext(fromState from: String? = nil) -> (stateId: String, likelihood: Double)? {
+    guard let allNext = getAllNext(fromState: from), let next = allNext.states.first else {return nil}
+    return (stateId: next, likelihood: allNext.likelihood)
+  }
+
+  /// Returns an ordered array of state Ids that are the remainder of the sequence to get back to initialAssociation
+  ///
+  /// - Parameter from: An Optional(from: String) of a known external state that the partial cycle should currently be stopped at. E.g. ending = "A" would allow a partial cycle of "home->X->A" but would return nil if the partial cycle was "home->X->A->B".
+  /// - Returns: An ordered Array<String> where each element represents the sequential next steps in the cycle
+  func getAllNext(fromState from: String? = nil) -> (states: [String], likelihood: Double)? {
     guard let data = predictCycle() else { return nil }
     var rightMost = -1
     for (index, value) in data.predicted.states.enumerated() {
@@ -267,10 +276,11 @@ extension Cycles {
         rightMost = index
       }
     }
-    if let next = data.predicted.states[safe: rightMost + 1] {
-      return (next, data.likelihood)
+    let startIndex = rightMost + 1
+    if data.predicted.states.startIndex <= startIndex && startIndex <= data.predicted.states.endIndex {
+      return (Array(data.predicted.states[startIndex...]), data.likelihood)
     }
-    return (data.predicted.initialAssociation, data.likelihood)
+    return nil
   }
 
   /// Uses the current parital cycle to predict what the final cycle will be based on preveious observations.
