@@ -8,6 +8,7 @@ internal final class Cycle: Sketchable {
   // count of how many times we've seen this cycle
   var observations:         Int
   // Has the cycle been closed (returned back to initialAssociation)
+  var duration:             Double
   var closed:               Bool
   var updated:              Date
   let created:              Date
@@ -44,14 +45,18 @@ internal final class Cycle: Sketchable {
     self.initialAssociation = initialAssociation
     self.states = states
     self.observations = observations
+    self.duration = 0.0
     self.closed = false
     self.updated = now
     self.created = now
   }
 
-  func insert(state: String, updated: Date) {
+  func insert(state: String, updated: Date, duration: Double? = nil) {
     self.updated = updated
     self.states.append(state)
+    if let d = duration, closed == false {
+      self.duration += d
+    }
   }
 }
 
