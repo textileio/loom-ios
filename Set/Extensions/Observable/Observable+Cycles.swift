@@ -39,9 +39,9 @@ extension ObservableType where Self.E == SketchUpdate<Cluster> {
 }
 
 extension ObservableType where Self.E == TripSummary {
-  func updateSketch(transitions transitionsSketch: Transitions) -> Observable<SketchUpdate<Transition>> {
+  func updateSketch(cycles sketch: Cycles) -> Observable<(SketchUpdate<Cycle>)> {
     return self
-      .flatMap { tripSummary -> Observable<SketchUpdate<Transition>> in
+      .flatMap { tripSummary -> Observable<(SketchUpdate<Cycle>)> in
         guard let dwellDuration = tripSummary.dwellDuration else { return Observable.empty() }
         let input = TransitionsInput(
           leftId: tripSummary.leftId,
@@ -51,21 +51,8 @@ extension ObservableType where Self.E == TripSummary {
           created: tripSummary.rightStart
         )
         print("from", tripSummary.leftId, "to", tripSummary.rightId, "d", tripSummary.tripDuration)
-        return transitionsSketch.add(input)
-    }
-  }
-}
-
-extension ObservableType where Self.E == SketchUpdate<Transition> {
-  func updateSketch(cycles sketch: Cycles) -> Observable<(SketchUpdate<Cycle>)> {
-    return self
-      .flatMap { transitionsUpdate -> Observable<(SketchUpdate<Cycle>)> in
-
-        let cycleAdditions = transitionsUpdate.added.map { addition -> SketchUpdate<Cycle> in
-          return sketch.add(addition)
-        }
-
-        return Observable.from(cycleAdditions)
+        return sketch.add(input)
+//        return Observable.from(cycleAdditions)
     }
   }
 }
