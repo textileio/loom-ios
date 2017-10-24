@@ -16,12 +16,21 @@ internal final class Cycles: Sketch {
   /// Collection of Label
   var cycles: Set<Cycle>
 
+  /// Spin up a new Cyles manager
+  ///
+  /// - Parameters:
+  ///   - initialAssociation: an optional known start/end state Id. This can be set later, but until it is set, no new cycles will be recorded.
+  ///   - cycles: any known cycles
   init(initialAssociation: String? = nil, cycles: Set<Cycle> = []) {
     self.id = UUID().uuidString
     self.initialAssociation = initialAssociation
     self.cycles = cycles
   }
 
+  /// Updates Cycle's knowledge of which state is the start and end state for every cycle. It wont delete previously completed cyles from a different start end, but it will drop the partial cycle if it doesn't start from the right place.
+  ///
+  /// - Parameter initialAssociation: The new start/end state ID
+  /// - Returns: A SketchUpdate
   func setInitialAssociation(initialAssociation: String? = nil) -> SketchUpdate<Cycle> {
     guard self.initialAssociation != initialAssociation else {
       return SketchUpdate<Cycle>()
@@ -37,6 +46,10 @@ internal final class Cycles: Sketch {
     return update.distinct()
   }
 
+  /// Starts a new partial cycle from the initialAssociation
+  ///
+  /// - Parameter input: The initial transition out of initialAssociation
+  /// - Returns: A SketchUpdate
   internal func startFromInitialAssociation(_ input: Transition) -> SketchUpdate<Cycle> {
     var update = SketchUpdate<Cycle>()
     guard let initialAssociation = initialAssociation else {
@@ -62,6 +75,10 @@ internal final class Cycles: Sketch {
     return update.distinct()
   }
 
+  /// The Sketch Add method
+  ///
+  /// - Parameter input: The latest Transition
+  /// - Returns: A SketchUpdate
   func add(_ input: Transition) -> SketchUpdate<Cycle> {
     var update = SketchUpdate<Cycle>()
     guard let initialAssociation = initialAssociation else {
@@ -112,7 +129,12 @@ internal final class Cycles: Sketch {
     return update.distinct()
   }
 
-  // Merges based on associationId of cluster merges
+  /// Merges based on associationId of cluster merges
+  ///
+  /// - Parameters:
+  ///   - primaryId: The ID that will remain the same
+  ///   - withId: The ID that will be merged into primaryId
+  /// - Returns: A SketchUpdate
   func merge(_ primaryId: String, withId: String) -> SketchUpdate<Cycle> {
     var updatesStaging = [Cycle]()
     // update our global initial state if necessary
@@ -151,7 +173,10 @@ internal final class Cycles: Sketch {
     return combineDuplicateCycles(updatedCycles: updatesStaging)
   }
 
-  // Takes a cluster associationId
+  /// Removes a state from all cycles
+  ///
+  /// - Parameter association: The state id to remove
+  /// - Returns: A SketchUpdate
   func remove(byAssociation association: String) -> SketchUpdate<Cycle> {
     var updatesStaging = [Cycle]()
     // check first to see if there are any to update
@@ -173,9 +198,10 @@ internal final class Cycles: Sketch {
 
   }
 
-  /*
-  Handles merging two cycles with the same sequences
-   */
+  /// Handles merging two cycles with the same sequences
+  ///
+  /// - Parameter updatedCycles: an ordered list of potential cycles containing sequential duplicates
+  /// - Returns: a SketchUpdate
   func combineDuplicateCycles(updatedCycles: [Cycle]) -> SketchUpdate<Cycle> {
     var update = SketchUpdate<Cycle>()
     var staging = updatedCycles
@@ -203,19 +229,58 @@ internal final class Cycles: Sketch {
 
   }
 
-  func getIncomplete() -> Cycle? {
-    return cycles.filter({ $0.closed == false }).first
+  /// Returns the partial cycle currently being built
+  ///
+  /// - Parameter endingWith: Optional(String) ensures that the rightMostId of the incomplete cycle matches an externally known state.
+  /// - Returns: Optional(cycle)
+  func getIncomplete(endingWith ending: String? = nil) -> Cycle? {
+    guard let incomplete = cycles.filter({ $0.closed == false }).first, incomplete.initialAssociation == self.initialAssociation else { return nil }
+    if let ending = ending {
+      if incomplete.rightMostId == ending {
+        return incomplete
+      }
+      return nil
+    }
+    return incomplete
   }
 
+  /// Finds all cycles that contain a known state
+  ///
+  /// - Parameter association: A known state ID
+  /// - Returns: An array of Cycle
   func find(byAssociation association: String) -> [Cycle] {
     return cycles.filter{ $0.states.contains(association) }
   }
 }
 
 extension Cycles {
-  func predictCycle() -> (current: Cycle, predicted: Cycle, likelihood: Double)? {
+
+  /// Returns a state ID of the next most likely state when currently on a partial cycle.
+  ///
+  /// - Parameter from: An Optional(from: String) of a known external state that the partial cycle should currently be stopped at. E.g. ending = "A" would allow a partial cycle of "home->X->A" but would return nil if the partial cycle was "home->X->A->B".
+  /// - Returns: A tuple of the predicted next state, stateId: String, and the likelihood (0.0->1.0) that this is the next state.
+  func getNext(fromState from: String? = nil) -> (stateId: String, likelihood: Double)? {
+    guard let data = predictCycle() else { return nil }
+    var rightMost = -1
+    for (index, value) in data.predicted.states.enumerated() {
+      // "-1" skips the final "home" match or all matches will go to complete cycle
+      if index < data.predicted.states.count - 1, data.current.states.contains(value) {
+        rightMost = index
+      }
+    }
+    if let next = data.predicted.states[safe: rightMost + 1] {
+      return (next, data.likelihood)
+    }
+    return (data.predicted.initialAssociation, data.likelihood)
+  }
+
+  /// Uses the current parital cycle to predict what the final cycle will be based on preveious observations.
+  ///
+  /// - Parameter ending: An Optional(ending: String) of a known external state that the partial cycle should currently be stopped at. E.g. ending = "A" would allow a partial cycle of "home->X->A" but would return nil if the partial cycle was "home->X->A->B".
+  /// - Returns: A tuple of current partial cycle, a predicted final cycle, and a likelihood (0.0 to 1.0) of the predicted cycle being correct. If there is no partial cycle (say, if the user is currently at Home), this will return nil
+  func predictCycle(endingWith ending: String? = nil) -> (current: Cycle, predicted: Cycle, likelihood: Double)? {
     guard
-      let current = getIncomplete(),
+      let current = getIncomplete(endingWith: ending),
       current.initialAssociation == self.initialAssociation,
       self.cycles.count > 1 // more than just our incomplete
     else { return nil }
