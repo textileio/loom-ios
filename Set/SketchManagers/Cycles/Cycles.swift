@@ -127,12 +127,22 @@ internal final class Cycles: Sketch {
         return primaryId
       })
       // in case it led to any back to backs, update
-      let deduped = updated.enumerated().flatMap { index, element in
+      var deduped: [String] = updated.enumerated().flatMap { index, element in
         return index > 0 && updated[index - 1] == element ? nil : element
       }
       // update cases where initial state id changes
       if cycle.initialAssociation == withId {
         cycle.initialAssociation = primaryId
+      } else if cycle.initialAssociation == primaryId {
+        // in case we had arrived home earlier in the cycle than recognized
+        var earlyStop: [String] = []
+        stop: for (index, element) in deduped.enumerated() {
+          earlyStop.append(element)
+          if element == primaryId && index != 0 {
+            break stop
+          }
+        }
+        deduped = earlyStop
       }
       cycle.states = deduped
       updatesStaging.append(cycle)
@@ -206,6 +216,7 @@ extension Cycles {
   func predictCycle() -> (current: Cycle, predicted: Cycle, likelihood: Double)? {
     guard
       let current = getIncomplete(),
+      current.initialAssociation == self.initialAssociation,
       self.cycles.count > 1 // more than just our incomplete
     else { return nil }
 
