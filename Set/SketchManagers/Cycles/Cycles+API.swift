@@ -50,9 +50,13 @@ extension Cycles {
      This is forward only, so will miss cases for
      now where your first stop is unknown, but the
      rest starts becoming known.
+
+     does a preliminary filter to only look at cyles that match our
+     partial cycle's part-of-week evidence (e.g. weekend or weekday)
      */
-    let sequenceComparisons: [(Cycle, Int)] = self.cycles.filter {
-      $0.id != current.id }.map{ ($0, zip(current.states,  $0.states).enumerated().filter { $1.0 == $1.1 }.count) }
+    let sequenceComparisons: [(Cycle, Int)] = self.cycles
+      .filter {$0.id != current.id && ((current.weekdays == true && $0.weekdays == true) || (current.weekends == true && $0.weekends == true)) }
+      .map{ ($0, zip(current.states,  $0.states).enumerated().filter { $1.0 == $1.1 }.count) }
 
     // first let's see if there are any Exact matches
     let exactPredictions: [Cycle] = sequenceComparisons.filter{ $0.1 == current.states.count }.map { $0.0 }

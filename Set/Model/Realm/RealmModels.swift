@@ -257,6 +257,8 @@ internal final class RealmCycle: Object {
   @objc dynamic var updated: Date = now
   @objc dynamic var created: Date = now
   @objc dynamic var start: Date = now
+  @objc dynamic var weekends: Bool = false
+  @objc dynamic var weekdays: Bool = false
 
   override static func primaryKey() -> String? {
     return "id"

@@ -214,6 +214,8 @@ extension Cycle: Persistable {
               duration: persisted.duration,
               closed: persisted.closed,
               updated: persisted.updated,
+              weekdays: persisted.weekdays,
+              weekends: persisted.weekends,
               id: persisted.id)
   }
 
@@ -228,6 +230,8 @@ extension Cycle: Persistable {
     model.closed = closed
     model.updated = updated
     model.created = created
+    model.weekends = weekends
+    model.weekdays = weekdays
     return model
   }
 

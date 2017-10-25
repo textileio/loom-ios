@@ -46,9 +46,14 @@ internal final class Cycle: Sketchable {
     self.closed = closed ?? false
     self.updated = updated ?? created
     self.created = created
+
+    /*
+      Weekends and weekdays are set to true
+      whenever a cycles has been _started_ in that
+      particular part of the week.
+    */
     self.weekdays = weekdays ?? false
     self.weekends = weekends ?? false
-
     if [1,7].contains(Calendar.current.component(.weekday, from: created)) {
       self.weekends = true
     } else {
@@ -56,7 +61,6 @@ internal final class Cycle: Sketchable {
     }
   }
   
-
   func insert(state: String, updated: Date, duration: Double? = nil) {
     self.updated = updated
     self.states.append(state)
