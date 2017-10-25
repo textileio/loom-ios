@@ -199,6 +199,43 @@ extension Transition: Persistable {
   }
 }
 
+extension Cycle: Persistable {
+
+  internal convenience init(persisted: RealmCycle) {
+    var states: [String]?
+    if let persistedStates = persisted.states,
+      let parsedStates = try? JSONSerialization.jsonObject(with: persistedStates, options: []) {
+      states = parsedStates as? [String]
+    }
+    self.init(initialAssociation: persisted.initialAssociation,
+              observations: persisted.observations,
+              states: states ?? [],
+              created: persisted.created,
+              duration: persisted.duration,
+              closed: persisted.closed,
+              updated: persisted.updated,
+              id: persisted.id)
+  }
+
+  internal var persistableRepresentation: RealmCycle {
+    let statesData: Data? = try? JSONSerialization.data(withJSONObject: states, options: [])
+    let model = RealmCycle()
+    model.id = id
+    model.initialAssociation = initialAssociation
+    model.observations = observations
+    model.states = statesData ?? Data()
+    model.duration = duration
+    model.closed = closed
+    model.updated = updated
+    model.created = created
+    return model
+  }
+
+  internal func delete(persisted: RealmCycle) {
+    persisted.realm?.delete(persisted)
+  }
+}
+
 extension Histogram: Persistable {
 
   internal convenience init(persisted: RealmHistogram) {

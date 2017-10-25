@@ -141,6 +141,7 @@ public class SetSDK {
   internal var transitionLogsSketch: TransitionLogs!
 
   internal var labelsSketch: Labels!
+  internal var cyclesSketch: Cycles!
 
   internal var wifiLocations: WifiLocations!
   internal var wifiLocationState: WifiLocationState!
@@ -572,6 +573,28 @@ public class SetSDK {
       .merge()
       .share()
 
+    // Updates the initialAssociation (home) of the Cycles
+    let cycleUpdates1 = homeWorkNeuralNet.state.asObservable()
+      .updateHome(cycles: cyclesSketch)
+
+    // Merges are tracked from GPS and Wifi location merges
+    let cycleUpdates2 = genericMerges
+      .syncMerges(to: cyclesSketch)
+
+    // Removals are at the individual cluster ID level
+    let cycleUpdates3 = placesUpdates
+      .syncRemovals(to: cyclesSketch)
+
+    // Additions come from known TripSummaries
+    let cycleUpdates4 = genericTrips
+      .updateSketch(cycles: cyclesSketch)
+      .share()
+
+    // Here are all our SketchUpdates
+    let cyclesSketchUpdates = Observable.of(cycleUpdates1, cycleUpdates2, cycleUpdates3, cycleUpdates4)
+      .merge()
+      .share()
+
     // 🍁
     // Captures updates from custom Tracked events
     let customEventsUpdates = customEventsSketch.sketchUpdates.share()
@@ -588,7 +611,8 @@ public class SetSDK {
       customEventsUpdates.map { _ in () },
       placesUpdates.map { _ in () },
       wifiLocationUpdates.map { _ in () },
-      labelsSketchUpdates.map { _ in () }
+      labelsSketchUpdates.map { _ in () },
+      cyclesSketchUpdates.map { _ in () }
     ]
 
     // 🍁 Subscribe to all leaf Observables 🍁
@@ -611,6 +635,9 @@ public class SetSDK {
 
       // Persist labels
       labelsSketchUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
+      // Persist cycles
+      cyclesSketchUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist wifiLocations
       wifiLocationUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -818,6 +845,11 @@ public class SetSDK {
     // Reload our place labels
     let labels: [Label] = realm.value?.objects(RealmLabel.self).map { Label(persisted: $0) } ?? []
     labelsSketch = Labels(labels: Set(labels))
+
+    // Reload our cycles, including any knownledge of our initialAssociation (home)
+    let home: String? = labels.filter{ $0.text == "home" }.map{ $0.association }.first
+    let cycles: Array<Cycle> = realm.value?.objects(RealmCycle.self).map { Cycle(persisted: $0) } ?? []
+    cyclesSketch = Cycles(initialAssociation: home, cycles: Set(cycles))
 
     let wifilocations: [WifiLocation] = realm.value?.objects(RealmWifiLocation.self).map { WifiLocation(persisted: $0) } ?? []
     wifiLocations = WifiLocations(wifiLocations: Set(wifilocations))

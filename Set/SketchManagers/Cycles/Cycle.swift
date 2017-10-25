@@ -33,16 +33,17 @@ internal final class Cycle: Sketchable {
     return id.hashValue
   }
 
-  init(initialAssociation: String, observations: Int = 0, states: [String] = [], start: Date, id: String? = nil) {
+  init(initialAssociation: String, observations: Int = 0, states: [String] = [], created: Date, duration: Double? = nil, closed: Bool? = nil, updated: Date? = nil, id: String? = nil) {
     self.id = id ?? UUID().uuidString
     self.initialAssociation = initialAssociation
     self.states = states
     self.observations = observations
-    self.duration = 0.0
-    self.closed = false
-    self.updated = start
-    self.created = start
+    self.duration = duration ?? 0.0
+    self.closed = closed ?? false
+    self.updated = updated ?? created
+    self.created = created
   }
+  
 
   func insert(state: String, updated: Date, duration: Double? = nil) {
     self.updated = updated

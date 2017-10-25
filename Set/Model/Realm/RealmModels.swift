@@ -16,6 +16,7 @@ let baseRealmConfig = Realm.Configuration(
     RealmPoint.self,
     RealmLabel.self,
     RealmPlace.self,
+    RealmCycle.self,
     RealmBin.self,
     RealmHistogram.self,
     RealmTransition.self,
@@ -236,6 +237,26 @@ internal final class RealmLabel: Object {
   @objc dynamic var association: String = ""
   @objc dynamic var updated: Date = now
   @objc dynamic var created: Date = now
+
+  override static func primaryKey() -> String? {
+    return "id"
+  }
+
+  override class func shouldIncludeInDefaultSchema() -> Bool {
+    return false
+  }
+}
+
+internal final class RealmCycle: Object {
+  @objc dynamic var id: String = ""
+  @objc dynamic var initialAssociation: String = ""
+  @objc dynamic var states: Data?
+  @objc dynamic var observations: Int = 0
+  @objc dynamic var duration: Double = 0.0
+  @objc dynamic var closed: Bool = false
+  @objc dynamic var updated: Date = now
+  @objc dynamic var created: Date = now
+  @objc dynamic var start: Date = now
 
   override static func primaryKey() -> String? {
     return "id"

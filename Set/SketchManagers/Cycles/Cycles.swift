@@ -61,7 +61,7 @@ internal final class Cycles: Sketch {
     }
 
     // Create a new incomplete transition to work from
-    let newCycle: Cycle = Cycle(initialAssociation: initialAssociation, observations: 1, states: [initialAssociation], start: input.dwellEndTimestamp ?? input.rightStart.addingTimeInterval(-1 * input.tripDuration))
+    let newCycle: Cycle = Cycle(initialAssociation: initialAssociation, observations: 1, states: [initialAssociation], created: input.dwellEndTimestamp ?? input.rightStart.addingTimeInterval(-1 * input.tripDuration))
 
     // add our first transition
     newCycle.insert(state: input.rightId, updated: input.rightStart)
