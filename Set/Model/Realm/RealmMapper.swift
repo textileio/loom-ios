@@ -515,11 +515,11 @@ extension GPSDwellSummary: Persistable {
   }
 }
 
-extension WifiVisitsEvent: Persistable {
+extension WifiVisitEvent: Persistable {
 
   internal init(persisted: RealmWifiVisitsEvent) {
-    var action: VisitsAction
-    if persisted.event == VisitsAction.arriveValue {
+    var action: VisitAction
+    if persisted.event == VisitAction.arriveValue {
       action = .arrive(time: persisted.timestamp)
     } else {
       action = .depart(arrivalTime: persisted.secondaryTimestamp, departureTime: persisted.timestamp)
@@ -529,7 +529,7 @@ extension WifiVisitsEvent: Persistable {
 
   internal var persistableRepresentation: RealmWifiVisitsEvent {
     let model = RealmWifiVisitsEvent()
-    model.id = id
+//    model.id = id
     model.bssid = bssid
     model.ssid = ssid
     model.event = action.eventType
@@ -623,7 +623,7 @@ extension ActivityRecord: Persistable {
   }
 }
 
-extension LocationState.State: Persistable {
+extension GPSLocationState.State: Persistable {
 
   internal init(persisted: RealmState) {
     switch persisted.type {

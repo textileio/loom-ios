@@ -1,32 +1,42 @@
 import CoreLocation
 
-// TODO: Review public status of this and other objects. Don't think this needs to be public.
-
-internal enum PointType: String {
+internal enum GPSPointType: String {
   case arrival
   case departure
   case trip
   case unknown
 }
 
-internal struct Point {
+internal struct GPSPoint {
   let id: String
   let recordTime: Date
-  let type: PointType
+  let type: GPSPointType
   let location: CLLocation
   let secondaryTimestamp: Date?
 
-  var hashValue: Int {
-    return id.hashValue
-  }
-
-  init(id: String = UUID().uuidString, recordTime: Date = now, type: PointType, location: CLLocation, secondaryTimestamp: Date? = nil) {
+  init(id: String = UUID().uuidString, recordTime: Date = now, type: GPSPointType, location: CLLocation, secondaryTimestamp: Date? = nil) {
     self.id = id
     self.recordTime = recordTime
     self.type = type
     self.location = location
     self.secondaryTimestamp = secondaryTimestamp
   }
+
+  func toVisitsEvent() -> GPSVisitEvent? {
+    let action: VisitAction
+    switch type {
+    case .arrival:
+      action = .arrive(time: location.timestamp)
+    case .departure:
+      action = .depart(arrivalTime: secondaryTimestamp, departureTime: location.timestamp)
+    default:
+      return nil
+    }
+    return GPSVisitEvent(action: action, coordinate: location.coordinate, horizontalAccuracy: location.horizontalAccuracy)
+  }
+}
+
+extension GPSPoint {
 
   init?(json: [String: Any]?) {
     guard let json = json,
@@ -39,7 +49,7 @@ internal struct Point {
     self.recordTime = Date(millisecondsSince1970: recordTime)
     guard let coordinates = data["location"] as? [Double],
           let typeRaw = data["type"] as? String,
-          let type = PointType(rawValue: typeRaw),
+          let type = GPSPointType(rawValue: typeRaw),
           let altitude = data["altitude"] as? Double,
           let horizontalAccuracy = data["horizontal_accuracy"] as? Double,
           let verticalAccuracy = data["vertical_accuracy"] as? Double,

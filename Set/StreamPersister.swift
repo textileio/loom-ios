@@ -41,11 +41,11 @@ internal enum StreamType: String {
 internal struct StreamRequest {
   let applicationStates: [ApplicationState]
   let batteryStates: [BatteryState]
-  let gpsEvents: [Point]
-  let wifiEvents: [WifiVisitsEvent]
+  let gpsEvents: [GPSPoint]
+  let wifiEvents: [WifiVisitEvent]
   let activityRecords: [ActivityRecord]
 
-  init(applicationStates: [ApplicationState] = [], batteryStates: [BatteryState] = [], gpsEvents: [Point] = [], wifiEvents: [WifiVisitsEvent] = [], activityRecords: [ActivityRecord] = []) {
+  init(applicationStates: [ApplicationState] = [], batteryStates: [BatteryState] = [], gpsEvents: [GPSPoint] = [], wifiEvents: [WifiVisitEvent] = [], activityRecords: [ActivityRecord] = []) {
     self.applicationStates = applicationStates
     self.batteryStates = batteryStates
     self.gpsEvents = gpsEvents
@@ -94,7 +94,7 @@ extension BatteryState: Streamable {
   }
 }
 
-extension Point: Streamable {
+extension GPSPoint: Streamable {
   var streamType: StreamType { return .gpsEvent }
   var streamId: String { return id }
   var streamTimestamp: Date { return recordTime }
@@ -117,7 +117,7 @@ extension Point: Streamable {
   }
 }
 
-extension WifiVisitsEvent: Streamable {
+extension WifiVisitEvent: Streamable {
   var streamType: StreamType { return .wifiEvent }
   var streamId: String { return id }
   var streamTimestamp: Date { return action.primaryTimestamp }

@@ -1,13 +1,10 @@
 import Foundation
 import CoreMotion
 
-internal final class ProductionActivityRecordProvider: ActivityRecordProvider {
+internal final class ActivityRecordsProvider: Provider {
+  typealias T = ActivityRecord
 
-  var activityRecords: [ActivityRecord] = []
-
-  lazy private(set) var updates: Observable<[ActivityRecord]> = self.updatesSubject.asObservable()
-
-  private let updatesSubject = PublishSubject<[ActivityRecord]>()
+  private(set) var activities: [ActivityRecord] = []
 
   private let activityManager = CMMotionActivityManager()
 
@@ -25,8 +22,14 @@ internal final class ProductionActivityRecordProvider: ActivityRecordProvider {
 
   private let launchDate = now
 
-  func update() {
-    query()
+  init(activities: [ActivityRecord] = []) {
+    self.activities = activities
+  }
+
+  func getLatest(completion: @escaping (ActivityRecord?) -> ()) {
+    query {
+      completion(self.activities.last)
+    }
   }
 
   func queryActivityStarting(from start: Date, to end: Date, forceUpdate: Bool = false, withHandler handler: @escaping (ArraySlice<ActivityRecord>) -> Void) {
@@ -43,20 +46,20 @@ internal final class ProductionActivityRecordProvider: ActivityRecordProvider {
     guard start <= end else {
       return []
     }
-    guard let startIndex: Int = self.activityRecords.index(where: { record in
+    guard let startIndex: Int = self.activities.index(where: { record in
       record.timestamp >= start
     }) else {
       return []
     }
-    let endIndex: Int = self.activityRecords.index(where: { record in
+    let endIndex: Int = self.activities.index(where: { record in
       record.timestamp > end
-    }) ?? self.activityRecords.count - 1
+    }) ?? self.activities.count - 1
 
-    let endRecord = activityRecords[endIndex]
+    let endRecord = activities[endIndex]
     if end >= endRecord.timestamp {
-      return self.activityRecords[startIndex...endIndex]
+      return self.activities[startIndex...endIndex]
     } else {
-      return self.activityRecords[startIndex..<endIndex]
+      return self.activities[startIndex..<endIndex]
     }
   }
 
@@ -66,7 +69,7 @@ internal final class ProductionActivityRecordProvider: ActivityRecordProvider {
       return
     }
     dispatchQueue.async { [unowned self] in
-      let start = self.activityRecords.last?.timestamp.addingTimeInterval(1) ?? self.launchDate
+      let start = self.activities.last?.timestamp.addingTimeInterval(1) ?? self.launchDate
       let end = now
       self.activityManager.queryActivityStarting(from: start, to: end, to: self.resultsHanderQueue) { activities, error in
         defer {
@@ -74,8 +77,7 @@ internal final class ProductionActivityRecordProvider: ActivityRecordProvider {
         }
         guard error == nil, let activities = activities else { return }
         let newActivities = activities.map { $0.toActivityRecord() }
-        self.updatesSubject.onNext(newActivities)
-        self.activityRecords.append(contentsOf: newActivities)
+        self.activities.append(contentsOf: newActivities)
         self.purge()
       }
       self.semaphore.wait()
@@ -84,26 +86,11 @@ internal final class ProductionActivityRecordProvider: ActivityRecordProvider {
   }
 
   private func purge() {
-    guard let index: Int = activityRecords.index(where: { record in
+    guard let index: Int = activities.index(where: { record in
       record.timestamp >= now.addingTimeInterval(keepInterval)
     }) else {
       return
     }
-    activityRecords.removeSubrange(0..<index)
-  }
-}
-
-internal extension CMMotionActivity {
-  func toActivityRecord() -> ActivityRecord {
-    return ActivityRecord(
-      stationary: stationary,
-      walking: walking,
-      running: running,
-      automotive: automotive,
-      cycling: cycling,
-      unknown: unknown,
-      timestamp: startDate,
-      confidence: confidence
-    )
+    activities.removeSubrange(0..<index)
   }
 }

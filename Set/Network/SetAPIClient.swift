@@ -19,7 +19,7 @@ internal final class SetAPIClient {
         TokenData.instance.set(token: token, forScope: .client)
       })
   }
-  
+
   func registerUser() -> Observable<Token> {
     return configuration.network.request(.registerUser(clientId: configuration.clientId, userId: configuration.userId))
       .filterSuccessfulStatusCodes()
@@ -28,7 +28,7 @@ internal final class SetAPIClient {
         TokenData.instance.set(token: token, forScope: .user)
       })
   }
-  
+
   func createUser() -> Observable<Token> {
     return configuration.network.request(.createUser(clientId: configuration.clientId))
       .filterSuccessfulStatusCodes()
@@ -43,7 +43,7 @@ internal final class SetAPIClient {
       .filterSuccessfulStatusCodes()
       .map { _ in return }
   }
-  
+
   func refreshToken(_ token: Token, forScope scope: TokenScope) -> Observable<Token> {
     return configuration.network.request(.refreshToken(expiredToken: token.accessToken, refreshToken: token.refreshToken))
       .filterSuccessfulStatusCodes()

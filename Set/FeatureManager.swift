@@ -11,29 +11,29 @@ internal final class FeatureManager: Updatable {
     self.state = FeatureState(instance: instance)
   }
 
-  func update() {
-    state.update(getInput())
+  func update(withTick tick: Tick) {
+    state.update(getInput(withTick: tick))
   }
 
-  func getInput() -> FeatureProducerInput {
+  func getInput(withTick tick: Tick) -> FeatureProducerInput {
     var place: CurrentPlace?
     var trip: CurrentTrip?
 
     // First, check location-enabled place and trip
     if instance.locationEnabled.value {
-      switch instance.locationState.currentState.value {
+      switch instance.gpsLocationState.currentState {
 
       case .place(let cluster, let begin, _):
         let labels = instance.labelsSketch.find(byAssociation: cluster.id).map { $0.text }
         place = CurrentPlace(id: cluster.id,
                              start: begin,
-                             duration: instance.locationState.currentState.value.duration,
+                             duration: instance.gpsLocationState.currentState.duration,
                              location: CLLocationCoordinate2D(latitude: cluster.median[1],
                                                               longitude: cluster.median[0]),
                              labels: labels)
 
       case .trip(let begin, let from, _):
-        let mode = TripMode(rawValue: instance.locationState.tripMonitor.pimaryMode.description)
+        let mode = TripMode(rawValue: instance.gpsLocationState.tripMonitor.pimaryMode.description)
         let startLabels = instance.labelsSketch.find(byAssociation: from.id).map { $0.text }
         var endId: String?
         var end: DatePrediction?
@@ -50,8 +50,8 @@ internal final class FeatureManager: Updatable {
         }
         trip = CurrentTrip(startId: from.id,
                            start: begin,
-                           duration: instance.locationState.currentState.value.duration,
-                           distance: instance.locationState.tripMonitor.distance,
+                           duration: instance.gpsLocationState.currentState.duration,
+                           distance: instance.gpsLocationState.tripMonitor.distance,
                            mode: mode,
                            startLocation: CLLocationCoordinate2D(latitude: from.median[1],
                                                                  longitude: from.median[0]),
@@ -67,7 +67,7 @@ internal final class FeatureManager: Updatable {
 
       // Fallback to wifi-based place and trip
     } else {
-      switch instance.wifiLocationState.currentState.value {
+      switch instance.wifiLocationState.currentState {
 
       case .place(let location, let begin, _):
         var coordinate: CLLocationCoordinate2D?
@@ -78,7 +78,7 @@ internal final class FeatureManager: Updatable {
         let labels = instance.labelsSketch.find(byAssociation: location.id).map { $0.text }
         place = CurrentPlace(id: location.id,
                              start: begin,
-                             duration: instance.wifiLocationState.currentState.value.duration,
+                             duration: instance.wifiLocationState.currentState.duration,
                              location: coordinate,
                              labels: labels)
 
@@ -91,7 +91,7 @@ internal final class FeatureManager: Updatable {
         let startLabels = instance.labelsSketch.find(byAssociation: from.id).map { $0.text }
         trip = CurrentTrip(startId: from.id,
                            start: begin,
-                           duration: instance.wifiLocationState.currentState.value.duration,
+                           duration: instance.wifiLocationState.currentState.duration,
                            startLocation: coordinate,
                            startLabels: startLabels)
 
@@ -149,11 +149,11 @@ internal final class FeatureManager: Updatable {
     // Forcing a query won't work either since that method is async.
     // #287
     return FeatureProducerInput(date: now,
-                                applicationState: instance.configuration.applicationStateProvider.state.value,
-                                batteryState: instance.configuration.batteryStateProvider.state.value,
-                                gpsLocationState: instance.locationState.currentState.value,
-                                wifiLocationState: instance.wifiLocationState.currentState.value,
-                                activity: instance.configuration.activityRecordProvider.activityRecords.last,
+                                applicationState: tick.applicationState,
+                                batteryState: tick.batteryState,
+                                gpsLocationState: instance.gpsLocationState.currentState,
+                                wifiLocationState: instance.wifiLocationState.currentState,
+                                activity: tick.activityRecord,
                                 place: place,
                                 trip: trip,
                                 homeCycle: homeCycle,

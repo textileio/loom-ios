@@ -1,7 +1,7 @@
 import Foundation
 import CoreLocation
 
-internal final class TripMonitor {
+internal final class GPSTripMonitor {
 
   var distance: CLLocationDistance {
     return route.enumerated().reduce(CLLocationDistance(0)) { distance, offsetAndElement in
@@ -14,7 +14,8 @@ internal final class TripMonitor {
   var pimaryMode: ActivityType {
     let results = activities
       .filter { $0.hasKnownType }
-      .enumerated().reduce([ActivityType : TimeInterval]()) { results, offsetAndElement in
+      .enumerated()
+      .reduce([ActivityType : TimeInterval]()) { results, offsetAndElement in
         var results = results
         let nextOffset = offsetAndElement.offset + 1
         // FIXME: The last activity duration is calculated relative to the current time. Since 
@@ -45,15 +46,15 @@ internal final class TripMonitor {
     return now.timeIntervalSince(startTime)
   }
 
-  private let routeProvider: RouteProvider
-  private let activityRecordProvider: ActivityRecordProvider
+  private let routeProvider: GPSRouteManager
+  private let activityRecordProvider: ActivityRecordsProvider
 
-  var route: [Point] = []
+  var route: [GPSPoint] = []
   var activities: [ActivityRecord] = []
 
   private var disposeBag = DisposeBag()
 
-  init(routeProvider: RouteProvider, activityRecordProvider: ActivityRecordProvider) {
+  init(routeProvider: GPSRouteManager, activityRecordProvider: ActivityRecordsProvider) {
     self.routeProvider = routeProvider
     self.activityRecordProvider = activityRecordProvider
   }
@@ -62,7 +63,7 @@ internal final class TripMonitor {
     stop()
   }
 
-  func start(withPoint point: Point? = nil, withRoute route: [Point] = [], withActivities activities: [ActivityRecord] = []) {
+  func start(withPoint point: GPSPoint? = nil, withRoute route: [GPSPoint] = [], withActivities activities: [ActivityRecord] = []) {
     // TODO: Revist this post-CoreData rewrite (route and activities will come from stored LocationState.trip)
     // point -> new point not yet stored in realm
     //       -> will be passed to routeProvider which will publish it

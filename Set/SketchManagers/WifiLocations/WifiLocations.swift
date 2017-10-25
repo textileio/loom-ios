@@ -42,14 +42,17 @@ internal final class WifiLocations: Sketch {
     return update.distinct()
   }
 
-  func pair(first: WifiRecord, second: WifiRecord) -> SketchUpdate<WifiLocation> {
+  func pair(records: (WifiRecord, WifiRecord)?) -> SketchUpdate<WifiLocation> {
     var update = SketchUpdate<WifiLocation>()
-    guard
-      let first = find(byBSSID: first.bssid),
-      let second = find(byBSSID: second.bssid),
-      second.id != first.id, // already recorded
-      (first.clusterId == nil || second.clusterId == nil) // always defer to location
-      else { return update }
+    guard let records = records else {
+      return update
+    }
+    guard let first = find(byBSSID: records.0.bssid),
+          let second = find(byBSSID: records.1.bssid),
+          second.id != first.id, // already recorded
+          (first.clusterId == nil || second.clusterId == nil) else { // always defer to location
+      return update
+    }
 
     let parent = second.clusterId != nil ? second : first
     let childCandidate = second.clusterId != nil ? first : second
