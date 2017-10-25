@@ -13,6 +13,10 @@ internal final class Cycle: Sketchable {
   var updated:              Date
   let created:              Date
 
+  // probably a temporary method of improving predictions
+  var weekends:             Bool
+  var weekdays:             Bool
+
   let id: String
 
   /*
@@ -33,7 +37,7 @@ internal final class Cycle: Sketchable {
     return id.hashValue
   }
 
-  init(initialAssociation: String, observations: Int = 0, states: [String] = [], created: Date, duration: Double? = nil, closed: Bool? = nil, updated: Date? = nil, id: String? = nil) {
+  init(initialAssociation: String, observations: Int = 0, states: [String] = [], created: Date, duration: Double? = nil, closed: Bool? = nil, updated: Date? = nil, weekdays: Bool? = nil, weekends: Bool? = nil, id: String? = nil) {
     self.id = id ?? UUID().uuidString
     self.initialAssociation = initialAssociation
     self.states = states
@@ -42,6 +46,14 @@ internal final class Cycle: Sketchable {
     self.closed = closed ?? false
     self.updated = updated ?? created
     self.created = created
+    self.weekdays = weekdays ?? false
+    self.weekends = weekends ?? false
+
+    if [1,7].contains(Calendar.current.component(.weekday, from: created)) {
+      self.weekends = true
+    } else {
+      self.weekdays = true
+    }
   }
   
 

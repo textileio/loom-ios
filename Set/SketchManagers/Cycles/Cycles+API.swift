@@ -1,0 +1,135 @@
+import Foundation
+
+extension Cycles {
+
+  /// Returns a state ID of the next most likely state when currently on a partial cycle.
+  ///
+  /// - Parameter from: An Optional(from: String) of a known external state that the partial cycle should currently be stopped at. E.g. ending = "A" would allow a partial cycle of "home->X->A" but would return nil if the partial cycle was "home->X->A->B".
+  /// - Returns: A tuple of the predicted next state, stateId: String, and the likelihood (0.0->1.0) that this is the next state.
+  func getNext(fromState from: String? = nil) -> (stateId: String, likelihood: Double)? {
+    guard let allNext = getAllNext(fromState: from), let next = allNext.states.first else {return nil}
+    return (stateId: next, likelihood: allNext.likelihood)
+  }
+
+  /// Returns an ordered array of state Ids that are the remainder of the sequence to get back to initialAssociation
+  ///
+  /// - Parameter from: An Optional(from: String) of a known external state that the partial cycle should currently be stopped at. E.g. ending = "A" would allow a partial cycle of "home->X->A" but would return nil if the partial cycle was "home->X->A->B".
+  /// - Returns: An ordered Array<String> where each element represents the sequential next steps in the cycle
+  func getAllNext(fromState from: String? = nil) -> (states: [String], likelihood: Double)? {
+    guard let data = predictCycle() else { return nil }
+    var rightMost = -1
+    for (index, value) in data.predicted.states.enumerated() {
+      // "-1" skips the final "home" match or all matches will go to complete cycle
+      if index < data.predicted.states.count - 1, data.current.states.contains(value) {
+        rightMost = index
+      }
+    }
+    let startIndex = rightMost + 1
+    if data.predicted.states.startIndex <= startIndex && startIndex <= data.predicted.states.endIndex {
+      return (Array(data.predicted.states[startIndex...]), data.likelihood)
+    }
+    return nil
+  }
+
+  /// Uses the current parital cycle to predict what the final cycle will be based on preveious observations.
+  ///
+  /// - Parameter ending: An Optional(ending: String) of a known external state that the partial cycle should currently be stopped at. E.g. ending = "A" would allow a partial cycle of "home->X->A" but would return nil if the partial cycle was "home->X->A->B".
+  /// - Returns: A tuple of current partial cycle, a predicted final cycle, and a likelihood (0.0 to 1.0) of the predicted cycle being correct. If there is no partial cycle (say, if the user is currently at Home), this will return nil
+  func predictCycle(endingWith ending: String? = nil) -> (current: Cycle, predicted: Cycle, likelihood: Double)? {
+    guard
+      let current = getIncomplete(endingWith: ending),
+      current.initialAssociation == self.initialAssociation,
+      self.cycles.count > 1 // more than just our incomplete
+      else { return nil }
+
+    let total = Double(self.cycles.reduce(0, {$0 + $1.observations}) - 1) // minus our partial
+
+    /*
+     This looks at all cycles and just compares how
+     much of the sequence overlaps.
+     This is forward only, so will miss cases for
+     now where your first stop is unknown, but the
+     rest starts becoming known.
+     */
+    let sequenceComparisons: [(Cycle, Int)] = self.cycles.filter {
+      $0.id != current.id }.map{ ($0, zip(current.states,  $0.states).enumerated().filter { $1.0 == $1.1 }.count) }
+
+    // first let's see if there are any Exact matches
+    let exactPredictions: [Cycle] = sequenceComparisons.filter{ $0.1 == current.states.count }.map { $0.0 }
+
+    if exactPredictions.count > 0 {
+      /*
+       If there are exacts, let's calculate their P and sort
+
+       Probability is calculated as
+       c1 = current cycle
+       c2 = compared to cycle
+
+       in these cases, we see that c1 is an exact replica of c2
+       up to this point. so,
+
+       p = (c1 state count / c2 state count) *
+       (times we've seen c2 / all cycles we've seen)
+       /
+       (all other cycles we are exact replicas of / all cycles)
+       */
+
+      let sortedExacts: [(Cycle, Double)] = exactPredictions.map {c -> (Cycle, Double) in
+        let step1: Double = (Double(current.states.count) / Double(c.states.count))
+        let step2: Double = (Double(c.observations) / total)
+        let step3: Double = (Double(exactPredictions.count) / total)
+        let prob: Double = step1 * step2 / step3
+        return (c, prob)
+        }.sorted(by: {$0.1 > $1.1})
+
+      // finally, let's just return the best one
+      if let best = sortedExacts.first {
+        return (current: current, predicted: best.0, likelihood: best.1)
+      }
+    } else {
+      /*
+       No exact replicas up to this point, so we swtich up our method.
+       Here, let's look for known cycles that capture all the
+       states we have seen in our working cycle so far, but
+       maybe different orders
+       */
+      let setCounts: [(Cycle, Int, Int)] = sequenceComparisons.map{ (cycle, i) -> (Cycle, Int, Int) in
+        var uncommon = current.states
+        for id in cycle.states {
+          if let ix = uncommon.index(of: id) {
+            uncommon.remove(at: ix)
+          }
+        }
+        return (cycle, i, current.states.count - uncommon.count)
+      }
+
+      let sorted: [(Cycle, Double)] = setCounts.map {(c, i, u) -> (Cycle, Double) in
+        /*
+         No exacts, so P is a bit different
+
+         c1 = current cycle
+         c2 = compared to cycle
+
+         p = (c1 state count / c2 state count) *
+         (shared seen states / c2 state count) *
+         (correct sequence states / c2 state count
+         (times we've seen c2 / all cycles we've seen)
+         /
+         (all other cycles we are exact replicas of / all cycles)
+         */
+        let step0: Double = (Double(current.states.count) / Double(c.states.count))
+        let step1: Double = (Double(u - 1) / Double(current.states.count - 1))
+        let step2: Double = (Double(i) / Double(c.states.count))
+        let step3: Double = (Double(c.observations) / total)
+        let prob: Double = step0 * step1 * step2 * step3 / (1.0 / total)
+        return (c, prob)
+        }.sorted(by: {$0.1 > $1.1})
+
+      // finally, let's just return the best one
+      if let best = sorted.first {
+        return (current: current, predicted: best.0, likelihood: best.1)
+      }
+    }
+    return nil
+  }
+}
