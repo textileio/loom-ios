@@ -195,7 +195,7 @@ internal final class Transitions: Sketch {
       transitions.insert(assoc)
       update.added.insert(assoc)
     }
-    count += 1
+    self.count += 1
     return update.distinct()
   }
 
@@ -282,6 +282,7 @@ internal final class Transitions: Sketch {
       .filter { $0.leftId == state || $0.rightId == state }
       .forEach { transition in
         if let removed = transitions.remove(transition) {
+          self.count -= removed.count
           update.removed.insert(removed)
         }
       }
