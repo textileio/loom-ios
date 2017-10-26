@@ -208,6 +208,7 @@ internal final class Cycles: Sketch {
     for (index, cycle) in staging.enumerated() {
       // if it existed, updated the counts of the existing and drop the current
       if let existing = cycles.filter({ $0.sequenceId == cycle.sequenceId && $0.id != cycle.id }).first {
+        existing.offsets = cycle.offsets
         existing.observations += cycle.observations
         existing.closed = true ? cycle.closed == true : existing.closed
         existing.updated = [existing.updated, cycle.updated].max() ?? existing.updated

@@ -251,6 +251,7 @@ internal final class RealmCycle: Object {
   @objc dynamic var id: String = ""
   @objc dynamic var initialAssociation: String = ""
   @objc dynamic var states: Data?
+  @objc dynamic var offsets: Data?
   @objc dynamic var observations: Int = 0
   @objc dynamic var duration: Double = 0.0
   @objc dynamic var closed: Bool = false

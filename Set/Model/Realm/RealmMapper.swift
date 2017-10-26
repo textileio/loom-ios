@@ -207,9 +207,15 @@ extension Cycle: Persistable {
       let parsedStates = try? JSONSerialization.jsonObject(with: persistedStates, options: []) {
       states = parsedStates as? [String]
     }
+    var offsets: [Double]?
+    if let persistedOffsets = persisted.offsets,
+      let parsedOffsets = try? JSONSerialization.jsonObject(with: persistedOffsets, options: []) {
+      offsets = parsedOffsets as? [Double]
+    }
     self.init(initialAssociation: persisted.initialAssociation,
               observations: persisted.observations,
               states: states ?? [],
+              offsets: offsets ?? [],
               created: persisted.created,
               duration: persisted.duration,
               closed: persisted.closed,
@@ -221,11 +227,13 @@ extension Cycle: Persistable {
 
   internal var persistableRepresentation: RealmCycle {
     let statesData: Data? = try? JSONSerialization.data(withJSONObject: states, options: [])
+    let offsetsData: Data? = try? JSONSerialization.data(withJSONObject: offsets, options: [])
     let model = RealmCycle()
     model.id = id
     model.initialAssociation = initialAssociation
     model.observations = observations
     model.states = statesData ?? Data()
+    model.offsets = offsetsData ?? Data()
     model.duration = duration
     model.closed = closed
     model.updated = updated
