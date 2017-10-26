@@ -4,7 +4,7 @@ internal enum SetAPI {
   case registerClient(clientId: String, clientSecret: String, bundleId: String)
   case registerUser(clientId: String, userId: String)
   case createUser(clientId: String)
-  case registerDeviceToken(clientId: String, userId: String, deviceToken: String)
+  case updateUserInfo(clientId: String, userId: String, deviceToken: String?, userName: String?)
   case refreshToken(expiredToken: String, refreshToken: String)
   case getContextHandlers(clientId: String, userId: String)
   case uploadContextEvents(clientId: String, userId: String, eventsJSON: [[String : Any]])
@@ -30,8 +30,8 @@ extension SetAPI {
       return "/applications/register"
     case .registerUser(let clientId, _), .createUser(let clientId):
       return "/applications/\(clientId)/users/register"
-    case .registerDeviceToken(let clientId, let userId, _):
-      return "/applications/\(clientId)/users/\(userId)/deviceToken"
+    case .updateUserInfo(let clientId, let userId, _, _):
+      return "/applications/\(clientId)/users/\(userId)/userInfo"
     case .refreshToken:
       return "/auth/access_token"
     case .getContextHandlers(let clientId, let userId):
@@ -49,7 +49,7 @@ extension SetAPI {
 
   var method: HTTPMethod {
     switch self {
-    case .registerUser, .registerDeviceToken, .uploadContextEvents, .uploadStreamData:
+    case .registerUser, .updateUserInfo, .uploadContextEvents, .uploadStreamData:
       return .put
     case .registerClient, .createUser, .refreshToken, .uploadSyncActions:
       return .post
@@ -72,10 +72,15 @@ extension SetAPI {
       ]
     case .createUser:
       return nil
-    case .registerDeviceToken(_, _, let deviceToken):
-      return [
-        "deviceToken": deviceToken
-      ]
+    case .updateUserInfo(_, _, let deviceToken, let userName):
+      var paramaters: [String : Any] = [:]
+      if let token = deviceToken {
+        paramaters["deviceToken"] = token
+      }
+      if let name = userName {
+        paramaters["userName"] = name
+      }
+      return paramaters
     case .refreshToken(let expiredToken, let refreshToken):
       return [
         "access_token" : expiredToken,
@@ -121,7 +126,7 @@ extension SetAPI {
       return .none
     case .registerUser, .createUser:
       return .client
-    case .registerDeviceToken, .uploadContextEvents, .getContextHandlers, .uploadStreamData, .getStreamData, .uploadSyncActions:
+    case .updateUserInfo, .uploadContextEvents, .getContextHandlers, .uploadStreamData, .getStreamData, .uploadSyncActions:
       return .user
     default:
       return .none

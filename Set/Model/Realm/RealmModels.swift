@@ -120,6 +120,7 @@ internal final class RealmUserInfo: Object {
   @objc dynamic var deviceToken: String?
   @objc dynamic var lastSeen: Date?
   @objc dynamic var motionActivityEnabled = false
+  @objc dynamic var userName: String?
 
   override static func primaryKey() -> String? {
     return "key"
