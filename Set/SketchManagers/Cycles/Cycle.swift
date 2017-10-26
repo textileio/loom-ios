@@ -2,22 +2,22 @@ import Foundation
 
 internal final class Cycle: Sketchable {
   // state id of the start/end of the cycle
-  var initialAssociation:   String
+  var initialAssociation: String
   // an array of strictly ordered transitions IDs
-  var states:               [String]
+  var states: [String]
   // Time offsets from the lefthand state departure
-  var offsets:              [Double]
+  var offsets: [Double]
   // count of how many times we've seen this cycle
-  var observations:         Int
+  var observations: Int
   // Has the cycle been closed (returned back to initialAssociation)
-  var duration:             Double
-  var closed:               Bool
-  var updated:              Date
-  let created:              Date
+  var duration: Double
+  var closed: Bool
+  var updated: Date
+  let created: Date
 
   // probably a temporary method of improving predictions
-  var weekends:             Bool
-  var weekdays:             Bool
+  var weekends: Bool
+  var weekdays: Bool
 
   let id: String
 

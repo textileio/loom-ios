@@ -848,7 +848,7 @@ public class SetSDK {
 
     // Reload our cycles, including any knownledge of our initialAssociation (home)
     let home: String? = labels.filter{ $0.text == "home" }.map{ $0.association }.first
-    let cycles: Array<Cycle> = realm.value?.objects(RealmCycle.self).map { Cycle(persisted: $0) } ?? []
+    let cycles: [Cycle] = realm.value?.objects(RealmCycle.self).map { Cycle(persisted: $0) } ?? []
     cyclesSketch = Cycles(initialAssociation: home, cycles: Set(cycles))
 
     let wifilocations: [WifiLocation] = realm.value?.objects(RealmWifiLocation.self).map { WifiLocation(persisted: $0) } ?? []
