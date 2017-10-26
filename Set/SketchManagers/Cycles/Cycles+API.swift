@@ -15,7 +15,7 @@ extension Cycles {
   ///
   /// - Parameter from: An Optional(from: String) of a known external state that the partial cycle should currently be stopped at. E.g. ending = "A" would allow a partial cycle of "home->X->A" but would return nil if the partial cycle was "home->X->A->B".
   /// - Returns: An ordered Array<String> where each element represents the sequential next steps in the cycle
-  func getAllNext(fromState from: String? = nil) -> (states: [String], likelihood: Double)? {
+  func getAllNext(fromState from: String? = nil) -> (states: [String], offsets: [Double], likelihood: Double)? {
     guard let data = predictCycle() else { return nil }
     var rightMost = -1
     for (index, value) in data.predicted.states.enumerated() {
@@ -26,7 +26,9 @@ extension Cycles {
     }
     let startIndex = rightMost + 1
     if data.predicted.states.startIndex <= startIndex && startIndex <= data.predicted.states.endIndex {
-      return (Array(data.predicted.states[startIndex...]), data.likelihood)
+      // remove part of cycle that has already happened
+      var offsets = Array(data.predicted.states[startIndex...]).map { $0 - data.predicted.states[startIndex - 1]}
+      return (Array(data.predicted.states[startIndex...]), offsets, data.likelihood)
     }
     return nil
   }

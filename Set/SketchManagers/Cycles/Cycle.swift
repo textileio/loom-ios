@@ -4,7 +4,9 @@ internal final class Cycle: Sketchable {
   // state id of the start/end of the cycle
   var initialAssociation:   String
   // an array of strictly ordered transitions IDs
-  var states:          [String]
+  var states:               [String]
+  // Time offsets from the lefthand state departure
+  var offsets:              [Double]
   // count of how many times we've seen this cycle
   var observations:         Int
   // Has the cycle been closed (returned back to initialAssociation)
@@ -37,10 +39,11 @@ internal final class Cycle: Sketchable {
     return id.hashValue
   }
 
-  init(initialAssociation: String, observations: Int = 0, states: [String] = [], created: Date, duration: Double? = nil, closed: Bool? = nil, updated: Date? = nil, weekdays: Bool? = nil, weekends: Bool? = nil, id: String? = nil) {
+  init(initialAssociation: String, observations: Int = 0, states: [String] = [], offsets: [Double] = [0.0], created: Date, duration: Double? = nil, closed: Bool? = nil, updated: Date? = nil, weekdays: Bool? = nil, weekends: Bool? = nil, id: String? = nil) {
     self.id = id ?? UUID().uuidString
     self.initialAssociation = initialAssociation
     self.states = states
+    self.offsets = offsets
     self.observations = observations
     self.duration = duration ?? 0.0
     self.closed = closed ?? false
@@ -64,9 +67,8 @@ internal final class Cycle: Sketchable {
   func insert(state: String, updated: Date, duration: Double? = nil) {
     self.updated = updated
     self.states.append(state)
-    if self.closed == false {
-      self.duration = self.updated.timeIntervalSince(self.created)
-    }
+    self.duration = self.updated.timeIntervalSince(self.created)
+    self.offsets.append(self.duration - (self.offsets.last ?? 0.0))
   }
 }
 
