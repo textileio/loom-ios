@@ -287,6 +287,36 @@ public struct TripContextState: State {
   }
 }
 
+public struct CycleContextState: State {
+  public let name: String
+  public let bounds: Bounds
+  public let confidence: Double
+  public let places: [Place]
+  public let offsets: [Double]
+
+  init(name: String = "", bounds: Bounds, confidence: Double, places: [Place], offsets: [Double]) {
+    self.name = name
+    self.bounds = bounds
+    self.confidence = confidence
+    self.places = places
+    self.offsets = offsets
+  }
+
+  static func toDict(_ state: CycleContextState?) -> [String : Any] {
+    var dict: [String : Any] = [:]
+    guard let state = state else { return dict }
+    dict["\(state.name)"] = true
+    dict["\(state.name)Duration"] = state.bounds.duration ?? 0
+    for (i, place) in state.places.enumerated() {
+      if let location = place.location {
+        dict["\(state.name)NextLocation\(i)"] = "\(location.latitude),\(location.longitude)"
+        dict["\(state.name)NextLocation\(i)Offset"] = "\(state.offsets[safe: i] ?? 0)"
+      }
+    }
+    return dict
+  }
+}
+
 public final class ContextStateCollection {
   let id: String
   public let created: Date
@@ -543,6 +573,7 @@ public enum Context {
   case any
   case tracked(event: String, conditions: [Condition])
   case arrivedAt(type: PlaceType, conditions: [Condition])
+  case willArriveAt(type: PlaceType, inFutureInterval: Double)
   case departedFrom(type: PlaceType, conditions: [Condition])
   case atPlace(type: PlaceType, conditions: [Condition])
   case notAtPlace(type: PlaceType)

@@ -867,7 +867,7 @@ extension PlaceContextState: Persistable {
   internal init(persisted: RealmPlaceContextState) {
     let base = ContextState.baseState(persisted: persisted)
     var location: CLLocationCoordinate2D?
-    if persisted.withLocation == 1 {
+    if persisted.placeLocationX != 0 && persisted.placeLocationY != 0 {
       location = CLLocationCoordinate2D(latitude: persisted.placeLocationY, longitude:  persisted.placeLocationX)
     }
     let place = Place(id: persisted.placeId,
@@ -885,7 +885,6 @@ extension PlaceContextState: Persistable {
     model.confidence = baseModel.confidence
     model.placeId = place.id
     model.placeLabel = place.label
-    model.withLocation =  place.location != nil ? 1 : 0
     model.placeLocationX = place.location?.longitude ?? 0
     model.placeLocationY = place.location?.latitude ?? 0
     return model
@@ -1162,6 +1161,20 @@ extension Context: Persistable {
       default:
         self = .any
       }
+    case "willArriveAt":
+      switch persisted.typeB {
+      case "home":
+        self = .willArriveAt(type: .home, inFutureInterval: persisted.intervalA)
+      case "work":
+        self = .willArriveAt(type: .work, inFutureInterval: persisted.intervalA)
+      case "any":
+        self = .willArriveAt(type: .any, inFutureInterval: persisted.intervalA)
+      case "location":
+        let location = CLLocation(latitude: persisted.locationAY, longitude: persisted.locationAX)
+        self = .willArriveAt(type: .location(location), inFutureInterval: persisted.intervalA)
+      default:
+        self = .any
+      }
     case "departedFrom":
       switch persisted.typeB {
       case "home":
@@ -1316,6 +1329,21 @@ extension Context: Persistable {
         model.locationAX = location.coordinate.longitude
         model.locationAY = location.coordinate.latitude
       }
+    case let .willArriveAt(type, interval):
+      model.typeA = "willArriveAt"
+      switch type {
+      case .home:
+        model.typeB = "home"
+      case .work:
+        model.typeB = "work"
+      case .any:
+        model.typeB = "any"
+      case .location(let location):
+        model.typeB = "location"
+        model.locationAX = location.coordinate.longitude
+        model.locationAY = location.coordinate.latitude
+      }
+      model.intervalA = interval
     case let .departedFrom(type, _):
       model.typeA = "departedFrom"
       switch type {

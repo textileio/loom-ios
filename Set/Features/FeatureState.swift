@@ -9,6 +9,7 @@ internal struct FeatureProducerInput {
   let activity: ActivityRecord?
   let place: CurrentPlace?
   let trip: CurrentTrip?
+  let cycle: CurrentCycle?
 
   init(date: Date,
        applicationState: ApplicationState? = nil,
@@ -17,7 +18,8 @@ internal struct FeatureProducerInput {
        wifiLocationState: WifiLocationState.WifiState? = nil,
        activity: ActivityRecord? = nil,
        place: CurrentPlace? = nil,
-       trip: CurrentTrip? = nil) {
+       trip: CurrentTrip? = nil,
+       cycle: CurrentCycle? = nil) {
     self.date = date
     self.applicationState = applicationState
     self.batteryState = batteryState
@@ -26,6 +28,7 @@ internal struct FeatureProducerInput {
     self.activity = activity
     self.place = place
     self.trip = trip
+    self.cycle = cycle
   }
 }
 
@@ -36,6 +39,7 @@ internal final class FeatureState {
   let battery: BatteryFeature
   let checkInOccurrences: CheckInOccurrencesFeature
   let checkOutOccurrences: CheckOutOccurrencesFeature
+  let currentCycle: CurrentCycleFeature
   let currentTime: CurrentTimeFeature
   let daytimeOccurrenceProportion: DaytimeOccurrenceProportionFeature
   let departureNormality: DepartureNormalityFeature
@@ -47,10 +51,10 @@ internal final class FeatureState {
   let nineToFiveProportion: NineToFiveProportionFeature
   let partOfDay: PartOfDayFeature
   let placeDurationNormality: PlaceDurationNormalityFeature
-  let placeRankInboundTransitionsPercentile: PlaceRankInboundTransitionsPercentileFeature
-  let rankTotalDurationPercentile: RankTotalDurationPercentileFeature
-  let placeRankOutboundTransitionsPercentile: PlaceRankOutboundTransitionsPercentileFeature
   let placeNormality: PlaceNormalityFeature
+  let placeRankInboundTransitionsPercentile: PlaceRankInboundTransitionsPercentileFeature
+  let placeRankOutboundTransitionsPercentile: PlaceRankOutboundTransitionsPercentileFeature
+  let rankTotalDurationPercentile: RankTotalDurationPercentileFeature
   let weekdayOccurrenceProportion: WeekdayOccurrenceProportionFeature
   let wifi: WifiFeature
 
@@ -61,6 +65,7 @@ internal final class FeatureState {
     battery = BatteryFeature()
     checkInOccurrences = CheckInOccurrencesFeature(source: instance.checkInSketch)
     checkOutOccurrences = CheckOutOccurrencesFeature(source: instance.checkOutSketch)
+    currentCycle = CurrentCycleFeature()
     currentTime = CurrentTimeFeature()
     daytimeOccurrenceProportion = DaytimeOccurrenceProportionFeature(source: instance.occurrencesSketch)
     departureNormality = DepartureNormalityFeature(source: instance.checkOutSketch)
@@ -72,10 +77,10 @@ internal final class FeatureState {
     nineToFiveProportion = NineToFiveProportionFeature(source: instance.occurrencesSketch)
     partOfDay = PartOfDayFeature()
     placeDurationNormality = PlaceDurationNormalityFeature(source: instance.durationsSketch)
-    placeRankInboundTransitionsPercentile = PlaceRankInboundTransitionsPercentileFeature(source: instance.transitionsSketch)
-    rankTotalDurationPercentile = RankTotalDurationPercentileFeature(source: instance.dwellTimesSketch)
-    placeRankOutboundTransitionsPercentile = PlaceRankOutboundTransitionsPercentileFeature(source: instance.transitionsSketch)
     placeNormality = PlaceNormalityFeature(source: instance.occurrencesSketch)
+    placeRankInboundTransitionsPercentile = PlaceRankInboundTransitionsPercentileFeature(source: instance.transitionsSketch)
+    placeRankOutboundTransitionsPercentile = PlaceRankOutboundTransitionsPercentileFeature(source: instance.transitionsSketch)
+    rankTotalDurationPercentile = RankTotalDurationPercentileFeature(source: instance.dwellTimesSketch)
     weekdayOccurrenceProportion = WeekdayOccurrenceProportionFeature(source: instance.weekDaySketch)
     wifi = WifiFeature()
   }
@@ -98,10 +103,10 @@ internal final class FeatureState {
     nineToFiveProportion.update(input)
     partOfDay.update(input)
     placeDurationNormality.update(input)
-    placeRankInboundTransitionsPercentile.update(input)
-    rankTotalDurationPercentile.update(input)
-    placeRankOutboundTransitionsPercentile.update(input)
     placeNormality.update(input)
+    placeRankInboundTransitionsPercentile.update(input)
+    placeRankOutboundTransitionsPercentile.update(input)
+    rankTotalDurationPercentile.update(input)
     weekdayOccurrenceProportion.update(input)
     wifi.update(input)
   }

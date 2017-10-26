@@ -583,7 +583,6 @@ internal class RealmContextState: Object {
 
 internal final class RealmPlaceContextState: RealmContextState {
   @objc dynamic var placeId: String = ""
-  @objc dynamic var withLocation: Int = 0
   @objc dynamic var placeLocationX: Double = 0
   @objc dynamic var placeLocationY: Double = 0
   @objc dynamic var placeLabel: String?
@@ -658,6 +657,7 @@ internal final class RealmContext: Object {
   @objc dynamic var typeB: String = ""
   @objc dynamic var typeC: String = ""
   @objc dynamic var typeD: String = ""
+  @objc dynamic var intervalA: Double = 0
   @objc dynamic var locationAX: Double = 0
   @objc dynamic var locationAY: Double = 0
   @objc dynamic var locationBX: Double = 0

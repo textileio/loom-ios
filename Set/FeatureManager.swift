@@ -24,7 +24,9 @@ internal final class FeatureManager: Updatable {
       switch instance.locationState.currentState.value {
 
       case .place(let cluster, let begin, _):
-        let label = instance.labelsSketch.find(byAssociation: cluster.id).first.flatMap { $0.text }
+        let label = instance.labelsSketch.find(byAssociation: cluster.id).first.flatMap {
+          $0.text
+        }
         place = CurrentPlace(id: cluster.id,
                              start: begin,
                              duration: instance.locationState.currentState.value.duration,
@@ -34,7 +36,9 @@ internal final class FeatureManager: Updatable {
 
       case .trip(let begin, let from, _):
         let mode = TripMode(rawValue: instance.locationState.tripMonitor.pimaryMode.description)
-        let label = instance.labelsSketch.find(byAssociation: from.id).first.flatMap { $0.text }
+        let label = instance.labelsSketch.find(byAssociation: from.id).first.flatMap {
+          $0.text
+        }
         trip = CurrentTrip(startId: from.id,
                            start: begin,
                            duration: instance.locationState.currentState.value.duration,
@@ -48,7 +52,7 @@ internal final class FeatureManager: Updatable {
         break
       }
 
-    // Fallback to wifi-based place and trip
+      // Fallback to wifi-based place and trip
     } else {
       switch instance.wifiLocationState.currentState.value {
 
@@ -58,7 +62,9 @@ internal final class FeatureManager: Updatable {
            let cluster = instance.placesSketch.find(byId: clusterId) {
           coordinate = CLLocationCoordinate2D(latitude: cluster.median[1], longitude: cluster.median[0])
         }
-        let label = instance.labelsSketch.find(byAssociation: location.id).first.flatMap { $0.text }
+        let label = instance.labelsSketch.find(byAssociation: location.id).first.flatMap {
+          $0.text
+        }
         place = CurrentPlace(id: location.id,
                              start: begin,
                              duration: instance.wifiLocationState.currentState.value.duration,
@@ -71,7 +77,9 @@ internal final class FeatureManager: Updatable {
            let cluster = instance.placesSketch.find(byId: clusterId) {
           coordinate = CLLocationCoordinate2D(latitude: cluster.median[1], longitude: cluster.median[0])
         }
-        let label = instance.labelsSketch.find(byAssociation: from.id).first.flatMap { $0.text }
+        let label = instance.labelsSketch.find(byAssociation: from.id).first.flatMap {
+          $0.text
+        }
         trip = CurrentTrip(startId: from.id,
                            start: begin,
                            duration: instance.wifiLocationState.currentState.value.duration,
@@ -80,6 +88,29 @@ internal final class FeatureManager: Updatable {
 
       case .unknown:
         break
+      }
+    }
+
+    // Get latest cycle
+    var cycle: CurrentCycle?
+    if let nextStates = instance.cyclesSketch.getAllNext() {
+      var nextPlaces: [Place] = []
+      for placeId in nextStates.states {
+        guard let cluster = instance.placesSketch.find(byId: placeId) else {
+          continue
+        }
+        let coordinate = CLLocationCoordinate2D(latitude: cluster.median[1], longitude: cluster.median[0])
+        let label = instance.labelsSketch.find(byAssociation: cluster.id).first.flatMap {
+          $0.text
+        }
+        nextPlaces.append(
+          Place(id: cluster.id, location: coordinate, label: label)
+        )
+      }
+      if nextPlaces.count == nextStates.states.count {
+        cycle = CurrentCycle(places: nextPlaces,
+                             offsets: nextStates.offsets,
+                             likelihood: nextStates.likelihood)
       }
     }
 
@@ -93,7 +124,8 @@ internal final class FeatureManager: Updatable {
                                 wifiLocationState: instance.wifiLocationState.currentState.value,
                                 activity: instance.configuration.activityRecordProvider.activityRecords.last,
                                 place: place,
-                                trip: trip)
+                                trip: trip,
+                                cycle: cycle)
   }
 
 }

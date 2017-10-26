@@ -79,6 +79,29 @@ extension Context {
       default:
         return nil
       }
+    case "willArriveAt":
+      guard let params = value as? [String : Any] else { return nil }
+      let parsedType = Context.parsePlaceTypeJSON(params["type"])
+      guard let type = parsedType.type else { return nil }
+      let interval = TimeInterval(params["inFutureInterval"] as? Int ?? 0)
+      switch type {
+      case "home":
+        self = .willArriveAt(type: .home, inFutureInterval: interval)
+      case "work":
+        self = .willArriveAt(type: .work, inFutureInterval: interval)
+      case "any":
+        self = .willArriveAt(type: .any, inFutureInterval: interval)
+      case "location":
+        guard let data = parsedType.data,
+              let location = data["location"] as? [Double],
+              location.count == 2
+          else { return nil }
+        self = .willArriveAt(type: .location(CLLocation(latitude: location[1],
+                                                        longitude: location[0])),
+                             inFutureInterval: interval)
+      default:
+        return nil
+      }
     case "departedFrom":
       guard let params = value as? [String : Any] else { return nil }
       let parsedType = Context.parsePlaceTypeJSON(params["type"])

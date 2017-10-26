@@ -64,16 +64,42 @@ extension ContextProducer where E == TripContextState {
   }
 }
 
+extension ContextProducer where E == CycleContextState {
+
+  func match(type: PlaceType, interval: TimeInterval) -> Bool {
+    guard let state = state.value else {
+      return false
+    }
+    var firstMatch: Place?
+    for (i, place) in state.places.enumerated() {
+      if matchPlace(type: type, place: place),
+         let offset = state.offsets[safe: i],
+         let start = state.bounds.rawBounds.start,
+         interval > offset {
+        firstMatch = place
+        break
+      }
+    }
+    guard firstMatch != nil else {
+      return false
+    }
+    return true
+  }
+}
+
 extension ContextProducer where E == PlaceContextState, T: CurrentPlaceProvider {
 
   func produce(input: (T, Feature)) -> PlaceContextState? {
     guard reduce(input: input) else {
       return nil
     }
-    let place = Place(id: input.0.place.id, location: input.0.place.location, label: input.0.place.label)
+    let place = Place(id: input.0.place.id,
+                      location: input.0.place.location,
+                      label: input.0.place.label)
     return PlaceContextState(name: name,
                              bounds: .current(start: input.0.place.start, end: nil),
-                             confidence: 1, place: place)
+                             confidence: 1,
+                             place: place)
   }
 }
 
@@ -83,10 +109,13 @@ extension ContextProducer where E == PlaceContextState, T: CurrentTripProvider {
     guard reduce(input: input) else {
       return nil
     }
-    let place = Place(id: input.0.trip.startId, location: input.0.trip.startLocation, label: input.0.trip.startLabel)
+    let place = Place(id: input.0.trip.startId,
+                      location: input.0.trip.startLocation,
+                      label: input.0.trip.startLabel)
     return PlaceContextState(name: name,
                              bounds: .current(start: input.0.trip.start, end: nil),
-                             confidence: 1, place: place)
+                             confidence: 1,
+                             place: place)
   }
 }
 
@@ -96,22 +125,51 @@ extension ContextProducer where E == TripContextState, T: CurrentTripProvider {
     guard reduce(input: input) else {
       return nil
     }
-    let from: Place = Place(id: input.0.trip.startId, location: input.0.trip.startLocation, label: input.0.trip.startLabel)
+    let from: Place = Place(id: input.0.trip.startId,
+                            location: input.0.trip.startLocation,
+                            label: input.0.trip.startLabel)
     let distance: Double = input.0.trip.distance ?? 0
     let mode: TripMode = input.0.trip.mode ?? .unknown
 
     // If from-place has a physical location, try predicting destination
     // TODO: Make this work for all wifi locations too
     if let startLocation = input.0.trip.startLocation,
-       let destination = SetSDK.getDestination(from: startLocation, atTime: input.0.trip.start, depth: 1)?.first {
+       let destination = SetSDK.getDestination(from: startLocation,
+                                               atTime: input.0.trip.start,
+                                               depth: 1)?.first {
 
-      let trip = Trip(id: destination.trip.id, start: from, end: destination.trip.end, distance: distance, mode: mode)
-      return TripContextState(name: name, bounds: destination.bounds, confidence: destination.confidence, trip: trip)
+      let trip = Trip(id: destination.trip.id,
+                      start: from,
+                      end: destination.trip.end,
+                      distance: distance,
+                      mode: mode)
+      return TripContextState(name: name,
+                              bounds: destination.bounds,
+                              confidence: destination.confidence,
+                              trip: trip)
     }
 
     let tripId: String = state.value?.trip.id ?? UUID().uuidString
     let trip = Trip(id: tripId, start: from, distance: distance, mode: mode)
-    return TripContextState(name: name, bounds: .current(start: input.0.trip.start, end: nil), confidence: 1, trip: trip)
+    return TripContextState(name: name,
+                            bounds: .current(start: input.0.trip.start, end: nil),
+                            confidence: 1,
+                            trip: trip)
+  }
+}
+
+extension ContextProducer where E == CycleContextState, T: CurrentCycleProvider {
+
+  func produce(input: (T, Feature)) -> CycleContextState? {
+    guard reduce(input: input) else {
+      return nil
+    }
+
+    return CycleContextState(name: name,
+                             bounds: .current(start: input.0.start, end: nil),
+                             confidence: input.0.cycle.likelihood,
+                             places: input.0.cycle.places,
+                             offsets: input.0.cycle.offsets)
   }
 }
 

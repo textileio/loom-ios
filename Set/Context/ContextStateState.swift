@@ -16,6 +16,7 @@ internal final class ContextStateState: Updatable {
   private let earlyArrival: EarlyArrivalContext
   private let normalArrival: NormalArrivalContext
   private let lateArrival: LateArrivalContext
+  private let predictedArrival: PredictedArrivalContext
 
   private let departure: DepartureContext
   private let earlyDeparture: EarlyDepartureContext
@@ -59,6 +60,8 @@ internal final class ContextStateState: Updatable {
     earlyArrival = EarlyArrivalContext().set(state: collection?.earlyArrival)
     normalArrival = NormalArrivalContext().set(state: collection?.normalArrival)
     lateArrival = LateArrivalContext().set(state: collection?.lateArrival)
+
+    predictedArrival = PredictedArrivalContext()
 
     departure = DepartureContext().set(state: collection?.departure)
     earlyDeparture = EarlyDepartureContext().set(state: collection?.earlyDeparture)
@@ -108,6 +111,8 @@ internal final class ContextStateState: Updatable {
     earlyArrival.update(featureState.arrivalNormality.state)
     normalArrival.update(featureState.arrivalNormality.state)
     lateArrival.update(featureState.arrivalNormality.state)
+
+    predictedArrival.update(featureState.currentCycle.state)
 
     departure.update(featureState.departureNormality.state)
     earlyDeparture.update(featureState.departureNormality.state)
@@ -231,6 +236,9 @@ internal final class ContextStateState: Updatable {
         }
       }
       return true
+
+    case .willArriveAt(let type, let inFutureInterval):
+      return predictedArrival.match(type: type, interval: inFutureInterval)
 
     case .departedFrom(let type, let conditions):
       guard departure.match(type: type) else {

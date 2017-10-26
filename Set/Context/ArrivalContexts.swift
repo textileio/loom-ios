@@ -42,3 +42,13 @@ internal final class LateArrivalContext: ContextProducer {
     return true
   }
 }
+
+internal final class PredictedArrivalContext: ContextProducer {
+  typealias T = CurrentCycleFeature.Value
+  let state: Variable<CycleContextState?> = Variable(nil)
+  let name: String = "predictedArrival"
+
+  func reduce(input: (CurrentCycleFeature.Value, Feature)) -> Bool {
+    return true
+  }
+}
