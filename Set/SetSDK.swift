@@ -846,11 +846,6 @@ public class SetSDK {
     let labels: [Label] = realm.value?.objects(RealmLabel.self).map { Label(persisted: $0) } ?? []
     labelsSketch = Labels(labels: Set(labels))
 
-    // Reload our cycles, including any knownledge of our initialAssociation (home)
-    let home: String? = labels.filter{ $0.text == "home" }.map{ $0.association }.first
-    let cycles: [Cycle] = realm.value?.objects(RealmCycle.self).map { Cycle(persisted: $0) } ?? []
-    cyclesSketch = Cycles(initialAssociation: home, cycles: Set(cycles))
-
     let wifilocations: [WifiLocation] = realm.value?.objects(RealmWifiLocation.self).map { WifiLocation(persisted: $0) } ?? []
     wifiLocations = WifiLocations(wifiLocations: Set(wifilocations))
 
@@ -877,6 +872,15 @@ public class SetSDK {
     let places: [Cluster] = realm.value?.objects(RealmPlace.self).map { Cluster(persisted: $0) } ?? []
     placesSketch = Clusters(kmax: 2, clusters: Set(places))
     self.places.value = (placesSketch.clusters, SketchUpdate<Cluster>())
+
+    // Reload our cycles, including any knownledge of our initialAssociation (home)
+    var home: String? = labels.filter{ $0.text == "home" }.map{ $0.association }.first
+    if home == nil, let best = places.max(by: {$0.mass > $1.mass}) {
+      // go ahead and start building cycles from our mass-max place until we have a better 'home'
+      home = best.id
+    }
+    let cycles: [Cycle] = realm.value?.objects(RealmCycle.self).map { Cycle(persisted: $0) } ?? []
+    cyclesSketch = Cycles(initialAssociation: home, cycles: Set(cycles))
 
     let transitions: [Transition] = realm.value?.objects(RealmTransition.self).map { Transition(persisted: $0) } ?? []
     transitionsSketch = Transitions(transitions: Set(transitions))

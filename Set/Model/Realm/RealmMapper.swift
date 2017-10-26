@@ -203,10 +203,10 @@ extension Cycle: Persistable {
 
   internal convenience init(persisted: RealmCycle) {
     let parsedStates = try? JSONSerialization.jsonObject(with: persisted.states, options: [])
-    var states: [String]? = parsedStates as? [String]
+    let states: [String]? = parsedStates as? [String]
 
     let parsedOffsets = try? JSONSerialization.jsonObject(with: persisted.offsets, options: [])
-    var offsets: [Double]? = parsedOffsets as? [Double]
+    let offsets: [Double]? = parsedOffsets as? [Double]
 
     self.init(initialAssociation: persisted.initialAssociation,
               observations: persisted.observations,
