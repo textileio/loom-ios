@@ -2,16 +2,22 @@ import Foundation
 
 internal final class Cycle: Sketchable {
   // state id of the start/end of the cycle
-  var initialAssociation:   String
+  var initialAssociation: String
   // an array of strictly ordered transitions IDs
-  var states:          [String]
+  var states: [String]
+  // Time offsets from the lefthand state departure
+  var offsets: [Double]
   // count of how many times we've seen this cycle
-  var observations:         Int
+  var observations: Int
   // Has the cycle been closed (returned back to initialAssociation)
-  var duration:             Double
-  var closed:               Bool
-  var updated:              Date
-  let created:              Date
+  var duration: Double
+  var closed: Bool
+  var updated: Date
+  let created: Date
+
+  // probably a temporary method of improving predictions
+  var weekends: Bool
+  var weekdays: Bool
 
   let id: String
 
@@ -25,7 +31,7 @@ internal final class Cycle: Sketchable {
 
   /* A unique ID for any full cycle. This method could be improved later */
   var sequenceId: String {
-    return states.joined()
+    return states.joined(separator: ":")
   }
 
   /// For Hashable
@@ -33,23 +39,36 @@ internal final class Cycle: Sketchable {
     return id.hashValue
   }
 
-  init(initialAssociation: String, observations: Int = 0, states: [String] = [], start: Date, id: String? = nil) {
+  init(initialAssociation: String, observations: Int = 0, states: [String] = [], offsets: [Double] = [0.0], created: Date, duration: Double? = nil, closed: Bool? = nil, updated: Date? = nil, weekdays: Bool? = nil, weekends: Bool? = nil, id: String? = nil) {
     self.id = id ?? UUID().uuidString
     self.initialAssociation = initialAssociation
     self.states = states
+    self.offsets = offsets
     self.observations = observations
-    self.duration = 0.0
-    self.closed = false
-    self.updated = start
-    self.created = start
-  }
+    self.duration = duration ?? 0.0
+    self.closed = closed ?? false
+    self.updated = updated ?? created
+    self.created = created
 
-  func insert(state: String, updated: Date, duration: Double? = nil) {
+    /*
+      Weekends and weekdays are set to true
+      whenever a cycles has been _started_ in that
+      particular part of the week.
+    */
+    self.weekdays = weekdays ?? false
+    self.weekends = weekends ?? false
+    if [1,7].contains(Calendar.current.component(.weekday, from: created)) {
+      self.weekends = true
+    } else {
+      self.weekdays = true
+    }
+  }
+  
+  func insert(state: String, updated: Date) {
     self.updated = updated
     self.states.append(state)
-    if self.closed == false {
-      self.duration = self.updated.timeIntervalSince(self.created)
-    }
+    self.duration = updated.timeIntervalSince(self.created)
+    self.offsets.append(self.duration)
   }
 }
 

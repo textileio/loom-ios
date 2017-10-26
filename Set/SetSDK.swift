@@ -141,6 +141,7 @@ public class SetSDK {
   internal var transitionLogsSketch: TransitionLogs!
 
   internal var labelsSketch: Labels!
+  internal var cyclesSketch: Cycles!
 
   internal var wifiLocations: WifiLocations!
   internal var wifiLocationState: WifiLocationState!
@@ -572,6 +573,28 @@ public class SetSDK {
       .merge()
       .share()
 
+    // Updates the initialAssociation (home) of the Cycles
+    let cycleUpdates1 = homeWorkNeuralNet.state.asObservable()
+      .updateHome(cycles: cyclesSketch)
+
+    // Merges are tracked from GPS and Wifi location merges
+    let cycleUpdates2 = genericMerges
+      .syncMerges(to: cyclesSketch)
+
+    // Removals are at the individual cluster ID level
+    let cycleUpdates3 = placesUpdates
+      .syncRemovals(to: cyclesSketch)
+
+    // Additions come from known TripSummaries
+    let cycleUpdates4 = genericTrips
+      .updateSketch(cycles: cyclesSketch)
+      .share()
+
+    // Here are all our SketchUpdates
+    let cyclesSketchUpdates = Observable.of(cycleUpdates1, cycleUpdates2, cycleUpdates3, cycleUpdates4)
+      .merge()
+      .share()
+
     // 🍁
     // Captures updates from custom Tracked events
     let customEventsUpdates = customEventsSketch.sketchUpdates.share()
@@ -588,7 +611,8 @@ public class SetSDK {
       customEventsUpdates.map { _ in () },
       placesUpdates.map { _ in () },
       wifiLocationUpdates.map { _ in () },
-      labelsSketchUpdates.map { _ in () }
+      labelsSketchUpdates.map { _ in () },
+      cyclesSketchUpdates.map { _ in () }
     ]
 
     // 🍁 Subscribe to all leaf Observables 🍁
@@ -611,6 +635,9 @@ public class SetSDK {
 
       // Persist labels
       labelsSketchUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
+      // Persist cycles
+      cyclesSketchUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist wifiLocations
       wifiLocationUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
@@ -845,6 +872,15 @@ public class SetSDK {
     let places: [Cluster] = realm.value?.objects(RealmPlace.self).map { Cluster(persisted: $0) } ?? []
     placesSketch = Clusters(kmax: 2, clusters: Set(places))
     self.places.value = (placesSketch.clusters, SketchUpdate<Cluster>())
+
+    // Reload our cycles, including any knownledge of our initialAssociation (home)
+    var home: String? = labels.filter{ $0.text == "home" }.map{ $0.association }.first
+    if home == nil, let best = places.max(by: {$0.mass > $1.mass}) {
+      // go ahead and start building cycles from our mass-max place until we have a better 'home'
+      home = best.id
+    }
+    let cycles: [Cycle] = realm.value?.objects(RealmCycle.self).map { Cycle(persisted: $0) } ?? []
+    cyclesSketch = Cycles(initialAssociation: home, cycles: Set(cycles))
 
     let transitions: [Transition] = realm.value?.objects(RealmTransition.self).map { Transition(persisted: $0) } ?? []
     transitionsSketch = Transitions(transitions: Set(transitions))
