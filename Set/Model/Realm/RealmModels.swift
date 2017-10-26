@@ -249,6 +249,7 @@ internal final class RealmLabel: Object {
 
 internal final class RealmCycle: Object {
   @objc dynamic var id: String = ""
+  @objc dynamic var association: String = ""
   @objc dynamic var initialAssociation: String = ""
   @objc dynamic var states: Data = Data()
   @objc dynamic var offsets: Data = Data()

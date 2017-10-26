@@ -21,8 +21,8 @@ internal final class Cycles: Sketch {
   /// - Parameters:
   ///   - initialAssociation: an optional known start/end state Id. This can be set later, but until it is set, no new cycles will be recorded.
   ///   - cycles: any known cycles
-  init(initialAssociation: String? = nil, cycles: Set<Cycle> = []) {
-    self.id = UUID().uuidString
+  init(id: String = UUID().uuidString, initialAssociation: String? = nil, cycles: Set<Cycle> = []) {
+    self.id = id
     self.initialAssociation = initialAssociation
     self.cycles = cycles
   }
@@ -61,7 +61,7 @@ internal final class Cycles: Sketch {
     }
 
     // Create a new incomplete transition to work from
-    let newCycle: Cycle = Cycle(initialAssociation: initialAssociation, observations: 1, states: [initialAssociation], offsets: [0.0], created: input.dwellEndTimestamp ?? input.rightStart.addingTimeInterval(-1 * input.tripDuration))
+    let newCycle: Cycle = Cycle(association: self.id, initialAssociation: initialAssociation, observations: 1, states: [initialAssociation], offsets: [0.0], created: input.dwellEndTimestamp ?? input.rightStart.addingTimeInterval(-1 * input.tripDuration))
 
     // add our first transition
     newCycle.insert(state: input.rightId, updated: input.rightStart)
@@ -73,7 +73,7 @@ internal final class Cycles: Sketch {
     update.added.insert(newCycle)
     return update.distinct()
   }
-
+  
   /// The Sketch Add method
   ///
   /// - Parameter input: The latest Transition
@@ -206,8 +206,13 @@ internal final class Cycles: Sketch {
     var staging = updatedCycles
     // check to see if any of our tidy updated cycles arleady existed
     for (index, cycle) in staging.enumerated() {
+      // the cycle has just been reduced to a non-start
+      if cycle.states.count == 2 && cycle.initialAssociation == cycle.states.first && cycle.initialAssociation == cycle.states.last {
+        update.removed.insert(cycle)
+        staging.remove(at: index)
+      }
       // if it existed, updated the counts of the existing and drop the current
-      if let existing = cycles.filter({ $0.sequenceId == cycle.sequenceId && $0.id != cycle.id }).first {
+      else if let existing = cycles.filter({ $0.sequenceId == cycle.sequenceId && $0.id != cycle.id }).first {
         existing.offsets = cycle.offsets
         existing.observations += cycle.observations
         existing.closed = true ? cycle.closed == true : existing.closed

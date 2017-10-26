@@ -66,6 +66,7 @@ public struct Configuration {
   public init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false) {
     let bundleId = Bundle.main.bundleIdentifier
     let countryCode = Locale.current.regionCode
+    Logging.URLRequests = { _ in return false }
     self.init(
       clientId: clientId,
       clientSecret: clientSecret,
@@ -842,10 +843,6 @@ public class SetSDK {
 
     customEventsSketch = CustomEvents(histograms: Set(customEventsHistograms))
 
-    // Reload our place labels
-    let labels: [Label] = realm.value?.objects(RealmLabel.self).map { Label(persisted: $0) } ?? []
-    labelsSketch = Labels(labels: Set(labels))
-
     let wifilocations: [WifiLocation] = realm.value?.objects(RealmWifiLocation.self).map { WifiLocation(persisted: $0) } ?? []
     wifiLocations = WifiLocations(wifiLocations: Set(wifilocations))
 
@@ -869,18 +866,26 @@ public class SetSDK {
     wifiLocationState = WifiLocationState(state: wifiState)
 
     // Create sketches
-    let places: [Cluster] = realm.value?.objects(RealmPlace.self).map { Cluster(persisted: $0) } ?? []
+    var places: [Cluster] = realm.value?.objects(RealmPlace.self).map { Cluster(persisted: $0) } ?? []
+    var forcedHome = false
+    if places.count == 0 {
+      forcedHome = true
+      places.append(Cluster(center: [0.0, 0.0], createdAt: now, lastUpdate: now, mass: 1000, id: "internal-eero-office"))
+    }
     placesSketch = Clusters(kmax: 2, clusters: Set(places))
     self.places.value = (placesSketch.clusters, SketchUpdate<Cluster>())
 
-    // Reload our cycles, including any knownledge of our initialAssociation (home)
-    var home: String? = labels.filter{ $0.text == "home" }.map{ $0.association }.first
-    if home == nil, let best = places.max(by: {$0.mass > $1.mass}) {
-      // go ahead and start building cycles from our mass-max place until we have a better 'home'
-      home = best.id
+    // Reload our place labels
+    var labels: [Label] = realm.value?.objects(RealmLabel.self).map { Label(persisted: $0) } ?? []
+    if labels.count == 0 && forcedHome {
+      labels.append(Label(text: "work", association: "internal-eero-office"))
     }
-    let cycles: [Cycle] = realm.value?.objects(RealmCycle.self).map { Cycle(persisted: $0) } ?? []
-    cyclesSketch = Cycles(initialAssociation: home, cycles: Set(cycles))
+    labelsSketch = Labels(labels: Set(labels))
+
+    // Reload our cycles, including any knownledge of our initialAssociation (home)
+    let home: String? = labels.filter{ $0.text == "home" }.map{ $0.association }.first
+    let homeCycles : [Cycle] = realm.value?.objects(RealmCycle.self).map { Cycle(persisted: $0) } ?? []
+    cyclesSketch = Cycles(initialAssociation: home, cycles: Set(homeCycles))
 
     let transitions: [Transition] = realm.value?.objects(RealmTransition.self).map { Transition(persisted: $0) } ?? []
     transitionsSketch = Transitions(transitions: Set(transitions))
