@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import RealmSwift
 
 internal protocol NowProvider {
@@ -31,8 +32,8 @@ internal func getNow() -> Date {
 public struct Configuration {
   public let clientId: String
   public let clientSecret: String
-  public let userId: String
   public let shareUserData: Bool
+  internal let userId: String
   internal let bundleId: String?
   internal let countryCode: String?
   internal let applicationStateProvider: ApplicationStateProvider
@@ -63,14 +64,15 @@ public struct Configuration {
     return config
   }
 
-  public init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false) {
+  public init(clientId: String, clientSecret: String, shareUserData: Bool = false) {
+    let userId = UserId.value
     let bundleId = Bundle.main.bundleIdentifier
     let countryCode = Locale.current.regionCode
     self.init(
       clientId: clientId,
       clientSecret: clientSecret,
-      userId: userId,
       shareUserData: shareUserData,
+      userId: userId,
       bundleId: bundleId,
       countryCode: countryCode,
       applicationStateProvider: ProductionApplicationStateProvider(),
@@ -86,7 +88,7 @@ public struct Configuration {
     )
   }
 
-  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, applicationStateProvider: ApplicationStateProvider, batteryStateProvider: BatteryStateProvider, visitsProvider: VisitsProvider, routeProvider: RouteProvider , activityRecordProvider: ActivityRecordProvider, wifiVisitsProvider: WifiVisitsProvider, network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
+  internal init(clientId: String, clientSecret: String, shareUserData: Bool = false, userId: String, bundleId: String?, countryCode: String?, applicationStateProvider: ApplicationStateProvider, batteryStateProvider: BatteryStateProvider, visitsProvider: VisitsProvider, routeProvider: RouteProvider , activityRecordProvider: ActivityRecordProvider, wifiVisitsProvider: WifiVisitsProvider, network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
     self.clientId = clientId
     self.clientSecret = clientSecret
     self.userId = userId
@@ -219,8 +221,6 @@ public class SetSDK {
 
     self.configuration = configuration
     self.apiClient = SetAPIClient(configuration: configuration)
-
-    // TODO: Validate user id format?
 
     do {
       realm.value = try Realm(configuration: configuration.realmConfig)
