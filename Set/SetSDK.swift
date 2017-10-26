@@ -1,6 +1,8 @@
 import Foundation
 import RealmSwift
 
+public var TICKCOUNTER = 0
+
 internal protocol NowProvider {
   static var now: Date { get }
 }
@@ -142,7 +144,8 @@ public class SetSDK {
   internal var transitionLogsSketch: TransitionLogs!
 
   internal var labelsSketch: Labels!
-  internal var cyclesSketch: Cycles!
+  internal var homeCyclesSketch: Cycles!
+  internal var workCyclesSketch: Cycles!
 
   internal var wifiLocations: WifiLocations!
   internal var wifiLocationState: WifiLocationState!
@@ -334,7 +337,7 @@ public class SetSDK {
         return (event, cluster)
       }
     }
-    visitsAndPlaces.bind(onNext: locationState.update).disposed(by: disposeBag)
+    .share()
 
     // Update LocationState with Places merges
     placesUpdates
@@ -348,25 +351,15 @@ public class SetSDK {
       .bind(onNext: locationState.handleRemove)
       .disposed(by: disposeBag)
 
+    // MUST HAPPEN AFTER PLACE MERGE AND REMOVALS
+    visitsAndPlaces.bind(onNext: locationState.update).disposed(by: disposeBag)
+
     // Monitor wifi arrivals under gps
     configuration.wifiVisitsProvider.arrivalWifiRecord.asObservable()
       .withLatestFrom(configuration.visitsProvider.enabled) { ($0, $1) }
       .convertWifiArrivals(wifiLocations: wifiLocations, placesSketch: placesSketch)
       .bind(onNext: self.locationState.update)
       .disposed(by: disposeBag)
-
-    // Update WifiLocations with geo when available
-    let wifiLocationAdditions = Observable.combineLatest(self.locationState.currentState.asObservable(), configuration.wifiVisitsProvider.latestWifiRecord.asObservable())
-      .filter { $0.1 != nil }
-      .map { (currentState, wifiRecord) in
-        var clusterId: String?
-        if case .place(let known, _, _) = currentState {
-          clusterId = known.id
-        }
-        return (wifiRecord!, clusterId)
-      }
-      .updateSketch(wifiLocations: wifiLocations)
-      .share()
 
     let wifiLocationPairings = configuration.wifiVisitsProvider.detectedPairs.asObservable()
       .filter { $0 != nil }.map { $0! }
@@ -381,8 +374,21 @@ public class SetSDK {
       .syncRemovals(to: wifiLocations)
       .share()
 
+    // Update WifiLocations with geo when available
+    let wifiLocationAdditions = Observable.combineLatest(self.locationState.currentState.asObservable(), configuration.wifiVisitsProvider.latestWifiRecord.asObservable())
+      .filter { $0.1 != nil }
+      .map { (currentState, wifiRecord) in
+        var clusterId: String?
+        if case .place(let known, _, _) = currentState {
+          clusterId = known.id
+        }
+        return (wifiRecord!, clusterId)
+      }
+      .updateSketch(wifiLocations: wifiLocations)
+      .share()
+
     // 🍁
-    let wifiLocationUpdates = Observable.of(wifiLocationPairings, wifiLocationAdditions, wifiLocationMerges, wifiLocationRemovals)
+    let wifiLocationUpdates = Observable.of(wifiLocationPairings, wifiLocationMerges, wifiLocationRemovals, wifiLocationAdditions)
       .merge()
       .share()
 
@@ -412,10 +418,36 @@ public class SetSDK {
       .withLatestFrom(configuration.visitsProvider.enabled) { ($0, $1) }
       .filter { !$0.1 }
       .map { $0.0 }
+      .share()
     let gpsToggledWifiDwells = wifiLocationState.completedDwells
       .withLatestFrom(configuration.visitsProvider.enabled) { ($0, $1) }
       .filter { !$0.1 }
       .map { $0.0 }
+      .share()
+
+    /*
+    let genericTrips = Observable
+      .of(
+        locationState.completedTrips.map { $0.summary }
+      )
+      .merge()
+      .share()
+
+    let genericDwells = Observable
+      .of(
+        locationState.completedDwells.map { $0.summary }
+      )
+      .merge()
+      .share()
+
+    let genericMerges = Observable.of(
+      placesUpdates.map { $0.merged.map { (updated: $0.updated.id, removed: $0.removed.id) } }
+      ).merge().share()
+
+    let genericRemovals = Observable.of(
+      placesUpdates.map { $0.removed.map { $0.id } }
+      ).merge().share()
+    */
 
     let genericTrips = Observable
       .of(
@@ -453,99 +485,99 @@ public class SetSDK {
       .share()
 
     // Maintain the transition logs sketch
-    let transitionLogsAdditions = genericTrips
-      .updateSketch(transitionLogs: transitionLogsSketch)
-      .share()
-
     let transitionLogsMerges = genericMerges
       .syncMerges(to: transitionLogsSketch)
       .share()
     let transitionLogsRemovals = placesUpdates
       .syncRemovals(to: transitionLogsSketch)
       .share()
+
+    let transitionLogsAdditions = genericTrips
+      .updateSketch(transitionLogs: transitionLogsSketch)
+      .share()
     
     // 🍁
-    let transitionLogsUpdates = Observable.of(transitionLogsAdditions, transitionLogsMerges, transitionLogsRemovals)
+    let transitionLogsUpdates = Observable.of(transitionLogsMerges, transitionLogsRemovals, transitionLogsAdditions)
       .merge()
       .share()
 
     // Maintain checkouts sketch
-    let checkOutAdditions = genericDwells
-      .syncOccurrence(to: checkOutSketch, forType: .checkouts)
-      .share()
     let checkOutMerges = genericMerges
       .syncMerges(to: checkOutSketch)
       .share()
+    let checkOutAdditions = genericDwells
+      .syncOccurrence(to: checkOutSketch, forType: .checkouts)
+      .share()
     // 🍁
-    let checkOutUpdates = Observable.of(checkOutAdditions, checkOutMerges)
+    let checkOutUpdates = Observable.of(checkOutMerges, checkOutAdditions)
       .merge()
       .share()
 
     // Maintain the weekday sketch -- trip summary
-    let weekDayAdditions = genericTrips
-      .syncOccurrence(to: weekDaySketch, forType: .weekdays)
-      .share()
     let weekDayMerges = genericMerges
       .syncMerges(to: weekDaySketch)
       .share()
+    let weekDayAdditions = genericTrips
+      .syncOccurrence(to: weekDaySketch, forType: .weekdays)
+      .share()
     // 🍁
-    let weekDayUpdates = Observable.of(weekDayAdditions, weekDayMerges)
+    let weekDayUpdates = Observable.of(weekDayMerges, weekDayAdditions)
       .merge()
       .share()
 
     // Maintain checkins sketch
-    let checkInAdditions = genericTrips
-      .syncOccurrence(to: checkInSketch, forType: .checkins)
-      .share()
     let checkInMerges = genericMerges
       .syncMerges(to: checkInSketch)
       .share()
+    let checkInAdditions = genericTrips
+      .syncOccurrence(to: checkInSketch, forType: .checkins)
+      .share()
     // 🍁
-    let checkInUpdates = Observable.of(checkInAdditions, checkInMerges)
+    let checkInUpdates = Observable.of(checkInMerges, checkInAdditions)
       .merge()
       .share()
 
     // Maintain dwelltimes sketch
-    let dwellTimeAdditions = genericDwells
-      .syncDuration(to: dwellTimesSketch)
-      .share()
     let dwellTimeMerges = genericMerges
       .syncMerges(to: dwellTimesSketch)
       .share()
     let dwellTimeRemovals = placesUpdates
       .syncRemovals(to: dwellTimesSketch)
       .share()
+    let dwellTimeAdditions = genericDwells
+      .syncDuration(to: dwellTimesSketch)
+      .share()
     // 🍁
-    let dwellTimeUpdates = Observable.of(dwellTimeAdditions, dwellTimeMerges, dwellTimeRemovals)
+    let dwellTimeUpdates = Observable.of(dwellTimeMerges, dwellTimeRemovals, dwellTimeAdditions)
       .merge()
       .share()
 
     // Maintain transitions sketch
-    let transitionsAdditions = genericTrips
-      .updateSketch(transitions: transitionsSketch)
-      .share()
     let transitionsMerges = genericMerges
       .syncMerges(to: transitionsSketch)
       .share()
     let transitionsRemovals = placesUpdates
       .syncRemovals(to: transitionsSketch)
       .share()
-    let transitionsUpdates = Observable.of(transitionsAdditions, transitionsMerges, transitionsRemovals)
+    let transitionsAdditions = genericTrips
+      .updateSketch(transitions: transitionsSketch)
+      .share()
+    let transitionsUpdates = Observable.of(transitionsMerges, transitionsRemovals, transitionsAdditions)
       .merge()
       .share()
 
     // Maintain the occurrences sketch
-    let occurrencesAdditions = genericDwells
-      .syncAdditions(to: occurrencesSketch, forType: .occurrences)
-      .share()
     let occurrencesMerges = genericMerges
       .syncMerges(to: occurrencesSketch)
       .share()
     let occurrencesRemovals = placesUpdates
       .syncRemovals(to: occurrencesSketch)
       .share()
+    let occurrencesAdditions = genericDwells
+      .syncAdditions(to: occurrencesSketch, forType: .occurrences)
+      .share()
     // 🍁
-    let occurrencesUpdates = Observable.of(occurrencesAdditions, occurrencesMerges, occurrencesRemovals)
+    let occurrencesUpdates = Observable.of(occurrencesMerges, occurrencesRemovals, occurrencesAdditions)
       .merge()
       .share()
 
@@ -562,9 +594,11 @@ public class SetSDK {
 
     let homeUpdates = homeWorkNeuralNet.state.asObservable()
       .updateHome(labels: labelsSketch)
+      .share()
 
     let workUpdates = homeWorkNeuralNet.state.asObservable()
       .updateWork(labels: labelsSketch)
+      .share()
 
     let labelUpdates = Observable.of(homeUpdates, workUpdates)
       .merge()
@@ -574,25 +608,45 @@ public class SetSDK {
       .merge()
       .share()
 
-    // Updates the initialAssociation (home) of the Cycles
-    let cycleUpdates1 = homeWorkNeuralNet.state.asObservable()
-      .updateHome(cycles: cyclesSketch)
-
     // Merges are tracked from GPS and Wifi location merges
-    let cycleUpdates2 = genericMerges
-      .syncMerges(to: cyclesSketch)
-
-    // Removals are at the individual cluster ID level
-    let cycleUpdates3 = placesUpdates
-      .syncRemovals(to: cyclesSketch)
-
-    // Additions come from known TripSummaries
-    let cycleUpdates4 = genericTrips
-      .updateSketch(cycles: cyclesSketch)
+    let homeCycleMerges = genericMerges
+      .syncMerges(to: homeCyclesSketch)
+      .share()
+    let workCycleMerges = genericMerges
+      .syncMerges(to: workCyclesSketch)
       .share()
 
+    // Removals are at the individual cluster ID level
+    let homeCycleRemovals = placesUpdates
+      .syncRemovals(to: homeCyclesSketch)
+      .share()
+    let workCycleRemovals = placesUpdates
+      .syncRemovals(to: workCyclesSketch)
+      .share()
+
+    // Updates the initialAssociation (home) of the Cycles
+    let homeCycleHomeUpdates = homeWorkNeuralNet.state.asObservable()
+      .updateHome(cycles: homeCyclesSketch)
+      .share()
+    // TODO: During Eero trial, we never want to overwrite my preset work location
+    //    let workCycleWorkUpdates = homeWorkNeuralNet.state.asObservable()
+    //      .updateWork(cycles: workCyclesSketch)
+
+    // Additions come from known TripSummaries
+    let homeCycleAdditions = genericTrips
+      .updateSketch(cycles: homeCyclesSketch, places: placesSketch)
+      .share()
+    let workCycleAdditions = genericTrips
+      .updateSketch(cycles: workCyclesSketch, places: placesSketch)
+      .share()
+
+
     // Here are all our SketchUpdates
-    let cyclesSketchUpdates = Observable.of(cycleUpdates1, cycleUpdates2, cycleUpdates3, cycleUpdates4)
+    let homeCycleUpdates = Observable.of(homeCycleMerges, homeCycleRemovals, homeCycleHomeUpdates, homeCycleAdditions)
+      .merge()
+      .share()
+    // TODO: post-eero we should be syncing /*workCycleWorkUpdates*/
+    let workCycleUpdates = Observable.of(workCycleMerges, workCycleRemovals, workCycleAdditions)
       .merge()
       .share()
 
@@ -601,6 +655,8 @@ public class SetSDK {
     let customEventsUpdates = customEventsSketch.sketchUpdates.share()
 
     let allLeaves = [
+      placesUpdates.map { _ in () },
+      wifiLocationUpdates.map { _ in () },
       transitionLogsUpdates.map { _ in () },
       checkOutUpdates.map { _ in () },
       weekDayUpdates.map { _ in () },
@@ -609,11 +665,10 @@ public class SetSDK {
       occurrencesUpdates.map { _ in () },
       durationsUpdates.map { _ in () },
       durationNeuralNetValidations.map { _ in () },
-      customEventsUpdates.map { _ in () },
-      placesUpdates.map { _ in () },
-      wifiLocationUpdates.map { _ in () },
       labelsSketchUpdates.map { _ in () },
-      cyclesSketchUpdates.map { _ in () }
+      homeCycleUpdates.map { _ in () },
+      workCycleUpdates.map { _ in () },
+      customEventsUpdates.map { _ in () }
     ]
 
     // 🍁 Subscribe to all leaf Observables 🍁
@@ -634,15 +689,6 @@ public class SetSDK {
       // Persist user info to local storage
       latestUserInfo.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
-      // Persist labels
-      labelsSketchUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-
-      // Persist cycles
-      cyclesSketchUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-
-      // Persist wifiLocations
-      wifiLocationUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-
       // Persist wifi visit state to local storage
       configuration.wifiVisitsProvider.arrivalWifiRecord.asObservable()
         .filter { $0 != nil }.map { $0! }
@@ -662,18 +708,22 @@ public class SetSDK {
       // Persist place updates to local storage
       placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
+      // Persist wifiLocations
+      wifiLocationUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
       // Persist location state (LocationState.State)
       locationState.currentState.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
       // Persist location state (LocationState.State)
       wifiLocationState.currentState.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist histogram updates to local storage
-      customEventsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      occurrencesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      weekDayUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkInUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       checkOutUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      weekDayUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       dwellTimeUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      occurrencesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
+      // Persist transitions data
       transitionsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
@@ -682,6 +732,16 @@ public class SetSDK {
       durationNeuralNet.optimizerData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       durationNeuralNet.updates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
+      // Persist labels
+      labelsSketchUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
+      // Persist cycles
+      homeCycleUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      workCycleUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
+      // Persist custom events data
+      customEventsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
       // Persist event context states to local storage
       eventContextInterpreter.contextData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
@@ -689,6 +749,7 @@ public class SetSDK {
       contextManager.state.collection.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       contextManager.handlerUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       contextManager.events.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+
 
       // Subscribe sync writers to the sketches we are interested in persisting
       //--------------------------------------------------------------------------------------
@@ -867,25 +928,38 @@ public class SetSDK {
 
     // Create sketches
     var places: [Cluster] = realm.value?.objects(RealmPlace.self).map { Cluster(persisted: $0) } ?? []
-    var forcedHome = false
+
+    // Adds an anchor for EERO
     if places.count == 0 {
-      forcedHome = true
-      places.append(Cluster(center: [0.0, 0.0], createdAt: now, lastUpdate: now, mass: 1000, id: "internal-eero-office"))
+      places.append(Cluster(center: [0.0, 0.0], createdAt: now, lastUpdate: now, mass: 1000, id: "_set-internal-work"))
     }
     placesSketch = Clusters(kmax: 2, clusters: Set(places))
     self.places.value = (placesSketch.clusters, SketchUpdate<Cluster>())
 
     // Reload our place labels
     var labels: [Label] = realm.value?.objects(RealmLabel.self).map { Label(persisted: $0) } ?? []
-    if labels.count == 0 && forcedHome {
-      labels.append(Label(text: "work", association: "internal-eero-office"))
+
+    // Forces the work label for the Eero location
+    // we filter by text being there because the assocation (cluster Id) will gracefully change if
+    // merges happen in the future, but this should hit the first start, or maybe second if it doesnt
+    // get stored through natural merges etc later
+    if labels.filter({ $0.text == "eero" }).count < 1 {
+      labels.append(Label(text: "eero", association: "_set-internal-work"))
     }
     labelsSketch = Labels(labels: Set(labels))
 
     // Reload our cycles, including any knownledge of our initialAssociation (home)
     let home: String? = labels.filter{ $0.text == "home" }.map{ $0.association }.first
-    let homeCycles : [Cycle] = realm.value?.objects(RealmCycle.self).map { Cycle(persisted: $0) } ?? []
-    cyclesSketch = Cycles(initialAssociation: home, cycles: Set(homeCycles))
+    let allCycles: [Cycle] = realm.value?.objects(RealmCycle.self).map { Cycle(persisted: $0) } ?? []
+    let homeCycles: [Cycle] = allCycles.filter{ $0.association == "home-cycles-sketch"}
+    homeCyclesSketch = Cycles(id: "home-cycles-sketch", initialAssociation: home, cycles: Set(homeCycles))
+
+    // TODO: later, we will want to update with the latest work id,
+    // but here we just preset it to the eero office all the time
+    // this allows our "work" label to still be generated by the NN, it just wont effect our workCycles for now
+    let work: String? = labels.filter{ $0.text == "eero" }.map{ $0.association }.first
+    let workCycles: [Cycle] = allCycles.filter{ $0.association == "work-cycles-sketch"}
+    workCyclesSketch = Cycles(id: "work-cycles-sketch", initialAssociation: work, cycles: Set(workCycles))
 
     let transitions: [Transition] = realm.value?.objects(RealmTransition.self).map { Transition(persisted: $0) } ?? []
     transitionsSketch = Transitions(transitions: Set(transitions))

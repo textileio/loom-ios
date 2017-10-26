@@ -28,6 +28,7 @@ extension ObservableType where Self.E == VisitsEvent {
         if case .depart(let a, let departureTime) = event.action, let arrivalTime = a, departureTime > arrivalTime {
           mass = departureTime.timeIntervalSince(arrivalTime) / (60 * 2.5)
         }
+        TICKCOUNTER += 1
         return ClustersInput(
           x: event.coordinate.longitude,
           y: event.coordinate.latitude,

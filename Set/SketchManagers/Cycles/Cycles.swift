@@ -73,12 +73,24 @@ internal final class Cycles: Sketch {
     update.added.insert(newCycle)
     return update.distinct()
   }
-  
+
+  func add(_ input: TripSummary) -> SketchUpdate<Cycle> {
+    let results = _add(input)
+    if self.id == "work-cycles-sketch" {
+      print("")
+      print("EERO")
+      for c in cycles {
+        let symbol = c.closed ? " " : "*"
+        print(c.observations, symbol, c.duration, c.sequenceId)
+      }
+    }
+    return results
+  }
   /// The Sketch Add method
   ///
   /// - Parameter input: The latest Transition
   /// - Returns: A SketchUpdate
-  func add(_ input: TripSummary) -> SketchUpdate<Cycle> {
+  func _add(_ input: TripSummary) -> SketchUpdate<Cycle> {
     var update = SketchUpdate<Cycle>()
     guard let initialAssociation = initialAssociation else {
       return update.distinct()
@@ -182,7 +194,7 @@ internal final class Cycles: Sketch {
     for cycle in cycles.filter({ $0.states.contains(association)}) {
       // go through the transitions and do the drops
       let removed: [String?] = cycle.states.map({ (state: String) -> String? in
-        guard state == association else { return nil }
+        guard state != association else { return nil }
         return state
       })
       let deduped = removed.enumerated().flatMap { index, element in
