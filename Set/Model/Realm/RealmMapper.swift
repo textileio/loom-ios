@@ -202,16 +202,12 @@ extension Transition: Persistable {
 extension Cycle: Persistable {
 
   internal convenience init(persisted: RealmCycle) {
-    var states: [String]?
-    if let persistedStates = persisted.states,
-      let parsedStates = try? JSONSerialization.jsonObject(with: persistedStates, options: []) {
-      states = parsedStates as? [String]
-    }
-    var offsets: [Double]?
-    if let persistedOffsets = persisted.offsets,
-      let parsedOffsets = try? JSONSerialization.jsonObject(with: persistedOffsets, options: []) {
-      offsets = parsedOffsets as? [Double]
-    }
+    let parsedStates = try? JSONSerialization.jsonObject(with: persisted.states, options: [])
+    var states: [String]? = parsedStates as? [String]
+
+    let parsedOffsets = try? JSONSerialization.jsonObject(with: persisted.offsets, options: [])
+    var offsets: [Double]? = parsedOffsets as? [Double]
+
     self.init(initialAssociation: persisted.initialAssociation,
               observations: persisted.observations,
               states: states ?? [],
