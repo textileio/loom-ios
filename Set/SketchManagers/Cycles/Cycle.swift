@@ -64,11 +64,11 @@ internal final class Cycle: Sketchable {
     }
   }
   
-  func insert(state: String, updated: Date, duration: Double? = nil) {
+  func insert(state: String, updated: Date) {
     self.updated = updated
     self.states.append(state)
-    self.duration = self.updated.timeIntervalSince(self.created)
-    self.offsets.append(self.duration - (self.offsets.last ?? 0.0))
+    self.duration = updated.timeIntervalSince(self.created)
+    self.offsets.append(self.duration)
   }
 }
 
