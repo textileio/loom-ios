@@ -5,6 +5,7 @@ internal struct UserId {
 
   static var value: String {
     if let id = UserDefaults.standard.string(forKey: UserId.userIdKey) {
+      KeychainService.saveUserId(token: id)
       return id
     } else if let id = KeychainService.loadUserId() {
       UserId.userDefaultsSave(userId: id)
@@ -22,7 +23,5 @@ internal struct UserId {
     UserDefaults.standard.synchronize()
   }
 
-  private init() {
-    
-  }
+  private init() {}
 }
