@@ -31,7 +31,7 @@ internal final class Cycle: Sketchable {
 
   /* A unique ID for any full cycle. This method could be improved later */
   var sequenceId: String {
-    return states.joined()
+    return states.joined(separator: ":")
   }
 
   /// For Hashable
