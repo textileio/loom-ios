@@ -51,22 +51,39 @@ extension ObservableType where Self.E == [(updated: String, removed: String)] {
   }
 }
 
-extension ObservableType where Self.E == SketchUpdate<Cluster> {
-  func syncRemovals(to sketch: Cycles) -> Observable<(SketchUpdate<Cycle>)> {
+extension ObservableType where Self.E == [String] {
+  func syncRemovals(to sketch: Cycles) -> Observable<SketchUpdate<Cycle>> {
     return self
-      .flatMap { clusterUpdates -> Observable<(SketchUpdate<Cycle>)> in
-        let removedUpdates = clusterUpdates.removed.map { removed -> SketchUpdate<Cycle> in
+      .flatMap { genericRemovals -> Observable<SketchUpdate<Cycle>> in
+        let removals = genericRemovals.map { removeId -> SketchUpdate<Cycle> in
           if sketch.id == "work-cycles-sketch" {
             print("")
-            print("remove:", TICKCOUNTER, removed.id)
+            print("remove:", TICKCOUNTER, removeId)
             print("")
           }
-          return sketch.remove(byAssociation: removed.id)
+          return sketch.remove(byAssociation: removeId)
         }
-        return Observable.from(removedUpdates)
+        return Observable.from(removals)
     }
   }
 }
+//
+//extension ObservableType where Self.E == SketchUpdate<Cluster> {
+//  func syncRemovals(to sketch: Cycles) -> Observable<(SketchUpdate<Cycle>)> {
+//    return self
+//      .flatMap { clusterUpdates -> Observable<(SketchUpdate<Cycle>)> in
+//        let removedUpdates = clusterUpdates.removed.map { removed -> SketchUpdate<Cycle> in
+//          if sketch.id == "work-cycles-sketch" {
+//            print("")
+//            print("remove:", TICKCOUNTER, removed.id)
+//            print("")
+//          }
+//          return sketch.remove(byAssociation: removed.id)
+//        }
+//        return Observable.from(removedUpdates)
+//    }
+//  }
+//}
 
 extension ObservableType where Self.E == TripSummary {
   func updateSketch(cycles sketch: Cycles, places: Clusters) -> Observable<(SketchUpdate<Cycle>)> {
@@ -77,70 +94,11 @@ extension ObservableType where Self.E == TripSummary {
           print("from", tripSummary.leftId, "to", tripSummary.rightId, "d", tripSummary.tripDuration)
           print("from", places.find(byId: tripSummary.leftId)?.median)
           print("to", places.find(byId: tripSummary.rightId)?.median)
+          for p in places.clusters {
+            print(p.median[1], ",", p.median[0], p.mass, p.id, p.predictedParent)
+          }
         }
         return sketch.add(tripSummary)
     }
   }
 }
-
-
-//
-//extension ObservableType where Self.E == ([(updated: String, removed: String)], SketchUpdate<Cluster>, TripSummary) {
-//  func updateSketch(cycles sketch: Cycles, places: Clusters) -> Observable<(SketchUpdate<Cycle>)> {
-//    return self
-//      .flatMap { (clusterUpdates, clusterRemovals, tripSummary) -> Observable<(SketchUpdate<Cycle>)> in
-//
-//        // MERGES
-//
-//        if sketch.id == "work-cycles-sketch" {
-//          print("PAIRS:")
-//          print("")
-//          for m in clusterUpdates {
-//            print(TICKCOUNTER, m.updated, m.removed)
-//          }
-//          print("")
-//          print("MERGE SEQUENCE")
-//          print("original:")
-//          for c in sketch.cycles {
-//            print(c.sequenceId)
-//          }
-//          print("")
-//        }
-//
-//        let mergedUpdates: [SketchUpdate<Cycle>] = clusterUpdates.map { merge in
-//          return sketch.merge(merge.updated, withId: merge.removed)
-//        }
-//        let flatMerged: SketchUpdate<Cycle> = SketchUpdate.merge(mergedUpdates)
-//
-//        if sketch.id == "work-cycles-sketch" {
-//          print("final:")
-//          for c in sketch.cycles {
-//            print(c.sequenceId)
-//          }
-//          print("")
-//        }
-//
-//        // REMOVALS
-//        let removedUpdates: [SketchUpdate<Cycle>] = clusterRemovals.removed.map { removed in
-//          return sketch.remove(byAssociation: removed.id)
-//        }
-//        let flatRemoved: SketchUpdate<Cycle> = SketchUpdate.merge(removedUpdates)
-//
-//        // ADDITIONS
-//        let additions: SketchUpdate<Cycle> = sketch.add(tripSummary)
-//
-//        print("ON", TICKCOUNTER)
-//        print("from", tripSummary.leftId, "to", tripSummary.rightId, "d", tripSummary.tripDuration)
-//        print("from", places.find(byId: tripSummary.leftId)?.median)
-//        print("to", places.find(byId: tripSummary.rightId)?.median)
-//
-//
-//        // JOIN
-//        let result: SketchUpdate<Cycle> = SketchUpdate.merge([flatMerged, flatRemoved, additions])
-//
-//        // RETURN
-//        return Observable.of(result)
-//    }
-//  }
-//}
-

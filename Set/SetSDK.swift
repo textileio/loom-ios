@@ -617,10 +617,10 @@ public class SetSDK {
       .share()
 
     // Removals are at the individual cluster ID level
-    let homeCycleRemovals = placesUpdates
+    let homeCycleRemovals = genericRemovals
       .syncRemovals(to: homeCyclesSketch)
       .share()
-    let workCycleRemovals = placesUpdates
+    let workCycleRemovals = genericRemovals
       .syncRemovals(to: workCyclesSketch)
       .share()
 
