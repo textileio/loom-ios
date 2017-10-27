@@ -59,7 +59,7 @@ internal final class PredictedArrivalFromHomeContext: ContextProducer {
     let cycle = input.0.homeCycle!
 
     return CycleContextState(name: name,
-                             bounds: .current(start: cycle.start - cycle.timeDelta, end: nil),
+                             bounds: .current(start: now, end: nil),
                              confidence: cycle.likelihood,
                              places: cycle.places,
                              offsets: cycle.offsets)
@@ -82,7 +82,7 @@ internal final class PredictedArrivalFromWorkContext: ContextProducer {
     let cycle = input.0.workCycle!
 
     return CycleContextState(name: name,
-                             bounds: .current(start: cycle.start - cycle.timeDelta, end: nil),
+                             bounds: .current(start: now, end: nil),
                              confidence: cycle.likelihood,
                              places: cycle.places,
                              offsets: cycle.offsets)

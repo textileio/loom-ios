@@ -91,12 +91,9 @@ internal final class FeatureManager: Updatable {
       }
     }
 
-    // Get state start
-    let stateStart: Date = place?.start ?? trip?.start ?? now
-
     // Get latest home cycle
     var homeCycle: CurrentCycle?
-    if let nextStatesFromHome = instance.homeCyclesSketch.getAllNext() {
+    if let nextStatesFromHome = instance.homeCyclesSketch.getAllNext(fromDate: now) {
       var nextPlaces: [Place] = []
       for placeId in nextStatesFromHome.states {
         guard let cluster = instance.placesSketch.find(byId: placeId) else {
@@ -113,15 +110,13 @@ internal final class FeatureManager: Updatable {
       if nextPlaces.count == nextStatesFromHome.states.count {
         homeCycle = CurrentCycle(places: nextPlaces,
                                  offsets: nextStatesFromHome.offsets,
-                                 likelihood: nextStatesFromHome.likelihood,
-                                 start: stateStart,
-                                 timeDelta: nextStatesFromHome.current.updated.timeIntervalSince(stateStart))
+                                 likelihood: nextStatesFromHome.likelihood)
       }
     }
 
     // Get latest work cycle
     var workCycle: CurrentCycle?
-    if let nextStatesFromWork = instance.workCyclesSketch.getAllNext() {
+    if let nextStatesFromWork = instance.workCyclesSketch.getAllNext(fromDate: now) {
       var nextPlaces: [Place] = []
       for placeId in nextStatesFromWork.states {
         guard let cluster = instance.placesSketch.find(byId: placeId) else {
@@ -138,9 +133,7 @@ internal final class FeatureManager: Updatable {
       if nextPlaces.count == nextStatesFromWork.states.count {
         workCycle = CurrentCycle(places: nextPlaces,
                                  offsets: nextStatesFromWork.offsets,
-                                 likelihood: nextStatesFromWork.likelihood,
-                                 start: stateStart,
-                                 timeDelta: nextStatesFromWork.current.updated.timeIntervalSince(stateStart))
+                                 likelihood: nextStatesFromWork.likelihood)
       }
     }
 
