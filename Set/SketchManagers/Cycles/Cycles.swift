@@ -182,7 +182,7 @@ internal final class Cycles: Sketch {
     for cycle in cycles.filter({ $0.states.contains(association)}) {
       // go through the transitions and do the drops
       let removed: [String?] = cycle.states.map({ (state: String) -> String? in
-        guard state == association else { return nil }
+        guard state != association else { return nil }
         return state
       })
       let deduped = removed.enumerated().flatMap { index, element in
