@@ -1577,10 +1577,11 @@ extension ContextEvent: Persistable {
     default:
       eventType = .data(bounds: bounds, state: state)
     }
-    self.init(id: persisted.id, type: eventType, handlerId: persisted.handlerId, created: persisted.created)
+    self.init(id: persisted.id, type: eventType, handlerId: persisted.handlerId, created: persisted.created, info: [])
   }
 
   internal var persistableRepresentation: RealmContextEvent {
+    var infoData: Data? = try? JSONSerialization.data(withJSONObject: info, options: [])
     let model = RealmContextEvent()
     model.id = id
     model.handlerId = handlerId
@@ -1597,6 +1598,7 @@ extension ContextEvent: Persistable {
       model.bounds = bounds.persistableRepresentation
     }
     model.bounds?.id = model.id
+    model.info = infoData ?? Data()
     return model
   }
 

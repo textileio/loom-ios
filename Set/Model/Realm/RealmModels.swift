@@ -714,7 +714,7 @@ internal final class RealmContextEvent: Object {
   @objc dynamic var type: String = ""
   @objc dynamic var created: Date = Date()
   @objc dynamic var bounds: RealmBounds?
-  @objc dynamic var pending: Bool = false
+  @objc dynamic var info: Data = Data()
 
   override static func primaryKey() -> String? {
     return "id"
@@ -735,6 +735,13 @@ internal final class RealmContextEvent: Object {
       json["start"] = start.iso8601
       let end = bounds?.end ?? now
       json["duration"] = end.timeIntervalSince(start)
+    }
+    var infoJSON: [String : Any] = [:]
+    if let parsedInfo = try? JSONSerialization.jsonObject(with: info, options: []) {
+      infoJSON = parsedInfo as? [String : Any] ?? [:]
+    }
+    if infoJSON.count > 0 {
+      json["info"] = infoJSON
     }
     return json
   }

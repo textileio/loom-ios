@@ -195,7 +195,7 @@ internal final class ContextStateState: Updatable {
                                   background: background.state.value)
   }
 
-  func match(context: Context) -> (Bool, ContextMatchInfo?) {
+  func match(context: Context) -> (Bool, ContextEventInfo?) {
     switch context {
 
     case .any:

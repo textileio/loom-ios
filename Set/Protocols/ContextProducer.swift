@@ -27,21 +27,21 @@ extension ContextProducer where E == ContextState {
                         confidence: 1)
   }
 
-  func match() -> (Bool, ContextMatchInfo?) {
+  func match() -> (Bool, ContextEventInfo?) {
     return (state.value != nil, nil)
   }
 }
 
 extension ContextProducer where E == PlaceContextState {
 
-  func match(type: PlaceType, ignoreNilPlaceWithAnyType: Bool = false) -> (Bool, ContextMatchInfo?) {
+  func match(type: PlaceType, ignoreNilPlaceWithAnyType: Bool = false) -> (Bool, ContextEventInfo?) {
     return (matchPlace(type: type, place: state.value?.place), nil)
   }
 }
 
 extension ContextProducer where E == TripContextState {
 
-  func match(type: TripType, from: PlaceType, to: PlaceType) -> (Bool, ContextMatchInfo?) {
+  func match(type: TripType, from: PlaceType, to: PlaceType) -> (Bool, ContextEventInfo?) {
     guard let trip = state.value?.trip,
           matchPlace(type: from, place: trip.start),
           matchPlace(type: to, place: trip.end, ignoreNilPlaceWithAnyType: true)
@@ -66,29 +66,29 @@ extension ContextProducer where E == TripContextState {
 
 extension ContextProducer where E == CycleContextState {
 
-  func match(type: PlaceType, interval: TimeInterval) -> (Bool, ContextMatchInfo?) {
+  func match(type: PlaceType, interval: TimeInterval) -> (Bool, ContextEventInfo?) {
     guard let state = state.value else {
       return (false, nil)
     }
-    var metadata: ContextMatchInfo?
+    var info: ContextEventInfo?
     for (i, place) in state.places.enumerated() {
       if matchPlace(type: type, place: place),
          let offset = state.offsets[safe: i],
          let start = state.bounds.rawBounds.start,
          interval > offset {
-        metadata = ContextMatchInfo()
-        metadata.addInfo(forContextNamed: name, info: [
-          "arrivalTime": start.addingTimeInterval(offset),
-          "steps": i,
-          "confidence": state.confidence
-        ])
+        info = ContextEventInfo(key: name,
+                                info: [
+                                  "arrivalTime": start.addingTimeInterval(offset),
+                                  "steps": i,
+                                  "confidence": state.confidence
+                                ])
         break
       }
     }
-    guard let metadata = metadata else {
+    guard let info = info else {
       return (false, nil)
     }
-    return (true, metadata)
+    return (true, info)
   }
 }
 

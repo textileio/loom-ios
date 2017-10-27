@@ -132,16 +132,18 @@ internal final class ContextManager: Updatable {
   /// Returns a Bool indicating whether or not the _any_ of the provided contexts are matched.
   ///
   /// - Parameter: context Context list to match against
-  func matchAny(context: [Context]) -> Bool {
-    return context.map { match(context: [$0]) }.contains(true)
+  func matchAny(context: [Context]) -> (Bool, [ContextEventInfo]) {
+    // TODO: Fix this
+    return (false, [])
+//    return context.map { match(context: [$0]) }.contains(true)
   }
 
   /// Returns a Bool indicating whether or not _all_ of the provided contexts are matched.
   ///
   /// - Parameter: context Context list to match against
-  func match(context: [Context]) -> (Bool, [ContextMatchInfo]) {
+  func match(context: [Context]) -> (Bool, [ContextEventInfo]) {
     var isMatch: Bool = false
-    var matchInfo: [ContextMatchInfo] = []
+    var eventInfo: [ContextEventInfo] = []
     for entry in context {
       let match = state.match(context: entry)
       isMatch = match.0
@@ -149,10 +151,10 @@ internal final class ContextManager: Updatable {
         break
       }
       if let info = match.1 {
-        matchInfo.append(info)
+        eventInfo.append(info)
       }
     }
-    return (isMatch, matchInfo)
+    return (isMatch, eventInfo)
   }
 
   /// Generate current state from core and model output features.
@@ -169,7 +171,7 @@ internal final class ContextManager: Updatable {
       var updated = handler
 
       // Depending on if handler is checking for any or all matches, we need to switch our matching test
-      var hasMatch: (Bool, [ContextMatchInfo])
+      var hasMatch: (Bool, [ContextEventInfo])
       switch handler.type {
       case .any:
         hasMatch = matchAny(context: handler.context)
@@ -240,7 +242,7 @@ internal final class ContextManager: Updatable {
     }
   }
 
-  private func trigger(eventType: EventType, handler: ContextHandler, eventInfo: [ContextMatchInfo]) {
+  private func trigger(eventType: EventType, handler: ContextHandler, eventInfo: [ContextEventInfo]) {
     let event = ContextEvent(type: eventType, handlerId: handler.id, created: now, info: eventInfo)
     if let callback = registry[handler.id] {
       callback(event)

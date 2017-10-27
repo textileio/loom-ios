@@ -611,12 +611,9 @@ public enum Context {
   case background
 }
 
-internal struct ContextMatchInfo {
-  var info: [String : Any] = [:]
-
-  func addInfo(forContextNamed name: String, info: [String : Any]) {
-    self.info[name] = info
-  }
+internal struct ContextEventInfo {
+  let key: String
+  let info: [String : Any]
 }
 
 public struct ContextEvent {
@@ -624,14 +621,18 @@ public struct ContextEvent {
   public let type: EventType
   public let handlerId: String
   public let created: Date
-  internal let info: ContextMatchInfo
+  internal let info: [String : Any]
 
-  init(id: String = UUID().uuidString, type: EventType, handlerId: String, created: Date, info: ContextMatchInfo) {
+  init(id: String = UUID().uuidString, type: EventType, handlerId: String, created: Date, info: [ContextEventInfo]) {
     self.id = id
     self.type = type
     self.handlerId = handlerId
     self.created = created
-    self.info = info
+    var infoDict: [String : Any] = [:]
+    for entry in info {
+      infoDict[entry.key] = entry.info
+    }
+    self.info = infoDict
   }
 }
 
