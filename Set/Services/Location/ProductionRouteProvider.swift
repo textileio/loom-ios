@@ -59,14 +59,17 @@ class ProductionRouteProvider: NSObject, RouteProvider {
 extension ProductionRouteProvider: CLLocationManagerDelegate {
 
   func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+    print(Date(), #file, #function, to: &TextLog.log)
     process(point: locations.last.flatMap { Point(type: .trip, location: $0) })
   }
 
   func locationManager(_ manager: CLLocationManager, didExitRegion region: CLRegion) {
+    print(Date(), #file, #function, to: &TextLog.log)
     process(point: manager.location.flatMap { Point(type: .trip, location: $0) })
   }
 
   func locationManager(_ manager: CLLocationManager, didChangeAuthorization status: CLAuthorizationStatus) {
+    print(Date(), #file, #function, to: &TextLog.log)
     switch status {
     case .authorizedAlways where started == true:
       locationManager.allowsBackgroundLocationUpdates = true
