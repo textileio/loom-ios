@@ -477,23 +477,12 @@ public enum EventType {
 
   public var bounds: Bounds {
     switch self {
-    case .start(let bounds, _):
+    case .start(let bounds):
       return bounds
-    case .end(let bounds, _):
+    case .end(let bounds):
       return bounds
-    case .data(let bounds, _):
+    case .data(let bounds):
       return bounds
-    }
-  }
-
-  public var state: ContextStateCollection {
-    switch self {
-    case .start(_, let state):
-      return state
-    case .end(_, let state):
-      return state
-    case .data(_, let state):
-      return state
     }
   }
 
@@ -623,16 +612,12 @@ public struct ContextEvent {
   public let created: Date
   internal let info: [String : Any]
 
-  init(id: String = UUID().uuidString, type: EventType, handlerId: String, created: Date, info: [ContextEventInfo]) {
+  init(id: String = UUID().uuidString, type: EventType, handlerId: String, created: Date, info: [String : Any]) {
     self.id = id
     self.type = type
     self.handlerId = handlerId
     self.created = created
-    var infoDict: [String : Any] = [:]
-    for entry in info {
-      infoDict[entry.key] = entry.info
-    }
-    self.info = infoDict
+    self.info = info
   }
 }
 

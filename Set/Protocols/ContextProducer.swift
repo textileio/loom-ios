@@ -27,15 +27,15 @@ extension ContextProducer where E == ContextState {
                         confidence: 1)
   }
 
-  func match() -> (Bool, ContextEventInfo?) {
-    return (state.value != nil, nil)
+  func match() -> Bool {
+    return state.value != nil
   }
 }
 
 extension ContextProducer where E == PlaceContextState {
 
-  func match(type: PlaceType, ignoreNilPlaceWithAnyType: Bool = false) -> (Bool, ContextEventInfo?) {
-    return (matchPlace(type: type, place: state.value?.place), nil)
+  func match(type: PlaceType, ignoreNilPlaceWithAnyType: Bool = false) -> Bool {
+    return matchPlace(type: type, place: state.value?.place)
   }
 }
 
@@ -70,12 +70,14 @@ extension ContextProducer where E == CycleContextState {
     guard let state = state.value else {
       return (false, nil)
     }
+    var isMatch: Bool = false
     var info: ContextEventInfo?
     for (i, place) in state.places.enumerated() {
       if matchPlace(type: type, place: place),
          let offset = state.offsets[safe: i],
          let start = state.bounds.rawBounds.start,
          interval > offset {
+        isMatch = true
         info = ContextEventInfo(key: name,
                                 info: [
                                   "arrivalTime": start.addingTimeInterval(offset),
@@ -85,10 +87,7 @@ extension ContextProducer where E == CycleContextState {
         break
       }
     }
-    guard let info = info else {
-      return (false, nil)
-    }
-    return (true, info)
+    return (isMatch, info)
   }
 }
 

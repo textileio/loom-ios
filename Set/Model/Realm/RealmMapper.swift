@@ -1567,33 +1567,36 @@ extension ContextEvent: Persistable {
   internal init(persisted: RealmContextEvent) {
     let bounds: Bounds = persisted.bounds.flatMap { Bounds(persisted: $0) } ?? .unknown
     let eventType: EventType
-    // TODO: Clean this up? We'll never load these back so don't need state here.
-    let state = ContextStateCollection(id: "dummy", created: now)
     switch persisted.type {
     case "start":
-      eventType = .start(bounds: bounds, state: state)
+      eventType = .start(bounds: bounds)
     case "end":
-      eventType = .end(bounds: bounds, state: state)
+      eventType = .end(bounds: bounds)
     default:
-      eventType = .data(bounds: bounds, state: state)
+      eventType = .data(bounds: bounds)
     }
-    self.init(id: persisted.id, type: eventType, handlerId: persisted.handlerId, created: persisted.created, info: [])
+    var info: [String : Any] = [:]
+    if let persistedInfo = try? JSONSerialization.jsonObject(with: persisted.info, options: []),
+       let parsedInfo = persistedInfo as? [String : Any] {
+      info = parsedInfo
+    }
+    self.init(id: persisted.id, type: eventType, handlerId: persisted.handlerId, created: persisted.created, info: info)
   }
 
   internal var persistableRepresentation: RealmContextEvent {
-    var infoData: Data? = try? JSONSerialization.data(withJSONObject: info, options: [])
+    let infoData: Data? = try? JSONSerialization.data(withJSONObject: info, options: [])
     let model = RealmContextEvent()
     model.id = id
     model.handlerId = handlerId
     model.created = created
     switch type {
-    case .start(let bounds, _):
+    case .start(let bounds):
       model.type = "start"
       model.bounds = bounds.persistableRepresentation
-    case .end(let bounds, _):
+    case .end(let bounds):
       model.type = "end"
       model.bounds = bounds.persistableRepresentation
-    case .data(let bounds, _):
+    case .data(let bounds):
       model.type = "data"
       model.bounds = bounds.persistableRepresentation
     }
