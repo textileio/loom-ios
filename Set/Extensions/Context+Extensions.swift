@@ -231,7 +231,11 @@ extension Context {
     if let str = object as? String {
       type = str
     } else if let dict = object as? [String : Any] {
-      type = "location"
+      if dict.keys.contains("labeled") {
+        type = "labeled"
+      } else if dict.keys.contains("location") {
+        type = "location"
+      }
       data = dict
     }
     return (type, data)
