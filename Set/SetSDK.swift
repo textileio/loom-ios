@@ -163,6 +163,8 @@ public class SetSDK {
   internal let latestUserInfo: Variable<UserInfo> = Variable(UserInfo())
   internal let places: Variable<(Set<Cluster>, SketchUpdate<Cluster>)?> = Variable(nil)
   internal let latestTransition: Variable<(Transition, (Cluster, Cluster))?> = Variable(nil)
+  internal let homeCycleUpdated: Variable<Void> = Variable(())
+  internal let workCycleUpdated: Variable<Void> = Variable(())
   internal let locationEnabled = Variable(false)
 
   internal var realm: Variable<Realm?> = Variable(nil)
@@ -790,6 +792,20 @@ public class SetSDK {
         self?.latestTransition.value = latest
       })
       .addDisposableTo(disposeBag)
+
+    // Expose ticks for home and work cycles so the Dashboard can refresh their counts
+    // TODO: Remove this junk
+    homeCycleUpdates
+      .subscribe(onNext: { [weak self] _ in
+        self?.homeCycleUpdated.value = ()
+      })
+      .disposed(by: disposeBag)
+
+    workCycleUpdates
+      .subscribe(onNext: { [weak self] _ in
+        self?.workCycleUpdated.value = ()
+      })
+      .disposed(by: disposeBag)
 
     // Add all Updatable things to updatables
     //--------------------------------------------------------------------------------------
