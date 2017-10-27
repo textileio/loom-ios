@@ -1,8 +1,6 @@
 import Foundation
 import RealmSwift
 
-public var TICKCOUNTER = 0
-
 internal protocol NowProvider {
   static var now: Date { get }
 }
@@ -337,7 +335,6 @@ public class SetSDK {
         return (event, cluster)
       }
     }
-    .share()
 
     // Update LocationState with Places merges
     placesUpdates

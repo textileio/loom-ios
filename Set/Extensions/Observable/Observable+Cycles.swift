@@ -21,10 +21,10 @@ extension ObservableType where Self.E == [(updated: String, removed: String)] {
 
         if sketch.id == "work-cycles-sketch" {
           print("")
-          print("PAIRS:", TICKCOUNTER)
+          print("PAIRS:")
           print("")
           for m in clusterUpdates {
-            print(TICKCOUNTER, m.updated, m.removed)
+            print(m.updated, m.removed)
           }
           print("")
           print("MERGE SEQUENCE")
@@ -58,7 +58,7 @@ extension ObservableType where Self.E == [String] {
         let removals = genericRemovals.map { removeId -> SketchUpdate<Cycle> in
           if sketch.id == "work-cycles-sketch" {
             print("")
-            print("remove:", TICKCOUNTER, removeId)
+            print("remove:", removeId)
             print("")
           }
           return sketch.remove(byAssociation: removeId)
@@ -90,7 +90,7 @@ extension ObservableType where Self.E == TripSummary {
     return self
       .flatMap { tripSummary -> Observable<(SketchUpdate<Cycle>)> in
         if sketch.id == "work-cycles-sketch" {
-          print("ON", TICKCOUNTER)
+          print("ON")
           print("from", tripSummary.leftId, "to", tripSummary.rightId, "d", tripSummary.tripDuration)
           print("from", places.find(byId: tripSummary.leftId)?.median)
           print("to", places.find(byId: tripSummary.rightId)?.median)
