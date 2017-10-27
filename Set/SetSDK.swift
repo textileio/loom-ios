@@ -425,30 +425,6 @@ public class SetSDK {
       .map { $0.0 }
       .share()
 
-    /*
-    let genericTrips = Observable
-      .of(
-        locationState.completedTrips.map { $0.summary }
-      )
-      .merge()
-      .share()
-
-    let genericDwells = Observable
-      .of(
-        locationState.completedDwells.map { $0.summary }
-      )
-      .merge()
-      .share()
-
-    let genericMerges = Observable.of(
-      placesUpdates.map { $0.merged.map { (updated: $0.updated.id, removed: $0.removed.id) } }
-      ).merge().share()
-
-    let genericRemovals = Observable.of(
-      placesUpdates.map { $0.removed.map { $0.id } }
-      ).merge().share()
-    */
-
     let genericTrips = Observable
       .of(
         locationState.completedTrips.map { $0.summary },
