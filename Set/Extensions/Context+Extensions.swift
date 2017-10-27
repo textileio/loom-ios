@@ -77,7 +77,30 @@ extension Context {
                                                      longitude: location[0])),
                 conditions: conditions)
       default:
-        return nil
+        self = .arrivedAt(type: .labeled(type), conditions: conditions)
+      }
+    case "willArriveAt":
+      guard let params = value as? [String : Any] else { return nil }
+      let parsedType = Context.parsePlaceTypeJSON(params["type"])
+      guard let type = parsedType.type else { return nil }
+      let interval = TimeInterval(params["inFutureInterval"] as? Int ?? 0)
+      switch type {
+      case "home":
+        self = .willArriveAt(type: .home, inFutureInterval: interval)
+      case "work":
+        self = .willArriveAt(type: .work, inFutureInterval: interval)
+      case "any":
+        self = .willArriveAt(type: .any, inFutureInterval: interval)
+      case "location":
+        guard let data = parsedType.data,
+              let location = data["location"] as? [Double],
+              location.count == 2
+          else { return nil }
+        self = .willArriveAt(type: .location(CLLocation(latitude: location[1],
+                                                        longitude: location[0])),
+                             inFutureInterval: interval)
+      default:
+        self = .willArriveAt(type: .labeled(type), inFutureInterval: interval)
       }
     case "departedFrom":
       guard let params = value as? [String : Any] else { return nil }
@@ -101,7 +124,7 @@ extension Context {
                                                         longitude: location[0])),
                 conditions: conditions)
       default:
-        return nil
+        self = .departedFrom(type: .labeled(type), conditions: conditions)
       }
     case "notAtPlace":
       guard let params = value as? [String : Any] else { return nil }
@@ -121,7 +144,7 @@ extension Context {
           else { return nil }
         self = .notAtPlace(type: .location(CLLocation(latitude: location[1], longitude: location[0])))
       default:
-        return nil
+        self = .notAtPlace(type: .labeled(type))
       }
     case "atPlace":
       guard let params = value as? [String : Any] else { return nil }
@@ -145,7 +168,7 @@ extension Context {
                                                    longitude: location[0])),
                 conditions: conditions)
       default:
-        return nil
+        self = .atPlace(type: .labeled(type), conditions: conditions)
       }
     case "onTrip":
       guard let params = value as? [String : Any],
@@ -169,7 +192,8 @@ extension Context {
             else { break }
           fromPlace = .location(CLLocation(latitude: location[1],
                                            longitude: location[0]))
-        default: break
+        default:
+          fromPlace = .labeled(fromType)
         }
       }
       var toPlace: PlaceType?
@@ -189,7 +213,8 @@ extension Context {
             else { break }
           toPlace = .location(CLLocation(latitude: location[1],
                                          longitude: location[0]))
-        default: break
+        default:
+          toPlace = .labeled(toType)
         }
       }
       guard let from = fromPlace, let to = toPlace else { return nil }
@@ -206,7 +231,11 @@ extension Context {
     if let str = object as? String {
       type = str
     } else if let dict = object as? [String : Any] {
-      type = "location"
+      if dict.keys.contains("labeled") {
+        type = "labeled"
+      } else if dict.keys.contains("location") {
+        type = "location"
+      }
       data = dict
     }
     return (type, data)

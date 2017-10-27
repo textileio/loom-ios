@@ -33,7 +33,7 @@ extension Cycles {
     return nil
   }
 
-  /// Uses the current parital cycle to predict what the final cycle will be based on preveious observations.
+  /// Uses the current parital cycle to predict what the final cycle will be based on previous observations.
   ///
   /// - Parameter ending: An Optional(ending: String) of a known external state that the partial cycle should currently be stopped at. E.g. ending = "A" would allow a partial cycle of "home->X->A" but would return nil if the partial cycle was "home->X->A->B".
   /// - Returns: A tuple of current partial cycle, a predicted final cycle, and a likelihood (0.0 to 1.0) of the predicted cycle being correct. If there is no partial cycle (say, if the user is currently at Home), this will return nil

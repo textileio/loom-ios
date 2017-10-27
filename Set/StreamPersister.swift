@@ -171,8 +171,8 @@ internal final class StreamPersister {
     }
   }
 
-  func writer<C>() -> AnyObserver<Array<C>> where C: Streamable {
-    return AnyObserver<Array<C>> { event in
+  func writer<C>() -> AnyObserver<[C]> where C: Streamable {
+    return AnyObserver<[C]> { event in
       switch event {
       case .next(let objects):
         self.add(objects)

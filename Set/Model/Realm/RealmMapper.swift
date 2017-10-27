@@ -867,7 +867,7 @@ extension PlaceContextState: Persistable {
   internal init(persisted: RealmPlaceContextState) {
     let base = ContextState.baseState(persisted: persisted)
     var location: CLLocationCoordinate2D?
-    if persisted.withLocation == 1 {
+    if persisted.placeLocationX != 0 && persisted.placeLocationY != 0 {
       location = CLLocationCoordinate2D(latitude: persisted.placeLocationY, longitude:  persisted.placeLocationX)
     }
     let place = Place(id: persisted.placeId,
@@ -885,7 +885,6 @@ extension PlaceContextState: Persistable {
     model.confidence = baseModel.confidence
     model.placeId = place.id
     model.placeLabel = place.label
-    model.withLocation =  place.location != nil ? 1 : 0
     model.placeLocationX = place.location?.longitude ?? 0
     model.placeLocationY = place.location?.latitude ?? 0
     return model
@@ -1160,7 +1159,21 @@ extension Context: Persistable {
         let location = CLLocation(latitude: persisted.locationAY, longitude: persisted.locationAX)
         self = .arrivedAt(type: .location(location), conditions: conditions)
       default:
-        self = .any
+        self = .arrivedAt(type: .labeled(persisted.typeB), conditions: conditions)
+      }
+    case "willArriveAt":
+      switch persisted.typeB {
+      case "home":
+        self = .willArriveAt(type: .home, inFutureInterval: persisted.intervalA)
+      case "work":
+        self = .willArriveAt(type: .work, inFutureInterval: persisted.intervalA)
+      case "any":
+        self = .willArriveAt(type: .any, inFutureInterval: persisted.intervalA)
+      case "location":
+        let location = CLLocation(latitude: persisted.locationAY, longitude: persisted.locationAX)
+        self = .willArriveAt(type: .location(location), inFutureInterval: persisted.intervalA)
+      default:
+        self = .willArriveAt(type: .labeled(persisted.typeB), inFutureInterval: persisted.intervalA)
       }
     case "departedFrom":
       switch persisted.typeB {
@@ -1174,7 +1187,7 @@ extension Context: Persistable {
         let location = CLLocation(latitude: persisted.locationAY, longitude: persisted.locationAX)
         self = .departedFrom(type: .location(location), conditions: conditions)
       default:
-        self = .any
+        self = .departedFrom(type: .labeled(persisted.typeB), conditions: conditions)
       }
     case "notAtPlace":
       switch persisted.typeB {
@@ -1188,7 +1201,7 @@ extension Context: Persistable {
         let location = CLLocation(latitude: persisted.locationAY, longitude: persisted.locationAX)
         self = .notAtPlace(type: .location(location))
       default:
-        self = .any
+        self = .notAtPlace(type: .labeled(persisted.typeB))
       }
     case "atPlace":
       switch persisted.typeB {
@@ -1202,7 +1215,7 @@ extension Context: Persistable {
         let location = CLLocation(latitude: persisted.locationAY, longitude: persisted.locationAX)
         self = .atPlace(type: .location(location), conditions: conditions)
       default:
-        self = .any
+        self = .atPlace(type: .labeled(persisted.typeB), conditions: conditions)
       }
     case "onTrip":
       var fromPlace: PlaceType?
@@ -1215,7 +1228,8 @@ extension Context: Persistable {
         fromPlace = .any
       case "location":
         fromPlace = .location(CLLocation(latitude: persisted.locationAY, longitude: persisted.locationAX))
-      default: break
+      default:
+        fromPlace = .labeled(persisted.typeC)
       }
       var toPlace: PlaceType?
       switch persisted.typeD {
@@ -1227,7 +1241,8 @@ extension Context: Persistable {
         toPlace = .any
       case "location":
         toPlace = .location(CLLocation(latitude: persisted.locationBY, longitude: persisted.locationBX))
-      default: break
+      default:
+        toPlace = .labeled(persisted.typeD)
       }
       if let tripType = TripType(rawValue: persisted.typeB),
          let from = fromPlace,
@@ -1311,11 +1326,30 @@ extension Context: Persistable {
         model.typeB = "work"
       case .any:
         model.typeB = "any"
+      case .labeled(let label):
+        model.typeB = label
       case .location(let location):
         model.typeB = "location"
         model.locationAX = location.coordinate.longitude
         model.locationAY = location.coordinate.latitude
       }
+    case let .willArriveAt(type, interval):
+      model.typeA = "willArriveAt"
+      switch type {
+      case .home:
+        model.typeB = "home"
+      case .work:
+        model.typeB = "work"
+      case .any:
+        model.typeB = "any"
+      case .labeled(let label):
+        model.typeB = label
+      case .location(let location):
+        model.typeB = "location"
+        model.locationAX = location.coordinate.longitude
+        model.locationAY = location.coordinate.latitude
+      }
+      model.intervalA = interval
     case let .departedFrom(type, _):
       model.typeA = "departedFrom"
       switch type {
@@ -1325,6 +1359,8 @@ extension Context: Persistable {
         model.typeB = "work"
       case .any:
         model.typeB = "any"
+      case .labeled(let label):
+        model.typeB = label
       case .location(let location):
         model.typeB = "location"
         model.locationAX = location.coordinate.longitude
@@ -1339,6 +1375,8 @@ extension Context: Persistable {
         model.typeB = "work"
       case .any:
         model.typeB = "any"
+      case .labeled(let label):
+        model.typeB = label
       case .location(let location):
         model.typeB = "location"
         model.locationAX = location.coordinate.longitude
@@ -1353,6 +1391,8 @@ extension Context: Persistable {
         model.typeB = "work"
       case .any:
         model.typeB = "any"
+      case .labeled(let label):
+        model.typeB = label
       case .location(let location):
         model.typeB = "location"
         model.locationAX = location.coordinate.longitude
@@ -1368,6 +1408,8 @@ extension Context: Persistable {
         model.typeC = "work"
       case .any:
         model.typeC = "any"
+      case .labeled(let label):
+        model.typeC = label
       case .location(let location):
         model.typeC = "location"
         model.locationAX = location.coordinate.longitude
@@ -1380,6 +1422,8 @@ extension Context: Persistable {
         model.typeD = "work"
       case .any:
         model.typeD = "any"
+      case .labeled(let label):
+        model.typeD = label
       case .location(let location):
         model.typeD = "location"
         model.locationBX = location.coordinate.longitude
@@ -1523,36 +1567,41 @@ extension ContextEvent: Persistable {
   internal init(persisted: RealmContextEvent) {
     let bounds: Bounds = persisted.bounds.flatMap { Bounds(persisted: $0) } ?? .unknown
     let eventType: EventType
-    // TODO: Clean this up? We'll never load these back so don't need state here.
-    let state = ContextStateCollection(id: "dummy", created: now)
     switch persisted.type {
     case "start":
-      eventType = .start(bounds: bounds, state: state)
+      eventType = .start(bounds: bounds)
     case "end":
-      eventType = .end(bounds: bounds, state: state)
+      eventType = .end(bounds: bounds)
     default:
-      eventType = .data(bounds: bounds, state: state)
+      eventType = .data(bounds: bounds)
     }
-    self.init(id: persisted.id, type: eventType, handlerId: persisted.handlerId, created: persisted.created)
+    var info: [String : Any] = [:]
+    if let persistedInfo = try? JSONSerialization.jsonObject(with: persisted.info, options: []),
+       let parsedInfo = persistedInfo as? [String : Any] {
+      info = parsedInfo
+    }
+    self.init(id: persisted.id, type: eventType, handlerId: persisted.handlerId, created: persisted.created, info: info)
   }
 
   internal var persistableRepresentation: RealmContextEvent {
+    let infoData: Data? = try? JSONSerialization.data(withJSONObject: info, options: [])
     let model = RealmContextEvent()
     model.id = id
     model.handlerId = handlerId
     model.created = created
     switch type {
-    case .start(let bounds, _):
+    case .start(let bounds):
       model.type = "start"
       model.bounds = bounds.persistableRepresentation
-    case .end(let bounds, _):
+    case .end(let bounds):
       model.type = "end"
       model.bounds = bounds.persistableRepresentation
-    case .data(let bounds, _):
+    case .data(let bounds):
       model.type = "data"
       model.bounds = bounds.persistableRepresentation
     }
     model.bounds?.id = model.id
+    model.info = infoData ?? Data()
     return model
   }
 
