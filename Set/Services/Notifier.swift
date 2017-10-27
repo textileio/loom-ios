@@ -6,7 +6,6 @@ internal final class Notifier: NSObject {
   override init() {
     super.init()
     UNUserNotificationCenter.current().delegate = self
-    UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
   }
 
   func displayNotification(title: String? = nil, subtitle: String? = nil, body: String) {

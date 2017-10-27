@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import RealmSwift
 
 internal protocol NowProvider {
@@ -31,8 +32,8 @@ internal func getNow() -> Date {
 public struct Configuration {
   public let clientId: String
   public let clientSecret: String
-  public let userId: String
   public let shareUserData: Bool
+  internal let userId: String
   internal let bundleId: String?
   internal let countryCode: String?
   internal let applicationStateProvider: ApplicationStateProvider
@@ -63,15 +64,16 @@ public struct Configuration {
     return config
   }
 
-  public init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false) {
+  public init(clientId: String, clientSecret: String, shareUserData: Bool = false) {
+    let userId = UserId.value
     let bundleId = Bundle.main.bundleIdentifier
     let countryCode = Locale.current.regionCode
     Logging.URLRequests = { _ in return false }
     self.init(
       clientId: clientId,
       clientSecret: clientSecret,
-      userId: userId,
       shareUserData: shareUserData,
+      userId: userId,
       bundleId: bundleId,
       countryCode: countryCode,
       applicationStateProvider: ProductionApplicationStateProvider(),
@@ -87,7 +89,7 @@ public struct Configuration {
     )
   }
 
-  internal init(clientId: String, clientSecret: String, userId: String, shareUserData: Bool = false, bundleId: String?, countryCode: String?, applicationStateProvider: ApplicationStateProvider, batteryStateProvider: BatteryStateProvider, visitsProvider: VisitsProvider, routeProvider: RouteProvider , activityRecordProvider: ActivityRecordProvider, wifiVisitsProvider: WifiVisitsProvider, network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
+  internal init(clientId: String, clientSecret: String, shareUserData: Bool = false, userId: String, bundleId: String?, countryCode: String?, applicationStateProvider: ApplicationStateProvider, batteryStateProvider: BatteryStateProvider, visitsProvider: VisitsProvider, routeProvider: RouteProvider , activityRecordProvider: ActivityRecordProvider, wifiVisitsProvider: WifiVisitsProvider, network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
     self.clientId = clientId
     self.clientSecret = clientSecret
     self.userId = userId
@@ -158,6 +160,7 @@ public class SetSDK {
   internal var passThroughInterpreter: PassThroughInterpreter!
 
   internal let pendingDeviceToken: Variable<String?> = Variable(nil)
+  internal let userName: Variable<String?> = Variable(nil)
   internal let latestUserInfo: Variable<UserInfo> = Variable(UserInfo())
   internal let places: Variable<(Set<Cluster>, SketchUpdate<Cluster>)?> = Variable(nil)
   internal let latestTransition: Variable<(Transition, (Cluster, Cluster))?> = Variable(nil)
@@ -221,8 +224,6 @@ public class SetSDK {
 
     self.configuration = configuration
     self.apiClient = SetAPIClient(configuration: configuration)
-
-    // TODO: Validate user id format?
 
     do {
       realm.value = try Realm(configuration: configuration.realmConfig)
@@ -823,21 +824,27 @@ public class SetSDK {
     //--------------------------------------------------------------------------------------
 
     // Send device token changes to the server
-    Observable.combineLatest(triggers, pendingDeviceToken.asObservable())
-      .filter { [weak self] _, token in
-        guard let token = token,
-              token != self?.latestUserInfo.value.deviceToken
-          else { return false }
-        return true
+    let deviceTokenUpdates = pendingDeviceToken.asObservable()
+    let userNameUpdates = userName.asObservable()
+    Observable.combineLatest(triggers, deviceTokenUpdates, userNameUpdates)
+      .filter { [weak self] _, token, userName in
+        guard let userInfo = self?.latestUserInfo.value else {
+          return false
+        }
+        let newToken = token ?? userInfo.deviceToken
+        let newName = userName ?? userInfo.userName
+        guard newToken != nil || newName != nil else {
+          return false
+        }
+        return newToken != userInfo.deviceToken || newName != userInfo.userName
       }
-      .map { _, token in
-        return token!
+      .flatMap { [weak self] _, token, userName -> Observable<(String?, String?)> in
+        let updateRequest = self?.apiClient.updateUserInfo(deviceToken: token, userName: userName) ?? Observable.just(())
+        return updateRequest.map { (token, userName) }
       }
-      .flatMap { [weak self] token -> Observable<String> in
-        return (self?.apiClient.registerDeviceToken(token) ?? Observable.empty()).map { token }
-      }
-      .subscribe(onNext: { [unowned self] token in
-        self.latestUserInfo.value = self.latestUserInfo.value.update(deviceToken: token)
+      .subscribe(onNext: { [weak self] token, userName in
+        guard let `self` = self else { return }
+        self.latestUserInfo.value = self.latestUserInfo.value.update(deviceToken: token, userName: userName)
       })
       .disposed(by: disposeBag)
 

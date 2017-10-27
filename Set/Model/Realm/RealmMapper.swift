@@ -13,7 +13,7 @@ internal protocol Persistable {
 extension UserInfo: Persistable {
 
   internal init(persisted: RealmUserInfo) {
-    self.init(deviceToken: persisted.deviceToken, lastSeen: persisted.lastSeen, motionActivityEnabled: persisted.motionActivityEnabled)
+    self.init(deviceToken: persisted.deviceToken, lastSeen: persisted.lastSeen, motionActivityEnabled: persisted.motionActivityEnabled, userName: persisted.userName)
   }
 
   internal var persistableRepresentation: RealmUserInfo {
@@ -21,6 +21,7 @@ extension UserInfo: Persistable {
     model.deviceToken = deviceToken
     model.lastSeen = lastSeen
     model.motionActivityEnabled = motionActivityEnabled
+    model.userName = userName
     return model
   }
 
