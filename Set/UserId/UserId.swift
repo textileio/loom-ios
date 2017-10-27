@@ -1,7 +1,7 @@
 import Foundation
 
 internal struct UserId {
-  static private let userIdKey = "SetSDK.userId"
+  static private let userIdKey = "userId"
 
   static var value: String {
     if let id = UserDefaults.standard.string(forKey: UserId.userIdKey) {
