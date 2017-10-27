@@ -8,9 +8,9 @@ internal final class HomeWorkFF2BinNeuralNet: NeuralNet, FeatureInterpreter, Int
     case unknown
     var text: String? {
       switch self {
-      case .home(_):
+      case .home:
         return "home"
-      case .work(_):
+      case .work:
         return "work"
       case .unknown:
         return nil
