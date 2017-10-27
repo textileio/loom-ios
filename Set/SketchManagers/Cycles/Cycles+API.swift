@@ -15,7 +15,7 @@ extension Cycles {
   ///
   /// - Parameter from: An Optional(from: String) of a known external state that the partial cycle should currently be stopped at. E.g. ending = "A" would allow a partial cycle of "home->X->A" but would return nil if the partial cycle was "home->X->A->B".
   /// - Returns: An ordered Array<String> where each element represents the sequential next steps in the cycle
-  func getAllNext(fromState from: String? = nil) -> (states: [String], offsets: [Double], likelihood: Double, current: Cycle, predicted: Cycle)? {
+  func getAllNext(fromState from: String? = nil, fromDate date: Date? = nil) -> (states: [String], offsets: [Double], likelihood: Double, current: Cycle, predicted: Cycle)? {
     guard let data = predictCycle() else { return nil }
     var rightMost = -1
     for (index, value) in data.predicted.states.enumerated() {
@@ -27,13 +27,28 @@ extension Cycles {
     let startIndex = rightMost + 1
     if data.predicted.states.startIndex <= startIndex && startIndex <= data.predicted.states.endIndex {
       // remove part of cycle that has already happened
-      let offsets = Array(data.predicted.offsets[startIndex...]).map { $0 - data.predicted.offsets[startIndex - 1]}
+      var offsets = Array(data.predicted.offsets[startIndex...]).map { $0 - data.predicted.offsets[startIndex - 1]}
+
+      // Shift offsets if date is later than last updated
+      // this might lead to multiple 0's in some cases...
+      if let date = date {
+        let timeDelta = date.timeIntervalSince(data.current.updated)
+        var newOffsets: [Double] = []
+        for offset in offsets {
+          var newOffset = offset - timeDelta
+          newOffset = newOffset > 0.0 ? newOffset : 0.0
+          newOffsets.append(newOffset)
+        }
+        offsets = newOffsets
+      }
+
       return (Array(data.predicted.states[startIndex...]), offsets, data.likelihood, data.current, data.predicted)
+
     }
     return nil
   }
 
-  /// Uses the current parital cycle to predict what the final cycle will be based on preveious observations.
+  /// Uses the current parital cycle to predict what the final cycle will be based on previous observations.
   ///
   /// - Parameter ending: An Optional(ending: String) of a known external state that the partial cycle should currently be stopped at. E.g. ending = "A" would allow a partial cycle of "home->X->A" but would return nil if the partial cycle was "home->X->A->B".
   /// - Returns: A tuple of current partial cycle, a predicted final cycle, and a likelihood (0.0 to 1.0) of the predicted cycle being correct. If there is no partial cycle (say, if the user is currently at Home), this will return nil

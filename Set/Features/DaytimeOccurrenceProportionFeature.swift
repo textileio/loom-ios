@@ -59,9 +59,7 @@ internal final class DaytimeOccurrenceProportionFeature: SketchSketchFeatureProd
   func produce(input: FeatureProducerInput) -> (Value, Feature)? {
     let bins: [Value] = Value.all
     guard let place = input.place,
-          let histogram = source.find(byAssociation: place.id),
-          let first = bins.first,
-          let last = bins.last else {
+          let histogram = source.find(byAssociation: place.id) else {
       return nil
     }
 

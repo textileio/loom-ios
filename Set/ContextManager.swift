@@ -129,18 +129,41 @@ internal final class ContextManager: Updatable {
     }
   }
 
-  /// Returns a Bool indicating whether or not the _any_ of the provided contexts are matched.
-  ///
-  /// - Parameter: context Context list to match against
-  func matchAny(context: [Context]) -> Bool {
-    return context.map { match(context: [$0]) }.contains(true)
-  }
-
   /// Returns a Bool indicating whether or not _all_ of the provided contexts are matched.
   ///
   /// - Parameter: context Context list to match against
-  func match(context: [Context]) -> Bool {
-    return !context.map { state.match(context: $0) }.contains(false)
+  func match(context: [Context]) -> (Bool, [ContextEventInfo]) {
+    var isMatch: Bool = false
+    var eventInfo: [ContextEventInfo] = []
+    for entry in context {
+      let match = state.match(context: entry)
+      isMatch = match.0
+      if !isMatch {
+        break
+      }
+      if let info = match.1 {
+        eventInfo.append(info)
+      }
+    }
+    return (isMatch, eventInfo)
+  }
+
+  /// Returns a Bool indicating whether or not the _any_ of the provided contexts are matched.
+  ///
+  /// - Parameter: context Context list to match against
+  func matchAny(context: [Context]) -> (Bool, [ContextEventInfo]) {
+    var isMatch: Bool = false
+    var eventInfo: [ContextEventInfo] = []
+    for entry in context {
+      let match = state.match(context: entry)
+      if match.0 {
+        isMatch = true
+      }
+      if let info = match.1 {
+        eventInfo.append(info)
+      }
+    }
+    return (isMatch, eventInfo)
   }
 
   /// Generate current state from core and model output features.
@@ -150,22 +173,24 @@ internal final class ContextManager: Updatable {
   }
 
   private func matchHandlers() {
-    guard let state = state.latestCollection.value else { return }
+    guard state.latestCollection.value != nil else {
+      return
+    }
 
     // Check each handler for a current or delayed match
     for (id, handler) in handlers {
       var updated = handler
 
       // Depending on if handler is checking for any or all matches, we need to switch our matching test
-      var hasMatch: Bool
+      var result: (Bool, [ContextEventInfo])
       switch handler.type {
+      case .all:
+        result = match(context: handler.context)
       case .any:
-        hasMatch = matchAny(context: handler.context)
-      default:
-        hasMatch = match(context: handler.context)
+        result = matchAny(context: handler.context)
       }
 
-      if hasMatch {
+      if result.0 {
         updated.matchCount += 1
 
         // Handle timing
@@ -174,18 +199,24 @@ internal final class ContextManager: Updatable {
           if updated.start == nil {
             // Start: Trigger start
             updated.start = now
-            trigger(eventType: .start(bounds: .current(start: updated.start!, end: nil), state: state), handler: updated)
+            trigger(eventType: .start(bounds: .current(start: updated.start!, end: nil)),
+                    handler: updated,
+                    eventInfo: result.1)
             break
           }
           // Ongoing: Trigger data
-          trigger(eventType: .data(bounds: .current(start: updated.start!, end: nil), state: state), handler: updated)
+          trigger(eventType: .data(bounds: .current(start: updated.start!, end: nil)),
+                  handler: updated,
+                  eventInfo: result.1)
 
         case let .after(delay):
           if let notifyStartAfter = handler.notifyStartAfter, updated.start == nil {
             if now.timeIntervalSince(notifyStartAfter) > 0 {
               // Started: Trigger start
               updated.start = now
-              trigger(eventType: .start(bounds: .current(start: updated.start!, end: nil), state: state), handler: updated)
+              trigger(eventType: .start(bounds: .current(start: updated.start!, end: nil)),
+                      handler: updated,
+                      eventInfo: result.1)
               break
             }
           } else {
@@ -194,13 +225,17 @@ internal final class ContextManager: Updatable {
           }
           if let start = updated.start {
             // Ongoing: Trigger data
-            trigger(eventType: .data(bounds: .current(start: start, end: nil), state: state), handler: updated)
+            trigger(eventType: .data(bounds: .current(start: start, end: nil)),
+                    handler: updated,
+                    eventInfo: result.1)
           }
         }
       } else {
         if let start = updated.start {
           // Ended: Trigger end
-          trigger(eventType: .end(bounds: .past(start: start, end: now), state: state), handler: updated)
+          trigger(eventType: .end(bounds: .past(start: start, end: now)),
+                  handler: updated,
+                  eventInfo: result.1)
         }
 
         // Reset
@@ -218,8 +253,12 @@ internal final class ContextManager: Updatable {
     }
   }
 
-  private func trigger(eventType: EventType, handler: ContextHandler) {
-    let event = ContextEvent(type: eventType, handlerId: handler.id, created: now)
+  private func trigger(eventType: EventType, handler: ContextHandler, eventInfo: [ContextEventInfo]) {
+    var info: [String : Any] = [:]
+    for entry in eventInfo {
+      info[entry.key] = entry.info
+    }
+    let event = ContextEvent(type: eventType, handlerId: handler.id, created: now, info: info)
     if let callback = registry[handler.id] {
       callback(event)
     }

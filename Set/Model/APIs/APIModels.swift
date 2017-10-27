@@ -17,6 +17,7 @@ public enum PlaceType {
   case home
   case work
   case any
+  case labeled(_: String)
   case location(_: CLLocation)
 }
 
@@ -287,6 +288,22 @@ public struct TripContextState: State {
   }
 }
 
+public struct CycleContextState: State {
+  public let name: String
+  public let bounds: Bounds
+  public let confidence: Double
+  public let places: [Place]
+  public let offsets: [Double]
+
+  init(name: String = "", bounds: Bounds, confidence: Double, places: [Place], offsets: [Double]) {
+    self.name = name
+    self.bounds = bounds
+    self.confidence = confidence
+    self.places = places
+    self.offsets = offsets
+  }
+}
+
 public final class ContextStateCollection {
   let id: String
   public let created: Date
@@ -440,29 +457,18 @@ public enum StateDepth: Int {
 }
 
 public enum EventType {
-  case start(bounds: Bounds, state: ContextStateCollection)
-  case end(bounds: Bounds, state: ContextStateCollection)
-  case data(bounds: Bounds, state: ContextStateCollection)
+  case start(bounds: Bounds)
+  case end(bounds: Bounds)
+  case data(bounds: Bounds)
 
   public var bounds: Bounds {
     switch self {
-    case .start(let bounds, _):
+    case .start(let bounds):
       return bounds
-    case .end(let bounds, _):
+    case .end(let bounds):
       return bounds
-    case .data(let bounds, _):
+    case .data(let bounds):
       return bounds
-    }
-  }
-
-  public var state: ContextStateCollection {
-    switch self {
-    case .start(_, let state):
-      return state
-    case .end(_, let state):
-      return state
-    case .data(_, let state):
-      return state
     }
   }
 
@@ -543,6 +549,7 @@ public enum Context {
   case any
   case tracked(event: String, conditions: [Condition])
   case arrivedAt(type: PlaceType, conditions: [Condition])
+  case willArriveAt(type: PlaceType, inFutureInterval: Double)
   case departedFrom(type: PlaceType, conditions: [Condition])
   case atPlace(type: PlaceType, conditions: [Condition])
   case notAtPlace(type: PlaceType)
@@ -579,17 +586,24 @@ public enum Context {
   case background
 }
 
+internal struct ContextEventInfo {
+  let key: String
+  let info: [String : Any]
+}
+
 public struct ContextEvent {
   let id: String
   public let type: EventType
   public let handlerId: String
   public let created: Date
+  internal let info: [String : Any]
 
-  init(id: String = UUID().uuidString, type: EventType, handlerId: String, created: Date) {
+  init(id: String = UUID().uuidString, type: EventType, handlerId: String, created: Date, info: [String : Any]) {
     self.id = id
     self.type = type
     self.handlerId = handlerId
     self.created = created
+    self.info = info
   }
 }
 
