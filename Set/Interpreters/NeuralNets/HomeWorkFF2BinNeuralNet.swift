@@ -8,9 +8,9 @@ internal final class HomeWorkFF2BinNeuralNet: NeuralNet, FeatureInterpreter, Int
     case unknown
     var text: String? {
       switch self {
-      case .home(_):
+      case .home:
         return "home"
-      case .work(_):
+      case .work:
         return "work"
       case .unknown:
         return nil
@@ -46,7 +46,6 @@ internal final class HomeWorkFF2BinNeuralNet: NeuralNet, FeatureInterpreter, Int
           let work = output[safe: 1] else {
       return ( nil, nil)
     }
-
     let state: Value
     if home > 0.95 {
       state = .home(place: input)
