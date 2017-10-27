@@ -74,23 +74,11 @@ internal final class Cycles: Sketch {
     return update.distinct()
   }
 
-  func add(_ input: TripSummary) -> SketchUpdate<Cycle> {
-    let results = _add(input)
-    if self.id == "work-cycles-sketch" {
-      print("")
-      print("EERO")
-      for c in cycles {
-        let symbol = c.closed ? " " : "*"
-        print(c.observations, symbol, c.duration, c.sequenceId)
-      }
-    }
-    return results
-  }
   /// The Sketch Add method
   ///
   /// - Parameter input: The latest Transition
   /// - Returns: A SketchUpdate
-  func _add(_ input: TripSummary) -> SketchUpdate<Cycle> {
+  func add(_ input: TripSummary) -> SketchUpdate<Cycle> {
     var update = SketchUpdate<Cycle>()
     guard let initialAssociation = initialAssociation else {
       return update.distinct()
