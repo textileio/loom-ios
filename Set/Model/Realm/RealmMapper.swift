@@ -422,7 +422,7 @@ extension EventContextData: Persistable {
        let parsedEvents = try? JSONSerialization.jsonObject(with: persistedEvents, options: []) {
       eventCollection = parsedEvents as? [String: [[Double]]]
     }
-    self.init(id: persisted.id, name: persisted.name, contexts: eventCollection, version: persisted.version)
+    self.init(contexts: eventCollection, version: persisted.version)
   }
 
   internal var persistableRepresentation: RealmEventContextData {
@@ -431,8 +431,6 @@ extension EventContextData: Persistable {
       eventData = try? JSONSerialization.data(withJSONObject: eventCollection, options: [])
     }
     let model = RealmEventContextData()
-    model.id = id
-    model.name = name
     model.contexts = eventData
     model.version = version
     return model

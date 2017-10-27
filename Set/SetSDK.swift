@@ -939,7 +939,7 @@ public class SetSDK {
     homeWorkNeuralNet = HomeWorkFF2BinNeuralNet(featureState: featureManager.state)
 
     // Create interpreters
-    let eventContextData = realm.value?.object(ofType: RealmEventContextData.self, forPrimaryKey: "event_context")
+    let eventContextData = realm.value?.object(ofType: RealmEventContextData.self, forPrimaryKey: RealmEventContextData.idKey)
       .flatMap { EventContextData(persisted: $0) }
     eventContextInterpreter = EventContextInterpreter(contextData: eventContextData, featureState: featureManager.state)
 
