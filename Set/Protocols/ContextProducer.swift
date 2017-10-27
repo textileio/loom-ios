@@ -27,63 +27,68 @@ extension ContextProducer where E == ContextState {
                         confidence: 1)
   }
 
-  func match() -> Bool {
-    return state.value != nil
+  func match() -> (Bool, ContextMatchInfo?) {
+    return (state.value != nil, nil)
   }
 }
 
 extension ContextProducer where E == PlaceContextState {
 
-  func match(type: PlaceType, ignoreNilPlaceWithAnyType: Bool = false) -> Bool {
-    return matchPlace(type: type, place: state.value?.place)
+  func match(type: PlaceType, ignoreNilPlaceWithAnyType: Bool = false) -> (Bool, ContextMatchInfo?) {
+    return (matchPlace(type: type, place: state.value?.place), nil)
   }
 }
 
 extension ContextProducer where E == TripContextState {
 
-  func match(type: TripType, from: PlaceType, to: PlaceType) -> Bool {
+  func match(type: TripType, from: PlaceType, to: PlaceType) -> (Bool, ContextMatchInfo?) {
     guard let trip = state.value?.trip,
           matchPlace(type: from, place: trip.start),
           matchPlace(type: to, place: trip.end, ignoreNilPlaceWithAnyType: true)
       else {
-      return false
+      return (false, nil)
     }
 
     switch type {
     case .any:
-      return true
+      return (true, nil)
     case .walking:
-      return trip.mode == .walking
+      return (trip.mode == .walking, nil)
     case .running:
-      return trip.mode == .running
+      return (trip.mode == .running, nil)
     case .cycling:
-      return trip.mode == .cycling
+      return (trip.mode == .cycling, nil)
     case .automotive:
-      return trip.mode == .automotive
+      return (trip.mode == .automotive, nil)
     }
   }
 }
 
 extension ContextProducer where E == CycleContextState {
 
-  func match(type: PlaceType, interval: TimeInterval) -> Bool {
+  func match(type: PlaceType, interval: TimeInterval) -> (Bool, ContextMatchInfo?) {
     guard let state = state.value else {
-      return false
+      return (false, nil)
     }
-    var firstMatch: Place?
+    var metadata: ContextMatchInfo?
     for (i, place) in state.places.enumerated() {
       if matchPlace(type: type, place: place),
          let offset = state.offsets[safe: i],
          let start = state.bounds.rawBounds.start,
          interval > offset {
-        firstMatch = place
+        metadata = ContextMatchInfo()
+        metadata.addInfo(forContextNamed: name, info: [
+          "arrivalTime": start.addingTimeInterval(offset),
+          "steps": i,
+          "confidence": state.confidence
+        ])
         break
       }
     }
-    guard firstMatch != nil else {
-      return false
+    guard let metadata = metadata else {
+      return (false, nil)
     }
-    return true
+    return (true, metadata)
   }
 }
 
@@ -197,6 +202,10 @@ private func matchPlace(type: PlaceType, place: Place?, ignoreNilPlaceWithAnyTyp
     }
   case .work:
     guard let place = place, place.label == "work" else {
+      return false
+    }
+  case .labeled(let label):
+    guard let place = place, place.label == label else {
       return false
     }
   }

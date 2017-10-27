@@ -17,6 +17,7 @@ public enum PlaceType {
   case home
   case work
   case any
+  case labeled(_: String)
   case location(_: CLLocation)
 }
 
@@ -470,9 +471,9 @@ public enum StateDepth: Int {
 }
 
 public enum EventType {
-  case start(bounds: Bounds, state: ContextStateCollection)
-  case end(bounds: Bounds, state: ContextStateCollection)
-  case data(bounds: Bounds, state: ContextStateCollection)
+  case start(bounds: Bounds)
+  case end(bounds: Bounds)
+  case data(bounds: Bounds)
 
   public var bounds: Bounds {
     switch self {
@@ -610,17 +611,27 @@ public enum Context {
   case background
 }
 
+internal struct ContextMatchInfo {
+  var info: [String : Any] = [:]
+
+  func addInfo(forContextNamed name: String, info: [String : Any]) {
+    self.info[name] = info
+  }
+}
+
 public struct ContextEvent {
   let id: String
   public let type: EventType
   public let handlerId: String
   public let created: Date
+  internal let info: ContextMatchInfo
 
-  init(id: String = UUID().uuidString, type: EventType, handlerId: String, created: Date) {
+  init(id: String = UUID().uuidString, type: EventType, handlerId: String, created: Date, info: ContextMatchInfo) {
     self.id = id
     self.type = type
     self.handlerId = handlerId
     self.created = created
+    self.info = info
   }
 }
 

@@ -1159,7 +1159,7 @@ extension Context: Persistable {
         let location = CLLocation(latitude: persisted.locationAY, longitude: persisted.locationAX)
         self = .arrivedAt(type: .location(location), conditions: conditions)
       default:
-        self = .any
+        self = .arrivedAt(type: .labeled(persisted.typeB), conditions: conditions)
       }
     case "willArriveAt":
       switch persisted.typeB {
@@ -1173,7 +1173,7 @@ extension Context: Persistable {
         let location = CLLocation(latitude: persisted.locationAY, longitude: persisted.locationAX)
         self = .willArriveAt(type: .location(location), inFutureInterval: persisted.intervalA)
       default:
-        self = .any
+        self = .willArriveAt(type: .labeled(persisted.typeB), inFutureInterval: persisted.intervalA)
       }
     case "departedFrom":
       switch persisted.typeB {
@@ -1187,7 +1187,7 @@ extension Context: Persistable {
         let location = CLLocation(latitude: persisted.locationAY, longitude: persisted.locationAX)
         self = .departedFrom(type: .location(location), conditions: conditions)
       default:
-        self = .any
+        self = .departedFrom(type: .labeled(persisted.typeB), conditions: conditions)
       }
     case "notAtPlace":
       switch persisted.typeB {
@@ -1201,7 +1201,7 @@ extension Context: Persistable {
         let location = CLLocation(latitude: persisted.locationAY, longitude: persisted.locationAX)
         self = .notAtPlace(type: .location(location))
       default:
-        self = .any
+        self = .notAtPlace(type: .labeled(persisted.typeB))
       }
     case "atPlace":
       switch persisted.typeB {
@@ -1215,7 +1215,7 @@ extension Context: Persistable {
         let location = CLLocation(latitude: persisted.locationAY, longitude: persisted.locationAX)
         self = .atPlace(type: .location(location), conditions: conditions)
       default:
-        self = .any
+        self = .atPlace(type: .labeled(persisted.typeB), conditions: conditions)
       }
     case "onTrip":
       var fromPlace: PlaceType?
@@ -1228,7 +1228,8 @@ extension Context: Persistable {
         fromPlace = .any
       case "location":
         fromPlace = .location(CLLocation(latitude: persisted.locationAY, longitude: persisted.locationAX))
-      default: break
+      default:
+        fromPlace = .labeled(persisted.typeC)
       }
       var toPlace: PlaceType?
       switch persisted.typeD {
@@ -1240,7 +1241,8 @@ extension Context: Persistable {
         toPlace = .any
       case "location":
         toPlace = .location(CLLocation(latitude: persisted.locationBY, longitude: persisted.locationBX))
-      default: break
+      default:
+        toPlace = .labeled(persisted.typeD)
       }
       if let tripType = TripType(rawValue: persisted.typeB),
          let from = fromPlace,
@@ -1324,6 +1326,8 @@ extension Context: Persistable {
         model.typeB = "work"
       case .any:
         model.typeB = "any"
+      case .labeled(let label):
+        model.typeB = label
       case .location(let location):
         model.typeB = "location"
         model.locationAX = location.coordinate.longitude
@@ -1338,6 +1342,8 @@ extension Context: Persistable {
         model.typeB = "work"
       case .any:
         model.typeB = "any"
+      case .labeled(let label):
+        model.typeB = label
       case .location(let location):
         model.typeB = "location"
         model.locationAX = location.coordinate.longitude
@@ -1353,6 +1359,8 @@ extension Context: Persistable {
         model.typeB = "work"
       case .any:
         model.typeB = "any"
+      case .labeled(let label):
+        model.typeB = label
       case .location(let location):
         model.typeB = "location"
         model.locationAX = location.coordinate.longitude
@@ -1367,6 +1375,8 @@ extension Context: Persistable {
         model.typeB = "work"
       case .any:
         model.typeB = "any"
+      case .labeled(let label):
+        model.typeB = label
       case .location(let location):
         model.typeB = "location"
         model.locationAX = location.coordinate.longitude
@@ -1381,6 +1391,8 @@ extension Context: Persistable {
         model.typeB = "work"
       case .any:
         model.typeB = "any"
+      case .labeled(let label):
+        model.typeB = label
       case .location(let location):
         model.typeB = "location"
         model.locationAX = location.coordinate.longitude
@@ -1396,6 +1408,8 @@ extension Context: Persistable {
         model.typeC = "work"
       case .any:
         model.typeC = "any"
+      case .labeled(let label):
+        model.typeC = label
       case .location(let location):
         model.typeC = "location"
         model.locationAX = location.coordinate.longitude
@@ -1408,6 +1422,8 @@ extension Context: Persistable {
         model.typeD = "work"
       case .any:
         model.typeD = "any"
+      case .labeled(let label):
+        model.typeD = label
       case .location(let location):
         model.typeD = "location"
         model.locationBX = location.coordinate.longitude

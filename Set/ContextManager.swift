@@ -139,8 +139,20 @@ internal final class ContextManager: Updatable {
   /// Returns a Bool indicating whether or not _all_ of the provided contexts are matched.
   ///
   /// - Parameter: context Context list to match against
-  func match(context: [Context]) -> Bool {
-    return !context.map { state.match(context: $0) }.contains(false)
+  func match(context: [Context]) -> (Bool, [ContextMatchInfo]) {
+    var isMatch: Bool = false
+    var matchInfo: [ContextMatchInfo] = []
+    for entry in context {
+      let match = state.match(context: entry)
+      isMatch = match.0
+      if !isMatch {
+        break
+      }
+      if let info = match.1 {
+        matchInfo.append(info)
+      }
+    }
+    return (isMatch, matchInfo)
   }
 
   /// Generate current state from core and model output features.
@@ -157,7 +169,7 @@ internal final class ContextManager: Updatable {
       var updated = handler
 
       // Depending on if handler is checking for any or all matches, we need to switch our matching test
-      var hasMatch: Bool
+      var hasMatch: (Bool, [ContextMatchInfo])
       switch handler.type {
       case .any:
         hasMatch = matchAny(context: handler.context)
@@ -165,7 +177,7 @@ internal final class ContextManager: Updatable {
         hasMatch = match(context: handler.context)
       }
 
-      if hasMatch {
+      if hasMatch.0 {
         updated.matchCount += 1
 
         // Handle timing
@@ -174,18 +186,24 @@ internal final class ContextManager: Updatable {
           if updated.start == nil {
             // Start: Trigger start
             updated.start = now
-            trigger(eventType: .start(bounds: .current(start: updated.start!, end: nil), state: state), handler: updated)
+            trigger(eventType: .start(bounds: .current(start: updated.start!, end: nil), state: state),
+                    handler: updated,
+                    eventInfo: hasMatch.1)
             break
           }
           // Ongoing: Trigger data
-          trigger(eventType: .data(bounds: .current(start: updated.start!, end: nil), state: state), handler: updated)
+          trigger(eventType: .data(bounds: .current(start: updated.start!, end: nil), state: state),
+                  handler: updated,
+                  eventInfo: hasMatch.1)
 
         case let .after(delay):
           if let notifyStartAfter = handler.notifyStartAfter, updated.start == nil {
             if now.timeIntervalSince(notifyStartAfter) > 0 {
               // Started: Trigger start
               updated.start = now
-              trigger(eventType: .start(bounds: .current(start: updated.start!, end: nil), state: state), handler: updated)
+              trigger(eventType: .start(bounds: .current(start: updated.start!, end: nil), state: state),
+                      handler: updated,
+                      eventInfo: hasMatch.1)
               break
             }
           } else {
@@ -194,13 +212,17 @@ internal final class ContextManager: Updatable {
           }
           if let start = updated.start {
             // Ongoing: Trigger data
-            trigger(eventType: .data(bounds: .current(start: start, end: nil), state: state), handler: updated)
+            trigger(eventType: .data(bounds: .current(start: start, end: nil), state: state),
+                    handler: updated,
+                    eventInfo: hasMatch.1)
           }
         }
       } else {
         if let start = updated.start {
           // Ended: Trigger end
-          trigger(eventType: .end(bounds: .past(start: start, end: now), state: state), handler: updated)
+          trigger(eventType: .end(bounds: .past(start: start, end: now), state: state),
+                  handler: updated,
+                  eventInfo: hasMatch.1)
         }
 
         // Reset
@@ -218,8 +240,8 @@ internal final class ContextManager: Updatable {
     }
   }
 
-  private func trigger(eventType: EventType, handler: ContextHandler) {
-    let event = ContextEvent(type: eventType, handlerId: handler.id, created: now)
+  private func trigger(eventType: EventType, handler: ContextHandler, eventInfo: [ContextMatchInfo]) {
+    let event = ContextEvent(type: eventType, handlerId: handler.id, created: now, info: eventInfo)
     if let callback = registry[handler.id] {
       callback(event)
     }
