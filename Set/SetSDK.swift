@@ -766,12 +766,15 @@ public class SetSDK {
     let userNameUpdates = userName.asObservable()
     Observable.combineLatest(triggers, deviceTokenUpdates, userNameUpdates)
       .filter { [weak self] _, token, userName in
-        guard let userInfo = self?.latestUserInfo.value,
-          token != nil || userName != nil
-          else {
-            return false
-          }
-        return token != userInfo.deviceToken || userName != userInfo.userName
+        guard let userInfo = self?.latestUserInfo.value else {
+          return false
+        }
+        let newToken = token ?? userInfo.deviceToken
+        let newName = userName ?? userInfo.userName
+        guard newToken != nil || newName != nil else {
+          return false
+        }
+        return newToken != userInfo.deviceToken || newName != userInfo.userName
       }
       .flatMap { [weak self] _, token, userName -> Observable<(String?, String?)> in
         let updateRequest = self?.apiClient.updateUserInfo(deviceToken: token, userName: userName) ?? Observable.just(())
