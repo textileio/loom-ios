@@ -68,7 +68,6 @@ public struct Configuration {
     let userId = UserId.value
     let bundleId = Bundle.main.bundleIdentifier
     let countryCode = Locale.current.regionCode
-    Logging.URLRequests = { _ in return false }
     self.init(
       clientId: clientId,
       clientSecret: clientSecret,
