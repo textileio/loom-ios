@@ -9,7 +9,8 @@ internal struct FeatureProducerInput {
   let activity: ActivityRecord?
   let place: CurrentPlace?
   let trip: CurrentTrip?
-  let cycle: CurrentCycle?
+  let homeCycle: CurrentCycle?
+  let workCycle: CurrentCycle?
 
   init(date: Date,
        applicationState: ApplicationState? = nil,
@@ -19,7 +20,8 @@ internal struct FeatureProducerInput {
        activity: ActivityRecord? = nil,
        place: CurrentPlace? = nil,
        trip: CurrentTrip? = nil,
-       cycle: CurrentCycle? = nil) {
+       homeCycle: CurrentCycle? = nil,
+       workCycle: CurrentCycle? = nil) {
     self.date = date
     self.applicationState = applicationState
     self.batteryState = batteryState
@@ -28,7 +30,8 @@ internal struct FeatureProducerInput {
     self.activity = activity
     self.place = place
     self.trip = trip
-    self.cycle = cycle
+    self.homeCycle = homeCycle
+    self.workCycle = workCycle
   }
 }
 
@@ -39,7 +42,7 @@ internal final class FeatureState {
   let battery: BatteryFeature
   let checkInOccurrences: CheckInOccurrencesFeature
   let checkOutOccurrences: CheckOutOccurrencesFeature
-  let currentCycle: CurrentCycleFeature
+  let currentCycles: CurrentCyclesFeature
   let currentTime: CurrentTimeFeature
   let daytimeOccurrenceProportion: DaytimeOccurrenceProportionFeature
   let departureNormality: DepartureNormalityFeature
@@ -65,7 +68,7 @@ internal final class FeatureState {
     battery = BatteryFeature()
     checkInOccurrences = CheckInOccurrencesFeature(source: instance.checkInSketch)
     checkOutOccurrences = CheckOutOccurrencesFeature(source: instance.checkOutSketch)
-    currentCycle = CurrentCycleFeature()
+    currentCycles = CurrentCyclesFeature()
     currentTime = CurrentTimeFeature()
     daytimeOccurrenceProportion = DaytimeOccurrenceProportionFeature(source: instance.occurrencesSketch)
     departureNormality = DepartureNormalityFeature(source: instance.checkOutSketch)
@@ -92,6 +95,7 @@ internal final class FeatureState {
     battery.update(input)
     checkInOccurrences.update(input)
     checkOutOccurrences.update(input)
+    currentCycles.update(input)
     currentTime.update(input)
     daytimeOccurrenceProportion.update(input)
     departureNormality.update(input)

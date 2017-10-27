@@ -91,11 +91,14 @@ internal final class FeatureManager: Updatable {
       }
     }
 
-    // Get latest cycle
-    var cycle: CurrentCycle?
-    if let nextStates = instance.cyclesSketch.getAllNext() {
+    // Get state start
+    let stateStart: Date = place?.start ?? trip?.start ?? now
+
+    // Get latest home cycle
+    var homeCycle: CurrentCycle?
+    if let nextStatesFromHome = instance.homeCyclesSketch.getAllNext() {
       var nextPlaces: [Place] = []
-      for placeId in nextStates.states {
+      for placeId in nextStatesFromHome.states {
         guard let cluster = instance.placesSketch.find(byId: placeId) else {
           continue
         }
@@ -107,10 +110,37 @@ internal final class FeatureManager: Updatable {
           Place(id: cluster.id, location: coordinate, label: label)
         )
       }
-      if nextPlaces.count == nextStates.states.count {
-        cycle = CurrentCycle(places: nextPlaces,
-                             offsets: nextStates.offsets,
-                             likelihood: nextStates.likelihood)
+      if nextPlaces.count == nextStatesFromHome.states.count {
+        homeCycle = CurrentCycle(places: nextPlaces,
+                                 offsets: nextStatesFromHome.offsets,
+                                 likelihood: nextStatesFromHome.likelihood,
+                                 start: stateStart,
+                                 timeDelta: nextStatesFromHome.current.updated.timeIntervalSince(stateStart))
+      }
+    }
+
+    // Get latest work cycle
+    var workCycle: CurrentCycle?
+    if let nextStatesFromWork = instance.workCyclesSketch.getAllNext() {
+      var nextPlaces: [Place] = []
+      for placeId in nextStatesFromWork.states {
+        guard let cluster = instance.placesSketch.find(byId: placeId) else {
+          continue
+        }
+        let coordinate = CLLocationCoordinate2D(latitude: cluster.median[1], longitude: cluster.median[0])
+        let label = instance.labelsSketch.find(byAssociation: cluster.id).first.flatMap {
+          $0.text
+        }
+        nextPlaces.append(
+          Place(id: cluster.id, location: coordinate, label: label)
+        )
+      }
+      if nextPlaces.count == nextStatesFromWork.states.count {
+        workCycle = CurrentCycle(places: nextPlaces,
+                                 offsets: nextStatesFromWork.offsets,
+                                 likelihood: nextStatesFromWork.likelihood,
+                                 start: stateStart,
+                                 timeDelta: nextStatesFromWork.current.updated.timeIntervalSince(stateStart))
       }
     }
 
@@ -125,7 +155,8 @@ internal final class FeatureManager: Updatable {
                                 activity: instance.configuration.activityRecordProvider.activityRecords.last,
                                 place: place,
                                 trip: trip,
-                                cycle: cycle)
+                                homeCycle: homeCycle,
+                                workCycle: workCycle)
   }
 
 }

@@ -43,12 +43,48 @@ internal final class LateArrivalContext: ContextProducer {
   }
 }
 
-internal final class PredictedArrivalContext: ContextProducer {
-  typealias T = CurrentCycleFeature.Value
+internal final class PredictedArrivalFromHomeContext: ContextProducer {
+  typealias T = CurrentCyclesFeature.Value
   let state: Variable<CycleContextState?> = Variable(nil)
-  let name: String = "predictedArrival"
+  let name: String = "predictedArrivalFromHome"
 
-  func reduce(input: (CurrentCycleFeature.Value, Feature)) -> Bool {
-    return true
+  func reduce(input: (CurrentCyclesFeature.Value, Feature)) -> Bool {
+    return input.0.homeCycle != nil
+  }
+
+  func produce(input: (CurrentCyclesFeature.Value, Feature)) -> CycleContextState? {
+    guard reduce(input: input) else {
+      return nil
+    }
+    let cycle = input.0.homeCycle!
+
+    return CycleContextState(name: name,
+                             bounds: .current(start: cycle.start - cycle.timeDelta, end: nil),
+                             confidence: cycle.likelihood,
+                             places: cycle.places,
+                             offsets: cycle.offsets)
+  }
+}
+
+internal final class PredictedArrivalFromWorkContext: ContextProducer {
+  typealias T = CurrentCyclesFeature.Value
+  let state: Variable<CycleContextState?> = Variable(nil)
+  let name: String = "predictedArrivalFromWork"
+
+  func reduce(input: (CurrentCyclesFeature.Value, Feature)) -> Bool {
+    return input.0.workCycle != nil
+  }
+
+  func produce(input: (CurrentCyclesFeature.Value, Feature)) -> CycleContextState? {
+    guard reduce(input: input) else {
+      return nil
+    }
+    let cycle = input.0.workCycle!
+
+    return CycleContextState(name: name,
+                             bounds: .current(start: cycle.start - cycle.timeDelta, end: nil),
+                             confidence: cycle.likelihood,
+                             places: cycle.places,
+                             offsets: cycle.offsets)
   }
 }

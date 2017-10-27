@@ -302,20 +302,6 @@ public struct CycleContextState: State {
     self.places = places
     self.offsets = offsets
   }
-
-  static func toDict(_ state: CycleContextState?) -> [String : Any] {
-    var dict: [String : Any] = [:]
-    guard let state = state else { return dict }
-    dict["\(state.name)"] = true
-    dict["\(state.name)Duration"] = state.bounds.duration ?? 0
-    for (i, place) in state.places.enumerated() {
-      if let location = place.location {
-        dict["\(state.name)NextLocation\(i)"] = "\(location.latitude),\(location.longitude)"
-        dict["\(state.name)NextLocation\(i)Offset"] = "\(state.offsets[safe: i] ?? 0)"
-      }
-    }
-    return dict
-  }
 }
 
 public final class ContextStateCollection {

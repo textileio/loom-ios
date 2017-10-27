@@ -16,7 +16,9 @@ internal final class ContextStateState: Updatable {
   private let earlyArrival: EarlyArrivalContext
   private let normalArrival: NormalArrivalContext
   private let lateArrival: LateArrivalContext
-  private let predictedArrival: PredictedArrivalContext
+
+  private let predictedArrivalFromHome: PredictedArrivalFromHomeContext
+  private let predictedArrivalFromWork: PredictedArrivalFromWorkContext
 
   private let departure: DepartureContext
   private let earlyDeparture: EarlyDepartureContext
@@ -61,7 +63,8 @@ internal final class ContextStateState: Updatable {
     normalArrival = NormalArrivalContext().set(state: collection?.normalArrival)
     lateArrival = LateArrivalContext().set(state: collection?.lateArrival)
 
-    predictedArrival = PredictedArrivalContext()
+    predictedArrivalFromHome = PredictedArrivalFromHomeContext()
+    predictedArrivalFromWork = PredictedArrivalFromWorkContext()
 
     departure = DepartureContext().set(state: collection?.departure)
     earlyDeparture = EarlyDepartureContext().set(state: collection?.earlyDeparture)
@@ -112,7 +115,8 @@ internal final class ContextStateState: Updatable {
     normalArrival.update(featureState.arrivalNormality.state)
     lateArrival.update(featureState.arrivalNormality.state)
 
-    predictedArrival.update(featureState.currentCycle.state)
+    predictedArrivalFromHome.update(featureState.currentCycles.state)
+    predictedArrivalFromWork.update(featureState.currentCycles.state)
 
     departure.update(featureState.departureNormality.state)
     earlyDeparture.update(featureState.departureNormality.state)
@@ -238,7 +242,24 @@ internal final class ContextStateState: Updatable {
       return (true, nil)
 
     case .willArriveAt(let type, let inFutureInterval):
-      return predictedArrival.match(type: type, interval: inFutureInterval)
+      // TODO: clean up this nasty shit
+      let fromHome = predictedArrivalFromHome.match(type: type, interval: inFutureInterval)
+      let fromWork = predictedArrivalFromWork.match(type: type, interval: inFutureInterval)
+      if fromHome.0 && fromWork.0 {
+        let fromHomeConfidence = predictedArrivalFromHome.state.value?.confidence ?? 0
+        let fromWorkConfidence = predictedArrivalFromWork.state.value?.confidence ?? 0
+        if fromHomeConfidence > fromWorkConfidence {
+          return fromHome
+        } else {
+          return fromWork
+        }
+      } else if fromHome.0 {
+        return fromHome
+      } else if fromWork.0 {
+        return fromWork
+      } else {
+        return (false, nil)
+      }
 
     case .departedFrom(let type, let conditions):
       guard departure.match(type: type) else {

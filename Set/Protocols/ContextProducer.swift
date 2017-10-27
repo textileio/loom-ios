@@ -162,21 +162,6 @@ extension ContextProducer where E == TripContextState, T: CurrentTripProvider {
   }
 }
 
-extension ContextProducer where E == CycleContextState, T: CurrentCycleProvider {
-
-  func produce(input: (T, Feature)) -> CycleContextState? {
-    guard reduce(input: input) else {
-      return nil
-    }
-
-    return CycleContextState(name: name,
-                             bounds: .current(start: input.0.start, end: nil),
-                             confidence: input.0.cycle.likelihood,
-                             places: input.0.cycle.places,
-                             offsets: input.0.cycle.offsets)
-  }
-}
-
 private func matchPlace(type: PlaceType, place: Place?, ignoreNilPlaceWithAnyType: Bool = false) -> Bool {
   switch type {
   case .any:

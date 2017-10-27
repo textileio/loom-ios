@@ -173,7 +173,9 @@ internal final class ContextManager: Updatable {
   }
 
   private func matchHandlers() {
-    guard let state = state.latestCollection.value else { return }
+    guard state.latestCollection.value != nil else {
+      return
+    }
 
     // Check each handler for a current or delayed match
     for (id, handler) in handlers {
