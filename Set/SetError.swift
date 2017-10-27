@@ -5,5 +5,4 @@ public enum SetError: Error {
   case missingBundleId
   case internalError
   case jsonDecodingError
-  case invalidUserIdFormat
 }

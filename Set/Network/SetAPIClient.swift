@@ -38,8 +38,8 @@ internal final class SetAPIClient {
       })
   }
 
-  func registerDeviceToken(_ deviceToken: String) -> Observable<Void> {
-    return configuration.network.request(.registerDeviceToken(clientId: configuration.clientId, userId: configuration.userId, deviceToken: deviceToken))
+  func updateUserInfo(deviceToken: String?, userName: String?) -> Observable<Void> {
+    return configuration.network.request(.updateUserInfo(clientId: configuration.clientId, userId: configuration.userId, deviceToken: deviceToken, userName: userName))
       .filterSuccessfulStatusCodes()
       .map { _ in return }
   }
