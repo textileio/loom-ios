@@ -26,25 +26,23 @@ extension ObservableType where Self.E == [(updated: String, removed: String)] {
   }
 }
 
-extension ObservableType where Self.E == SketchUpdate<Cluster> {
-  func syncRemovals(to sketch: Cycles) -> Observable<(SketchUpdate<Cycle>)> {
+extension ObservableType where Self.E == [String] {
+  func syncRemovals(to sketch: Cycles) -> Observable<SketchUpdate<Cycle>> {
     return self
-      .flatMap { clusterUpdates -> Observable<(SketchUpdate<Cycle>)> in
-        let removedUpdates = clusterUpdates.removed.map { removed in
-          return sketch.remove(byAssociation: removed.id)
+      .flatMap { genericRemovals -> Observable<SketchUpdate<Cycle>> in
+        let removals = genericRemovals.map { removeId -> SketchUpdate<Cycle> in
+          return sketch.remove(byAssociation: removeId)
         }
-        return Observable.from(removedUpdates)
+        return Observable.from(removals)
     }
   }
 }
 
 extension ObservableType where Self.E == TripSummary {
-  func updateSketch(cycles sketch: Cycles) -> Observable<(SketchUpdate<Cycle>)> {
+  func updateSketch(cycles sketch: Cycles, places: Clusters) -> Observable<(SketchUpdate<Cycle>)> {
     return self
       .flatMap { tripSummary -> Observable<(SketchUpdate<Cycle>)> in
-        print("from", tripSummary.leftId, "to", tripSummary.rightId, "d", tripSummary.tripDuration)
         return sketch.add(tripSummary)
     }
   }
 }
-

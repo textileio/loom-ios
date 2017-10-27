@@ -209,7 +209,8 @@ extension Cycle: Persistable {
     let parsedOffsets = try? JSONSerialization.jsonObject(with: persisted.offsets, options: [])
     let offsets: [Double]? = parsedOffsets as? [Double]
 
-    self.init(initialAssociation: persisted.initialAssociation,
+    self.init(association: persisted.association,
+              initialAssociation: persisted.initialAssociation,
               observations: persisted.observations,
               states: states ?? [],
               offsets: offsets ?? [],
@@ -227,6 +228,7 @@ extension Cycle: Persistable {
     let offsetsData: Data? = try? JSONSerialization.data(withJSONObject: offsets, options: [])
     let model = RealmCycle()
     model.id = id
+    model.association = association
     model.initialAssociation = initialAssociation
     model.observations = observations
     model.states = statesData ?? Data()
@@ -422,7 +424,7 @@ extension EventContextData: Persistable {
        let parsedEvents = try? JSONSerialization.jsonObject(with: persistedEvents, options: []) {
       eventCollection = parsedEvents as? [String: [[Double]]]
     }
-    self.init(id: persisted.id, name: persisted.name, contexts: eventCollection, version: persisted.version)
+    self.init(contexts: eventCollection, version: persisted.version)
   }
 
   internal var persistableRepresentation: RealmEventContextData {
@@ -431,8 +433,6 @@ extension EventContextData: Persistable {
       eventData = try? JSONSerialization.data(withJSONObject: eventCollection, options: [])
     }
     let model = RealmEventContextData()
-    model.id = id
-    model.name = name
     model.contexts = eventData
     model.version = version
     return model

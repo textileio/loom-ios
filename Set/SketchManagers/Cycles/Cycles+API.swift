@@ -6,16 +6,16 @@ extension Cycles {
   ///
   /// - Parameter from: An Optional(from: String) of a known external state that the partial cycle should currently be stopped at. E.g. ending = "A" would allow a partial cycle of "home->X->A" but would return nil if the partial cycle was "home->X->A->B".
   /// - Returns: A tuple of the predicted next state, stateId: String, and the likelihood (0.0->1.0) that this is the next state.
-  func getNext(fromState from: String? = nil) -> (stateId: String, offset: Double, likelihood: Double)? {
+  func getNext(fromState from: String? = nil) -> (stateId: String, offset: Double, likelihood: Double, current: Cycle, predicted: Cycle)? {
     guard let allNext = getAllNext(fromState: from), let next = allNext.states.first, let offset = allNext.offsets.first else {return nil}
-    return (stateId: next, offset: offset, likelihood: allNext.likelihood)
+    return (stateId: next, offset: offset, likelihood: allNext.likelihood, allNext.current, allNext.predicted)
   }
 
   /// Returns an ordered array of state Ids that are the remainder of the sequence to get back to initialAssociation
   ///
   /// - Parameter from: An Optional(from: String) of a known external state that the partial cycle should currently be stopped at. E.g. ending = "A" would allow a partial cycle of "home->X->A" but would return nil if the partial cycle was "home->X->A->B".
   /// - Returns: An ordered Array<String> where each element represents the sequential next steps in the cycle
-  func getAllNext(fromState from: String? = nil) -> (states: [String], offsets: [Double], likelihood: Double)? {
+  func getAllNext(fromState from: String? = nil) -> (states: [String], offsets: [Double], likelihood: Double, current: Cycle, predicted: Cycle)? {
     guard let data = predictCycle() else { return nil }
     var rightMost = -1
     for (index, value) in data.predicted.states.enumerated() {
@@ -28,7 +28,7 @@ extension Cycles {
     if data.predicted.states.startIndex <= startIndex && startIndex <= data.predicted.states.endIndex {
       // remove part of cycle that has already happened
       let offsets = Array(data.predicted.offsets[startIndex...]).map { $0 - data.predicted.offsets[startIndex - 1]}
-      return (Array(data.predicted.states[startIndex...]), offsets, data.likelihood)
+      return (Array(data.predicted.states[startIndex...]), offsets, data.likelihood, data.current, data.predicted)
     }
     return nil
   }
@@ -37,9 +37,9 @@ extension Cycles {
   ///
   /// - Parameter ending: An Optional(ending: String) of a known external state that the partial cycle should currently be stopped at. E.g. ending = "A" would allow a partial cycle of "home->X->A" but would return nil if the partial cycle was "home->X->A->B".
   /// - Returns: A tuple of current partial cycle, a predicted final cycle, and a likelihood (0.0 to 1.0) of the predicted cycle being correct. If there is no partial cycle (say, if the user is currently at Home), this will return nil
-  func predictCycle(endingWith ending: String? = nil) -> (current: Cycle, predicted: Cycle, likelihood: Double)? {
+  func predictCycle(fromState from: String? = nil) -> (current: Cycle, predicted: Cycle, likelihood: Double)? {
     guard
-      let current = getIncomplete(endingWith: ending),
+      let current = getIncomplete(endingWith: from),
       current.initialAssociation == self.initialAssociation,
       self.cycles.count > 1 // more than just our incomplete
       else { return nil }

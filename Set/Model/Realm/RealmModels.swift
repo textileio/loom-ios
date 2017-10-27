@@ -250,6 +250,7 @@ internal final class RealmLabel: Object {
 
 internal final class RealmCycle: Object {
   @objc dynamic var id: String = ""
+  @objc dynamic var association: String = ""
   @objc dynamic var initialAssociation: String = ""
   @objc dynamic var states: Data = Data()
   @objc dynamic var offsets: Data = Data()
@@ -377,8 +378,9 @@ internal final class RealmInterpreterLog: Object {
 }
 
 internal final class RealmEventContextData: Object {
-  @objc dynamic var id: String = ""
-  @objc dynamic var name: String = ""
+  static let idKey = "event_context_data"
+
+  @objc dynamic var id: String = RealmEventContextData.idKey
   @objc dynamic var contexts: Data?
   @objc dynamic var version: Int = 0
 

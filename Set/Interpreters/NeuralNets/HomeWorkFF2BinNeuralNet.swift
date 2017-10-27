@@ -46,7 +46,6 @@ internal final class HomeWorkFF2BinNeuralNet: NeuralNet, FeatureInterpreter, Int
           let work = output[safe: 1] else {
       return ( nil, nil)
     }
-
     let state: Value
     if home > 0.95 {
       state = .home(place: input)
