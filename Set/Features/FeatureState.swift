@@ -42,13 +42,13 @@ internal final class FeatureState {
   let battery: BatteryFeature
   let checkInOccurrences: CheckInOccurrencesFeature
   let checkOutOccurrences: CheckOutOccurrencesFeature
-  let currentCycles: CurrentCyclesFeature
   let currentTime: CurrentTimeFeature
   let daytimeOccurrenceProportion: DaytimeOccurrenceProportionFeature
   let departureNormality: DepartureNormalityFeature
   let dwellDuration: DwellDurationFeature
   let dwellStart: DwellStartFeature
   let elevenToThreeProportion: ElevenToThreeProportionFeature
+  let homeCycle: HomeCycleFeature
   let isWeekend: IsWeekendFeature
   let medianDwellTime: MedianDwellDurationFeature
   let nineToFiveProportion: NineToFiveProportionFeature
@@ -60,6 +60,7 @@ internal final class FeatureState {
   let rankTotalDurationPercentile: RankTotalDurationPercentileFeature
   let weekdayOccurrenceProportion: WeekdayOccurrenceProportionFeature
   let wifi: WifiFeature
+  let workCycle: WorkCycleFeature
 
   init(instance: SetSDK) {
     activity = ActivityFeature()
@@ -68,13 +69,13 @@ internal final class FeatureState {
     battery = BatteryFeature()
     checkInOccurrences = CheckInOccurrencesFeature(source: instance.checkInSketch)
     checkOutOccurrences = CheckOutOccurrencesFeature(source: instance.checkOutSketch)
-    currentCycles = CurrentCyclesFeature()
     currentTime = CurrentTimeFeature()
     daytimeOccurrenceProportion = DaytimeOccurrenceProportionFeature(source: instance.occurrencesSketch)
     departureNormality = DepartureNormalityFeature(source: instance.checkOutSketch)
     dwellDuration = DwellDurationFeature(source: instance.dwellTimesSketch)
     dwellStart = DwellStartFeature()
     elevenToThreeProportion = ElevenToThreeProportionFeature(source: instance.occurrencesSketch)
+    homeCycle = HomeCycleFeature()
     isWeekend = IsWeekendFeature()
     medianDwellTime = MedianDwellDurationFeature(source: instance.dwellTimesSketch)
     nineToFiveProportion = NineToFiveProportionFeature(source: instance.occurrencesSketch)
@@ -86,6 +87,7 @@ internal final class FeatureState {
     rankTotalDurationPercentile = RankTotalDurationPercentileFeature(source: instance.dwellTimesSketch)
     weekdayOccurrenceProportion = WeekdayOccurrenceProportionFeature(source: instance.weekDaySketch)
     wifi = WifiFeature()
+    workCycle = WorkCycleFeature()
   }
 
   func update(_ input: FeatureProducerInput) {
@@ -95,13 +97,13 @@ internal final class FeatureState {
     battery.update(input)
     checkInOccurrences.update(input)
     checkOutOccurrences.update(input)
-    currentCycles.update(input)
     currentTime.update(input)
     daytimeOccurrenceProportion.update(input)
     departureNormality.update(input)
     dwellDuration.update(input)
     dwellStart.update(input)
     elevenToThreeProportion.update(input)
+    homeCycle.update(input)
     isWeekend.update(input)
     medianDwellTime.update(input)
     nineToFiveProportion.update(input)
@@ -113,5 +115,6 @@ internal final class FeatureState {
     rankTotalDurationPercentile.update(input)
     weekdayOccurrenceProportion.update(input)
     wifi.update(input)
+    workCycle.update(input)
   }
 }

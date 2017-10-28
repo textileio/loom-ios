@@ -605,6 +605,8 @@ internal final class RealmTripContextState: RealmContextState {
   @objc dynamic var endLabel: String?
 }
 
+// Note: home and work cycles are intentionally absent from the persisted collection
+// because the bounds will always be in the future from now.
 internal final class RealmContextStateCollection: Object {
   @objc dynamic var id: String = ""
   @objc dynamic var created: Date = now
