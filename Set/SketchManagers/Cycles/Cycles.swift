@@ -80,7 +80,7 @@ internal final class Cycles: Sketch {
   /// - Returns: A SketchUpdate
   func add(_ input: TripSummary) -> SketchUpdate<Cycle> {
     var update = SketchUpdate<Cycle>()
-    guard let initialAssociation = initialAssociation else {
+    guard let initialAssociation = initialAssociation, input.leftId != input.rightId else {
       return update.distinct()
     }
 
