@@ -142,30 +142,37 @@ internal final class Cycles: Sketch {
     }
     // check first to see if there are any to merge
     for cycle in cycles.filter({ $0.states.contains(withId)}) {
+      var newStates = cycle.states
+      var newOffsets = cycle.offsets
+
       // go through the transitions and do the replacements
-      let updated: [String?] = cycle.states.map({ (state: String) -> String? in
-        guard state == withId else { return state }
-        return primaryId
-      })
-      // in case it led to any back to backs, update
-      var deduped: [String] = updated.enumerated().flatMap { index, element in
-        return index > 0 && updated[index - 1] == element ? nil : element
-      }
+      newStates = newStates.flatMap { $0 == withId ? primaryId : $0 }
+
+      // see if the new Id led to any duplicate states in a row
+      let duplicates: [Int] = newStates.enumerated().flatMap{ $0.0 > 0 && newStates[$0.0 - 1] == $0.1 ? $0.0 : nil }
+      print(duplicates)
+      newStates = newStates.enumerated().flatMap { duplicates.contains($0.0) ? nil : $0.1 }
+      newOffsets = newOffsets.enumerated().flatMap { duplicates.contains($0.0) ? nil : $0.1 }
+
       // update cases where initial state id changes
       if cycle.initialAssociation == withId {
         cycle.initialAssociation = primaryId
       } else if cycle.initialAssociation == primaryId {
         // in case we had arrived home earlier in the cycle than recognized
-        var earlyStop: [String] = []
-        stop: for (index, element) in deduped.enumerated() {
-          earlyStop.append(element)
-          if element == primaryId && index != 0 {
-            break stop
+        var earlyStop = 0
+        findStop: for (index, element) in newStates.enumerated() {
+          earlyStop = index
+          if element == primaryId && index > 0 {
+            break findStop
           }
         }
-        deduped = earlyStop
+        newStates = newStates.enumerated().flatMap { $0.0 <= earlyStop ? $0.1 : nil }
+        newOffsets = newOffsets.enumerated().flatMap { $0.0 <= earlyStop ? $0.1 : nil }
       }
-      cycle.states = deduped
+
+      // update our values
+      cycle.states = newStates
+      cycle.offsets = newOffsets
       updatesStaging.append(cycle)
     }
 
@@ -180,16 +187,21 @@ internal final class Cycles: Sketch {
     var updatesStaging = [Cycle]()
     // check first to see if there are any to update
     for cycle in cycles.filter({ $0.states.contains(association)}) {
-      // go through the transitions and do the drops
-      let removed: [String?] = cycle.states.map({ (state: String) -> String? in
-        guard state != association else { return nil }
-        return state
-      })
-      let deduped = removed.enumerated().flatMap { index, element in
-        return index > 0 && removed[index - 1] == element ? nil : element
-      }
 
-      cycle.states = deduped
+      var newStates = cycle.states
+      var newOffsets = cycle.offsets
+      /// which indices do we want to drop
+      let droppers: [Int] = newStates.enumerated().flatMap{ $0.1 == association ? $0.0 : nil }
+
+      newStates = newStates.enumerated().flatMap { droppers.contains($0.0) ? nil : $0.1 }
+      newOffsets = newOffsets.enumerated().flatMap { droppers.contains($0.0) ? nil : $0.1 }
+
+      /// which indicies are there duplicate records in a row
+      let duplicates: [Int] = newStates.enumerated().flatMap{ $0.0 > 0 && newStates[$0.0 - 1] == $0.1 ? $0.0 : nil }
+
+      cycle.states = newStates.enumerated().flatMap { duplicates.contains($0.0) ? nil : $0.1 }
+      cycle.offsets = newOffsets.enumerated().flatMap { duplicates.contains($0.0) ? nil : $0.1 }
+
       updatesStaging.append(cycle)
     }
 
