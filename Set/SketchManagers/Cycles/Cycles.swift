@@ -150,7 +150,7 @@ internal final class Cycles: Sketch {
 
       // see if the new Id led to any duplicate states in a row
       let duplicates: [Int] = newStates.enumerated().flatMap{ $0.0 > 0 && newStates[$0.0 - 1] == $0.1 ? $0.0 : nil }
-      print(duplicates)
+
       newStates = newStates.enumerated().flatMap { duplicates.contains($0.0) ? nil : $0.1 }
       newOffsets = newOffsets.enumerated().flatMap { duplicates.contains($0.0) ? nil : $0.1 }
 
