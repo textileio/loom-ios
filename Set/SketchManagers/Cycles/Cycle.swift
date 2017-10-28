@@ -27,8 +27,8 @@ internal final class Cycle: Sketchable {
    rightId of the transition that is most recent in the cycle
    */
 
-  var rightMostId: String? {
-    return states.last
+  var rightMostId: String {
+    return states.last ?? initialAssociation
   }
 
   /* A unique ID for any full cycle. This method could be improved later */

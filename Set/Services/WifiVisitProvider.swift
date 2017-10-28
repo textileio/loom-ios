@@ -70,6 +70,7 @@ internal protocol WifiVisitsProvider: Updatable {
   func start()
   func stop()
   func update()
+  func getCurrentNetwork() -> (bssid: String, ssid: String, info: NSDictionary)?
 }
 
 internal protocol WifiVisitsSimulation: WifiVisitsProvider {

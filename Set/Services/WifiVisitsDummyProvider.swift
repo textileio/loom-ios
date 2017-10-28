@@ -68,6 +68,10 @@ internal final class WifiVisitsDummyProvider: WifiVisitsSimulation {
   
   func update() {
   }
+  
+  func getCurrentNetwork() -> (bssid: String, ssid: String, info: NSDictionary)? {
+    return nil
+  }
 
   func resetData() {
     data = simulationWifiData(504576000.0 + 60*60*7)

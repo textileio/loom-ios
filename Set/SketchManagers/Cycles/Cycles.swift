@@ -213,10 +213,11 @@ internal final class Cycles: Sketch {
       }
       // if it existed, updated the counts of the existing and drop the current
       else if let existing = cycles.filter({ $0.sequenceId == cycle.sequenceId && $0.id != cycle.id }).first {
-        existing.offsets = cycle.offsets
+        let mostRecentCycle: Cycle = [cycle, existing].max(by: {$0.updated < $1.updated}) ?? cycle
+        existing.offsets = mostRecentCycle.offsets
         existing.observations += cycle.observations
         existing.closed = true ? cycle.closed == true : existing.closed
-        existing.updated = [existing.updated, cycle.updated].max() ?? existing.updated
+        existing.updated = mostRecentCycle.updated
         existing.weekends = cycle.weekends ? cycle.weekends == true : existing.weekends
         existing.weekdays = cycle.weekdays ? cycle.weekdays == true : existing.weekdays
         cycles.update(with: existing)
@@ -249,6 +250,13 @@ internal final class Cycles: Sketch {
       return nil
     }
     return incomplete
+  }
+
+  /// Returns the most recently updated cycle (complete or incomplete)
+  ///
+  /// - Returns: A Cycle (optional)
+  func getLatest() -> Cycle? {
+    return cycles.max(by: { $0.updated < $1.updated })
   }
 
   /// Finds all cycles that contain a known state

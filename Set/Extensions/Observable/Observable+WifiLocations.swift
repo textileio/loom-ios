@@ -1,10 +1,21 @@
 import Foundation
 
-extension ObservableType where Self.E == (WifiRecord, String?) {
-  func updateSketch(wifiLocations wifiLocationsSketch: WifiLocations) -> Observable<SketchUpdate<WifiLocation>> {
+extension ObservableType where Self.E == WifiRecord {
+  func updateSketch(wifiLocations: WifiLocations) -> Observable<SketchUpdate<WifiLocation>> {
     return self
-      .flatMap { (wifiRecord, clusterId) -> Observable<SketchUpdate<WifiLocation>> in
-        return Observable.from(optional: wifiLocationsSketch.add(wifiRecord, clusterId: clusterId))
+      .flatMap { wifiRecord -> Observable<SketchUpdate<WifiLocation>> in
+        return Observable.from(optional: wifiLocations.add(record: wifiRecord))
+    }
+  }
+}
+
+
+// MARK: - Handles the input of a new Cluster when Wifi is connected, to update wifiLocations with clusterId 
+extension ObservableType where Self.E == (clusterId: String, wifi: WifiRecord) {
+  func updateSketch(wifiLocations: WifiLocations) -> Observable<SketchUpdate<WifiLocation>> {
+    return self
+      .flatMap { data -> Observable<SketchUpdate<WifiLocation>> in
+        return Observable.from(wifiLocations.add(clusterId: data.clusterId, wifi: data.wifi))
     }
   }
 }

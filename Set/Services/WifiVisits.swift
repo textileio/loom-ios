@@ -110,6 +110,23 @@ internal final class WifiVisits: NSObject, WifiVisitsProvider {
     return
   }
 
+
+  /// Does a live check for Network and
+  ///
+  /// - Returns: returns the string of BSSID if it's available
+  func getCurrentNetwork() -> (bssid: String, ssid: String, info: NSDictionary)? {
+    guard let interfaces: NSArray = CNCopySupportedInterfaces() else { return nil }
+    for interface in interfaces {
+      guard
+        let interfaceInfo = CNCopyCurrentNetworkInfo(interface as! CFString) as NSDictionary?,
+        let ssid = interfaceInfo[kCNNetworkInfoKeySSID as String] as? String,
+        let bssid = interfaceInfo[kCNNetworkInfoKeyBSSID as String] as? String
+        else { continue }
+      return (bssid, ssid, interfaceInfo)
+    }
+    return nil
+  }
+
   override init() {
     super.init()
   }

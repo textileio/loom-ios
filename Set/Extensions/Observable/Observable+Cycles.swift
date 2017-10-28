@@ -18,7 +18,7 @@ extension ObservableType where Self.E == [(updated: String, removed: String)] {
   func syncMerges(to sketch: Cycles) -> Observable<(SketchUpdate<Cycle>)> {
     return self
       .flatMap { clusterUpdates -> Observable<(SketchUpdate<Cycle>)> in
-        let mergedUpdates = clusterUpdates.map { merge in
+        let mergedUpdates = clusterUpdates.map { merge -> SketchUpdate<Cycle> in
           return sketch.merge(merge.updated, withId: merge.removed)
         }
         return Observable.from(mergedUpdates)

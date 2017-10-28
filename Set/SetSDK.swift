@@ -373,21 +373,31 @@ public class SetSDK {
       .syncRemovals(to: wifiLocations)
       .share()
 
-    // Update WifiLocations with geo when available
-    let wifiLocationAdditions = Observable.combineLatest(self.locationState.currentState.asObservable(), configuration.wifiVisitsProvider.latestWifiRecord.asObservable())
-      .filter { $0.1 != nil }
-      .map { (currentState, wifiRecord) in
-        var clusterId: String?
-        if case .place(let known, _, _) = currentState {
-          clusterId = known.id
-        }
-        return (wifiRecord!, clusterId)
+    // Update our wifi locations
+    let wifiLocationAdditions = configuration.wifiVisitsProvider.latestWifiRecord.asObservable()
+      .filter { $0 != nil }.map { $0! }
+      .updateSketch(wifiLocations: wifiLocations)
+      .share()
+    
+    /// This method will just update WifiLocations with clusterId matches driven by GPS visits
+    let wifiLocationAssociations = self.locationState.currentState.asObservable()
+      .map { location -> (clusterId: String, wifi: WifiRecord)? in
+        guard
+          case .place(let cluster, _, _) = location,
+          let network = configuration.wifiVisitsProvider.getCurrentNetwork()
+          else {
+            return nil
+          }
+        let wifiRecord = WifiRecord(bssid: network.bssid, ssid: network.ssid, recordDate: now)
+        let clusterId = cluster.predictedParent ?? cluster.id
+        return (clusterId: clusterId, wifi: wifiRecord)
       }
+      .filter { $0 != nil }.map { $0! }
       .updateSketch(wifiLocations: wifiLocations)
       .share()
 
     // 🍁
-    let wifiLocationUpdates = Observable.of(wifiLocationPairings, wifiLocationMerges, wifiLocationRemovals, wifiLocationAdditions)
+    let wifiLocationUpdates = Observable.of(wifiLocationPairings, wifiLocationMerges, wifiLocationRemovals, wifiLocationAdditions, wifiLocationAssociations)
       .merge()
       .share()
 
@@ -614,7 +624,6 @@ public class SetSDK {
     let workCycleAdditions = genericTrips
       .updateSketch(cycles: workCyclesSketch, places: placesSketch)
       .share()
-
 
     // Here are all our SketchUpdates
     let homeCycleUpdates = Observable.of(homeCycleMerges, homeCycleRemovals, homeCycleHomeUpdates, homeCycleAdditions)

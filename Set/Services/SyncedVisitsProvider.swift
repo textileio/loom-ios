@@ -176,4 +176,8 @@ internal final class SyncedVisitsProvider: VisitsProvider, RouteProvider, WifiVi
   func update() {
 
   }
+
+  func getCurrentNetwork() -> (bssid: String, ssid: String, info: NSDictionary)? {
+    return nil
+  }
 }

@@ -18,8 +18,13 @@ internal final class WifiLocations: Sketch {
   }
 
   // Helper function to merge WifiRecord and Cluster Association into a WifiLocation
-  func add(_ input: WifiRecord, clusterId: String?) -> SketchUpdate<WifiLocation> {
-    let location = WifiLocation(bssid: input.bssid, ssid: input.ssid, recordDate: input.recordDate, clusterId: clusterId)
+//  func add(_ input: WifiRecord, clusterId: String?) -> SketchUpdate<WifiLocation> {
+//    let location = WifiLocation(bssid: input.bssid, ssid: input.ssid, recordDate: input.recordDate, clusterId: clusterId)
+//    return self.add(location)
+//  }
+
+  func add(record: WifiRecord) -> SketchUpdate<WifiLocation> {
+    let location = WifiLocation(bssid: record.bssid, ssid: record.ssid, recordDate: record.recordDate, clusterId: nil)
     return self.add(location)
   }
 
@@ -27,29 +32,8 @@ internal final class WifiLocations: Sketch {
     var update = SketchUpdate<WifiLocation>()
 
     if let exists = find(byBSSID: input.bssid), let idx = wifiLocations.index(of: exists) {
-      if exists.clusterId == input.clusterId {
-        // simply update the time
-        // UPDATE
-        wifiLocations[idx].recordDate = input.recordDate
-        update.changed.insert(wifiLocations[idx])
-      } else if input.clusterId != nil, exists.clusterId == nil {
-        // Given an input with a known Cluster but we've only ever seen it without before
-        // MERGE
-
-        update.added.insert(input)
-        update.merged.append((input, exists))
-        wifiLocations.remove(exists)
-        update.removed.insert(exists)
-        wifiLocations.insert(input)
-      } else if input.clusterId != nil, exists.clusterId != nil {
-        // We've seen this wifi at a different location in the past that still exists. For now, we'll just move it
-        // Example, you move apartments and bring your router
-        // REPLACE
-        update.added.insert(input)
-        wifiLocations.remove(exists)
-        update.removed.insert(exists)
-        wifiLocations.insert(input)
-      }
+      wifiLocations[idx].recordDate = input.recordDate
+      update.changed.insert(wifiLocations[idx])
     } else {
       // ADD
       wifiLocations.insert(input)
@@ -98,6 +82,40 @@ internal final class WifiLocations: Sketch {
       wifiLocations.remove(with)
       update.added.insert(new)
       wifiLocations.insert(new)
+    }
+    return update.distinct()
+  }
+
+  /// Updates WifiLocations with new GPS paired wifi location
+  /// this now only happens on new GPS point, so that wifi doesn't look at old
+  /// checkin gps data and become incorrectly paired.
+  /// similarly, when new gps data comes in, it asks for brand new bssid data
+  ///
+  /// - Parameters:
+  ///   - cluster: The ID (or predicted parent) of the latest Cluster observed
+  ///   - wifi: The latest bssid etc info of a connected wifi
+  /// - Returns: SketchUpdate<WifiLocation>
+  func add(clusterId: String, wifi: WifiRecord) -> SketchUpdate<WifiLocation> {
+    var update = SketchUpdate<WifiLocation>()
+    if let exists = find(byBSSID: wifi.bssid), let idx = wifiLocations.index(of: exists) {
+      let replacement = WifiLocation(bssid: exists.bssid, ssid: exists.ssid, recordDate: exists.recordDate, clusterId: clusterId)
+      if exists.clusterId != nil, exists.clusterId != clusterId {
+        // We've seen this wifi at a different location in the past that still exists. For now, we'll just move it
+        // Example, you move apartments and bring your router
+        // REPLACE
+        update.added.insert(replacement)
+        wifiLocations.remove(exists)
+        update.removed.insert(exists)
+        wifiLocations.insert(replacement)
+      } else {
+        update.added.insert(replacement)
+        update.merged.append((replacement, exists))
+        wifiLocations.remove(exists)
+        update.removed.insert(exists)
+        wifiLocations.insert(replacement)
+      }
+    } else {
+      return self.add(record: wifi)
     }
     return update.distinct()
   }
