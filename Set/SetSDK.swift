@@ -950,7 +950,7 @@ public class SetSDK {
     if places.filter({$0.id == eeroClusterId}).count == 0 {
       places.append(Cluster(center: [0.0, 0.0], createdAt: now, lastUpdate: now, mass: 1000, id: eeroClusterId))
     }
-    placesSketch = Clusters(kmax: 2, clusters: Set(places))
+    placesSketch = Clusters(clusters: Set(places))
     self.places.value = (placesSketch.clusters, SketchUpdate<Cluster>())
 
     // Reload our cycles, including any knownledge of our initialAssociation (home)
