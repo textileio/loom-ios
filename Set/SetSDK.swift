@@ -753,27 +753,30 @@ public class SetSDK {
       // labelsSketchUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
 
       // Subscribe upload writers to the streams we are interested in uploading
+      // ONLY if we're running production, not replay!
       //--------------------------------------------------------------------------------------
-      let persister = StreamPersister(realm: realm)
+      if configuration.visitsProvider is Visits {
+        let persister = StreamPersister(realm: realm)
 
-      // Upload application state provider data (ApplicationStates)
-      configuration.applicationStateProvider.updates.subscribe(persister.writer()).addDisposableTo(disposeBag)
+        // Upload application state provider data (ApplicationStates)
+        configuration.applicationStateProvider.updates.subscribe(persister.writer()).addDisposableTo(disposeBag)
 
-      // Upload battery state provider data (BatteryStates)
-      configuration.batteryStateProvider.updates.subscribe(persister.writer()).addDisposableTo(disposeBag)
+        // Upload battery state provider data (BatteryStates)
+        configuration.batteryStateProvider.updates.subscribe(persister.writer()).addDisposableTo(disposeBag)
 
-      // Upload visits provider data (Points)
-      visitsEvents.toPoints().subscribe(persister.writer()).addDisposableTo(disposeBag)
+        // Upload visits provider data (Points)
+        visitsEvents.toPoints().subscribe(persister.writer()).addDisposableTo(disposeBag)
 
-      // Upload route provider data (Points)
-      locationData.subscribe(persister.writer()).addDisposableTo(disposeBag)
+        // Upload route provider data (Points)
+        locationData.subscribe(persister.writer()).addDisposableTo(disposeBag)
 
-      // Upload wifi visits provider data (WifiVisitsEvents)
-      wifiVisitEvents.subscribe(persister.writer()).addDisposableTo(disposeBag)
+        // Upload wifi visits provider data (WifiVisitsEvents)
+        wifiVisitEvents.subscribe(persister.writer()).addDisposableTo(disposeBag)
 
-      // Upload activity record provider data (ActivityRecords)
-      configuration.activityRecordProvider.updates.observeOn(MainScheduler.instance)
-        .subscribe(persister.writer()).addDisposableTo(disposeBag)
+        // Upload activity record provider data (ActivityRecords)
+        configuration.activityRecordProvider.updates.observeOn(MainScheduler.instance)
+          .subscribe(persister.writer()).addDisposableTo(disposeBag)
+      }
     }
 
     // Feed some internal properties to expose data to the Dashboard app
