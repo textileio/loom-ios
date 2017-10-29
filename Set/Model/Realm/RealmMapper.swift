@@ -93,47 +93,6 @@ extension WifiRecord: Persistable {
   }
 }
 
-extension Point: Persistable {
-
-  internal init(persisted: RealmPoint) {
-    let type: PointType = PointType(rawValue: persisted.type) ?? .unknown
-    let coordinate = CLLocationCoordinate2D(latitude: persisted.latitude, longitude: persisted.longitude)
-    let location = CLLocation(coordinate: coordinate,
-                              altitude: persisted.altitude,
-                              horizontalAccuracy: persisted.horizontalAccuracy,
-                              verticalAccuracy: persisted.verticalAccuracy,
-                              course: persisted.course,
-                              speed: persisted.speed,
-                              timestamp: persisted.timestamp)
-    self.init(id: persisted.id,
-              recordTime: persisted.recordTime,
-              type: type,
-              location: location,
-              secondaryTimestamp: persisted.timestamp2)
-  }
-
-  internal var persistableRepresentation: RealmPoint {
-    let model = RealmPoint()
-    model.id = id
-    model.recordTime = recordTime
-    model.type = type.rawValue
-    model.latitude = location.coordinate.latitude
-    model.longitude = location.coordinate.longitude
-    model.altitude = location.altitude
-    model.horizontalAccuracy = location.horizontalAccuracy
-    model.verticalAccuracy = location.verticalAccuracy
-    model.course = location.course
-    model.speed = location.speed
-    model.timestamp = location.timestamp
-    model.timestamp2 = secondaryTimestamp
-    return model
-  }
-
-  internal func delete(persisted: RealmPoint) {
-    persisted.realm?.delete(persisted)
-  }
-}
-
 extension Cluster: Persistable {
 
   internal convenience init(persisted: RealmPlace) {

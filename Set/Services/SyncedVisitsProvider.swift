@@ -71,10 +71,12 @@ internal final class SyncedVisitsProvider: VisitsProvider, RouteProvider, WifiVi
       apiClient.getStreamData(start: begin, stop: end, types: .gpsEvent, .wifiEvent) :
       apiClient.getStreamData(start: begin, stop: end, types: .wifiEvent)
 
-    let pointResults = request
+    let sharedRequest = request.share()
+
+    let pointResults = sharedRequest
       .map { $0.gpsEvents.map { RecordType.point(value: $0) } }
 
-    let wifiVisitEventResults = request
+    let wifiVisitEventResults = sharedRequest
       .map { $0.wifiEvents.map { RecordType.wifi(value: $0) } }
 
     let combined = Observable.zip(pointResults, wifiVisitEventResults) { ($0 + $1).sorted() }
