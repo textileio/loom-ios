@@ -148,6 +148,7 @@ extension Cycles {
 
       // finally, let's just return the best one
       if let best = sorted.first {
+        if best.likelihood == 0.0 { return nil }
         return (current: current, predicted: best.0, likelihood: best.1)
       }
     }
