@@ -27,7 +27,6 @@ extension ObservableType where Self.E == VisitsEvent {
         // the time spent at the place, adding one unit of mass per 2.5 minutes of time spent
         if case .depart(let a, let departureTime) = event.action, let arrivalTime = a, departureTime > arrivalTime {
           mass = departureTime.timeIntervalSince(arrivalTime) / (60 * 2.5)
-          arrival = false
         }
         return ClustersInput(
           x: event.coordinate.longitude,
