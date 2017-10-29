@@ -734,7 +734,6 @@ public class SetSDK {
       contextManager.handlerUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       contextManager.events.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
-
       // Subscribe sync writers to the sketches we are interested in persisting
       //--------------------------------------------------------------------------------------
       let syncer = RealmSyncer(realm: realm)

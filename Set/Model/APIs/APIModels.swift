@@ -251,6 +251,7 @@ public struct PlaceContextState: State {
     guard let state = state else { return dict }
     dict["\(state.name)"] = true
     dict["\(state.name)Duration"] = state.bounds.duration ?? 0
+    dict["\(state.name)Confidence"] = state.confidence
     dict["\(state.name)Label"] = state.place.label ?? "unknown"
     if let location = state.place.location {
       dict["\(state.name)Location"] = "\(location.latitude),\(location.longitude)"
@@ -277,6 +278,7 @@ public struct TripContextState: State {
     guard let state = state else { return dict }
     dict["\(state.name)"] = true
     dict["\(state.name)Duration"] = state.bounds.duration ?? 0
+    dict["\(state.name)Confidence"] = state.confidence
     dict["\(state.name)Distance"] = state.trip.distance
     dict["\(state.name)Mode"] = state.trip.mode
     dict["\(state.name)Label"] = state.trip.label ?? "unknown"
@@ -294,13 +296,32 @@ public struct CycleContextState: State {
   public let confidence: Double
   public let places: [Place]
   public let offsets: [Double]
+  public let from: Date
 
-  init(name: String = "", bounds: Bounds, confidence: Double, places: [Place], offsets: [Double]) {
+  init(name: String = "", bounds: Bounds, confidence: Double, places: [Place], offsets: [Double], from: Date) {
     self.name = name
     self.bounds = bounds
     self.confidence = confidence
     self.places = places
     self.offsets = offsets
+    self.from = from
+  }
+
+  static func toDict(_ state: CycleContextState?) -> [String : Any] {
+    var dict: [String : Any] = [:]
+    guard let state = state else { return dict }
+    dict["\(state.name)"] = true
+    dict["\(state.name)Duration"] = state.bounds.duration ?? 0
+    dict["\(state.name)Confidence"] = state.confidence
+    dict["\(state.name)From"] = state.from.timeIntervalSince1970
+    for (i, place) in state.places.enumerated() {
+      guard let location = place.location else {
+        continue
+      }
+      dict["\(state.name)Location\(i)"] = "\(location.latitude),\(location.longitude)"
+      dict["\(state.name)LocationOffset\(i)"] = state.offsets[safe: i] ?? -1
+    }
+    return dict
   }
 }
 
@@ -325,6 +346,8 @@ public final class ContextStateCollection {
   public let atPlaceSometimes: PlaceContextState?
   public let atPlaceOften: PlaceContextState?
   public let onTrip: TripContextState?
+  public let homeCycle: CycleContextState?
+  public let workCycle: CycleContextState?
   public let onWifi: ContextState?
   public let pluggedIn: ContextState?
   public let stationary: ContextState?
@@ -361,6 +384,8 @@ public final class ContextStateCollection {
        atPlaceSometimes: PlaceContextState? = nil,
        atPlaceOften: PlaceContextState? = nil,
        onTrip: TripContextState? = nil,
+       homeCycle: CycleContextState? = nil,
+       workCycle: CycleContextState? = nil,
        onWifi: ContextState? = nil,
        pluggedIn: ContextState? = nil,
        stationary: ContextState? = nil,
@@ -396,6 +421,8 @@ public final class ContextStateCollection {
     self.atPlaceSometimes = atPlaceSometimes
     self.atPlaceOften = atPlaceOften
     self.onTrip = onTrip
+    self.homeCycle = homeCycle
+    self.workCycle = workCycle
     self.onWifi = onWifi
     self.pluggedIn = pluggedIn
     self.stationary = stationary
@@ -433,6 +460,8 @@ public final class ContextStateCollection {
     dict += PlaceContextState.toDict(atPlaceSometimes)
     dict += PlaceContextState.toDict(atPlaceOften)
     dict += TripContextState.toDict(onTrip)
+    dict += CycleContextState.toDict(homeCycle)
+    dict += CycleContextState.toDict(workCycle)
     dict += ContextState.toDict(onWifi)
     dict += ContextState.toDict(pluggedIn)
     dict += ContextState.toDict(stationary)

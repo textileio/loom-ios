@@ -17,8 +17,8 @@ internal final class ContextStateState: Updatable {
   private let normalArrival: NormalArrivalContext
   private let lateArrival: LateArrivalContext
 
-  private let predictedArrivalFromHome: PredictedArrivalFromHomeContext
-  private let predictedArrivalFromWork: PredictedArrivalFromWorkContext
+  private let homeCycle: CycleContext
+  private let workCycle: CycleContext
 
   private let departure: DepartureContext
   private let earlyDeparture: EarlyDepartureContext
@@ -63,8 +63,8 @@ internal final class ContextStateState: Updatable {
     normalArrival = NormalArrivalContext().set(state: collection?.normalArrival)
     lateArrival = LateArrivalContext().set(state: collection?.lateArrival)
 
-    predictedArrivalFromHome = PredictedArrivalFromHomeContext()
-    predictedArrivalFromWork = PredictedArrivalFromWorkContext()
+    homeCycle = CycleContext(name: "homeCycleContext").set(state: collection?.homeCycle)
+    workCycle = CycleContext(name: "workCycleContext").set(state: collection?.workCycle)
 
     departure = DepartureContext().set(state: collection?.departure)
     earlyDeparture = EarlyDepartureContext().set(state: collection?.earlyDeparture)
@@ -115,8 +115,8 @@ internal final class ContextStateState: Updatable {
     normalArrival.update(featureState.arrivalNormality.state)
     lateArrival.update(featureState.arrivalNormality.state)
 
-    predictedArrivalFromHome.update(featureState.currentCycles.state)
-    predictedArrivalFromWork.update(featureState.currentCycles.state)
+    homeCycle.update(featureState.homeCycle.state)
+    workCycle.update(featureState.workCycle.state)
 
     departure.update(featureState.departureNormality.state)
     earlyDeparture.update(featureState.departureNormality.state)
@@ -182,6 +182,8 @@ internal final class ContextStateState: Updatable {
                                   atPlaceSometimes: atPlaceSometimes.state.value,
                                   atPlaceOften: atPlaceOften.state.value,
                                   onTrip: onTrip.state.value,
+                                  homeCycle: homeCycle.state.value,
+                                  workCycle: workCycle.state.value,
                                   onWifi: onWifi.state.value,
                                   pluggedIn: pluggedIn.state.value,
                                   stationary: stationary.state.value,
@@ -242,24 +244,25 @@ internal final class ContextStateState: Updatable {
       return (true, nil)
 
     case .willArriveAt(let type, let inFutureInterval):
-      // TODO: clean up this nasty shit
-      let fromHome = predictedArrivalFromHome.match(type: type, interval: inFutureInterval)
-      let fromWork = predictedArrivalFromWork.match(type: type, interval: inFutureInterval)
-      if fromHome.0 && fromWork.0 {
-        let fromHomeConfidence = predictedArrivalFromHome.state.value?.confidence ?? 0
-        let fromWorkConfidence = predictedArrivalFromWork.state.value?.confidence ?? 0
-        if fromHomeConfidence > fromWorkConfidence {
-          return fromHome
-        } else {
-          return fromWork
-        }
-      } else if fromHome.0 {
-        return fromHome
-      } else if fromWork.0 {
-        return fromWork
-      } else {
+
+      // See if there's a match in the home cycle
+      let fromHome = homeCycle.match(type: type, interval: inFutureInterval)
+      var info: [String : Any] = [:]
+      if fromHome.0, let homeInfo = fromHome.1?.info {
+        info[homeCycle.name] = homeInfo
+      }
+
+      // See if there's a match in the work cycle
+      let fromWork = workCycle.match(type: type, interval: inFutureInterval)
+      if fromWork.0, let workInfo = fromWork.1?.info {
+        info[workCycle.name] = workInfo
+      }
+
+      // If either match, return all info
+      guard info.count > 0 else {
         return (false, nil)
       }
+      return (true, ContextEventInfo(key: "cycles", info: info))
 
     case .departedFrom(let type, let conditions):
       guard departure.match(type: type) else {
