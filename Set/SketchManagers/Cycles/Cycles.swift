@@ -91,7 +91,11 @@ internal final class Cycles: Sketch {
 
     // check to see if we have a working cycle to continue
     if let incomplete = getIncomplete() {
-
+      guard incomplete.rightMostId != input.rightId else {
+        // indicates we missed a step, but don't want to throw out the whole cycle (allows a bandaid...)
+        // with a lot more date, we should evaluate if this guard should remain or just be removed
+        return update.distinct()
+      }
       guard incomplete.rightMostId == input.leftId else {
         // if we missed transistions, just drop the cycle
         cycles.remove(incomplete)
