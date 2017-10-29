@@ -74,16 +74,17 @@ extension ContextProducer where E == CycleContextState {
     var info: ContextEventInfo?
     for (i, place) in state.places.enumerated() {
       if matchPlace(type: type, place: place),
-         let offset = state.offsets[safe: i],
-         interval > offset {
-        isMatch = true
-        info = ContextEventInfo(key: name,
-                                info: [
-                                  "arrivalTime": now.addingTimeInterval(offset),
-                                  "stepsRemaining": i,
-                                  "confidence": state.confidence
-                                ])
-        break
+         let offset = state.offsets[safe: i] {
+        if interval >= offset {
+          isMatch = true
+          info = ContextEventInfo(key: name,
+                                  info: [
+                                    "arrivalTime": state.from.addingTimeInterval(offset),
+                                    "stepsRemaining": i,
+                                    "confidence": state.confidence
+                                  ])
+          break
+        }
       }
     }
     return (isMatch, info)
@@ -167,14 +168,15 @@ extension ContextProducer where E == CycleContextState, T == CurrentCycle {
     guard reduce(input: input) else {
       return nil
     }
-    let end: Date = now.addingTimeInterval(input.0.offsets.last ?? 0)
+    let end: Date = input.0.from.addingTimeInterval(input.0.offsets.last ?? 0)
 
     return CycleContextState(name: name,
-                             bounds: .future(start: DatePrediction(now),
+                             bounds: .future(start: DatePrediction(input.0.from),
                                              end: DatePrediction(end, confidence: input.0.likelihood)),
                              confidence: input.0.likelihood,
                              places: input.0.places,
-                             offsets: input.0.offsets)
+                             offsets: input.0.offsets,
+                             from: input.0.from)
   }
 }
 

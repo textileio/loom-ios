@@ -92,8 +92,9 @@ internal final class FeatureManager: Updatable {
     }
 
     // Get latest home cycle
+    let currentNow = now
     var homeCycle: CurrentCycle?
-    if let nextStatesFromHome = instance.homeCyclesSketch.getAllNext(fromDate: now) {
+    if let nextStatesFromHome = instance.homeCyclesSketch.getAllNext(fromDate: currentNow) {
       var nextPlaces: [Place] = []
       for placeId in nextStatesFromHome.states {
         guard let cluster = instance.placesSketch.find(byId: placeId) else {
@@ -110,13 +111,14 @@ internal final class FeatureManager: Updatable {
       if nextPlaces.count == nextStatesFromHome.states.count {
         homeCycle = CurrentCycle(places: nextPlaces,
                                  offsets: nextStatesFromHome.offsets,
-                                 likelihood: nextStatesFromHome.likelihood)
+                                 likelihood: nextStatesFromHome.likelihood,
+                                 from: currentNow)
       }
     }
 
     // Get latest work cycle
     var workCycle: CurrentCycle?
-    if let nextStatesFromWork = instance.workCyclesSketch.getAllNext(fromDate: now) {
+    if let nextStatesFromWork = instance.workCyclesSketch.getAllNext(fromDate: currentNow) {
       var nextPlaces: [Place] = []
       for placeId in nextStatesFromWork.states {
         guard let cluster = instance.placesSketch.find(byId: placeId) else {
@@ -133,7 +135,8 @@ internal final class FeatureManager: Updatable {
       if nextPlaces.count == nextStatesFromWork.states.count {
         workCycle = CurrentCycle(places: nextPlaces,
                                  offsets: nextStatesFromWork.offsets,
-                                 likelihood: nextStatesFromWork.likelihood)
+                                 likelihood: nextStatesFromWork.likelihood,
+                                 from: currentNow)
       }
     }
 
