@@ -258,6 +258,13 @@ internal final class ContextStateState: Updatable {
       guard match.result else {
         return match
       }
+      
+      // Check count-based conditions
+      guard instance.transitionsSketch.match(conditions: conditions,
+                                             forAssociation: atPlace.state.value?.place.id,
+                                             incoming: true) else {
+        return ContextMatch()
+      }
 
       for condition in conditions {
         switch condition {
@@ -318,6 +325,13 @@ internal final class ContextStateState: Updatable {
       let match = departure.match(type: type)
       guard match.result else {
         return match
+      }
+      
+      // Check count-based conditions
+      guard instance.transitionsSketch.match(conditions: conditions,
+                                             forAssociation: atPlace.state.value?.place.id,
+                                             incoming: false) else {
+        return ContextMatch()
       }
 
       for condition in conditions {
