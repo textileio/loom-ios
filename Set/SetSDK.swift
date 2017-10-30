@@ -396,19 +396,25 @@ public class SetSDK {
       .updateSketch(wifiLocations: wifiLocations)
       .share()
 
-    // 🍁
-    let wifiLocationUpdates = Observable.of(wifiLocationPairings, wifiLocationMerges, wifiLocationRemovals, wifiLocationAdditions, wifiLocationAssociations)
+    // These all come from places updates directly, so should never contradict merges/deletes of them
+    // These are not Sync safe, all downstream sketches should not listen to them
+    let wifiLocationSyncs = Observable.of(wifiLocationMerges, wifiLocationRemovals, wifiLocationAssociations)
       .merge()
       .share()
 
-    // Update wifiLocationState with WifiLocation merges
-    wifiLocationUpdates
+    /// These are sync safe, so all downstream sketches can listen to them safely
+    let wifiLocationUpdates = Observable.of(wifiLocationAdditions, wifiLocationPairings)
+      .merge()
+      .share()
+
+    // Update wifiLocationState merges with WifiLocation updates and syncs
+    Observable.of(wifiLocationUpdates, wifiLocationSyncs).merge()
       .flatMap { Observable.from($0.merged) }
       .bind(onNext: wifiLocationState.handleMerge)
       .disposed(by: disposeBag)
 
-    // Update wifiLocationState with WifiLocation removals
-    wifiLocationUpdates
+    // Update wifiLocationState removals with WifiLocation updates and syncs
+    Observable.of(wifiLocationUpdates, wifiLocationSyncs).merge()
       .flatMap { Observable.from($0.removed) }
       .bind(onNext: wifiLocationState.handleRemove)
       .disposed(by: disposeBag)
@@ -458,7 +464,7 @@ public class SetSDK {
     let genericRemovals = Observable.of(
       placesUpdates.map { $0.removed.map { $0.id } },
       wifiLocationUpdates.map { $0.removed.map { $0.id } }
-      ).merge().share()
+    ).merge().share()
 
     // Merge labels
     let labelMerges = genericMerges
@@ -641,6 +647,7 @@ public class SetSDK {
     let allLeaves = [
       placesUpdates.map { _ in () },
       wifiLocationUpdates.map { _ in () },
+      wifiLocationSyncs.map { _ in () },
       transitionLogsUpdates.map { _ in () },
       checkOutUpdates.map { _ in () },
       weekDayUpdates.map { _ in () },
@@ -694,6 +701,7 @@ public class SetSDK {
 
       // Persist wifiLocations
       wifiLocationUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      wifiLocationSyncs.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist location state (LocationState.State)
       locationState.currentState.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
