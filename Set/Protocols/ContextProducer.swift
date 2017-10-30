@@ -27,67 +27,80 @@ extension ContextProducer where E == ContextState {
                         confidence: 1)
   }
 
-  func match() -> Bool {
-    return state.value != nil
+  func match() -> ContextMatch {
+    return ContextMatch(result: state.value != nil)
   }
 }
 
 extension ContextProducer where E == PlaceContextState {
 
-  func match(type: PlaceType, ignoreNilPlaceWithAnyType: Bool = false) -> Bool {
-    return matchPlace(type: type, place: state.value?.place)
+  func match(type: PlaceType, ignoreNilPlaceWithAnyType: Bool = false) -> ContextMatch {
+    let match = ContextMatch()
+    if var info = matchPlace(type: type, place: state.value?.place) {
+      match.result = true
+      info["duration"] = state.value?.bounds.duration ?? 0
+      match.info[name] = info
+    }
+    return match
   }
 }
 
 extension ContextProducer where E == TripContextState {
 
-  func match(type: TripType, from: PlaceType, to: PlaceType) -> (Bool, ContextEventInfo?) {
+  func match(type: TripType, from: PlaceType, to: PlaceType) -> ContextMatch {
+    let match = ContextMatch()
     guard let trip = state.value?.trip,
-          matchPlace(type: from, place: trip.start),
-          matchPlace(type: to, place: trip.end, ignoreNilPlaceWithAnyType: true)
-      else {
-      return (false, nil)
+          let fromInfo = matchPlace(type: from, place: trip.start),
+          let toInfo = matchPlace(type: to, place: trip.end, ignoreNilPlaceWithAnyType: true) else {
+      return match
     }
 
     switch type {
     case .any:
-      return (true, nil)
+      match.result = true
     case .walking:
-      return (trip.mode == .walking, nil)
+      match.result = trip.mode == .walking
     case .running:
-      return (trip.mode == .running, nil)
+      match.result = trip.mode == .running
     case .cycling:
-      return (trip.mode == .cycling, nil)
+      match.result = trip.mode == .cycling
     case .automotive:
-      return (trip.mode == .automotive, nil)
+      match.result = trip.mode == .automotive
     }
+
+    match.info[name] = [
+      "from": fromInfo,
+      "to": toInfo,
+      "mode": trip.mode.rawValue,
+      "distance": trip.distance,
+      "duration": state.value?.bounds.duration ?? 0
+    ]
+
+    return match
   }
 }
 
 extension ContextProducer where E == CycleContextState {
 
-  func match(type: PlaceType, interval: TimeInterval) -> (Bool, ContextEventInfo?) {
+  func match(type: PlaceType, interval: TimeInterval) -> ContextMatch {
+    let match = ContextMatch()
     guard let state = state.value else {
-      return (false, nil)
+      return match
     }
-    var isMatch: Bool = false
-    var info: ContextEventInfo?
     for (i, place) in state.places.enumerated() {
-      if matchPlace(type: type, place: place),
+      if var info = matchPlace(type: type, place: place),
          let offset = state.offsets[safe: i] {
         if interval >= offset {
-          isMatch = true
-          info = ContextEventInfo(key: name,
-                                  info: [
-                                    "arrivalTime": state.from.addingTimeInterval(offset),
-                                    "stepsRemaining": i,
-                                    "confidence": state.confidence
-                                  ])
+          match.result = true
+          info["arrivalTime"] = state.from.addingTimeInterval(offset).milliseconds
+          info["stepsRemaining"] = i
+          info["confidence"] = state.confidence
+          match.info[name] = info
           break
         }
       }
     }
-    return (isMatch, info)
+    return match
   }
 }
 
@@ -162,8 +175,8 @@ extension ContextProducer where E == CycleContextState, T == CurrentCycle {
     let end: Date = input.0.from.addingTimeInterval(input.0.offsets.last ?? 0)
 
     return CycleContextState(name: name,
-                             bounds: .future(start: DatePrediction(input.0.from),
-                                             end: DatePrediction(end, confidence: input.0.likelihood)),
+                             bounds: .current(start: input.0.from,
+                                              end: DatePrediction(end, confidence: input.0.likelihood)),
                              confidence: input.0.likelihood,
                              places: input.0.places,
                              offsets: input.0.offsets,
@@ -171,36 +184,48 @@ extension ContextProducer where E == CycleContextState, T == CurrentCycle {
   }
 }
 
-private func matchPlace(type: PlaceType, place: Place?, ignoreNilPlaceWithAnyType: Bool = false) -> Bool {
+private func matchPlace(type: PlaceType, place: Place?, ignoreNilPlaceWithAnyType: Bool = false) -> [String : Any]? {
   switch type {
   case .any:
     if ignoreNilPlaceWithAnyType {
       break
     }
     guard place != nil else {
-      return false
+      return nil
     }
   case .location(let target):
     guard let place = place,
           let location = place.location else {
-      return false
+      return nil
     }
     let coordinate = CLLocation(latitude: location.latitude, longitude: location.longitude)
     guard target.distance(from: coordinate) < 100 else {
-      return false
+      return nil
     }
   case .home:
     guard let place = place, place.label == "home" else {
-      return false
+      return nil
     }
   case .work:
     guard let place = place, place.label == "work" else {
-      return false
+      return nil
     }
   case .labeled(let label):
     guard let place = place, place.label == label else {
-      return false
+      return nil
     }
   }
-  return true
+  guard let place = place else {
+    return [:]
+  }
+  var info: [String : Any] = [
+    "id": place.id
+  ]
+  if let location = place.location {
+    info["location"] = location
+  }
+  if let label = place.label {
+    info["label"] = label
+  }
+  return info
 }

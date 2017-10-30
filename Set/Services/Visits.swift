@@ -46,7 +46,6 @@ internal final class Visits: NSObject, VisitsProvider {
 
 extension Visits: CLLocationManagerDelegate {
   func locationManager(_ manager: CLLocationManager, didVisit visit: CLVisit) {
-    print(Date(), #file, #function, to: &TextLog.log)
     var a: VisitsAction?
     if visit.departureDate != .distantFuture {
       let arrivalTime: Date? = visit.arrivalDate != .distantPast ? visit.arrivalDate : nil
@@ -64,7 +63,6 @@ extension Visits: CLLocationManagerDelegate {
   }
 
   func locationManager(_ manager: CLLocationManager, didChangeAuthorization status: CLAuthorizationStatus) {
-    print(Date(), #file, #function, to: &TextLog.log)
     handleAuthorizationStatus(status)
   }
 }
