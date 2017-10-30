@@ -261,7 +261,7 @@ internal final class ContextStateState: Updatable {
       
       // Check count-based conditions
       guard instance.transitionsSketch.match(conditions: conditions,
-                                             forAssociation: atPlace.state.value?.place.id,
+                                             forAssociation: arrival.state.value?.place.id,
                                              incoming: true) else {
         return ContextMatch()
       }
@@ -329,7 +329,7 @@ internal final class ContextStateState: Updatable {
       
       // Check count-based conditions
       guard instance.transitionsSketch.match(conditions: conditions,
-                                             forAssociation: atPlace.state.value?.place.id,
+                                             forAssociation: departure.state.value?.place.id,
                                              incoming: false) else {
         return ContextMatch()
       }
