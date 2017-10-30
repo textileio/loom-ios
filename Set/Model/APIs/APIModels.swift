@@ -332,10 +332,16 @@ public final class ContextStateCollection {
   public let earlyArrival: PlaceContextState?
   public let normalArrival: PlaceContextState?
   public let lateArrival: PlaceContextState?
+  public let arrivedAtRarely: PlaceContextState?
+  public let arrivedAtSometimes: PlaceContextState?
+  public let arrivedAtOften: PlaceContextState?
   public let departure: PlaceContextState?
   public let earlyDeparture: PlaceContextState?
   public let normalDeparture: PlaceContextState?
   public let lateDeparture: PlaceContextState?
+  public let departedFromRarely: PlaceContextState?
+  public let departedFromSometimes: PlaceContextState?
+  public let departedFromOften: PlaceContextState?
   public let atPlace: PlaceContextState?
   public let atPlaceEarly: PlaceContextState?
   public let atPlaceNormalTime: PlaceContextState?
@@ -370,10 +376,16 @@ public final class ContextStateCollection {
        earlyArrival: PlaceContextState? = nil,
        normalArrival: PlaceContextState? = nil,
        lateArrival: PlaceContextState? = nil,
+       arrivedAtRarely: PlaceContextState? = nil,
+       arrivedAtSometimes: PlaceContextState? = nil,
+       arrivedAtOften: PlaceContextState? = nil,
        departure: PlaceContextState? = nil,
        earlyDeparture: PlaceContextState? = nil,
        normalDeparture: PlaceContextState? = nil,
        lateDeparture: PlaceContextState? = nil,
+       departedFromRarely: PlaceContextState? = nil,
+       departedFromSometimes: PlaceContextState? = nil,
+       departedFromOften: PlaceContextState? = nil,
        atPlace: PlaceContextState? = nil,
        atPlaceEarly: PlaceContextState? = nil,
        atPlaceNormalTime: PlaceContextState? = nil,
@@ -407,10 +419,16 @@ public final class ContextStateCollection {
     self.earlyArrival = earlyArrival
     self.normalArrival = normalArrival
     self.lateArrival = lateArrival
+    self.arrivedAtRarely = arrivedAtRarely
+    self.arrivedAtSometimes = arrivedAtSometimes
+    self.arrivedAtOften = arrivedAtOften
     self.departure = departure
     self.earlyDeparture = earlyDeparture
     self.normalDeparture = normalDeparture
     self.lateDeparture = lateDeparture
+    self.departedFromRarely = departedFromRarely
+    self.departedFromSometimes = departedFromSometimes
+    self.departedFromOften = departedFromOften
     self.atPlace = atPlace
     self.atPlaceEarly = atPlaceEarly
     self.atPlaceNormalTime = atPlaceNormalTime
@@ -446,10 +464,16 @@ public final class ContextStateCollection {
     dict += PlaceContextState.toDict(earlyArrival)
     dict += PlaceContextState.toDict(normalArrival)
     dict += PlaceContextState.toDict(lateArrival)
+    dict += PlaceContextState.toDict(arrivedAtRarely)
+    dict += PlaceContextState.toDict(arrivedAtSometimes)
+    dict += PlaceContextState.toDict(arrivedAtOften)
     dict += PlaceContextState.toDict(departure)
     dict += PlaceContextState.toDict(earlyDeparture)
     dict += PlaceContextState.toDict(normalDeparture)
     dict += PlaceContextState.toDict(lateDeparture)
+    dict += PlaceContextState.toDict(departedFromRarely)
+    dict += PlaceContextState.toDict(departedFromSometimes)
+    dict += PlaceContextState.toDict(departedFromOften)
     dict += PlaceContextState.toDict(atPlace)
     dict += PlaceContextState.toDict(atPlaceEarly)
     dict += PlaceContextState.toDict(atPlaceNormalTime)

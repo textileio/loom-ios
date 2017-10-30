@@ -16,6 +16,9 @@ internal final class ContextStateState: Updatable {
   private let earlyArrival: EarlyArrivalContext
   private let normalArrival: NormalArrivalContext
   private let lateArrival: LateArrivalContext
+  private let arrivedAtRarely: ArrivedAtRarelyContext
+  private let arrivedAtSometimes: ArrivedAtSometimesContext
+  private let arrivedAtOften: ArrivedAtOftenContext
 
   private let homeCycle: CycleContext
   private let workCycle: CycleContext
@@ -24,6 +27,9 @@ internal final class ContextStateState: Updatable {
   private let earlyDeparture: EarlyDepartureContext
   private let normalDeparture: NormalDepartureContext
   private let lateDeparture: LateDepartureContext
+  private let departedFromRarely: DepartedFromRarelyContext
+  private let departedFromSometimes: DepartedFromSometimesContext
+  private let departedFromOften: DepartedFromOftenContext
 
   private let atPlace: AtPlaceContext
   private let atPlaceEarly: AtPlaceEarlyContext
@@ -62,6 +68,9 @@ internal final class ContextStateState: Updatable {
     earlyArrival = EarlyArrivalContext().set(state: collection?.earlyArrival)
     normalArrival = NormalArrivalContext().set(state: collection?.normalArrival)
     lateArrival = LateArrivalContext().set(state: collection?.lateArrival)
+    arrivedAtRarely = ArrivedAtRarelyContext().set(state: collection?.arrivedAtRarely)
+    arrivedAtSometimes = ArrivedAtSometimesContext().set(state: collection?.arrivedAtSometimes)
+    arrivedAtOften = ArrivedAtOftenContext().set(state: collection?.arrivedAtOften)
 
     homeCycle = CycleContext(name: "homeCycleContext").set(state: collection?.homeCycle)
     workCycle = CycleContext(name: "workCycleContext").set(state: collection?.workCycle)
@@ -70,6 +79,9 @@ internal final class ContextStateState: Updatable {
     earlyDeparture = EarlyDepartureContext().set(state: collection?.earlyDeparture)
     normalDeparture = NormalDepartureContext().set(state: collection?.normalDeparture)
     lateDeparture = LateDepartureContext().set(state: collection?.lateDeparture)
+    departedFromRarely = DepartedFromRarelyContext().set(state: collection?.departedFromRarely)
+    departedFromSometimes = DepartedFromSometimesContext().set(state: collection?.departedFromSometimes)
+    departedFromOften = DepartedFromOftenContext().set(state: collection?.departedFromOften)
 
     atPlace = AtPlaceContext().set(state: collection?.atPlace)
     atPlaceEarly = AtPlaceEarlyContext().set(state: collection?.atPlaceEarly)
@@ -114,6 +126,9 @@ internal final class ContextStateState: Updatable {
     earlyArrival.update(featureState.arrivalNormality.state)
     normalArrival.update(featureState.arrivalNormality.state)
     lateArrival.update(featureState.arrivalNormality.state)
+    arrivedAtRarely.update(featureState.placeRankInboundTransitionsPercentile.state)
+    arrivedAtSometimes.update(featureState.placeRankInboundTransitionsPercentile.state)
+    arrivedAtOften.update(featureState.placeRankInboundTransitionsPercentile.state)
 
     homeCycle.update(featureState.homeCycle.state)
     workCycle.update(featureState.workCycle.state)
@@ -122,6 +137,9 @@ internal final class ContextStateState: Updatable {
     earlyDeparture.update(featureState.departureNormality.state)
     normalDeparture.update(featureState.departureNormality.state)
     lateDeparture.update(featureState.departureNormality.state)
+    departedFromRarely.update(featureState.placeRankOutboundTransitionsPercentile.state)
+    departedFromSometimes.update(featureState.placeRankOutboundTransitionsPercentile.state)
+    departedFromOften.update(featureState.placeRankOutboundTransitionsPercentile.state)
 
     atPlace.update(featureState.placeNormality.state)
     atPlaceEarly.update(featureState.placeNormality.state)
@@ -168,10 +186,16 @@ internal final class ContextStateState: Updatable {
                                   earlyArrival: earlyArrival.state.value,
                                   normalArrival: normalArrival.state.value,
                                   lateArrival: lateArrival.state.value,
+                                  arrivedAtRarely: arrivedAtRarely.state.value,
+                                  arrivedAtSometimes: arrivedAtSometimes.state.value,
+                                  arrivedAtOften: arrivedAtOften.state.value,
                                   departure: departure.state.value,
                                   earlyDeparture: earlyDeparture.state.value,
                                   normalDeparture: normalDeparture.state.value,
                                   lateDeparture: lateDeparture.state.value,
+                                  departedFromRarely: departedFromRarely.state.value,
+                                  departedFromSometimes: departedFromSometimes.state.value,
+                                  departedFromOften: departedFromOften.state.value,
                                   atPlace: atPlace.state.value,
                                   atPlaceEarly: atPlaceEarly.state.value,
                                   atPlaceNormalTime: atPlaceNormalTime.state.value,
@@ -222,7 +246,7 @@ internal final class ContextStateState: Updatable {
       }
 
       // TODO: Include count-based conditions
-      // #320
+      // #249
       for condition in conditions {
         switch condition {
         case .normalTime:
@@ -235,6 +259,18 @@ internal final class ContextStateState: Updatable {
           }
         case .laterThanNormal:
           guard lateArrival.match(type: type) else {
+            return (false, nil)
+          }
+        case .lowFrequency:
+          guard arrivedAtRarely.match(type: type) else {
+            return (false, nil)
+          }
+        case .mediumFrequency:
+          guard arrivedAtSometimes.match(type: type) else {
+            return (false, nil)
+          }
+        case .highFrequency:
+          guard arrivedAtOften.match(type: type) else {
             return (false, nil)
           }
         default:
@@ -270,7 +306,7 @@ internal final class ContextStateState: Updatable {
       }
 
       // TODO: Include count-based conditions
-      // #320
+      // #249
       for condition in conditions {
         switch condition {
         case .normalTime:
@@ -283,6 +319,18 @@ internal final class ContextStateState: Updatable {
           }
         case .laterThanNormal:
           guard lateDeparture.match(type: type) else {
+            return (false, nil)
+          }
+        case .lowFrequency:
+          guard departedFromRarely.match(type: type) else {
+            return (false, nil)
+          }
+        case .mediumFrequency:
+          guard departedFromSometimes.match(type: type) else {
+            return (false, nil)
+          }
+        case .highFrequency:
+          guard departedFromOften.match(type: type) else {
             return (false, nil)
           }
         default:
