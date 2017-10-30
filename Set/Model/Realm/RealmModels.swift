@@ -740,9 +740,9 @@ internal final class RealmContextEvent: Object {
       let end = bounds?.end ?? now
       json["duration"] = end.timeIntervalSince(start)
     }
-    var infoJSON: [String :[String : Any]] = [:]
+    var infoJSON: [String : [String : Any]] = [:]
     if let persistedInfo = try? JSONSerialization.jsonObject(with: info, options: []),
-       let parsedInfo = persistedInfo as? [String :[String : Any]] {
+       let parsedInfo = persistedInfo as? [String : [String : Any]] {
       infoJSON = parsedInfo
     }
     if infoJSON.count > 0 {
