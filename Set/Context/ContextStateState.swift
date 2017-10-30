@@ -274,16 +274,16 @@ internal final class ContextStateState: Updatable {
             return ContextMatch()
           }
         case .lowFrequency:
-          guard arrivedAtRarely.match(type: type) else {
-            return (false, nil)
+          guard arrivedAtRarely.match(type: type).result else {
+            return ContextMatch()
           }
         case .mediumFrequency:
-          guard arrivedAtSometimes.match(type: type) else {
-            return (false, nil)
+          guard arrivedAtSometimes.match(type: type).result else {
+            return ContextMatch()
           }
         case .highFrequency:
-          guard arrivedAtOften.match(type: type) else {
-            return (false, nil)
+          guard arrivedAtOften.match(type: type).result else {
+            return ContextMatch()
           }
         default:
           break
@@ -335,16 +335,16 @@ internal final class ContextStateState: Updatable {
             return ContextMatch()
           }
         case .lowFrequency:
-          guard departedFromRarely.match(type: type) else {
-            return (false, nil)
+          guard departedFromRarely.match(type: type).result else {
+            return ContextMatch()
           }
         case .mediumFrequency:
-          guard departedFromSometimes.match(type: type) else {
-            return (false, nil)
+          guard departedFromSometimes.match(type: type).result else {
+            return ContextMatch()
           }
         case .highFrequency:
-          guard departedFromOften.match(type: type) else {
-            return (false, nil)
+          guard departedFromOften.match(type: type).result else {
+            return ContextMatch()
           }
         default:
           break
