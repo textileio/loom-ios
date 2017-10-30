@@ -24,7 +24,11 @@ internal final class NineToFiveProportionFeature: SketchSketchFeatureProducer {
       return nil
     }
     
-    let state: Double = histogram.probWindow(start, withWindow: window, isCentered: false, withWrap: false)
+    let state: Double = histogram.probWindow(start,
+                                             withWindow: window,
+                                             isCentered: false,
+                                             withWrap: false,
+                                             withSpan: (0, TimeInterval.oneDay))
 
     return (
       state,
