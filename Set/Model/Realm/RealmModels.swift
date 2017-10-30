@@ -614,10 +614,16 @@ internal final class RealmContextStateCollection: Object {
   @objc dynamic var earlyArrival: RealmPlaceContextState?
   @objc dynamic var normalArrival: RealmPlaceContextState?
   @objc dynamic var lateArrival: RealmPlaceContextState?
+  @objc dynamic var arrivedAtRarely: RealmPlaceContextState?
+  @objc dynamic var arrivedAtSometimes: RealmPlaceContextState?
+  @objc dynamic var arrivedAtOften: RealmPlaceContextState?
   @objc dynamic var departure: RealmPlaceContextState?
   @objc dynamic var earlyDeparture: RealmPlaceContextState?
   @objc dynamic var normalDeparture: RealmPlaceContextState?
   @objc dynamic var lateDeparture: RealmPlaceContextState?
+  @objc dynamic var departedFromRarely: RealmPlaceContextState?
+  @objc dynamic var departedFromSometimes: RealmPlaceContextState?
+  @objc dynamic var departedFromOften: RealmPlaceContextState?
   @objc dynamic var atPlace: RealmPlaceContextState?
   @objc dynamic var atPlaceEarly: RealmPlaceContextState?
   @objc dynamic var atPlaceNormalTime: RealmPlaceContextState?
