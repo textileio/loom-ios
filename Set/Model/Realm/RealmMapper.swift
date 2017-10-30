@@ -1534,9 +1534,9 @@ extension ContextEvent: Persistable {
     default:
       eventType = .data(bounds: bounds)
     }
-    var info: [String : Any] = [:]
+    var info: [String : [String : Any]] = [:]
     if let persistedInfo = try? JSONSerialization.jsonObject(with: persisted.info, options: []),
-       let parsedInfo = persistedInfo as? [String : Any] {
+       let parsedInfo = persistedInfo as? [String : [String : Any]] {
       info = parsedInfo
     }
     self.init(id: persisted.id, type: eventType, handlerId: persisted.handlerId, created: persisted.created, info: info)
