@@ -129,34 +129,25 @@ extension ContextProducer where E == TripContextState, T: CurrentTripProvider {
     guard reduce(input: input) else {
       return nil
     }
-    let from: Place = Place(id: input.0.trip.startId,
-                            location: input.0.trip.startLocation,
-                            label: input.0.trip.startLabel)
+    let start: Place = Place(id: input.0.trip.startId,
+                             location: input.0.trip.startLocation,
+                             label: input.0.trip.startLabel)
     let distance: Double = input.0.trip.distance ?? 0
     let mode: TripMode = input.0.trip.mode ?? .unknown
 
     // If from-place has a physical location, try predicting destination
     // TODO: Make this work for all wifi locations too
-    if let startLocation = input.0.trip.startLocation,
-       let destination = SetSDK.getDestination(from: startLocation,
-                                               atTime: input.0.trip.start,
-                                               depth: 1)?.first {
-
-      let trip = Trip(id: destination.trip.id,
-                      start: from,
-                      end: destination.trip.end,
-                      distance: distance,
-                      mode: mode)
-      return TripContextState(name: name,
-                              bounds: destination.bounds,
-                              confidence: destination.confidence,
-                              trip: trip)
+    var end: Place?
+    if let endId = input.0.trip.endId {
+      end = Place(id: endId,
+                  location: input.0.trip.endLocation,
+                  label: input.0.trip.endLabel)
     }
 
     let tripId: String = state.value?.trip.id ?? UUID().uuidString
-    let trip = Trip(id: tripId, start: from, distance: distance, mode: mode)
+    let trip = Trip(id: tripId, start: start, end: end, distance: distance, mode: mode)
     return TripContextState(name: name,
-                            bounds: .current(start: input.0.trip.start, end: nil),
+                            bounds: .current(start: input.0.trip.start, end: input.0.trip.end),
                             confidence: 1,
                             trip: trip)
   }
