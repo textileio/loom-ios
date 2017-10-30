@@ -1,5 +1,15 @@
 import UIKit
 
+internal final class ContextMatch {
+  var result: Bool
+  var info: [String : [String : Any]]
+
+  init(result: Bool = false, info: [String : [String : Any]] = [:]) {
+    self.result = result
+    self.info = info
+  }
+}
+
 internal final class ContextStateState: Updatable {
 
   private let instance: SetSDK
@@ -180,6 +190,7 @@ internal final class ContextStateState: Updatable {
   }
 
   func toCollection() -> ContextStateCollection {
+    // TODO: add non-tradition contexts here? e.g, optimized?
     return ContextStateCollection(id: "context_state",
                                   created: now,
                                   arrival: arrival.state.value,
@@ -225,250 +236,257 @@ internal final class ContextStateState: Updatable {
                                   background: background.state.value)
   }
 
-  func match(context: Context) -> (Bool, ContextEventInfo?) {
+  func match(context: Context) -> ContextMatch {
     switch context {
-
     case .any:
-      return (true, nil)
+      return ContextMatch(result: true)
 
     case .optimized(let event):
-      guard let prediction = instance.eventContextInterpreter.state.value?.0 else {
-        return (false, nil)
+      let match = ContextMatch()
+      if let prediction = instance.eventContextInterpreter.state.value?.0 {
+        match.result = prediction.events.contains(event)
       }
-      return (prediction.events.contains(event), nil)
+      return match
 
     case .tracked(let event, let conditions):
-      return (instance.customEventsSketch.match(conditions: conditions, forEventName: event), nil)
+      let match = ContextMatch(result: instance.customEventsSketch.match(conditions: conditions,
+                                                                         forEventName: event))
+      return match
 
     case .arrivedAt(let type, let conditions):
-      guard arrival.match(type: type) else {
-        return (false, nil)
+      let match = arrival.match(type: type)
+      guard match.result else {
+        return match
       }
 
       for condition in conditions {
         switch condition {
         case .normalTime:
-          guard normalArrival.match(type: type) else {
-            return (false, nil)
+          guard normalArrival.match(type: type).result else {
+            return ContextMatch()
           }
         case .earlierThanNormal:
-          guard earlyArrival.match(type: type) else {
-            return (false, nil)
+          guard earlyArrival.match(type: type).result else {
+            return ContextMatch()
           }
         case .laterThanNormal:
-          guard lateArrival.match(type: type) else {
-            return (false, nil)
+          guard lateArrival.match(type: type).result else {
+            return ContextMatch()
           }
         case .lowFrequency:
-          guard arrivedAtRarely.match(type: type) else {
-            return (false, nil)
+          guard arrivedAtRarely.match(type: type).result else {
+            return ContextMatch()
           }
         case .mediumFrequency:
-          guard arrivedAtSometimes.match(type: type) else {
-            return (false, nil)
+          guard arrivedAtSometimes.match(type: type).result else {
+            return ContextMatch()
           }
         case .highFrequency:
-          guard arrivedAtOften.match(type: type) else {
-            return (false, nil)
+          guard arrivedAtOften.match(type: type).result else {
+            return ContextMatch()
           }
         default:
           break
         }
       }
-      return (true, nil)
+      return match
 
     case .willArriveAt(let type, let inFutureInterval):
+      let match = ContextMatch()
 
       // See if there's a match in the home cycle
-      let fromHome = homeCycle.match(type: type, interval: inFutureInterval)
-      var info: [String : Any] = [:]
-      if fromHome.0, let homeInfo = fromHome.1?.info {
-        info[homeCycle.name] = homeInfo
+      let fromHomeMatch = homeCycle.match(type: type, interval: inFutureInterval)
+      if fromHomeMatch.result {
+        match.result = true
+      }
+      for (key, val) in fromHomeMatch.info {
+        match.info[key] = val
       }
 
       // See if there's a match in the work cycle
-      let fromWork = workCycle.match(type: type, interval: inFutureInterval)
-      if fromWork.0, let workInfo = fromWork.1?.info {
-        info[workCycle.name] = workInfo
+      let fromWorkMatch = workCycle.match(type: type, interval: inFutureInterval)
+      if fromWorkMatch.result {
+        match.result = true
+      }
+      for (key, val) in fromWorkMatch.info {
+        match.info[key] = val
       }
 
-      // If either match, return all info
-      guard info.count > 0 else {
-        return (false, nil)
-      }
-      return (true, ContextEventInfo(key: "cycles", info: info))
+      return match
 
     case .departedFrom(let type, let conditions):
-      guard departure.match(type: type) else {
-        return (false, nil)
+      let match = departure.match(type: type)
+      guard match.result else {
+        return match
       }
 
       for condition in conditions {
         switch condition {
         case .normalTime:
-          guard normalDeparture.match(type: type) else {
-            return (false, nil)
+          guard normalDeparture.match(type: type).result else {
+            return ContextMatch()
           }
         case .earlierThanNormal:
-          guard earlyDeparture.match(type: type) else {
-            return (false, nil)
+          guard earlyDeparture.match(type: type).result else {
+            return ContextMatch()
           }
         case .laterThanNormal:
-          guard lateDeparture.match(type: type) else {
-            return (false, nil)
+          guard lateDeparture.match(type: type).result else {
+            return ContextMatch()
           }
         case .lowFrequency:
-          guard departedFromRarely.match(type: type) else {
-            return (false, nil)
+          guard departedFromRarely.match(type: type).result else {
+            return ContextMatch()
           }
         case .mediumFrequency:
-          guard departedFromSometimes.match(type: type) else {
-            return (false, nil)
+          guard departedFromSometimes.match(type: type).result else {
+            return ContextMatch()
           }
         case .highFrequency:
-          guard departedFromOften.match(type: type) else {
-            return (false, nil)
+          guard departedFromOften.match(type: type).result else {
+            return ContextMatch()
           }
         default:
           break
         }
       }
-      return (true, nil)
+      return match
 
     case .atPlace(let type, let conditions):
-      guard atPlace.match(type: type) else {
-        return (false, nil)
+      let match = atPlace.match(type: type)
+      guard match.result else {
+        return match
       }
 
       // Check count-based conditions
       guard instance.checkInSketch.match(conditions: conditions,
                                          forAssociation: atPlace.state.value?.place.id) else {
-        return (false, nil)
+        return ContextMatch()
       }
 
       for condition in conditions {
         switch condition {
         case .normalDuration:
-          guard atPlaceNormalDuration.match(type: type) else {
-            return (false, nil)
+          guard atPlaceNormalDuration.match(type: type).result else {
+            return ContextMatch()
           }
         case .longerThanNormal:
-          guard atPlaceLonger.match(type: type) else {
-            return (false, nil)
+          guard atPlaceLonger.match(type: type).result else {
+            return ContextMatch()
           }
         case .normalTime:
-          guard atPlaceNormalTime.match(type: type) else {
-            return (false, nil)
+          guard atPlaceNormalTime.match(type: type).result else {
+            return ContextMatch()
           }
         case .earlierThanNormal:
-          guard atPlaceEarly.match(type: type) else {
-            return (false, nil)
+          guard atPlaceEarly.match(type: type).result else {
+            return ContextMatch()
           }
         case .laterThanNormal:
-          guard atPlaceLate.match(type: type) else {
-            return (false, nil)
+          guard atPlaceLate.match(type: type).result else {
+            return ContextMatch()
           }
         case .lowFrequency:
-          guard atPlaceRarely.match(type: type) else {
-            return (false, nil)
+          guard atPlaceRarely.match(type: type).result else {
+            return ContextMatch()
           }
         case .mediumFrequency:
-          guard atPlaceSometimes.match(type: type) else {
-            return (false, nil)
+          guard atPlaceSometimes.match(type: type).result else {
+            return ContextMatch()
           }
         case .highFrequency:
-          guard atPlaceOften.match(type: type) else {
-            return (false, nil)
+          guard atPlaceOften.match(type: type).result else {
+            return ContextMatch()
           }
         default:
           break
         }
       }
-      return (true, nil)
+      return match
 
     case .notAtPlace(let type):
-      return (atPlace.match(type: type), nil)
+      return ContextMatch(result: !atPlace.match(type: type).result)
 
     case .onTrip(let type, let from, let to):
       return onTrip.match(type: type, from: from, to: to)
 
     case .onWifi:
-      return (onWifi.match(), nil)
+      return onWifi.match()
 
     case .notOnWifi:
-      return (!onWifi.match(), nil)
+      return ContextMatch(result: !onWifi.match().result)
 
     case .pluggedIn:
-      return (pluggedIn.match(), nil)
+      return pluggedIn.match()
 
     case .unplugged, .notPluggedIn:
-      return (!pluggedIn.match(), nil)
+      return ContextMatch(result: !pluggedIn.match().result)
 
     case .moving:
-      return (moving.match(), nil)
+      return moving.match()
 
     case .notMoving:
-      return (stationary.match(), nil)
+      return stationary.match()
 
     case .walking:
-      return (walking.match(), nil)
+      return walking.match()
 
     case .notWalking:
-      return (!walking.match(), nil)
+      return ContextMatch(result: !walking.match().result)
 
     case .running:
-      return (running.match(), nil)
+      return running.match()
 
     case .notRunning:
-      return (!running.match(), nil)
+      return ContextMatch(result: !running.match().result)
 
     case .cycling:
-      return (cycling.match(), nil)
+      return cycling.match()
 
     case .notCycling:
-      return (!cycling.match(), nil)
+      return ContextMatch(result: !cycling.match().result)
 
     case .automotive:
-      return (automotive.match(), nil)
+      return automotive.match()
 
     case .notAutomotive:
-      return (!automotive.match(), nil)
+      return ContextMatch(result: !automotive.match().result)
 
     case .weekend, .notWeekday:
-      return (weekend.match(), nil)
+      return weekend.match()
 
     case .weekday, .notWeekend:
-      return (!weekend.match(), nil)
+      return ContextMatch(result: !weekend.match().result)
 
     case .morning:
-      return (morning.match(), nil)
+      return morning.match()
 
     case .notMorning:
-      return (!morning.match(), nil)
+      return ContextMatch(result: !morning.match().result)
 
     case .afternoon:
-      return (afternoon.match(), nil)
+      return afternoon.match()
 
     case .notAfternoon:
-      return (!afternoon.match(), nil)
+      return ContextMatch(result: !afternoon.match().result)
 
     case .evening:
-      return (evening.match(), nil)
+      return evening.match()
 
     case .notEvening:
-      return (!evening.match(), nil)
+      return ContextMatch(result: !evening.match().result)
 
     case .night:
-      return (night.match(), nil)
+      return night.match()
 
     case .notNight:
-      return (!night.match(), nil)
+      return ContextMatch(result: !night.match().result)
 
     case .foreground:
-      return (foreground.match(), nil)
+      return foreground.match()
 
     case .background:
-      return (background.match(), nil)
+      return background.match()
     }
   }
 }

@@ -639,19 +639,14 @@ public enum Context {
   case background
 }
 
-internal struct ContextEventInfo {
-  let key: String
-  let info: [String : Any]
-}
-
 public struct ContextEvent {
-  let id: String
+  internal let id: String
   public let type: EventType
   public let handlerId: String
   public let created: Date
-  internal let info: [String : Any]
+  internal let info: [String : [String : Any]]
 
-  init(id: String = UUID().uuidString, type: EventType, handlerId: String, created: Date, info: [String : Any]) {
+  init(id: String = UUID().uuidString, type: EventType, handlerId: String, created: Date, info: [String : [String : Any]]) {
     self.id = id
     self.type = type
     self.handlerId = handlerId
