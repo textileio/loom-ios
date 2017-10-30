@@ -66,22 +66,32 @@ internal final class WifiLocations: Sketch {
     return update
   }
 
+  /// Merge WifiLocations by primary IDs. The only thing that causes merges are cluster merges
+  /// of cluster_ids associated with bssids. Therefore, nobody but realm should listen to these results.
+  ///
+  /// - Parameters:
+  ///   - primaryId: clusterId to keep
+  ///   - withId: clusterId to drop
+  /// - Returns: A sketchupdate
   func merge(_ primaryId: String, withId: String) -> SketchUpdate<WifiLocation> {
     var update = SketchUpdate<WifiLocation>()
     let with = find(byAssociation: withId)
     let primary = find(byAssociation: primaryId)
 
     if let primary = primary, let with = with {
-      update.merged.append((primary, with)) // not certain this is necesarry. if a hotspot drops in the woods and nobody is listening?
-      wifiLocations.remove(with)
+      /// not certain this is necesarry. if a hotspot drops in the woods and nobody is listening?
+      update.merged.append((primary, with))
       update.removed.insert(with)
+      wifiLocations.remove(with)
+
     }
     else if let with = with, primary == nil {
       let new = WifiLocation(bssid: with.bssid, ssid: with.ssid, recordDate: with.recordDate, clusterId: primaryId)
+      /// location updates handle everything downstream, so just deal with it ourselves
+      wifiLocations.insert(new)
+      update.merged.insert((new, with), at: 0)
       update.removed.insert(with)
       wifiLocations.remove(with)
-      update.added.insert(new)
-      wifiLocations.insert(new)
     }
     return update.distinct()
   }
