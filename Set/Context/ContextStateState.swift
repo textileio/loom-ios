@@ -245,8 +245,6 @@ internal final class ContextStateState: Updatable {
         return (false, nil)
       }
 
-      // TODO: Include count-based conditions
-      // #249
       for condition in conditions {
         switch condition {
         case .normalTime:
@@ -305,8 +303,6 @@ internal final class ContextStateState: Updatable {
         return (false, nil)
       }
 
-      // TODO: Include count-based conditions
-      // #249
       for condition in conditions {
         switch condition {
         case .normalTime:
