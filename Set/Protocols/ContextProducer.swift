@@ -79,7 +79,7 @@ extension ContextProducer where E == CycleContextState {
           isMatch = true
           info = ContextEventInfo(key: name,
                                   info: [
-                                    "arrivalTime": state.from.addingTimeInterval(offset),
+                                    "arrivalTime": state.from.addingTimeInterval(offset).milliseconds,
                                     "stepsRemaining": i,
                                     "confidence": state.confidence
                                   ])
@@ -162,8 +162,8 @@ extension ContextProducer where E == CycleContextState, T == CurrentCycle {
     let end: Date = input.0.from.addingTimeInterval(input.0.offsets.last ?? 0)
 
     return CycleContextState(name: name,
-                             bounds: .future(start: DatePrediction(input.0.from),
-                                             end: DatePrediction(end, confidence: input.0.likelihood)),
+                             bounds: .current(start: input.0.from,
+                                              end: DatePrediction(end, confidence: input.0.likelihood)),
                              confidence: input.0.likelihood,
                              places: input.0.places,
                              offsets: input.0.offsets,
