@@ -13,8 +13,22 @@ internal struct CurrentTrip {
   let mode: TripMode?
   let startLocation: CLLocationCoordinate2D?
   let startLabel: String?
+  let endId: String?
+  let end: DatePrediction?
+  let endLocation: CLLocationCoordinate2D?
+  let endLabel: String?
 
-  init(startId: String, start: Date, duration: TimeInterval, distance: CLLocationDistance? = nil, mode: TripMode? = nil, startLocation: CLLocationCoordinate2D? = nil, startLabel: String? = nil) {
+  init(startId: String,
+       start: Date,
+       duration: TimeInterval,
+       distance: CLLocationDistance? = nil,
+       mode: TripMode? = nil,
+       startLocation: CLLocationCoordinate2D? = nil,
+       startLabel: String? = nil,
+       endId: String? = nil,
+       end: DatePrediction? = nil,
+       endLocation: CLLocationCoordinate2D? = nil,
+       endLabel: String? = nil) {
     self.startId = startId
     self.start = start
     self.duration = duration
@@ -22,5 +36,9 @@ internal struct CurrentTrip {
     self.mode = mode
     self.startLocation = startLocation
     self.startLabel = startLabel
+    self.endId = endId
+    self.end = end
+    self.endLocation = endLocation
+    self.endLabel = endLabel
   }
 }

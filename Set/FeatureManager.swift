@@ -39,6 +39,21 @@ internal final class FeatureManager: Updatable {
         let label = instance.labelsSketch.find(byAssociation: from.id).first.flatMap {
           $0.text
         }
+        var endId: String?
+        var end: DatePrediction?
+        var endLocation: CLLocationCoordinate2D?
+        var endLabel: String?
+        let currentNow = now
+        if let next = instance.homeCyclesSketch.getNext(fromDate: currentNow) {
+          endId = next.stateId
+          end = DatePrediction(currentNow.addingTimeInterval(next.offset), confidence: next.likelihood)
+          if let nextCluster = instance.placesSketch.find(byId: next.stateId) {
+            endLocation = CLLocationCoordinate2D(latitude: nextCluster.median[1], longitude: nextCluster.median[0])
+          }
+          endLabel = instance.labelsSketch.find(byAssociation: next.stateId).first.flatMap {
+            $0.text
+          }
+        }
         trip = CurrentTrip(startId: from.id,
                            start: begin,
                            duration: instance.locationState.currentState.value.duration,
@@ -46,7 +61,12 @@ internal final class FeatureManager: Updatable {
                            mode: mode,
                            startLocation: CLLocationCoordinate2D(latitude: from.median[1],
                                                                  longitude: from.median[0]),
-                           startLabel: label)
+                           startLabel: label,
+                           endId: endId,
+                           end: end,
+                           endLocation: endLocation,
+                           endLabel: endLabel)
+
 
       case .unknown:
         break
