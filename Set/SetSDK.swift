@@ -450,10 +450,7 @@ public class SetSDK {
       .merge()
       .share()
 
-    let genericMerges = Observable.of(
-      placesUpdates.map { $0.merged.map { (updated: $0.updated.id, removed: $0.removed.id) } },
-      wifiLocationUpdates.map { $0.merged.map { (updated: $0.updated.id, removed: $0.removed.id) }}
-    ).merge().share()
+    let genericMerges = Observable.of( placesUpdates.map { $0.merged.map { (updated: $0.updated.id, removed: $0.removed.id) } }).merge().share()
 
     let genericRemovals = Observable.of(
       placesUpdates.map { $0.removed.map { $0.id } },
