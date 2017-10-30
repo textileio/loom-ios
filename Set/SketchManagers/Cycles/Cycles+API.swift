@@ -17,8 +17,8 @@ extension Cycles {
     // this might lead to multiple 0's in some cases...
     if let date = date {
       let timeDelta = date.timeIntervalSince(allNext.current.updated)
-      offset = offset - timeDelta
-      offset = offset > 0.0 ? offset : 0.0
+      let newOffset = offset - timeDelta
+      offset = newOffset > 0.0 ? newOffset : 0.0
     }
 
     return (stateId: next, offset: offset, likelihood: allNext.likelihood, allNext.current, allNext.predicted)
