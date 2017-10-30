@@ -42,3 +42,36 @@ internal final class LateArrivalContext: ContextProducer {
     return true
   }
 }
+
+internal final class ArrivedAtRarelyContext: ContextProducer {
+    typealias T = PlaceRankInboundTransitionsPercentileFeature.Value
+    let state: Variable<PlaceContextState?> = Variable(nil)
+    let name: String = "arrivedAtRarely"
+    
+    func reduce(input: (PlaceRankInboundTransitionsPercentileFeature.Value, Feature)) -> Bool {
+        guard case .rare = input.0 else { return false }
+        return true
+    }
+}
+
+internal final class ArrivedAtSometimesContext: ContextProducer {
+    typealias T = PlaceRankInboundTransitionsPercentileFeature.Value
+    let state: Variable<PlaceContextState?> = Variable(nil)
+    let name: String = "arrivedAtSometimes"
+    
+    func reduce(input: (PlaceRankInboundTransitionsPercentileFeature.Value, Feature)) -> Bool {
+        guard case .some = input.0 else { return false }
+        return true
+    }
+}
+
+internal final class ArrivedAtOftenContext: ContextProducer {
+    typealias T = PlaceRankInboundTransitionsPercentileFeature.Value
+    let state: Variable<PlaceContextState?> = Variable(nil)
+    let name: String = "arrivedAtOften"
+    
+    func reduce(input: (PlaceRankInboundTransitionsPercentileFeature.Value, Feature)) -> Bool {
+        guard case .often = input.0 else { return false }
+        return true
+    }
+}
