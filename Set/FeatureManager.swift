@@ -44,7 +44,7 @@ internal final class FeatureManager: Updatable {
         var endLocation: CLLocationCoordinate2D?
         var endLabel: String?
         let currentNow = now
-        if let next = instance.homeCyclesSketch.getNext(fromDate: currentNow) {
+        if let next = getBestNext(fromDate: currentNow) {
           endId = next.stateId
           end = DatePrediction(currentNow.addingTimeInterval(next.offset), confidence: next.likelihood)
           if let nextCluster = instance.placesSketch.find(byId: next.stateId) {
@@ -173,6 +173,21 @@ internal final class FeatureManager: Updatable {
                                 trip: trip,
                                 homeCycle: homeCycle,
                                 workCycle: workCycle)
+  }
+
+  private func getBestNext(fromDate date: Date) -> (stateId: String, offset: Double, likelihood: Double, current: Cycle, predicted: Cycle)? {
+    let homeCycleNext = instance.homeCyclesSketch.getNext(fromDate: date)
+    let workCycleNext = instance.workCyclesSketch.getNext(fromDate: date)
+    guard homeCycleNext != nil || workCycleNext != nil else {
+      return nil
+    }
+    let homeCycleLikelihood = homeCycleNext?.likelihood ?? 0.0
+    let workCycleLikelihood = workCycleNext?.likelihood ?? 0.0
+    if homeCycleLikelihood > workCycleLikelihood {
+      return homeCycleNext
+    } else {
+      return workCycleNext
+    }
   }
 
 }

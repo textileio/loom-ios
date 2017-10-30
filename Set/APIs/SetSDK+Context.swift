@@ -65,14 +65,14 @@ public extension SetSDK {
   ///
   /// - Parameter: context Context list to match against
   public static func matchAny(context: Context...) -> Bool {
-    return SetSDK.instance.contextManager.matchAny(context: context).0
+    return SetSDK.instance.contextManager.matchAny(context: context).result
   }
 
   /// Returns a Bool indicating whether or not _all_ of the provided contexts are matched.
   ///
   /// - Parameter: context Context list to match against
   public static func match(context: Context...) -> Bool {
-    return SetSDK.instance.contextManager.match(context: context).0
+    return SetSDK.instance.contextManager.match(context: context).result
   }
 
   /// Returns the latest context collection.
