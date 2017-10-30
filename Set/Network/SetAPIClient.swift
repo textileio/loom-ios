@@ -128,8 +128,12 @@ internal final class SetAPIClient {
           .reduce([]) { results, point -> [Point] in
             var points = results
             let last = points.last
-            if last?.id != point.id && last?.recordTime != point.recordTime {
-              points.append(point)
+            if last?.id != point.id {
+              if last?.recordTime == point.recordTime && last?.type != point.type {
+                points.append(point)
+              } else if last?.recordTime != point.recordTime {
+                points.append(point)
+              }
             }
             return points
           }
