@@ -28,7 +28,17 @@ extension ContextProducer where E == ContextState {
   }
 
   func match() -> ContextMatch {
-    return ContextMatch(result: state.value != nil)
+    let match = ContextMatch()
+    guard let state = state.value else {
+      return ContextMatch()
+    }
+    match.result = true
+    match.info[name] = [
+      "start": (state.bounds.rawBounds.start ?? now).milliseconds,
+      "duration": state.bounds.duration ?? 0,
+      "confidence": state.confidence
+    ]
+    return match
   }
 }
 
@@ -38,7 +48,9 @@ extension ContextProducer where E == PlaceContextState {
     let match = ContextMatch()
     if var info = matchPlace(type: type, place: state.value?.place) {
       match.result = true
+      info["start"] = (state.value?.bounds.rawBounds.start ?? now).milliseconds
       info["duration"] = state.value?.bounds.duration ?? 0
+      info["confidence"] = state.value?.confidence ?? 0
       match.info[name] = info
     }
     return match
@@ -68,13 +80,19 @@ extension ContextProducer where E == TripContextState {
       match.result = trip.mode == .automotive
     }
 
-    match.info[name] = [
+    var info: [String : Any] = [
       "from": fromInfo,
       "to": toInfo,
       "mode": trip.mode.rawValue,
       "distance": trip.distance,
-      "duration": state.value?.bounds.duration ?? 0
+      "start": (state.value?.bounds.rawBounds.start ?? now).milliseconds,
+      "duration": state.value?.bounds.duration ?? 0,
+      "confidence": state.value?.confidence ?? 0
     ]
+    if toInfo.count > 0 {
+      info["to"] = toInfo
+    }
+    match.info[name] = info
 
     return match
   }
@@ -222,7 +240,7 @@ private func matchPlace(type: PlaceType, place: Place?, ignoreNilPlaceWithAnyTyp
     "id": place.id
   ]
   if let location = place.location {
-    info["location"] = location
+    info["location"] = [location.longitude, location.latitude]
   }
   if let label = place.label {
     info["label"] = label
