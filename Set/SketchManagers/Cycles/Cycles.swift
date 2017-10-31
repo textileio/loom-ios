@@ -122,6 +122,7 @@ internal final class Cycles: Sketch {
             cycles.remove(incomplete)
             update.changed.insert(cycle)
             update.merged.insert((updated: cycle, removed: incomplete), at: 0)
+            update.removed.insert(incomplete)
             return update.distinct()
         }
       }
