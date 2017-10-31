@@ -111,8 +111,13 @@ extension ContextProducer where E == CycleContextState {
         if interval >= offset {
           match.result = true
           info["arrivalTime"] = state.from.addingTimeInterval(offset).milliseconds
-          info["stepsRemaining"] = i
           info["confidence"] = state.confidence
+          info["fromTime"] = state.from.milliseconds
+          info["offsets"] = state.offsets.map{ String($0) }.joined(separator: ",")
+          info["places"] = state.places.map{ "[\($0.location?.latitude ?? 0.0),\($0.location?.longitude ?? 0.0)]" }.joined(separator: ",")
+          info["placesLabels"] = state.places.map{ $0.label ?? "" }.joined(separator: ",")
+          info["placesIds"] = state.places.map{ $0.id }.joined(separator: ",")
+          info["stepsRemaining"] = i
           match.info[name] = info
           break
         }
