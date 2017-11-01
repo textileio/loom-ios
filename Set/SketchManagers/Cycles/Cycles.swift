@@ -96,7 +96,13 @@ internal final class Cycles: Sketch {
         // with a lot more date, we should evaluate if this guard should remain or just be removed
         return update.distinct()
       }
-      guard incomplete.rightMostId == input.leftId else {
+
+      guard
+        // check that we are linking transitions correctly
+        incomplete.rightMostId == input.leftId,
+        // check that our cycle isn't too long to matter. 1.5 days max out of date
+        input.rightStart.timeIntervalSince(incomplete.created) < 86400 * 2
+      else {
         // if we missed transistions, just drop the cycle
         cycles.remove(incomplete)
         update.removed.insert(incomplete)
