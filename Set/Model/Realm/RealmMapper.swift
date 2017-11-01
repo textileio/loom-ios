@@ -920,10 +920,16 @@ extension ContextStateCollection: Persistable {
               earlyArrival: persisted.earlyArrival.flatMap { PlaceContextState.init(persisted: $0) },
               normalArrival: persisted.normalArrival.flatMap { PlaceContextState.init(persisted: $0) },
               lateArrival: persisted.lateArrival.flatMap { PlaceContextState.init(persisted: $0) },
+              arrivedAtRarely: persisted.arrivedAtRarely.flatMap { PlaceContextState.init(persisted: $0) },
+              arrivedAtSometimes: persisted.arrivedAtSometimes.flatMap { PlaceContextState.init(persisted: $0) },
+              arrivedAtOften: persisted.arrivedAtOften.flatMap { PlaceContextState.init(persisted: $0) },
               departure: persisted.departure.flatMap { PlaceContextState.init(persisted: $0) },
               earlyDeparture: persisted.earlyDeparture.flatMap { PlaceContextState.init(persisted: $0) },
               normalDeparture: persisted.normalDeparture.flatMap { PlaceContextState.init(persisted: $0) },
               lateDeparture: persisted.lateDeparture.flatMap { PlaceContextState.init(persisted: $0) },
+              departedFromRarely: persisted.departedFromRarely.flatMap { PlaceContextState.init(persisted: $0) },
+              departedFromSometimes: persisted.departedFromSometimes.flatMap { PlaceContextState.init(persisted: $0) },
+              departedFromOften: persisted.departedFromOften.flatMap { PlaceContextState.init(persisted: $0) },
               atPlace: persisted.atPlace.flatMap { PlaceContextState.init(persisted: $0) },
               atPlaceEarly: persisted.atPlaceEarly.flatMap { PlaceContextState.init(persisted: $0) },
               atPlaceNormalTime: persisted.atPlaceNormalTime.flatMap { PlaceContextState.init(persisted: $0) },
@@ -959,10 +965,16 @@ extension ContextStateCollection: Persistable {
     model.earlyArrival = earlyArrival.flatMap { $0.persistableRepresentation }
     model.normalArrival = normalArrival.flatMap { $0.persistableRepresentation }
     model.lateArrival = lateArrival.flatMap { $0.persistableRepresentation }
+    model.arrivedAtRarely = arrivedAtRarely.flatMap { $0.persistableRepresentation }
+    model.arrivedAtSometimes = arrivedAtSometimes.flatMap { $0.persistableRepresentation }
+    model.arrivedAtOften = arrivedAtOften.flatMap { $0.persistableRepresentation }
     model.departure = departure.flatMap { $0.persistableRepresentation }
     model.earlyDeparture = earlyDeparture.flatMap { $0.persistableRepresentation }
     model.normalDeparture = normalDeparture.flatMap { $0.persistableRepresentation }
     model.lateDeparture = lateDeparture.flatMap { $0.persistableRepresentation }
+    model.departedFromRarely = departedFromRarely.flatMap { $0.persistableRepresentation }
+    model.departedFromSometimes = departedFromSometimes.flatMap { $0.persistableRepresentation }
+    model.departedFromOften = departedFromOften.flatMap { $0.persistableRepresentation }
     model.atPlace = atPlace.flatMap { $0.persistableRepresentation }
     model.atPlaceEarly = atPlaceEarly.flatMap { $0.persistableRepresentation }
     model.atPlaceNormalTime = atPlaceNormalTime.flatMap { $0.persistableRepresentation }
