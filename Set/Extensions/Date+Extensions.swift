@@ -28,7 +28,7 @@ extension Date {
   }
 
   var iso8601Local: String {
-    return Formatter.iso8601.string(from: self)
+    return LocalFormatter.iso8601.string(from: self)
   }
 
   var milliseconds: Int {
