@@ -10,13 +10,13 @@ internal struct CurrentPlace {
   let start: Date
   let duration: TimeInterval
   let location: CLLocationCoordinate2D?
-  let label: String?
+  let labels: [String]
 
-  init(id: String, start: Date, duration: TimeInterval = 0, location: CLLocationCoordinate2D? = nil, label: String? = nil) {
+  init(id: String, start: Date, duration: TimeInterval = 0, location: CLLocationCoordinate2D? = nil, labels: [String] = []) {
     self.id = id
     self.start = start
     self.duration = duration
     self.location = location
-    self.label = label
+    self.labels = labels
   }
 }

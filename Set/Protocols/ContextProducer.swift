@@ -111,12 +111,16 @@ extension ContextProducer where E == CycleContextState {
         if interval >= offset {
           match.result = true
           info["arrivalTime"] = state.from.addingTimeInterval(offset).milliseconds
+          info["arrivalTimeLocal"] = state.from.addingTimeInterval(offset).iso8601Local
           info["confidence"] = state.confidence
           info["fromTime"] = state.from.milliseconds
-          info["offsets"] = state.offsets.map{ String($0) }.joined(separator: ",")
-          info["places"] = state.places.map{ "[\($0.location?.latitude ?? 0.0),\($0.location?.longitude ?? 0.0)]" }.joined(separator: ",")
-          info["placesLabels"] = state.places.map{ $0.label ?? "" }.joined(separator: ",")
-          info["placesIds"] = state.places.map{ $0.id }.joined(separator: ",")
+          info["fromTimeLocal"] = state.from.iso8601Local
+          info["offsets"] = state.offsets.map { String($0) }.joined(separator: ",")
+          info["places"] = state.places.map {
+            "[\($0.location?.latitude ?? 0.0),\($0.location?.longitude ?? 0.0)]"
+          }.joined(separator: ",")
+          info["placesLabels"] = state.places.map { $0.labels.joined(separator: "+") }.joined(separator: ",")
+          info["placesIds"] = state.places.map { $0.id }.joined(separator: ",")
           info["stepsRemaining"] = i
           match.info[name] = info
           break
@@ -135,7 +139,7 @@ extension ContextProducer where E == PlaceContextState, T: CurrentPlaceProvider 
     }
     let place = Place(id: input.0.place.id,
                       location: input.0.place.location,
-                      label: input.0.place.label)
+                      labels: input.0.place.labels)
     return PlaceContextState(name: name,
                              bounds: .current(start: input.0.place.start, end: nil),
                              confidence: 1,
@@ -151,7 +155,7 @@ extension ContextProducer where E == PlaceContextState, T: CurrentTripProvider {
     }
     let place = Place(id: input.0.trip.startId,
                       location: input.0.trip.startLocation,
-                      label: input.0.trip.startLabel)
+                      labels: input.0.trip.startLabels)
     return PlaceContextState(name: name,
                              bounds: .current(start: input.0.trip.start, end: nil),
                              confidence: 1,
@@ -167,7 +171,7 @@ extension ContextProducer where E == TripContextState, T: CurrentTripProvider {
     }
     let start: Place = Place(id: input.0.trip.startId,
                              location: input.0.trip.startLocation,
-                             label: input.0.trip.startLabel)
+                             labels: input.0.trip.startLabels)
     let distance: Double = input.0.trip.distance ?? 0
     let mode: TripMode = input.0.trip.mode ?? .unknown
 
@@ -177,7 +181,7 @@ extension ContextProducer where E == TripContextState, T: CurrentTripProvider {
     if let endId = input.0.trip.endId {
       end = Place(id: endId,
                   location: input.0.trip.endLocation,
-                  label: input.0.trip.endLabel)
+                  labels: input.0.trip.endLabels ?? [])
     }
 
     let tripId: String = state.value?.trip.id ?? UUID().uuidString
@@ -226,15 +230,15 @@ private func matchPlace(type: PlaceType, place: Place?, ignoreNilPlaceWithAnyTyp
       return nil
     }
   case .home:
-    guard let place = place, place.label == "home" else {
+    guard let place = place, place.labels.contains("home") else {
       return nil
     }
   case .work:
-    guard let place = place, place.label == "work" else {
+    guard let place = place, place.labels.contains("work") else {
       return nil
     }
   case .labeled(let label):
-    guard let place = place, place.label == label else {
+    guard let place = place, place.labels.contains(label) else {
       return nil
     }
   }
@@ -247,8 +251,6 @@ private func matchPlace(type: PlaceType, place: Place?, ignoreNilPlaceWithAnyTyp
   if let location = place.location {
     info["location"] = [location.longitude, location.latitude]
   }
-  if let label = place.label {
-    info["label"] = label
-  }
+  info["labels"] = place.labels.joined(separator: ",")
   return info
 }

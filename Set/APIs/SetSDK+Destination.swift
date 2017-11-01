@@ -31,24 +31,32 @@ public extension SetSDK {
         var nextLabel: String? = nil
         if let home = set.getNamedPlace(type: .home).first {
           if best.leftId == home.id {
-            startLabel = home.label
+            startLabel = home.labels.first
           } else if best.rightId == home.id {
-            nextLabel = home.label
+            nextLabel = home.labels.first
           }
         }
         let works = set.getNamedPlace(type: .work)
         if let left = best.leftId, startLabel == nil && works.map({ $0.id }).contains(left) {
-          startLabel = works.first?.label
+          startLabel = works.first?.labels.first
         }
         if nextLabel == nil && works.map({ $0.id }).contains(best.rightId) {
-          nextLabel = works.first?.label
+          nextLabel = works.first?.labels.first
         }
 
-        let startPlace = Place(id: best.leftId!, location: from, label: startLabel)
+        var startLabels: [String] = []
+        if let startLabel = startLabel {
+          startLabels = [startLabel]
+        }
+        let startPlace = Place(id: best.leftId!, location: from, labels: startLabels)
+        var nextLabels: [String] = []
+        if let nextLabel = nextLabel {
+          nextLabels = [nextLabel]
+        }
         let nextPlace = Place(id: existingSketchPlace.id,
                               location: CLLocationCoordinate2D(latitude: existingSketchPlace.median[1],
                                                                longitude: existingSketchPlace.median[0]),
-                              label: nextLabel)
+                              labels: nextLabels)
 
         let tripId = set.transitionsSketch.getId(leftId: best.leftId!, rightId: existingSketchPlace.id)
         let trip = Trip(id: tripId, start: startPlace, end: nextPlace, distance: 0, mode: .unknown)

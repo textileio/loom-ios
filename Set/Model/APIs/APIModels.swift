@@ -4,12 +4,12 @@ import CoreLocation
 public struct Place {
   public let id: String
   public let location: CLLocationCoordinate2D?
-  public let label: String?
+  public let labels: [String]
 
-  init(id: String, location: CLLocationCoordinate2D?, label: String? = nil) {
+  init(id: String, location: CLLocationCoordinate2D?, labels: [String] = []) {
     self.id = id
     self.location = location
-    self.label = label
+    self.labels = labels
   }
 }
 
@@ -27,15 +27,15 @@ public struct Trip {
   public let end: Place?
   public let distance: Double
   public let mode: TripMode
-  public let label: String?
+  public let labels: [String]
 
-  init(id: String, start: Place, end: Place? = nil, distance: Double, mode: TripMode, label: String? = nil) {
+  init(id: String, start: Place, end: Place? = nil, distance: Double, mode: TripMode, labels: [String] = []) {
     self.id = id
     self.start = start
     self.end = end
     self.distance = distance
     self.mode = mode
-    self.label = label
+    self.labels = labels
   }
 }
 
@@ -252,7 +252,7 @@ public struct PlaceContextState: State {
     dict["\(state.name)"] = true
     dict["\(state.name)Duration"] = state.bounds.duration ?? 0
     dict["\(state.name)Confidence"] = state.confidence
-    dict["\(state.name)Label"] = state.place.label ?? "unknown"
+    dict["\(state.name)Labels"] = state.place.labels.joined(separator: ",")
     if let location = state.place.location {
       dict["\(state.name)Location"] = "\(location.latitude),\(location.longitude)"
     }
@@ -281,10 +281,16 @@ public struct TripContextState: State {
     dict["\(state.name)Confidence"] = state.confidence
     dict["\(state.name)Distance"] = state.trip.distance
     dict["\(state.name)Mode"] = state.trip.mode
-    dict["\(state.name)Label"] = state.trip.label ?? "unknown"
-    dict["\(state.name)FromLabel"] = state.trip.start.label ?? "unknown"
+    dict["\(state.name)Labels"] = state.trip.labels.joined(separator: ",")
+    dict["\(state.name)FromLabels"] = state.trip.start.labels.joined(separator: ",")
     if let location = state.trip.start.location {
       dict["\(state.name)FromLocation"] = "\(location.latitude),\(location.longitude)"
+    }
+    if let end = state.trip.end {
+      dict["\(state.name)ToLabels"] = end.labels.joined(separator: ",")
+      if let location = end.location {
+        dict["\(state.name)ToLocation"] = "\(location.latitude),\(location.longitude)"
+      }
     }
     return dict
   }

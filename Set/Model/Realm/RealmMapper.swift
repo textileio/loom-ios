@@ -829,9 +829,13 @@ extension PlaceContextState: Persistable {
     if persisted.placeLocationX != 0 && persisted.placeLocationY != 0 {
       location = CLLocationCoordinate2D(latitude: persisted.placeLocationY, longitude:  persisted.placeLocationX)
     }
+    var labels: [String] = []
+    if let persistedLabels = persisted.placeLabel {
+      labels = persistedLabels.split(separator: ",").map { String($0) }
+    }
     let place = Place(id: persisted.placeId,
                       location: location,
-                      label: persisted.placeLabel)
+                      labels: labels)
     self.init(name: base.name, bounds: base.bounds, confidence: base.confidence, place: place)
   }
 
@@ -843,7 +847,9 @@ extension PlaceContextState: Persistable {
     model.bounds?.id = model.name
     model.confidence = baseModel.confidence
     model.placeId = place.id
-    model.placeLabel = place.label
+    if place.labels.count > 0 {
+      model.placeLabel = place.labels.joined(separator: ",")
+    }
     model.placeLocationX = place.location?.longitude ?? 0
     model.placeLocationY = place.location?.latitude ?? 0
     return model
@@ -861,23 +867,35 @@ extension TripContextState: Persistable {
 
   internal init(persisted: RealmTripContextState) {
     let base = ContextState.baseState(persisted: persisted)
+    var startLabels: [String] = []
+    if let persistedStartLabels = persisted.startLabel {
+      startLabels = persistedStartLabels.split(separator: ",").map { String($0) }
+    }
     let start = Place(id: persisted.startId,
                       location: CLLocationCoordinate2D(latitude: persisted.startLocationY,
                                                        longitude: persisted.startLocationX),
-                      label: persisted.startLabel)
+                      labels: startLabels)
     var end: Place?
     if let endId = persisted.endId {
+      var endLabels: [String] = []
+      if let persistedEndLabels = persisted.endLabel {
+        endLabels = persistedEndLabels.split(separator: ",").map { String($0) }
+      }
       end = Place(id: endId,
                   location: CLLocationCoordinate2D(latitude: persisted.endLocationY,
                                                    longitude: persisted.endLocationX),
-                  label: persisted.endLabel)
+                  labels: endLabels)
+    }
+    var tripLabels: [String] = []
+    if let persistedTripLabels = persisted.tripLabel {
+      tripLabels = persistedTripLabels.split(separator: ",").map { String($0) }
     }
     let trip = Trip(id: persisted.tripId,
                     start: start,
                     end: end,
                     distance: persisted.tripDistance,
                     mode: TripMode.from(string: persisted.tripMode),
-                    label: persisted.tripLabel)
+                    labels: tripLabels)
     self.init(name: base.name, bounds: base.bounds, confidence: base.confidence, trip: trip)
   }
 
@@ -891,15 +909,21 @@ extension TripContextState: Persistable {
     model.tripId = trip.id
     model.tripMode = trip.mode.rawValue
     model.tripDistance = trip.distance
-    model.tripLabel = trip.label
+    if trip.labels.count > 0 {
+      model.tripLabel = trip.labels.joined(separator: ",")
+    }
     model.startId = trip.start.id
     model.startLocationX = trip.start.location?.longitude ?? 0
     model.startLocationY = trip.start.location?.latitude ?? 0
-    model.startLabel = trip.start.label
+    if trip.start.labels.count > 0 {
+      model.startLabel = trip.start.labels.joined(separator: ",")
+    }
     model.endId = trip.end?.id
     model.endLocationX = trip.end?.location?.longitude ?? 0
     model.endLocationY = trip.end?.location?.latitude ?? 0
-    model.endLabel = trip.end?.label
+    if let end = trip.end, end.labels.count > 0 {
+      model.endLabel = end.labels.joined(separator: ",")
+    }
     return model
   }
 

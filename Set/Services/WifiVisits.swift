@@ -110,7 +110,6 @@ internal final class WifiVisits: NSObject, WifiVisitsProvider {
     return
   }
 
-
   /// Does a live check for Network and
   ///
   /// - Returns: returns the string of BSSID if it's available

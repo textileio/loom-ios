@@ -17,6 +17,20 @@ extension Date {
     return Formatter.iso8601.string(from: self)
   }
 
+  struct LocalFormatter {
+    static let iso8601: DateFormatter = {
+      let formatter = DateFormatter()
+      formatter.calendar = Calendar(identifier: .iso8601)
+      formatter.locale = Locale(identifier: "en_US_POSIX")
+      formatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ss.SSSX"
+      return formatter
+    }()
+  }
+
+  var iso8601Local: String {
+    return Formatter.iso8601.string(from: self)
+  }
+
   var milliseconds: Int {
     return Int(self.timeIntervalSince1970 * 1000.0)
   }
