@@ -6,12 +6,12 @@ internal final class ContextManager: Updatable {
   private let instance: SetSDK
   let state: ContextStateState
 
-  lazy private(set) var events: Observable<ContextEvent> = self.latestEvent
+  lazy private(set) var remoteEvents: Observable<ContextEvent> = self.latestRemoteEvent
     .asObservable()
     .filter { $0 != nil }
     .map { $0! }
     .share()
-  let latestEvent: Variable<ContextEvent?> = Variable(nil)
+  let latestRemoteEvent: Variable<ContextEvent?> = Variable(nil)
 
   private var registry: [String : ((ContextEvent) -> Void)] = [:]
 
@@ -256,6 +256,8 @@ internal final class ContextManager: Updatable {
     if let callback = registry[handler.id] {
       callback(event)
     }
-    latestEvent.value = event
+    if handler.remote {
+      latestRemoteEvent.value = event
+    }
   }
 }

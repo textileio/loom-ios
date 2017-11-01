@@ -739,7 +739,7 @@ public class SetSDK {
       // Persist context data to local storage
       contextManager.state.collection.subscribe(mapper.writer()).addDisposableTo(disposeBag)
       contextManager.handlerUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      contextManager.events.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      contextManager.remoteEvents.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Subscribe sync writers to the sketches we are interested in persisting
       //--------------------------------------------------------------------------------------
