@@ -3,7 +3,16 @@ import RealmSwift
 import Realm
 
 let baseRealmConfig = Realm.Configuration(
-  deleteRealmIfMigrationNeeded: true,
+  schemaVersion: 99,
+  migrationBlock: { migration, oldSchemaVersion in
+    // We haven’t migrated anything yet, so oldSchemaVersion == 0
+    if (oldSchemaVersion < 99) {
+      // Nothing to do!
+      // Realm will automatically detect new properties and removed properties
+      // And will update the schema on disk automatically
+    }
+  },
+  deleteRealmIfMigrationNeeded: false,
   objectTypes: [
     Token.self,
     RealmUserInfo.self,

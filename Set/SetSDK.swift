@@ -225,7 +225,7 @@ public class SetSDK {
 
     self.configuration = configuration
     self.apiClient = SetAPIClient(configuration: configuration)
-
+    
     do {
       realm.value = try Realm(configuration: configuration.realmConfig)
     } catch {
