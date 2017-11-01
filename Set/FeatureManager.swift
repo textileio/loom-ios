@@ -24,25 +24,21 @@ internal final class FeatureManager: Updatable {
       switch instance.locationState.currentState.value {
 
       case .place(let cluster, let begin, _):
-        let label = instance.labelsSketch.find(byAssociation: cluster.id).first.flatMap {
-          $0.text
-        }
+        let labels = instance.labelsSketch.find(byAssociation: cluster.id).map { $0.text }
         place = CurrentPlace(id: cluster.id,
                              start: begin,
                              duration: instance.locationState.currentState.value.duration,
                              location: CLLocationCoordinate2D(latitude: cluster.median[1],
                                                               longitude: cluster.median[0]),
-                             label: label)
+                             labels: labels)
 
       case .trip(let begin, let from, _):
         let mode = TripMode(rawValue: instance.locationState.tripMonitor.pimaryMode.description)
-        let label = instance.labelsSketch.find(byAssociation: from.id).first.flatMap {
-          $0.text
-        }
+        let startLabels = instance.labelsSketch.find(byAssociation: from.id).map { $0.text }
         var endId: String?
         var end: DatePrediction?
         var endLocation: CLLocationCoordinate2D?
-        var endLabel: String?
+        var endLabels: [String]?
         let currentNow = now
         if let next = getBestNext(fromDate: currentNow) {
           endId = next.stateId
@@ -50,9 +46,7 @@ internal final class FeatureManager: Updatable {
           if let nextCluster = instance.placesSketch.find(byId: next.stateId) {
             endLocation = CLLocationCoordinate2D(latitude: nextCluster.median[1], longitude: nextCluster.median[0])
           }
-          endLabel = instance.labelsSketch.find(byAssociation: next.stateId).first.flatMap {
-            $0.text
-          }
+          endLabels = instance.labelsSketch.find(byAssociation: next.stateId).map { $0.text }
         }
         trip = CurrentTrip(startId: from.id,
                            start: begin,
@@ -61,12 +55,11 @@ internal final class FeatureManager: Updatable {
                            mode: mode,
                            startLocation: CLLocationCoordinate2D(latitude: from.median[1],
                                                                  longitude: from.median[0]),
-                           startLabel: label,
+                           startLabels: startLabels,
                            endId: endId,
                            end: end,
                            endLocation: endLocation,
-                           endLabel: endLabel)
-
+                           endLabels: endLabels)
 
       case .unknown:
         break
@@ -82,14 +75,12 @@ internal final class FeatureManager: Updatable {
            let cluster = instance.placesSketch.find(byId: clusterId) {
           coordinate = CLLocationCoordinate2D(latitude: cluster.median[1], longitude: cluster.median[0])
         }
-        let label = instance.labelsSketch.find(byAssociation: location.id).first.flatMap {
-          $0.text
-        }
+        let labels = instance.labelsSketch.find(byAssociation: location.id).map { $0.text }
         place = CurrentPlace(id: location.id,
                              start: begin,
                              duration: instance.wifiLocationState.currentState.value.duration,
                              location: coordinate,
-                             label: label)
+                             labels: labels)
 
       case .trip(let begin, let from, _):
         var coordinate: CLLocationCoordinate2D?
@@ -97,14 +88,12 @@ internal final class FeatureManager: Updatable {
            let cluster = instance.placesSketch.find(byId: clusterId) {
           coordinate = CLLocationCoordinate2D(latitude: cluster.median[1], longitude: cluster.median[0])
         }
-        let label = instance.labelsSketch.find(byAssociation: from.id).first.flatMap {
-          $0.text
-        }
+        let startLabels = instance.labelsSketch.find(byAssociation: from.id).map { $0.text }
         trip = CurrentTrip(startId: from.id,
                            start: begin,
                            duration: instance.wifiLocationState.currentState.value.duration,
                            startLocation: coordinate,
-                           startLabel: label)
+                           startLabels: startLabels)
 
       case .unknown:
         break
@@ -121,11 +110,9 @@ internal final class FeatureManager: Updatable {
           continue
         }
         let coordinate = CLLocationCoordinate2D(latitude: cluster.median[1], longitude: cluster.median[0])
-        let label = instance.labelsSketch.find(byAssociation: cluster.id).first.flatMap {
-          $0.text
-        }
+        let labels = instance.labelsSketch.find(byAssociation: cluster.id).map { $0.text }
         nextPlaces.append(
-          Place(id: cluster.id, location: coordinate, label: label)
+          Place(id: cluster.id, location: coordinate, labels: labels)
         )
       }
       if nextPlaces.count == nextStatesFromHome.states.count {
@@ -145,11 +132,9 @@ internal final class FeatureManager: Updatable {
           continue
         }
         let coordinate = CLLocationCoordinate2D(latitude: cluster.median[1], longitude: cluster.median[0])
-        let label = instance.labelsSketch.find(byAssociation: cluster.id).first.flatMap {
-          $0.text
-        }
+        let labels = instance.labelsSketch.find(byAssociation: cluster.id).map { $0.text }
         nextPlaces.append(
-          Place(id: cluster.id, location: coordinate, label: label)
+          Place(id: cluster.id, location: coordinate, labels: labels)
         )
       }
       if nextPlaces.count == nextStatesFromWork.states.count {

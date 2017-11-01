@@ -22,7 +22,7 @@ public extension SetSDK {
         }
         return Place(id: found.label.association,
                      location: location,
-                     label: found.label.text)
+                     labels: [found.label.text])
       }
     case .work:
       return set.labelsSketch.associationsAndTypes(byText: "work").map { found in
@@ -33,7 +33,7 @@ public extension SetSDK {
         }
         return Place(id: found.label.association,
                      location: location,
-                     label: found.label.text)
+                     labels: [found.label.text])
       }
     default:
       return []

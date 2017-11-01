@@ -9,7 +9,6 @@ extension ObservableType where Self.E == WifiRecord {
   }
 }
 
-
 // MARK: - Handles the input of a new Cluster when Wifi is connected, to update wifiLocations with clusterId 
 extension ObservableType where Self.E == (clusterId: String, wifi: WifiRecord) {
   func updateSketch(wifiLocations: WifiLocations) -> Observable<SketchUpdate<WifiLocation>> {

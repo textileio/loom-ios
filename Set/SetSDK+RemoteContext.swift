@@ -24,12 +24,19 @@ internal extension SetSDK {
   }
 
   func uploadContextEvents(completion: @escaping () -> Void) {
+    let maxBatchSize = 50
+
     guard let results = realm.value?.objects(RealmContextEvent.self),
           results.count > 0 else {
       completion()
       return
     }
-    let events: [RealmContextEvent] = Array(results)
+    let endCount = min(maxBatchSize, results.count)
+    let events: [RealmContextEvent] = Array(results[0..<endCount])
+    guard events.count > 0 else {
+      completion()
+      return
+    }
 
     apiClient.uploadContextEvents(events: events)
       .subscribe(onNext: { [weak self] _ in
@@ -41,7 +48,11 @@ internal extension SetSDK {
           self?.realm.value?.delete(deletable)
           self?.realm.value?.delete(deletableBounds)
         }
-        completion()
+        if results.count > events.count {
+          self?.uploadContextEvents(completion: completion)
+        } else {
+          completion()
+        }
       }, onError: { _ in
         completion()
       })

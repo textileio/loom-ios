@@ -54,18 +54,22 @@ public extension SetSDK {
 
     var label: String? = nil
     if let home = getNamedPlace(type: .home).first, existingSketchPlace.id == home.id {
-      label = home.label
+      label = home.labels.first
     } else {
       let works = getNamedPlace(type: .work)
       if works.map({ $0.id }).contains(existingSketchPlace.id) {
-        label = works.first?.label
+        label = works.first?.labels.first
       }
     }
     // Make the next place for the next state
+    var labels: [String] = []
+    if let label = label {
+      labels = [label]
+    }
     let nextPlace = Place(id: existingSketchPlace.id,
                           location: CLLocationCoordinate2D(latitude: existingSketchPlace.median[1],
                                                            longitude: existingSketchPlace.median[0]),
-                          label: label)
+                          labels: labels)
 
     var nextBounds = DatePrediction(prediction.arrival.date, window: 15 * 60.0, confidence: 0.0)
     if let p = nextFromMarkov(leftId: prediction.rightId,
