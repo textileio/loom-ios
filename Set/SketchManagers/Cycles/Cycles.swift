@@ -123,6 +123,8 @@ internal final class Cycles: Sketch {
           cycle.sequenceId == incomplete.sequenceId {
             // it is a duplicate, so remove it, and increment the count on the existing
             cycle.observations += 1
+            cycle.weekends = true ? incomplete.weekends : cycle.weekends
+            cycle.weekdays = true ? incomplete.weekdays : cycle.weekdays
             cycle.updated = incomplete.updated
             cycles.update(with: cycle)
             cycles.remove(incomplete)
