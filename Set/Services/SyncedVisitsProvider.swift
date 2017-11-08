@@ -87,7 +87,7 @@ internal final class SyncedVisitsProvider: VisitsProvider, RouteProvider, WifiVi
       }
       .observeOn(scheduler)
       .map { recordType -> RecordType in
-        Thread.sleep(forTimeInterval: 1)
+        Thread.sleep(forTimeInterval: 0.1)
         ManualNowProvider.currentDate = recordType.timestamp
         return recordType
       }
