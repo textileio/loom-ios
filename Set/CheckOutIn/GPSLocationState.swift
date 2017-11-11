@@ -100,18 +100,18 @@ internal final class GPSLocationState {
     }
   }
 
-  func update(withEvent event: GPSVisitEvent, onPlace place: Cluster) {
+  func update(withEvent event: GPSVisitEvent, cluster: Cluster) {
     switch event.action {
     case .arrive(let arrivalTime):
       defer {
         tripMonitor.stop()
       }
       // If were were already at a place and it is the same as the new arrival, ignore the new arrival
-      if case .place(let existingPlace, _, _) = currentState, existingPlace.id == place.id {
+      if case .place(let existingPlace, _, _) = currentState, existingPlace.id == cluster.id {
         return
       }
 
-      SetSDK.instance.notifier.displayNotification(title: "Arrived", body: place.id)
+      SetSDK.instance.notifier.displayNotification(title: "Arrived", body: cluster.id)
 
       // Check if we were on a trip and create a transition if so
       var tripSummary: GPSTripSummary?
@@ -123,7 +123,7 @@ internal final class GPSLocationState {
           beginTimestamp: begin,
           beginPlace: beginPlace,
           endTimestamp: arrivalTime,
-          endPlace: place,
+          endPlace: cluster,
           route: tripMonitor.route,
           distance: tripMonitor.distance,
           primaryMode: tripMonitor.pimaryMode
@@ -134,18 +134,18 @@ internal final class GPSLocationState {
 
         SetSDK.instance.notifier.displayNotification(title: "Trip Summary", body: tripSummary!.description)
       }
-      currentState = .place(cluster: place, begin: arrivalTime, tripSummary: tripSummary)
+      currentState = .place(cluster: cluster, begin: arrivalTime, tripSummary: tripSummary)
     case .depart(_, let departureTime):
       // If we somehow get another departure for a trip we're already on, ignore the new departure
-      if case .trip(_, let existingPlace, _) = currentState, existingPlace.id == place.id {
+      if case .trip(_, let existingPlace, _) = currentState, existingPlace.id == cluster.id {
         return
       }
 
-      SetSDK.instance.notifier.displayNotification(title: "Departed", body: place.id)
+      SetSDK.instance.notifier.displayNotification(title: "Departed", body: cluster.id)
 
       // If we were dwelling and our departure is from the same place as we were dwelling, create a dwell summary
       var dwellSummary: GPSDwellSummary?
-      if case .place(let dwellingPlace, let begin, _) = currentState, dwellingPlace.id == place.id {
+      if case .place(let dwellingPlace, let begin, _) = currentState, dwellingPlace.id == cluster.id {
         dwellSummary = GPSDwellSummary(
           beginTimestamp: begin,
           place: dwellingPlace,
@@ -154,9 +154,9 @@ internal final class GPSLocationState {
         completedDwell = dwellSummary
         SetSDK.instance.notifier.displayNotification(title: "Dwell Summary", body: dwellSummary!.description)
       }
-      let coord = CLLocationCoordinate2D(latitude: place.median[1], longitude: place.median[0])
+      let coord = CLLocationCoordinate2D(latitude: cluster.median[1], longitude: cluster.median[0])
       let location = CLLocation(coordinate: coord, altitude: 0, horizontalAccuracy: event.horizontalAccuracy, verticalAccuracy: 0, timestamp: departureTime)
-      currentState = .trip(begin: departureTime, from: place, dwellSummary: dwellSummary)
+      currentState = .trip(begin: departureTime, from: cluster, dwellSummary: dwellSummary)
 
       tripMonitor.stop()
       tripMonitor.start(withPoint: GPSPoint(type: .trip, location: location))
@@ -186,11 +186,5 @@ internal final class GPSLocationState {
     } else if case .trip(_, let from, _) = currentState, from.id == place.id {
       currentState = .unknown
     }
-  }
-
-  func arrivalVia(wifiRecord: WifiRecord, toPlace place: Cluster) -> GPSVisitEvent {
-    return GPSVisitEvent(action: .arrive(time: wifiRecord.recordDate),
-                         coordinate: CLLocationCoordinate2DMake(place.median[1], place.median[0]),
-                         horizontalAccuracy: 10)
   }
 }

@@ -29,7 +29,6 @@ internal final class WifiVisits: NSObject {
     // See if we are flipping between two access points of same wifi
     if equal(records.latest.ssid, record.ssid) &&
        record.recordDate.timeIntervalSince(records.latest.recordDate) < 1200 {
-      // alert everyone downstream that a potential pair exists at the same location
       detectedPair = (records.latest, record)
     }
 

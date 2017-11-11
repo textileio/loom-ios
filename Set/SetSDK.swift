@@ -208,6 +208,13 @@ public class SetSDK {
         self.durationNeuralNet.update()
         self.passThroughInterpreter.update()
 
+        // Update sketches based on model output
+        self.updateHomeLabel(fromState: self.homeWorkNeuralNet.state.value)
+        self.updateWorkLabel(fromState: self.homeWorkNeuralNet.state.value)
+
+        // Update cycles based on model output
+        self.setCycleInitialAssociation(fromState: self.homeWorkNeuralNet.state.value)
+
         // Update contexts (always last)
         self.contextManager.update()
 
@@ -322,24 +329,36 @@ public class SetSDK {
   }
 
   private func update(withTick tick: Tick) {
+    var dwellSummary: DwellSummary?
+    var tripSummary: TripSummary?
 
     // Collect all place (gps + wifi) merges and removals
     var placeMerges: [(updated: String, removed: String)] = []
     var placeRemovals: [String] = []
 
-    //---------- Handle tick type specific updates ----------//
-
-    var clustersUpdate = SketchUpdate<Cluster>()
-    var wifiLocationsMerge = SketchUpdate<WifiLocation>()
-    var wifiLocationsRemoval = SketchUpdate<WifiLocation>()
-
-    var gpsVisit: GPSVisitEvent?
+    // Handle tick type that caused this update
     switch tick.type {
     case .gpsVisit(let event):
-      gpsVisit = event
+
+      switch event.action {
+        case .arrive:
+          // Save segment summary
+          tripSummary = gpsLocationState.completedTrip?.summary
+        case .depart:
+          // Save segment summary
+          dwellSummary = gpsLocationState.completedDwell?.summary
+
+          // Feed departure into the duration net as a correction
+          // TODO: Validate from wifi dwell too?
+          if let gpsDwellSummary = gpsLocationState.completedDwell?.summary {
+            durationNeuralNet.validate(with: gpsDwellSummary)
+          }
+      }
 
       // Update places
-      clustersUpdate = placesSketch.add(event: event)
+      let clustersUpdate = placesSketch.add(event: event)
+
+      // Update gps location state with cluster merges and removals
       for merged in clustersUpdate.merged {
         gpsLocationState.handleMerge(merged: merged)
         placeMerges.append((merged.updated.id, merged.removed.id))
@@ -354,30 +373,11 @@ public class SetSDK {
         // TODO: write a getParent method on Clusters
         if let parentId = added.predictedParent,
            let parent = placesSketch.find(byId: parentId) {
-          gpsLocationState.update(withEvent: event, onPlace: parent)
+          gpsLocationState.update(withEvent: event, cluster: parent)
         } else {
-          gpsLocationState.update(withEvent: event, onPlace: added)
+          gpsLocationState.update(withEvent: event, cluster: added)
         }
       }
-
-      // Update wifi locations with place merges and removals
-      wifiLocationsMerge = SketchUpdate.merge(
-        placeMerges.map { merge in
-          return wifiLocations.merge(merge.updated, withId: merge.removed)
-        }
-      )
-      wifiLocationsRemoval = SketchUpdate.merge(
-        placeRemovals.map { id in
-          return wifiLocations.remove(byAssociation: id)
-        }
-      )
-
-//      switch event.action {
-//      case .arrive(let time): break
-//
-//      case .depart(let arrivalTime, let departureTime):
-//
-//      }
 
     case .gpsRoute(let point):
       break
@@ -387,214 +387,189 @@ public class SetSDK {
       break
     }
 
-    //---------- Handle stream data updates ----------//
+    // Update wifi locations with place merges and removals
+    let wifiLocationsMerge = placeMerges.map { merge in
+      return wifiLocations.merge(merge.updated, withId: merge.removed)
+    }
+    let wifiLocationsRemoval = placeRemovals.map { id in
+      return wifiLocations.remove(byAssociation: id)
+    }
 
     // Manually "trigger" a wifi visit event
-    let wifiVisit = wifiVisits.update(withRecord: tick.wifiRecord)
+    if let wifiVisit = wifiVisits.update(withRecord: tick.wifiRecord) {
 
-    // Update wifi pairs
-    let wifiLocationsPairing: SketchUpdate<WifiLocation> = wifiLocations.pair(records: wifiVisits.detectedPair)
-    placeMerges.append(contentsOf: wifiLocationsPairing.merged.map { ($0.updated.id, $0.removed.id) })
-    placeRemovals.append(contentsOf: wifiLocationsPairing.removed.map { $0.id })
-
-    // Update wifi locations
-    var wifiLocationsUpdate = SketchUpdate<WifiLocation>()
-    var wifiLocationsAssociation = SketchUpdate<WifiLocation>()
-    if let wifiRecords = wifiVisits.records {
-
-      // Update gps location state via wifi location state
-      if gpsVisits.enabledVariable.value,
-         let wifiLocation = wifiLocations.find(byBSSID: wifiRecords.arrival.bssid),
-         let wifiLocationPlaceId = wifiLocation.clusterId, // our connected wifi has a gps location
-         let wifiLocationPlace = placesSketch.find(byId: wifiLocationPlaceId) { // our place is known
-        let event = gpsLocationState.arrivalVia(wifiRecord: wifiRecords.arrival, toPlace: wifiLocationPlace)
-        gpsLocationState.update(withEvent: event, onPlace: wifiLocationPlace)
-      }
-
-      // Add new wifi record to locations
-      wifiLocationsUpdate = wifiLocations.add(record: wifiRecords.latest)
-      for merge in wifiLocationsUpdate.merged {
-        wifiLocationState.handleMerge(merge)
-        placeMerges.append((merge.updated.id, merge.removed.id))
-      }
-      for removed in wifiLocationsUpdate.removed {
-        wifiLocationState.handleRemove(location: removed)
-        placeRemovals.append(removed.id)
-      }
-
-      // Update wifi locations with known cluster id from gps locations
-      if case .place(let known, _, _) = gpsLocationState.currentState,
-         let wifiRecord = tick.wifiRecord {
-        wifiLocationsAssociation = wifiLocations.add(clusterId: known.id, wifi: wifiRecord)
-        for merge in wifiLocationsAssociation.merged {
-          wifiLocationState.handleMerge(merge)
+      switch wifiVisit.action {
+      case .arrive:
+        // Save segment summary
+        if !gpsVisits.enabledVariable.value {
+          tripSummary = wifiLocationState.completedTrip?.summary
         }
-        for removed in wifiLocationsAssociation.removed {
+
+        // Convert wifi arrival event to gps arrival event
+        // TODO: Make helper methods for getting a cluster from wifiVisit and other similar verbose lookups
+        if gpsVisits.enabledVariable.value,
+           let wifiLocation = wifiLocations.find(byBSSID: wifiVisit.bssid),
+           let wifiLocationClusterId = wifiLocation.clusterId,
+           let wifiLocationCluster = placesSketch.find(byId: wifiLocationClusterId) {
+          let event = GPSVisitEvent.from(wifiVisitEvent: wifiVisit, cluster: wifiLocationCluster)
+          gpsLocationState.update(withEvent: event, cluster: wifiLocationCluster)
+        }
+
+        // Update wifi pairs
+        let wifiLocationsPairing = wifiLocations.pair(records: wifiVisits.detectedPair)
+        placeMerges.append(contentsOf: wifiLocationsPairing.merged.map { ($0.updated.id, $0.removed.id) })
+        placeRemovals.append(contentsOf: wifiLocationsPairing.removed.map { $0.id })
+
+        // Update wifi locations
+        let wifiLocationsUpdate = wifiLocations.add(event: wifiVisit)
+
+        // Update wifi location state with wifi location merges and removals
+        for merge in wifiLocationsUpdate.merged {
+          wifiLocationState.handleMerge(merge)
+          placeMerges.append((merge.updated.id, merge.removed.id))
+        }
+        for removed in wifiLocationsUpdate.removed {
           wifiLocationState.handleRemove(location: removed)
+          placeRemovals.append(removed.id)
+        }
+
+        // Update wifi locations with known cluster id from gps locations
+        if case .place(let known, _, _) = gpsLocationState.currentState,
+           let wifiRecord = tick.wifiRecord {
+          let wifiLocationsAssociation = wifiLocations.add(clusterId: known.id, record: wifiRecord)
+
+          // Update wifi location state with the association merges and removals
+          for merge in wifiLocationsAssociation.merged {
+            wifiLocationState.handleMerge(merge)
+          }
+          for removed in wifiLocationsAssociation.removed {
+            wifiLocationState.handleRemove(location: removed)
+          }
+        }
+
+      case .depart:
+        // Save segment summary
+        if !gpsVisits.enabledVariable.value {
+          dwellSummary = wifiLocationState.completedDwell?.summary
         }
       }
     }
 
     // Handle downstream sketch merges
-    let labelsMerge: SketchUpdate<Label> = SketchUpdate.merge(
-      placeMerges.map { merge in
-        return labelsSketch.merge(merge.updated, withId: merge.removed)
-      }
-    )
-    let checkInMerge: (SketchUpdate<Histogram>, SketchUpdate<Bin>) = SketchUpdate.merge(
-      placeMerges.map { merge in
-        return checkInSketch.merge(merge.updated, withId: merge.removed)
-      }
-    )
-    let checkOutMerge: (SketchUpdate<Histogram>, SketchUpdate<Bin>) = SketchUpdate.merge(
-      placeMerges.map { merge in
-        return checkOutSketch.merge(merge.updated, withId: merge.removed)
-      }
-    )
-    let weekDayMerge: (SketchUpdate<Histogram>, SketchUpdate<Bin>) = SketchUpdate.merge(
-      placeMerges.map { merge in
-        return weekDaySketch.merge(merge.updated, withId: merge.removed)
-      }
-    )
-    let dwellTimesMerge: (SketchUpdate<Histogram>, SketchUpdate<Bin>) = SketchUpdate.merge(
-      placeMerges.map { merge in
-        return dwellTimesSketch.merge(merge.updated, withId: merge.removed)
-      }
-    )
-    let transitionsMerge: SketchUpdate<Transition> = SketchUpdate.merge(
-      placeMerges.map { merge in
-        return transitionsSketch.merge(merge.updated, with: merge.removed)
-      }
-    )
-    let occurrencesMerge: (SketchUpdate<Histogram>, SketchUpdate<Bin>) = SketchUpdate.merge(
-      placeMerges.map { merge in
-        return occurrencesSketch.merge(merge.updated, withId: merge.removed)
-      }
-    )
-    let homeCycleMerge: SketchUpdate<Cycle> = SketchUpdate.merge(
-      placeMerges.map { merge in
-        return homeCyclesSketch.merge(merge.updated, withId: merge.removed)
-      }
-    )
-    let workCycleMerge: SketchUpdate<Cycle> = SketchUpdate.merge(
-      placeMerges.map { merge in
-        return workCyclesSketch.merge(merge.updated, withId: merge.removed)
-      }
-    )
+    let labelsMerges = placeMerges.map { merge in
+      return labelsSketch.merge(merge.updated, withId: merge.removed)
+    }
+    let checkInMerges = placeMerges.map { merge in
+      return checkInSketch.merge(merge.updated, withId: merge.removed)
+    }
+    let checkOutMerges = placeMerges.map { merge in
+      return checkOutSketch.merge(merge.updated, withId: merge.removed)
+    }
+    let weekDayMerges = placeMerges.map { merge in
+      return weekDaySketch.merge(merge.updated, withId: merge.removed)
+    }
+    let dwellTimesMerges = placeMerges.map { merge in
+      return dwellTimesSketch.merge(merge.updated, withId: merge.removed)
+    }
+    let transitionsMerges = placeMerges.map { merge in
+      return transitionsSketch.merge(merge.updated, withId: merge.removed)
+    }
+    let durationsMerges = SketchUpdate.merge(transitionsMerges).merged.map { merge in
+      return durationsSketch.merge(merge.updated.id, withId: merge.removed.id)
+    }
+    let occurrencesMerges = placeMerges.map { merge in
+      return occurrencesSketch.merge(merge.updated, withId: merge.removed)
+    }
+    let homeCycleMerges = placeMerges.map { merge in
+      return homeCyclesSketch.merge(merge.updated, withId: merge.removed)
+    }
+    let workCycleMerges = placeMerges.map { merge in
+      return workCyclesSketch.merge(merge.updated, withId: merge.removed)
+    }
 
     // Handle downstream sketch removals
-    let labelsRemoval: SketchUpdate<Label> = SketchUpdate.merge(
-      placeRemovals.map { id in
-        return labelsSketch.remove(byAssociation: id)
-      }
-    )
-    let checkInRemoval: (SketchUpdate<Histogram>, SketchUpdate<Bin>) = SketchUpdate.merge(
-      placeRemovals.map { id in
-        return checkInSketch.remove(byAssociation: id)
-      }
-    )
-    let checkOutRemoval: (SketchUpdate<Histogram>, SketchUpdate<Bin>) = SketchUpdate.merge(
-      placeRemovals.map { id in
-        return checkOutSketch.remove(byAssociation: id)
-      }
-    )
-    let weekDayRemoval: (SketchUpdate<Histogram>, SketchUpdate<Bin>) = SketchUpdate.merge(
-      placeRemovals.map { id in
-        return weekDaySketch.remove(byAssociation: id)
-      }
-    )
-    let dwellTimesRemoval: (SketchUpdate<Histogram>, SketchUpdate<Bin>) = SketchUpdate.merge(
-      placeRemovals.map { id in
-        return dwellTimesSketch.remove(byAssociation: id)
-      }
-    )
-    let transitionsRemoval: SketchUpdate<Transition> = SketchUpdate.merge(
-      placeRemovals.map { id in
-        return transitionsSketch.remove(id)
-      }
-    )
-    let occurrencesRemoval: (SketchUpdate<Histogram>, SketchUpdate<Bin>) = SketchUpdate.merge(
-      placeRemovals.map { id in
-        return occurrencesSketch.remove(byAssociation: id)
-      }
-    )
-    let homeCycleRemoval: SketchUpdate<Cycle> = SketchUpdate.merge(
-      placeRemovals.map { id in
-        return homeCyclesSketch.remove(byAssociation: id)
-      }
-    )
-    let workCycleRemoval: SketchUpdate<Cycle> = SketchUpdate.merge(
-      placeRemovals.map { id in
-        return workCyclesSketch.remove(byAssociation: id)
-      }
-    )
-
-    // Get active dwell and trip summaries from gps or wifi location state
-    // when a visit event is present
-    var dwellSummary: DwellSummary?
-    var tripSummary: TripSummary?
-    if let gpsVisit = gpsVisit {
-      switch gpsVisit.action {
-      case .arrive:
-        tripSummary = gpsLocationState.completedTrip?.summary
-      case .depart:
-        dwellSummary = gpsLocationState.completedDwell?.summary
-      }
-    } else if let wifiVisit = wifiVisit, !gpsVisits.enabledVariable.value {
-      switch wifiVisit.action {
-      case .arrive:
-        tripSummary = wifiLocationState.completedTrip?.summary
-      case .depart:
-        dwellSummary = wifiLocationState.completedDwell?.summary
-      }
+    let labelsRemovals = placeRemovals.map { id in
+      return labelsSketch.remove(byAssociation: id)
+    }
+    let checkInRemovals = placeRemovals.map { id in
+      return checkInSketch.remove(byAssociation: id)
+    }
+    let checkOutRemovals = placeRemovals.map { id in
+      return checkOutSketch.remove(byAssociation: id)
+    }
+    let weekDayRemovals = placeRemovals.map { id in
+      return weekDaySketch.remove(byAssociation: id)
+    }
+    let dwellTimesRemovals = placeRemovals.map { id in
+      return dwellTimesSketch.remove(byAssociation: id)
+    }
+    let transitionsRemovals = placeRemovals.map { id in
+      return transitionsSketch.remove(id)
+    }
+    let durationsRemovals = SketchUpdate.merge(transitionsRemovals).removed.map { transition in
+      return durationsSketch.remove(byAssociation: transition.id)
+    }
+    let occurrencesRemovals = placeRemovals.map { id in
+      return occurrencesSketch.remove(byAssociation: id)
+    }
+    let homeCycleRemovals = placeRemovals.map { id in
+      return homeCyclesSketch.remove(byAssociation: id)
+    }
+    let workCycleRemovals = placeRemovals.map { id in
+      return workCyclesSketch.remove(byAssociation: id)
     }
 
     // Update sketches based on a dwell summary
     if let dwellSummary = dwellSummary {
 
-      let checkOutAddition: (SketchUpdate<Histogram>, SketchUpdate<Bin>) =
-        checkOutSketch.add(OccurrencesInput(id: dwellSummary.placeId,
-                                            date: dwellSummary.endTimestamp,
-                                            type: .checkouts))
+      let checkOutAdditions = checkOutSketch.add(OccurrencesInput(id: dwellSummary.placeId,
+                                                                  date: dwellSummary.endTimestamp,
+                                                                  type: .checkouts))
+      let dwellTimeAdditions = dwellTimesSketch.add(DurationsInput(id: dwellSummary.placeId,
+                                                                   duration: dwellSummary.duration,
+                                                                   type: .dwelltimes))
 
-      let dwellTimeAddition: (SketchUpdate<Histogram>, SketchUpdate<Bin>) =
-        dwellTimesSketch.add(DurationsInput(id: dwellSummary.placeId,
-                                            duration: dwellSummary.duration,
-                                            type: .dwelltimes))
-
+      // TODO: Move somewhere?
       let upper = Int(dwellSummary.duration / 300.0) > 0 ? Int(dwellSummary.duration / 300.0) : 0
       let every5Minutes = 0..<upper
-      let occurrencesAdditions: [(SketchUpdate<Histogram>, SketchUpdate<Bin>)] =
-        every5Minutes.map { fiveMinutes -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) in
-          let date = dwellSummary.beginTimestamp.addingTimeInterval(TimeInterval(300 * fiveMinutes))
-          let input = OccurrencesInput(id: dwellSummary.placeId, date: date, type: .occurrences)
-          return occurrencesSketch.add(input)
-        }
-      let occurrencesAddition: (SketchUpdate<Histogram>, SketchUpdate<Bin>) =
-        SketchUpdate.merge(occurrencesAdditions)
+      let occurrencesAdditions = every5Minutes.map { fiveMinutes -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) in
+        let date = dwellSummary.beginTimestamp.addingTimeInterval(TimeInterval(300 * fiveMinutes))
+        let input = OccurrencesInput(id: dwellSummary.placeId, date: date, type: .occurrences)
+        return occurrencesSketch.add(input)
+      }
     }
 
     // Update sketches based on a trip summary
     if let tripSummary = tripSummary {
 
-      let weekDayAddition: (SketchUpdate<Histogram>, SketchUpdate<Bin>) =
-        weekDaySketch.add(OccurrencesInput(id: tripSummary.rightId,
-                                           date: tripSummary.rightStart,
-                                           type: .weekdays))
-
-      let checkInAddition: (SketchUpdate<Histogram>, SketchUpdate<Bin>) =
-        checkInSketch.add(OccurrencesInput(id: tripSummary.rightId,
-                                           date: tripSummary.rightStart,
-                                           type: .checkins))
-
+      let weekDayAdditions = weekDaySketch.add(OccurrencesInput(id: tripSummary.rightId,
+                                                                date: tripSummary.rightStart,
+                                                                type: .weekdays))
+      let checkInAdditions = checkInSketch.add(OccurrencesInput(id: tripSummary.rightId,
+                                                                date: tripSummary.rightStart,
+                                                                type: .checkins))
       if let dwellDuration = tripSummary.dwellDuration {
-        let transitionsAddition: SketchUpdate<Transition> =
-          transitionsSketch.add(TransitionsInput(leftId: tripSummary.leftId,
-                                                 rightId: tripSummary.rightId,
-                                                 value: dwellDuration,
-                                                 between: tripSummary.tripDuration,
-                                                 created: tripSummary.rightStart))
+        let transitionsAdditions = transitionsSketch.add(TransitionsInput(leftId: tripSummary.leftId,
+                                                                          rightId: tripSummary.rightId,
+                                                                          value: dwellDuration,
+                                                                          between: tripSummary.tripDuration,
+                                                                          created: tripSummary.rightStart))
+        let durationsMerges = transitionsAdditions.merged.map { merge in
+          return durationsSketch.merge(merge.updated.id, withId: merge.removed.id)
+        }
+        let durationsRemovals = transitionsAdditions.removed.map { transition in
+          return durationsSketch.remove(byAssociation: transition.id)
+        }
+        let durationsAdditions = transitionsAdditions.added.map { transition in
+          return durationsSketch.add(DurationsInput(id: transition.id,
+                                                    duration: transition.value,
+                                                    type: .durations))
+        }
       }
+
+      // Update cycles
+      let homeCycleAdditions = homeCyclesSketch.add(tripSummary)
+      let workCycleAdditions = workCyclesSketch.add(tripSummary)
     }
 
   }
@@ -864,23 +839,23 @@ public class SetSDK {
 //      .share()
 
     // 🍁 Maintain the durations sketch
-    let durationsUpdates = transitionsUpdates
-      .updateSketch(durations: durationsSketch)
-      .share()
+//    let durationsUpdates = transitionsUpdates
+//      .updateSketch(durations: durationsSketch)
+//      .share()
 
     // 🍁 Feed departure into the net as a correction
-    // TODO: Validate from wifi dwell too?
-    let durationNeuralNetValidations = locationState.completedDwells
-      .validate(net: durationNeuralNet)
-      .share()
+//    // TODO: Validate from wifi dwell too?
+//    let durationNeuralNetValidations = locationState.completedDwells
+//      .validate(net: durationNeuralNet)
+//      .share()
 
-    let homeUpdates = homeWorkNeuralNet.state.asObservable()
-      .updateHome(labels: labelsSketch)
-      .share()
-
-    let workUpdates = homeWorkNeuralNet.state.asObservable()
-      .updateWork(labels: labelsSketch)
-      .share()
+//    let homeUpdates = homeWorkNeuralNet.state.asObservable()
+//      .updateHome(labels: labelsSketch)
+//      .share()
+//
+//    let workUpdates = homeWorkNeuralNet.state.asObservable()
+//      .updateWork(labels: labelsSketch)
+//      .share()
 
 //    let labelUpdates = Observable.of(homeUpdates, workUpdates)
 //      .merge()
@@ -906,21 +881,20 @@ public class SetSDK {
 //      .syncRemovals(to: workCyclesSketch)
 //      .share()
 
-    // Updates the initialAssociation (home) of the Cycles
-    let homeCycleHomeUpdates = homeWorkNeuralNet.state.asObservable()
-      .updateHome(cycles: homeCyclesSketch)
-      .share()
-    // TODO: During Eero trial, we never want to overwrite my preset work location
-    //    let workCycleWorkUpdates = homeWorkNeuralNet.state.asObservable()
-    //      .updateWork(cycles: workCyclesSketch)
+//    // Updates the initialAssociation (home) of the Cycles
+//    let homeCycleHomeUpdates = homeWorkNeuralNet.state.asObservable()
+//      .updateHome(cycles: homeCyclesSketch)
+//      .share()
+//    let workCycleWorkUpdates = homeWorkNeuralNet.state.asObservable()
+//      .updateWork(cycles: workCyclesSketch)
 
-    // Additions come from known TripSummaries
-    let homeCycleAdditions = genericTrips
-      .updateSketch(cycles: homeCyclesSketch, places: placesSketch)
-      .share()
-    let workCycleAdditions = genericTrips
-      .updateSketch(cycles: workCyclesSketch, places: placesSketch)
-      .share()
+//    // Additions come from known TripSummaries
+//    let homeCycleAdditions = genericTrips
+//      .updateSketch(cycles: homeCyclesSketch, places: placesSketch)
+//      .share()
+//    let workCycleAdditions = genericTrips
+//      .updateSketch(cycles: workCyclesSketch, places: placesSketch)
+//      .share()
 
     // Here are all our SketchUpdates
 //    let homeCycleUpdates = Observable.of(homeCycleMerges, homeCycleRemovals, homeCycleHomeUpdates, homeCycleAdditions)
@@ -933,7 +907,7 @@ public class SetSDK {
 
     // 🍁
     // Captures updates from custom Tracked events
-    let customEventsUpdates = customEventsSketch.sketchUpdates.share()
+//    let customEventsUpdates = customEventsSketch.sketchUpdates.share()
 
 //    let allLeaves = [
 //      placesUpdates.map { _ in () },

@@ -5,4 +5,3 @@ extension Variable where Element == SketchUpdate<InterpreterLog>? {
         return self.asObservable().filter { $0 != nil }.map { $0! }.share()
     }
 }
-

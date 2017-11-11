@@ -208,7 +208,7 @@ internal final class Transitions: Sketch {
    
    - Returns: Transition sketch update
    */
-  func merge(_ stateA: String, with stateB: String) -> SketchUpdate<Transition> {
+  func merge(_ stateA: String, withId stateB: String) -> SketchUpdate<Transition> {
     var update = SketchUpdate<Transition>()
     // remove self-to-self matches
     let selfself = transitions.filter { transition in

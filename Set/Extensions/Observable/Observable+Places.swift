@@ -1,22 +1,22 @@
-import Foundation
-import CoreLocation
-
-extension ObservableType where Self.E == GPSPoint {
-  func updateSketch(places placesSketch: Clusters) -> Observable<SketchUpdate<Cluster>> {
-    return self
-      .map { point in
-        return ClustersInput(
-          x: point.location.coordinate.longitude,
-          y: point.location.coordinate.latitude,
-          date: point.location.timestamp,
-          errorCovariance: 15.0
-        )
-      }
-      .flatMap { placesInput in
-        return placesSketch.add(placesInput)
-      }
-  }
-}
+//import Foundation
+//import CoreLocation
+//
+//extension ObservableType where Self.E == GPSPoint {
+//  func updateSketch(places placesSketch: Clusters) -> Observable<SketchUpdate<Cluster>> {
+//    return self
+//      .map { point in
+//        return ClustersInput(
+//          x: point.location.coordinate.longitude,
+//          y: point.location.coordinate.latitude,
+//          date: point.location.timestamp,
+//          errorCovariance: 15.0
+//        )
+//      }
+//      .flatMap { placesInput in
+//        return placesSketch.add(placesInput)
+//      }
+//  }
+//}
 
 //extension ObservableType where Self.E == GPSVisitEvent {
 //  func updateSketch(places placesSketch: Clusters) -> Observable<SketchUpdate<Cluster>> {
