@@ -141,7 +141,6 @@ public class SetSDK {
   internal var dwellTimesSketch: Durations!
   internal var checkOutSketch: Occurrences!
   internal var checkInSketch: Occurrences!
-  internal var transitionLogsSketch: TransitionLogs!
   internal var labelsSketch: Labels!
 
   internal var homeCyclesSketch: Cycles!
@@ -159,6 +158,9 @@ public class SetSDK {
 
   internal var contextManager: ContextManager!
 
+  internal var realm: Realm!
+  internal var realmMapper: RealmMapper!
+
   internal let pendingDeviceToken: Variable<String?> = Variable(nil)
   internal let userName: Variable<String?> = Variable(nil)
   internal let latestUserInfo: Variable<UserInfo> = Variable(UserInfo())
@@ -167,8 +169,6 @@ public class SetSDK {
   internal let homeCycleUpdated: Variable<Void> = Variable(())
   internal let workCycleUpdated: Variable<Void> = Variable(())
   internal let locationEnabled = Variable(false)
-
-  internal var realm: Variable<Realm?> = Variable(nil)
 
   internal var disposeBag = DisposeBag()
 
@@ -248,7 +248,7 @@ public class SetSDK {
     self.apiClient = SetAPIClient(configuration: configuration)
     
     do {
-      realm.value = try Realm(configuration: configuration.realmConfig)
+      realm = try Realm(configuration: configuration.realmConfig)
     } catch {
       completion(.internalError)
       running = false
@@ -256,12 +256,13 @@ public class SetSDK {
     }
 
     if configuration.resetRealm {
-      try! realm.value?.write {
-        realm.value?.deleteAll()
+      try! realm.write {
+        realm.deleteAll()
       }
     }
 
-    TokenData.initialize(realm: realm.value!)
+    TokenData.initialize(realm: realm)
+    realmMapper = RealmMapper(realm: realm, persistant: configuration.usePersistence)
 
     let clientToken = TokenData.instance.tokenForScope(.client)
     let clientRegistration: Observable<Token>
@@ -315,7 +316,8 @@ public class SetSDK {
     updatables.removeAll()
     gpsVisits.stop()
     gpsRouteManager.stop()
-    realm.value = nil
+    realm = nil
+    realmMapper = nil
     configuration = nil
     apiClient = nil
     featureManager = nil
@@ -357,6 +359,7 @@ public class SetSDK {
 
       // Update places
       let clustersUpdate = placesSketch.add(event: event)
+      realmMapper.write(clustersUpdate)
 
       // Update gps location state with cluster merges and removals
       for merged in clustersUpdate.merged {
@@ -378,6 +381,7 @@ public class SetSDK {
           gpsLocationState.update(withEvent: event, cluster: added)
         }
       }
+      realmMapper.write(gpsLocationState.currentState)
 
     case .gpsRoute(let point):
       break
@@ -391,9 +395,11 @@ public class SetSDK {
     let wifiLocationsMerge = placeMerges.map { merge in
       return wifiLocations.merge(merge.updated, withId: merge.removed)
     }
+    realmMapper.write(wifiLocationsMerge)
     let wifiLocationsRemoval = placeRemovals.map { id in
       return wifiLocations.remove(byAssociation: id)
     }
+    realmMapper.write(wifiLocationsRemoval)
 
     // Manually "trigger" a wifi visit event
     if let wifiVisit = wifiVisits.update(withRecord: tick.wifiRecord) {
@@ -417,11 +423,13 @@ public class SetSDK {
 
         // Update wifi pairs
         let wifiLocationsPairing = wifiLocations.pair(records: wifiVisits.detectedPair)
+        realmMapper.write(wifiLocationsPairing)
         placeMerges.append(contentsOf: wifiLocationsPairing.merged.map { ($0.updated.id, $0.removed.id) })
         placeRemovals.append(contentsOf: wifiLocationsPairing.removed.map { $0.id })
 
         // Update wifi locations
         let wifiLocationsUpdate = wifiLocations.add(event: wifiVisit)
+        realmMapper.write(wifiLocationsUpdate)
 
         // Update wifi location state with wifi location merges and removals
         for merge in wifiLocationsUpdate.merged {
@@ -437,6 +445,7 @@ public class SetSDK {
         if case .place(let known, _, _) = gpsLocationState.currentState,
            let wifiRecord = tick.wifiRecord {
           let wifiLocationsAssociation = wifiLocations.add(clusterId: known.id, record: wifiRecord)
+          realmMapper.write(wifiLocationsAssociation)
 
           // Update wifi location state with the association merges and removals
           for merge in wifiLocationsAssociation.merged {
@@ -459,65 +468,85 @@ public class SetSDK {
     let labelsMerges = placeMerges.map { merge in
       return labelsSketch.merge(merge.updated, withId: merge.removed)
     }
+    realmMapper.write(labelsMerges)
     let checkInMerges = placeMerges.map { merge in
       return checkInSketch.merge(merge.updated, withId: merge.removed)
     }
+    realmMapper.write(checkInMerges)
     let checkOutMerges = placeMerges.map { merge in
       return checkOutSketch.merge(merge.updated, withId: merge.removed)
     }
+    realmMapper.write(checkOutMerges)
     let weekDayMerges = placeMerges.map { merge in
       return weekDaySketch.merge(merge.updated, withId: merge.removed)
     }
+    realmMapper.write(weekDayMerges)
     let dwellTimesMerges = placeMerges.map { merge in
       return dwellTimesSketch.merge(merge.updated, withId: merge.removed)
     }
+    realmMapper.write(dwellTimesMerges)
     let transitionsMerges = placeMerges.map { merge in
       return transitionsSketch.merge(merge.updated, withId: merge.removed)
     }
+    realmMapper.write(transitionsMerges)
     let durationsMerges = SketchUpdate.merge(transitionsMerges).merged.map { merge in
       return durationsSketch.merge(merge.updated.id, withId: merge.removed.id)
     }
+    realmMapper.write(durationsMerges)
     let occurrencesMerges = placeMerges.map { merge in
       return occurrencesSketch.merge(merge.updated, withId: merge.removed)
     }
+    realmMapper.write(occurrencesMerges)
     let homeCycleMerges = placeMerges.map { merge in
       return homeCyclesSketch.merge(merge.updated, withId: merge.removed)
     }
+    realmMapper.write(homeCycleMerges)
     let workCycleMerges = placeMerges.map { merge in
       return workCyclesSketch.merge(merge.updated, withId: merge.removed)
     }
+    realmMapper.write(workCycleMerges)
 
     // Handle downstream sketch removals
     let labelsRemovals = placeRemovals.map { id in
       return labelsSketch.remove(byAssociation: id)
     }
+    realmMapper.write(labelsRemovals)
     let checkInRemovals = placeRemovals.map { id in
       return checkInSketch.remove(byAssociation: id)
     }
+    realmMapper.write(checkInRemovals)
     let checkOutRemovals = placeRemovals.map { id in
       return checkOutSketch.remove(byAssociation: id)
     }
+    realmMapper.write(checkOutRemovals)
     let weekDayRemovals = placeRemovals.map { id in
       return weekDaySketch.remove(byAssociation: id)
     }
+    realmMapper.write(weekDayRemovals)
     let dwellTimesRemovals = placeRemovals.map { id in
       return dwellTimesSketch.remove(byAssociation: id)
     }
+    realmMapper.write(dwellTimesRemovals)
     let transitionsRemovals = placeRemovals.map { id in
       return transitionsSketch.remove(id)
     }
+    realmMapper.write(transitionsRemovals)
     let durationsRemovals = SketchUpdate.merge(transitionsRemovals).removed.map { transition in
       return durationsSketch.remove(byAssociation: transition.id)
     }
+    realmMapper.write(durationsRemovals)
     let occurrencesRemovals = placeRemovals.map { id in
       return occurrencesSketch.remove(byAssociation: id)
     }
+    realmMapper.write(occurrencesRemovals)
     let homeCycleRemovals = placeRemovals.map { id in
       return homeCyclesSketch.remove(byAssociation: id)
     }
+    realmMapper.write(homeCycleRemovals)
     let workCycleRemovals = placeRemovals.map { id in
       return workCyclesSketch.remove(byAssociation: id)
     }
+    realmMapper.write(workCycleRemovals)
 
     // Update sketches based on a dwell summary
     if let dwellSummary = dwellSummary {
@@ -525,9 +554,11 @@ public class SetSDK {
       let checkOutAdditions = checkOutSketch.add(OccurrencesInput(id: dwellSummary.placeId,
                                                                   date: dwellSummary.endTimestamp,
                                                                   type: .checkouts))
+      realmMapper.write(checkOutAdditions)
       let dwellTimeAdditions = dwellTimesSketch.add(DurationsInput(id: dwellSummary.placeId,
                                                                    duration: dwellSummary.duration,
                                                                    type: .dwelltimes))
+      realmMapper.write(dwellTimeAdditions)
 
       // TODO: Move somewhere?
       let upper = Int(dwellSummary.duration / 300.0) > 0 ? Int(dwellSummary.duration / 300.0) : 0
@@ -537,6 +568,7 @@ public class SetSDK {
         let input = OccurrencesInput(id: dwellSummary.placeId, date: date, type: .occurrences)
         return occurrencesSketch.add(input)
       }
+      realmMapper.write(occurrencesAdditions)
     }
 
     // Update sketches based on a trip summary
@@ -545,31 +577,39 @@ public class SetSDK {
       let weekDayAdditions = weekDaySketch.add(OccurrencesInput(id: tripSummary.rightId,
                                                                 date: tripSummary.rightStart,
                                                                 type: .weekdays))
+      realmMapper.write(weekDayAdditions)
       let checkInAdditions = checkInSketch.add(OccurrencesInput(id: tripSummary.rightId,
                                                                 date: tripSummary.rightStart,
                                                                 type: .checkins))
+      realmMapper.write(checkInAdditions)
       if let dwellDuration = tripSummary.dwellDuration {
         let transitionsAdditions = transitionsSketch.add(TransitionsInput(leftId: tripSummary.leftId,
                                                                           rightId: tripSummary.rightId,
                                                                           value: dwellDuration,
                                                                           between: tripSummary.tripDuration,
                                                                           created: tripSummary.rightStart))
+        realmMapper.write(transitionsAdditions)
         let durationsMerges = transitionsAdditions.merged.map { merge in
           return durationsSketch.merge(merge.updated.id, withId: merge.removed.id)
         }
+        realmMapper.write(durationsMerges)
         let durationsRemovals = transitionsAdditions.removed.map { transition in
           return durationsSketch.remove(byAssociation: transition.id)
         }
+        realmMapper.write(durationsRemovals)
         let durationsAdditions = transitionsAdditions.added.map { transition in
           return durationsSketch.add(DurationsInput(id: transition.id,
                                                     duration: transition.value,
                                                     type: .durations))
         }
+        realmMapper.write(durationsAdditions)
       }
 
       // Update cycles
       let homeCycleAdditions = homeCyclesSketch.add(tripSummary)
+      realmMapper.write(homeCycleAdditions)
       let workCycleAdditions = workCyclesSketch.add(tripSummary)
+      realmMapper.write(workCycleAdditions)
     }
 
   }
@@ -936,120 +976,119 @@ public class SetSDK {
 
     if configuration.usePersistence {
 
-      let realm = self.realm.value! // TODO: Remove this
-
       // Subscribe database writers to the components we are interested in persisting
       //--------------------------------------------------------------------------------------
-      let mapper = RealmMapper(realm: realm)
+//      let mapper = RealmMapper(realm: realm)
 
       // Persist user info to local storage
-      latestUserInfo.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      latestUserInfo.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist wifi visit state to local storage
-      configuration.wifiVisitsProvider.arrivalWifiRecord.asObservable()
-        .filter { $0 != nil }.map { $0! }
-        .subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      configuration.wifiVisitsProvider.latestWifiRecord.asObservable()
-        .filter { $0 != nil }.map { $0! }
-        .subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      configuration.wifiVisitsProvider.latestWifiRecord.asObservable()
-        .filter { $0 == nil }
-        .subscribe(onNext: { _ in
-          // Anytime latestWifiRecord goes nil, it will also drop any stored arrival
-          try! mapper.realm.write {
-            mapper.realm.delete(mapper.realm.objects(RealmWifiRecord.self))
-          }
-        }).addDisposableTo(disposeBag)
+//      configuration.wifiVisitsProvider.arrivalWifiRecord.asObservable()
+//        .filter { $0 != nil }.map { $0! }
+//        .subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      configuration.wifiVisitsProvider.latestWifiRecord.asObservable()
+//        .filter { $0 != nil }.map { $0! }
+//        .subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      configuration.wifiVisitsProvider.latestWifiRecord.asObservable()
+//        .filter { $0 == nil }
+//        .subscribe(onNext: { _ in
+    //TODO: don't forget to handle dropping arrival
+//          // Anytime latestWifiRecord goes nil, it will also drop any stored arrival
+//          try! mapper.realm.write {
+//            mapper.realm.delete(mapper.realm.objects(RealmWifiRecord.self))
+//          }
+//        }).addDisposableTo(disposeBag)
 
       // Persist place updates to local storage
-      placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-
-      // Persist wifiLocations
-      wifiLocationUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      wifiLocationSyncs.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-
-      // Persist location state (LocationState.State)
-      locationState.currentState.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      // Persist location state (LocationState.State)
-      wifiLocationState.currentState.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//
+//      // Persist wifiLocations
+//      wifiLocationUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      wifiLocationSyncs.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//
+//      // Persist location state (LocationState.State)
+//      locationState.currentState.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      // Persist location state (LocationState.State)
+//      wifiLocationState.currentState.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist histogram updates to local storage
-      checkInUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      checkOutUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      weekDayUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      dwellTimeUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      occurrencesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-
-      // Persist transitions data
-      transitionsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      checkInUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      checkOutUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      weekDayUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      dwellTimeUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      occurrencesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//
+//      // Persist transitions data
+//      transitionsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist net updates to local storage
-      durationNeuralNet.layerData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      durationNeuralNet.optimizerData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      durationNeuralNet.updates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      durationNeuralNet.layerData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      durationNeuralNet.optimizerData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      durationNeuralNet.updates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist labels
-      labelsSketchUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      labelsSketchUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist cycles
-      homeCycleUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      workCycleUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      homeCycleUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      workCycleUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist custom events data
-      customEventsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      customEventsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist event context states to local storage
-      eventContextInterpreter.contextData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      eventContextInterpreter.contextData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Persist context data to local storage
-      contextManager.state.collection.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      contextManager.handlerUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      contextManager.remoteEvents.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      contextManager.state.collection.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      contextManager.handlerUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+//      contextManager.remoteEvents.subscribe(mapper.writer()).addDisposableTo(disposeBag)
 
       // Subscribe sync writers to the sketches we are interested in persisting
       //--------------------------------------------------------------------------------------
-      let syncer = RealmSyncer(realm: realm)
-
-      // Refresh sketches that have a Persistable representation
-      syncer.refresh(actionsFor: Cluster.self)
-      syncer.refresh(actionsFor: WifiLocation.self)
+//      let syncer = RealmSyncer(realm: realm)
+//
+//      // Refresh sketches that have a Persistable representation
+//      syncer.refresh(actionsFor: Cluster.self)
+//      syncer.refresh(actionsFor: WifiLocation.self)
 
       // Persist sync actions to local storage
-      transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-      placesUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-      wifiLocationUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-      durationNeuralNet.logs.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-      homeWorkNeuralNet.logs.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-      passThroughInterpreter.logs.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+//      transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+//      placesUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+//      wifiLocationUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+//      durationNeuralNet.logs.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+//      homeWorkNeuralNet.logs.subscribe(syncer.writer()).addDisposableTo(disposeBag)
+//      passThroughInterpreter.logs.subscribe(syncer.writer()).addDisposableTo(disposeBag)
       // TODO: sync labels. Issue #225
       // labelsSketchUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
 
       // Subscribe upload writers to the streams we are interested in uploading
       // ONLY if we're running production, not replay!
       //--------------------------------------------------------------------------------------
-      if configuration.visitsProvider is Visits {
-        let persister = StreamPersister(realm: realm)
-
-        // Upload application state provider data (ApplicationStates)
-        configuration.applicationStateProvider.updates.subscribe(persister.writer()).addDisposableTo(disposeBag)
-
-        // Upload battery state provider data (BatteryStates)
-        configuration.batteryStateProvider.updates.subscribe(persister.writer()).addDisposableTo(disposeBag)
-
-        // Upload visits provider data (Points)
-        visitsEvents.toPoints().subscribe(persister.writer()).addDisposableTo(disposeBag)
-
-        // Upload route provider data (Points)
-        locationData.subscribe(persister.writer()).addDisposableTo(disposeBag)
-
-        // Upload wifi visits provider data (WifiVisitsEvents)
-        wifiVisitEvents.subscribe(persister.writer()).addDisposableTo(disposeBag)
-
-        // Upload activity record provider data (ActivityRecords)
-        configuration.activityRecordProvider.updates.observeOn(MainScheduler.instance)
-          .subscribe(persister.writer()).addDisposableTo(disposeBag)
-      }
+//      if configuration.visitsProvider is Visits {
+//        let persister = StreamPersister(realm: realm)
+//
+//        // Upload application state provider data (ApplicationStates)
+//        configuration.applicationStateProvider.updates.subscribe(persister.writer()).addDisposableTo(disposeBag)
+//
+//        // Upload battery state provider data (BatteryStates)
+//        configuration.batteryStateProvider.updates.subscribe(persister.writer()).addDisposableTo(disposeBag)
+//
+//        // Upload visits provider data (Points)
+//        visitsEvents.toPoints().subscribe(persister.writer()).addDisposableTo(disposeBag)
+//
+//        // Upload route provider data (Points)
+//        locationData.subscribe(persister.writer()).addDisposableTo(disposeBag)
+//
+//        // Upload wifi visits provider data (WifiVisitsEvents)
+//        wifiVisitEvents.subscribe(persister.writer()).addDisposableTo(disposeBag)
+//
+//        // Upload activity record provider data (ActivityRecords)
+//        configuration.activityRecordProvider.updates.observeOn(MainScheduler.instance)
+//          .subscribe(persister.writer()).addDisposableTo(disposeBag)
+//      }
     }
 
     // Feed some internal properties to expose data to the Dashboard app
@@ -1057,39 +1096,40 @@ public class SetSDK {
 
     // Bind a property representing the enabled status of the VisitsProvider so
     // other SDK components can simply access that state
-    configuration.visitsProvider.enabled
-      .bind(to: locationEnabled)
-      .disposed(by: disposeBag)
+    // TODO: do we need this?
+//    gpsVisits.enabled
+//      .bind(to: locationEnabled)
+//      .disposed(by: disposeBag)
 
     // Make places internally available
-    placesUpdates
-      .subscribe(onNext: { [weak self] update in
-        guard let `self` = self else { return }
-        self.places.value = (self.placesSketch.clusters, update)
-      })
-      .addDisposableTo(disposeBag)
+//    placesUpdates
+//      .subscribe(onNext: { [weak self] update in
+//        guard let `self` = self else { return }
+//        self.places.value = (self.placesSketch.clusters, update)
+//      })
+//      .addDisposableTo(disposeBag)
 
     // Expose latest transition
-    transitionsUpdates
-      .getLatest(current: latestTransition.value, places: placesSketch)
-      .subscribe(onNext: { [weak self] latest in
-        self?.latestTransition.value = latest
-      })
-      .addDisposableTo(disposeBag)
+//    transitionsUpdates
+//      .getLatest(current: latestTransition.value, places: placesSketch)
+//      .subscribe(onNext: { [weak self] latest in
+//        self?.latestTransition.value = latest
+//      })
+//      .addDisposableTo(disposeBag)
 
     // Expose ticks for home and work cycles so the Dashboard can refresh their counts
     // TODO: Remove this junk
-    homeCycleUpdates
-      .subscribe(onNext: { [weak self] _ in
-        self?.homeCycleUpdated.value = ()
-      })
-      .disposed(by: disposeBag)
-
-    workCycleUpdates
-      .subscribe(onNext: { [weak self] _ in
-        self?.workCycleUpdated.value = ()
-      })
-      .disposed(by: disposeBag)
+//    homeCycleUpdates
+//      .subscribe(onNext: { [weak self] _ in
+//        self?.homeCycleUpdated.value = ()
+//      })
+//      .disposed(by: disposeBag)
+//
+//    workCycleUpdates
+//      .subscribe(onNext: { [weak self] _ in
+//        self?.workCycleUpdated.value = ()
+//      })
+//      .disposed(by: disposeBag)
 
 //    // Add all Updatable things to updatables
 //    //--------------------------------------------------------------------------------------
@@ -1123,29 +1163,30 @@ public class SetSDK {
     //--------------------------------------------------------------------------------------
 
     // Send device token changes to the server
-    let deviceTokenUpdates = pendingDeviceToken.asObservable()
-    let userNameUpdates = userName.asObservable()
-    Observable.combineLatest(triggers, deviceTokenUpdates, userNameUpdates)
-      .filter { [weak self] _, token, userName in
-        guard let userInfo = self?.latestUserInfo.value else {
-          return false
-        }
-        let newToken = token ?? userInfo.deviceToken
-        let newName = userName ?? userInfo.userName
-        guard newToken != nil || newName != nil else {
-          return false
-        }
-        return newToken != userInfo.deviceToken || newName != userInfo.userName
-      }
-      .flatMap { [weak self] _, token, userName -> Observable<(String?, String?)> in
-        let updateRequest = self?.apiClient.updateUserInfo(deviceToken: token, userName: userName) ?? Observable.just(())
-        return updateRequest.map { (token, userName) }
-      }
-      .subscribe(onNext: { [weak self] token, userName in
-        guard let `self` = self else { return }
-        self.latestUserInfo.value = self.latestUserInfo.value.update(deviceToken: token, userName: userName)
-      })
-      .disposed(by: disposeBag)
+    // TODO: make this like the other completion style post-trigger blocks
+//    let deviceTokenUpdates = pendingDeviceToken.asObservable()
+//    let userNameUpdates = userName.asObservable()
+//    Observable.combineLatest(triggers, deviceTokenUpdates, userNameUpdates)
+//      .filter { [weak self] _, token, userName in
+//        guard let userInfo = self?.latestUserInfo.value else {
+//          return false
+//        }
+//        let newToken = token ?? userInfo.deviceToken
+//        let newName = userName ?? userInfo.userName
+//        guard newToken != nil || newName != nil else {
+//          return false
+//        }
+//        return newToken != userInfo.deviceToken || newName != userInfo.userName
+//      }
+//      .flatMap { [weak self] _, token, userName -> Observable<(String?, String?)> in
+//        let updateRequest = self?.apiClient.updateUserInfo(deviceToken: token, userName: userName) ?? Observable.just(())
+//        return updateRequest.map { (token, userName) }
+//      }
+//      .subscribe(onNext: { [weak self] token, userName in
+//        guard let `self` = self else { return }
+//        self.latestUserInfo.value = self.latestUserInfo.value.update(deviceToken: token, userName: userName)
+//      })
+//      .disposed(by: disposeBag)
 
     // Add application state listeners
     //--------------------------------------------------------------------------------------
@@ -1166,11 +1207,11 @@ public class SetSDK {
   private func buildComponents() {
 
     // Load last user info
-    if let userInfo = realm.value?.object(ofType: RealmUserInfo.self, forPrimaryKey: RealmUserInfo.keyValue) {
+    if let userInfo = realm.object(ofType: RealmUserInfo.self, forPrimaryKey: RealmUserInfo.keyValue) {
       latestUserInfo.value = UserInfo(persisted: userInfo)
     }
 
-    // Load application state provider
+    // Load tick provider
     applicationStateProvider = ApplicationStateProvider()
 
     // Load battery state provider
@@ -1179,28 +1220,21 @@ public class SetSDK {
     // Load wifi record provider
     wifiRecordsProvider = WifiRecordsProvider()
 
-//<<<<<<< HEAD
-//    let wifilocations: [WifiLocation] = realm.value?.objects(RealmWifiLocation.self).map { WifiLocation(persisted: $0) } ?? []
-//    wifiLocations = WifiLocations(wifiLocations: Set(wifilocations))
-//=======
     // Load activity record provider
-    let activityRecords: [ActivityRecord] = realm.value?.objects(RealmActivityRecord.self).map {
+    let activityRecords: [ActivityRecord] = realm.objects(RealmActivityRecord.self).map {
       ActivityRecord(persisted: $0)
-    } ?? []
+    }
     activityRecordsProvider = ActivityRecordsProvider(activities: activityRecords)
 
     // Load gps visits
-    gpsVisits = GPSVisits()
-    gpsVisits.trigger = trigger
+    gpsVisits = GPSVisits(trigger: trigger)
 
     // Load gps route manager
-    gpsRouteManager = GPSRouteManager()
-    gpsRouteManager.trigger = trigger
-//>>>>>>> wip
+    gpsRouteManager = GPSRouteManager(trigger: trigger)
 
     // Load active wifi visits
-    if let wifiRecordLatest = realm.value?.object(ofType: RealmWifiRecord.self, forPrimaryKey: "wifi_record_latest"),
-       let wifiRecordArrival = realm.value?.object(ofType: RealmWifiRecord.self, forPrimaryKey: "wifi_record_arrival"){
+    if let wifiRecordLatest = realm.object(ofType: RealmWifiRecord.self, forPrimaryKey: "wifi_record_latest"),
+       let wifiRecordArrival = realm.object(ofType: RealmWifiRecord.self, forPrimaryKey: "wifi_record_arrival") {
       wifiVisits = WifiVisits(records: (WifiRecord(persisted: wifiRecordLatest), WifiRecord(persisted: wifiRecordArrival)))
     } else {
       wifiVisits = WifiVisits()
@@ -1208,130 +1242,87 @@ public class SetSDK {
 
     // Create location states
     // TODO: Figure out how to load trip route and activities from CoreData
-    let state: GPSLocationState.State = realm.value?.object(ofType: RealmState.self, forPrimaryKey: RealmState.keyValue)
+    let state: GPSLocationState.State = realm.object(ofType: RealmState.self, forPrimaryKey: RealmState.keyValue)
       .flatMap({ GPSLocationState.State(persisted: $0) }) ?? .unknown
     gpsLocationState = GPSLocationState(state: state, routeProvider: gpsRouteManager, activityRecordProvider: activityRecordsProvider, tripRoute: [], tripActivities: [])
 
-    let wifiState: WifiLocationState.WifiState = realm.value?.object(ofType: RealmWifiState.self, forPrimaryKey: RealmWifiState.keyValue)
-      .flatMap({
-        WifiLocationState.WifiState(persisted: $0)
-      }) ?? .unknown
+    let wifiState: WifiLocationState.WifiState = realm.object(ofType: RealmWifiState.self, forPrimaryKey: RealmWifiState.keyValue)
+      .flatMap({ WifiLocationState.WifiState(persisted: $0) }) ?? .unknown
     wifiLocationState = WifiLocationState(state: wifiState)
 
     // Create sketches
 
-//<<<<<<< HEAD
-    // Reload our place labels
-    var labels: [Label] = realm.value?.objects(RealmLabel.self).map { Label(persisted: $0) } ?? []
+    labelsSketch = Labels(labels: Set(realm.objects(RealmLabel.self).map { Label(persisted: $0) }))
 
-    // Forces the work label for the Eero location
-    // we filter by text being there because the assocation (cluster Id) will gracefully change if
-    // merges happen in the future, but this should hit the first start, or maybe second if it doesnt
-    // get stored through natural merges etc later
-    if labels.filter({ $0.text == "eero" }).count < 1 {
-      labels.append(Label(text: "eero", association: "_set-internal-work"))
-    }
-    labelsSketch = Labels(labels: Set(labels))
+    placesSketch = Clusters(clusters: Set(realm.objects(RealmPlace.self).map { Cluster(persisted: $0) }))
+    places.value = (placesSketch.clusters, SketchUpdate<Cluster>())
 
-    var places: [Cluster] = realm.value?.objects(RealmPlace.self).map { Cluster(persisted: $0) } ?? []
+    wifiLocations = WifiLocations(wifiLocations: Set(realm.objects(RealmWifiLocation.self).map { WifiLocation(persisted: $0) }))
 
-    // Adds an anchor for EERO if it never had a chance to store in realm
-    let eeroClusterId = labels.filter{ $0.text == "eero" }.map{ $0.association }.first ?? "_set-internal-work"
-    if places.filter({$0.id == eeroClusterId}).count == 0 {
-      places.append(Cluster(center: [0.0, 0.0], createdAt: now, lastUpdate: now, mass: 1000, id: eeroClusterId))
-    }
-    placesSketch = Clusters(clusters: Set(places))
-//=======
-//    let customEventsHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
-//      .filter("type == %@", Histogram.ContainerType.customevents.rawValue)
-//      .map { Histogram(persisted: $0) } ?? []
-//    customEventsSketch = CustomEvents(histograms: Set(customEventsHistograms))
-//
-//    let labels: [Label] = realm.value?.objects(RealmLabel.self).map { Label(persisted: $0) } ?? []
-//    labelsSketch = Labels(labels: Set(labels))
-//
-//    let places: [Cluster] = realm.value?.objects(RealmPlace.self).map { Cluster(persisted: $0) } ?? []
-//    placesSketch = Clusters(kmax: 2, clusters: Set(places))
-//>>>>>>> wip
-    self.places.value = (placesSketch.clusters, SketchUpdate<Cluster>())
-
-    // Reload our cycles, including any knownledge of our initialAssociation (home)
-    let home: String? = labels.filter{ $0.text == "home" }.map{ $0.association }.first
-    let allCycles: [Cycle] = realm.value?.objects(RealmCycle.self).map { Cycle(persisted: $0) } ?? []
-    let homeCycles: [Cycle] = allCycles.filter{ $0.association == "home-cycles-sketch"}
-    homeCyclesSketch = Cycles(id: "home-cycles-sketch", initialAssociation: home, cycles: Set(homeCycles))
-
-    // TODO: later, we will want to update with the latest work id,
-    // but here we just preset it to the eero office all the time
-    // this allows our "work" label to still be generated by the NN, it just wont effect our workCycles for now
-//    let work: String? = labels.filter{ $0.text == "work" }.map{ $0.association }.first
-    let workCycles: [Cycle] = allCycles.filter{ $0.association == "work-cycles-sketch"}
-    workCyclesSketch = Cycles(id: "work-cycles-sketch", initialAssociation: eeroClusterId, cycles: Set(workCycles))
-
-    let transitions: [Transition] = realm.value?.objects(RealmTransition.self).map { Transition(persisted: $0) } ?? []
-    transitionsSketch = Transitions(transitions: Set(transitions))
+    transitionsSketch = Transitions(transitions: Set(realm.objects(RealmTransition.self).map { Transition(persisted: $0) }))
     if let latestTransition = transitionsSketch.transitions.sorted(by: { $0.lastObserved > $1.lastObserved }).first,
       let leftPlace = self.placesSketch.find(byId: latestTransition.leftId),
       let rightPlace = self.placesSketch.find(byId: latestTransition.rightId) {
       self.latestTransition.value = (latestTransition, (leftPlace, rightPlace))
     }
 
-    let occurrenceHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
-      .filter("type == %@", Histogram.ContainerType.occurrences.rawValue)
-      .map { Histogram(persisted: $0) } ?? []
-    occurrencesSketch = Occurrences(histograms: Set(occurrenceHistograms), basis: .day)
+    occurrencesSketch = Occurrences(histograms: Set(realm.objects(RealmHistogram.self)
+                                                      .filter("type == %@", Histogram.ContainerType.occurrences.rawValue)
+                                                      .map { Histogram(persisted: $0) }), basis: .day)
 
-    let weekdayHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
-      .filter("type == %@", Histogram.ContainerType.weekdays.rawValue)
-      .map { Histogram(persisted: $0) } ?? []
-    weekDaySketch = Occurrences(histograms: Set(weekdayHistograms), basis: .weekday)
+    weekDaySketch = Occurrences(histograms: Set(realm.objects(RealmHistogram.self)
+                                                  .filter("type == %@", Histogram.ContainerType.weekdays.rawValue)
+                                                  .map { Histogram(persisted: $0) }), basis: .weekday)
 
-    let durationHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
-      .filter("type == %@", Histogram.ContainerType.durations.rawValue)
-      .map { Histogram(persisted: $0) } ?? []
+    durationsSketch = Durations(histograms: Set(realm.objects(RealmHistogram.self)
+                                                  .filter("type == %@", Histogram.ContainerType.durations.rawValue)
+                                                  .map { Histogram(persisted: $0) }))
 
-    durationsSketch = Durations(histograms: Set(durationHistograms))
+    dwellTimesSketch = Durations(histograms: Set(realm.objects(RealmHistogram.self)
+                                                   .filter("type == %@", Histogram.ContainerType.dwelltimes.rawValue)
+                                                   .map { Histogram(persisted: $0) }))
 
-    let dwellTimeHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
-      .filter("type == %@", Histogram.ContainerType.dwelltimes.rawValue)
-      .map { Histogram(persisted: $0) } ?? []
-    dwellTimesSketch = Durations(histograms: Set(dwellTimeHistograms))
+    checkOutSketch = Occurrences(histograms: Set(realm.objects(RealmHistogram.self)
+                                                   .filter("type == %@", Histogram.ContainerType.checkouts.rawValue)
+                                                   .map { Histogram(persisted: $0) }), basis: .day)
 
-    let checkOutHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
-      .filter("type == %@", Histogram.ContainerType.checkouts.rawValue)
-      .map { Histogram(persisted: $0) } ?? []
-    checkOutSketch = Occurrences(histograms: Set(checkOutHistograms), basis: .day)
+    checkInSketch = Occurrences(histograms: Set(realm.objects(RealmHistogram.self)
+                                                  .filter("type == %@", Histogram.ContainerType.checkins.rawValue)
+                                                  .map { Histogram(persisted: $0) }), basis: .day)
 
-    let checkInHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
-      .filter("type == %@", Histogram.ContainerType.checkins.rawValue)
-      .map { Histogram(persisted: $0) } ?? []
-    checkInSketch = Occurrences(histograms: Set(checkInHistograms), basis: .day)
+    customEventsSketch = CustomEvents(histograms: Set(realm.objects(RealmHistogram.self)
+                                                        .filter("type == %@", Histogram.ContainerType.customevents.rawValue)
+                                                        .map { Histogram(persisted: $0) }))
 
-    transitionLogsSketch = TransitionLogs()
+    // Create cycles
+    let allCycles: [Cycle] = realm.objects(RealmCycle.self).map { Cycle(persisted: $0) }
 
-    let wifiLocationsSet: [WifiLocation] = realm.value?.objects(RealmWifiLocation.self).map {
-      WifiLocation(persisted: $0)
-    } ?? []
-    wifiLocations = WifiLocations(wifiLocations: Set(wifiLocationsSet))
+    let homeLabel: String? = labelsSketch.find(byText: "home").first.flatMap { $0.association }
+    let homeCycles: [Cycle] = allCycles.filter { $0.association == "home-cycles-sketch" }
+    homeCyclesSketch = Cycles(id: "home-cycles-sketch", initialAssociation: homeLabel, cycles: Set(homeCycles))
+
+    let workLabel: String? = labelsSketch.find(byText: "work").first.flatMap { $0.association }
+    let workCycles: [Cycle] = allCycles.filter { $0.association == "work-cycles-sketch" }
+    workCyclesSketch = Cycles(id: "work-cycles-sketch", initialAssociation: workLabel, cycles: Set(workCycles))
 
     // Create feature state
     featureManager = FeatureManager()
 
     // Create nets
-    durationNeuralNet = DurationFF5BinNeuralNet(realm: realm.value, featureState: featureManager.state)
+    durationNeuralNet = DurationFF5BinNeuralNet(realm: realm, featureState: featureManager.state)
     homeWorkNeuralNet = HomeWorkFF2BinNeuralNet(featureState: featureManager.state)
 
     // Create interpreters
-    let eventContextData = realm.value?.object(ofType: RealmEventContextData.self, forPrimaryKey: RealmEventContextData.idKey)
+    let eventContextData = realm.object(ofType: RealmEventContextData.self, forPrimaryKey: RealmEventContextData.idKey)
       .flatMap { EventContextData(persisted: $0) }
     eventContextInterpreter = EventContextInterpreter(contextData: eventContextData, featureState: featureManager.state)
     passThroughInterpreter = PassThroughInterpreter(featureState: featureManager.state)
 
     // Create context manager
-    let stateCollection = realm.value?.object(ofType: RealmContextStateCollection.self, forPrimaryKey: "context_state")
+    let stateCollection = realm.object(ofType: RealmContextStateCollection.self, forPrimaryKey: "context_state")
       .flatMap { ContextStateCollection(persisted: $0) }
-    let handlers: [ContextHandler] = realm.value?.objects(RealmContextHandler.self)
-      .map { ContextHandler(persisted: $0) } ?? []
+    let handlers: [ContextHandler] = realm.objects(RealmContextHandler.self)
+      .map { ContextHandler(persisted: $0) }
     contextManager = ContextManager(stateCollection: stateCollection, handlers: handlers)
   }
 

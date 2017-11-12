@@ -529,7 +529,6 @@ extension WifiVisitEvent: Persistable {
 
   internal var persistableRepresentation: RealmWifiVisitsEvent {
     let model = RealmWifiVisitsEvent()
-//    model.id = id
     model.bssid = bssid
     model.ssid = ssid
     model.event = action.eventType
@@ -1609,96 +1608,126 @@ extension ContextEvent: Persistable {
 }
 
 internal struct RealmMapper {
-  var realm: Realm
+  let realm: Realm
+  let persistant: Bool
 
-  init(realm: Realm) {
+  init(realm: Realm, persistant: Bool) {
     self.realm = realm
+    self.persistant = persistant
   }
 
-  func writer<C>() -> AnyObserver<C> where C: Persistable {
-    return AnyObserver<C> { event in
-      switch event {
-      case .next(let value):
-        try! self.realm.write {
-          self.realm.add(value.persistableRepresentation, update: true)
-        }
-      default:
-        break
+  func write<C>(_ persistable: C) where C: Persistable {
+    guard persistant else { return }
+    try! realm.write {
+      realm.add(persistable.persistableRepresentation, update: true)
+    }
+  }
+
+  func write<C>(_ persistables: [C]) where C: Persistable {
+    guard persistant else { return }
+    try! realm.write {
+      for persistable in persistables {
+        realm.add(persistable.persistableRepresentation, update: true)
       }
     }
   }
 
-  func writer<C>() -> AnyObserver<SketchUpdate<C>> where C: Persistable {
-    return AnyObserver<SketchUpdate<C>> { event in
-      switch event {
-      case .next(let update):
-        try! self.realm.write {
-          update.removed.forEach { view in
-            let predicate = NSPredicate(format: "id = %@", view.id)
-            self.realm.objects(C.PersistableType.self).filter(predicate).forEach {
-              view.delete(persisted: $0)
-            }
-          }
-          update.added.forEach { view in
-            self.realm.add(view.persistableRepresentation, update: true)
-          }
-          update.changed.forEach { view in
-            self.realm.add(view.persistableRepresentation, update: true)
-          }
+  func write<C>(_ update: SketchUpdate<C>) where C: Persistable {
+    guard persistant else { return }
+    try! realm.write {
+      update.changed.forEach { view in
+        realm.add(view.persistableRepresentation, update: true)
+      }
+      update.removed.forEach { view in
+        let predicate = NSPredicate(format: "id = %@", view.id)
+        realm.objects(C.PersistableType.self).filter(predicate).forEach {
+          view.delete(persisted: $0)
         }
-      default:
-        break
+      }
+      update.added.forEach { view in
+        realm.add(view.persistableRepresentation, update: true)
       }
     }
   }
 
-  func writer<C, D>() -> AnyObserver<(SketchUpdate<C>, SketchUpdate<D>)> where C: Persistable, D: Persistable {
-    return AnyObserver<(SketchUpdate<C>, SketchUpdate<D>)> { event in
-      switch event {
-      case .next(let update):
-        try! self.realm.write {
-          update.0.removed.forEach { view in
-            let predicate = NSPredicate(format: "id = %@", view.id)
-            self.realm.objects(C.PersistableType.self).filter(predicate).forEach {
-              view.delete(persisted: $0)
-            }
-          }
-          update.1.removed.forEach { view in
-            let predicate = NSPredicate(format: "id = %@", view.id)
-            self.realm.objects(D.PersistableType.self).filter(predicate).forEach {
-              view.delete(persisted: $0)
-            }
-          }
-          update.0.added.forEach { view in
-            self.realm.add(view.persistableRepresentation, update: true)
-          }
-          update.1.added.forEach { view in
-            self.realm.add(view.persistableRepresentation, update: true)
-          }
-          update.0.changed.forEach { view in
-            self.realm.add(view.persistableRepresentation, update: true)
-          }
-          update.1.changed.forEach { view in
-            self.realm.add(view.persistableRepresentation, update: true)
+  func write<C>(_ updates: [SketchUpdate<C>]) where C: Persistable {
+    guard persistant else { return }
+    try! realm.write {
+      for update in updates {
+        update.changed.forEach { view in
+          realm.add(view.persistableRepresentation, update: true)
+        }
+        update.removed.forEach { view in
+          let predicate = NSPredicate(format: "id = %@", view.id)
+          realm.objects(C.PersistableType.self).filter(predicate).forEach {
+            view.delete(persisted: $0)
           }
         }
-      default:
-        break
+        update.added.forEach { view in
+          realm.add(view.persistableRepresentation, update: true)
+        }
       }
     }
   }
 
-  func bulkWriter<C>() -> AnyObserver<[C]> where C: Persistable {
-    return AnyObserver<[C]> { event in
-      switch event {
-      case .next(let values):
-        try! self.realm.write {
-          for value in values {
-            self.realm.add(value.persistableRepresentation, update: true)
+  func write<C, D>(_ update: (SketchUpdate<C>, SketchUpdate<D>)) where C: Persistable, D: Persistable {
+    guard persistant else { return }
+    try! realm.write {
+      update.0.changed.forEach { view in
+        realm.add(view.persistableRepresentation, update: true)
+      }
+      update.1.changed.forEach { view in
+        realm.add(view.persistableRepresentation, update: true)
+      }
+      update.0.removed.forEach { view in
+        let predicate = NSPredicate(format: "id = %@", view.id)
+        realm.objects(C.PersistableType.self).filter(predicate).forEach {
+          view.delete(persisted: $0)
+        }
+      }
+      update.1.removed.forEach { view in
+        let predicate = NSPredicate(format: "id = %@", view.id)
+        realm.objects(D.PersistableType.self).filter(predicate).forEach {
+          view.delete(persisted: $0)
+        }
+      }
+      update.0.added.forEach { view in
+        realm.add(view.persistableRepresentation, update: true)
+      }
+      update.1.added.forEach { view in
+        realm.add(view.persistableRepresentation, update: true)
+      }
+    }
+  }
+
+  func write<C, D>(_ updates: [(SketchUpdate<C>, SketchUpdate<D>)]) where C: Persistable, D: Persistable {
+    guard persistant else { return }
+    try! realm.write {
+      for update in updates {
+        update.0.changed.forEach { view in
+          realm.add(view.persistableRepresentation, update: true)
+        }
+        update.1.changed.forEach { view in
+          realm.add(view.persistableRepresentation, update: true)
+        }
+        update.0.removed.forEach { view in
+          let predicate = NSPredicate(format: "id = %@", view.id)
+          realm.objects(C.PersistableType.self).filter(predicate).forEach {
+            view.delete(persisted: $0)
           }
         }
-      default:
-        break
+        update.1.removed.forEach { view in
+          let predicate = NSPredicate(format: "id = %@", view.id)
+          realm.objects(D.PersistableType.self).filter(predicate).forEach {
+            view.delete(persisted: $0)
+          }
+        }
+        update.0.added.forEach { view in
+          realm.add(view.persistableRepresentation, update: true)
+        }
+        update.1.added.forEach { view in
+          realm.add(view.persistableRepresentation, update: true)
+        }
       }
     }
   }

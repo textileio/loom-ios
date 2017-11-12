@@ -3,7 +3,7 @@ import CoreLocation
 
 internal final class GPSRouteManager: NSObject, Trigger {
 
-  var trigger: ((TickType, () -> Void) -> Void)?
+  let trigger: (TickType, @escaping () -> Void) -> Void
 
   fileprivate let locationManager = CLLocationManager()
 
@@ -14,8 +14,9 @@ internal final class GPSRouteManager: NSObject, Trigger {
   private let locationSubject = PublishSubject<GPSPoint>()
   fileprivate var lastLocation: GPSPoint?
 
-  override init() {
+  init(trigger: (TickType, @escaping () -> Void) -> Void) {
     super.init()
+    self.trigger = trigger
     locationManager.pausesLocationUpdatesAutomatically = false
     locationManager.delegate = self
   }

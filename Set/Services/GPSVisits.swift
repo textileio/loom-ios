@@ -2,7 +2,7 @@ import CoreLocation
 
 internal final class GPSVisits: NSObject, Trigger {
 
-  var trigger: ((TickType, () -> Void) -> Void)?
+  let trigger: (TickType, @escaping () -> Void) -> Void
 
   lazy private(set) var enabled: Observable<Bool> = self.enabledVariable
     .asObservable()
@@ -11,8 +11,9 @@ internal final class GPSVisits: NSObject, Trigger {
 
   private let locationManager = CLLocationManager()
 
-  override init() {
+  init(trigger: (TickType, @escaping () -> Void) -> Void) {
     super.init()
+    self.trigger = trigger
     locationManager.delegate = self
     locationManager.pausesLocationUpdatesAutomatically = false
   }
@@ -43,9 +44,6 @@ internal final class GPSVisits: NSObject, Trigger {
 extension GPSVisits: CLLocationManagerDelegate {
 
   func locationManager(_ manager: CLLocationManager, didVisit visit: CLVisit) {
-    guard let trigger = trigger else {
-      return
-    }
     var action: VisitAction
     if visit.departureDate != .distantFuture {
       let arrivalTime: Date? = visit.arrivalDate != .distantPast ? visit.arrivalDate : nil

@@ -93,7 +93,10 @@ internal final class GPSLocationState {
   let tripMonitor: GPSTripMonitor
 
   init(state: State, routeProvider: GPSRouteManager, activityRecordProvider: ActivityRecordsProvider, tripRoute: [GPSPoint] = [], tripActivities: [ActivityRecord] = []) {
-    self.currentState = state
+    currentState = state
+
+//    switch
+    
     self.tripMonitor = GPSTripMonitor(routeProvider: routeProvider, activityRecordProvider: activityRecordProvider)
     if case .trip = currentState {
       tripMonitor.start(withRoute: tripRoute, withActivities: tripActivities)
