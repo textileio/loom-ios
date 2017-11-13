@@ -73,29 +73,37 @@ extension Label: Persistable {
   }
 }
 
-extension WifiRecord: Persistable {
+extension WifiRecords: Persistable {
 
-  internal init(persisted: RealmWifiRecord) {
-    self.init(bssid: persisted.bssid, ssid: persisted.ssid, recordDate: persisted.recordDate)
+  internal init(persisted: RealmWifiRecords) {
+    let latest = WifiRecord(bssid: persisted.latestBssid,
+                            ssid: persisted.latestSsid,
+                            recordDate: persisted.latestRecordDate)
+    let arrival = WifiRecord(bssid: persisted.arrivalBssid,
+                             ssid: persisted.arrivalSsid,
+                             recordDate: persisted.arrivalRecordDate)
+    self.init(latest: latest, arrival: arrival)
   }
 
-  internal var persistableRepresentation: RealmWifiRecord {
-    let record = RealmWifiRecord()
-    record.key = key
-    record.bssid = bssid
-    record.ssid = ssid
-    record.recordDate = recordDate
-    return record
+  internal var persistableRepresentation: RealmWifiRecords {
+    let records = RealmWifiRecords()
+    records.latestBssid = latest.bssid
+    records.latestSsid = latest.ssid
+    records.latestRecordDate = latest.recordDate
+    records.arrivalBssid = arrival.bssid
+    records.arrivalSsid = arrival.ssid
+    records.arrivalRecordDate = arrival.recordDate
+    return records
   }
 
-  internal func delete(persisted: RealmWifiRecord) {
+  internal func delete(persisted: RealmWifiRecords) {
     persisted.realm?.delete(persisted)
   }
 }
 
 extension Cluster: Persistable {
 
-  internal convenience init(persisted: RealmPlace) {
+  internal convenience init(persisted: RealmCluster) {
     self.init(center: [persisted.medianX, persisted.medianY],
               createdAt: persisted.createdAt,
               lastUpdate: persisted.lastUpdate,
@@ -110,8 +118,8 @@ extension Cluster: Persistable {
     latestPointCovariance = persisted.latestPointCovariance
   }
 
-  internal var persistableRepresentation: RealmPlace {
-    let model = RealmPlace()
+  internal var persistableRepresentation: RealmCluster {
+    let model = RealmCluster()
     model.id = id
     model.count = count
     model.mass = mass
@@ -130,7 +138,7 @@ extension Cluster: Persistable {
     return model
   }
 
-  internal func delete(persisted: RealmPlace) {
+  internal func delete(persisted: RealmCluster) {
     persisted.realm?.delete(persisted)
   }
 }
@@ -469,9 +477,9 @@ extension GPSTripSummary: Persistable {
   internal init(persisted: RealmGPSTripSummary) {
     self.init(previousDwell: persisted.previousDwell.flatMap { GPSDwellSummary(persisted: $0) },
               beginTimestamp: persisted.beginTimestamp,
-              beginPlace: Cluster(persisted: persisted.beginPlace ?? RealmPlace()),
+              beginPlace: Cluster(persisted: persisted.beginPlace ?? RealmCluster()),
               endTimestamp: persisted.endTimestamp,
-              endPlace: Cluster(persisted: persisted.endPlace ?? RealmPlace()),
+              endPlace: Cluster(persisted: persisted.endPlace ?? RealmCluster()),
               route: [], // TODO: figure out how to persist this with core data
               distance: persisted.distance,
               primaryMode: ActivityType.from(int: persisted.primaryMode))
@@ -498,7 +506,7 @@ extension GPSDwellSummary: Persistable {
 
   internal init(persisted: RealmGPSDwellSummary) {
     self.init(beginTimestamp: persisted.beginTimestamp,
-              place: Cluster(persisted: persisted.place ?? RealmPlace()),
+              place: Cluster(persisted: persisted.place ?? RealmCluster()),
               endTimestamp: persisted.endTimestamp)
   }
 
@@ -511,33 +519,6 @@ extension GPSDwellSummary: Persistable {
   }
 
   internal func delete(persisted: RealmGPSDwellSummary) {
-    persisted.realm?.delete(persisted)
-  }
-}
-
-extension WifiVisitEvent: Persistable {
-
-  internal init(persisted: RealmWifiVisitsEvent) {
-    var action: VisitAction
-    if persisted.event == VisitAction.arriveValue {
-      action = .arrive(time: persisted.timestamp)
-    } else {
-      action = .depart(arrivalTime: persisted.secondaryTimestamp, departureTime: persisted.timestamp)
-    }
-    self.init(id: persisted.id, action: action, bssid: persisted.bssid, ssid: persisted.ssid)
-  }
-
-  internal var persistableRepresentation: RealmWifiVisitsEvent {
-    let model = RealmWifiVisitsEvent()
-    model.bssid = bssid
-    model.ssid = ssid
-    model.event = action.eventType
-    model.timestamp = action.primaryTimestamp
-    model.secondaryTimestamp = action.secondaryTimestamp
-    return model
-  }
-
-  internal func delete(persisted: RealmWifiVisitsEvent) {
     persisted.realm?.delete(persisted)
   }
 }
@@ -628,10 +609,10 @@ extension GPSLocationState.State: Persistable {
     switch persisted.type {
     case "place":
       let tripSummary = persisted.tripSummary.flatMap { GPSTripSummary(persisted: $0) }
-      self = .place(cluster: Cluster(persisted: persisted.cluster ?? RealmPlace()), begin: persisted.begin ?? now, tripSummary: tripSummary)
+      self = .place(cluster: Cluster(persisted: persisted.cluster ?? RealmCluster()), begin: persisted.begin ?? now, tripSummary: tripSummary)
     case "trip":
       let dwellSummary = persisted.dwellSummary.flatMap { GPSDwellSummary(persisted: $0) }
-      self = .trip(begin: persisted.begin ?? now, from: Cluster(persisted: persisted.cluster ?? RealmPlace()), dwellSummary: dwellSummary)
+      self = .trip(begin: persisted.begin ?? now, from: Cluster(persisted: persisted.cluster ?? RealmCluster()), dwellSummary: dwellSummary)
     default:
       self = .unknown
     }
@@ -1607,7 +1588,7 @@ extension ContextEvent: Persistable {
   }
 }
 
-internal struct RealmMapper {
+internal final class RealmMapper {
   let realm: Realm
   let persistant: Bool
 

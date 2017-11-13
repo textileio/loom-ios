@@ -20,7 +20,7 @@ internal final class FeatureManager: Updatable {
     var trip: CurrentTrip?
 
     // First, check location-enabled place and trip
-    if instance.locationEnabled.value {
+    if instance.gpsVisits.enabledVariable.value {
       switch instance.gpsLocationState.currentState {
 
       case .place(let cluster, let begin, _):
@@ -145,15 +145,12 @@ internal final class FeatureManager: Updatable {
       }
     }
 
-    // TODO: Grabbing latest activity record doesn't seem to work.
-    // Forcing a query won't work either since that method is async.
-    // #287
     return FeatureProducerInput(date: now,
                                 applicationState: tick.applicationState,
                                 batteryState: tick.batteryState,
                                 gpsLocationState: instance.gpsLocationState.currentState,
                                 wifiLocationState: instance.wifiLocationState.currentState,
-                                activity: tick.activityRecord,
+                                activity: tick.activityRecords?.last, // TODO: compute an average
                                 place: place,
                                 trip: trip,
                                 homeCycle: homeCycle,

@@ -31,26 +31,14 @@ internal final class StreamData: Object {
 }
 
 internal enum StreamType: String {
-  case applicationState
-  case batteryState
-  case gpsEvent
-  case wifiEvent
-  case activityRecord
+  case tick
 }
 
 internal struct StreamRequest {
-  let applicationStates: [ApplicationState]
-  let batteryStates: [BatteryState]
-  let gpsEvents: [GPSPoint]
-  let wifiEvents: [WifiVisitEvent]
-  let activityRecords: [ActivityRecord]
+  let ticks: [Tick]
 
-  init(applicationStates: [ApplicationState] = [], batteryStates: [BatteryState] = [], gpsEvents: [GPSPoint] = [], wifiEvents: [WifiVisitEvent] = [], activityRecords: [ActivityRecord] = []) {
-    self.applicationStates = applicationStates
-    self.batteryStates = batteryStates
-    self.gpsEvents = gpsEvents
-    self.wifiEvents = wifiEvents
-    self.activityRecords = activityRecords
+  init(ticks: [Tick] = []) {
+    self.ticks = ticks
   }
 }
 
@@ -69,129 +57,115 @@ extension Streamable {
   }
 }
 
-extension ApplicationState: Streamable {
-  var streamType: StreamType { return .applicationState }
+extension Tick: Streamable {
+  var streamType: StreamType { return .tick }
   var streamId: String { return id }
-  var streamTimestamp: Date { return timestamp }
+  var streamTimestamp: Date { return created }
 
   var streamData: [String : Any] {
-    return [
-      "value": value.rawValue
-    ]
-  }
-}
-
-extension BatteryState: Streamable {
-  var streamType: StreamType { return .batteryState }
-  var streamId: String { return id }
-  var streamTimestamp: Date { return timestamp }
-
-  var streamData: [String : Any] {
-    return [
-      "value1": value.0.rawValue,
-      "value2": value.1
-    ]
-  }
-}
-
-extension GPSPoint: Streamable {
-  var streamType: StreamType { return .gpsEvent }
-  var streamId: String { return id }
-  var streamTimestamp: Date { return recordTime }
-
-  var streamData: [String : Any] {
-    var data: [String : Any] = [
-      "location": [location.coordinate.longitude, location.coordinate.latitude],
-      "type": type.rawValue,
-      "altitude": location.altitude,
-      "horizontal_accuracy": location.horizontalAccuracy,
-      "vertical_accuracy": location.verticalAccuracy,
-      "course": location.course,
-      "speed": location.speed,
-      "timestamp": location.timestamp.milliseconds
-    ]
-    if let secondaryTimestamp = secondaryTimestamp {
-      data["secondaryTimestamp"] = secondaryTimestamp.milliseconds
+    var data: [String : Any] = [:]
+    if let applicationState = applicationState {
+      data["applicationState"] = [
+        "value": applicationState.value.rawValue,
+        "timestamp": applicationState.timestamp.milliseconds
+      ]
     }
-    return data
-  }
-}
-
-extension WifiVisitEvent: Streamable {
-  var streamType: StreamType { return .wifiEvent }
-  var streamId: String { return id }
-  var streamTimestamp: Date { return action.primaryTimestamp }
-
-  var streamData: [String : Any] {
-    var data: [String : Any] = [
-      "bssid": bssid,
-      "ssid": ssid,
-      "event": action.eventType
-    ]
-    if let secondaryTimestamp = action.secondaryTimestamp {
-      data["secondaryTimestamp"] = secondaryTimestamp.milliseconds
+    if let batteryState = batteryState {
+      data["batteryState"] = [
+        "value1": batteryState.value.0.rawValue,
+        "value2": batteryState.value.1,
+        "timestamp": batteryState.timestamp.milliseconds
+      ]
     }
+    if let activityRecords = activityRecords {
+      var records: [[String : Any]] = []
+      for record in activityRecords {
+        records.append(["timestamp": record.timestamp.milliseconds,
+                        "stationary": record.stationary,
+                        "walking": record.walking,
+                        "running": record.running,
+                        "automotive": record.automotive,
+                        "cycling": record.cycling,
+                        "unknown": record.unknown,
+                        "confidence": record.confidence.rawValue])
+      }
+      data["activityRecords"] = records
+    }
+    if let wifiRecord = wifiRecord {
+      data["wifiRecord"] = [
+        "recordDate": wifiRecord.recordDate.milliseconds,
+        "bssid": wifiRecord.bssid,
+        "ssid": wifiRecord.ssid
+      ]
+    }
+
+    switch type {
+    case .silentPush:
+      data["type"] = "silentPush"
+    case .gpsVisit(let event):
+      data["type"] = "gpsVisit"
+      var action: [String: Any] = [
+        "type": event.action.eventType,
+        "primaryTimestamp": event.action.primaryTimestamp.milliseconds,
+      ]
+      if let secondaryTimestamp = event.action.secondaryTimestamp {
+        action["secondaryTimestamp"] = secondaryTimestamp.milliseconds
+      }
+      data["data"] = [
+        "event": [
+          "action": action
+        ],
+        "coordinate": event.coordinate,
+        "horizontalAccuracy": event.horizontalAccuracy
+      ]
+    case .gpsRoute(let point):
+      data["type"] = "gpsRoute"
+      var location: [String : Any] = [
+        "timestamp": point.location.timestamp.milliseconds,
+        "coordinate": [point.location.coordinate.longitude,
+                       point.location.coordinate.latitude],
+        "altitude": point.location.altitude,
+        "speed": point.location.speed,
+        "course": point.location.course,
+        "horizontalAccuracy": point.location.horizontalAccuracy,
+        "verticalAccuracy": point.location.verticalAccuracy
+      ]
+      if let floor = point.location.floor?.level {
+        location["floor"] = floor
+      }
+      data["data"] = [
+        "recordTime": point.recordTime.milliseconds,
+        "location": location
+      ]
+    case .customEvent(let name, let date):
+      data["type"] = "customEvent"
+      data["data"] = [
+        "name": name,
+        "date": date.milliseconds
+      ]
+    }
+
     return data
-  }
-}
-
-extension ActivityRecord: Streamable {
-  var streamType: StreamType { return .activityRecord }
-  var streamId: String { return id }
-  var streamTimestamp: Date { return timestamp }
-
-  var streamData: [String : Any] {
-    return [
-      "stationary": stationary,
-      "walking": walking,
-      "running": running,
-      "automotive": automotive,
-      "cycling": cycling,
-      "unknown": unknown,
-      "confidence": confidence.rawValue
-    ]
   }
 }
 
 internal final class StreamPersister {
-  private let realm: Realm
+  let realm: Realm
+  let persistant: Bool
 
-  init(realm: Realm) {
+  init(realm: Realm, persistant: Bool) {
     self.realm = realm
+    self.persistant = persistant
   }
 
-  func writer<C>() -> AnyObserver<C> where C: Streamable {
-    return AnyObserver<C> { event in
-      switch event {
-      case .next(let object):
-        self.add([object])
-      default:
-        break
-      }
-    }
-  }
-
-  func writer<C>() -> AnyObserver<[C]> where C: Streamable {
-    return AnyObserver<[C]> { event in
-      switch event {
-      case .next(let objects):
-        self.add(objects)
-      default:
-        break
-      }
-    }
-  }
-
-  private func add(_ objects: [Streamable]) {
-    try! self.realm.write {
-      for object in objects {
-        let data = StreamData()
-        data.id = object.streamId
-        data.type = object.streamType.rawValue
-        data.timestamp = object.streamTimestamp
-        data.data = object.encodeStreamData()
-        self.realm.add(data)
-      }
+  func write<C>(_ streamable: C) where C: Streamable {
+    try! realm.write {
+      let data = StreamData()
+      data.id = streamable.streamId
+      data.type = streamable.streamType.rawValue
+      data.timestamp = streamable.streamTimestamp
+      data.data = streamable.encodeStreamData()
+      realm.add(data)
     }
   }
 }

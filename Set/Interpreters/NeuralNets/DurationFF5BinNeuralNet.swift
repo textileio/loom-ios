@@ -8,16 +8,17 @@ internal final class DurationFF5BinNeuralNet: NeuralNet, FeatureInterpreter, Int
 
   let state: Variable<(DurationPredictionBounds, Feature)?> = Variable(nil)
 
-  lazy private(set) var updates: Observable<SketchUpdate<InterpreterLog>> = self.latestUpdate.filterAndShare()
-  let latestUpdate: Variable<SketchUpdate<InterpreterLog>?> = Variable(nil)
-
-  lazy private(set) var logs: Observable<SketchUpdate<InterpreterLog>> = self.latestLog.filterAndShare()
-  let latestLog: Variable<SketchUpdate<InterpreterLog>?> = Variable(nil)
-
-  convenience init(realm: Realm?, featureState: FeatureState) {
+  convenience init(realmMapper: RealmMapper, realmSyncer: RealmSyncer, featureState: FeatureState) {
     let configuration = DurationFF5BinNeuralNetConfig()
     let optimizer = RMSProp(loss: CategoricalCrossentropy())
-    self.init(realm: realm, featureState: featureState, configuration: configuration, name: "durationFF5Bin", length: 5, version: 7, optimizer: optimizer)
+    self.init(realmMapper: realmMapper,
+              realmSyncer: realmSyncer,
+              featureState: featureState,
+              configuration: configuration,
+              name: "durationFF5Bin",
+              length: 5,
+              version: 7,
+              optimizer: optimizer)
   }
 
   func update() {

@@ -10,8 +10,8 @@ internal extension SetSDK {
       return
     }
 
-    guard let results = realm.value?.objects(SyncAction.self),
-          results.count > 0 else {
+    let results = realm.objects(SyncAction.self)
+    guard results.count > 0 else {
       completion()
       return
     }
@@ -27,8 +27,8 @@ internal extension SetSDK {
         let deletable = actions.filter { data in
           return !data.isInvalidated
         }
-        try! self?.realm.value?.safeWrite {
-          self?.realm.value?.delete(deletable)
+        try! self?.realm.safeWrite {
+          self?.realm.delete(deletable)
         }
         if results.count > actions.count {
           self?.uploadSyncActions(completion: completion)

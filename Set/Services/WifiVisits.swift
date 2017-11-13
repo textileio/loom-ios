@@ -1,13 +1,17 @@
 import Foundation
 
-internal final class WifiVisits: NSObject {
+internal final class WifiVisits {
 
-  private(set) var records: (latest: WifiRecord, arrival: WifiRecord)?
+  let realmMapper: RealmMapper
+
+  private(set) var records: WifiRecords?
   private(set) var detectedPair: (WifiRecord, WifiRecord)?
 
-  init(records: (WifiRecord, WifiRecord)? = nil) {
-    super.init()
-    self.records = records
+  init(realmMapper: RealmMapper) {
+    self.realmMapper = realmMapper
+    records = realmMapper.realm.object(ofType: RealmWifiRecords.self, forPrimaryKey: "wifi_records").flatMap {
+      WifiRecords(persisted: $0)
+    }
   }
 
   func update(withRecord record: WifiRecord?) -> WifiVisitEvent? {
@@ -22,7 +26,9 @@ internal final class WifiVisits: NSObject {
     }
     guard records.latest.bssid != record.bssid else {
       // Nothing changed, update latest
-      self.records = (record, records.arrival)
+      let newRecords = WifiRecords(latest: record, arrival: records.arrival)
+      self.records = newRecords
+      realmMapper.write(newRecords)
       return nil
     }
 
@@ -37,13 +43,13 @@ internal final class WifiVisits: NSObject {
   }
 
   private func arrive(withRecord record: WifiRecord) -> WifiVisitEvent {
-    records = (
-      record,
-      WifiRecord(bssid: record.bssid,
-                 ssid: record.ssid,
-                 recordDate: record.recordDate,
-                 persistanceKey: "wifi_record_arrival")
+    let records = WifiRecords(latest: record,
+                              arrival: WifiRecord(bssid: record.bssid,
+                                                  ssid: record.ssid,
+                                                  recordDate: record.recordDate)
     )
+    self.records = records
+    realmMapper.write(records)
     return WifiVisitEvent(action: .arrive(time: record.recordDate),
                           bssid: record.bssid,
                           ssid: record.ssid)
@@ -53,6 +59,7 @@ internal final class WifiVisits: NSObject {
     guard let records = records else {
       return nil
     }
+    records.delete(persisted: records.persistableRepresentation)
     self.records = nil
     return WifiVisitEvent(action: .depart(arrivalTime: records.arrival.recordDate,
                                           departureTime: records.latest.recordDate),

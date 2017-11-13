@@ -15,15 +15,12 @@ internal struct CustomEventInput {
 
 /// Sketch of custom event histograms for each event type
 internal final class CustomEvents: Histograms {
+
+  // Optional DAO
+  let realmMapper: RealmMapper?
+
   /// Collection of custom event histograms
   var histograms: Set<Histogram>
-
-  var latestHistBins = Variable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)?>(nil)
-
-  lazy private(set) var sketchUpdates: Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> = self.latestHistBins
-    .asObservable()
-    .filter { $0 != nil }
-    .map { $0! }
 
   /**
    Initializes a new collection of custom event histograms.
@@ -33,7 +30,8 @@ internal final class CustomEvents: Histograms {
 
    - Returns: A sketch of custom event histograms.
    */
-  init(histograms: Set<Histogram> = []) {
+  init(realmMapper: RealmMapper? = nil, histograms: Set<Histogram> = []) {
+    self.realmMapper = realmMapper
     self.histograms = histograms
   }
 
@@ -41,7 +39,11 @@ internal final class CustomEvents: Histograms {
     // create an eventinput
     let eventInput = CustomEventInput(id: event, date: date)
     // add it to our histograms
-    self.latestHistBins.value = self.add(eventInput)
+    let update = self.add(eventInput)
+    // save the update
+    if let realmMapper = realmMapper {
+      realmMapper.write(update)
+    }
   }
   
   /**
@@ -49,8 +51,6 @@ internal final class CustomEvents: Histograms {
 
    - Parameters:
    - input: CustomEventInput
-
-   - Returns: A tuple containing histogram sketch update and bin sketch update.
    */
   func add(_ input: CustomEventInput) -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) {
     var update = SketchUpdate<Histogram>()

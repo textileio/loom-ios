@@ -9,12 +9,11 @@ internal final class PassThroughInterpreter: FeatureInterpreter, InterpreterLogS
   let name = "passThrough"
   let header: [String] = []
 
+  let realmSyncer: RealmSyncer
   let featureState: FeatureState
 
-  lazy private(set) var logs: Observable<SketchUpdate<InterpreterLog>> = self.latestLog.filterAndShare()
-  let latestLog: Variable<SketchUpdate<InterpreterLog>?> = Variable(nil)
-
-  init(featureState: FeatureState) {
+  init(realmSyncer: RealmSyncer, featureState: FeatureState) {
+    self.realmSyncer = realmSyncer
     self.featureState = featureState
   }
 

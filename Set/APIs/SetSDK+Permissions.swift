@@ -12,6 +12,6 @@ public extension SetSDK {
   }
 
   public static func enableMotionActivity() {
-    SetSDK.instance.permissionsManager.enableMotionActivity()
+    SetSDK.instance.update(motionActivityEnabled: true)
   }
 }

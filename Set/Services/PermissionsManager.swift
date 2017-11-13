@@ -9,8 +9,6 @@ internal final class PermissionsManager {
 
   private let locationManager = CLLocationManager()
 
-  private let userInfo: Variable<UserInfo>
-
   internal func requestLocationWhileInUse() {
     locationManager.requestWhenInUseAuthorization()
   }
@@ -24,13 +22,7 @@ internal final class PermissionsManager {
     enableMotionActivity()
   }
 
-  internal func enableMotionActivity() {
-    userInfo.value = userInfo.value.update(motionActivityEnabled: true)
-  }
-
-  internal init(userInfo: Variable<UserInfo>) {
-    self.userInfo = userInfo
-  }
+  internal init() {}
 
   // Just leaving these here in case we want to query and report the authorization state of the SDK for some reason
 

@@ -7,9 +7,7 @@ public extension SetSDK {
           SetSDK.instance.running else {
       return
     }
-    let time = date == nil ? now : date!
-    SetSDK.instance.customEventsSketch.add(event: event, date: time)
-    SetSDK.instance.eventContextInterpreter.add(event: event)
+    SetSDK.instance.trigger(tickType: .customEvent(name: event, date: date ?? now))
   }
 
   public static func stats(event: String) -> EventStats {

@@ -9,6 +9,7 @@ internal final class EventContextInterpreter: FeatureInterpreter {
   let name = "eventPrediction"
   let header: [String] = Date.header + PartOfDayFeature.Value.header
 
+  let realmMapper: RealmMapper
   let featureState: FeatureState
 
   private var collection: [String: [[Double]]]
@@ -18,16 +19,12 @@ internal final class EventContextInterpreter: FeatureInterpreter {
   ]
   private let tracking: Int = 5
 
-  lazy private(set) var contextData: Observable<EventContextData> = self.latestContextData
-    .asObservable()
-    .filter { $0 != nil }
-    .map { $0! }
-    .share()
-  private let latestContextData: Variable<EventContextData?> = Variable(nil)
-
-  init(contextData: EventContextData?, featureState: FeatureState) {
-    collection = contextData.map { $0.contexts ?? [:] } ?? [:]
+  init(realmMapper: RealmMapper, featureState: FeatureState) {
+    self.realmMapper = realmMapper
     self.featureState = featureState
+    let contextData = realmMapper.realm.object(ofType: RealmEventContextData.self, forPrimaryKey: RealmEventContextData.keyValue)
+      .flatMap { EventContextData(persisted: $0) }
+    collection = contextData.map { $0.contexts ?? [:] } ?? [:]
   }
 
   func interpret(input: String, output: [Double]) -> (EventPrediction?, String?) {
@@ -42,7 +39,8 @@ internal final class EventContextInterpreter: FeatureInterpreter {
       }
     }
 
-    latestContextData.value = EventContextData(contexts: collection, version: version)
+    let contextData = EventContextData(contexts: collection, version: version)
+    realmMapper.write(contextData)
 
     return (
       EventPrediction(events: matches, confidence: 1.0),

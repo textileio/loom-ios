@@ -18,27 +18,15 @@ internal final class ActivityRecordsProvider: Provider {
     return queue
   }()
 
-  private let keepInterval: TimeInterval = -60 * 60 * 24
-
   private let launchDate = now
 
   init(activities: [ActivityRecord] = []) {
     self.activities = activities
   }
 
-  func getLatest(completion: @escaping (ActivityRecord?) -> ()) {
+  func getLatest(completion: @escaping ([ActivityRecord]) -> ()) {
     query {
-      completion(self.activities.last)
-    }
-  }
-
-  func queryActivityStarting(from start: Date, to end: Date, forceUpdate: Bool = false, withHandler handler: @escaping (ArraySlice<ActivityRecord>) -> Void) {
-    if forceUpdate {
-      query { [unowned self] in
-        handler(self.getResults(from: start, to: end))
-      }
-    } else {
-      handler(getResults(from: start, to: end))
+      completion(self.activities)
     }
   }
 
@@ -77,20 +65,10 @@ internal final class ActivityRecordsProvider: Provider {
         }
         guard error == nil, let activities = activities else { return }
         let newActivities = activities.map { $0.toActivityRecord() }
-        self.activities.append(contentsOf: newActivities)
-        self.purge()
+        self.activities = newActivities
       }
       self.semaphore.wait()
       completion?()
     }
-  }
-
-  private func purge() {
-    guard let index: Int = activities.index(where: { record in
-      record.timestamp >= now.addingTimeInterval(keepInterval)
-    }) else {
-      return
-    }
-    activities.removeSubrange(0..<index)
   }
 }

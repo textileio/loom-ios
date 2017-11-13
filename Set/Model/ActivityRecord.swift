@@ -2,7 +2,6 @@ import Foundation
 import CoreMotion
 
 internal struct ActivityRecord {
-  let id: String
   let stationary: Bool
   let walking: Bool
   let running: Bool
@@ -32,8 +31,7 @@ internal struct ActivityRecord {
     return !unknown && ( stationary || walking || running || automotive || cycling )
   }
 
-  init(id: String = UUID().uuidString, stationary: Bool, walking: Bool, running: Bool, automotive: Bool, cycling: Bool, unknown: Bool, timestamp: Date, confidence: CMMotionActivityConfidence) {
-    self.id = id
+  init(stationary: Bool, walking: Bool, running: Bool, automotive: Bool, cycling: Bool, unknown: Bool, timestamp: Date, confidence: CMMotionActivityConfidence) {
     self.stationary = stationary
     self.walking = walking
     self.running = running
@@ -46,12 +44,10 @@ internal struct ActivityRecord {
 
   init?(json: [String: Any]?) {
     guard let json = json,
-          let id = json["id"] as? String,
           let timestamp = json["timestamp"] as? Int,
           let data = json["data"] as? [String: Any] else {
       return nil
     }
-    self.id = id
     self.timestamp = Date(millisecondsSince1970: timestamp)
     guard let stationary = data["stationary"] as? Bool,
           let walking = data["walking"] as? Bool,
@@ -88,24 +84,3 @@ internal extension CMMotionActivity {
     )
   }
 }
-
-//internal protocol ActivityRecordProvider: Updatable {
-//  /// The cache of Activity records that can be set to reflect persisted data
-//  var activityRecords: [ActivityRecord] { get set }
-//
-//  /// A stream of ActivityRecord updates, can be used for persistence, possibly fulfilling subscriptions on a background thread
-//  var updates: Observable<[ActivityRecord]> { get }
-//
-//  /// Called externally to force an update to the internal cache of ActivityRecords that can be queried.
-//  /// Any new records will be sent on the updates Observable.
-//  func update()
-//
-//  /// Retreive a list of ActivityRecords for the provided time range
-//  ///
-//  /// - Parameters:
-//  ///   - start: Begin time of the query time range
-//  ///   - end: End time of the query time range, must be greater than start
-//  ///   - forceUpdate: Whether or not to force an update from the underlying data source before fulfilling the query
-//  ///   - handler: A closure that will be called with the query results. This handler may be called on a background thread, so you may have to dispatch your code to the appropriate thread.
-//  func queryActivityStarting(from start: Date, to end: Date, forceUpdate: Bool, withHandler handler: @escaping (ArraySlice<ActivityRecord>) -> Void)
-//}

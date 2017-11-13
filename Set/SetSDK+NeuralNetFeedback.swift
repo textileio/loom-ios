@@ -15,7 +15,9 @@ internal extension SetSDK {
       }
 
       let featureState: FeatureState = FeatureState(instance: self)
-      let net: HomeWorkFF2BinNeuralNet = HomeWorkFF2BinNeuralNet(featureState: featureState)
+      let net: HomeWorkFF2BinNeuralNet = HomeWorkFF2BinNeuralNet(realmMapper: realmMapper,
+                                                                 realmSyncer: realmSyncer,
+                                                                 featureState: featureState)
 
       let place: CurrentPlace = CurrentPlace(id: home.id, start: now)
       let input: FeatureProducerInput = FeatureProducerInput(date: now, place: place)
@@ -30,6 +32,7 @@ internal extension SetSDK {
       }
     }
     let update = labelsSketch.add(text: labelText, id: home.id, unique: true)
+    realmMapper.write(update)
   }
 
   func updateWorkLabel(fromState state: (HomeWorkFF2BinNeuralNet.Value, Feature)?) {
@@ -45,7 +48,9 @@ internal extension SetSDK {
       }
 
       let featureState: FeatureState = FeatureState(instance: self)
-      let net: HomeWorkFF2BinNeuralNet = HomeWorkFF2BinNeuralNet(featureState: featureState)
+      let net: HomeWorkFF2BinNeuralNet = HomeWorkFF2BinNeuralNet(realmMapper: realmMapper,
+                                                                 realmSyncer: realmSyncer,
+                                                                 featureState: featureState)
 
       let place: CurrentPlace = CurrentPlace(id: work.id, start: now)
       let input: FeatureProducerInput = FeatureProducerInput(date: now, place: place)
@@ -60,6 +65,7 @@ internal extension SetSDK {
       }
     }
     let update = labelsSketch.add(text: labelText, id: work.id, unique: true)
+    realmMapper.write(update)
   }
 
   func setCycleInitialAssociation(fromState state: (HomeWorkFF2BinNeuralNet.Value, Feature)?) {
@@ -69,8 +75,10 @@ internal extension SetSDK {
     switch state.0 {
     case .home(let place):
       let update = homeCyclesSketch.setInitialAssociation(initialAssociation: place.id)
+      realmMapper.write(update)
     case .work(let place):
       let update = workCyclesSketch.setInitialAssociation(initialAssociation: place.id)
+      realmMapper.write(update)
     default:
       break
     }

@@ -15,13 +15,6 @@ internal final class ContextStateState: Updatable {
   private let instance: SetSDK
   private let disposeBag: DisposeBag = DisposeBag()
 
-  lazy private(set) var collection: Observable<ContextStateCollection> = self.latestCollection
-    .asObservable()
-    .filter { $0 != nil }
-    .map { $0! }
-    .share()
-  let latestCollection: Variable<ContextStateCollection?> = Variable(nil)
-
   private let arrival: ArrivalContext
   private let earlyArrival: EarlyArrivalContext
   private let normalArrival: NormalArrivalContext
@@ -186,7 +179,7 @@ internal final class ContextStateState: Updatable {
 
     onWifi.update(featureState.wifi.state)
 
-    latestCollection.value = toCollection()
+    instance.realmMapper.write(toCollection())
   }
 
   func toCollection() -> ContextStateCollection {

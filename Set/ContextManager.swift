@@ -6,22 +6,9 @@ internal final class ContextManager: Updatable {
   private let instance: SetSDK
   let state: ContextStateState
 
-  lazy private(set) var remoteEvents: Observable<ContextEvent> = self.latestRemoteEvent
-    .asObservable()
-    .filter { $0 != nil }
-    .map { $0! }
-    .share()
-  let latestRemoteEvent: Variable<ContextEvent?> = Variable(nil)
-
   private var registry: [String : ((ContextEvent) -> Void)] = [:]
 
   private(set) var handlers: [String : ContextHandler] = [:]
-  lazy private(set) var handlerUpdates: Observable<SketchUpdate<ContextHandler>> = self.latestHandlerUpdate
-    .asObservable()
-    .filter { $0 != nil }
-    .map { $0! }
-    .share()
-  private let latestHandlerUpdate: Variable<SketchUpdate<ContextHandler>?> = Variable(nil)
 
   init(instance: SetSDK = SetSDK.instance, stateCollection collection: ContextStateCollection? = nil, handlers: [ContextHandler] = []) {
     self.instance = instance
@@ -50,7 +37,7 @@ internal final class ContextManager: Updatable {
       // Send addition update
       var update = SketchUpdate<ContextHandler>()
       update.added.insert(handler)
-      latestHandlerUpdate.value = update
+      instance.realmMapper.write(update)
     }
   }
 
@@ -85,8 +72,8 @@ internal final class ContextManager: Updatable {
       }
     }
 
-    // Send update
-    latestHandlerUpdate.value = update
+    // Write update
+    instance.realmMapper.write(update)
   }
 
   /// Un-registers a ContextHandler. After un-registering, the associated callback will
@@ -101,10 +88,10 @@ internal final class ContextManager: Updatable {
     // Remove the handler
     handlers.removeValue(forKey: id)
 
-    // Send removal update
+    // Write removal update
     var update = SketchUpdate<ContextHandler>()
     update.removed.insert(handler)
-    latestHandlerUpdate.value = update
+    instance.realmMapper.write(update)
   }
 
   /// Un-registers all locally registered ContextHandlers and their associated callbacks
@@ -121,11 +108,11 @@ internal final class ContextManager: Updatable {
       registry.removeValue(forKey: id)
       handlers.removeValue(forKey: id)
 
-      // Send removal updates
+      // Write removal updates
       guard let handler = handlers[id] else { continue }
       var update = SketchUpdate<ContextHandler>()
       update.removed.insert(handler)
-      latestHandlerUpdate.value = update
+      instance.realmMapper.write(update)
     }
   }
 
@@ -244,10 +231,10 @@ internal final class ContextManager: Updatable {
       // Update the global handler reference
       handlers[id] = updated
 
-      // Send change update
+      // Write change update
       var update = SketchUpdate<ContextHandler>()
       update.changed.insert(updated)
-      latestHandlerUpdate.value = update
+      instance.realmMapper.write(update)
     }
   }
 
@@ -257,7 +244,7 @@ internal final class ContextManager: Updatable {
       callback(event)
     }
     if handler.remote {
-      latestRemoteEvent.value = event
+      instance.realmMapper.write(event)
     }
   }
 }

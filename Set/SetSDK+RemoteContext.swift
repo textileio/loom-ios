@@ -4,7 +4,7 @@ internal extension SetSDK {
 
   func checkRemoteContextHandlers(forceGet: Bool = false, completion: @escaping () -> Void = {  }) {
     if !forceGet {
-      let lastSeen = latestUserInfo.value.lastSeen ?? Date.distantPast
+      let lastSeen = userInfo.lastSeen ?? Date.distantPast
       guard now.timeIntervalSince(lastSeen) > SetSDK.touchInterval else {
         completion()
         return
@@ -15,7 +15,7 @@ internal extension SetSDK {
       .subscribe(onNext: { [weak self] handlers in
         guard let `self` = self else { return completion() }
         self.contextManager.registerRemoteHandlers(handlers: handlers)
-        self.latestUserInfo.value = self.latestUserInfo.value.update(lastSeen: now)
+        self.update(lastSeen: now)
         completion()
       }, onError: { _ in
         completion()
@@ -26,8 +26,8 @@ internal extension SetSDK {
   func uploadContextEvents(completion: @escaping () -> Void) {
     let maxBatchSize = 50
 
-    guard let results = realm.value?.objects(RealmContextEvent.self),
-          results.count > 0 else {
+    let results = realm.objects(RealmContextEvent.self)
+    guard results.count > 0 else {
       completion()
       return
     }
@@ -44,9 +44,9 @@ internal extension SetSDK {
           return !event.isInvalidated
         }
         let deletableBounds: [RealmBounds] = deletable.map { $0.bounds }.flatMap { $0 }
-        try! self?.realm.value?.safeWrite {
-          self?.realm.value?.delete(deletable)
-          self?.realm.value?.delete(deletableBounds)
+        try! self?.realm.safeWrite {
+          self?.realm.delete(deletable)
+          self?.realm.delete(deletableBounds)
         }
         if results.count > events.count {
           self?.uploadContextEvents(completion: completion)

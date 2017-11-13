@@ -18,12 +18,12 @@ internal final class ProductionTickGenerator: TickGenerator {
     instance.applicationStateProvider.getLatest() { applicationState in
       instance.batteryStateProvider.getLatest() { batteryState in
         instance.wifiRecordsProvider.getLatest() { wifiRecord in
-          instance.activityRecordsProvider.getLatest() { activityRecord in
+          instance.activityRecordsProvider.getLatest() { activityRecords in
             completion(Tick(type: type,
                             applicationState: applicationState,
                             batteryState: batteryState,
                             wifiRecord: wifiRecord,
-                            activityRecord: activityRecord))
+                            activityRecords: activityRecords))
           }
         }
       }

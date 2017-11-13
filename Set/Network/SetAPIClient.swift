@@ -38,7 +38,7 @@ internal final class SetAPIClient {
       })
   }
 
-  func updateUserInfo(deviceToken: String?, userName: String?) -> Observable<Void> {
+  func updateUserInfo(deviceToken: String? = nil, userName: String? = nil) -> Observable<Void> {
     return configuration.network.request(.updateUserInfo(clientId: configuration.clientId, userId: configuration.userId, deviceToken: deviceToken, userName: userName))
       .filterSuccessfulStatusCodes()
       .map { _ in return }
