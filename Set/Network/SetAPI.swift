@@ -8,7 +8,7 @@ internal enum SetAPI {
   case refreshToken(expiredToken: String, refreshToken: String)
   case getContextHandlers(clientId: String, userId: String)
   case uploadContextEvents(clientId: String, userId: String, eventsJSON: [[String : Any]])
-  case getStreamData(clientId: String, userId: String, start: Date, stop: Date, types: [StreamType])
+  case getStreamData(clientId: String, userId: String, start: Date, stop: Date)
   case uploadStreamData(clientId: String, userId: String, dataJSON: [[String : Any]])
   case uploadSyncActions(clientId: String, userId: String, actionsJSON: [[String: Any]])
 }
@@ -38,7 +38,7 @@ extension SetAPI {
       return "/applications/\(clientId)/users/\(userId)/recipes"
     case .uploadContextEvents(let clientId, let userId, _):
       return "/applications/\(clientId)/users/\(userId)/recipes/events"
-    case .getStreamData(let clientId, let userId, _, _, _):
+    case .getStreamData(let clientId, let userId, _, _):
       return "/applications/\(clientId)/users/\(userId)/streams"
     case .uploadStreamData(let clientId, let userId, _):
       return "/applications/\(clientId)/users/\(userId)/streams"
@@ -92,11 +92,10 @@ extension SetAPI {
       return [
         "events": eventsJSON
       ]
-    case .getStreamData(_, _, let start, let stop, let types):
+    case .getStreamData(_, _, let start, let stop):
       return [
         "start": start.milliseconds,
-        "stop": stop.milliseconds,
-        "types": types.map { $0.rawValue }.joined(separator: ",")
+        "stop": stop.milliseconds
       ]
     case .uploadStreamData(_, _, let dataJSON):
       return [

@@ -11,9 +11,9 @@ internal final class GPSVisits: NSObject, Trigger {
 
   private let locationManager = CLLocationManager()
 
-  init(trigger: (TickType, @escaping () -> Void) -> Void) {
-    super.init()
+  init(trigger: @escaping (TickType, @escaping () -> Void) -> Void) {
     self.trigger = trigger
+    super.init()
     locationManager.delegate = self
     locationManager.pausesLocationUpdatesAutomatically = false
   }

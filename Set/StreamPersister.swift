@@ -65,13 +65,13 @@ extension Tick: Streamable {
   var streamData: [String : Any] {
     var data: [String : Any] = [:]
     if let applicationState = applicationState {
-      data["applicationState"] = [
+      data["application_state"] = [
         "value": applicationState.value.rawValue,
         "timestamp": applicationState.timestamp.milliseconds
       ]
     }
     if let batteryState = batteryState {
-      data["batteryState"] = [
+      data["battery_state"] = [
         "value1": batteryState.value.0.rawValue,
         "value2": batteryState.value.1,
         "timestamp": batteryState.timestamp.milliseconds
@@ -89,11 +89,11 @@ extension Tick: Streamable {
                         "unknown": record.unknown,
                         "confidence": record.confidence.rawValue])
       }
-      data["activityRecords"] = records
+      data["activity_records"] = records
     }
     if let wifiRecord = wifiRecord {
-      data["wifiRecord"] = [
-        "recordDate": wifiRecord.recordDate.milliseconds,
+      data["wifi_record"] = [
+        "timestamp": wifiRecord.timestamp.milliseconds,
         "bssid": wifiRecord.bssid,
         "ssid": wifiRecord.ssid
       ]
@@ -101,25 +101,24 @@ extension Tick: Streamable {
 
     switch type {
     case .silentPush:
-      data["type"] = "silentPush"
+      data["type"] = "silent_push"
     case .gpsVisit(let event):
-      data["type"] = "gpsVisit"
+      data["type"] = "gps_visit"
       var action: [String: Any] = [
         "type": event.action.eventType,
-        "primaryTimestamp": event.action.primaryTimestamp.milliseconds,
+        "primary_timestamp": event.action.primaryTimestamp.milliseconds
       ]
       if let secondaryTimestamp = event.action.secondaryTimestamp {
-        action["secondaryTimestamp"] = secondaryTimestamp.milliseconds
+        action["secondary_timestamp"] = secondaryTimestamp.milliseconds
       }
       data["data"] = [
-        "event": [
-          "action": action
-        ],
-        "coordinate": event.coordinate,
-        "horizontalAccuracy": event.horizontalAccuracy
+        "action": action,
+        "coordinate": [event.coordinate.longitude,
+                       event.coordinate.latitude],
+        "horizontal_accuracy": event.horizontalAccuracy
       ]
     case .gpsRoute(let point):
-      data["type"] = "gpsRoute"
+      data["type"] = "gps_route"
       var location: [String : Any] = [
         "timestamp": point.location.timestamp.milliseconds,
         "coordinate": [point.location.coordinate.longitude,
@@ -127,21 +126,21 @@ extension Tick: Streamable {
         "altitude": point.location.altitude,
         "speed": point.location.speed,
         "course": point.location.course,
-        "horizontalAccuracy": point.location.horizontalAccuracy,
-        "verticalAccuracy": point.location.verticalAccuracy
+        "horizontal_accuracy": point.location.horizontalAccuracy,
+        "vertical_accuracy": point.location.verticalAccuracy
       ]
-      if let floor = point.location.floor?.level {
+      if let floor = point.floor {
         location["floor"] = floor
       }
       data["data"] = [
-        "recordTime": point.recordTime.milliseconds,
+        "timestamp": point.timestamp.milliseconds,
         "location": location
       ]
     case .customEvent(let name, let date):
-      data["type"] = "customEvent"
+      data["type"] = "custom_event"
       data["data"] = [
         "name": name,
-        "date": date.milliseconds
+        "timestamp": date.milliseconds
       ]
     }
 

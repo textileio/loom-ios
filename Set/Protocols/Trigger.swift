@@ -1,4 +1,4 @@
 internal protocol Trigger {
-  var trigger: (TickType, () -> Void) -> Void { get set }
-  init(trigger: (TickType, () -> Void) -> Void)
+  var trigger: (TickType, @escaping () -> Void) -> Void { get }
+  init(trigger: @escaping (TickType, @escaping () -> Void) -> Void)
 }

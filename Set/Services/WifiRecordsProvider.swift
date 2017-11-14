@@ -4,7 +4,7 @@ import SystemConfiguration.CaptiveNetwork
 internal final class WifiRecordsProvider: Provider {
   typealias T = WifiRecord
 
-  func getLatest(completion: (WifiRecord?) -> Void) {
+  func getLatest(completion: @escaping (WifiRecord?) -> Void) {
     guard let interfaces: NSArray = CNCopySupportedInterfaces(),
           interfaces.count > 0 else {
       completion(nil)
@@ -17,6 +17,6 @@ internal final class WifiRecordsProvider: Provider {
       completion(nil)
       return
     }
-    completion(WifiRecord(bssid: bssid, ssid: ssid, recordDate: now))
+    completion(WifiRecord(bssid: bssid, ssid: ssid, timestamp: now))
   }
 }

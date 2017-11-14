@@ -72,7 +72,7 @@ internal final class GPSTripMonitor {
     self.route.append(contentsOf: route)
     // activities -> activities loaded from realm -> already onRoute, shove them in
     self.activities.append(contentsOf: activities)
-    queryActivities()
+//    queryActivities() // TODO: Fix this
     // if no point -> use last known point already onRoute
     //             -> will end up re-persisting it via SketchUpdate changed, but that's ok
     routeProvider.start(location: point ?? self.route.last)
@@ -80,7 +80,7 @@ internal final class GPSTripMonitor {
       .observeOn(Globals.mainAsyncScheduler)
       .bind { [weak self] point in
         self?.route.append(point)
-        self?.queryActivities()
+//        self?.queryActivities()
       }
       .disposed(by: disposeBag)
   }
@@ -92,14 +92,14 @@ internal final class GPSTripMonitor {
     disposeBag = DisposeBag()
   }
 
-  private func queryActivities() {
-    guard
-      SetSDK.instance.latestUserInfo.value.motionActivityEnabled,
-      let startDate = activities.last?.timestamp ?? route.first?.location.timestamp,
-      let endDate = route.last?.location.timestamp
-    else { return }
-    activityRecordProvider.queryActivityStarting(from: startDate, to: endDate, forceUpdate: true) { [weak self] activities in
-      self?.activities.append(contentsOf: Array(activities))
-    }
-  }
+//  private func queryActivities() {
+//    guard
+//      SetSDK.instance.latestUserInfo.value.motionActivityEnabled,
+//      let startDate = activities.last?.timestamp ?? route.first?.location.timestamp,
+//      let endDate = route.last?.location.timestamp
+//    else { return }
+//    activityRecordProvider.queryActivityStarting(from: startDate, to: endDate, forceUpdate: true) { [weak self] activities in
+//      self?.activities.append(contentsOf: Array(activities))
+//    }
+//  }
 }

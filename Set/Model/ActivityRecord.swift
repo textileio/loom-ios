@@ -41,24 +41,24 @@ internal struct ActivityRecord {
     self.timestamp = timestamp
     self.confidence = confidence
   }
+}
+
+extension ActivityRecord {
 
   init?(json: [String: Any]?) {
     guard let json = json,
           let timestamp = json["timestamp"] as? Int,
-          let data = json["data"] as? [String: Any] else {
-      return nil
-    }
-    self.timestamp = Date(millisecondsSince1970: timestamp)
-    guard let stationary = data["stationary"] as? Bool,
-          let walking = data["walking"] as? Bool,
-          let running = data["running"] as? Bool,
-          let automotive = data["automotive"] as? Bool,
-          let cycling = data["cycling"] as? Bool,
-          let unknown = data["unknown"] as? Bool,
-          let confidenceRaw = data["confidence"] as? Int,
+          let stationary = json["stationary"] as? Bool,
+          let walking = json["walking"] as? Bool,
+          let running = json["running"] as? Bool,
+          let automotive = json["automotive"] as? Bool,
+          let cycling = json["cycling"] as? Bool,
+          let unknown = json["unknown"] as? Bool,
+          let confidenceRaw = json["confidence"] as? Int,
           let confidence = CMMotionActivityConfidence(rawValue: confidenceRaw) else {
       return nil
     }
+    self.timestamp = Date(millisecondsSince1970: timestamp)
     self.stationary = stationary
     self.walking = walking
     self.running = running

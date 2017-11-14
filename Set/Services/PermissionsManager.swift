@@ -19,7 +19,6 @@ internal final class PermissionsManager {
 
   internal func requestMotionActivityAccess() {
     activityManager.queryActivityStarting(from: now, to: now, to: queue) { _, _ in }
-    enableMotionActivity()
   }
 
   internal init() {}

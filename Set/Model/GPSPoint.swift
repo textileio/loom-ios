@@ -1,12 +1,14 @@
 import CoreLocation
 
 internal struct GPSPoint {
-  let recordTime: Date
+  let timestamp: Date
   let location: CLLocation
+  let floor: Int?
 
-  init(recordTime: Date = now, location: CLLocation) {
-    self.recordTime = recordTime
+  init(timestamp: Date = now, location: CLLocation, floor: Int? = nil) {
+    self.timestamp = timestamp
     self.location = location
+    self.floor = floor
   }
 }
 
@@ -14,22 +16,22 @@ extension GPSPoint {
 
   init?(json: [String: Any]?) {
     guard let json = json,
-          let recordTime = json["timestamp"] as? Int,
-          let data = json["data"] as? [String: Any] else {
+          let timestamp = json["timestamp"] as? Int,
+          let location = json["location"] as? [String: Any] else {
       return nil
     }
-    self.recordTime = Date(millisecondsSince1970: recordTime)
-    guard let coordinates = data["location"] as? [Double],
-          let altitude = data["altitude"] as? Double,
-          let horizontalAccuracy = data["horizontal_accuracy"] as? Double,
-          let verticalAccuracy = data["vertical_accuracy"] as? Double,
-          let course = data["course"] as? Double,
-          let speed = data["speed"] as? Double,
-          let timestamp = data["timestamp"] as? Int else {
+    self.timestamp = Date(millisecondsSince1970: timestamp)
+    guard let _timestamp = location["timestamp"] as? Int,
+          let coordinates = location["location"] as? [Double],
+          let longitude = coordinates[safe: 0],
+          let latitude = coordinates[safe: 1],
+          let altitude = location["altitude"] as? Double,
+          let speed = location["speed"] as? Double,
+          let course = location["course"] as? Double,
+          let horizontalAccuracy = location["horizontal_accuracy"] as? Double,
+          let verticalAccuracy = location["vertical_accuracy"] as? Double else {
       return nil
     }
-    let longitude = coordinates[0]
-    let latitude = coordinates[1]
     let coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
     self.location = CLLocation(coordinate: coordinate,
                                altitude: altitude,
@@ -37,6 +39,7 @@ extension GPSPoint {
                                verticalAccuracy: verticalAccuracy,
                                course: course,
                                speed: speed,
-                               timestamp: Date(millisecondsSince1970: timestamp))
+                               timestamp: Date(millisecondsSince1970: _timestamp))
+    self.floor = location["floor"] as? Int
   }
 }

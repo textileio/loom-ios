@@ -14,9 +14,9 @@ internal final class GPSRouteManager: NSObject, Trigger {
   private let locationSubject = PublishSubject<GPSPoint>()
   fileprivate var lastLocation: GPSPoint?
 
-  init(trigger: (TickType, @escaping () -> Void) -> Void) {
-    super.init()
+  init(trigger: @escaping (TickType, @escaping () -> Void) -> Void) {
     self.trigger = trigger
+    super.init()
     locationManager.pausesLocationUpdatesAutomatically = false
     locationManager.delegate = self
   }
@@ -49,17 +49,15 @@ internal final class GPSRouteManager: NSObject, Trigger {
     if point.location.timestamp > lastLocationTimestamp { // TODO: Accuracy etc? Issue #179
       lastLocation = point
       // TODO: Is this sending the same location that a trip was initialized with???
-      // TODO: Make this a "delegate"
       locationSubject.onNext(point)
-      if let trigger = trigger {
-        trigger(.gpsRoute(point: point)) {}
-      }
-      if case .authorizedAlways = CLLocationManager.authorizationStatus() {
-        let region = CLCircularRegion(center: point.location.coordinate, radius: radius, identifier: "trip-region")
-        region.notifyOnExit = true
-        region.notifyOnEntry = false
-        locationManager.startMonitoring(for: region)
-        currentlyMonitoredRegion = region
+      trigger(.gpsRoute(point: point)) {
+        if case .authorizedAlways = CLLocationManager.authorizationStatus() {
+          let region = CLCircularRegion(center: point.location.coordinate, radius: radius, identifier: "trip-region")
+          region.notifyOnExit = true
+          region.notifyOnEntry = false
+          self.locationManager.startMonitoring(for: region)
+          self.currentlyMonitoredRegion = region
+        }
       }
     }
   }
@@ -68,11 +66,11 @@ internal final class GPSRouteManager: NSObject, Trigger {
 extension GPSRouteManager: CLLocationManagerDelegate {
 
   func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-    process(point: locations.last.flatMap { GPSPoint(type: .trip, location: $0) })
+    process(point: locations.last.flatMap { GPSPoint(location: $0, floor: $0.floor?.level) })
   }
 
   func locationManager(_ manager: CLLocationManager, didExitRegion region: CLRegion) {
-    process(point: manager.location.flatMap { GPSPoint(type: .trip, location: $0) })
+    process(point: manager.location.flatMap { GPSPoint(location: $0, floor: $0.floor?.level) })
   }
 
   func locationManager(_ manager: CLLocationManager, didChangeAuthorization status: CLAuthorizationStatus) {

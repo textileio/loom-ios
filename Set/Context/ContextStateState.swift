@@ -13,7 +13,7 @@ internal final class ContextMatch {
 internal final class ContextStateState: Updatable {
 
   private let instance: SetSDK
-  private let disposeBag: DisposeBag = DisposeBag()
+  private(set) var collection: ContextStateCollection?
 
   private let arrival: ArrivalContext
   private let earlyArrival: EarlyArrivalContext
@@ -66,6 +66,7 @@ internal final class ContextStateState: Updatable {
 
   init(instance: SetSDK, collection: ContextStateCollection? = nil) {
     self.instance = instance
+    self.collection = collection
 
     arrival = ArrivalContext().set(state: collection?.arrival)
     earlyArrival = EarlyArrivalContext().set(state: collection?.earlyArrival)
@@ -179,7 +180,9 @@ internal final class ContextStateState: Updatable {
 
     onWifi.update(featureState.wifi.state)
 
-    instance.realmMapper.write(toCollection())
+    let newCollection = toCollection()
+    collection = newCollection
+    instance.realmMapper.write(newCollection)
   }
 
   func toCollection() -> ContextStateCollection {

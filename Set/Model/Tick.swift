@@ -26,3 +26,49 @@ internal struct Tick {
     self.activityRecords = activityRecords
   }
 }
+
+extension Tick {
+
+  init?(id: String, created: Date, json: [String: Any]) {
+    guard let typeRaw = json["type"] as? String,
+          let applicationStateJSON = json["applicationState"] as? [String : Any],
+          let batteryStateJSON = json["batteryState"] as? [String : Any],
+          let wifiRecordJSON = json["wifiRecord"] as? [String : Any],
+          let activityRecordsJSON = json["activityRecords"] as? [[String : Any]] else {
+      return nil
+    }
+    self.id = id
+    self.created = created
+    self.applicationState = ApplicationState(json: applicationStateJSON)
+    self.batteryState = BatteryState(json: batteryStateJSON)
+    self.wifiRecord = WifiRecord(json: wifiRecordJSON)
+    self.activityRecords = activityRecordsJSON.flatMap { ActivityRecord(json: $0) }
+    switch typeRaw {
+    case "silent_push":
+      self.type = .silentPush
+    case "gps_visit":
+      guard let data = json["data"] as? [String : Any],
+            let event = GPSVisitEvent(json: data) else {
+        return nil
+      }
+      self.type = .gpsVisit(event: event)
+    case "gps_route":
+      guard let data = json["data"] as? [String : Any],
+            let point = GPSPoint(json: data) else {
+        return nil
+      }
+      self.type = .gpsRoute(point: point)
+    case "custom_event":
+      guard let data = json["data"] as? [String : Any],
+            let name = data["name"] as? String,
+            let timestamp = (data["timestamp"] as? Int).flatMap({
+              Date(millisecondsSince1970: $0)
+            }) else {
+        return nil
+      }
+      self.type = .customEvent(name: name, date: timestamp)
+    default:
+      return nil
+    }
+  }
+}

@@ -79,6 +79,6 @@ internal final class CustomEvents: Histograms {
   }
 
   func find(byEventName event: String) -> Histogram? {
-    return self.find(byAssociation: event)
+    return find(byAssociation: event)
   }
 }

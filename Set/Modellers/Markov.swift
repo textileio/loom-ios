@@ -92,7 +92,7 @@ internal extension SetSDK {
     // First, see if the point should actually be considered a known Place that we are currently at
     // TODO: Do these updates even make sense?
     var leftId = "location"
-    if case .place(let cluster, let begin, _) = locationState.currentState.value,
+    if case .place(let cluster, let begin, _) = gpsLocationState.currentState,
       let parent = placesSketch.getPredictedParent(toPoint: [location.longitude, location.latitude]),
       cluster.id == parent.id {
       leftId = parent.id

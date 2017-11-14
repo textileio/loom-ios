@@ -1,7 +1,7 @@
 import Foundation
 import CoreLocation
 
-internal final class FeatureManager: Updatable {
+internal final class FeatureManager {
 
   private let instance: SetSDK
   let state: FeatureState

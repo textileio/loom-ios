@@ -352,18 +352,18 @@ public class SetSDK {
     case .gpsVisit(let event):
 
       switch event.action {
-        case .arrive:
-          // Save segment summary
-          tripSummary = gpsLocationState.completedTrip?.summary
-        case .depart:
-          // Save segment summary
-          dwellSummary = gpsLocationState.completedDwell?.summary
+      case .arrive:
+        // Save segment summary
+        tripSummary = gpsLocationState.completedTrip?.summary
+      case .depart:
+        // Save segment summary
+        dwellSummary = gpsLocationState.completedDwell?.summary
 
-          // Feed departure into the duration net as a correction
-          // TODO: Validate from wifi dwell too?
-          if let gpsDwellSummary = gpsLocationState.completedDwell?.summary {
-            durationNeuralNet.validate(with: gpsDwellSummary)
-          }
+        // Feed departure into the duration net as a correction
+        // TODO: Validate from wifi dwell too?
+        if let gpsDwellSummary = gpsLocationState.completedDwell?.summary {
+          durationNeuralNet.validate(with: gpsDwellSummary)
+        }
       }
 
       // Update places

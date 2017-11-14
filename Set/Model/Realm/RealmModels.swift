@@ -145,7 +145,7 @@ internal final class RealmWifiLocation: Object {
   @objc dynamic var bssid: String = ""
   @objc dynamic var ssid: String = ""
   @objc dynamic var clusterId: String?
-  @objc dynamic var recordDate: Date = now
+  @objc dynamic var timestamp: Date = now
 
   override static func primaryKey() -> String? {
     return "locationId"
@@ -162,10 +162,10 @@ internal final class RealmWifiRecords: Object {
 
   @objc dynamic var latestBssid: String = ""
   @objc dynamic var latestSsid: String = ""
-  @objc dynamic var latestRecordDate: Date = now
+  @objc dynamic var latestTimestamp: Date = now
   @objc dynamic var arrivalBssid: String = ""
   @objc dynamic var arrivalSsid: String = ""
-  @objc dynamic var arrivalRecordDate: Date = now
+  @objc dynamic var arrivalTimestamp: Date = now
 
   override static func primaryKey() -> String? {
     return "key"

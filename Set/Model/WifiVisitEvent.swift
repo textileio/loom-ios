@@ -3,12 +3,27 @@ import CoreLocation
 internal struct WifiRecord {
   let bssid: String
   let ssid: String
-  let recordDate: Date
+  let timestamp: Date
 
-  init(bssid: String, ssid: String, recordDate: Date) {
+  init(bssid: String, ssid: String, timestamp: Date) {
     self.bssid = bssid
     self.ssid = ssid
-    self.recordDate = recordDate
+    self.timestamp = timestamp
+  }
+}
+
+extension WifiRecord {
+
+  init?(json: [String: Any]?) {
+    guard let json = json,
+          let timestamp = json["timestamp"] as? Int,
+          let bssid = json["bssid"] as? String,
+          let ssid = json["ssid"] as? String else {
+      return nil
+    }
+    self.timestamp = Date(millisecondsSince1970: timestamp)
+    self.bssid = bssid
+    self.ssid = ssid
   }
 }
 

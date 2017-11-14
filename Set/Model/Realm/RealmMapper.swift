@@ -33,7 +33,7 @@ extension UserInfo: Persistable {
 extension WifiLocation: Persistable {
 
   internal convenience init(persisted: RealmWifiLocation) {
-    self.init(bssid: persisted.bssid, ssid: persisted.ssid, recordDate: persisted.recordDate, clusterId: persisted.clusterId, id: persisted.id, locationId: persisted.locationId)
+    self.init(bssid: persisted.bssid, ssid: persisted.ssid, timestamp: persisted.timestamp, clusterId: persisted.clusterId, id: persisted.id, locationId: persisted.locationId)
   }
 
   internal var persistableRepresentation: RealmWifiLocation {
@@ -41,7 +41,7 @@ extension WifiLocation: Persistable {
     location.id = id
     location.bssid = bssid
     location.ssid = ssid
-    location.recordDate = recordDate
+    location.timestamp = timestamp
     location.clusterId = clusterId
     location.locationId = locationId
     return location
@@ -78,10 +78,10 @@ extension WifiRecords: Persistable {
   internal init(persisted: RealmWifiRecords) {
     let latest = WifiRecord(bssid: persisted.latestBssid,
                             ssid: persisted.latestSsid,
-                            recordDate: persisted.latestRecordDate)
+                            timestamp: persisted.latestTimestamp)
     let arrival = WifiRecord(bssid: persisted.arrivalBssid,
                              ssid: persisted.arrivalSsid,
-                             recordDate: persisted.arrivalRecordDate)
+                             timestamp: persisted.arrivalTimestamp)
     self.init(latest: latest, arrival: arrival)
   }
 
@@ -89,10 +89,10 @@ extension WifiRecords: Persistable {
     let records = RealmWifiRecords()
     records.latestBssid = latest.bssid
     records.latestSsid = latest.ssid
-    records.latestRecordDate = latest.recordDate
+    records.latestTimestamp = latest.timestamp
     records.arrivalBssid = arrival.bssid
     records.arrivalSsid = arrival.ssid
-    records.arrivalRecordDate = arrival.recordDate
+    records.arrivalTimestamp = arrival.timestamp
     return records
   }
 
@@ -573,7 +573,6 @@ extension ActivityRecord: Persistable {
 
   internal init(persisted: RealmActivityRecord) {
     self.init(
-      id: persisted.id,
       stationary: persisted.stationary,
       walking: persisted.walking,
       running: persisted.running,
@@ -586,7 +585,6 @@ extension ActivityRecord: Persistable {
 
   internal var persistableRepresentation: RealmActivityRecord {
     let model = RealmActivityRecord()
-    model.id = id
     model.stationary = stationary
     model.walking = walking
     model.running = running

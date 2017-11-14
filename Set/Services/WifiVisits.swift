@@ -34,7 +34,7 @@ internal final class WifiVisits {
 
     // See if we are flipping between two access points of same wifi
     if equal(records.latest.ssid, record.ssid) &&
-       record.recordDate.timeIntervalSince(records.latest.recordDate) < 1200 {
+       record.timestamp.timeIntervalSince(records.latest.timestamp) < 1200 {
       detectedPair = (records.latest, record)
     }
 
@@ -46,11 +46,11 @@ internal final class WifiVisits {
     let records = WifiRecords(latest: record,
                               arrival: WifiRecord(bssid: record.bssid,
                                                   ssid: record.ssid,
-                                                  recordDate: record.recordDate)
+                                                  timestamp: record.timestamp)
     )
     self.records = records
     realmMapper.write(records)
-    return WifiVisitEvent(action: .arrive(time: record.recordDate),
+    return WifiVisitEvent(action: .arrive(time: record.timestamp),
                           bssid: record.bssid,
                           ssid: record.ssid)
   }
@@ -61,8 +61,8 @@ internal final class WifiVisits {
     }
     records.delete(persisted: records.persistableRepresentation)
     self.records = nil
-    return WifiVisitEvent(action: .depart(arrivalTime: records.arrival.recordDate,
-                                          departureTime: records.latest.recordDate),
+    return WifiVisitEvent(action: .depart(arrivalTime: records.arrival.timestamp,
+                                          departureTime: records.latest.timestamp),
                           bssid: records.arrival.bssid,
                           ssid: records.arrival.ssid)
   }

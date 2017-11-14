@@ -3,7 +3,7 @@ import UIKit
 internal final class BatteryStateProvider: Provider {
   typealias T = BatteryState
 
-  func getLatest(completion: (BatteryState?) -> Void) {
+  func getLatest(completion: @escaping (BatteryState?) -> Void) {
     if !UIDevice.current.isBatteryMonitoringEnabled {
       UIDevice.current.isBatteryMonitoringEnabled = true
     }

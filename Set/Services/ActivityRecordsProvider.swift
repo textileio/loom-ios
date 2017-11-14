@@ -2,7 +2,7 @@ import Foundation
 import CoreMotion
 
 internal final class ActivityRecordsProvider: Provider {
-  typealias T = ActivityRecord
+  typealias T = [ActivityRecord]
 
   private(set) var activities: [ActivityRecord] = []
 
@@ -24,7 +24,7 @@ internal final class ActivityRecordsProvider: Provider {
     self.activities = activities
   }
 
-  func getLatest(completion: @escaping ([ActivityRecord]) -> ()) {
+  func getLatest(completion: @escaping ([ActivityRecord]?) -> Void) {
     query {
       completion(self.activities)
     }
@@ -52,7 +52,7 @@ internal final class ActivityRecordsProvider: Provider {
   }
 
   private func query(completion: (() -> Void)? = nil) {
-    guard SetSDK.instance.latestUserInfo.value.motionActivityEnabled else {
+    guard SetSDK.instance.userInfo.motionActivityEnabled else {
       completion?()
       return
     }

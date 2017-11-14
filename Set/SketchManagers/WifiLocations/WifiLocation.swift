@@ -2,7 +2,7 @@ import Foundation
 
 internal final class WifiLocation: Sketchable {
   var id: String
-  var recordDate: Date
+  var timestamp: Date
   let bssid: String
   let ssid: String
   var clusterId: String?
@@ -22,11 +22,11 @@ internal final class WifiLocation: Sketchable {
     return locationId.hashValue
   }
 
-  init(bssid: String, ssid: String, recordDate: Date, clusterId: String?, id: String? = nil, locationId: String = UUID().uuidString) {
+  init(bssid: String, ssid: String, timestamp: Date, clusterId: String?, id: String? = nil, locationId: String = UUID().uuidString) {
     self.locationId = locationId // rarely set externally
     self.bssid = bssid
     self.ssid = ssid
-    self.recordDate = recordDate
+    self.timestamp = timestamp
     self.clusterId = clusterId
     self.id = id ?? clusterId ?? "wifi+" + bssid
   }

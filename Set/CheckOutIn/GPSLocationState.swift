@@ -167,7 +167,7 @@ internal final class GPSLocationState {
       currentState = .trip(begin: departureTime, from: cluster, dwellSummary: dwellSummary)
 
       tripMonitor.stop()
-      tripMonitor.start(withPoint: GPSPoint(type: .trip, location: location))
+      tripMonitor.start(withPoint: GPSPoint(location: location))
     }
   }
 

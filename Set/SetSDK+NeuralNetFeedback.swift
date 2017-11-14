@@ -95,5 +95,3 @@ private func getDecay(updated: Date) -> Double {
   let sigmoidF: Double = daysOld > halfLife ? 0.5 : 1 - (1 / (1 + exp(-(xShift - 6))))
   return sigmoidF
 }
-
-
