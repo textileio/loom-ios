@@ -10,13 +10,13 @@ internal final class ActivityFeature: FeatureProducer {
   let header = ActivityType.header
 
   func produce(input: FeatureProducerInput) -> (ActivityType, Feature)? {
-    guard let record = input.activity else {
+    guard let type = input.activityType else {
       return nil
     }
-    let vector: [Double] = record.activity.encode()
+    let vector: [Double] = type.encode()
 
     return (
-      record.activity,
+      type,
       toFeature(vector, date: input.date)
     )
   }

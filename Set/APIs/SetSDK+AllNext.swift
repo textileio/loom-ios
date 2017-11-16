@@ -48,7 +48,7 @@ public extension SetSDK {
     // We just say with no confidence that the next state will start at that time
 
     // Look up the predicted next place from our existing places
-    guard let existingSketchPlace = placesSketch.find(byId: prediction.rightId) else {
+    guard let existingSketchPlace = clustersSketch.find(byId: prediction.rightId) else {
       return nil
     }
 

@@ -4,71 +4,29 @@ import CoreMotion
 internal final class ActivityRecordsProvider: Provider {
   typealias T = [ActivityRecord]
 
-  private(set) var activities: [ActivityRecord] = []
-
   private let activityManager = CMMotionActivityManager()
-
-  private let semaphore = DispatchSemaphore(value: 0)
-  private let dispatchQueue = DispatchQueue(label: "ActivitiesDispatchQueue")
-  private let resultsHanderQueue: OperationQueue = {
-    let queue = OperationQueue()
-    queue.name = "ActivitiesOperationQueue"
-    queue.maxConcurrentOperationCount = 1
-    queue.qualityOfService = .default
-    return queue
-  }()
-
   private let launchDate = now
 
-  init(activities: [ActivityRecord] = []) {
-    self.activities = activities
-  }
+  private(set) var activityRecords: [ActivityRecord] = []
+
+  init() {}
 
   func getLatest(completion: @escaping ([ActivityRecord]?) -> Void) {
     query {
-      completion(self.activities)
+      completion(self.activityRecords)
     }
   }
 
-  private func getResults(from start: Date, to end: Date) -> ArraySlice<ActivityRecord> {
-    guard start <= end else {
-      return []
-    }
-    guard let startIndex: Int = self.activities.index(where: { record in
-      record.timestamp >= start
-    }) else {
-      return []
-    }
-    let endIndex: Int = self.activities.index(where: { record in
-      record.timestamp > end
-    }) ?? self.activities.count - 1
-
-    let endRecord = activities[endIndex]
-    if end >= endRecord.timestamp {
-      return self.activities[startIndex...endIndex]
-    } else {
-      return self.activities[startIndex..<endIndex]
-    }
-  }
-
-  private func query(completion: (() -> Void)? = nil) {
-    guard SetSDK.instance.userInfo.motionActivityEnabled else {
-      completion?()
-      return
-    }
-    dispatchQueue.async { [unowned self] in
-      let start = self.activities.last?.timestamp.addingTimeInterval(1) ?? self.launchDate
-      let end = now
-      self.activityManager.queryActivityStarting(from: start, to: end, to: self.resultsHanderQueue) { activities, error in
-        defer {
-          self.semaphore.signal()
-        }
-        guard error == nil, let activities = activities else { return }
-        let newActivities = activities.map { $0.toActivityRecord() }
-        self.activities = newActivities
+  private func query(completion: @escaping () -> Void) {
+    let start = activityRecords.last?.timestamp.addingTimeInterval(1) ?? launchDate
+    let end = now
+    activityManager.queryActivityStarting(from: start, to: end, to: OperationQueue.main) { activities, error in
+      guard error == nil, let activities = activities else {
+        return
       }
-      self.semaphore.wait()
-      completion?()
+      let newActivities = activities.map { $0.toActivityRecord() }
+      self.activityRecords = newActivities
+      completion()
     }
   }
 }

@@ -13,7 +13,10 @@ internal protocol Persistable {
 extension UserInfo: Persistable {
 
   internal init(persisted: RealmUserInfo) {
-    self.init(deviceToken: persisted.deviceToken, lastSeen: persisted.lastSeen, motionActivityEnabled: persisted.motionActivityEnabled, userName: persisted.userName)
+    self.init(deviceToken: persisted.deviceToken,
+              lastSeen: persisted.lastSeen,
+              motionActivityEnabled: persisted.motionActivityEnabled,
+              userName: persisted.userName)
   }
 
   internal var persistableRepresentation: RealmUserInfo {
@@ -146,8 +149,14 @@ extension Cluster: Persistable {
 extension Transition: Persistable {
 
   internal convenience init(persisted: RealmTransition) {
-    self.init(leftId: persisted.leftId, rightId: persisted.rightId, between: persisted.between, lastObserved: persisted.lastObserved, parentId: persisted.parentId, id: persisted.id)
-    count = persisted.count
+    self.init(leftId: persisted.leftId,
+              rightId: persisted.rightId,
+              between: persisted.between,
+              count: persisted.count,
+              created: persisted.created,
+              lastObserved: persisted.lastObserved,
+              parentId: persisted.parentId,
+              id: persisted.id)
   }
 
   internal var persistableRepresentation: RealmTransition {
@@ -155,10 +164,11 @@ extension Transition: Persistable {
     model.id = id
     model.leftId = leftId
     model.rightId = rightId
+    model.between = between
     model.count = count
+    model.created = created
     model.lastObserved = lastObserved
     model.parentId = parentId
-    model.between = between
     return model
   }
 

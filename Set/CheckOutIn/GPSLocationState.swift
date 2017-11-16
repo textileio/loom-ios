@@ -86,14 +86,14 @@ internal final class GPSLocationState {
     }
   }
 
-  private(set) var currentState: State = .unknown
+  let currentState: Variable<State> = Variable(.unknown)
   private(set) var completedTrip: GPSTripSummary?
   private(set) var completedDwell: GPSDwellSummary?
 
   let tripMonitor: GPSTripMonitor
 
   init(state: State, routeProvider: GPSRouteManager, activityRecordProvider: ActivityRecordsProvider, tripRoute: [GPSPoint] = [], tripActivities: [ActivityRecord] = []) {
-    currentState = state
+    currentState.value = state
     switch state {
     case .place(_, _, let tripSummary):
       completedTrip = tripSummary
@@ -103,7 +103,7 @@ internal final class GPSLocationState {
       break
     }
     tripMonitor = GPSTripMonitor(routeProvider: routeProvider, activityRecordProvider: activityRecordProvider)
-    if case .trip = currentState {
+    if case .trip = currentState.value {
       tripMonitor.start(withRoute: tripRoute, withActivities: tripActivities)
     }
   }
@@ -115,15 +115,18 @@ internal final class GPSLocationState {
         tripMonitor.stop()
       }
       // If were were already at a place and it is the same as the new arrival, ignore the new arrival
-      if case .place(let existingPlace, _, _) = currentState, existingPlace.id == cluster.id {
+      if case .place(let existingPlace, _, _) = currentState.value, existingPlace.id == cluster.id {
         return
       }
+
+      // Clear last completed trip
+      completedDwell = nil
 
       SetSDK.instance.notifier.displayNotification(title: "Arrived", body: cluster.id)
 
       // Check if we were on a trip and create a transition if so
       var tripSummary: GPSTripSummary?
-      if case .trip(let begin, let beginPlace, let dwellSummary) = currentState {
+      if case .trip(let begin, let beginPlace, let dwellSummary) = currentState.value {
 
         // Create new trip summary
         tripSummary = GPSTripSummary(
@@ -134,26 +137,28 @@ internal final class GPSLocationState {
           endPlace: cluster,
           route: tripMonitor.route,
           distance: tripMonitor.distance,
-          primaryMode: tripMonitor.pimaryMode
+          primaryMode: ActivityType.pimaryMode(activities: tripMonitor.activities)
         )
-
-        // Update current trip summary
-        completedTrip = tripSummary
-
         SetSDK.instance.notifier.displayNotification(title: "Trip Summary", body: tripSummary!.description)
+
+        // Save trip summary
+        completedTrip = tripSummary
       }
-      currentState = .place(cluster: cluster, begin: arrivalTime, tripSummary: tripSummary)
+      currentState.value = .place(cluster: cluster, begin: arrivalTime, tripSummary: tripSummary)
     case .depart(_, let departureTime):
       // If we somehow get another departure for a trip we're already on, ignore the new departure
-      if case .trip(_, let existingPlace, _) = currentState, existingPlace.id == cluster.id {
+      if case .trip(_, let existingPlace, _) = currentState.value, existingPlace.id == cluster.id {
         return
       }
+
+      // Clear last completed trip
+      completedTrip = nil
 
       SetSDK.instance.notifier.displayNotification(title: "Departed", body: cluster.id)
 
       // If we were dwelling and our departure is from the same place as we were dwelling, create a dwell summary
       var dwellSummary: GPSDwellSummary?
-      if case .place(let dwellingPlace, let begin, _) = currentState, dwellingPlace.id == cluster.id {
+      if case .place(let dwellingPlace, let begin, _) = currentState.value, dwellingPlace.id == cluster.id {
         dwellSummary = GPSDwellSummary(
           beginTimestamp: begin,
           place: dwellingPlace,
@@ -164,7 +169,7 @@ internal final class GPSLocationState {
       }
       let coord = CLLocationCoordinate2D(latitude: cluster.median[1], longitude: cluster.median[0])
       let location = CLLocation(coordinate: coord, altitude: 0, horizontalAccuracy: event.horizontalAccuracy, verticalAccuracy: 0, timestamp: departureTime)
-      currentState = .trip(begin: departureTime, from: cluster, dwellSummary: dwellSummary)
+      currentState.value = .trip(begin: departureTime, from: cluster, dwellSummary: dwellSummary)
 
       tripMonitor.stop()
       tripMonitor.start(withPoint: GPSPoint(location: location))
@@ -179,20 +184,20 @@ internal final class GPSLocationState {
   // Issue #174
 
   func handleMerge(merged: SketchUpdate<Cluster>.MergedItems) {
-    if case .place(let currentPlace, let currentBegin, let currentTripSummary) = currentState,
+    if case .place(let currentPlace, let currentBegin, let currentTripSummary) = currentState.value,
        currentPlace.id == merged.removed.id {
-      currentState = .place(cluster: merged.updated, begin: currentBegin, tripSummary: currentTripSummary)
-    } else if case .trip(let begin, let from, let dwellSummary) = currentState,
+      currentState.value = .place(cluster: merged.updated, begin: currentBegin, tripSummary: currentTripSummary)
+    } else if case .trip(let begin, let from, let dwellSummary) = currentState.value,
               from.id == merged.removed.id {
-      currentState = .trip(begin: begin, from: merged.updated, dwellSummary: dwellSummary)
+      currentState.value = .trip(begin: begin, from: merged.updated, dwellSummary: dwellSummary)
     }
   }
 
   func handleRemove(place: Cluster) {
-    if case .place(let currentPlace, _, _) = currentState, currentPlace.id == place.id {
-      currentState = .unknown
-    } else if case .trip(_, let from, _) = currentState, from.id == place.id {
-      currentState = .unknown
+    if case .place(let currentPlace, _, _) = currentState.value, currentPlace.id == place.id {
+      currentState.value = .unknown
+    } else if case .trip(_, let from, _) = currentState.value, from.id == place.id {
+      currentState.value = .unknown
     }
   }
 }

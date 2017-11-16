@@ -10,8 +10,6 @@ internal final class GPSRouteManager: NSObject, Trigger {
   fileprivate var currentlyMonitoredRegion: CLRegion?
   fileprivate var started = false
 
-  lazy private(set) var locationData: Observable<GPSPoint> = self.locationSubject.asObservable()
-  private let locationSubject = PublishSubject<GPSPoint>()
   fileprivate var lastLocation: GPSPoint?
 
   init(trigger: @escaping (TickType, @escaping () -> Void) -> Void) {
@@ -48,8 +46,6 @@ internal final class GPSRouteManager: NSObject, Trigger {
     let lastLocationTimestamp = lastLocation?.location.timestamp ?? Date.distantPast
     if point.location.timestamp > lastLocationTimestamp { // TODO: Accuracy etc? Issue #179
       lastLocation = point
-      // TODO: Is this sending the same location that a trip was initialized with???
-      locationSubject.onNext(point)
       trigger(.gpsRoute(point: point)) {
         if case .authorizedAlways = CLLocationManager.authorizationStatus() {
           let region = CLCircularRegion(center: point.location.coordinate, radius: radius, identifier: "trip-region")

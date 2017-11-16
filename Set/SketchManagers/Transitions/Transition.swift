@@ -16,6 +16,8 @@ internal final class Transition: Sketchable {
   var count: Int
   /// A unique id to reference the Bin's parent Histogram
   var parentId: String
+  /// Creation time
+  var created: Date
   /// last time the Transition was updated
   var lastObserved: Date
   /// For Hashable
@@ -34,15 +36,16 @@ internal final class Transition: Sketchable {
    
    - Returns: A bin.
    */
-  init(leftId: String, rightId: String, value: Double? = nil, between: TimeInterval = 0.0, lastObserved: Date, parentId: String, id: String? = nil) {
+  init(leftId: String, rightId: String, value: Double? = nil, between: TimeInterval = 0.0, count: Int = 1, created: Date = now, lastObserved: Date, parentId: String, id: String? = nil) {
     self.id = id ?? UUID().uuidString
     self.leftId = leftId
     self.rightId = rightId
     self.value = value
     self.between = between
     self.parentId = parentId
-    self.count = 1
+    self.count = count
     self.lastObserved = lastObserved
+    self.created = created
   }
   
   func contains(anyId: String) -> Bool {

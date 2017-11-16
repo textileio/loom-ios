@@ -21,19 +21,20 @@ internal final class FeatureManager {
 
     // First, check location-enabled place and trip
     if instance.gpsVisits.enabledVariable.value {
-      switch instance.gpsLocationState.currentState {
+      switch instance.gpsLocationState.currentState.value {
 
       case .place(let cluster, let begin, _):
         let labels = instance.labelsSketch.find(byAssociation: cluster.id).map { $0.text }
         place = CurrentPlace(id: cluster.id,
                              start: begin,
-                             duration: instance.gpsLocationState.currentState.duration,
+                             duration: instance.gpsLocationState.currentState.value.duration,
                              location: CLLocationCoordinate2D(latitude: cluster.median[1],
                                                               longitude: cluster.median[0]),
                              labels: labels)
 
       case .trip(let begin, let from, _):
-        let mode = TripMode(rawValue: instance.gpsLocationState.tripMonitor.pimaryMode.description)
+        let mode = ActivityType.pimaryMode(activities: instance.gpsLocationState.tripMonitor.activities)
+        let tripMode = TripMode(rawValue: mode.description)
         let startLabels = instance.labelsSketch.find(byAssociation: from.id).map { $0.text }
         var endId: String?
         var end: DatePrediction?
@@ -43,16 +44,16 @@ internal final class FeatureManager {
         if let next = getBestNext(fromDate: currentNow) {
           endId = next.stateId
           end = DatePrediction(currentNow.addingTimeInterval(next.offset), confidence: next.likelihood)
-          if let nextCluster = instance.placesSketch.find(byId: next.stateId) {
+          if let nextCluster = instance.clustersSketch.find(byId: next.stateId) {
             endLocation = CLLocationCoordinate2D(latitude: nextCluster.median[1], longitude: nextCluster.median[0])
           }
           endLabels = instance.labelsSketch.find(byAssociation: next.stateId).map { $0.text }
         }
         trip = CurrentTrip(startId: from.id,
                            start: begin,
-                           duration: instance.gpsLocationState.currentState.duration,
+                           duration: instance.gpsLocationState.currentState.value.duration,
                            distance: instance.gpsLocationState.tripMonitor.distance,
-                           mode: mode,
+                           mode: tripMode,
                            startLocation: CLLocationCoordinate2D(latitude: from.median[1],
                                                                  longitude: from.median[0]),
                            startLabels: startLabels,
@@ -67,31 +68,31 @@ internal final class FeatureManager {
 
       // Fallback to wifi-based place and trip
     } else {
-      switch instance.wifiLocationState.currentState {
+      switch instance.wifiLocationState.currentState.value {
 
       case .place(let location, let begin, _):
         var coordinate: CLLocationCoordinate2D?
         if let clusterId = location.clusterId,
-           let cluster = instance.placesSketch.find(byId: clusterId) {
+           let cluster = instance.clustersSketch.find(byId: clusterId) {
           coordinate = CLLocationCoordinate2D(latitude: cluster.median[1], longitude: cluster.median[0])
         }
         let labels = instance.labelsSketch.find(byAssociation: location.id).map { $0.text }
         place = CurrentPlace(id: location.id,
                              start: begin,
-                             duration: instance.wifiLocationState.currentState.duration,
+                             duration: instance.wifiLocationState.currentState.value.duration,
                              location: coordinate,
                              labels: labels)
 
       case .trip(let begin, let from, _):
         var coordinate: CLLocationCoordinate2D?
         if let clusterId = from.clusterId,
-           let cluster = instance.placesSketch.find(byId: clusterId) {
+           let cluster = instance.clustersSketch.find(byId: clusterId) {
           coordinate = CLLocationCoordinate2D(latitude: cluster.median[1], longitude: cluster.median[0])
         }
         let startLabels = instance.labelsSketch.find(byAssociation: from.id).map { $0.text }
         trip = CurrentTrip(startId: from.id,
                            start: begin,
-                           duration: instance.wifiLocationState.currentState.duration,
+                           duration: instance.wifiLocationState.currentState.value.duration,
                            startLocation: coordinate,
                            startLabels: startLabels)
 
@@ -106,7 +107,7 @@ internal final class FeatureManager {
     if let nextStatesFromHome = instance.homeCyclesSketch.getAllNext(fromDate: currentNow) {
       var nextPlaces: [Place] = []
       for placeId in nextStatesFromHome.states {
-        guard let cluster = instance.placesSketch.find(byId: placeId) else {
+        guard let cluster = instance.clustersSketch.find(byId: placeId) else {
           continue
         }
         let coordinate = CLLocationCoordinate2D(latitude: cluster.median[1], longitude: cluster.median[0])
@@ -128,7 +129,7 @@ internal final class FeatureManager {
     if let nextStatesFromWork = instance.workCyclesSketch.getAllNext(fromDate: currentNow) {
       var nextPlaces: [Place] = []
       for placeId in nextStatesFromWork.states {
-        guard let cluster = instance.placesSketch.find(byId: placeId) else {
+        guard let cluster = instance.clustersSketch.find(byId: placeId) else {
           continue
         }
         let coordinate = CLLocationCoordinate2D(latitude: cluster.median[1], longitude: cluster.median[0])
@@ -148,9 +149,11 @@ internal final class FeatureManager {
     return FeatureProducerInput(date: now,
                                 applicationState: tick.applicationState,
                                 batteryState: tick.batteryState,
-                                gpsLocationState: instance.gpsLocationState.currentState,
-                                wifiLocationState: instance.wifiLocationState.currentState,
-                                activity: tick.activityRecords?.last, // TODO: compute an average
+                                gpsLocationState: instance.gpsLocationState.currentState.value,
+                                wifiLocationState: instance.wifiLocationState.currentState.value,
+                                activityType: tick.activityRecords.flatMap {
+                                  ActivityType.pimaryMode(activities: $0)
+                                },
                                 place: place,
                                 trip: trip,
                                 homeCycle: homeCycle,

@@ -16,7 +16,7 @@ public extension SetSDK {
     case .home:
       return set.labelsSketch.associationsAndTypes(byText: "home").map { found in
         var location: CLLocationCoordinate2D?
-        if found.type == Cluster.self, let place = set.placesSketch.find(byId: found.label.association) {
+        if found.type == Cluster.self, let place = set.clustersSketch.find(byId: found.label.association) {
           location = CLLocationCoordinate2D(latitude: place.median[1],
                                             longitude: place.median[0])
         }
@@ -27,7 +27,7 @@ public extension SetSDK {
     case .work:
       return set.labelsSketch.associationsAndTypes(byText: "work").map { found in
         var location: CLLocationCoordinate2D?
-        if found.type == Cluster.self, let place = set.placesSketch.find(byId: found.label.association) {
+        if found.type == Cluster.self, let place = set.clustersSketch.find(byId: found.label.association) {
           location = CLLocationCoordinate2D(latitude: place.median[1],
                                             longitude: place.median[0])
         }

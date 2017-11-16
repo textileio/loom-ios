@@ -42,7 +42,7 @@ public struct Configuration {
   internal let inMemoryRealm: Bool
   internal let resetRealm: Bool
   internal var syncToServer: Bool {
-    return shareUserData && countryCode == "US" && tickGenerator.isSyncable
+    return shareUserData && countryCode == "US" && tickGenerator is ProductionTickGenerator
   }
   internal var realmConfig: Realm.Configuration {
     var config = baseRealmConfig
@@ -113,7 +113,7 @@ public class SetSDK {
 
   internal static let triggerMinInterval: TimeInterval = 1.0
   internal static let touchInterval: TimeInterval = 3600.0
-  internal static let internalEvents: [String] = ["app-active"]
+  internal static let internalEvents: [String] = ["app-active", "app-inactive"]
 
   public static let instance: SetSDK = SetSDK()
 
@@ -134,7 +134,7 @@ public class SetSDK {
   internal var wifiLocationState: WifiLocationState!
 
   internal var customEventsSketch: CustomEvents!
-  internal var placesSketch: Clusters!
+  internal var clustersSketch: Clusters!
   internal var transitionsSketch: Transitions!
   internal var occurrencesSketch: Occurrences!
   internal var weekDaySketch: Occurrences!
@@ -176,7 +176,7 @@ public class SetSDK {
   internal var running = false
 
   // Dashboard helpers
-  internal let places: Variable<(Set<Cluster>, SketchUpdate<Cluster>)?> = Variable(nil)
+  internal let clusters: Variable<(Set<Cluster>, SketchUpdate<Cluster>)?> = Variable(nil)
   internal let latestTransition: Variable<(Transition, (Cluster, Cluster))?> = Variable(nil)
   internal let homeCycleUpdated: Variable<Void> = Variable(())
   internal let workCycleUpdated: Variable<Void> = Variable(())
@@ -198,7 +198,6 @@ public class SetSDK {
       completion(.sdkAlreadyRunning)
       return
     }
-
     self.configuration = configuration
     self.apiClient = SetAPIClient(configuration: configuration)
 
@@ -246,7 +245,7 @@ public class SetSDK {
     serverRegistration
       .subscribe(onNext: { [weak self] _ in
         self?.buildComponents()
-        if self?.configuration.tickGenerator.isSyncable ?? false {
+        if self?.configuration.tickGenerator is ProductionTickGenerator {
           self?.setupRealtimeListeners()
         }
         DispatchQueue.main.async {
@@ -254,7 +253,8 @@ public class SetSDK {
           completion(nil)
         }
       }, onError: { [weak self] error in
-        if case NetworkError.statusCode(let response, _) = error, response.statusCode == 401 || response.statusCode == 403 || response.statusCode == 404 {
+        if case NetworkError.statusCode(let response, _) = error,
+           response.statusCode == 401 || response.statusCode == 403 || response.statusCode == 404 {
           completion(.invalidAppToken)
         } else {
           completion(.internalError)
@@ -295,43 +295,52 @@ public class SetSDK {
   }
 
   internal func trigger(tickType type: TickType, completion: @escaping () -> Void = {}) {
-    guard running else {
-      return
+
+    // Generate a tick
+    configuration.tickGenerator.generate(type: type) { tick in
+      guard let tick = tick else {
+        completion()
+        return
+      }
+      self.handle(tick: tick, completion: completion)
     }
+  }
+
+  internal func handle(tick: Tick, completion: @escaping () -> Void = {}) {
+
+    // Persist the tick
+    if configuration.tickGenerator is ProductionTickGenerator {
+      streamPersister.write(tick)
+    }
+
+    // Update location state and sketches
+    update(withTick: tick)
+
+    // Update features
+    featureManager.update(withTick: tick)
+
+    // Update models
+    homeWorkNeuralNet.update()
+    durationNeuralNet.update()
+    passThroughInterpreter.update()
+
+    // Update sketches based on model output
+    updateHomeLabel(fromState: homeWorkNeuralNet.state.value)
+    updateWorkLabel(fromState: homeWorkNeuralNet.state.value)
+
+    // Update cycles based on model output
+    setCycleInitialAssociation(fromState: homeWorkNeuralNet.state.value)
 
     // Check remote handlers
     checkRemoteContextHandlers {
 
-      // Update sketches and location states
-      self.configuration.tickGenerator.generate(type: type) { tick in
-        if self.configuration.tickGenerator.isSyncable {
-          self.streamPersister.write(tick)
-        }
-        self.update(withTick: tick)
+      // Update contexts
+      self.contextManager.update()
 
-        // Update features
-        self.featureManager.update(withTick: tick)
-
-        // Update models
-        self.homeWorkNeuralNet.update()
-        self.durationNeuralNet.update()
-        self.passThroughInterpreter.update()
-
-        // Update sketches based on model output
-        self.updateHomeLabel(fromState: self.homeWorkNeuralNet.state.value)
-        self.updateWorkLabel(fromState: self.homeWorkNeuralNet.state.value)
-
-        // Update cycles based on model output
-        self.setCycleInitialAssociation(fromState: self.homeWorkNeuralNet.state.value)
-
-        // Update contexts (always last)
-        self.contextManager.update()
-
-        // Send any pending context events to server
-        self.uploadContextEvents {
-          self.uploadStreamData {
-            self.uploadSyncActions(completion: completion)
-          }
+      // Send any pending context events to server
+      self.uploadContextEvents {
+        self.uploadStreamData {
+          self.uploadSyncActions(completion: completion)
         }
       }
     }
@@ -367,8 +376,12 @@ public class SetSDK {
       }
 
       // Update places
-      let clustersUpdate = placesSketch.add(event: event)
+      let clustersUpdate = clustersSketch.add(event: event)
       realmMapper.write(clustersUpdate)
+
+      // Expose cluster change to Dashboard
+      // TODO: Don't do this
+      clusters.value = (clustersSketch.clusters, clustersUpdate)
 
       // Update gps location state with cluster merges and removals
       for merged in clustersUpdate.merged {
@@ -384,16 +397,19 @@ public class SetSDK {
       if let added = clustersUpdate.added.first {
         // TODO: write a getParent method on Clusters
         if let parentId = added.predictedParent,
-           let parent = placesSketch.find(byId: parentId) {
+           let parent = clustersSketch.find(byId: parentId) {
           gpsLocationState.update(withEvent: event, cluster: parent)
         } else {
           gpsLocationState.update(withEvent: event, cluster: added)
         }
       }
-      realmMapper.write(gpsLocationState.currentState)
+      realmMapper.write(gpsLocationState.currentState.value)
 
     case .gpsRoute(let point):
-      break
+      gpsLocationState.tripMonitor.route.append(point)
+      if let activityRecords = tick.activityRecords {
+        gpsLocationState.tripMonitor.activities.append(contentsOf: activityRecords)
+      }
     case .customEvent(let name, let date):
       customEventsSketch.add(event: name, date: date)
       eventContextInterpreter.add(event: name)
@@ -424,10 +440,10 @@ public class SetSDK {
         if gpsVisits.enabledVariable.value,
            let wifiLocation = wifiLocations.find(byBSSID: wifiVisit.bssid),
            let wifiLocationClusterId = wifiLocation.clusterId,
-           let wifiLocationCluster = placesSketch.find(byId: wifiLocationClusterId) {
+           let wifiLocationCluster = clustersSketch.find(byId: wifiLocationClusterId) {
           let event = GPSVisitEvent.from(wifiVisitEvent: wifiVisit, cluster: wifiLocationCluster)
           gpsLocationState.update(withEvent: event, cluster: wifiLocationCluster)
-          realmMapper.write(gpsLocationState.currentState)
+          realmMapper.write(gpsLocationState.currentState.value)
         }
 
         // Update wifi pairs
@@ -451,7 +467,7 @@ public class SetSDK {
         }
 
         // Update wifi locations with known cluster id from gps locations
-        if case .place(let known, _, _) = gpsLocationState.currentState,
+        if case .place(let known, _, _) = gpsLocationState.currentState.value,
            let wifiRecord = tick.wifiRecord {
           let wifiLocationsAssociation = wifiLocations.add(clusterId: known.id, record: wifiRecord)
           realmMapper.write(wifiLocationsAssociation)
@@ -464,7 +480,7 @@ public class SetSDK {
             wifiLocationState.handleRemove(location: removed)
           }
         }
-        realmMapper.write(wifiLocationState.currentState)
+        realmMapper.write(wifiLocationState.currentState.value)
 
       case .depart:
         // Save segment summary
@@ -601,6 +617,7 @@ public class SetSDK {
                                                                           between: tripSummary.tripDuration,
                                                                           created: tripSummary.rightStart))
         realmMapper.write(transitionsAdditions)
+
         let durationsMerges = transitionsAdditions.merged.map { merge in
           return durationsSketch.merge(merge.updated.id, withId: merge.removed.id)
         }
@@ -624,6 +641,13 @@ public class SetSDK {
       realmMapper.write(workCycleAdditions)
     }
 
+    // Update latest transition
+    setLatestTransition()
+
+    // Notify Dashboard of cycles update
+    // TODO: Don't do this
+    homeCycleUpdated.value = ()
+    workCycleUpdated.value = ()
   }
 
   private func buildComponents() {
@@ -645,10 +669,7 @@ public class SetSDK {
     wifiRecordsProvider = WifiRecordsProvider()
 
     // Load activity record provider
-//    let activityRecords: [ActivityRecord] = realm.objects(RealmActivityRecord.self).map {
-//      ActivityRecord(persisted: $0)
-//    }
-    activityRecordsProvider = ActivityRecordsProvider(activities: [])
+    activityRecordsProvider = ActivityRecordsProvider()
 
     // Load gps visits
     gpsVisits = GPSVisits(trigger: trigger)
@@ -673,17 +694,13 @@ public class SetSDK {
 
     labelsSketch = Labels(labels: Set(realm.objects(RealmLabel.self).map { Label(persisted: $0) }))
 
-    placesSketch = Clusters(clusters: Set(realm.objects(RealmCluster.self).map { Cluster(persisted: $0) }))
-    places.value = (placesSketch.clusters, SketchUpdate<Cluster>())
+    clustersSketch = Clusters(clusters: Set(realm.objects(RealmCluster.self).map { Cluster(persisted: $0) }))
+    clusters.value = (clustersSketch.clusters, SketchUpdate<Cluster>())
 
     wifiLocations = WifiLocations(wifiLocations: Set(realm.objects(RealmWifiLocation.self).map { WifiLocation(persisted: $0) }))
 
     transitionsSketch = Transitions(transitions: Set(realm.objects(RealmTransition.self).map { Transition(persisted: $0) }))
-    if let latestTransition = transitionsSketch.transitions.sorted(by: { $0.lastObserved > $1.lastObserved }).first,
-      let leftPlace = self.placesSketch.find(byId: latestTransition.leftId),
-      let rightPlace = self.placesSketch.find(byId: latestTransition.rightId) {
-      self.latestTransition.value = (latestTransition, (leftPlace, rightPlace))
-    }
+    setLatestTransition()
 
     occurrencesSketch = Occurrences(histograms: Set(realm.objects(RealmHistogram.self)
                                                       .filter("type == %@", Histogram.ContainerType.occurrences.rawValue)
@@ -785,39 +802,14 @@ public class SetSDK {
   }
 
   @objc private func applicationDidEnterBackground(_ notification: NSNotification) {
-    trigger(tickType: .silentPush)
+    trigger(tickType: .customEvent(name: "app-inactive", date: now))
+  }
+
+  private func setLatestTransition() {
+    if let latestTransition = transitionsSketch.getLatest().first,
+       let leftPlace = clustersSketch.find(byId: latestTransition.leftId),
+       let rightPlace = clustersSketch.find(byId: latestTransition.rightId) {
+      self.latestTransition.value = (latestTransition, (leftPlace, rightPlace))
+    }
   }
 }
-
-// Feed some internal properties to expose data to the Dashboard app
-//--------------------------------------------------------------------------------------
-
-// Make places internally available
-//    placesUpdates
-//      .subscribe(onNext: { [weak self] update in
-//        guard let `self` = self else { return }
-//        self.places.value = (self.placesSketch.clusters, update)
-//      })
-//      .addDisposableTo(disposeBag)
-
-// Expose latest transition
-//    transitionsUpdates
-//      .getLatest(current: latestTransition.value, places: placesSketch)
-//      .subscribe(onNext: { [weak self] latest in
-//        self?.latestTransition.value = latest
-//      })
-//      .addDisposableTo(disposeBag)
-
-// Expose ticks for home and work cycles so the Dashboard can refresh their counts
-// TODO: Remove this junk
-//    homeCycleUpdates
-//      .subscribe(onNext: { [weak self] _ in
-//        self?.homeCycleUpdated.value = ()
-//      })
-//      .disposed(by: disposeBag)
-//
-//    workCycleUpdates
-//      .subscribe(onNext: { [weak self] _ in
-//        self?.workCycleUpdated.value = ()
-//      })
-//      .disposed(by: disposeBag)

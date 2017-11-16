@@ -236,6 +236,7 @@ internal final class Transitions: Sketch {
       if let idx = transitions.index(of: check) {
         transitions[idx].between = calculateMeanBetween(transitions[idx], check)
         transitions[idx].count += check.count
+        transitions[idx].created = max(check.created, transitions[idx].created)
         transitions[idx].lastObserved = max(check.lastObserved, transitions[idx].lastObserved)
         update.changed.insert(transitions[idx])
         update.merged = [(transitions[idx], transition)]
@@ -262,6 +263,7 @@ internal final class Transitions: Sketch {
       if let idx = transitions.index(of: check) {
         transitions[idx].between = calculateMeanBetween(transitions[idx], check)
         transitions[idx].count += check.count
+        transitions[idx].created = max(check.created, transitions[idx].created)
         transitions[idx].lastObserved = max(check.lastObserved, transitions[idx].lastObserved)
         update.changed.insert(transitions[idx])
         update.merged = [(transitions[idx], transition)]
@@ -315,7 +317,7 @@ internal final class Transitions: Sketch {
    - Returns: Observable transition sketch update
    */
   func getLatest(withDepth depth: Int = 1) -> [Transition] {
-    return Array(transitions.sorted(by: { $0.lastObserved > $1.lastObserved }).prefix(depth))
+    return Array(transitions.sorted(by: { $0.created > $1.created }).prefix(depth))
   }
 }
 

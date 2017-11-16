@@ -8,7 +8,7 @@ internal enum SyncActionType: String {
 }
 
 internal enum SyncableType: String {
-  case log
+  case netLog
 }
 
 internal protocol Syncable {
@@ -48,7 +48,7 @@ internal final class SyncAction: Object {
 
 extension InterpreterLog: Syncable {
 
-  static var type: SyncableType { return .log }
+  static var type: SyncableType { return .netLog }
   var association: String { return self.id }
 
   func toString() -> String? {

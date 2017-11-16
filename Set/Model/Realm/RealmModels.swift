@@ -3,13 +3,12 @@ import RealmSwift
 import Realm
 
 let baseRealmConfig = Realm.Configuration(
-  schemaVersion: 99,
+  schemaVersion: 100,
   migrationBlock: { migration, oldSchemaVersion in
-    // We haven’t migrated anything yet, so oldSchemaVersion == 0
-    if (oldSchemaVersion < 99) {
-      // Nothing to do!
-      // Realm will automatically detect new properties and removed properties
-      // And will update the schema on disk automatically
+    if (oldSchemaVersion < 100) {
+      migration.enumerateObjects(ofType: RealmTransition.className()) { oldObject, newObject in
+        newObject!["created"] = oldObject!["lastObserved"] as! Date
+      }
     }
   },
   deleteRealmIfMigrationNeeded: false,
@@ -127,7 +126,7 @@ internal final class RealmUserInfo: Object {
 
   @objc dynamic var deviceToken: String?
   @objc dynamic var lastSeen: Date?
-  @objc dynamic var motionActivityEnabled = false
+  @objc dynamic var motionActivityEnabled: Bool = false
   @objc dynamic var userName: String?
 
   override static func primaryKey() -> String? {
@@ -285,6 +284,7 @@ internal final class RealmTransition: Object {
   @objc dynamic var rightId: String = ""
   @objc dynamic var count: Int = 1
   @objc dynamic var between: Double = 0.0
+  @objc dynamic var created: Date = now
   @objc dynamic var lastObserved: Date = now
   @objc dynamic var parentId: String = ""
 

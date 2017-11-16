@@ -1,11 +1,3 @@
-import Foundation
-
-internal protocol TickGenerator {
-  init(instance: SetSDK)
-  var isSyncable: Bool { get }
-  func generate(type: TickType, completion: @escaping (Tick) -> Void)
-}
-
 internal final class ProductionTickGenerator: TickGenerator {
   let instance: SetSDK
   let isSyncable: Bool = true
@@ -14,11 +6,11 @@ internal final class ProductionTickGenerator: TickGenerator {
     self.instance = instance
   }
 
-  func generate(type: TickType, completion: @escaping (Tick) -> Void) {
+  func generate(type: TickType, completion: @escaping (Tick?) -> Void) {
     instance.applicationStateProvider.getLatest { applicationState in
       self.instance.batteryStateProvider.getLatest { batteryState in
         self.instance.wifiRecordsProvider.getLatest { wifiRecord in
-          self.instance.activityRecordsProvider.getLatest { activityRecords in
+          self.getActivityRecords { activityRecords in
             completion(Tick(type: type,
                             applicationState: applicationState,
                             batteryState: batteryState,
@@ -27,6 +19,16 @@ internal final class ProductionTickGenerator: TickGenerator {
           }
         }
       }
+    }
+  }
+
+  func getActivityRecords(completion: @escaping ([ActivityRecord]?) -> Void) {
+    guard instance.userInfo.motionActivityEnabled else {
+      completion(nil)
+      return
+    }
+    instance.activityRecordsProvider.getLatest { activityRecords in
+      completion(activityRecords)
     }
   }
 }

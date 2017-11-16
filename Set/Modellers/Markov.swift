@@ -92,9 +92,9 @@ internal extension SetSDK {
     // First, see if the point should actually be considered a known Place that we are currently at
     // TODO: Do these updates even make sense?
     var leftId = "location"
-    if case .place(let cluster, let begin, _) = gpsLocationState.currentState,
-      let parent = placesSketch.getPredictedParent(toPoint: [location.longitude, location.latitude]),
-      cluster.id == parent.id {
+    if case .place(let cluster, let begin, _) = gpsLocationState.currentState.value,
+       let parent = clustersSketch.getPredictedParent(toPoint: [location.longitude, location.latitude]),
+       cluster.id == parent.id {
       leftId = parent.id
       // If we know the place, lets see if we have information about dwell duration
       var duration = duration
@@ -336,9 +336,9 @@ internal extension SetSDK {
     if maxDistanceInMeters != nil || minDistanceInMeters != nil {
       let maxD = maxDistanceInMeters ?? Double.greatestFiniteMagnitude
       let minD = minDistanceInMeters ?? Double.leastNormalMagnitude
-      if let leftPoint = placesSketch.find(byId: leftId) {
+      if let leftPoint = clustersSketch.find(byId: leftId) {
         targets = targets.filter { target in
-          if let rightPoint = placesSketch.find(byId: target.rightId) {
+          if let rightPoint = clustersSketch.find(byId: target.rightId) {
             let transitionDistance = haversineDistance(pointA: leftPoint.median, pointB: rightPoint.median)
             if minD < transitionDistance && transitionDistance < maxD {
               return true
@@ -352,7 +352,7 @@ internal extension SetSDK {
   }
 
   func getTargetsFromUnknown(leftId: String, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = nil, maxNeighborInMeters: Double? = nil) -> [Transition] {
-    if let place = placesSketch.find(byId: leftId) {
+    if let place = clustersSketch.find(byId: leftId) {
       let location = CLLocationCoordinate2DMake(place.median[1], place.median[0])
       return getTargetsFromPoint(leftId: leftId, location: location, minDistanceInMeters: minDistanceInMeters, maxDistanceInMeters: maxDistanceInMeters, maxNeighborInMeters: maxNeighborInMeters)
     }
@@ -362,7 +362,7 @@ internal extension SetSDK {
   func getTargetsFromPoint(leftId: String, location: CLLocationCoordinate2D, minDistanceInMeters: Double? = nil, maxDistanceInMeters: Double? = nil, maxNeighborInMeters: Double? = 25000) -> [Transition] {
     var results = [Transition]()
     let point = [ location.longitude, location.latitude ]
-    let neighborhood = placesSketch.getKNN(10, toPoint: point, maxDistanceInMeters: maxNeighborInMeters, minMass: 3)
+    let neighborhood = clustersSketch.getKNN(10, toPoint: point, maxDistanceInMeters: maxNeighborInMeters, minMass: 3)
 
     // make sure we are assessing enough information
     if neighborhood.count == 0 { return results }
@@ -373,7 +373,7 @@ internal extension SetSDK {
     for neighbor in neighborhood {
       // find all inbound trips to that neighbor
       for transition in transitionsSketch.queryFrom(leftId: neighbor.id) {
-        if let rightPoint = placesSketch.find(byId: transition.rightId) {
+        if let rightPoint = clustersSketch.find(byId: transition.rightId) {
           let transitionDistance = haversineDistance(pointA: point, pointB: rightPoint.median)
           // apply the distance filter to our transitions, ensure we aren't looking at coast to coast flights
           // this is also how we would change the prediction scope when a user is detected at an airport outbound

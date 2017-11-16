@@ -12,7 +12,7 @@ internal final class EventContextInterpreter: FeatureInterpreter {
   let realmMapper: RealmMapper
   let featureState: FeatureState
 
-  private var collection: [String: [[Double]]]
+  private var collection: [String: [[Double]]] = [:]
   private let mask: [[Int]] = [
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0],
     [1, 1, 1, 1]
@@ -22,9 +22,15 @@ internal final class EventContextInterpreter: FeatureInterpreter {
   init(realmMapper: RealmMapper, featureState: FeatureState) {
     self.realmMapper = realmMapper
     self.featureState = featureState
-    let contextData = realmMapper.realm.object(ofType: RealmEventContextData.self, forPrimaryKey: RealmEventContextData.keyValue)
-      .flatMap { EventContextData(persisted: $0) }
-    collection = contextData.map { $0.contexts ?? [:] } ?? [:]
+    let contextData = realmMapper.realm.object(ofType: RealmEventContextData.self,
+                                               forPrimaryKey: RealmEventContextData.keyValue).flatMap {
+      EventContextData(persisted: $0)
+    }
+    set(contextData: contextData)
+  }
+
+  func set(contextData: EventContextData?) {
+    collection = contextData.flatMap { $0.contexts } ?? [:]
   }
 
   func interpret(input: String, output: [Double]) -> (EventPrediction?, String?) {
