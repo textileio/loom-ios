@@ -31,8 +31,7 @@ internal extension SetSDK {
         }
       }
     }
-    let update = labelsSketch.add(text: labelText, id: home.id, unique: true)
-    realmMapper.write(update)
+    labelsSketch.add(text: labelText, id: home.id, unique: true)
   }
 
   func updateWorkLabel(fromState state: (HomeWorkFF2BinNeuralNet.Value, Feature)?) {
@@ -64,8 +63,7 @@ internal extension SetSDK {
         }
       }
     }
-    let update = labelsSketch.add(text: labelText, id: work.id, unique: true)
-    realmMapper.write(update)
+    labelsSketch.add(text: labelText, id: work.id, unique: true)
   }
 
   func setCycleInitialAssociation(fromState state: (HomeWorkFF2BinNeuralNet.Value, Feature)?) {
@@ -74,11 +72,9 @@ internal extension SetSDK {
     }
     switch state.0 {
     case .home(let place):
-      let update = homeCyclesSketch.setInitialAssociation(initialAssociation: place.id)
-      realmMapper.write(update)
+      homeCyclesSketch.setInitialAssociation(initialAssociation: place.id)
     case .work(let place):
-      let update = workCyclesSketch.setInitialAssociation(initialAssociation: place.id)
-      realmMapper.write(update)
+      workCyclesSketch.setInitialAssociation(initialAssociation: place.id)
     default:
       break
     }

@@ -86,15 +86,29 @@ internal final class GPSLocationState {
     }
   }
 
+  let realmMapper: RealmMapper?
   let currentState: Variable<State> = Variable(.unknown)
   private(set) var completedTrip: GPSTripSummary?
   private(set) var completedDwell: GPSDwellSummary?
 
   let tripMonitor: GPSTripMonitor
 
-  init(state: State, routeProvider: GPSRouteManager, activityRecordProvider: ActivityRecordsProvider, tripRoute: [GPSPoint] = [], tripActivities: [ActivityRecord] = []) {
-    currentState.value = state
-    switch state {
+  init(realmMapper: RealmMapper? = nil, routeProvider: GPSRouteManager) {
+    self.realmMapper = realmMapper
+
+    // TODO: Load these from trip state in new world
+    let tripRoute: [GPSPoint] = []
+    let tripActivities: [ActivityRecord] = []
+
+    if let realmMapper = realmMapper {
+      let state = realmMapper.realm.object(ofType: RealmState.self, forPrimaryKey: RealmState.keyValue)
+        .flatMap({ GPSLocationState.State(persisted: $0) })
+      currentState.value = state ?? .unknown
+    } else {
+      currentState.value = .unknown
+    }
+
+    switch currentState.value {
     case .place(_, _, let tripSummary):
       completedTrip = tripSummary
     case .trip(_, _, let dwellSummary):
@@ -102,7 +116,7 @@ internal final class GPSLocationState {
     case .unknown:
       break
     }
-    tripMonitor = GPSTripMonitor(routeProvider: routeProvider, activityRecordProvider: activityRecordProvider)
+    tripMonitor = GPSTripMonitor(routeProvider: routeProvider)
     if case .trip = currentState.value {
       tripMonitor.start(withRoute: tripRoute, withActivities: tripActivities)
     }
@@ -145,6 +159,11 @@ internal final class GPSLocationState {
         completedTrip = tripSummary
       }
       currentState.value = .place(cluster: cluster, begin: arrivalTime, tripSummary: tripSummary)
+
+      if let realmMapper = realmMapper {
+        realmMapper.write(currentState.value)
+      }
+
     case .depart(_, let departureTime):
       // If we somehow get another departure for a trip we're already on, ignore the new departure
       if case .trip(_, let existingPlace, _) = currentState.value, existingPlace.id == cluster.id {
@@ -171,6 +190,10 @@ internal final class GPSLocationState {
       let location = CLLocation(coordinate: coord, altitude: 0, horizontalAccuracy: event.horizontalAccuracy, verticalAccuracy: 0, timestamp: departureTime)
       currentState.value = .trip(begin: departureTime, from: cluster, dwellSummary: dwellSummary)
 
+      if let realmMapper = realmMapper {
+        realmMapper.write(currentState.value)
+      }
+
       tripMonitor.stop()
       tripMonitor.start(withPoint: GPSPoint(location: location))
     }
@@ -187,17 +210,35 @@ internal final class GPSLocationState {
     if case .place(let currentPlace, let currentBegin, let currentTripSummary) = currentState.value,
        currentPlace.id == merged.removed.id {
       currentState.value = .place(cluster: merged.updated, begin: currentBegin, tripSummary: currentTripSummary)
+
+      if let realmMapper = realmMapper {
+        realmMapper.write(currentState.value)
+      }
+
     } else if case .trip(let begin, let from, let dwellSummary) = currentState.value,
               from.id == merged.removed.id {
       currentState.value = .trip(begin: begin, from: merged.updated, dwellSummary: dwellSummary)
+
+      if let realmMapper = realmMapper {
+        realmMapper.write(currentState.value)
+      }
     }
   }
 
   func handleRemove(place: Cluster) {
     if case .place(let currentPlace, _, _) = currentState.value, currentPlace.id == place.id {
       currentState.value = .unknown
+
+      if let realmMapper = realmMapper {
+        realmMapper.write(currentState.value)
+      }
+
     } else if case .trip(_, let from, _) = currentState.value, from.id == place.id {
       currentState.value = .unknown
+
+      if let realmMapper = realmMapper {
+        realmMapper.write(currentState.value)
+      }
     }
   }
 }

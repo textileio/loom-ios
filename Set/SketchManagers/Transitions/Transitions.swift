@@ -13,10 +13,15 @@ internal struct TransitionsInput {
 /// Examples include PlaceId -> PlaceId, StateId -> StateId, PlaceId->ActivityId, etc
 /// Transitions are Directional. A -> B does not equal B -> A
 internal final class Transitions: Sketch {
+  typealias T = TransitionsInput
+  typealias C = Transition
+
+  /// Optional DAO
+  let realmMapper: RealmMapper?
   /// String identifier
   var id: String
   /// Set collection of current bins
-  var transitions: Set<Transition>
+  var transitions: Set<Transition> = []
   /// Int count of all observed transitions
   var count: Int
   /// For Hashable
@@ -32,10 +37,13 @@ internal final class Transitions: Sketch {
    
    - Returns: A collection of bins.
    */
-  init(transitions: Set<Transition> = []) {
+  init(realmMapper: RealmMapper? = nil) {
     self.id = UUID().uuidString
-    self.transitions = transitions
-    self.count = transitions.reduce(0) { $0 + $1.count }
+    self.realmMapper = realmMapper
+    let transitions = realmMapper?.realm.objects(RealmTransition.self)
+      .map { Transition(persisted: $0) } ?? []
+    self.transitions = Set(transitions)
+    self.count = self.transitions.reduce(0) { $0 + $1.count }
   }
 
   /**
@@ -196,7 +204,10 @@ internal final class Transitions: Sketch {
       update.added.insert(assoc)
     }
     self.count += 1
-    return update.distinct()
+
+    let distinct = update.distinct()
+    realmMapper?.write(distinct)
+    return distinct
   }
 
   /**
@@ -275,7 +286,10 @@ internal final class Transitions: Sketch {
       transitions.remove(transition)
       update.removed.insert(transition)
     }
-    return update.distinct()
+
+    let distinct = update.distinct()
+    realmMapper?.write(distinct)
+    return distinct
   }
 
   func remove(_ state: String) -> SketchUpdate<Transition> {
@@ -288,6 +302,8 @@ internal final class Transitions: Sketch {
           update.removed.insert(removed)
         }
       }
+
+    realmMapper?.write(update)
     return update
   }
 

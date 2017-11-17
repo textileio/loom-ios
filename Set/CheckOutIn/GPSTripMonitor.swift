@@ -20,14 +20,12 @@ internal final class GPSTripMonitor {
   }
 
   private let routeProvider: GPSRouteManager
-  private let activityRecordProvider: ActivityRecordsProvider
 
   var route: [GPSPoint] = []
   var activities: [ActivityRecord] = []
 
-  init(routeProvider: GPSRouteManager, activityRecordProvider: ActivityRecordsProvider) {
+  init(routeProvider: GPSRouteManager) {
     self.routeProvider = routeProvider
-    self.activityRecordProvider = activityRecordProvider
   }
 
   deinit {

@@ -1,20 +1,25 @@
 import Foundation
 
 internal final class WifiLocations: Sketch {
+  typealias T = WifiLocation
+  typealias C = WifiLocation
 
+  /// Optional DAO
+  let realmMapper: RealmMapper?
   /// String identifier
   var id: String
+  /// Collection of occurence histograms
+  var wifiLocations: Set<WifiLocation> = []
   /// For Hashable
   var hashValue: Int {
     return id.hashValue
   }
 
-  /// Collection of occurence histograms
-  var wifiLocations: Set<WifiLocation>
-
-  init(wifiLocations: Set<WifiLocation> = []) {
+  init(realmMapper: RealmMapper? = nil) {
     self.id = UUID().uuidString
-    self.wifiLocations = wifiLocations
+    self.realmMapper = realmMapper
+    let wifiLocations = realmMapper?.realm.objects(RealmWifiLocation.self).map { WifiLocation(persisted: $0) } ?? []
+    self.wifiLocations = Set(wifiLocations)
   }
 
   func add(event: WifiVisitEvent) -> SketchUpdate<WifiLocation> {
@@ -41,7 +46,10 @@ internal final class WifiLocations: Sketch {
       wifiLocations.insert(input)
       update.added.insert(input)
     }
-    return update.distinct()
+
+    let distinct = update.distinct()
+    realmMapper?.write(distinct)
+    return distinct
   }
 
   func pair(records: (WifiRecord, WifiRecord)?) -> SketchUpdate<WifiLocation> {
@@ -68,7 +76,10 @@ internal final class WifiLocations: Sketch {
       update.removed.insert(child)
       wifiLocations.insert(newLocation)
     }
-    return update
+
+    let distinct = update.distinct()
+    realmMapper?.write(distinct)
+    return distinct
   }
 
   /// Merge WifiLocations by primary IDs. The only thing that causes merges are cluster merges
@@ -78,7 +89,7 @@ internal final class WifiLocations: Sketch {
   ///   - primaryId: clusterId to keep
   ///   - withId: clusterId to drop
   /// - Returns: A sketchupdate
-  func merge(_ primaryId: String, withId: String) -> SketchUpdate<WifiLocation> {
+  func merge(_ primaryId: String, withId: String) {
     var update = SketchUpdate<WifiLocation>()
     let with = find(byAssociation: withId)
     let primary = find(byAssociation: primaryId)
@@ -88,9 +99,7 @@ internal final class WifiLocations: Sketch {
       update.merged.append((primary, with))
       update.removed.insert(with)
       wifiLocations.remove(with)
-
-    }
-    else if let with = with, primary == nil {
+    } else if let with = with, primary == nil {
       let new = WifiLocation(bssid: with.bssid, ssid: with.ssid, timestamp: with.timestamp, clusterId: primaryId)
       /// location updates handle everything downstream, so just deal with it ourselves
       wifiLocations.insert(new)
@@ -98,7 +107,9 @@ internal final class WifiLocations: Sketch {
       update.removed.insert(with)
       wifiLocations.remove(with)
     }
-    return update.distinct()
+
+    let distinct = update.distinct()
+    realmMapper?.write(distinct)
   }
 
   /// Updates WifiLocations with new GPS paired wifi location
@@ -135,16 +146,21 @@ internal final class WifiLocations: Sketch {
     } else {
       return self.add(record: record)
     }
-    return update.distinct()
+
+    let distinct = update.distinct()
+    realmMapper?.write(distinct)
+    return distinct
   }
 
-  func remove(byAssociation clusterId: String) -> SketchUpdate<WifiLocation> {
+  func remove(byAssociation clusterId: String) {
     var update = SketchUpdate<WifiLocation>()
     if let gone = wifiLocations.filter({$0.clusterId == clusterId}).first {
       wifiLocations.remove(gone)
       update.removed.insert(gone)
     }
-    return update.distinct()
+
+    let distinct = update.distinct()
+    realmMapper?.write(distinct)
   }
 
   /**

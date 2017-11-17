@@ -15,12 +15,15 @@ internal struct CustomEventInput {
 
 /// Sketch of custom event histograms for each event type
 internal final class CustomEvents: Histograms {
+  typealias T = CustomEventInput
+  typealias C = Histogram
+  typealias CC = Bin
 
   // Optional DAO
   let realmMapper: RealmMapper?
 
   /// Collection of custom event histograms
-  var histograms: Set<Histogram>
+  var histograms: Set<Histogram> = []
 
   /**
    Initializes a new collection of custom event histograms.
@@ -30,20 +33,19 @@ internal final class CustomEvents: Histograms {
 
    - Returns: A sketch of custom event histograms.
    */
-  init(realmMapper: RealmMapper? = nil, histograms: Set<Histogram> = []) {
+  init(realmMapper: RealmMapper? = nil) {
     self.realmMapper = realmMapper
-    self.histograms = histograms
+    let histograms = realmMapper?.realm.objects(RealmHistogram.self)
+      .filter("type == %@", Histogram.ContainerType.customevents.rawValue)
+      .map { Histogram(persisted: $0) } ?? []
+    self.histograms = Set(histograms)
   }
 
   func add(event: String, date: Date) {
     // create an eventinput
     let eventInput = CustomEventInput(id: event, date: date)
     // add it to our histograms
-    let update = self.add(eventInput)
-    // save the update
-    if let realmMapper = realmMapper {
-      realmMapper.write(update)
-    }
+    self.add(eventInput)
   }
   
   /**
@@ -52,12 +54,11 @@ internal final class CustomEvents: Histograms {
    - Parameters:
    - input: CustomEventInput
    */
-  func add(_ input: CustomEventInput) -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) {
+  func add(_ input: CustomEventInput) {
     var update = SketchUpdate<Histogram>()
     var binUpdates = SketchUpdate<Bin>()
 
     let histogram: Histogram
-
     if let h = find(byAssociation: input.id) {
       histogram = h
       update.changed.insert(histogram)
@@ -71,7 +72,7 @@ internal final class CustomEvents: Histograms {
 
     binUpdates = histogram.add(valueOf(input.date))
 
-    return (update.distinct(), binUpdates.distinct())
+    realmMapper?.write((update.distinct(), binUpdates.distinct()))
   }
 
   func valueOf(_ date: Date) -> Double {

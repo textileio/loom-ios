@@ -10,10 +10,17 @@ internal final class ContextManager: Updatable {
 
   private(set) var handlers: [String : ContextHandler] = [:]
 
-  init(instance: SetSDK = SetSDK.instance, stateCollection collection: ContextStateCollection? = nil, handlers: [ContextHandler] = []) {
+  init(instance: SetSDK = SetSDK.instance) {
     self.instance = instance
-    self.state = ContextStateState(instance: instance, collection: collection)
-
+    let collection = instance.realmMapper.realm.object(ofType: RealmContextStateCollection.self,
+                                                       forPrimaryKey: "context_state")
+      .flatMap { ContextStateCollection(persisted: $0) }
+    let handlers = instance.realmMapper.realm.objects(RealmContextHandler.self)
+      .map { ContextHandler(persisted: $0) }
+    self.state = ContextStateState(instance: instance)
+    if let collection = collection {
+      self.state.set(collection: collection)
+    }
     for handler in handlers {
       self.handlers[handler.id] = handler
     }

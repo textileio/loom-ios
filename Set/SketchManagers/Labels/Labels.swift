@@ -1,39 +1,46 @@
 import Foundation
 
 internal final class Labels: Sketch {
+  typealias T = Label
+  typealias C = Label
 
+  /// Optional DAO
+  let realmMapper: RealmMapper?
   /// String identifier
   var id: String
+  /// Collection of Label
+  var labels: Set<Label> = []
   /// For Hashable
   var hashValue: Int {
     return id.hashValue
   }
 
-  /// Collection of Label
-  var labels: Set<Label>
-
-  init(labels: Set<Label> = []) {
+  init(realmMapper: RealmMapper? = nil) {
+    self.realmMapper = realmMapper
     self.id = UUID().uuidString
-    self.labels = labels
+    let labels = realmMapper?.realm.objects(RealmLabel.self).map { Label(persisted: $0) } ?? []
+    self.labels = Set(labels)
   }
 
-  func add(text: String, id: String, unique: Bool) -> SketchUpdate<Label> {
+  func add(text: String, id: String, unique: Bool) {
     let input = Label(text: text, association: id)
-    return add(input, unique: unique)
+    add(input, unique: unique)
   }
 
-  func add(_ input: Label) -> SketchUpdate<Label> {
+  func add(_ input: Label) {
     // doesn't use normal default unique value so as to conform to sketch protocol
-    return add(input, unique: false)
+    add(input, unique: false)
   }
 
-  func add(_ input: Label, unique: Bool) -> SketchUpdate<Label> {
+  func add(_ input: Label, unique: Bool){
     var update = SketchUpdate<Label>()
 
     if let same = find(byText: input.text, byAssociation: input.association).first, let idx = labels.index(of: same) {
       labels[idx].updated = input.created
       update.changed.insert(labels[idx])
-      return update
+
+      realmMapper?.write(update)
+      return
     }
 
     let existing = find(byText: input.text)
@@ -47,10 +54,10 @@ internal final class Labels: Sketch {
     update.added.insert(input)
     labels.insert(input)
 
-    return update.distinct()
+    realmMapper?.write(update.distinct())
   }
 
-  func merge(_ primaryId: String, withId: String) -> SketchUpdate<Label> {
+  func merge(_ primaryId: String, withId: String) {
     var update = SketchUpdate<Label>()
 
     for with in find(byAssociation: withId) {
@@ -65,16 +72,18 @@ internal final class Labels: Sketch {
         update.changed.insert(labels[idx])
       }
     }
-    return update.distinct()
+
+    realmMapper?.write(update.distinct())
   }
 
-  func remove(byAssociation association: String) -> SketchUpdate<Label> {
+  func remove(byAssociation association: String) {
     var update = SketchUpdate<Label>()
     for gone in labels.filter({$0.association == association}) {
       labels.remove(gone)
       update.removed.insert(gone)
     }
-    return update.distinct()
+
+    realmMapper?.write(update.distinct())
   }
 
   /**

@@ -377,6 +377,7 @@ public class SetSDK {
 
       // Update places
       let clustersUpdate = clustersSketch.add(event: event)
+      // Have to manually write this because Clusters are external
       realmMapper.write(clustersUpdate)
 
       // Expose cluster change to Dashboard
@@ -403,7 +404,6 @@ public class SetSDK {
           gpsLocationState.update(withEvent: event, cluster: added)
         }
       }
-      realmMapper.write(gpsLocationState.currentState.value)
 
     case .gpsRoute(let point):
       gpsLocationState.tripMonitor.route.append(point)
@@ -416,14 +416,12 @@ public class SetSDK {
     }
 
     // Update wifi locations with place merges and removals
-    let wifiLocationsMerge = placeMerges.map { merge in
-      return wifiLocations.merge(merge.updated, withId: merge.removed)
+    placeMerges.forEach { merge in
+      wifiLocations.merge(merge.updated, withId: merge.removed)
     }
-    realmMapper.write(wifiLocationsMerge)
-    let wifiLocationsRemoval = placeRemovals.map { id in
-      return wifiLocations.remove(byAssociation: id)
+    placeRemovals.forEach { id in
+      wifiLocations.remove(byAssociation: id)
     }
-    realmMapper.write(wifiLocationsRemoval)
 
     // Manually "trigger" a wifi visit event
     if let wifiVisit = wifiVisits.update(withRecord: tick.wifiRecord) {
@@ -443,18 +441,15 @@ public class SetSDK {
            let wifiLocationCluster = clustersSketch.find(byId: wifiLocationClusterId) {
           let event = GPSVisitEvent.from(wifiVisitEvent: wifiVisit, cluster: wifiLocationCluster)
           gpsLocationState.update(withEvent: event, cluster: wifiLocationCluster)
-          realmMapper.write(gpsLocationState.currentState.value)
         }
 
         // Update wifi pairs
         let wifiLocationsPairing = wifiLocations.pair(records: wifiVisits.detectedPair)
-        realmMapper.write(wifiLocationsPairing)
         placeMerges.append(contentsOf: wifiLocationsPairing.merged.map { ($0.updated.id, $0.removed.id) })
         placeRemovals.append(contentsOf: wifiLocationsPairing.removed.map { $0.id })
 
         // Update wifi locations
         let wifiLocationsUpdate = wifiLocations.add(event: wifiVisit)
-        realmMapper.write(wifiLocationsUpdate)
 
         // Update wifi location state with wifi location merges and removals
         for merge in wifiLocationsUpdate.merged {
@@ -470,7 +465,6 @@ public class SetSDK {
         if case .place(let known, _, _) = gpsLocationState.currentState.value,
            let wifiRecord = tick.wifiRecord {
           let wifiLocationsAssociation = wifiLocations.add(clusterId: known.id, record: wifiRecord)
-          realmMapper.write(wifiLocationsAssociation)
 
           // Update wifi location state with the association merges and removals
           for merge in wifiLocationsAssociation.merged {
@@ -480,7 +474,6 @@ public class SetSDK {
             wifiLocationState.handleRemove(location: removed)
           }
         }
-        realmMapper.write(wifiLocationState.currentState.value)
 
       case .depart:
         // Save segment summary
@@ -491,123 +484,88 @@ public class SetSDK {
     }
 
     // Handle downstream sketch merges
-    let labelsMerges = placeMerges.map { merge in
-      return labelsSketch.merge(merge.updated, withId: merge.removed)
+    placeMerges.forEach { merge in
+      labelsSketch.merge(merge.updated, withId: merge.removed)
     }
-    realmMapper.write(labelsMerges)
-    let checkInMerges = placeMerges.map { merge in
-      return checkInSketch.merge(merge.updated, withId: merge.removed)
+    placeMerges.forEach { merge in
+      checkInSketch.merge(merge.updated, withId: merge.removed)
     }
-    realmMapper.write(checkInMerges)
-    let checkOutMerges = placeMerges.map { merge in
-      return checkOutSketch.merge(merge.updated, withId: merge.removed)
+    placeMerges.forEach { merge in
+      checkOutSketch.merge(merge.updated, withId: merge.removed)
     }
-    realmMapper.write(checkOutMerges)
-    let weekDayMerges = placeMerges.map { merge in
-      return weekDaySketch.merge(merge.updated, withId: merge.removed)
+    placeMerges.forEach { merge in
+      weekDaySketch.merge(merge.updated, withId: merge.removed)
     }
-    realmMapper.write(weekDayMerges)
-    let dwellTimesMerges = placeMerges.map { merge in
-      return dwellTimesSketch.merge(merge.updated, withId: merge.removed)
+    placeMerges.forEach { merge in
+      dwellTimesSketch.merge(merge.updated, withId: merge.removed)
     }
-    realmMapper.write(dwellTimesMerges)
     let transitionsMerges = placeMerges.map { merge in
       return transitionsSketch.merge(merge.updated, withId: merge.removed)
     }
-    realmMapper.write(transitionsMerges)
-    let durationsMerges = SketchUpdate.merge(transitionsMerges).merged.map { merge in
-      return durationsSketch.merge(merge.updated.id, withId: merge.removed.id)
+    SketchUpdate.merge(transitionsMerges).merged.forEach { merge in
+      durationsSketch.merge(merge.updated.id, withId: merge.removed.id)
     }
-    realmMapper.write(durationsMerges)
-    let occurrencesMerges = placeMerges.map { merge in
-      return occurrencesSketch.merge(merge.updated, withId: merge.removed)
+    placeMerges.forEach { merge in
+      occurrencesSketch.merge(merge.updated, withId: merge.removed)
     }
-    realmMapper.write(occurrencesMerges)
-    let homeCycleMerges = placeMerges.map { merge in
-      return homeCyclesSketch.merge(merge.updated, withId: merge.removed)
+    placeMerges.forEach { merge in
+      homeCyclesSketch.merge(merge.updated, withId: merge.removed)
     }
-    realmMapper.write(homeCycleMerges)
-    let workCycleMerges = placeMerges.map { merge in
-      return workCyclesSketch.merge(merge.updated, withId: merge.removed)
+    placeMerges.forEach { merge in
+      workCyclesSketch.merge(merge.updated, withId: merge.removed)
     }
-    realmMapper.write(workCycleMerges)
 
     // Handle downstream sketch removals
-    let labelsRemovals = placeRemovals.map { id in
-      return labelsSketch.remove(byAssociation: id)
+    placeRemovals.forEach { id in
+      labelsSketch.remove(byAssociation: id)
     }
-    realmMapper.write(labelsRemovals)
-    let checkInRemovals = placeRemovals.map { id in
-      return checkInSketch.remove(byAssociation: id)
+    placeRemovals.forEach { id in
+      checkInSketch.remove(byAssociation: id)
     }
-    realmMapper.write(checkInRemovals)
-    let checkOutRemovals = placeRemovals.map { id in
-      return checkOutSketch.remove(byAssociation: id)
+    placeRemovals.forEach { id in
+      checkOutSketch.remove(byAssociation: id)
     }
-    realmMapper.write(checkOutRemovals)
-    let weekDayRemovals = placeRemovals.map { id in
-      return weekDaySketch.remove(byAssociation: id)
+    placeRemovals.forEach { id in
+      weekDaySketch.remove(byAssociation: id)
     }
-    realmMapper.write(weekDayRemovals)
-    let dwellTimesRemovals = placeRemovals.map { id in
-      return dwellTimesSketch.remove(byAssociation: id)
+    placeRemovals.forEach { id in
+      dwellTimesSketch.remove(byAssociation: id)
     }
-    realmMapper.write(dwellTimesRemovals)
     let transitionsRemovals = placeRemovals.map { id in
       return transitionsSketch.remove(id)
     }
-    realmMapper.write(transitionsRemovals)
-    let durationsRemovals = SketchUpdate.merge(transitionsRemovals).removed.map { transition in
-      return durationsSketch.remove(byAssociation: transition.id)
+    SketchUpdate.merge(transitionsRemovals).removed.forEach { transition in
+      durationsSketch.remove(byAssociation: transition.id)
     }
-    realmMapper.write(durationsRemovals)
-    let occurrencesRemovals = placeRemovals.map { id in
-      return occurrencesSketch.remove(byAssociation: id)
+    placeRemovals.forEach { id in
+      occurrencesSketch.remove(byAssociation: id)
     }
-    realmMapper.write(occurrencesRemovals)
-    let homeCycleRemovals = placeRemovals.map { id in
-      return homeCyclesSketch.remove(byAssociation: id)
+    placeRemovals.forEach { id in
+      homeCyclesSketch.remove(byAssociation: id)
     }
-    realmMapper.write(homeCycleRemovals)
-    let workCycleRemovals = placeRemovals.map { id in
-      return workCyclesSketch.remove(byAssociation: id)
+    placeRemovals.forEach { id in
+      workCyclesSketch.remove(byAssociation: id)
     }
-    realmMapper.write(workCycleRemovals)
 
     // Update sketches based on a dwell summary
     if let dwellSummary = dwellSummary {
-
-      let checkOutAdditions = checkOutSketch.add(OccurrencesInput(id: dwellSummary.placeId,
-                                                                  date: dwellSummary.endTimestamp,
-                                                                  type: .checkouts))
-      realmMapper.write(checkOutAdditions)
-      let dwellTimeAdditions = dwellTimesSketch.add(DurationsInput(id: dwellSummary.placeId,
-                                                                   duration: dwellSummary.duration,
-                                                                   type: .dwelltimes))
-      realmMapper.write(dwellTimeAdditions)
+      checkOutSketch.add(OccurrencesInput(id: dwellSummary.placeId, date: dwellSummary.endTimestamp, type: .checkouts))
+      dwellTimesSketch.add(DurationsInput(id: dwellSummary.placeId, duration: dwellSummary.duration, type: .dwelltimes))
 
       // TODO: Move somewhere?
       let upper = Int(dwellSummary.duration / 300.0) > 0 ? Int(dwellSummary.duration / 300.0) : 0
       let every5Minutes = 0..<upper
-      let occurrencesAdditions = every5Minutes.map { fiveMinutes -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) in
+      every5Minutes.forEach { fiveMinutes in
         let date = dwellSummary.beginTimestamp.addingTimeInterval(TimeInterval(300 * fiveMinutes))
         let input = OccurrencesInput(id: dwellSummary.placeId, date: date, type: .occurrences)
-        return occurrencesSketch.add(input)
+        occurrencesSketch.add(input)
       }
-      realmMapper.write(occurrencesAdditions)
     }
 
     // Update sketches based on a trip summary
     if let tripSummary = tripSummary {
-
-      let weekDayAdditions = weekDaySketch.add(OccurrencesInput(id: tripSummary.rightId,
-                                                                date: tripSummary.rightStart,
-                                                                type: .weekdays))
-      realmMapper.write(weekDayAdditions)
-      let checkInAdditions = checkInSketch.add(OccurrencesInput(id: tripSummary.rightId,
-                                                                date: tripSummary.rightStart,
-                                                                type: .checkins))
-      realmMapper.write(checkInAdditions)
+      weekDaySketch.add(OccurrencesInput(id: tripSummary.rightId, date: tripSummary.rightStart, type: .weekdays))
+      checkInSketch.add(OccurrencesInput(id: tripSummary.rightId, date: tripSummary.rightStart, type: .checkins))
 
       // Update pre-transition duration sketch from trip summary
       if let dwellDuration = tripSummary.dwellDuration {
@@ -616,29 +574,21 @@ public class SetSDK {
                                                                           value: dwellDuration,
                                                                           between: tripSummary.tripDuration,
                                                                           created: tripSummary.rightStart))
-        realmMapper.write(transitionsAdditions)
 
-        let durationsMerges = transitionsAdditions.merged.map { merge in
-          return durationsSketch.merge(merge.updated.id, withId: merge.removed.id)
+        transitionsAdditions.merged.forEach { merge in
+          durationsSketch.merge(merge.updated.id, withId: merge.removed.id)
         }
-        realmMapper.write(durationsMerges)
-        let durationsRemovals = transitionsAdditions.removed.map { transition in
-          return durationsSketch.remove(byAssociation: transition.id)
+        transitionsAdditions.removed.forEach { transition in
+          durationsSketch.remove(byAssociation: transition.id)
         }
-        realmMapper.write(durationsRemovals)
-        let durationsAdditions = transitionsAdditions.added.map { transition in
-          return durationsSketch.add(DurationsInput(id: transition.id,
-                                                    duration: transition.value,
-                                                    type: .durations))
+        transitionsAdditions.added.forEach { transition in
+          durationsSketch.add(DurationsInput(id: transition.id, duration: transition.value, type: .durations))
         }
-        realmMapper.write(durationsAdditions)
       }
 
       // Update cycles
-      let homeCycleAdditions = homeCyclesSketch.add(tripSummary)
-      realmMapper.write(homeCycleAdditions)
-      let workCycleAdditions = workCyclesSketch.add(tripSummary)
-      realmMapper.write(workCycleAdditions)
+      homeCyclesSketch.add(tripSummary)
+      workCyclesSketch.add(tripSummary)
     }
 
     // Update latest transition
@@ -681,66 +631,29 @@ public class SetSDK {
     wifiVisits = WifiVisits(realmMapper: realmMapper)
 
     // Create location states
-    // TODO: Figure out how to load trip route and activities from CoreData
-    let state: GPSLocationState.State = realm.object(ofType: RealmState.self, forPrimaryKey: RealmState.keyValue)
-      .flatMap({ GPSLocationState.State(persisted: $0) }) ?? .unknown
-    gpsLocationState = GPSLocationState(state: state, routeProvider: gpsRouteManager, activityRecordProvider: activityRecordsProvider, tripRoute: [], tripActivities: [])
-
-    let wifiState: WifiLocationState.WifiState = realm.object(ofType: RealmWifiState.self, forPrimaryKey: RealmWifiState.keyValue)
-      .flatMap({ WifiLocationState.WifiState(persisted: $0) }) ?? .unknown
-    wifiLocationState = WifiLocationState(state: wifiState)
+    gpsLocationState = GPSLocationState(realmMapper: realmMapper, routeProvider: gpsRouteManager)
+    wifiLocationState = WifiLocationState(realmMapper: realmMapper)
 
     // Create sketches
-
-    labelsSketch = Labels(labels: Set(realm.objects(RealmLabel.self).map { Label(persisted: $0) }))
-
-    clustersSketch = Clusters(clusters: Set(realm.objects(RealmCluster.self).map { Cluster(persisted: $0) }))
-    clusters.value = (clustersSketch.clusters, SketchUpdate<Cluster>())
-
-    wifiLocations = WifiLocations(wifiLocations: Set(realm.objects(RealmWifiLocation.self).map { WifiLocation(persisted: $0) }))
-
-    transitionsSketch = Transitions(transitions: Set(realm.objects(RealmTransition.self).map { Transition(persisted: $0) }))
-    setLatestTransition()
-
-    occurrencesSketch = Occurrences(histograms: Set(realm.objects(RealmHistogram.self)
-                                                      .filter("type == %@", Histogram.ContainerType.occurrences.rawValue)
-                                                      .map { Histogram(persisted: $0) }), basis: .day)
-
-    weekDaySketch = Occurrences(histograms: Set(realm.objects(RealmHistogram.self)
-                                                  .filter("type == %@", Histogram.ContainerType.weekdays.rawValue)
-                                                  .map { Histogram(persisted: $0) }), basis: .weekday)
-
-    durationsSketch = Durations(histograms: Set(realm.objects(RealmHistogram.self)
-                                                  .filter("type == %@", Histogram.ContainerType.durations.rawValue)
-                                                  .map { Histogram(persisted: $0) }))
-
-    dwellTimesSketch = Durations(histograms: Set(realm.objects(RealmHistogram.self)
-                                                   .filter("type == %@", Histogram.ContainerType.dwelltimes.rawValue)
-                                                   .map { Histogram(persisted: $0) }))
-
-    checkOutSketch = Occurrences(histograms: Set(realm.objects(RealmHistogram.self)
-                                                   .filter("type == %@", Histogram.ContainerType.checkouts.rawValue)
-                                                   .map { Histogram(persisted: $0) }), basis: .day)
-
-    checkInSketch = Occurrences(histograms: Set(realm.objects(RealmHistogram.self)
-                                                  .filter("type == %@", Histogram.ContainerType.checkins.rawValue)
-                                                  .map { Histogram(persisted: $0) }), basis: .day)
-
-    customEventsSketch =
-      CustomEvents(histograms: Set(realm.objects(RealmHistogram.self)
-                                     .filter("type == %@", Histogram.ContainerType.customevents.rawValue)
-                                     .map { Histogram(persisted: $0) }))
+    clustersSketch = Clusters(clusters: Set(realm.objects(RealmCluster.self).map {
+      Cluster(persisted: $0)
+    }))
+    wifiLocations = WifiLocations(realmMapper: realmMapper)
+    labelsSketch = Labels(realmMapper: realmMapper)
+    transitionsSketch = Transitions(realmMapper: realmMapper)
+    occurrencesSketch = Occurrences(realmMapper: realmMapper, type: .occurrences, basis: .day)
+    weekDaySketch = Occurrences(realmMapper: realmMapper, type: .weekdays, basis: .weekday)
+    checkInSketch = Occurrences(realmMapper: realmMapper, type: .checkins, basis: .day)
+    checkOutSketch = Occurrences(realmMapper: realmMapper, type: .checkouts, basis: .day)
+    durationsSketch = Durations(realmMapper: realmMapper, type: .durations)
+    dwellTimesSketch = Durations(realmMapper: realmMapper, type: .dwelltimes)
+    customEventsSketch = CustomEvents(realmMapper: realmMapper)
 
     // Create cycles
-    let allCycles: [Cycle] = realm.objects(RealmCycle.self).map { Cycle(persisted: $0) }
-
     let homeLabel: String? = labelsSketch.find(byText: "home").first.flatMap { $0.association }
-    let homeCycles: [Cycle] = allCycles.filter { $0.association == "home-cycles-sketch" }
-    homeCyclesSketch = Cycles(id: "home-cycles-sketch", initialAssociation: homeLabel, cycles: Set(homeCycles))
-
     let workLabel: String? = labelsSketch.find(byText: "work").first.flatMap { $0.association }
-    let workCycles: [Cycle] = allCycles.filter { $0.association == "work-cycles-sketch" }
-    workCyclesSketch = Cycles(id: "work-cycles-sketch", initialAssociation: workLabel, cycles: Set(workCycles))
+    homeCyclesSketch = Cycles(realmMapper: realmMapper, id: "home-cycles-sketch", initialAssociation: homeLabel)
+    workCyclesSketch = Cycles(realmMapper: realmMapper, id: "work-cycles-sketch", initialAssociation: workLabel)
 
     // Create feature state
     featureManager = FeatureManager()
@@ -754,11 +667,11 @@ public class SetSDK {
     passThroughInterpreter = PassThroughInterpreter(realmSyncer: realmSyncer, featureState: featureManager.state)
 
     // Create context manager
-    let stateCollection = realm.object(ofType: RealmContextStateCollection.self, forPrimaryKey: "context_state")
-      .flatMap { ContextStateCollection(persisted: $0) }
-    let handlers: [ContextHandler] = realm.objects(RealmContextHandler.self)
-      .map { ContextHandler(persisted: $0) }
-    contextManager = ContextManager(stateCollection: stateCollection, handlers: handlers)
+    contextManager = ContextManager()
+
+    // Wire some state to Observables for Dashboard
+    setLatestTransition()
+    clusters.value = (clustersSketch.clusters, SketchUpdate<Cluster>())
   }
 
   private func setupRealtimeListeners() {

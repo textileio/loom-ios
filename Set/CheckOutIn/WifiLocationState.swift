@@ -80,12 +80,20 @@ internal final class WifiLocationState {
     }
   }
 
+  let realmMapper: RealmMapper?
   let currentState: Variable<WifiLocationState.WifiState> = Variable(.unknown)
   private(set) var completedTrip: WifiTripSummary?
   private(set) var completedDwell: WifiDwellSummary?
 
-  init(state: WifiLocationState.WifiState) {
-    currentState.value = state
+  init(realmMapper: RealmMapper? = nil) {
+    self.realmMapper = realmMapper
+    if let realmMapper = realmMapper {
+      let state = realmMapper.realm.object(ofType: RealmWifiState.self, forPrimaryKey: RealmWifiState.keyValue)
+        .flatMap({ WifiLocationState.WifiState(persisted: $0) })
+      currentState.value = state ?? .unknown
+    } else {
+      currentState.value = .unknown
+    }
   }
 
   func update(withEvent event: WifiVisitEvent, onWifi wifi: WifiLocation) {
@@ -121,6 +129,10 @@ internal final class WifiLocationState {
 
       currentState.value = .place(location: wifi, begin: arrivalTime, tripSummary: tripSummary)
 
+      if let realmMapper = realmMapper {
+        realmMapper.write(currentState.value)
+      }
+
     case .depart(_, let departureTime):
       // If we somehow get another departure for a trip we're already on, ignore the new departure
       if case .trip(_, let existingLocation, _) = currentState.value, existingLocation.id == wifi.id {
@@ -145,6 +157,10 @@ internal final class WifiLocationState {
       }
 
       currentState.value = .trip(begin: departureTime, from: wifi, dwellSummary: dwellSummary)
+
+      if let realmMapper = realmMapper {
+        realmMapper.write(currentState.value)
+      }
     }
   }
 
@@ -154,17 +170,35 @@ internal final class WifiLocationState {
     if case .place(let currentLocation, let currentBegin, let currentTripSummary) = currentState.value,
        currentLocation.id == merged.removed.id {
       currentState.value = .place(location: merged.updated, begin: currentBegin, tripSummary: currentTripSummary)
+
+      if let realmMapper = realmMapper {
+        realmMapper.write(currentState.value)
+      }
+
     } else if case .trip(let begin, let from, let dwellSummary) = currentState.value,
               from.id == merged.removed.id {
       currentState.value = .trip(begin: begin, from: merged.updated, dwellSummary: dwellSummary)
+
+      if let realmMapper = realmMapper {
+        realmMapper.write(currentState.value)
+      }
     }
   }
 
   func handleRemove(location: WifiLocation) {
     if case .place(let currentPlace, _, _) = currentState.value, currentPlace.id == location.id {
       currentState.value = .unknown
+
+      if let realmMapper = realmMapper {
+        realmMapper.write(currentState.value)
+      }
+
     } else if case .trip(_, let from, _) = currentState.value, from.id == location.id {
       currentState.value = .unknown
+
+      if let realmMapper = realmMapper {
+        realmMapper.write(currentState.value)
+      }
     }
   }
 }
