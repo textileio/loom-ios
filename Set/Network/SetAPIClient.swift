@@ -82,8 +82,8 @@ internal final class SetAPIClient {
       .map { _ in return }
   }
 
-  func getStreamData(start: Date, stop: Date) -> Observable<StreamRequest> {
-    return configuration.network.request(.getStreamData(clientId: configuration.clientId, userId: configuration.userId, start: start, stop: stop))
+  func getStreamData(start: Date, stop: Date, types: StreamType...) -> Observable<StreamRequest> {
+    return configuration.network.request(.getStreamData(clientId: configuration.clientId, userId: configuration.userId, start: start, stop: stop, types: types))
       .filterSuccessfulStatusCodes()
       .mapJSON()
       .map { data -> StreamRequest in
