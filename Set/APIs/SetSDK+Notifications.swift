@@ -15,7 +15,8 @@ public extension SetSDK {
     print("Failed to register: \(error)")
   }
 
-  public static func receivedRemoteNotification(userInfo: [AnyHashable : Any], fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
+  public static func receivedRemoteNotification(userInfo: [AnyHashable : Any],
+                                                fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
     guard let aps = userInfo["aps"] as? [String: AnyObject], aps["content-available"] as? Int == 1 else {
       completionHandler(.noData)
       return
@@ -26,10 +27,10 @@ public extension SetSDK {
           completionHandler(.newData)
         }
       }
-    } else {
-      SetSDK.instance.trigger(tickType: .silentPush) {
-        completionHandler(.newData)
-      }
+      return
+    }
+    SetSDK.instance.trigger(tickType: .silentPush) {
+      completionHandler(.newData)
     }
   }
 

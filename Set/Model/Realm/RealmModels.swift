@@ -3,15 +3,7 @@ import RealmSwift
 import Realm
 
 let baseRealmConfig = Realm.Configuration(
-  schemaVersion: 100,
-  migrationBlock: { migration, oldSchemaVersion in
-    if (oldSchemaVersion < 100) {
-      migration.enumerateObjects(ofType: RealmTransition.className()) { oldObject, newObject in
-        newObject!["created"] = oldObject!["lastObserved"] as! Date
-      }
-    }
-  },
-  deleteRealmIfMigrationNeeded: false,
+  deleteRealmIfMigrationNeeded: true,
   objectTypes: [
     Token.self,
     RealmUserInfo.self,
