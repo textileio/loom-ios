@@ -3,12 +3,11 @@ import Foundation
 internal extension SetSDK {
 
   func uploadSyncActions(completion: @escaping () -> Void) {
-    let maxBatchSize = 50
-
     guard configuration.syncToServer else {
       completion()
       return
     }
+    let maxBatchSize = 50
 
     let results = realm.objects(SyncAction.self)
     guard results.count > 0 else {

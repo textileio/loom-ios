@@ -126,6 +126,7 @@ internal final class RealmSyncer {
   }
 
   func write<C>(_ update: SketchUpdate<C>) where C: Syncable {
+    guard persistant else { return }
     try! realm.write {
       update.added.forEach { view in
         realm.add(RealmSyncer.action(.create, view, C.type))

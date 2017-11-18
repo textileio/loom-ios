@@ -247,7 +247,7 @@ internal final class ContextManager: Updatable {
     if let callback = registry[handler.id] {
       callback(event)
     }
-    if handler.remote {
+    if handler.remote && instance.configuration.syncToServer {
       instance.realmMapper.write(event)
     }
   }

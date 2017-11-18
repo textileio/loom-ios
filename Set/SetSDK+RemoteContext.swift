@@ -3,6 +3,10 @@ import Foundation
 internal extension SetSDK {
 
   func checkRemoteContextHandlers(forceGet: Bool = false, completion: @escaping () -> Void = {  }) {
+    guard configuration.syncToServer else {
+      completion()
+      return
+    }
     if !forceGet {
       let lastSeen = userInfo.lastSeen ?? Date.distantPast
       guard now.timeIntervalSince(lastSeen) > SetSDK.touchInterval else {
@@ -10,12 +14,15 @@ internal extension SetSDK {
         return
       }
     }
+    update(lastSeen: now)
 
     apiClient.getRemoteContextHandlers()
       .subscribe(onNext: { [weak self] handlers in
-        guard let `self` = self else { return completion() }
+        guard let `self` = self else {
+          completion()
+          return
+        }
         self.contextManager.registerRemoteHandlers(handlers: handlers)
-        self.update(lastSeen: now)
         completion()
       }, onError: { _ in
         completion()
@@ -24,6 +31,10 @@ internal extension SetSDK {
   }
 
   func uploadContextEvents(completion: @escaping () -> Void) {
+    guard configuration.syncToServer else {
+      completion()
+      return
+    }
     let maxBatchSize = 50
 
     let results = realm.objects(RealmContextEvent.self)

@@ -113,7 +113,7 @@ public class SetSDK {
 
   internal static let triggerMinInterval: TimeInterval = 1.0
   internal static let touchInterval: TimeInterval = 3600.0
-  internal static let internalEvents: [String] = ["app-active", "app-inactive"]
+  internal static let internalEvents: [String] = ["sdk-launch", "app-active", "app-inactive"]
 
   public static let instance: SetSDK = SetSDK()
 
@@ -174,12 +174,12 @@ public class SetSDK {
   internal let permissionsManager: PermissionsManager = PermissionsManager()
 
   internal var running = false
+  internal var lastTrigger = Date.distantPast
+  var added: Int = 0
+  var removed: Int = 0
 
   // Dashboard helpers
-  internal let clusters: Variable<(Set<Cluster>, SketchUpdate<Cluster>)?> = Variable(nil)
-  internal let latestTransition: Variable<(Transition, (Cluster, Cluster))?> = Variable(nil)
-  internal let homeCycleUpdated: Variable<Void> = Variable(())
-  internal let workCycleUpdated: Variable<Void> = Variable(())
+  internal let updateDash: Variable<Void> = Variable(())
 
   fileprivate init() {}
 
@@ -217,8 +217,10 @@ public class SetSDK {
 
     TokenData.initialize(realm: realm)
     realmMapper = RealmMapper(realm: realm, persistant: configuration.usePersistence)
-    realmSyncer = RealmSyncer(realm: realm, persistant: configuration.usePersistence)
-    streamPersister = StreamPersister(realm: realm, persistant: configuration.usePersistence)
+    realmSyncer = RealmSyncer(realm: realm,
+                              persistant: configuration.usePersistence && configuration.syncToServer)
+    streamPersister = StreamPersister(realm: realm,
+                                      persistant: configuration.usePersistence && configuration.syncToServer)
 
     let clientToken = TokenData.instance.tokenForScope(.client)
     let clientRegistration: Observable<Token>
@@ -249,8 +251,10 @@ public class SetSDK {
           self?.setupRealtimeListeners()
         }
         DispatchQueue.main.async {
-          self?.running = true
-          completion(nil)
+          self?.trigger(tickType: .customEvent(name: "sdk-launch", date: now)) {
+            self?.running = true
+            completion(nil)
+          }
         }
       }, onError: { [weak self] error in
         if case NetworkError.statusCode(let response, _) = error,
@@ -331,11 +335,21 @@ public class SetSDK {
     // Update cycles based on model output
     setCycleInitialAssociation(fromState: homeWorkNeuralNet.state.value)
 
+    // Notify Dashboard of update
+    updateDash.value = ()
+
     // Check remote handlers
     checkRemoteContextHandlers {
 
       // Update contexts
       self.contextManager.update()
+
+      // Throttle downstream tick handling after sketch + location state updates
+      guard now.timeIntervalSince(self.lastTrigger) > SetSDK.triggerMinInterval else {
+        completion()
+        return
+      }
+      self.lastTrigger = now
 
       // Send any pending context events to server
       self.uploadContextEvents {
@@ -360,29 +374,17 @@ public class SetSDK {
       break
     case .gpsVisit(let event):
 
-      switch event.action {
-      case .arrive:
-        // Save segment summary
-        tripSummary = gpsLocationState.completedTrip?.summary
-      case .depart:
-        // Save segment summary
-        dwellSummary = gpsLocationState.completedDwell?.summary
-
-        // Feed departure into the duration net as a correction
-        // TODO: Validate from wifi dwell too?
-        if let gpsDwellSummary = gpsLocationState.completedDwell?.summary {
-          durationNeuralNet.validate(with: gpsDwellSummary)
-        }
-      }
-
       // Update places
       let clustersUpdate = clustersSketch.add(event: event)
+
       // Have to manually write this because Clusters are external
       realmMapper.write(clustersUpdate)
-
-      // Expose cluster change to Dashboard
-      // TODO: Don't do this
-      clusters.value = (clustersSketch.clusters, clustersUpdate)
+      try! realm.write {
+        realm.delete(realm.objects(RealmCluster.self))
+        for cluster in clustersSketch.clusters {
+          realm.add(cluster.persistableRepresentation, update: true)
+        }
+      }
 
       // Update gps location state with cluster merges and removals
       for merged in clustersUpdate.merged {
@@ -402,6 +404,21 @@ public class SetSDK {
           gpsLocationState.update(withEvent: event, cluster: parent)
         } else {
           gpsLocationState.update(withEvent: event, cluster: added)
+        }
+      }
+
+      switch event.action {
+      case .arrive:
+        // Save segment summary
+        tripSummary = gpsLocationState.completedTrip?.summary
+      case .depart:
+        // Save segment summary
+        dwellSummary = gpsLocationState.completedDwell?.summary
+
+        // Feed departure into the duration net as a correction
+        // TODO: Validate from wifi dwell too?
+        if let gpsDwellSummary = gpsLocationState.completedDwell?.summary {
+          durationNeuralNet.validate(with: gpsDwellSummary)
         }
       }
 
@@ -428,10 +445,6 @@ public class SetSDK {
 
       switch wifiVisit.action {
       case .arrive:
-        // Save segment summary
-        if !gpsVisits.enabledVariable.value {
-          tripSummary = wifiLocationState.completedTrip?.summary
-        }
 
         // Convert wifi arrival event to gps arrival event
         // TODO: Make helper methods for getting a cluster from wifiVisit and other similar verbose lookups
@@ -475,6 +488,20 @@ public class SetSDK {
           }
         }
 
+      case .depart:
+        break
+      }
+
+      if let wifiLocation = wifiLocations.find(byBSSID: wifiVisit.bssid) {
+        wifiLocationState.update(withEvent: wifiVisit, onWifi: wifiLocation)
+      }
+
+      switch wifiVisit.action {
+      case .arrive:
+        // Save segment summary
+        if !gpsVisits.enabledVariable.value {
+          tripSummary = wifiLocationState.completedTrip?.summary
+        }
       case .depart:
         // Save segment summary
         if !gpsVisits.enabledVariable.value {
@@ -567,14 +594,14 @@ public class SetSDK {
       weekDaySketch.add(OccurrencesInput(id: tripSummary.rightId, date: tripSummary.rightStart, type: .weekdays))
       checkInSketch.add(OccurrencesInput(id: tripSummary.rightId, date: tripSummary.rightStart, type: .checkins))
 
-      // Update pre-transition duration sketch from trip summary
-      if let dwellDuration = tripSummary.dwellDuration {
-        let transitionsAdditions = transitionsSketch.add(TransitionsInput(leftId: tripSummary.leftId,
-                                                                          rightId: tripSummary.rightId,
-                                                                          value: dwellDuration,
-                                                                          between: tripSummary.tripDuration,
-                                                                          created: tripSummary.rightStart))
+      let transitionsAdditions = transitionsSketch.add(TransitionsInput(leftId: tripSummary.leftId,
+                                                                        rightId: tripSummary.rightId,
+                                                                        value: tripSummary.dwellDuration ?? 0,
+                                                                        between: tripSummary.tripDuration,
+                                                                        created: tripSummary.rightStart))
 
+      // Update pre-transition duration sketch from trip summary
+      if tripSummary.dwellDuration != nil {
         transitionsAdditions.merged.forEach { merge in
           durationsSketch.merge(merge.updated.id, withId: merge.removed.id)
         }
@@ -590,14 +617,6 @@ public class SetSDK {
       homeCyclesSketch.add(tripSummary)
       workCyclesSketch.add(tripSummary)
     }
-
-    // Update latest transition
-    setLatestTransition()
-
-    // Notify Dashboard of cycles update
-    // TODO: Don't do this
-    homeCycleUpdated.value = ()
-    workCycleUpdated.value = ()
   }
 
   private func buildComponents() {
@@ -668,10 +687,6 @@ public class SetSDK {
 
     // Create context manager
     contextManager = ContextManager()
-
-    // Wire some state to Observables for Dashboard
-    setLatestTransition()
-    clusters.value = (clustersSketch.clusters, SketchUpdate<Cluster>())
   }
 
   private func setupRealtimeListeners() {
@@ -716,13 +731,5 @@ public class SetSDK {
 
   @objc private func applicationDidEnterBackground(_ notification: NSNotification) {
     trigger(tickType: .customEvent(name: "app-inactive", date: now))
-  }
-
-  private func setLatestTransition() {
-    if let latestTransition = transitionsSketch.getLatest().first,
-       let leftPlace = clustersSketch.find(byId: latestTransition.leftId),
-       let rightPlace = clustersSketch.find(byId: latestTransition.rightId) {
-      self.latestTransition.value = (latestTransition, (leftPlace, rightPlace))
-    }
   }
 }

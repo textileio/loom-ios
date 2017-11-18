@@ -100,13 +100,9 @@ internal final class GPSLocationState {
     let tripRoute: [GPSPoint] = []
     let tripActivities: [ActivityRecord] = []
 
-    if let realmMapper = realmMapper {
-      let state = realmMapper.realm.object(ofType: RealmState.self, forPrimaryKey: RealmState.keyValue)
-        .flatMap({ GPSLocationState.State(persisted: $0) })
-      currentState.value = state ?? .unknown
-    } else {
-      currentState.value = .unknown
-    }
+    let state = realmMapper?.realm.object(ofType: RealmState.self, forPrimaryKey: RealmState.keyValue)
+      .flatMap({ GPSLocationState.State(persisted: $0) })
+    currentState.value = state ?? .unknown
 
     switch currentState.value {
     case .place(_, _, let tripSummary):

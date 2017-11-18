@@ -30,19 +30,19 @@ internal struct Tick {
 extension Tick {
 
   init?(id: String, created: Date, json: [String: Any]) {
-    guard let typeRaw = json["type"] as? String,
-          let applicationStateJSON = json["applicationState"] as? [String : Any],
-          let batteryStateJSON = json["batteryState"] as? [String : Any],
-          let wifiRecordJSON = json["wifiRecord"] as? [String : Any],
-          let activityRecordsJSON = json["activityRecords"] as? [[String : Any]] else {
+    guard let typeRaw = json["type"] as? String else {
       return nil
     }
+    let applicationStateJSON = json["application_state"] as? [String : Any]
+    let batteryStateJSON = json["battery_state"] as? [String : Any]
+    let wifiRecordJSON = json["wifi_record"] as? [String : Any]
+    let activityRecordsJSON = json["activity_records"] as? [[String : Any]]
     self.id = id
     self.created = created
     self.applicationState = ApplicationState(json: applicationStateJSON)
     self.batteryState = BatteryState(json: batteryStateJSON)
     self.wifiRecord = WifiRecord(json: wifiRecordJSON)
-    self.activityRecords = activityRecordsJSON.flatMap { ActivityRecord(json: $0) }
+    self.activityRecords = activityRecordsJSON.flatMap { $0.flatMap { ActivityRecord(json: $0) }}
     switch typeRaw {
     case "silent_push":
       self.type = .silentPush

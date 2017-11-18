@@ -158,6 +158,7 @@ internal final class StreamPersister {
   }
 
   func write<C>(_ streamable: C) where C: Streamable {
+    guard persistant else { return }
     try! realm.write {
       let data = StreamData()
       data.id = streamable.streamId

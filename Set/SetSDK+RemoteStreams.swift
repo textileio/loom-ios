@@ -3,12 +3,11 @@ import Foundation
 internal extension SetSDK {
 
   func uploadStreamData(completion: @escaping () -> Void) {
-    let maxBatchSize = 500
-
     guard configuration.syncToServer else {
       completion()
       return
     }
+    let maxBatchSize = 500
 
     let results = realm.objects(StreamData.self)
     guard results.count > 0 else {

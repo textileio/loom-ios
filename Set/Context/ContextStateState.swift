@@ -63,52 +63,7 @@ internal final class ContextStateState: Updatable {
   private let onWifi: OnWifiContext
   private let pluggedIn: PluggedInContext
 
-  var collection: ContextStateCollection {
-    // TODO: add non-tradition contexts here? e.g, optimized?
-    return ContextStateCollection(id: "context_state",
-                                  created: now,
-                                  arrival: arrival.state.value,
-                                  earlyArrival: earlyArrival.state.value,
-                                  normalArrival: normalArrival.state.value,
-                                  lateArrival: lateArrival.state.value,
-                                  arrivedAtRarely: arrivedAtRarely.state.value,
-                                  arrivedAtSometimes: arrivedAtSometimes.state.value,
-                                  arrivedAtOften: arrivedAtOften.state.value,
-                                  departure: departure.state.value,
-                                  earlyDeparture: earlyDeparture.state.value,
-                                  normalDeparture: normalDeparture.state.value,
-                                  lateDeparture: lateDeparture.state.value,
-                                  departedFromRarely: departedFromRarely.state.value,
-                                  departedFromSometimes: departedFromSometimes.state.value,
-                                  departedFromOften: departedFromOften.state.value,
-                                  atPlace: atPlace.state.value,
-                                  atPlaceEarly: atPlaceEarly.state.value,
-                                  atPlaceNormalTime: atPlaceNormalTime.state.value,
-                                  atPlaceLate: atPlaceLate.state.value,
-                                  atPlaceNormalDuration: atPlaceNormalDuration.state.value,
-                                  atPlaceLonger: atPlaceLonger.state.value,
-                                  atPlaceRarely: atPlaceRarely.state.value,
-                                  atPlaceSometimes: atPlaceSometimes.state.value,
-                                  atPlaceOften: atPlaceOften.state.value,
-                                  onTrip: onTrip.state.value,
-                                  homeCycle: homeCycle.state.value,
-                                  workCycle: workCycle.state.value,
-                                  onWifi: onWifi.state.value,
-                                  pluggedIn: pluggedIn.state.value,
-                                  stationary: stationary.state.value,
-                                  moving: moving.state.value,
-                                  walking: walking.state.value,
-                                  running: running.state.value,
-                                  cycling: cycling.state.value,
-                                  automotive: automotive.state.value,
-                                  weekend: weekend.state.value,
-                                  morning: morning.state.value,
-                                  afternoon: afternoon.state.value,
-                                  evening: evening.state.value,
-                                  night: night.state.value,
-                                  foreground: foreground.state.value,
-                                  background: background.state.value)
-  }
+  private(set) var collection: ContextStateCollection?
 
   init(instance: SetSDK) {
     self.instance = instance
@@ -169,6 +124,7 @@ internal final class ContextStateState: Updatable {
   }
 
   func set(collection: ContextStateCollection) {
+    self.collection = collection
 
     arrival.set(state: collection.arrival)
     earlyArrival.set(state: collection.earlyArrival)
@@ -282,7 +238,56 @@ internal final class ContextStateState: Updatable {
 
     onWifi.update(featureState.wifi.state)
 
-    instance.realmMapper.write(collection)
+    toCollection()
+    if let collection = collection {
+      instance.realmMapper.write(collection)
+    }
+  }
+
+  func toCollection() {
+    // TODO: add non-tradition contexts here? e.g, optimized?
+    collection = ContextStateCollection(id: "context_state",
+                                        arrival: arrival.state.value,
+                                        earlyArrival: earlyArrival.state.value,
+                                        normalArrival: normalArrival.state.value,
+                                        lateArrival: lateArrival.state.value,
+                                        arrivedAtRarely: arrivedAtRarely.state.value,
+                                        arrivedAtSometimes: arrivedAtSometimes.state.value,
+                                        arrivedAtOften: arrivedAtOften.state.value,
+                                        departure: departure.state.value,
+                                        earlyDeparture: earlyDeparture.state.value,
+                                        normalDeparture: normalDeparture.state.value,
+                                        lateDeparture: lateDeparture.state.value,
+                                        departedFromRarely: departedFromRarely.state.value,
+                                        departedFromSometimes: departedFromSometimes.state.value,
+                                        departedFromOften: departedFromOften.state.value,
+                                        atPlace: atPlace.state.value,
+                                        atPlaceEarly: atPlaceEarly.state.value,
+                                        atPlaceNormalTime: atPlaceNormalTime.state.value,
+                                        atPlaceLate: atPlaceLate.state.value,
+                                        atPlaceNormalDuration: atPlaceNormalDuration.state.value,
+                                        atPlaceLonger: atPlaceLonger.state.value,
+                                        atPlaceRarely: atPlaceRarely.state.value,
+                                        atPlaceSometimes: atPlaceSometimes.state.value,
+                                        atPlaceOften: atPlaceOften.state.value,
+                                        onTrip: onTrip.state.value,
+                                        homeCycle: homeCycle.state.value,
+                                        workCycle: workCycle.state.value,
+                                        onWifi: onWifi.state.value,
+                                        pluggedIn: pluggedIn.state.value,
+                                        stationary: stationary.state.value,
+                                        moving: moving.state.value,
+                                        walking: walking.state.value,
+                                        running: running.state.value,
+                                        cycling: cycling.state.value,
+                                        automotive: automotive.state.value,
+                                        weekend: weekend.state.value,
+                                        morning: morning.state.value,
+                                        afternoon: afternoon.state.value,
+                                        evening: evening.state.value,
+                                        night: night.state.value,
+                                        foreground: foreground.state.value,
+                                        background: background.state.value)
   }
 
   func match(context: Context) -> ContextMatch {

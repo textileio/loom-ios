@@ -87,13 +87,9 @@ internal final class WifiLocationState {
 
   init(realmMapper: RealmMapper? = nil) {
     self.realmMapper = realmMapper
-    if let realmMapper = realmMapper {
-      let state = realmMapper.realm.object(ofType: RealmWifiState.self, forPrimaryKey: RealmWifiState.keyValue)
-        .flatMap({ WifiLocationState.WifiState(persisted: $0) })
-      currentState.value = state ?? .unknown
-    } else {
-      currentState.value = .unknown
-    }
+    let state = realmMapper?.realm.object(ofType: RealmWifiState.self, forPrimaryKey: RealmWifiState.keyValue)
+      .flatMap({ WifiLocationState.WifiState(persisted: $0) })
+    currentState.value = state ?? .unknown
   }
 
   func update(withEvent event: WifiVisitEvent, onWifi wifi: WifiLocation) {

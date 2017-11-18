@@ -22,6 +22,11 @@ internal final class WifiLocation: Sketchable {
     return locationId.hashValue
   }
 
+  var primaryId: String {
+    return locationId
+  }
+  let primaryIdName: String = "locationId"
+
   init(bssid: String, ssid: String, timestamp: Date, clusterId: String?, id: String? = nil, locationId: String = UUID().uuidString) {
     self.locationId = locationId // rarely set externally
     self.bssid = bssid

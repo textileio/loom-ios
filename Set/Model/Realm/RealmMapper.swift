@@ -1624,17 +1624,17 @@ internal final class RealmMapper {
   func write<C>(_ update: SketchUpdate<C>) where C: Persistable {
     guard persistant else { return }
     try! realm.write {
+      update.added.forEach { view in
+        realm.add(view.persistableRepresentation, update: true)
+      }
       update.changed.forEach { view in
         realm.add(view.persistableRepresentation, update: true)
       }
       update.removed.forEach { view in
-        let predicate = NSPredicate(format: "id = %@", view.id)
+        let predicate = NSPredicate(format: "\(view.primaryIdName) = %@", view.primaryId)
         realm.objects(C.PersistableType.self).filter(predicate).forEach {
           view.delete(persisted: $0)
         }
-      }
-      update.added.forEach { view in
-        realm.add(view.persistableRepresentation, update: true)
       }
     }
   }
@@ -1643,17 +1643,17 @@ internal final class RealmMapper {
     guard persistant else { return }
     try! realm.write {
       for update in updates {
+        update.added.forEach { view in
+          realm.add(view.persistableRepresentation, update: true)
+        }
         update.changed.forEach { view in
           realm.add(view.persistableRepresentation, update: true)
         }
         update.removed.forEach { view in
-          let predicate = NSPredicate(format: "id = %@", view.id)
+          let predicate = NSPredicate(format: "\(view.primaryIdName) = %@", view.primaryId)
           realm.objects(C.PersistableType.self).filter(predicate).forEach {
             view.delete(persisted: $0)
           }
-        }
-        update.added.forEach { view in
-          realm.add(view.persistableRepresentation, update: true)
         }
       }
     }
@@ -1662,6 +1662,12 @@ internal final class RealmMapper {
   func write<C, D>(_ update: (SketchUpdate<C>, SketchUpdate<D>)) where C: Persistable, D: Persistable {
     guard persistant else { return }
     try! realm.write {
+      update.0.added.forEach { view in
+        realm.add(view.persistableRepresentation, update: true)
+      }
+      update.1.added.forEach { view in
+        realm.add(view.persistableRepresentation, update: true)
+      }
       update.0.changed.forEach { view in
         realm.add(view.persistableRepresentation, update: true)
       }
@@ -1669,22 +1675,16 @@ internal final class RealmMapper {
         realm.add(view.persistableRepresentation, update: true)
       }
       update.0.removed.forEach { view in
-        let predicate = NSPredicate(format: "id = %@", view.id)
+        let predicate = NSPredicate(format: "\(view.primaryIdName) = %@", view.primaryId)
         realm.objects(C.PersistableType.self).filter(predicate).forEach {
           view.delete(persisted: $0)
         }
       }
       update.1.removed.forEach { view in
-        let predicate = NSPredicate(format: "id = %@", view.id)
+        let predicate = NSPredicate(format: "\(view.primaryIdName) = %@", view.primaryId)
         realm.objects(D.PersistableType.self).filter(predicate).forEach {
           view.delete(persisted: $0)
         }
-      }
-      update.0.added.forEach { view in
-        realm.add(view.persistableRepresentation, update: true)
-      }
-      update.1.added.forEach { view in
-        realm.add(view.persistableRepresentation, update: true)
       }
     }
   }
@@ -1693,6 +1693,12 @@ internal final class RealmMapper {
     guard persistant else { return }
     try! realm.write {
       for update in updates {
+        update.0.added.forEach { view in
+          realm.add(view.persistableRepresentation, update: true)
+        }
+        update.1.added.forEach { view in
+          realm.add(view.persistableRepresentation, update: true)
+        }
         update.0.changed.forEach { view in
           realm.add(view.persistableRepresentation, update: true)
         }
@@ -1700,22 +1706,16 @@ internal final class RealmMapper {
           realm.add(view.persistableRepresentation, update: true)
         }
         update.0.removed.forEach { view in
-          let predicate = NSPredicate(format: "id = %@", view.id)
+          let predicate = NSPredicate(format: "\(view.primaryIdName) = %@", view.primaryId)
           realm.objects(C.PersistableType.self).filter(predicate).forEach {
             view.delete(persisted: $0)
           }
         }
         update.1.removed.forEach { view in
-          let predicate = NSPredicate(format: "id = %@", view.id)
+          let predicate = NSPredicate(format: "\(view.primaryIdName) = %@", view.primaryId)
           realm.objects(D.PersistableType.self).filter(predicate).forEach {
             view.delete(persisted: $0)
           }
-        }
-        update.0.added.forEach { view in
-          realm.add(view.persistableRepresentation, update: true)
-        }
-        update.1.added.forEach { view in
-          realm.add(view.persistableRepresentation, update: true)
         }
       }
     }
