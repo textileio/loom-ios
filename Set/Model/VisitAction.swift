@@ -20,8 +20,8 @@ internal enum VisitAction: CustomStringConvertible {
     switch self {
     case .arrive:
       return nil
-    case .depart(_, let departureTime):
-      return departureTime
+    case .depart(let arrivalTime, _):
+      return arrivalTime
     }
   }
 
