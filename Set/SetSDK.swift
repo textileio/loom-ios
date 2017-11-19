@@ -175,8 +175,6 @@ public class SetSDK {
 
   internal var running = false
   internal var lastTrigger = Date.distantPast
-  var added: Int = 0
-  var removed: Int = 0
 
   // Dashboard helpers
   internal let updateDash: Variable<Void> = Variable(())
@@ -362,8 +360,12 @@ public class SetSDK {
   }
 
   private func update(withTick tick: Tick) {
-    var dwellSummary: DwellSummary?
+
+    // Capture gps / wifi summaries, arrival, and departure for post tick type handling
+    var arrival: (id: String, date: Date)?
     var tripSummary: TripSummary?
+    var departure: (id: String, date: Date)?
+    var dwellSummary: DwellSummary?
 
     // Collect all place (gps + wifi) merges and removals
     var placeMerges: [(updated: String, removed: String)] = []
@@ -372,6 +374,7 @@ public class SetSDK {
     // Handle tick type that caused this update
     switch tick.type {
     case .silentPush:
+      // Nothing to do
       break
     case .gpsVisit(let event):
 
@@ -401,9 +404,11 @@ public class SetSDK {
 
       // Save segment history
       switch gpsLocationState.currentState.value {
-      case .place(_, _, let _tripSummary):
+      case .place(let cluster, let begin, let _tripSummary):
+        arrival = (cluster.id, begin)
         tripSummary = _tripSummary?.summary
-      case .trip(_, _, let _dwellSummary):
+      case .trip(let begin, let from, let _dwellSummary):
+        departure = (from.id, begin)
         dwellSummary = _dwellSummary?.summary
 
         // Feed departure into the duration net as a correction
@@ -416,12 +421,16 @@ public class SetSDK {
       }
 
     case .gpsRoute(let point):
+      // Add point and tick activities to running trip monitor
       gpsLocationState.tripMonitor.route.append(point)
       if let activityRecords = tick.activityRecords {
         gpsLocationState.tripMonitor.activities.append(contentsOf: activityRecords)
       }
+
     case .customEvent(let name, let date):
+      // Add event to events sketch
       customEventsSketch.add(event: name, date: date)
+      // Add event to context interpreter
       eventContextInterpreter.add(event: name)
     }
 
@@ -519,9 +528,11 @@ public class SetSDK {
       // Save segment history
       if !gpsVisits.enabledVariable.value {
         switch wifiLocationState.currentState.value {
-        case .place(_, _, let _tripSummary):
+        case .place(let location, let begin, let _tripSummary):
+          arrival = (location.id, begin)
           tripSummary = _tripSummary?.summary
-        case .trip(_, _, let _dwellSummary):
+        case .trip(let begin, let from, let _dwellSummary):
+          departure = (from.id, begin)
           dwellSummary = _dwellSummary?.summary
         default:
           break
@@ -532,18 +543,13 @@ public class SetSDK {
     // Handle downstream sketch merges
     placeMerges.forEach { merge in
       labelsSketch.merge(merge.updated, withId: merge.removed)
-    }
-    placeMerges.forEach { merge in
       checkInSketch.merge(merge.updated, withId: merge.removed)
-    }
-    placeMerges.forEach { merge in
       checkOutSketch.merge(merge.updated, withId: merge.removed)
-    }
-    placeMerges.forEach { merge in
       weekDaySketch.merge(merge.updated, withId: merge.removed)
-    }
-    placeMerges.forEach { merge in
       dwellTimesSketch.merge(merge.updated, withId: merge.removed)
+      occurrencesSketch.merge(merge.updated, withId: merge.removed)
+      homeCyclesSketch.merge(merge.updated, withId: merge.removed)
+      workCyclesSketch.merge(merge.updated, withId: merge.removed)
     }
     let transitionsMerges = placeMerges.map { merge in
       return transitionsSketch.merge(merge.updated, withId: merge.removed)
@@ -551,31 +557,17 @@ public class SetSDK {
     SketchUpdate.merge(transitionsMerges).merged.forEach { merge in
       durationsSketch.merge(merge.updated.id, withId: merge.removed.id)
     }
-    placeMerges.forEach { merge in
-      occurrencesSketch.merge(merge.updated, withId: merge.removed)
-    }
-    placeMerges.forEach { merge in
-      homeCyclesSketch.merge(merge.updated, withId: merge.removed)
-    }
-    placeMerges.forEach { merge in
-      workCyclesSketch.merge(merge.updated, withId: merge.removed)
-    }
 
     // Handle downstream sketch removals
     placeRemovals.forEach { id in
       labelsSketch.remove(byAssociation: id)
-    }
-    placeRemovals.forEach { id in
       checkInSketch.remove(byAssociation: id)
-    }
-    placeRemovals.forEach { id in
       checkOutSketch.remove(byAssociation: id)
-    }
-    placeRemovals.forEach { id in
       weekDaySketch.remove(byAssociation: id)
-    }
-    placeRemovals.forEach { id in
       dwellTimesSketch.remove(byAssociation: id)
+      occurrencesSketch.remove(byAssociation: id)
+      homeCyclesSketch.remove(byAssociation: id)
+      workCyclesSketch.remove(byAssociation: id)
     }
     let transitionsRemovals = placeRemovals.map { id in
       return transitionsSketch.remove(id)
@@ -583,21 +575,21 @@ public class SetSDK {
     SketchUpdate.merge(transitionsRemovals).removed.forEach { transition in
       durationsSketch.remove(byAssociation: transition.id)
     }
-    placeRemovals.forEach { id in
-      occurrencesSketch.remove(byAssociation: id)
-    }
-    placeRemovals.forEach { id in
-      homeCyclesSketch.remove(byAssociation: id)
-    }
-    placeRemovals.forEach { id in
-      workCyclesSketch.remove(byAssociation: id)
+
+    // Update sketches based on a departure
+    if let departure = departure {
+
+      // Update checkout occurrences
+      checkOutSketch.add(OccurrencesInput(id: departure.id, date: departure.date, type: .checkouts))
     }
 
     // Update sketches based on a dwell summary
     if let dwellSummary = dwellSummary {
-      checkOutSketch.add(OccurrencesInput(id: dwellSummary.placeId, date: dwellSummary.endTimestamp, type: .checkouts))
+
+      // Update dwell time durations
       dwellTimesSketch.add(DurationsInput(id: dwellSummary.placeId, duration: dwellSummary.duration, type: .dwelltimes))
 
+      // Udpate daily occurrences
       // TODO: Move somewhere?
       let upper = Int(dwellSummary.duration / 300.0) > 0 ? Int(dwellSummary.duration / 300.0) : 0
       let every5Minutes = 0..<upper
@@ -608,11 +600,20 @@ public class SetSDK {
       }
     }
 
+    // Update sketches based on an arrival
+    if let arrival = arrival {
+
+      // Update weekday occurrences
+      weekDaySketch.add(OccurrencesInput(id: arrival.id, date: arrival.date, type: .weekdays))
+
+      // Update checkin occurrences
+      checkInSketch.add(OccurrencesInput(id: arrival.id, date: arrival.date, type: .checkins))
+    }
+
     // Update sketches based on a trip summary
     if let tripSummary = tripSummary {
-      weekDaySketch.add(OccurrencesInput(id: tripSummary.rightId, date: tripSummary.rightStart, type: .weekdays))
-      checkInSketch.add(OccurrencesInput(id: tripSummary.rightId, date: tripSummary.rightStart, type: .checkins))
 
+      // Add the new transition
       let transitionsAdditions = transitionsSketch.add(TransitionsInput(leftId: tripSummary.leftId,
                                                                         rightId: tripSummary.rightId,
                                                                         value: tripSummary.dwellDuration ?? 0,
