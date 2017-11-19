@@ -44,6 +44,23 @@ internal final class Labels: Sketch {
         labels.remove(exists)
       }
     }
+
+    /* Don't allow work to label home */
+
+    /// TODO: issue #343. we should really handle this with a new field on a Label. Something like "class".
+    /// here we could do class="primary" and primary could have a rule, unique with ranked order.
+    /// will need to chat with @sanderpick about the best arch for that. this is just a bandaid for now
+    /// to avoid any label reconfigure until after the two rearch and core data projects close
+
+    /// BLOCK work from labelling the same place as home
+    if input.text == "work", let _ = find(byText: "home", byAssociation: input.association).first {
+      return
+    }
+    /// REMOVE if label is home and place labeled as work, remove work
+    if input.text == "home", let work = find(byText: "work", byAssociation: input.association).first {
+      labels.remove(work)
+    }
+
     labels.insert(input)
   }
 
