@@ -851,53 +851,17 @@ public class SetSDK {
     gpsVisits.start()
   }
 
+  private func deleteComponents() {
+    try! realm.write {
+      realm.deleteAll()
+    }
+  }
+
   @objc private func applicationDidBecomeActive(_ notification: NSNotification) {
     trigger(tickType: .customEvent(name: "app-active", date: now))
   }
 
   @objc private func applicationDidEnterBackground(_ notification: NSNotification) {
     trigger(tickType: .customEvent(name: "app-inactive", date: now))
-  }
-
-  // Delete all realm objects excluding:
-  // - Token
-  // - RealmUserInfo
-  // - RealmContextHandler*
-  // - RealmContext*
-  // - RealmCondition*
-  // * Don't delete these because they won't be reloaded from the server until
-  //   a silent push comes through or last seen is updated (every hour)
-  private func deleteComponents() {
-    try! realm.write {
-      realm.delete(realm.objects(RealmWifiRecords.self))
-      realm.delete(realm.objects(RealmWifiLocation.self))
-      realm.delete(realm.objects(RealmWifiTripSummary.self))
-      realm.delete(realm.objects(RealmWifiDwellSummary.self))
-      realm.delete(realm.objects(RealmWifiState.self))
-      realm.delete(realm.objects(RealmLabel.self))
-      realm.delete(realm.objects(RealmCluster.self))
-      realm.delete(realm.objects(RealmCycle.self))
-      realm.delete(realm.objects(RealmBin.self))
-      realm.delete(realm.objects(RealmHistogram.self))
-      realm.delete(realm.objects(RealmTransition.self))
-      realm.delete(realm.objects(RealmFeature.self))
-      realm.delete(realm.objects(RealmFeatureCollection.self))
-      realm.delete(realm.objects(RealmInterpreterLog.self))
-      realm.delete(realm.objects(RealmLayerData.self))
-      realm.delete(realm.objects(RealmEventContextData.self))
-      realm.delete(realm.objects(RealmOptimizerData.self))
-      realm.delete(realm.objects(RealmGPSTripSummary.self))
-      realm.delete(realm.objects(RealmGPSDwellSummary.self))
-      realm.delete(realm.objects(RealmActivityRecord.self))
-      realm.delete(realm.objects(RealmGPSState.self))
-      realm.delete(realm.objects(RealmBounds.self))
-      realm.delete(realm.objects(RealmContextState.self))
-      realm.delete(realm.objects(RealmPlaceContextState.self))
-      realm.delete(realm.objects(RealmTripContextState.self))
-      realm.delete(realm.objects(RealmContextStateCollection.self))
-      realm.delete(realm.objects(RealmContextEvent.self))
-      realm.delete(realm.objects(SyncAction.self))
-      realm.delete(realm.objects(StreamData.self))
-    }
   }
 }
