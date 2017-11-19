@@ -484,15 +484,15 @@ extension OptimizerData: Persistable {
 
 extension GPSTripSummary: Persistable {
 
-  internal init(persisted: RealmGPSTripSummary) {
-    self.init(previousDwell: persisted.previousDwell.flatMap { GPSDwellSummary(persisted: $0) },
-              beginTimestamp: persisted.beginTimestamp,
+  internal convenience init(persisted: RealmGPSTripSummary) {
+    self.init(beginTimestamp: persisted.beginTimestamp,
               beginPlace: Cluster(persisted: persisted.beginPlace ?? RealmCluster()),
               endTimestamp: persisted.endTimestamp,
               endPlace: Cluster(persisted: persisted.endPlace ?? RealmCluster()),
               route: [], // TODO: figure out how to persist this with core data
               distance: persisted.distance,
-              primaryMode: ActivityType.from(int: persisted.primaryMode))
+              primaryMode: ActivityType.from(int: persisted.primaryMode),
+              previousDwell: persisted.previousDwell.flatMap { GPSDwellSummary(persisted: $0) })
   }
 
   internal var persistableRepresentation: RealmGPSTripSummary {
@@ -514,7 +514,7 @@ extension GPSTripSummary: Persistable {
 
 extension GPSDwellSummary: Persistable {
 
-  internal init(persisted: RealmGPSDwellSummary) {
+  internal convenience init(persisted: RealmGPSDwellSummary) {
     self.init(beginTimestamp: persisted.beginTimestamp,
               place: Cluster(persisted: persisted.place ?? RealmCluster()),
               endTimestamp: persisted.endTimestamp)
@@ -535,12 +535,12 @@ extension GPSDwellSummary: Persistable {
 
 extension WifiTripSummary: Persistable {
 
-  internal init(persisted: RealmWifiTripSummary) {
-    self.init(previousDwell: persisted.previousDwell.flatMap { WifiDwellSummary(persisted: $0) },
-              beginTimestamp: persisted.beginTimestamp,
+  internal convenience init(persisted: RealmWifiTripSummary) {
+    self.init(beginTimestamp: persisted.beginTimestamp,
               beginLocation: WifiLocation(persisted: persisted.beginLocation ?? RealmWifiLocation()),
               endTimestamp: persisted.endTimestamp,
-              endLocation: WifiLocation(persisted: persisted.endLocation ?? RealmWifiLocation()))
+              endLocation: WifiLocation(persisted: persisted.endLocation ?? RealmWifiLocation()),
+              previousDwell: persisted.previousDwell.flatMap { WifiDwellSummary(persisted: $0) })
   }
 
   internal var persistableRepresentation: RealmWifiTripSummary {
@@ -560,7 +560,7 @@ extension WifiTripSummary: Persistable {
 
 extension WifiDwellSummary: Persistable {
 
-  internal init(persisted: RealmWifiDwellSummary) {
+  internal convenience init(persisted: RealmWifiDwellSummary) {
     self.init(beginTimestamp: persisted.beginTimestamp,
               location: WifiLocation(persisted: persisted.location ?? RealmWifiLocation()),
               endTimestamp: persisted.endTimestamp)
@@ -613,7 +613,7 @@ extension ActivityRecord: Persistable {
 
 extension GPSLocationState.State: Persistable {
 
-  internal init(persisted: RealmState) {
+  internal init(persisted: RealmGPSState) {
     switch persisted.type {
     case "place":
       let tripSummary = persisted.tripSummary.flatMap { GPSTripSummary(persisted: $0) }
@@ -626,8 +626,8 @@ extension GPSLocationState.State: Persistable {
     }
   }
 
-  internal var persistableRepresentation: RealmState {
-    let model = RealmState()
+  internal var persistableRepresentation: RealmGPSState {
+    let model = RealmGPSState()
     model.begin = begin
     switch self {
     case let .place(cluster, _, tripSummary):
@@ -644,7 +644,7 @@ extension GPSLocationState.State: Persistable {
     return model
   }
 
-  internal func delete(persisted: RealmState) {
+  internal func delete(persisted: RealmGPSState) {
     if let tripSummary = persisted.tripSummary {
       persisted.realm?.delete(tripSummary)
     }
@@ -1634,88 +1634,6 @@ internal final class RealmMapper {
         let predicate = NSPredicate(format: "\(view.primaryIdName) = %@", view.primaryId)
         realm.objects(C.PersistableType.self).filter(predicate).forEach {
           view.delete(persisted: $0)
-        }
-      }
-    }
-  }
-
-  func write<C>(_ updates: [SketchUpdate<C>]) where C: Persistable {
-    guard persistant else { return }
-    try! realm.write {
-      for update in updates {
-        update.added.forEach { view in
-          realm.add(view.persistableRepresentation, update: true)
-        }
-        update.changed.forEach { view in
-          realm.add(view.persistableRepresentation, update: true)
-        }
-        update.removed.forEach { view in
-          let predicate = NSPredicate(format: "\(view.primaryIdName) = %@", view.primaryId)
-          realm.objects(C.PersistableType.self).filter(predicate).forEach {
-            view.delete(persisted: $0)
-          }
-        }
-      }
-    }
-  }
-
-  func write<C, D>(_ update: (SketchUpdate<C>, SketchUpdate<D>)) where C: Persistable, D: Persistable {
-    guard persistant else { return }
-    try! realm.write {
-      update.0.added.forEach { view in
-        realm.add(view.persistableRepresentation, update: true)
-      }
-      update.1.added.forEach { view in
-        realm.add(view.persistableRepresentation, update: true)
-      }
-      update.0.changed.forEach { view in
-        realm.add(view.persistableRepresentation, update: true)
-      }
-      update.1.changed.forEach { view in
-        realm.add(view.persistableRepresentation, update: true)
-      }
-      update.0.removed.forEach { view in
-        let predicate = NSPredicate(format: "\(view.primaryIdName) = %@", view.primaryId)
-        realm.objects(C.PersistableType.self).filter(predicate).forEach {
-          view.delete(persisted: $0)
-        }
-      }
-      update.1.removed.forEach { view in
-        let predicate = NSPredicate(format: "\(view.primaryIdName) = %@", view.primaryId)
-        realm.objects(D.PersistableType.self).filter(predicate).forEach {
-          view.delete(persisted: $0)
-        }
-      }
-    }
-  }
-
-  func write<C, D>(_ updates: [(SketchUpdate<C>, SketchUpdate<D>)]) where C: Persistable, D: Persistable {
-    guard persistant else { return }
-    try! realm.write {
-      for update in updates {
-        update.0.added.forEach { view in
-          realm.add(view.persistableRepresentation, update: true)
-        }
-        update.1.added.forEach { view in
-          realm.add(view.persistableRepresentation, update: true)
-        }
-        update.0.changed.forEach { view in
-          realm.add(view.persistableRepresentation, update: true)
-        }
-        update.1.changed.forEach { view in
-          realm.add(view.persistableRepresentation, update: true)
-        }
-        update.0.removed.forEach { view in
-          let predicate = NSPredicate(format: "\(view.primaryIdName) = %@", view.primaryId)
-          realm.objects(C.PersistableType.self).filter(predicate).forEach {
-            view.delete(persisted: $0)
-          }
-        }
-        update.1.removed.forEach { view in
-          let predicate = NSPredicate(format: "\(view.primaryIdName) = %@", view.primaryId)
-          realm.objects(D.PersistableType.self).filter(predicate).forEach {
-            view.delete(persisted: $0)
-          }
         }
       }
     }

@@ -90,13 +90,10 @@ internal final class Occurrences: Histograms {
     guard input.type == type else {
       return
     }
-    var update = SketchUpdate<Histogram>()
-    var binUpdates = SketchUpdate<Bin>()
 
     let histogram: Histogram
     if let h = find(byAssociation: input.id) {
       histogram = h
-      update.changed.insert(histogram)
     } else {
       // for our day of the week histogram, we force it to just be a histogram
       let isGrowable = basis == .weekday ? false : true
@@ -104,11 +101,8 @@ internal final class Occurrences: Histograms {
       histogram = Histogram(association: input.id, kmax: kmax, isGrowable: isGrowable, type: input.type)
       histogram.timeZone = TimeZone.current
       histograms.insert(histogram)
-      update.added.insert(histogram)
     }
-    binUpdates = histogram.add(valueOf(input.date, inTimeZone: histogram.timeZone))
-
-    realmMapper?.write((update.distinct(), binUpdates.distinct()))
+    _ = histogram.add(valueOf(input.date, inTimeZone: histogram.timeZone))
   }
 
   func valueOf(_ date: Date, inTimeZone timeZone: TimeZone) -> Double {

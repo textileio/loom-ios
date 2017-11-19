@@ -210,9 +210,7 @@ public class SetSDK {
     }
 
     if configuration.resetRealm {
-      try! realm.write {
-        realm.deleteAll()
-      }
+      deleteComponents()
     }
 
     TokenData.initialize(realm: realm)
@@ -344,6 +342,9 @@ public class SetSDK {
       // Update contexts
       self.contextManager.update()
 
+      // Save
+      self.saveComponents()
+
       // Throttle downstream tick handling after sketch + location state updates
       guard now.timeIntervalSince(self.lastTrigger) > SetSDK.triggerMinInterval else {
         completion()
@@ -377,22 +378,13 @@ public class SetSDK {
       // Update places
       let clustersUpdate = clustersSketch.add(event: event)
 
-      // Have to manually write this because Clusters are external
-      realmMapper.write(clustersUpdate)
-      try! realm.write {
-        realm.delete(realm.objects(RealmCluster.self))
-        for cluster in clustersSketch.clusters {
-          realm.add(cluster.persistableRepresentation, update: true)
-        }
-      }
-
       // Update gps location state with cluster merges and removals
       for merged in clustersUpdate.merged {
-        gpsLocationState.handleMerge(merged: merged)
+        gpsLocationState.handle(merged: merged)
         placeMerges.append((merged.updated.id, merged.removed.id))
       }
       for removed in clustersUpdate.removed {
-        gpsLocationState.handleRemove(place: removed)
+        gpsLocationState.handle(removed: removed)
         placeRemovals.append(removed.id)
       }
 
@@ -407,19 +399,20 @@ public class SetSDK {
         }
       }
 
-      switch event.action {
-      case .arrive:
-        // Save segment summary
-        tripSummary = gpsLocationState.completedTrip?.summary
-      case .depart:
-        // Save segment summary
-        dwellSummary = gpsLocationState.completedDwell?.summary
+      // Save segment history
+      switch gpsLocationState.currentState.value {
+      case .place(_, _, let _tripSummary):
+        tripSummary = _tripSummary?.summary
+      case .trip(_, _, let _dwellSummary):
+        dwellSummary = _dwellSummary?.summary
 
         // Feed departure into the duration net as a correction
         // TODO: Validate from wifi dwell too?
-        if let gpsDwellSummary = gpsLocationState.completedDwell?.summary {
-          durationNeuralNet.validate(with: gpsDwellSummary)
+        if let dwellSummary = dwellSummary {
+          durationNeuralNet.validate(with: dwellSummary)
         }
+      default:
+        break
       }
 
     case .gpsRoute(let point):
@@ -433,11 +426,27 @@ public class SetSDK {
     }
 
     // Update wifi locations with place merges and removals
-    placeMerges.forEach { merge in
-      wifiLocations.merge(merge.updated, withId: merge.removed)
+    let wifiLocationsMerges = placeMerges.map { merge in
+      return wifiLocations.merge(merge.updated, withId: merge.removed)
     }
-    placeRemovals.forEach { id in
-      wifiLocations.remove(byAssociation: id)
+    let wifiLocationsMergesMerged = SketchUpdate.merge(wifiLocationsMerges)
+    let wifiLocationsRemovals = placeRemovals.map { id in
+      return wifiLocations.remove(byAssociation: id)
+    }
+    let wifiLocationsRemovalsMerged = SketchUpdate.merge(wifiLocationsRemovals)
+
+    // Update wifi location state with place merges and removals
+    for merge in wifiLocationsMergesMerged.merged {
+      wifiLocationState.handle(merged: merge)
+    }
+    for removed in wifiLocationsMergesMerged.removed {
+      wifiLocationState.handle(removed: removed)
+    }
+    for merge in wifiLocationsRemovalsMerged.merged {
+      wifiLocationState.handle(merged: merge)
+    }
+    for removed in wifiLocationsRemovalsMerged.removed {
+      wifiLocationState.handle(removed: removed)
     }
 
     // Manually "trigger" a wifi visit event
@@ -458,19 +467,27 @@ public class SetSDK {
 
         // Update wifi pairs
         let wifiLocationsPairing = wifiLocations.pair(records: wifiVisits.detectedPair)
-        placeMerges.append(contentsOf: wifiLocationsPairing.merged.map { ($0.updated.id, $0.removed.id) })
-        placeRemovals.append(contentsOf: wifiLocationsPairing.removed.map { $0.id })
+
+        // Update wifi location state with pairing merges and removals
+        for merge in wifiLocationsPairing.merged {
+          wifiLocationState.handle(merged: merge)
+          placeMerges.append((merge.updated.id, merge.removed.id))
+        }
+        for removed in wifiLocationsPairing.removed {
+          wifiLocationState.handle(removed: removed)
+          // NOTE: Intentionally omitting removals here
+        }
 
         // Update wifi locations
         let wifiLocationsUpdate = wifiLocations.add(event: wifiVisit)
 
         // Update wifi location state with wifi location merges and removals
         for merge in wifiLocationsUpdate.merged {
-          wifiLocationState.handleMerge(merge)
+          wifiLocationState.handle(merged: merge)
           placeMerges.append((merge.updated.id, merge.removed.id))
         }
         for removed in wifiLocationsUpdate.removed {
-          wifiLocationState.handleRemove(location: removed)
+          wifiLocationState.handle(removed: removed)
           placeRemovals.append(removed.id)
         }
 
@@ -481,10 +498,13 @@ public class SetSDK {
 
           // Update wifi location state with the association merges and removals
           for merge in wifiLocationsAssociation.merged {
-            wifiLocationState.handleMerge(merge)
+            wifiLocationState.handle(merged: merge)
+            placeMerges.append((merge.updated.id, merge.removed.id))
+
           }
           for removed in wifiLocationsAssociation.removed {
-            wifiLocationState.handleRemove(location: removed)
+            wifiLocationState.handle(removed: removed)
+            placeRemovals.append(removed.id)
           }
         }
 
@@ -496,16 +516,15 @@ public class SetSDK {
         wifiLocationState.update(withEvent: wifiVisit, onWifi: wifiLocation)
       }
 
-      switch wifiVisit.action {
-      case .arrive:
-        // Save segment summary
-        if !gpsVisits.enabledVariable.value {
-          tripSummary = wifiLocationState.completedTrip?.summary
-        }
-      case .depart:
-        // Save segment summary
-        if !gpsVisits.enabledVariable.value {
-          dwellSummary = wifiLocationState.completedDwell?.summary
+      // Save segment history
+      if !gpsVisits.enabledVariable.value {
+        switch wifiLocationState.currentState.value {
+        case .place(_, _, let _tripSummary):
+          tripSummary = _tripSummary?.summary
+        case .trip(_, _, let _dwellSummary):
+          dwellSummary = _dwellSummary?.summary
+        default:
+          break
         }
       }
     }
@@ -689,6 +708,113 @@ public class SetSDK {
     contextManager = ContextManager()
   }
 
+  private func saveComponents() {
+    guard configuration.usePersistence else {
+      return
+    }
+    try! realm.write {
+
+      // Save clusters
+      realm.delete(realm.objects(RealmCluster.self))
+      for obj in clustersSketch.clusters {
+        realm.add(obj.persistableRepresentation, update: true)
+      }
+
+      // Save wifi locations
+      realm.delete(realm.objects(RealmWifiLocation.self))
+      for obj in wifiLocations.wifiLocations {
+        realm.add(obj.persistableRepresentation, update: true)
+      }
+
+      // Save labels
+      realm.delete(realm.objects(RealmLabel.self))
+      for obj in labelsSketch.labels {
+        realm.add(obj.persistableRepresentation, update: true)
+      }
+
+      // Save transitions
+      realm.delete(realm.objects(RealmTransition.self))
+      for obj in transitionsSketch.transitions {
+        realm.add(obj.persistableRepresentation, update: true)
+      }
+
+      // Save histograms
+      realm.delete(realm.objects(RealmHistogram.self))
+      realm.delete(realm.objects(RealmBin.self))
+      for obj in occurrencesSketch.histograms {
+        realm.add(obj.persistableRepresentation, update: true)
+        for bin in obj.bins {
+          realm.add(bin.persistableRepresentation, update: true)
+        }
+      }
+      for obj in weekDaySketch.histograms {
+        realm.add(obj.persistableRepresentation, update: true)
+        for bin in obj.bins {
+          realm.add(bin.persistableRepresentation, update: true)
+        }
+      }
+      for obj in checkInSketch.histograms {
+        realm.add(obj.persistableRepresentation, update: true)
+        for bin in obj.bins {
+          realm.add(bin.persistableRepresentation, update: true)
+        }
+      }
+      for obj in checkOutSketch.histograms {
+        realm.add(obj.persistableRepresentation, update: true)
+        for bin in obj.bins {
+          realm.add(bin.persistableRepresentation, update: true)
+        }
+      }
+      for obj in durationsSketch.histograms {
+        realm.add(obj.persistableRepresentation, update: true)
+        for bin in obj.bins {
+          realm.add(bin.persistableRepresentation, update: true)
+        }
+      }
+      for obj in dwellTimesSketch.histograms {
+        realm.add(obj.persistableRepresentation, update: true)
+        for bin in obj.bins {
+          realm.add(bin.persistableRepresentation, update: true)
+        }
+      }
+      for obj in customEventsSketch.histograms {
+        realm.add(obj.persistableRepresentation, update: true)
+        for bin in obj.bins {
+          realm.add(bin.persistableRepresentation, update: true)
+        }
+      }
+
+      // Save cycles
+      realm.delete(realm.objects(RealmCycle.self))
+      for obj in homeCyclesSketch.cycles {
+        realm.add(obj.persistableRepresentation, update: true)
+      }
+      for obj in workCyclesSketch.cycles {
+        realm.add(obj.persistableRepresentation, update: true)
+      }
+
+      // Save context handlers
+      realm.delete(realm.objects(RealmContextHandler.self))
+      for (_, obj) in contextManager.handlers {
+        realm.add(obj.persistableRepresentation, update: true)
+      }
+
+      // Save wifi visits records
+      realm.delete(realm.objects(RealmWifiRecords.self))
+      if let wifiVisitsRecords = wifiVisits.records {
+        realm.add(wifiVisitsRecords.persistableRepresentation, update: true)
+      }
+
+      // Save gps location state
+      realm.delete(realm.objects(RealmGPSState.self))
+      realm.add(gpsLocationState.currentState.value.persistableRepresentation, update: true)
+
+      // Save wifi location state
+      realm.delete(realm.objects(RealmWifiState.self))
+      realm.add(wifiLocationState.currentState.value.persistableRepresentation, update: true)
+    }
+  }
+
   private func setupRealtimeListeners() {
 
     // Send device token changes to the server
@@ -731,5 +857,47 @@ public class SetSDK {
 
   @objc private func applicationDidEnterBackground(_ notification: NSNotification) {
     trigger(tickType: .customEvent(name: "app-inactive", date: now))
+  }
+
+  // Delete all realm objects excluding:
+  // - Token
+  // - RealmUserInfo
+  // - RealmContextHandler*
+  // - RealmContext*
+  // - RealmCondition*
+  // * Don't delete these because they won't be reloaded from the server until
+  //   a silent push comes through or last seen is updated (every hour)
+  private func deleteComponents() {
+    try! realm.write {
+      realm.delete(realm.objects(RealmWifiRecords.self))
+      realm.delete(realm.objects(RealmWifiLocation.self))
+      realm.delete(realm.objects(RealmWifiTripSummary.self))
+      realm.delete(realm.objects(RealmWifiDwellSummary.self))
+      realm.delete(realm.objects(RealmWifiState.self))
+      realm.delete(realm.objects(RealmLabel.self))
+      realm.delete(realm.objects(RealmCluster.self))
+      realm.delete(realm.objects(RealmCycle.self))
+      realm.delete(realm.objects(RealmBin.self))
+      realm.delete(realm.objects(RealmHistogram.self))
+      realm.delete(realm.objects(RealmTransition.self))
+      realm.delete(realm.objects(RealmFeature.self))
+      realm.delete(realm.objects(RealmFeatureCollection.self))
+      realm.delete(realm.objects(RealmInterpreterLog.self))
+      realm.delete(realm.objects(RealmLayerData.self))
+      realm.delete(realm.objects(RealmEventContextData.self))
+      realm.delete(realm.objects(RealmOptimizerData.self))
+      realm.delete(realm.objects(RealmGPSTripSummary.self))
+      realm.delete(realm.objects(RealmGPSDwellSummary.self))
+      realm.delete(realm.objects(RealmActivityRecord.self))
+      realm.delete(realm.objects(RealmGPSState.self))
+      realm.delete(realm.objects(RealmBounds.self))
+      realm.delete(realm.objects(RealmContextState.self))
+      realm.delete(realm.objects(RealmPlaceContextState.self))
+      realm.delete(realm.objects(RealmTripContextState.self))
+      realm.delete(realm.objects(RealmContextStateCollection.self))
+      realm.delete(realm.objects(RealmContextEvent.self))
+      realm.delete(realm.objects(SyncAction.self))
+      realm.delete(realm.objects(StreamData.self))
+    }
   }
 }

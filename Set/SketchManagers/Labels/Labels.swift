@@ -32,14 +32,9 @@ internal final class Labels: Sketch {
     add(input, unique: false)
   }
 
-  func add(_ input: Label, unique: Bool){
-    var update = SketchUpdate<Label>()
-
+  func add(_ input: Label, unique: Bool) {
     if let same = find(byText: input.text, byAssociation: input.association).first, let idx = labels.index(of: same) {
       labels[idx].updated = input.created
-      update.changed.insert(labels[idx])
-
-      realmMapper?.write(update)
       return
     }
 
@@ -47,43 +42,28 @@ internal final class Labels: Sketch {
     if unique == true && existing.count > 0 {
       for exists in existing {
         labels.remove(exists)
-        update.removed.insert(exists)
       }
     }
-
-    update.added.insert(input)
     labels.insert(input)
-
-    realmMapper?.write(update.distinct())
   }
 
   func merge(_ primaryId: String, withId: String) {
-    var update = SketchUpdate<Label>()
-
     for with in find(byAssociation: withId) {
       if find(byText: with.text, byAssociation: primaryId).first != nil {
         // target already exists, so just drop the old one
         labels.remove(with)
-        update.removed.insert(with)
       } else if let idx = labels.index(of: with){
         // target doesn't exist, so update the old one to be the target
         labels[idx].association = primaryId
         labels[idx].updated = now
-        update.changed.insert(labels[idx])
       }
     }
-
-    realmMapper?.write(update.distinct())
   }
 
   func remove(byAssociation association: String) {
-    var update = SketchUpdate<Label>()
     for gone in labels.filter({$0.association == association}) {
       labels.remove(gone)
-      update.removed.insert(gone)
     }
-
-    realmMapper?.write(update.distinct())
   }
 
   /**

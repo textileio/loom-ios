@@ -205,9 +205,7 @@ internal final class Transitions: Sketch {
     }
     self.count += 1
 
-    let distinct = update.distinct()
-    realmMapper?.write(distinct)
-    return distinct
+    return update.distinct()
   }
 
   /**
@@ -287,9 +285,7 @@ internal final class Transitions: Sketch {
       update.removed.insert(transition)
     }
 
-    let distinct = update.distinct()
-    realmMapper?.write(distinct)
-    return distinct
+    return update.distinct()
   }
 
   func remove(_ state: String) -> SketchUpdate<Transition> {
@@ -303,7 +299,6 @@ internal final class Transitions: Sketch {
         }
       }
 
-    realmMapper?.write(update)
     return update
   }
 

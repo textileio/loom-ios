@@ -27,7 +27,7 @@ let baseRealmConfig = Realm.Configuration(
     RealmGPSTripSummary.self,
     RealmGPSDwellSummary.self,
     RealmActivityRecord.self,
-    RealmState.self,
+    RealmGPSState.self,
     RealmBounds.self,
     RealmContextState.self,
     RealmPlaceContextState.self,
@@ -445,9 +445,9 @@ internal final class RealmActivityRecord: Object {
   }
 }
 
-internal final class RealmState: Object {
+internal final class RealmGPSState: Object {
   static let keyValue = "location_state"
-  @objc dynamic var key: String = RealmState.keyValue
+  @objc dynamic var key: String = RealmGPSState.keyValue
 
   @objc dynamic var type: String = ""
   @objc dynamic var begin: Date?

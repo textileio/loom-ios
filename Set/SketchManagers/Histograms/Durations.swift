@@ -56,25 +56,18 @@ internal final class Durations: Histograms {
     guard input.type == type else {
       return
     }
-    var update = SketchUpdate<Histogram>()
-    var binUpdates = [SketchUpdate<Bin>]()
 
     if let histogram = find(byAssociation: input.id) {
-      update.changed.insert(histogram)
       if let duration = input.duration {
-        binUpdates.append(histogram.add(duration))
+        _ = histogram.add(duration)
       }
     } else {
       let histogram = Histogram(association: input.id, kmax: 2, isGrowable: true, type: input.type)
       histograms.insert(histogram)
-      update.added.insert(histogram)
       if let duration = input.duration {
-        binUpdates.append(histogram.add(duration))
+        _ = histogram.add(duration)
       }
     }
-    var mergedBinUpdates = SketchUpdate.merge(binUpdates)
-
-    realmMapper?.write((update.distinct(), mergedBinUpdates.distinct()))
   }
 
   /**

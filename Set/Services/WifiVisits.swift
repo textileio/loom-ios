@@ -28,7 +28,6 @@ internal final class WifiVisits {
       // Nothing changed, update latest
       let newRecords = WifiRecords(latest: record, arrival: records.arrival)
       self.records = newRecords
-      realmMapper.write(newRecords)
       return nil
     }
 
@@ -49,7 +48,6 @@ internal final class WifiVisits {
                                                   timestamp: record.timestamp)
     )
     self.records = records
-    realmMapper.write(records)
     return WifiVisitEvent(action: .arrive(time: record.timestamp),
                           bssid: record.bssid,
                           ssid: record.ssid)
@@ -59,7 +57,6 @@ internal final class WifiVisits {
     guard let records = records else {
       return nil
     }
-    records.delete(persisted: records.persistableRepresentation)
     self.records = nil
     return WifiVisitEvent(action: .depart(arrivalTime: records.arrival.timestamp,
                                           departureTime: records.latest.timestamp),

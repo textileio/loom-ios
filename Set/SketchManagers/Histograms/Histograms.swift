@@ -21,7 +21,6 @@ extension Histograms {
     guard let with = find(byAssociation: withId) else {
       return
     }
-    var update = SketchUpdate<Histogram>()
 
     // This gets split out from the first guard
     // the reason is that sometimes a merge of two places 
@@ -32,18 +31,14 @@ extension Histograms {
     if target == nil {
       let newHist = Histogram(association: primaryId, type: with.type)
       histograms.insert(newHist)
-      update.added.insert(newHist)
       target = newHist
     }
     guard let primary = target else {
-      realmMapper?.write((update, SketchUpdate<Bin>()))
       return
     }
 
     if with.count == 0 { // Probably using sum here
       histograms.remove(with)
-      update.removed.insert(with)
-      realmMapper?.write((update, SketchUpdate<Bin>()))
       return
     }
 
@@ -65,13 +60,7 @@ extension Histograms {
 
     var binUpdates = primary.trim()
     changedKeys.forEach { binUpdates.changed.insert($0) }
-
-    update.merged.append((primary, with))
-    update.changed.insert(primary)
     histograms.remove(with)
-    update.removed.insert(with)
-
-    realmMapper?.write((update.distinct(), binUpdates.distinct()))
   }
 
   /**
@@ -83,18 +72,13 @@ extension Histograms {
    - Returns: A tuple containing histogram sketch update and bin sketch update.
    */
   mutating func remove(byAssociation association: String) {
-    var update = SketchUpdate<Histogram>()
-    var binUpdate = SketchUpdate<Bin>()
     if let gone = histograms.filter({$0.association == association}).first {
       // iterate backward through bins removing them
       for i in stride(from: gone.bins.count-1, through: 0, by: -1) {
-        binUpdate.removed.insert(gone.bins[i])
         gone.bins.remove(at: i)
       }
       histograms.remove(gone)
-      update.removed.insert(gone)
     }
-    realmMapper?.write((update.distinct(), binUpdate.distinct()))
   }
   
   /**

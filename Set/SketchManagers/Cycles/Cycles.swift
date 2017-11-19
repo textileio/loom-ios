@@ -44,15 +44,11 @@ internal final class Cycles: Sketch {
     guard self.initialAssociation != initialAssociation else {
       return
     }
-    var update = SketchUpdate<Cycle>()
     // Drop any incomplete cycle IF it didn't start from the correct place
     if let incomplete = getIncomplete(), incomplete.initialAssociation != initialAssociation {
       cycles.remove(incomplete)
-      update.removed.insert(incomplete)
     }
     self.initialAssociation = initialAssociation
-
-    realmMapper?.write(update.distinct())
   }
 
   /// Starts a new partial cycle from the initialAssociation
@@ -63,11 +59,9 @@ internal final class Cycles: Sketch {
     guard let initialAssociation = initialAssociation else {
       return
     }
-    var update = SketchUpdate<Cycle>()
     // Drop any incomplete cycle
     if let incomplete = getIncomplete() {
       cycles.remove(incomplete)
-      update.removed.insert(incomplete)
     }
 
     // Create a new incomplete transition to work from
@@ -78,11 +72,6 @@ internal final class Cycles: Sketch {
 
     // add it to our cyles
     cycles.insert(newCycle)
-
-    // send it off as an addition
-    update.added.insert(newCycle)
-
-    realmMapper?.write(update.distinct())
   }
 
   /// The Sketch Add method
@@ -93,7 +82,6 @@ internal final class Cycles: Sketch {
     guard let initialAssociation = initialAssociation, input.leftId != input.rightId else {
       return
     }
-    var update = SketchUpdate<Cycle>()
 
     // check to see if input starts from our initialAssociation
     if input.leftId == initialAssociation {
@@ -117,9 +105,6 @@ internal final class Cycles: Sketch {
       else {
         // if we missed transistions, just drop the cycle
         cycles.remove(incomplete)
-        update.removed.insert(incomplete)
-
-        realmMapper?.write(update.distinct())
         return
       }
 
@@ -141,21 +126,12 @@ internal final class Cycles: Sketch {
           cycle.updated = incomplete.updated
           cycles.update(with: cycle)
           cycles.remove(incomplete)
-          update.changed.insert(cycle)
-          update.merged.insert((updated: cycle, removed: incomplete), at: 0)
-          update.removed.insert(incomplete)
-
-          realmMapper?.write(update.distinct())
           return
         }
       }
 
       cycles.update(with: incomplete)
-      update.changed.insert(incomplete)
     }
-
-    realmMapper?.write(update.distinct())
-    return
   }
 
   /// Merges based on associationId of cluster merges
@@ -243,13 +219,11 @@ internal final class Cycles: Sketch {
   /// - Parameter updatedCycles: an ordered list of potential cycles containing sequential duplicates
   /// - Returns: a SketchUpdate
   func combineDuplicateCycles(updatedCycles: [Cycle]) {
-    var update = SketchUpdate<Cycle>()
     var staging = updatedCycles
     // check to see if any of our tidy updated cycles arleady existed
     for (index, cycle) in staging.enumerated() {
       // the cycle has just been reduced to a non-start
       if cycle.states.count == 2 && cycle.initialAssociation == cycle.states.first && cycle.initialAssociation == cycle.states.last {
-        update.removed.insert(cycle)
         staging.remove(at: index)
       }
       // if it existed, updated the counts of the existing and drop the current
@@ -262,9 +236,7 @@ internal final class Cycles: Sketch {
         existing.weekends = cycle.weekends ? cycle.weekends == true : existing.weekends
         existing.weekdays = cycle.weekdays ? cycle.weekdays == true : existing.weekdays
         cycles.update(with: existing)
-        update.changed.insert(existing)
         cycles.remove(cycle)
-        update.removed.insert(cycle)
         staging.remove(at: index)
       }
     }
@@ -272,10 +244,7 @@ internal final class Cycles: Sketch {
     // finally register all our udpates
     for cycle in staging {
       cycles.update(with: cycle)
-      update.changed.insert(cycle)
     }
-
-    realmMapper?.write(update.distinct())
   }
 
   /// Returns the partial cycle currently being built

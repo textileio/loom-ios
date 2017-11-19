@@ -45,7 +45,7 @@ internal final class CustomEvents: Histograms {
     // create an eventinput
     let eventInput = CustomEventInput(id: event, date: date)
     // add it to our histograms
-    self.add(eventInput)
+    add(eventInput)
   }
   
   /**
@@ -55,24 +55,16 @@ internal final class CustomEvents: Histograms {
    - input: CustomEventInput
    */
   func add(_ input: CustomEventInput) {
-    var update = SketchUpdate<Histogram>()
-    var binUpdates = SketchUpdate<Bin>()
-
     let histogram: Histogram
     if let h = find(byAssociation: input.id) {
       histogram = h
-      update.changed.insert(histogram)
     } else {
       // For our custom event histogram, we have a very large kmax, which basically treats it like a timeline
       histogram = Histogram(association: input.id, kmax: 100000, isGrowable: false, type: input.type)
       histogram.timeZone = TimeZone.current
       histograms.insert(histogram)
-      update.added.insert(histogram)
     }
-
-    binUpdates = histogram.add(valueOf(input.date))
-
-    realmMapper?.write((update.distinct(), binUpdates.distinct()))
+    _ = histogram.add(valueOf(input.date))
   }
 
   func valueOf(_ date: Date) -> Double {

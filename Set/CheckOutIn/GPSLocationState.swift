@@ -1,15 +1,15 @@
 import Foundation
 import CoreLocation
 
-internal struct GPSTripSummary: CustomStringConvertible, TripSummarizable {
-  let previousDwell: GPSDwellSummary?
+internal final class GPSTripSummary: CustomStringConvertible, TripSummarizable {
   let beginTimestamp: Date
-  let beginPlace: Cluster
+  var beginPlace: Cluster
   let endTimestamp: Date
-  let endPlace: Cluster
+  var endPlace: Cluster
   let route: [GPSPoint]
   let distance: CLLocationDistance
   let primaryMode: ActivityType
+  var previousDwell: GPSDwellSummary?
 
   var tripDuration: TimeInterval {
     return endTimestamp.timeIntervalSince(beginTimestamp)
@@ -22,11 +22,22 @@ internal struct GPSTripSummary: CustomStringConvertible, TripSummarizable {
   var summary: TripSummary {
     return TripSummary(leftId: beginPlace.id, dwellDuration: previousDwell?.duration, dwellEndTimestamp: previousDwell?.endTimestamp, dwellBeginTimestamp: previousDwell?.beginTimestamp, rightId: endPlace.id, rightStart: endTimestamp, tripDuration: tripDuration)
   }
+
+  init(beginTimestamp: Date, beginPlace: Cluster, endTimestamp: Date, endPlace: Cluster, route: [GPSPoint], distance: CLLocationDistance, primaryMode: ActivityType, previousDwell: GPSDwellSummary?) {
+    self.beginTimestamp = beginTimestamp
+    self.beginPlace = beginPlace
+    self.endTimestamp = endTimestamp
+    self.endPlace = endPlace
+    self.route = route
+    self.distance = distance
+    self.primaryMode = primaryMode
+    self.previousDwell = previousDwell
+  }
 }
 
-internal struct GPSDwellSummary: CustomStringConvertible, DwellSummarizable {
+internal final class GPSDwellSummary: CustomStringConvertible, DwellSummarizable {
   let beginTimestamp: Date
-  let place: Cluster
+  var place: Cluster
   let endTimestamp: Date
 
   var duration: TimeInterval {
@@ -39,6 +50,12 @@ internal struct GPSDwellSummary: CustomStringConvertible, DwellSummarizable {
 
   var summary: DwellSummary {
     return DwellSummary(beginTimestamp: beginTimestamp, placeId: place.id, endTimestamp: endTimestamp, duration: duration)
+  }
+
+  init(beginTimestamp: Date, place: Cluster, endTimestamp: Date) {
+    self.beginTimestamp = beginTimestamp
+    self.place = place
+    self.endTimestamp = endTimestamp
   }
 }
 
@@ -88,9 +105,6 @@ internal final class GPSLocationState {
 
   let realmMapper: RealmMapper?
   let currentState: Variable<State> = Variable(.unknown)
-  private(set) var completedTrip: GPSTripSummary?
-  private(set) var completedDwell: GPSDwellSummary?
-
   let tripMonitor: GPSTripMonitor
 
   init(realmMapper: RealmMapper? = nil, routeProvider: GPSRouteManager) {
@@ -100,18 +114,9 @@ internal final class GPSLocationState {
     let tripRoute: [GPSPoint] = []
     let tripActivities: [ActivityRecord] = []
 
-    let state = realmMapper?.realm.object(ofType: RealmState.self, forPrimaryKey: RealmState.keyValue)
+    let state = realmMapper?.realm.object(ofType: RealmGPSState.self, forPrimaryKey: RealmGPSState.keyValue)
       .flatMap({ GPSLocationState.State(persisted: $0) })
     currentState.value = state ?? .unknown
-
-    switch currentState.value {
-    case .place(_, _, let tripSummary):
-      completedTrip = tripSummary
-    case .trip(_, _, let dwellSummary):
-      completedDwell = dwellSummary
-    case .unknown:
-      break
-    }
     tripMonitor = GPSTripMonitor(routeProvider: routeProvider)
     if case .trip = currentState.value {
       tripMonitor.start(withRoute: tripRoute, withActivities: tripActivities)
@@ -128,10 +133,6 @@ internal final class GPSLocationState {
       if case .place(let existingPlace, _, _) = currentState.value, existingPlace.id == cluster.id {
         return
       }
-
-      // Clear last completed trip
-      completedDwell = nil
-
       SetSDK.instance.notifier.displayNotification(title: "Arrived", body: cluster.id)
 
       // Check if we were on a trip and create a transition if so
@@ -139,101 +140,92 @@ internal final class GPSLocationState {
       if case .trip(let begin, let beginPlace, let dwellSummary) = currentState.value {
 
         // Create new trip summary
-        tripSummary = GPSTripSummary(
-          previousDwell: dwellSummary,
-          beginTimestamp: begin,
-          beginPlace: beginPlace,
-          endTimestamp: arrivalTime,
-          endPlace: cluster,
-          route: tripMonitor.route,
-          distance: tripMonitor.distance,
-          primaryMode: ActivityType.pimaryMode(activities: tripMonitor.activities)
-        )
+        tripSummary = GPSTripSummary(beginTimestamp: begin,
+                                     beginPlace: beginPlace,
+                                     endTimestamp: arrivalTime,
+                                     endPlace: cluster,
+                                     route: tripMonitor.route,
+                                     distance: tripMonitor.distance,
+                                     primaryMode: ActivityType.pimaryMode(activities: tripMonitor.activities),
+                                     previousDwell: dwellSummary)
         SetSDK.instance.notifier.displayNotification(title: "Trip Summary", body: tripSummary!.description)
-
-        // Save trip summary
-        completedTrip = tripSummary
       }
       currentState.value = .place(cluster: cluster, begin: arrivalTime, tripSummary: tripSummary)
-
-      if let realmMapper = realmMapper {
-        realmMapper.write(currentState.value)
-      }
 
     case .depart(_, let departureTime):
       // If we somehow get another departure for a trip we're already on, ignore the new departure
       if case .trip(_, let existingPlace, _) = currentState.value, existingPlace.id == cluster.id {
         return
       }
-
-      // Clear last completed trip
-      completedTrip = nil
-
       SetSDK.instance.notifier.displayNotification(title: "Departed", body: cluster.id)
 
       // If we were dwelling and our departure is from the same place as we were dwelling, create a dwell summary
       var dwellSummary: GPSDwellSummary?
       if case .place(let dwellingPlace, let begin, _) = currentState.value, dwellingPlace.id == cluster.id {
-        dwellSummary = GPSDwellSummary(
-          beginTimestamp: begin,
-          place: dwellingPlace,
-          endTimestamp: departureTime
-        )
-        completedDwell = dwellSummary
+        dwellSummary = GPSDwellSummary(beginTimestamp: begin,
+                                       place: dwellingPlace,
+                                       endTimestamp: departureTime)
         SetSDK.instance.notifier.displayNotification(title: "Dwell Summary", body: dwellSummary!.description)
       }
       let coord = CLLocationCoordinate2D(latitude: cluster.median[1], longitude: cluster.median[0])
       let location = CLLocation(coordinate: coord, altitude: 0, horizontalAccuracy: event.horizontalAccuracy, verticalAccuracy: 0, timestamp: departureTime)
       currentState.value = .trip(begin: departureTime, from: cluster, dwellSummary: dwellSummary)
 
-      if let realmMapper = realmMapper {
-        realmMapper.write(currentState.value)
-      }
-
       tripMonitor.stop()
       tripMonitor.start(withPoint: GPSPoint(location: location))
     }
   }
 
-  // We'll leave the completed trip and dwell states alone for now. Anyone interested in
-  // that data has already consumed it by now, and should handle cluster removals and merges on their own.
+  func handle(merged: SketchUpdate<Cluster>.MergedItems) {
 
-  // TODO: Verify that Cluster being a reference type guarantees that updates to a Cluster upstream are visible
-  // in our references to the same cluster here.
-  // Issue #174
-
-  func handleMerge(merged: SketchUpdate<Cluster>.MergedItems) {
-    if case .place(let currentPlace, let currentBegin, let currentTripSummary) = currentState.value,
-       currentPlace.id == merged.removed.id {
-      currentState.value = .place(cluster: merged.updated, begin: currentBegin, tripSummary: currentTripSummary)
-
-      if let realmMapper = realmMapper {
-        realmMapper.write(currentState.value)
+    if case .place(let cluster, let begin, let tripSummary) = currentState.value {
+      if tripSummary?.previousDwell?.place.id == merged.removed.id {
+        tripSummary?.previousDwell?.place = merged.updated
       }
+      if tripSummary?.beginPlace.id == merged.removed.id {
+        tripSummary?.beginPlace = merged.updated
+      }
+      if tripSummary?.endPlace.id == merged.removed.id {
+        tripSummary?.endPlace = merged.updated
+      }
+      if cluster.id == merged.removed.id {
+        currentState.value = .place(cluster: merged.updated, begin: begin, tripSummary: tripSummary)
+      }
+    }
 
-    } else if case .trip(let begin, let from, let dwellSummary) = currentState.value,
-              from.id == merged.removed.id {
-      currentState.value = .trip(begin: begin, from: merged.updated, dwellSummary: dwellSummary)
-
-      if let realmMapper = realmMapper {
-        realmMapper.write(currentState.value)
+    if case .trip(let begin, let from, let dwellSummary) = currentState.value {
+      if dwellSummary?.place.id == merged.removed.id {
+        dwellSummary?.place = merged.updated
+      }
+      if from.id == merged.removed.id {
+        currentState.value = .trip(begin: begin, from: merged.updated, dwellSummary: dwellSummary)
       }
     }
   }
 
-  func handleRemove(place: Cluster) {
-    if case .place(let currentPlace, _, _) = currentState.value, currentPlace.id == place.id {
-      currentState.value = .unknown
+  func handle(removed: Cluster) {
 
-      if let realmMapper = realmMapper {
-        realmMapper.write(currentState.value)
+    if case .place(let cluster, let begin, let tripSummary) = currentState.value {
+      if tripSummary?.previousDwell?.place.id == removed.id {
+        tripSummary?.previousDwell = nil
       }
+      if tripSummary?.beginPlace.id == removed.id {
+        currentState.value = .place(cluster: cluster, begin: begin, tripSummary: nil)
+      }
+      if tripSummary?.endPlace.id == removed.id {
+        currentState.value = .place(cluster: cluster, begin: begin, tripSummary: nil)
+      }
+      if cluster.id == removed.id {
+        currentState.value = .unknown
+      }
+    }
 
-    } else if case .trip(_, let from, _) = currentState.value, from.id == place.id {
-      currentState.value = .unknown
-
-      if let realmMapper = realmMapper {
-        realmMapper.write(currentState.value)
+    if case .trip(let begin, let from, let dwellSummary) = currentState.value {
+      if dwellSummary?.place.id == removed.id {
+        currentState.value = .trip(begin: begin, from: from, dwellSummary: nil)
+      }
+      if from.id == removed.id {
+        currentState.value = .unknown
       }
     }
   }
