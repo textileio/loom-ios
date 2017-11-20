@@ -81,13 +81,8 @@ extension Tick: Streamable {
       var records: [[String : Any]] = []
       for record in activityRecords {
         records.append(["timestamp": record.timestamp.milliseconds,
-                        "stationary": record.stationary,
-                        "walking": record.walking,
-                        "running": record.running,
-                        "automotive": record.automotive,
-                        "cycling": record.cycling,
-                        "unknown": record.unknown,
-                        "confidence": record.confidence.rawValue])
+                        "confidence": record.confidence.rawValue,
+                        "value": record.compact()])
       }
       data["activity_records"] = records
     }
