@@ -151,7 +151,6 @@ public class SetSDK {
 
   internal var featureManager: FeatureManager!
 
-  internal var durationNeuralNet: DurationFF5BinNeuralNet!
   internal var homeWorkNeuralNet: HomeWorkFF2BinNeuralNet!
 
   internal var eventContextInterpreter: EventContextInterpreter!
@@ -247,10 +246,9 @@ public class SetSDK {
           self?.setupRealtimeListeners()
         }
         DispatchQueue.main.async {
-          self?.trigger(tickType: .customEvent(name: "sdk-launch", date: now)) {
-            self?.running = true
-            completion(nil)
-          }
+          self?.running = true
+          completion(nil)
+          self?.trigger(tickType: .customEvent(name: "sdk-launch", date: now))
         }
       }, onError: { [weak self] error in
         if case NetworkError.statusCode(let response, _) = error,
@@ -282,7 +280,6 @@ public class SetSDK {
     apiClient = nil
     featureManager = nil
     contextManager = nil
-    durationNeuralNet = nil
     homeWorkNeuralNet = nil
     eventContextInterpreter = nil
     passThroughInterpreter = nil
@@ -319,9 +316,8 @@ public class SetSDK {
     // Update features
     featureManager.update(withTick: tick)
 
-    // Update models
+    // Update interpreters
     homeWorkNeuralNet.update()
-    durationNeuralNet.update()
     passThroughInterpreter.update()
 
     // Update sketches based on model output
@@ -410,12 +406,6 @@ public class SetSDK {
       case .trip(let begin, let from, let _dwellSummary):
         departure = (from.id, begin)
         dwellSummary = _dwellSummary?.summary
-
-        // Feed departure into the duration net as a correction
-        // TODO: Validate from wifi dwell too?
-        if let dwellSummary = dwellSummary {
-          durationNeuralNet.validate(with: dwellSummary)
-        }
       default:
         break
       }
@@ -698,7 +688,6 @@ public class SetSDK {
     featureManager = FeatureManager()
 
     // Create net interpreters
-    durationNeuralNet = DurationFF5BinNeuralNet(realmMapper: realmMapper, realmSyncer: realmSyncer, featureState: featureManager.state)
     homeWorkNeuralNet = HomeWorkFF2BinNeuralNet(realmMapper: realmMapper, realmSyncer: realmSyncer, featureState: featureManager.state)
 
     // Create interpreters
