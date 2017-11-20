@@ -9,9 +9,10 @@ public extension SetSDK {
 
   public static func requestMotionActivityAccess() {
     SetSDK.instance.permissionsManager.requestMotionActivityAccess()
+    SetSDK.enableMotionActivity()
   }
 
   public static func enableMotionActivity() {
-    SetSDK.instance.permissionsManager.enableMotionActivity()
+    SetSDK.instance.update(motionActivityEnabled: true)
   }
 }

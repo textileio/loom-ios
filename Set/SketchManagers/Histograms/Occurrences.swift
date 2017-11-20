@@ -43,9 +43,21 @@ private func getWeekday(fromDate date: Date, inTimeZone timeZone: TimeZone) -> D
 
 /// Sketch of occurence histograms for each places
 internal final class Occurrences: Histograms {
+  typealias T = OccurrencesInput
+  typealias C = Histogram
+  typealias CC = Bin
+
+  /// Optional DAO
+  let realmMapper: RealmMapper?
+
+  /// Container type
+  let type: Histogram.ContainerType
+
+  /// Duration basis
+  let basis: OccurrencesBasis
+
   /// Collection of occurence histograms
-  var histograms: Set<Histogram>
-  var basis: OccurrencesBasis
+  var histograms: Set<Histogram> = []
 
   /**
    Initializes a new collection of occurence histograms.
@@ -56,9 +68,14 @@ internal final class Occurrences: Histograms {
 
    - Returns: A sketch of occurrences histograms.
    */
-  init(histograms: Set<Histogram> = [], basis: OccurrencesBasis = .week) {
-    self.histograms = histograms
+  init(realmMapper: RealmMapper? = nil, type: Histogram.ContainerType, basis: OccurrencesBasis = .week) {
+    self.realmMapper = realmMapper
+    self.type = type
     self.basis = basis
+    let histograms = realmMapper?.realm.objects(RealmHistogram.self)
+      .filter("type == %@", type.rawValue)
+      .map { Histogram(persisted: $0)} ?? []
+    self.histograms = Set(histograms)
   }
 
   /**
@@ -69,15 +86,14 @@ internal final class Occurrences: Histograms {
 
    - Returns: A tuple containing histogram sketch update and bin sketch update.
    */
-  func add(_ input: OccurrencesInput) -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) {
-    var update = SketchUpdate<Histogram>()
-    var binUpdates = SketchUpdate<Bin>()
+  func add(_ input: OccurrencesInput) {
+    guard input.type == type else {
+      return
+    }
 
     let histogram: Histogram
-
     if let h = find(byAssociation: input.id) {
       histogram = h
-      update.changed.insert(histogram)
     } else {
       // for our day of the week histogram, we force it to just be a histogram
       let isGrowable = basis == .weekday ? false : true
@@ -85,12 +101,8 @@ internal final class Occurrences: Histograms {
       histogram = Histogram(association: input.id, kmax: kmax, isGrowable: isGrowable, type: input.type)
       histogram.timeZone = TimeZone.current
       histograms.insert(histogram)
-      update.added.insert(histogram)
     }
-
-    binUpdates = histogram.add(valueOf(input.date, inTimeZone: histogram.timeZone))
-
-    return (update.distinct(), binUpdates.distinct())
+    _ = histogram.add(valueOf(input.date, inTimeZone: histogram.timeZone))
   }
 
   func valueOf(_ date: Date, inTimeZone timeZone: TimeZone) -> Double {

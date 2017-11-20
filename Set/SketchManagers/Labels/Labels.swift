@@ -1,46 +1,47 @@
 import Foundation
 
 internal final class Labels: Sketch {
+  typealias T = Label
+  typealias C = Label
 
+  /// Optional DAO
+  let realmMapper: RealmMapper?
   /// String identifier
   var id: String
+  /// Collection of Label
+  var labels: Set<Label> = []
   /// For Hashable
   var hashValue: Int {
     return id.hashValue
   }
 
-  /// Collection of Label
-  var labels: Set<Label>
-
-  init(labels: Set<Label> = []) {
+  init(realmMapper: RealmMapper? = nil) {
+    self.realmMapper = realmMapper
     self.id = UUID().uuidString
-    self.labels = labels
+    let labels = realmMapper?.realm.objects(RealmLabel.self).map { Label(persisted: $0) } ?? []
+    self.labels = Set(labels)
   }
 
-  func add(text: String, id: String, unique: Bool) -> SketchUpdate<Label> {
+  func add(text: String, id: String, unique: Bool) {
     let input = Label(text: text, association: id)
-    return add(input, unique: unique)
+    add(input, unique: unique)
   }
 
-  func add(_ input: Label) -> SketchUpdate<Label> {
+  func add(_ input: Label) {
     // doesn't use normal default unique value so as to conform to sketch protocol
-    return add(input, unique: false)
+    add(input, unique: false)
   }
 
-  func add(_ input: Label, unique: Bool) -> SketchUpdate<Label> {
-    var update = SketchUpdate<Label>()
-
+  func add(_ input: Label, unique: Bool) {
     if let same = find(byText: input.text, byAssociation: input.association).first, let idx = labels.index(of: same) {
       labels[idx].updated = input.created
-      update.changed.insert(labels[idx])
-      return update
+      return
     }
 
     let existing = find(byText: input.text)
     if unique == true && existing.count > 0 {
       for exists in existing {
         labels.remove(exists)
-        update.removed.insert(exists)
       }
     }
 
@@ -53,45 +54,33 @@ internal final class Labels: Sketch {
 
     /// BLOCK work from labelling the same place as home
     if input.text == "work", let _ = find(byText: "home", byAssociation: input.association).first {
-      return update
+      return
     }
     /// REMOVE if label is home and place labeled as work, remove work
     if input.text == "home", let work = find(byText: "work", byAssociation: input.association).first {
       labels.remove(work)
-      update.removed.insert(work)
     }
 
-    update.added.insert(input)
     labels.insert(input)
-
-    return update.distinct()
   }
 
-  func merge(_ primaryId: String, withId: String) -> SketchUpdate<Label> {
-    var update = SketchUpdate<Label>()
-
+  func merge(_ primaryId: String, withId: String) {
     for with in find(byAssociation: withId) {
       if find(byText: with.text, byAssociation: primaryId).first != nil {
         // target already exists, so just drop the old one
         labels.remove(with)
-        update.removed.insert(with)
       } else if let idx = labels.index(of: with){
         // target doesn't exist, so update the old one to be the target
         labels[idx].association = primaryId
         labels[idx].updated = now
-        update.changed.insert(labels[idx])
       }
     }
-    return update.distinct()
   }
 
-  func remove(byAssociation association: String) -> SketchUpdate<Label> {
-    var update = SketchUpdate<Label>()
+  func remove(byAssociation association: String) {
     for gone in labels.filter({$0.association == association}) {
       labels.remove(gone)
-      update.removed.insert(gone)
     }
-    return update.distinct()
   }
 
   /**

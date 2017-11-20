@@ -1,6 +1,6 @@
 import Foundation
 
-internal enum VisitsAction: CustomStringConvertible {
+internal enum VisitAction: CustomStringConvertible {
   case arrive(time: Date)
   case depart(arrivalTime: Date?, departureTime: Date)
 
@@ -20,17 +20,17 @@ internal enum VisitsAction: CustomStringConvertible {
     switch self {
     case .arrive:
       return nil
-    case .depart(_, let departureTime):
-      return departureTime
+    case .depart(let arrivalTime, _):
+      return arrivalTime
     }
   }
 
   var eventType: String {
     switch self {
     case .arrive:
-      return VisitsAction.arriveValue
+      return VisitAction.arriveValue
     case .depart:
-      return VisitsAction.departValue
+      return VisitAction.departValue
     }
   }
 

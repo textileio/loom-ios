@@ -4,9 +4,9 @@ internal struct FeatureProducerInput {
   let date: Date
   let applicationState: ApplicationState?
   let batteryState: BatteryState?
-  let gpsLocationState: LocationState.State?
+  let gpsLocationState: GPSLocationState.State?
   let wifiLocationState: WifiLocationState.WifiState?
-  let activity: ActivityRecord?
+  let activityType: ActivityType?
   let place: CurrentPlace?
   let trip: CurrentTrip?
   let homeCycle: CurrentCycle?
@@ -15,9 +15,9 @@ internal struct FeatureProducerInput {
   init(date: Date,
        applicationState: ApplicationState? = nil,
        batteryState: BatteryState? = nil,
-       gpsLocationState: LocationState.State? = nil,
+       gpsLocationState: GPSLocationState.State? = nil,
        wifiLocationState: WifiLocationState.WifiState? = nil,
-       activity: ActivityRecord? = nil,
+       activityType: ActivityType? = nil,
        place: CurrentPlace? = nil,
        trip: CurrentTrip? = nil,
        homeCycle: CurrentCycle? = nil,
@@ -27,7 +27,7 @@ internal struct FeatureProducerInput {
     self.batteryState = batteryState
     self.gpsLocationState = gpsLocationState
     self.wifiLocationState = wifiLocationState
-    self.activity = activity
+    self.activityType = activityType
     self.place = place
     self.trip = trip
     self.homeCycle = homeCycle

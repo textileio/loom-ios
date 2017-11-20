@@ -1,23 +1,25 @@
 import Foundation
 import CoreLocation
 
-class ProductionRouteProvider: NSObject, RouteProvider {
+internal final class GPSRouteManager: NSObject, Trigger {
 
-  lazy private(set) var locationData: Observable<Point> = self.locationSubject.asObservable()
+  let trigger: (TickType, @escaping () -> Void) -> Void
 
-  private let locationSubject = PublishSubject<Point>()
   fileprivate let locationManager = CLLocationManager()
-  fileprivate var lastLocation: Point?
+
   fileprivate var currentlyMonitoredRegion: CLRegion?
   fileprivate var started = false
 
-  override init() {
+  fileprivate var lastLocation: GPSPoint?
+
+  init(trigger: @escaping (TickType, @escaping () -> Void) -> Void) {
+    self.trigger = trigger
     super.init()
     locationManager.pausesLocationUpdatesAutomatically = false
     locationManager.delegate = self
   }
 
-  func start(location: Point?) {
+  func start(location: GPSPoint?) {
     started = true
     if case .authorizedAlways = CLLocationManager.authorizationStatus() {
       locationManager.allowsBackgroundLocationUpdates = true
@@ -36,7 +38,7 @@ class ProductionRouteProvider: NSObject, RouteProvider {
     currentlyMonitoredRegion = nil
   }
 
-  fileprivate func process(point: Point?, withRadius radius: CLLocationDistance = 500) {
+  fileprivate func process(point: GPSPoint?, withRadius radius: CLLocationDistance = 500) {
     if let region = currentlyMonitoredRegion {
       locationManager.stopMonitoring(for: region)
     }
@@ -44,26 +46,27 @@ class ProductionRouteProvider: NSObject, RouteProvider {
     let lastLocationTimestamp = lastLocation?.location.timestamp ?? Date.distantPast
     if point.location.timestamp > lastLocationTimestamp { // TODO: Accuracy etc? Issue #179
       lastLocation = point
-      locationSubject.onNext(point) // TODO: Is this sending the same location that a trip was initialized with???
-      if case .authorizedAlways = CLLocationManager.authorizationStatus() {
-        let region = CLCircularRegion(center: point.location.coordinate, radius: radius, identifier: "trip-region")
-        region.notifyOnExit = true
-        region.notifyOnEntry = false
-        locationManager.startMonitoring(for: region)
-        currentlyMonitoredRegion = region
+      trigger(.gpsRoute(point: point)) {
+        if case .authorizedAlways = CLLocationManager.authorizationStatus() {
+          let region = CLCircularRegion(center: point.location.coordinate, radius: radius, identifier: "trip-region")
+          region.notifyOnExit = true
+          region.notifyOnEntry = false
+          self.locationManager.startMonitoring(for: region)
+          self.currentlyMonitoredRegion = region
+        }
       }
     }
   }
 }
 
-extension ProductionRouteProvider: CLLocationManagerDelegate {
+extension GPSRouteManager: CLLocationManagerDelegate {
 
   func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-    process(point: locations.last.flatMap { Point(type: .trip, location: $0) })
+    process(point: locations.last.flatMap { GPSPoint(location: $0, floor: $0.floor?.level) })
   }
 
   func locationManager(_ manager: CLLocationManager, didExitRegion region: CLRegion) {
-    process(point: manager.location.flatMap { Point(type: .trip, location: $0) })
+    process(point: manager.location.flatMap { GPSPoint(location: $0, floor: $0.floor?.level) })
   }
 
   func locationManager(_ manager: CLLocationManager, didChangeAuthorization status: CLAuthorizationStatus) {

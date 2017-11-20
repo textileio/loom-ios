@@ -36,23 +36,13 @@ public struct Configuration {
   internal let userId: String
   internal let bundleId: String?
   internal let countryCode: String?
-  internal let applicationStateProvider: ApplicationStateProvider
-  internal let batteryStateProvider: BatteryStateProvider
-  internal let visitsProvider: VisitsProvider
-  internal let routeProvider: RouteProvider
-  internal var activityRecordProvider: ActivityRecordProvider
-  internal var wifiVisitsProvider: WifiVisitsProvider
+  internal let tickGenerator: TickGenerator
   internal let network: Network
   internal let usePersistence: Bool
   internal let inMemoryRealm: Bool
   internal let resetRealm: Bool
   internal var syncToServer: Bool {
-    return shareUserData
-      && countryCode == "US"
-      && (
-        visitsProvider is Visits
-        || visitsProvider is VisitsDummyProvider  // TODO: Fix this up, what should it be?
-      )
+    return shareUserData && countryCode == "US" && tickGenerator is ProductionTickGenerator
   }
   internal var realmConfig: Realm.Configuration {
     var config = baseRealmConfig
@@ -71,16 +61,11 @@ public struct Configuration {
     self.init(
       clientId: clientId,
       clientSecret: clientSecret,
-      shareUserData: shareUserData,
       userId: userId,
+      shareUserData: shareUserData,
       bundleId: bundleId,
       countryCode: countryCode,
-      applicationStateProvider: ProductionApplicationStateProvider(),
-      batteryStateProvider: ProductionBatteryStateProvider(),
-      visitsProvider: Visits(),
-      routeProvider: ProductionRouteProvider(),
-      activityRecordProvider: ProductionActivityRecordProvider(),
-      wifiVisitsProvider: WifiVisits(),
+      tickGenerator: ProductionTickGenerator(),
       network: Network(),
       usePersistence: true,
       inMemoryRealm: false,
@@ -88,19 +73,24 @@ public struct Configuration {
     )
   }
 
-  internal init(clientId: String, clientSecret: String, shareUserData: Bool = false, userId: String, bundleId: String?, countryCode: String?, applicationStateProvider: ApplicationStateProvider, batteryStateProvider: BatteryStateProvider, visitsProvider: VisitsProvider, routeProvider: RouteProvider , activityRecordProvider: ActivityRecordProvider, wifiVisitsProvider: WifiVisitsProvider, network: Network, usePersistence: Bool = true, inMemoryRealm: Bool = false, resetRealm: Bool = false) {
+  internal init(clientId: String,
+                clientSecret: String,
+                userId: String,
+                shareUserData: Bool = false,
+                bundleId: String?,
+                countryCode: String?,
+                tickGenerator: TickGenerator,
+                network: Network,
+                usePersistence: Bool = true,
+                inMemoryRealm: Bool = false,
+                resetRealm: Bool = false) {
     self.clientId = clientId
     self.clientSecret = clientSecret
     self.userId = userId
     self.shareUserData = shareUserData
     self.bundleId = bundleId
     self.countryCode = countryCode
-    self.applicationStateProvider = applicationStateProvider
-    self.batteryStateProvider = batteryStateProvider
-    self.visitsProvider = visitsProvider
-    self.routeProvider = routeProvider
-    self.activityRecordProvider = activityRecordProvider
-    self.wifiVisitsProvider = wifiVisitsProvider
+    self.tickGenerator = tickGenerator
     self.network = network
     self.usePersistence = usePersistence
     self.inMemoryRealm = inMemoryRealm
@@ -123,16 +113,28 @@ public class SetSDK {
 
   internal static let triggerMinInterval: TimeInterval = 1.0
   internal static let touchInterval: TimeInterval = 3600.0
-  internal static let internalEvents: [String] = ["app-active"]
+  internal static let internalEvents: [String] = ["sdk-launch", "app-active", "app-inactive"]
 
   public static let instance: SetSDK = SetSDK()
 
   internal var configuration: Configuration!
   internal var apiClient: SetAPIClient!
+  internal var userInfo: UserInfo!
 
-  internal var locationState: LocationState!
+  internal var applicationStateProvider: ApplicationStateProvider!
+  internal var batteryStateProvider: BatteryStateProvider!
+  internal var wifiRecordsProvider: WifiRecordsProvider!
+  internal var activityRecordsProvider: ActivityRecordsProvider!
+
+  internal var gpsVisits: GPSVisits!
+  internal var gpsRouteManager: GPSRouteManager!
+  internal var wifiVisits: WifiVisits!
+
+  internal var gpsLocationState: GPSLocationState!
+  internal var wifiLocationState: WifiLocationState!
+
   internal var customEventsSketch: CustomEvents!
-  internal var placesSketch: Clusters!
+  internal var clustersSketch: Clusters!
   internal var transitionsSketch: Transitions!
   internal var occurrencesSketch: Occurrences!
   internal var weekDaySketch: Occurrences!
@@ -140,72 +142,44 @@ public class SetSDK {
   internal var dwellTimesSketch: Durations!
   internal var checkOutSketch: Occurrences!
   internal var checkInSketch: Occurrences!
-  internal var transitionLogsSketch: TransitionLogs!
-
   internal var labelsSketch: Labels!
+
   internal var homeCyclesSketch: Cycles!
   internal var workCyclesSketch: Cycles!
 
   internal var wifiLocations: WifiLocations!
-  internal var wifiLocationState: WifiLocationState!
 
   internal var featureManager: FeatureManager!
+
   internal var durationNeuralNet: DurationFF5BinNeuralNet!
   internal var homeWorkNeuralNet: HomeWorkFF2BinNeuralNet!
-
-  internal var contextManager: ContextManager!
 
   internal var eventContextInterpreter: EventContextInterpreter!
   internal var passThroughInterpreter: PassThroughInterpreter!
 
-  internal let pendingDeviceToken: Variable<String?> = Variable(nil)
-  internal let userName: Variable<String?> = Variable(nil)
-  internal let latestUserInfo: Variable<UserInfo> = Variable(UserInfo())
-  internal let places: Variable<(Set<Cluster>, SketchUpdate<Cluster>)?> = Variable(nil)
-  internal let latestTransition: Variable<(Transition, (Cluster, Cluster))?> = Variable(nil)
-  internal let homeCycleUpdated: Variable<Void> = Variable(())
-  internal let workCycleUpdated: Variable<Void> = Variable(())
-  internal let locationEnabled = Variable(false)
+  internal var contextManager: ContextManager!
 
-  internal var realm: Variable<Realm?> = Variable(nil)
+  internal var realm: Realm!
+  internal var realmMapper: RealmMapper!
+  internal var realmSyncer: RealmSyncer!
+  internal var streamPersister: StreamPersister!
+
+  internal let deviceToken: Variable<String?> = Variable(nil)
+  internal let userName: Variable<String?> = Variable(nil)
 
   internal var disposeBag = DisposeBag()
 
   internal let notifier = Notifier()
 
-  internal lazy private(set) var permissionsManager: PermissionsManager = PermissionsManager(userInfo: self.latestUserInfo)
+  internal let permissionsManager: PermissionsManager = PermissionsManager()
 
   internal var running = false
+  internal var lastTrigger = Date.distantPast
 
-  internal let pushReceived = PublishSubject<Void>()
-
-  fileprivate var updatables: [Updatable] = []
+  // Dashboard helpers
+  internal let updateDash: Variable<Void> = Variable(())
 
   fileprivate init() {}
-
-  internal func registeredForPushNotifications(withToken token: String) {
-    pendingDeviceToken.value = token
-  }
-
-  // This should only be called by SetSDK+Notifications.
-  // All other cases should use pushReceived.onNext(()) which is throttled.
-  internal func trigger(_ forceGetRemoteContextHandlers: Bool = false, completion: @escaping () -> Void = {  }) {
-    guard running else { return }
-
-    // Check remote handlers
-    checkRemoteContextHandlers(forceGet: forceGetRemoteContextHandlers) {
-
-      // Update components
-      self.updatables.forEach { $0.update() }
-
-      // Send any pending context events to server
-      self.uploadContextEvents {
-        self.uploadStreamData {
-          self.uploadSyncActions(completion: completion)
-        }
-      }
-    }
-  }
 
   /**
    Start the SetSDK
@@ -222,12 +196,11 @@ public class SetSDK {
       completion(.sdkAlreadyRunning)
       return
     }
-
     self.configuration = configuration
     self.apiClient = SetAPIClient(configuration: configuration)
-    
+
     do {
-      realm.value = try Realm(configuration: configuration.realmConfig)
+      realm = try Realm(configuration: configuration.realmConfig)
     } catch {
       completion(.internalError)
       running = false
@@ -235,12 +208,15 @@ public class SetSDK {
     }
 
     if configuration.resetRealm {
-      try! realm.value?.write {
-        realm.value?.deleteAll()
-      }
+      deleteComponents()
     }
 
-    TokenData.initialize(realm: realm.value!)
+    TokenData.initialize(realm: realm)
+    realmMapper = RealmMapper(realm: realm, persistant: configuration.usePersistence)
+    realmSyncer = RealmSyncer(realm: realm,
+                              persistant: configuration.usePersistence && configuration.syncToServer)
+    streamPersister = StreamPersister(realm: realm,
+                                      persistant: configuration.usePersistence && configuration.syncToServer)
 
     let clientToken = TokenData.instance.tokenForScope(.client)
     let clientRegistration: Observable<Token>
@@ -266,13 +242,19 @@ public class SetSDK {
 
     serverRegistration
       .subscribe(onNext: { [weak self] _ in
-        self?.startModel(withConfiguration: configuration)
+        self?.buildComponents()
+        if self?.configuration.tickGenerator is ProductionTickGenerator {
+          self?.setupRealtimeListeners()
+        }
         DispatchQueue.main.async {
-          self?.running = true
-          completion(nil)
+          self?.trigger(tickType: .customEvent(name: "sdk-launch", date: now)) {
+            self?.running = true
+            completion(nil)
+          }
         }
       }, onError: { [weak self] error in
-        if case NetworkError.statusCode(let response, _) = error, response.statusCode == 401 || response.statusCode == 403 || response.statusCode == 404 {
+        if case NetworkError.statusCode(let response, _) = error,
+           response.statusCode == 401 || response.statusCode == 403 || response.statusCode == 404 {
           completion(.invalidAppToken)
         } else {
           completion(.internalError)
@@ -290,11 +272,12 @@ public class SetSDK {
        SetSDK.shutDown()
    */
   public func shutDown() {
-    updatables.removeAll()
-    configuration?.visitsProvider.stop()
-    configuration?.routeProvider.stop()
-    configuration?.wifiVisitsProvider.stop()
-    realm.value = nil
+    gpsVisits.stop()
+    gpsRouteManager.stop()
+    realm = nil
+    realmMapper = nil
+    realmSyncer = nil
+    streamPersister = nil
     configuration = nil
     apiClient = nil
     featureManager = nil
@@ -307,582 +290,555 @@ public class SetSDK {
     running = false
   }
 
-  private func startModel(withConfiguration configuration: Configuration) {
-    createModelComponents()
+  internal func registeredForPushNotifications(withToken token: String) {
+    deviceToken.value = token
+  }
 
-    // Wire together all the components via Observalbes
-    //---------------------------------------------------------------------------------------
+  internal func trigger(tickType type: TickType, completion: @escaping () -> Void = {}) {
 
-    let locationData = configuration.routeProvider.locationData
-      .observeOn(MainScheduler.instance)
-      .share()
-
-    let visitsEvents = configuration.visitsProvider.events
-      .observeOn(MainScheduler.instance)
-      .share()
-
-    // 🍁
-    let placesUpdates = visitsEvents
-      .updateSketch(places: placesSketch)
-      .share()
-
-    // Combine visits arrive/depart with places additions, update LocationState
-    let visitsAndPlaces = Observable.zip(visitsEvents, placesUpdates) { visitEvent, placeUpdate in
-      return (visitEvent, placeUpdate.added.first!)
+    // Generate a tick
+    configuration.tickGenerator.generate(type: type) { tick in
+      guard let tick = tick else {
+        completion()
+        return
+      }
+      self.handle(tick: tick, completion: completion)
     }
-    .map { [unowned self] event, cluster -> (VisitsEvent, Cluster) in
-      if let parentId = cluster.predictedParent, let parent = self.placesSketch.find(byId: parentId) {
-        return (event, parent)
-      } else {
-        return (event, cluster)
+  }
+
+  internal func handle(tick: Tick, completion: @escaping () -> Void = {}) {
+
+    // Persist the tick
+    if configuration.tickGenerator is ProductionTickGenerator {
+      streamPersister.write(tick)
+    }
+
+    // Update location state and sketches
+    update(withTick: tick)
+
+    // Update features
+    featureManager.update(withTick: tick)
+
+    // Update models
+    homeWorkNeuralNet.update()
+    durationNeuralNet.update()
+    passThroughInterpreter.update()
+
+    // Update sketches based on model output
+    updateHomeLabel(fromState: homeWorkNeuralNet.state.value)
+    updateWorkLabel(fromState: homeWorkNeuralNet.state.value)
+
+    // Update cycles based on model output
+    setCycleInitialAssociation(fromState: homeWorkNeuralNet.state.value)
+
+    // Notify Dashboard of update
+    updateDash.value = ()
+
+    // Check remote handlers
+    checkRemoteContextHandlers {
+
+      // Update contexts
+      self.contextManager.update()
+
+      // Save
+      self.saveComponents()
+
+      // Throttle downstream tick handling after sketch + location state updates
+      guard now.timeIntervalSince(self.lastTrigger) > SetSDK.triggerMinInterval else {
+        completion()
+        return
+      }
+      self.lastTrigger = now
+
+      // Send any pending context events to server
+      self.uploadContextEvents {
+        self.uploadStreamData {
+          self.uploadSyncActions(completion: completion)
+        }
       }
     }
+  }
 
-    // Update LocationState with Places merges
-    placesUpdates
-      .flatMap { Observable.from($0.merged) }
-      .bind(onNext: locationState.handleMerge)
-      .disposed(by: disposeBag)
+  private func update(withTick tick: Tick) {
 
-    // Update LocationState with Places removals
-    placesUpdates
-      .flatMap { Observable.from($0.removed) }
-      .bind(onNext: locationState.handleRemove)
-      .disposed(by: disposeBag)
+    // Capture gps / wifi summaries, arrival, and departure for post tick type handling
+    var arrival: (id: String, date: Date)?
+    var tripSummary: TripSummary?
+    var departure: (id: String, date: Date)?
+    var dwellSummary: DwellSummary?
 
-    // MUST HAPPEN AFTER PLACE MERGE AND REMOVALS
-    visitsAndPlaces.bind(onNext: locationState.update).disposed(by: disposeBag)
+    // Collect all place (gps + wifi) merges and removals
+    var placeMerges: [(updated: String, removed: String)] = []
+    var placeRemovals: [String] = []
 
-    // Monitor wifi arrivals under gps
-    configuration.wifiVisitsProvider.arrivalWifiRecord.asObservable()
-      .withLatestFrom(configuration.visitsProvider.enabled) { ($0, $1) }
-      .convertWifiArrivals(wifiLocations: wifiLocations, placesSketch: placesSketch)
-      .bind(onNext: self.locationState.update)
-      .disposed(by: disposeBag)
+    // Handle tick type that caused this update
+    switch tick.type {
+    case .silentPush:
+      // Nothing to do
+      break
+    case .gpsVisit(let event):
 
-    let wifiLocationPairings = configuration.wifiVisitsProvider.detectedPairs.asObservable()
-      .filter { $0 != nil }.map { $0! }
-      .updatePairs(wifiLocations: wifiLocations)
-      .share()
+      // Update places
+      let clustersUpdate = clustersSketch.add(event: event)
 
-    let wifiLocationMerges = placesUpdates
-      .syncMerges(to: wifiLocations)
-      .share()
+      // Update gps location state with cluster merges and removals
+      for merged in clustersUpdate.merged {
+        gpsLocationState.handle(merged: merged)
+        placeMerges.append((merged.updated.id, merged.removed.id))
+      }
+      for removed in clustersUpdate.removed {
+        gpsLocationState.handle(removed: removed)
+        placeRemovals.append(removed.id)
+      }
 
-    let wifiLocationRemovals = placesUpdates
-      .syncRemovals(to: wifiLocations)
-      .share()
-
-    // Update our wifi locations
-    let wifiLocationAdditions = configuration.wifiVisitsProvider.latestWifiRecord.asObservable()
-      .filter { $0 != nil }.map { $0! }
-      .updateSketch(wifiLocations: wifiLocations)
-      .share()
-    
-    /// This method will just update WifiLocations with clusterId matches driven by GPS visits
-    let wifiLocationAssociations = visitsAndPlaces
-      .map({ (_, cluster) -> (clusterId: String, wifi: WifiRecord)? in
-        guard
-          let network = configuration.wifiVisitsProvider.getCurrentNetwork()
-          else {
-            return nil
+      // Combine gps visit event with place additions and update gps location state
+      if let added = clustersUpdate.added.first {
+        // TODO: write a getParent method on Clusters
+        if let parentId = added.predictedParent,
+           let parent = clustersSketch.find(byId: parentId) {
+          gpsLocationState.update(withEvent: event, cluster: parent)
+        } else {
+          gpsLocationState.update(withEvent: event, cluster: added)
         }
-        let wifiRecord = WifiRecord(bssid: network.bssid, ssid: network.ssid, recordDate: now)
-        let clusterId = cluster.predictedParent ?? cluster.id
-        return (clusterId: clusterId, wifi: wifiRecord)
-      })
-      .filter { $0 != nil }.map { $0! }
-      .updateSketch(wifiLocations: wifiLocations)
-      .share()
+      }
 
-    // These all come from places updates directly, so should never contradict merges/deletes of them
-    // These are not Sync safe, all downstream sketches should not listen to them
-    let wifiLocationSyncs = Observable.of(wifiLocationMerges, wifiLocationRemovals, wifiLocationAssociations)
-      .merge()
-      .share()
+      // Save segment history
+      switch gpsLocationState.currentState.value {
+      case .place(let cluster, let begin, let _tripSummary):
+        arrival = (cluster.id, begin)
+        tripSummary = _tripSummary?.summary
+      case .trip(let begin, let from, let _dwellSummary):
+        departure = (from.id, begin)
+        dwellSummary = _dwellSummary?.summary
 
-    /// These are sync safe, so all downstream sketches can listen to them safely
-    let wifiLocationUpdates = Observable.of(wifiLocationAdditions, wifiLocationPairings)
-      .merge()
-      .share()
-
-    // Update wifiLocationState merges with WifiLocation updates and syncs
-    Observable.of(wifiLocationUpdates, wifiLocationSyncs).merge()
-      .flatMap { Observable.from($0.merged) }
-      .bind(onNext: wifiLocationState.handleMerge)
-      .disposed(by: disposeBag)
-
-    // Update wifiLocationState removals with WifiLocation updates and syncs
-    Observable.of(wifiLocationUpdates, wifiLocationSyncs).merge()
-      .flatMap { Observable.from($0.removed) }
-      .bind(onNext: wifiLocationState.handleRemove)
-      .disposed(by: disposeBag)
-
-    let wifiVisitEvents = configuration.wifiVisitsProvider.wifiVisitEvents.share()
-    wifiVisitEvents
-      .bind(onNext: { event in
-        if let wifiLocation = self.wifiLocations.find(byBSSID: event.bssid) {
-          self.wifiLocationState.update(withEvent: event, onWifi: wifiLocation)
+        // Feed departure into the duration net as a correction
+        // TODO: Validate from wifi dwell too?
+        if let dwellSummary = dwellSummary {
+          durationNeuralNet.validate(with: dwellSummary)
         }
-      }).disposed(by: disposeBag)
+      default:
+        break
+      }
 
-    // Create versions of wifi trips and dwells that don't send any data
-    // when the GPS based visits provider is enabled
-    let gpsToggledWifiTrips = wifiLocationState.completedTrips
-      .withLatestFrom(configuration.visitsProvider.enabled) { ($0, $1) }
-      .filter { !$0.1 }
-      .map { $0.0 }
-      .share()
-    let gpsToggledWifiDwells = wifiLocationState.completedDwells
-      .withLatestFrom(configuration.visitsProvider.enabled) { ($0, $1) }
-      .filter { !$0.1 }
-      .map { $0.0 }
-      .share()
+    case .gpsRoute(let point):
+      // Add point and tick activities to running trip monitor
+      gpsLocationState.tripMonitor.route.append(point)
+      if let activityRecords = tick.activityRecords {
+        gpsLocationState.tripMonitor.activities.append(contentsOf: activityRecords)
+      }
 
-    let genericTrips = Observable
-      .of(
-        locationState.completedTrips.map { $0.summary },
-        gpsToggledWifiTrips.map { $0.summary }
-      )
-      .merge()
-      .share()
+    case .customEvent(let name, let date):
+      // Add event to events sketch
+      customEventsSketch.add(event: name, date: date)
+      // Add event to context interpreter
+      eventContextInterpreter.add(event: name)
+    }
 
-    let genericDwells = Observable
-      .of(
-        locationState.completedDwells.map { $0.summary },
-        gpsToggledWifiDwells.map { $0.summary }
-      )
-      .merge()
-      .share()
+    // Update wifi locations with place merges and removals
+    let wifiLocationsMerges = placeMerges.map { merge in
+      return wifiLocations.merge(merge.updated, withId: merge.removed)
+    }
+    let wifiLocationsMergesMerged = SketchUpdate.merge(wifiLocationsMerges)
+    let wifiLocationsRemovals = placeRemovals.map { id in
+      return wifiLocations.remove(byAssociation: id)
+    }
+    let wifiLocationsRemovalsMerged = SketchUpdate.merge(wifiLocationsRemovals)
 
-    let genericMerges = Observable.of(
-      placesUpdates.map { $0.merged.map { (updated: $0.updated.id, removed: $0.removed.id) } },
-      wifiLocationUpdates.map { $0.merged.map { (updated: $0.updated.id, removed: $0.removed.id) }}
-    ).merge().share()
+    // Update wifi location state with place merges and removals
+    for merge in wifiLocationsMergesMerged.merged {
+      wifiLocationState.handle(merged: merge)
+    }
+    for removed in wifiLocationsMergesMerged.removed {
+      wifiLocationState.handle(removed: removed)
+    }
+    for merge in wifiLocationsRemovalsMerged.merged {
+      wifiLocationState.handle(merged: merge)
+    }
+    for removed in wifiLocationsRemovalsMerged.removed {
+      wifiLocationState.handle(removed: removed)
+    }
 
-    let genericRemovals = Observable.of(
-      placesUpdates.map { $0.removed.map { $0.id } },
-      wifiLocationUpdates.map { $0.removed.map { $0.id } }
-    ).merge().share()
+    // Manually "trigger" a wifi visit event
+    if let wifiVisit = wifiVisits.update(withRecord: tick.wifiRecord) {
 
-    // Merge labels
-    let labelMerges = genericMerges
-      .syncMerges(to: labelsSketch)
-      .share()
+      switch wifiVisit.action {
+      case .arrive:
 
-    let labelRemovals = genericRemovals
-      .syncRemovals(to: labelsSketch)
-      .share()
+        // Convert wifi arrival event to gps arrival event
+        // TODO: Make helper methods for getting a cluster from wifiVisit and other similar verbose lookups
+        if gpsVisits.enabledVariable.value,
+           let wifiLocation = wifiLocations.find(byBSSID: wifiVisit.bssid),
+           let wifiLocationClusterId = wifiLocation.clusterId,
+           let wifiLocationCluster = clustersSketch.find(byId: wifiLocationClusterId) {
+          let event = GPSVisitEvent.from(wifiVisitEvent: wifiVisit, cluster: wifiLocationCluster)
+          gpsLocationState.update(withEvent: event, cluster: wifiLocationCluster)
+        }
 
-    // Maintain the transition logs sketch
-    let transitionLogsMerges = genericMerges
-      .syncMerges(to: transitionLogsSketch)
-      .share()
-    let transitionLogsRemovals = placesUpdates
-      .syncRemovals(to: transitionLogsSketch)
-      .share()
+        // Update wifi pairs
+        let wifiLocationsPairing = wifiLocations.pair(records: wifiVisits.detectedPair)
 
-    let transitionLogsAdditions = genericTrips
-      .updateSketch(transitionLogs: transitionLogsSketch)
-      .share()
-    
-    // 🍁
-    let transitionLogsUpdates = Observable.of(transitionLogsMerges, transitionLogsRemovals, transitionLogsAdditions)
-      .merge()
-      .share()
+        // Update wifi location state with pairing merges and removals
+        for merge in wifiLocationsPairing.merged {
+          wifiLocationState.handle(merged: merge)
+          placeMerges.append((merge.updated.id, merge.removed.id))
+        }
+        for removed in wifiLocationsPairing.removed {
+          wifiLocationState.handle(removed: removed)
+          // NOTE: Intentionally omitting removals here
+        }
 
-    // Maintain checkouts sketch
-    let checkOutMerges = genericMerges
-      .syncMerges(to: checkOutSketch)
-      .share()
-    let checkOutAdditions = genericDwells
-      .syncOccurrence(to: checkOutSketch, forType: .checkouts)
-      .share()
-    // 🍁
-    let checkOutUpdates = Observable.of(checkOutMerges, checkOutAdditions)
-      .merge()
-      .share()
+        // Update wifi locations
+        let wifiLocationsUpdate = wifiLocations.add(event: wifiVisit)
 
-    // Maintain the weekday sketch -- trip summary
-    let weekDayMerges = genericMerges
-      .syncMerges(to: weekDaySketch)
-      .share()
-    let weekDayAdditions = genericTrips
-      .syncOccurrence(to: weekDaySketch, forType: .weekdays)
-      .share()
-    // 🍁
-    let weekDayUpdates = Observable.of(weekDayMerges, weekDayAdditions)
-      .merge()
-      .share()
+        // Update wifi location state with wifi location merges and removals
+        for merge in wifiLocationsUpdate.merged {
+          wifiLocationState.handle(merged: merge)
+          placeMerges.append((merge.updated.id, merge.removed.id))
+        }
+        for removed in wifiLocationsUpdate.removed {
+          wifiLocationState.handle(removed: removed)
+          placeRemovals.append(removed.id)
+        }
 
-    // Maintain checkins sketch
-    let checkInMerges = genericMerges
-      .syncMerges(to: checkInSketch)
-      .share()
-    let checkInAdditions = genericTrips
-      .syncOccurrence(to: checkInSketch, forType: .checkins)
-      .share()
-    // 🍁
-    let checkInUpdates = Observable.of(checkInMerges, checkInAdditions)
-      .merge()
-      .share()
+        // Update wifi locations with known cluster id from gps locations
+        if case .place(let known, _, _) = gpsLocationState.currentState.value,
+           let wifiRecord = tick.wifiRecord {
+          let wifiLocationsAssociation = wifiLocations.add(clusterId: known.id, record: wifiRecord)
 
-    // Maintain dwelltimes sketch
-    let dwellTimeMerges = genericMerges
-      .syncMerges(to: dwellTimesSketch)
-      .share()
-    let dwellTimeRemovals = placesUpdates
-      .syncRemovals(to: dwellTimesSketch)
-      .share()
-    let dwellTimeAdditions = genericDwells
-      .syncDuration(to: dwellTimesSketch)
-      .share()
-    // 🍁
-    let dwellTimeUpdates = Observable.of(dwellTimeMerges, dwellTimeRemovals, dwellTimeAdditions)
-      .merge()
-      .share()
+          // Update wifi location state with the association merges and removals
+          for merge in wifiLocationsAssociation.merged {
+            wifiLocationState.handle(merged: merge)
+            placeMerges.append((merge.updated.id, merge.removed.id))
 
-    // Maintain transitions sketch
-    let transitionsAdditions = genericTrips
-      .updateSketch(transitions: transitionsSketch)
-      .share()
-    let transitionsMerges = genericMerges
-      .syncMerges(to: transitionsSketch)
-      .share()
-    let transitionsRemovals = placesUpdates
-      .syncRemovals(to: transitionsSketch)
-      .share()
-    let transitionsUpdates = Observable.of(transitionsAdditions, transitionsMerges, transitionsRemovals)
-      .merge()
-      .share()
-
-    // Maintain the occurrences sketch
-    let occurrencesMerges = genericMerges
-      .syncMerges(to: occurrencesSketch)
-      .share()
-    let occurrencesRemovals = placesUpdates
-      .syncRemovals(to: occurrencesSketch)
-      .share()
-    let occurrencesAdditions = genericDwells
-      .syncAdditions(to: occurrencesSketch, forType: .occurrences)
-      .share()
-    // 🍁
-    let occurrencesUpdates = Observable.of(occurrencesMerges, occurrencesRemovals, occurrencesAdditions)
-      .merge()
-      .share()
-
-    // 🍁 Maintain the durations sketch
-    let durationsUpdates = transitionsUpdates
-      .updateSketch(durations: durationsSketch)
-      .share()
-
-    // 🍁 Feed departure into the net as a correction
-    // TODO: Validate from wifi dwell too?
-    let durationNeuralNetValidations = locationState.completedDwells
-      .validate(net: durationNeuralNet)
-      .share()
-
-    let homeUpdates = homeWorkNeuralNet.state.asObservable()
-      .updateHome(labels: labelsSketch)
-      .share()
-
-    let workUpdates = homeWorkNeuralNet.state.asObservable()
-      .updateWork(labels: labelsSketch)
-      .share()
-
-    let labelUpdates = Observable.of(homeUpdates, workUpdates)
-      .merge()
-      .share()
-
-    let labelsSketchUpdates = Observable.of(labelMerges, labelRemovals, labelUpdates)
-      .merge()
-      .share()
-
-    // Merges are tracked from GPS and Wifi location merges
-    let homeCycleMerges = genericMerges
-      .syncMerges(to: homeCyclesSketch)
-      .share()
-    let workCycleMerges = genericMerges
-      .syncMerges(to: workCyclesSketch)
-      .share()
-
-    // Removals are at the individual cluster ID level
-    let homeCycleRemovals = genericRemovals
-      .syncRemovals(to: homeCyclesSketch)
-      .share()
-    let workCycleRemovals = genericRemovals
-      .syncRemovals(to: workCyclesSketch)
-      .share()
-
-    // Updates the initialAssociation (home) of the Cycles
-    let homeCycleHomeUpdates = homeWorkNeuralNet.state.asObservable()
-      .updateHome(cycles: homeCyclesSketch)
-      .share()
-    // TODO: During Eero trial, we never want to overwrite my preset work location
-    //    let workCycleWorkUpdates = homeWorkNeuralNet.state.asObservable()
-    //      .updateWork(cycles: workCyclesSketch)
-
-    // Additions come from known TripSummaries
-    let homeCycleAdditions = genericTrips
-      .updateSketch(cycles: homeCyclesSketch, places: placesSketch)
-      .share()
-    let workCycleAdditions = genericTrips
-      .updateSketch(cycles: workCyclesSketch, places: placesSketch)
-      .share()
-
-    // Here are all our SketchUpdates
-    let homeCycleUpdates = Observable.of(homeCycleMerges, homeCycleRemovals, homeCycleHomeUpdates, homeCycleAdditions)
-      .merge()
-      .share()
-    // TODO: post-eero we should be syncing /*workCycleWorkUpdates*/
-    let workCycleUpdates = Observable.of(workCycleMerges, workCycleRemovals, workCycleAdditions)
-      .merge()
-      .share()
-
-    // 🍁
-    // Captures updates from custom Tracked events
-    let customEventsUpdates = customEventsSketch.sketchUpdates.share()
-
-    let allLeaves = [
-      placesUpdates.map { _ in () },
-      wifiLocationUpdates.map { _ in () },
-      wifiLocationSyncs.map { _ in () },
-      transitionLogsUpdates.map { _ in () },
-      checkOutUpdates.map { _ in () },
-      weekDayUpdates.map { _ in () },
-      checkInUpdates.map { _ in () },
-      dwellTimeUpdates.map { _ in () },
-      occurrencesUpdates.map { _ in () },
-      durationsUpdates.map { _ in () },
-      durationNeuralNetValidations.map { _ in () },
-      labelsSketchUpdates.map { _ in () },
-      homeCycleUpdates.map { _ in () },
-      workCycleUpdates.map { _ in () },
-      customEventsUpdates.map { _ in () }
-    ]
-
-    // 🍁 Subscribe to all leaf Observables 🍁
-    Observable.combineLatest(allLeaves)
-      .subscribe(onNext: { _ in }, onError: { error in
-        print("Got and error \(error.localizedDescription) in the SDK Observable chain. Report to enclosing app?")
-      })
-      .disposed(by: disposeBag)
-
-    if configuration.usePersistence {
-
-      let realm = self.realm.value! // TODO: Remove this
-
-      // Subscribe database writers to the components we are interested in persisting
-      //--------------------------------------------------------------------------------------
-      let mapper = RealmMapper(realm: realm)
-
-      // Persist user info to local storage
-      latestUserInfo.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
-
-      // Persist wifi visit state to local storage
-      configuration.wifiVisitsProvider.arrivalWifiRecord.asObservable()
-        .filter { $0 != nil }.map { $0! }
-        .subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      configuration.wifiVisitsProvider.latestWifiRecord.asObservable()
-        .filter { $0 != nil }.map { $0! }
-        .subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      configuration.wifiVisitsProvider.latestWifiRecord.asObservable()
-        .filter { $0 == nil }
-        .subscribe(onNext: { _ in
-          // Anytime latestWifiRecord goes nil, it will also drop any stored arrival
-          try! mapper.realm.write {
-            mapper.realm.delete(mapper.realm.objects(RealmWifiRecord.self))
           }
-        }).addDisposableTo(disposeBag)
+          for removed in wifiLocationsAssociation.removed {
+            wifiLocationState.handle(removed: removed)
+            placeRemovals.append(removed.id)
+          }
+        }
 
-      // Persist place updates to local storage
-      placesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      case .depart:
+        break
+      }
 
-      // Persist wifiLocations
-      wifiLocationUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      wifiLocationSyncs.subscribe(mapper.writer()).addDisposableTo(disposeBag)
+      if let wifiLocation = wifiLocations.find(byBSSID: wifiVisit.bssid) {
+        wifiLocationState.update(withEvent: wifiVisit, onWifi: wifiLocation)
+      }
 
-      // Persist location state (LocationState.State)
-      locationState.currentState.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      // Persist location state (LocationState.State)
-      wifiLocationState.currentState.asObservable().subscribe(mapper.writer()).addDisposableTo(disposeBag)
-
-      // Persist histogram updates to local storage
-      checkInUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      checkOutUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      weekDayUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      dwellTimeUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      occurrencesUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-
-      // Persist transitions data
-      transitionsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      durationsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-
-      // Persist net updates to local storage
-      durationNeuralNet.layerData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      durationNeuralNet.optimizerData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      durationNeuralNet.updates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-
-      // Persist labels
-      labelsSketchUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-
-      // Persist cycles
-      homeCycleUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      workCycleUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-
-      // Persist custom events data
-      customEventsUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-
-      // Persist event context states to local storage
-      eventContextInterpreter.contextData.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-
-      // Persist context data to local storage
-      contextManager.state.collection.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      contextManager.handlerUpdates.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-      contextManager.remoteEvents.subscribe(mapper.writer()).addDisposableTo(disposeBag)
-
-      // Subscribe sync writers to the sketches we are interested in persisting
-      //--------------------------------------------------------------------------------------
-      let syncer = RealmSyncer(realm: realm)
-
-      // Refresh sketches that have a Persistable representation
-      syncer.refresh(actionsFor: Cluster.self)
-      syncer.refresh(actionsFor: WifiLocation.self)
-
-      // Persist sync actions to local storage
-      transitionLogsUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-      placesUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-      wifiLocationUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-      durationNeuralNet.logs.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-      homeWorkNeuralNet.logs.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-      passThroughInterpreter.logs.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-      // TODO: sync labels. Issue #225
-      // labelsSketchUpdates.subscribe(syncer.writer()).addDisposableTo(disposeBag)
-
-      // Subscribe upload writers to the streams we are interested in uploading
-      // ONLY if we're running production, not replay!
-      //--------------------------------------------------------------------------------------
-      if configuration.visitsProvider is Visits {
-        let persister = StreamPersister(realm: realm)
-
-        // Upload application state provider data (ApplicationStates)
-        configuration.applicationStateProvider.updates.subscribe(persister.writer()).addDisposableTo(disposeBag)
-
-        // Upload battery state provider data (BatteryStates)
-        configuration.batteryStateProvider.updates.subscribe(persister.writer()).addDisposableTo(disposeBag)
-
-        // Upload visits provider data (Points)
-        visitsEvents.toPoints().subscribe(persister.writer()).addDisposableTo(disposeBag)
-
-        // Upload route provider data (Points)
-        locationData.subscribe(persister.writer()).addDisposableTo(disposeBag)
-
-        // Upload wifi visits provider data (WifiVisitsEvents)
-        wifiVisitEvents.subscribe(persister.writer()).addDisposableTo(disposeBag)
-
-        // Upload activity record provider data (ActivityRecords)
-        configuration.activityRecordProvider.updates.observeOn(MainScheduler.instance)
-          .subscribe(persister.writer()).addDisposableTo(disposeBag)
+      // Save segment history
+      if !gpsVisits.enabledVariable.value {
+        switch wifiLocationState.currentState.value {
+        case .place(let location, let begin, let _tripSummary):
+          arrival = (location.id, begin)
+          tripSummary = _tripSummary?.summary
+        case .trip(let begin, let from, let _dwellSummary):
+          departure = (from.id, begin)
+          dwellSummary = _dwellSummary?.summary
+        default:
+          break
+        }
       }
     }
 
-    // Feed some internal properties to expose data to the Dashboard app
-    //--------------------------------------------------------------------------------------
-
-    // Bind a property representing the enabled status of the VisitsProvider so
-    // other SDK components can simply access that state
-    configuration.visitsProvider.enabled
-      .bind(to: locationEnabled)
-      .disposed(by: disposeBag)
-
-    // Make places internally available
-    placesUpdates
-      .subscribe(onNext: { [weak self] update in
-        guard let `self` = self else { return }
-        self.places.value = (self.placesSketch.clusters, update)
-      })
-      .addDisposableTo(disposeBag)
-
-    // Expose latest transition
-    transitionsUpdates
-      .getLatest(current: latestTransition.value, places: placesSketch)
-      .subscribe(onNext: { [weak self] latest in
-        self?.latestTransition.value = latest
-      })
-      .addDisposableTo(disposeBag)
-
-    // Expose ticks for home and work cycles so the Dashboard can refresh their counts
-    // TODO: Remove this junk
-    homeCycleUpdates
-      .subscribe(onNext: { [weak self] _ in
-        self?.homeCycleUpdated.value = ()
-      })
-      .disposed(by: disposeBag)
-
-    workCycleUpdates
-      .subscribe(onNext: { [weak self] _ in
-        self?.workCycleUpdated.value = ()
-      })
-      .disposed(by: disposeBag)
-
-    // Add all Updatable things to updatables
-    //--------------------------------------------------------------------------------------
-    updatables.append(configuration.applicationStateProvider)
-    updatables.append(configuration.batteryStateProvider)
-    updatables.append(configuration.activityRecordProvider)
-    updatables.append(configuration.wifiVisitsProvider)
-    updatables.append(featureManager)
-    updatables.append(homeWorkNeuralNet)
-    updatables.append(durationNeuralNet)
-    updatables.append(passThroughInterpreter)
-    updatables.append(contextManager) // This should always be last
-
-    // Trigger features and models
-    //--------------------------------------------------------------------------------------
-    let triggers = Observable.merge([
-      visitsEvents.map { _ in () },
-      locationData.map { _ in () },
-      customEventsUpdates.map { _ in () },
-      pushReceived.asObservable()
-    ])
-    .throttle(SetSDK.triggerMinInterval, scheduler: MainScheduler.instance)
-    .share()
-
-    triggers.bind { [unowned self] _ in
-      self.trigger()
+    // Handle downstream sketch merges
+    placeMerges.forEach { merge in
+      labelsSketch.merge(merge.updated, withId: merge.removed)
+      checkInSketch.merge(merge.updated, withId: merge.removed)
+      checkOutSketch.merge(merge.updated, withId: merge.removed)
+      weekDaySketch.merge(merge.updated, withId: merge.removed)
+      dwellTimesSketch.merge(merge.updated, withId: merge.removed)
+      occurrencesSketch.merge(merge.updated, withId: merge.removed)
+      homeCyclesSketch.merge(merge.updated, withId: merge.removed)
+      workCyclesSketch.merge(merge.updated, withId: merge.removed)
     }
-    .disposed(by: disposeBag)
+    let transitionsMerges = placeMerges.map { merge in
+      return transitionsSketch.merge(merge.updated, withId: merge.removed)
+    }
+    SketchUpdate.merge(transitionsMerges).merged.forEach { merge in
+      durationsSketch.merge(merge.updated.id, withId: merge.removed.id)
+    }
 
-    // Handle post-trigger network work
-    //--------------------------------------------------------------------------------------
+    // Handle downstream sketch removals
+    placeRemovals.forEach { id in
+      labelsSketch.remove(byAssociation: id)
+      checkInSketch.remove(byAssociation: id)
+      checkOutSketch.remove(byAssociation: id)
+      weekDaySketch.remove(byAssociation: id)
+      dwellTimesSketch.remove(byAssociation: id)
+      occurrencesSketch.remove(byAssociation: id)
+      homeCyclesSketch.remove(byAssociation: id)
+      workCyclesSketch.remove(byAssociation: id)
+    }
+    let transitionsRemovals = placeRemovals.map { id in
+      return transitionsSketch.remove(id)
+    }
+    SketchUpdate.merge(transitionsRemovals).removed.forEach { transition in
+      durationsSketch.remove(byAssociation: transition.id)
+    }
+
+    // Update sketches based on a departure
+    if let departure = departure {
+
+      // Update checkout occurrences
+      checkOutSketch.add(OccurrencesInput(id: departure.id, date: departure.date, type: .checkouts))
+    }
+
+    // Update sketches based on a dwell summary
+    if let dwellSummary = dwellSummary {
+
+      // Update dwell time durations
+      dwellTimesSketch.add(DurationsInput(id: dwellSummary.placeId, duration: dwellSummary.duration, type: .dwelltimes))
+
+      // Udpate daily occurrences
+      // TODO: Move somewhere?
+      let upper = Int(dwellSummary.duration / 300.0) > 0 ? Int(dwellSummary.duration / 300.0) : 0
+      let every5Minutes = 0..<upper
+      every5Minutes.forEach { fiveMinutes in
+        let date = dwellSummary.beginTimestamp.addingTimeInterval(TimeInterval(300 * fiveMinutes))
+        let input = OccurrencesInput(id: dwellSummary.placeId, date: date, type: .occurrences)
+        occurrencesSketch.add(input)
+      }
+    }
+
+    // Update sketches based on an arrival
+    if let arrival = arrival {
+
+      // Update weekday occurrences
+      weekDaySketch.add(OccurrencesInput(id: arrival.id, date: arrival.date, type: .weekdays))
+
+      // Update checkin occurrences
+      checkInSketch.add(OccurrencesInput(id: arrival.id, date: arrival.date, type: .checkins))
+    }
+
+    // Update sketches based on a trip summary
+    if let tripSummary = tripSummary {
+
+      // Add the new transition
+      let transitionsAdditions = transitionsSketch.add(TransitionsInput(leftId: tripSummary.leftId,
+                                                                        rightId: tripSummary.rightId,
+                                                                        value: tripSummary.dwellDuration ?? 0,
+                                                                        between: tripSummary.tripDuration,
+                                                                        created: tripSummary.rightStart))
+
+      // Update pre-transition duration sketch from trip summary
+      if tripSummary.dwellDuration != nil {
+        transitionsAdditions.merged.forEach { merge in
+          durationsSketch.merge(merge.updated.id, withId: merge.removed.id)
+        }
+        transitionsAdditions.removed.forEach { transition in
+          durationsSketch.remove(byAssociation: transition.id)
+        }
+        transitionsAdditions.added.forEach { transition in
+          durationsSketch.add(DurationsInput(id: transition.id, duration: transition.value, type: .durations))
+        }
+      }
+
+      // Update cycles
+      homeCyclesSketch.add(tripSummary)
+      workCyclesSketch.add(tripSummary)
+    }
+  }
+
+  private func buildComponents() {
+
+    // Load last user info
+    if let persistedUserInfo = realm.object(ofType: RealmUserInfo.self, forPrimaryKey: RealmUserInfo.keyValue) {
+      userInfo = UserInfo(persisted: persistedUserInfo)
+    } else {
+      userInfo = UserInfo()
+    }
+
+    // Load tick provider
+    applicationStateProvider = ApplicationStateProvider()
+
+    // Load battery state provider
+    batteryStateProvider = BatteryStateProvider()
+
+    // Load wifi record provider
+    wifiRecordsProvider = WifiRecordsProvider()
+
+    // Load activity record provider
+    activityRecordsProvider = ActivityRecordsProvider()
+
+    // Load gps visits
+    gpsVisits = GPSVisits(trigger: trigger)
+
+    // Load gps route manager
+    gpsRouteManager = GPSRouteManager(trigger: trigger)
+
+    // Load active wifi visits
+    wifiVisits = WifiVisits(realmMapper: realmMapper)
+
+    // Create location states
+    gpsLocationState = GPSLocationState(realmMapper: realmMapper, routeProvider: gpsRouteManager)
+    wifiLocationState = WifiLocationState(realmMapper: realmMapper)
+
+    // Create sketches
+    clustersSketch = Clusters(clusters: Set(realm.objects(RealmCluster.self).map {
+      Cluster(persisted: $0)
+    }))
+    wifiLocations = WifiLocations(realmMapper: realmMapper)
+    labelsSketch = Labels(realmMapper: realmMapper)
+    transitionsSketch = Transitions(realmMapper: realmMapper)
+    occurrencesSketch = Occurrences(realmMapper: realmMapper, type: .occurrences, basis: .day)
+    weekDaySketch = Occurrences(realmMapper: realmMapper, type: .weekdays, basis: .weekday)
+    checkInSketch = Occurrences(realmMapper: realmMapper, type: .checkins, basis: .day)
+    checkOutSketch = Occurrences(realmMapper: realmMapper, type: .checkouts, basis: .day)
+    durationsSketch = Durations(realmMapper: realmMapper, type: .durations)
+    dwellTimesSketch = Durations(realmMapper: realmMapper, type: .dwelltimes)
+    customEventsSketch = CustomEvents(realmMapper: realmMapper)
+
+    // Create cycles
+    let homeLabel: String? = labelsSketch.find(byText: "home").first.flatMap { $0.association }
+    let workLabel: String? = labelsSketch.find(byText: "work").first.flatMap { $0.association }
+    homeCyclesSketch = Cycles(realmMapper: realmMapper, id: "home-cycles-sketch", initialAssociation: homeLabel)
+    workCyclesSketch = Cycles(realmMapper: realmMapper, id: "work-cycles-sketch", initialAssociation: workLabel)
+
+    // Create feature state
+    featureManager = FeatureManager()
+
+    // Create net interpreters
+    durationNeuralNet = DurationFF5BinNeuralNet(realmMapper: realmMapper, realmSyncer: realmSyncer, featureState: featureManager.state)
+    homeWorkNeuralNet = HomeWorkFF2BinNeuralNet(realmMapper: realmMapper, realmSyncer: realmSyncer, featureState: featureManager.state)
+
+    // Create interpreters
+    eventContextInterpreter = EventContextInterpreter(realmMapper: realmMapper, featureState: featureManager.state)
+    passThroughInterpreter = PassThroughInterpreter(realmSyncer: realmSyncer, featureState: featureManager.state)
+
+    // Create context manager
+    contextManager = ContextManager()
+  }
+
+  private func saveComponents() {
+    guard configuration.usePersistence else {
+      return
+    }
+    try! realm.write {
+
+      // Save clusters
+      realm.delete(realm.objects(RealmCluster.self))
+      for obj in clustersSketch.clusters {
+        realm.add(obj.persistableRepresentation, update: true)
+      }
+
+      // Save wifi locations
+      realm.delete(realm.objects(RealmWifiLocation.self))
+      for obj in wifiLocations.wifiLocations {
+        realm.add(obj.persistableRepresentation, update: true)
+      }
+
+      // Save labels
+      realm.delete(realm.objects(RealmLabel.self))
+      for obj in labelsSketch.labels {
+        realm.add(obj.persistableRepresentation, update: true)
+      }
+
+      // Save transitions
+      realm.delete(realm.objects(RealmTransition.self))
+      for obj in transitionsSketch.transitions {
+        realm.add(obj.persistableRepresentation, update: true)
+      }
+
+      // Save histograms
+      realm.delete(realm.objects(RealmHistogram.self))
+      realm.delete(realm.objects(RealmBin.self))
+      for obj in occurrencesSketch.histograms {
+        realm.add(obj.persistableRepresentation, update: true)
+        for bin in obj.bins {
+          realm.add(bin.persistableRepresentation, update: true)
+        }
+      }
+      for obj in weekDaySketch.histograms {
+        realm.add(obj.persistableRepresentation, update: true)
+        for bin in obj.bins {
+          realm.add(bin.persistableRepresentation, update: true)
+        }
+      }
+      for obj in checkInSketch.histograms {
+        realm.add(obj.persistableRepresentation, update: true)
+        for bin in obj.bins {
+          realm.add(bin.persistableRepresentation, update: true)
+        }
+      }
+      for obj in checkOutSketch.histograms {
+        realm.add(obj.persistableRepresentation, update: true)
+        for bin in obj.bins {
+          realm.add(bin.persistableRepresentation, update: true)
+        }
+      }
+      for obj in durationsSketch.histograms {
+        realm.add(obj.persistableRepresentation, update: true)
+        for bin in obj.bins {
+          realm.add(bin.persistableRepresentation, update: true)
+        }
+      }
+      for obj in dwellTimesSketch.histograms {
+        realm.add(obj.persistableRepresentation, update: true)
+        for bin in obj.bins {
+          realm.add(bin.persistableRepresentation, update: true)
+        }
+      }
+      for obj in customEventsSketch.histograms {
+        realm.add(obj.persistableRepresentation, update: true)
+        for bin in obj.bins {
+          realm.add(bin.persistableRepresentation, update: true)
+        }
+      }
+
+      // Save cycles
+      realm.delete(realm.objects(RealmCycle.self))
+      for obj in homeCyclesSketch.cycles {
+        realm.add(obj.persistableRepresentation, update: true)
+      }
+      for obj in workCyclesSketch.cycles {
+        realm.add(obj.persistableRepresentation, update: true)
+      }
+
+      // Save context handlers
+      realm.delete(realm.objects(RealmContextHandler.self))
+      for (_, obj) in contextManager.handlers {
+        realm.add(obj.persistableRepresentation, update: true)
+      }
+
+      // Save wifi visits records
+      realm.delete(realm.objects(RealmWifiRecords.self))
+      if let wifiVisitsRecords = wifiVisits.records {
+        realm.add(wifiVisitsRecords.persistableRepresentation, update: true)
+      }
+
+      // Save gps location state
+      realm.delete(realm.objects(RealmGPSState.self))
+      realm.add(gpsLocationState.currentState.value.persistableRepresentation, update: true)
+
+      // Save wifi location state
+      realm.delete(realm.objects(RealmWifiState.self))
+      realm.add(wifiLocationState.currentState.value.persistableRepresentation, update: true)
+    }
+  }
+
+  private func setupRealtimeListeners() {
 
     // Send device token changes to the server
-    let deviceTokenUpdates = pendingDeviceToken.asObservable()
-    let userNameUpdates = userName.asObservable()
-    Observable.combineLatest(triggers, deviceTokenUpdates, userNameUpdates)
-      .filter { [weak self] _, token, userName in
-        guard let userInfo = self?.latestUserInfo.value else {
-          return false
+    deviceToken.asObservable()
+      .subscribe(onNext: { [weak self] token in
+        guard let `self` = self, let token = token else {
+          return
         }
-        let newToken = token ?? userInfo.deviceToken
-        let newName = userName ?? userInfo.userName
-        guard newToken != nil || newName != nil else {
-          return false
+        self.update(deviceToken: token)
+      })
+      .disposed(by: disposeBag)
+
+    // Send user name changes to the server
+    userName.asObservable()
+      .subscribe(onNext: { [weak self] userName in
+        guard let `self` = self, let userName = userName else {
+          return
         }
-        return newToken != userInfo.deviceToken || newName != userInfo.userName
-      }
-      .flatMap { [weak self] _, token, userName -> Observable<(String?, String?)> in
-        let updateRequest = self?.apiClient.updateUserInfo(deviceToken: token, userName: userName) ?? Observable.just(())
-        return updateRequest.map { (token, userName) }
-      }
-      .subscribe(onNext: { [weak self] token, userName in
-        guard let `self` = self else { return }
-        self.latestUserInfo.value = self.latestUserInfo.value.update(deviceToken: token, userName: userName)
+        self.update(userName: userName)
       })
       .disposed(by: disposeBag)
 
     // Add application state listeners
-    //--------------------------------------------------------------------------------------
     NotificationCenter.default.addObserver(self,
                                            selector:#selector(applicationDidBecomeActive(_:)),
                                            name:NSNotification.Name.UIApplicationDidBecomeActive,
@@ -892,160 +848,21 @@ public class SetSDK {
                                            name:NSNotification.Name.UIApplicationDidEnterBackground,
                                            object: nil)
 
-    // Start the visits provider
-    //--------------------------------------------------------------------------------------
-    configuration.visitsProvider.start()
-    configuration.wifiVisitsProvider.start()
+    // Start the GPS visits provider
+    gpsVisits.start()
   }
 
-  private func createModelComponents() {
-
-    // Load last user info
-    if let userInfo = realm.value?.object(ofType: RealmUserInfo.self, forPrimaryKey: RealmUserInfo.keyValue) {
-      self.latestUserInfo.value = UserInfo(persisted: userInfo)
+  private func deleteComponents() {
+    try! realm.write {
+      realm.deleteAll()
     }
-
-    // Load ActivityRecordProvider
-    let activityRecords: [ActivityRecord] = realm.value?.objects(RealmActivityRecord.self)
-      .map { ActivityRecord(persisted: $0) } ?? []
-    configuration.activityRecordProvider.activityRecords = activityRecords
-
-    // Load custom events
-    let customEventsHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
-      .filter("type == %@", Histogram.ContainerType.customevents.rawValue)
-      .map { Histogram(persisted: $0) } ?? []
-
-    customEventsSketch = CustomEvents(histograms: Set(customEventsHistograms))
-
-    let wifilocations: [WifiLocation] = realm.value?.objects(RealmWifiLocation.self).map { WifiLocation(persisted: $0) } ?? []
-    wifiLocations = WifiLocations(wifiLocations: Set(wifilocations))
-
-    // Load active wifi visits
-    if let wifiRecordLatest = realm.value?.object(ofType: RealmWifiRecord.self, forPrimaryKey: "wifi_record_latest") {
-      configuration.wifiVisitsProvider.latestWifiRecord.value = WifiRecord(persisted: wifiRecordLatest)
-      // If a latest doesn't exist neither would an arrival, so nested IFs
-      if let wifiRecordArrival = realm.value?.object(ofType: RealmWifiRecord.self, forPrimaryKey: "wifi_record_arrival") {
-        configuration.wifiVisitsProvider.arrivalWifiRecord.value = WifiRecord(persisted: wifiRecordArrival)
-      }
-    }
-
-    // Create location state
-    // TODO: Figure out how to load trip route and activities from CoreData
-    let state: LocationState.State = realm.value?.object(ofType: RealmState.self, forPrimaryKey: RealmState.keyValue)
-      .flatMap({ LocationState.State(persisted: $0) }) ?? .unknown
-    locationState = LocationState(state: state, configuration: configuration, activityRecordProvider: configuration.activityRecordProvider, tripRoute: [], tripActivities: [])
-
-    let wifiState: WifiLocationState.WifiState = realm.value?.object(ofType: RealmWifiState.self, forPrimaryKey: RealmWifiState.keyValue)
-      .flatMap({ WifiLocationState.WifiState(persisted: $0) }) ?? .unknown
-    wifiLocationState = WifiLocationState(state: wifiState)
-
-    // Create sketches
-
-    // Reload our place labels
-    var labels: [Label] = realm.value?.objects(RealmLabel.self).map { Label(persisted: $0) } ?? []
-
-    // Forces the work label for the Eero location
-    // we filter by text being there because the assocation (cluster Id) will gracefully change if
-    // merges happen in the future, but this should hit the first start, or maybe second if it doesnt
-    // get stored through natural merges etc later
-    if labels.filter({ $0.text == "eero" }).count < 1 {
-      labels.append(Label(text: "eero", association: "_set-internal-work"))
-    }
-    labelsSketch = Labels(labels: Set(labels))
-
-    var places: [Cluster] = realm.value?.objects(RealmPlace.self).map { Cluster(persisted: $0) } ?? []
-
-    // Adds an anchor for EERO if it never had a chance to store in realm
-    let eeroClusterId = labels.filter{ $0.text == "eero" }.map{ $0.association }.first ?? "_set-internal-work"
-    if places.filter({$0.id == eeroClusterId}).count == 0 {
-      places.append(Cluster(center: [0.0, 0.0], createdAt: now, lastUpdate: now, mass: 1000, id: eeroClusterId))
-    }
-    placesSketch = Clusters(clusters: Set(places))
-    self.places.value = (placesSketch.clusters, SketchUpdate<Cluster>())
-
-    // Reload our cycles, including any knownledge of our initialAssociation (home)
-    let home: String? = labels.filter{ $0.text == "home" }.map{ $0.association }.first
-    let allCycles: [Cycle] = realm.value?.objects(RealmCycle.self).map { Cycle(persisted: $0) } ?? []
-    let homeCycles: [Cycle] = allCycles.filter{ $0.association == "home-cycles-sketch"}
-    homeCyclesSketch = Cycles(id: "home-cycles-sketch", initialAssociation: home, cycles: Set(homeCycles))
-
-    // TODO: later, we will want to update with the latest work id,
-    // but here we just preset it to the eero office all the time
-    // this allows our "work" label to still be generated by the NN, it just wont effect our workCycles for now
-//    let work: String? = labels.filter{ $0.text == "work" }.map{ $0.association }.first
-    let workCycles: [Cycle] = allCycles.filter{ $0.association == "work-cycles-sketch"}
-    workCyclesSketch = Cycles(id: "work-cycles-sketch", initialAssociation: eeroClusterId, cycles: Set(workCycles))
-
-    let transitions: [Transition] = realm.value?.objects(RealmTransition.self).map { Transition(persisted: $0) } ?? []
-    transitionsSketch = Transitions(transitions: Set(transitions))
-    if let latestTransition = transitionsSketch.transitions.sorted(by: { $0.lastObserved > $1.lastObserved }).first,
-      let leftPlace = self.placesSketch.find(byId: latestTransition.leftId),
-      let rightPlace = self.placesSketch.find(byId: latestTransition.rightId) {
-      self.latestTransition.value = (latestTransition, (leftPlace, rightPlace))
-    }
-
-    let occurrenceHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
-      .filter("type == %@", Histogram.ContainerType.occurrences.rawValue)
-      .map { Histogram(persisted: $0) } ?? []
-    occurrencesSketch = Occurrences(histograms: Set(occurrenceHistograms), basis: .day)
-
-    let weekdayHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
-      .filter("type == %@", Histogram.ContainerType.weekdays.rawValue)
-      .map { Histogram(persisted: $0) } ?? []
-    weekDaySketch = Occurrences(histograms: Set(weekdayHistograms), basis: .weekday)
-
-    let durationHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
-      .filter("type == %@", Histogram.ContainerType.durations.rawValue)
-      .map { Histogram(persisted: $0) } ?? []
-
-    durationsSketch = Durations(histograms: Set(durationHistograms))
-
-    let dwellTimeHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
-      .filter("type == %@", Histogram.ContainerType.dwelltimes.rawValue)
-      .map { Histogram(persisted: $0) } ?? []
-    dwellTimesSketch = Durations(histograms: Set(dwellTimeHistograms))
-
-    let checkOutHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
-      .filter("type == %@", Histogram.ContainerType.checkouts.rawValue)
-      .map { Histogram(persisted: $0) } ?? []
-    checkOutSketch = Occurrences(histograms: Set(checkOutHistograms), basis: .day)
-
-    let checkInHistograms: [Histogram] = realm.value?.objects(RealmHistogram.self)
-      .filter("type == %@", Histogram.ContainerType.checkins.rawValue)
-      .map { Histogram(persisted: $0) } ?? []
-    checkInSketch = Occurrences(histograms: Set(checkInHistograms), basis: .day)
-
-    transitionLogsSketch = TransitionLogs()
-
-    // Create feature state
-    featureManager = FeatureManager()
-
-    // Create nets
-    durationNeuralNet = DurationFF5BinNeuralNet(realm: realm.value, featureState: featureManager.state)
-
-    homeWorkNeuralNet = HomeWorkFF2BinNeuralNet(featureState: featureManager.state)
-
-    // Create interpreters
-    let eventContextData = realm.value?.object(ofType: RealmEventContextData.self, forPrimaryKey: RealmEventContextData.idKey)
-      .flatMap { EventContextData(persisted: $0) }
-    eventContextInterpreter = EventContextInterpreter(contextData: eventContextData, featureState: featureManager.state)
-
-    passThroughInterpreter = PassThroughInterpreter(featureState: featureManager.state)
-
-    // Create context manager
-    let stateCollection = realm.value?.object(ofType: RealmContextStateCollection.self, forPrimaryKey: "context_state")
-      .flatMap { ContextStateCollection(persisted: $0) }
-    let handlers: [ContextHandler] = realm.value?.objects(RealmContextHandler.self)
-      .map { ContextHandler(persisted: $0) } ?? []
-    contextManager = ContextManager(stateCollection: stateCollection, handlers: handlers)
   }
 
   @objc private func applicationDidBecomeActive(_ notification: NSNotification) {
-    customEventsSketch.add(event: "app-active", date: now)
+    trigger(tickType: .customEvent(name: "app-active", date: now))
   }
 
   @objc private func applicationDidEnterBackground(_ notification: NSNotification) {
-    pushReceived.onNext(())
+    trigger(tickType: .customEvent(name: "app-inactive", date: now))
   }
-
 }

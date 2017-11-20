@@ -13,10 +13,15 @@ internal struct TransitionsInput {
 /// Examples include PlaceId -> PlaceId, StateId -> StateId, PlaceId->ActivityId, etc
 /// Transitions are Directional. A -> B does not equal B -> A
 internal final class Transitions: Sketch {
+  typealias T = TransitionsInput
+  typealias C = Transition
+
+  /// Optional DAO
+  let realmMapper: RealmMapper?
   /// String identifier
   var id: String
   /// Set collection of current bins
-  var transitions: Set<Transition>
+  var transitions: Set<Transition> = []
   /// Int count of all observed transitions
   var count: Int
   /// For Hashable
@@ -32,10 +37,13 @@ internal final class Transitions: Sketch {
    
    - Returns: A collection of bins.
    */
-  init(transitions: Set<Transition> = []) {
+  init(realmMapper: RealmMapper? = nil) {
     self.id = UUID().uuidString
-    self.transitions = transitions
-    self.count = transitions.reduce(0) { $0 + $1.count }
+    self.realmMapper = realmMapper
+    let transitions = realmMapper?.realm.objects(RealmTransition.self)
+      .map { Transition(persisted: $0) } ?? []
+    self.transitions = Set(transitions)
+    self.count = self.transitions.reduce(0) { $0 + $1.count }
   }
 
   /**
@@ -196,6 +204,7 @@ internal final class Transitions: Sketch {
       update.added.insert(assoc)
     }
     self.count += 1
+
     return update.distinct()
   }
 
@@ -208,7 +217,7 @@ internal final class Transitions: Sketch {
    
    - Returns: Transition sketch update
    */
-  func merge(_ stateA: String, with stateB: String) -> SketchUpdate<Transition> {
+  func merge(_ stateA: String, withId stateB: String) -> SketchUpdate<Transition> {
     var update = SketchUpdate<Transition>()
     // remove self-to-self matches
     let selfself = transitions.filter { transition in
@@ -236,6 +245,7 @@ internal final class Transitions: Sketch {
       if let idx = transitions.index(of: check) {
         transitions[idx].between = calculateMeanBetween(transitions[idx], check)
         transitions[idx].count += check.count
+        transitions[idx].created = max(check.created, transitions[idx].created)
         transitions[idx].lastObserved = max(check.lastObserved, transitions[idx].lastObserved)
         update.changed.insert(transitions[idx])
         update.merged = [(transitions[idx], transition)]
@@ -262,6 +272,7 @@ internal final class Transitions: Sketch {
       if let idx = transitions.index(of: check) {
         transitions[idx].between = calculateMeanBetween(transitions[idx], check)
         transitions[idx].count += check.count
+        transitions[idx].created = max(check.created, transitions[idx].created)
         transitions[idx].lastObserved = max(check.lastObserved, transitions[idx].lastObserved)
         update.changed.insert(transitions[idx])
         update.merged = [(transitions[idx], transition)]
@@ -273,6 +284,7 @@ internal final class Transitions: Sketch {
       transitions.remove(transition)
       update.removed.insert(transition)
     }
+
     return update.distinct()
   }
 
@@ -286,6 +298,7 @@ internal final class Transitions: Sketch {
           update.removed.insert(removed)
         }
       }
+
     return update
   }
 
@@ -307,19 +320,6 @@ internal final class Transitions: Sketch {
   }
 
   /**
-   Adds a transition
-
-   - Parameters:
-   - idA: the target state Id to merge into
-   - idB: the state Id that will be merged into idA
-
-   - Returns: Observable transition sketch update
-   */
-  func merge(_ stateA: String, with stateB: String) -> Observable<SketchUpdate<Transition>> {
-    return Observable.just(merge(stateA, with: stateB))
-  }
-
-  /**
    Get latest transitions by timestamp
 
    - Parameters:
@@ -328,7 +328,7 @@ internal final class Transitions: Sketch {
    - Returns: Observable transition sketch update
    */
   func getLatest(withDepth depth: Int = 1) -> [Transition] {
-    return Array(transitions.sorted(by: { $0.lastObserved > $1.lastObserved }).prefix(depth))
+    return Array(transitions.sorted(by: { $0.created > $1.created }).prefix(depth))
   }
 }
 

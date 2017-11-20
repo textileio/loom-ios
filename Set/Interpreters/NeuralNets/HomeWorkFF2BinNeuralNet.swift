@@ -23,12 +23,15 @@ internal final class HomeWorkFF2BinNeuralNet: NeuralNet, FeatureInterpreter, Int
 
   let state: Variable<(Value, Feature)?> = Variable(nil)
 
-  lazy private(set) var logs: Observable<SketchUpdate<InterpreterLog>> = self.latestLog.filterAndShare()
-  let latestLog: Variable<SketchUpdate<InterpreterLog>?> = Variable(nil)
-
-  convenience init(featureState: FeatureState) {
+  convenience init(realmMapper: RealmMapper, realmSyncer: RealmSyncer, featureState: FeatureState) {
     let configuration = HomeWorkFF2BinNeuralNetConfig()
-    self.init(featureState: featureState, configuration: configuration, name: "homeWorkFF2Bin", length: 2, version: 7)
+    self.init(realmMapper: realmMapper,
+              realmSyncer: realmSyncer,
+              featureState: featureState,
+              configuration: configuration,
+              name: "homeWorkFF2Bin",
+              length: 2,
+              version: 7)
   }
 
   func update() {

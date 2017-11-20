@@ -39,9 +39,9 @@ extension SetAPI {
     case .uploadContextEvents(let clientId, let userId, _):
       return "/applications/\(clientId)/users/\(userId)/recipes/events"
     case .getStreamData(let clientId, let userId, _, _, _):
-      return "/applications/\(clientId)/users/\(userId)/streams"
+      return "/applications/\(clientId)/users/\(userId)/stream"
     case .uploadStreamData(let clientId, let userId, _):
-      return "/applications/\(clientId)/users/\(userId)/streams"
+      return "/applications/\(clientId)/users/\(userId)/stream"
     case .uploadSyncActions(let clientId, let userId, _):
       return "/applications/\(clientId)/users/\(userId)/sketches"
     }

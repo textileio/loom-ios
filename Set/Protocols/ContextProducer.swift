@@ -3,15 +3,14 @@ import CoreLocation
 
 internal protocol ContextProducer: StateProducer where E: State, I == (T, Feature) {
   associatedtype T
-  func set(state: E?) -> Self
+  func set(state: E?)
   func reduce(input: I) -> Bool
 }
 
 extension ContextProducer {
 
-  func set(state: E?) -> Self {
+  func set(state: E?) {
     self.state.value = state
-    return self
   }
 }
 

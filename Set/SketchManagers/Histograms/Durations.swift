@@ -15,8 +15,18 @@ internal struct DurationsInput {
 
 /// Sketch of duration histograms for each state
 internal final class Durations: Histograms {
+  typealias T = DurationsInput
+  typealias C = Histogram
+  typealias CC = Bin
+
+  /// Optional DAO
+  let realmMapper: RealmMapper?
+
+  /// Container type
+  let type: Histogram.ContainerType
+
   /// Collection of duration histograms
-  var histograms: Set<Histogram>
+  var histograms: Set<Histogram> = []
   /**
    Initializes a new collection of durations histograms.
 
@@ -25,8 +35,13 @@ internal final class Durations: Histograms {
 
    - Returns: A sketch of duration histograms.
    */
-  init(histograms: Set<Histogram> = []) {
-    self.histograms = histograms
+  init(realmMapper: RealmMapper? = nil, type: Histogram.ContainerType) {
+    self.realmMapper = realmMapper
+    self.type = type
+    let histograms = realmMapper?.realm.objects(RealmHistogram.self)
+      .filter("type == %@", type.rawValue)
+      .map { Histogram(persisted: $0) } ?? []
+    self.histograms = Set(histograms)
   }
   
   /**
@@ -37,25 +52,22 @@ internal final class Durations: Histograms {
 
    - Returns: A tuple containing histogram sketch update and bin sketch update.
    */
-  func add(_ input: DurationsInput) -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) {
-    var update = SketchUpdate<Histogram>()
-    var binUpdates = [SketchUpdate<Bin>]()
+  func add(_ input: DurationsInput) {
+    guard input.type == type else {
+      return
+    }
+
     if let histogram = find(byAssociation: input.id) {
-      update.changed.insert(histogram)
       if let duration = input.duration {
-        binUpdates.append(histogram.add(duration))
+        _ = histogram.add(duration)
       }
     } else {
       let histogram = Histogram(association: input.id, kmax: 2, isGrowable: true, type: input.type)
       histograms.insert(histogram)
-      update.added.insert(histogram)
       if let duration = input.duration {
-        binUpdates.append(histogram.add(duration))
+        _ = histogram.add(duration)
       }
     }
-    var mergedBinUpdates =  SketchUpdate<Bin>()
-    mergedBinUpdates = SketchUpdate.merge(binUpdates)
-    return (update.distinct(), mergedBinUpdates.distinct())
   }
 
   /**

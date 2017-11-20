@@ -3,6 +3,7 @@ import Foundation
 internal protocol Histograms: SketchSketch {
   /// Collection of occurence histograms
   var histograms: Set<Histogram> { get set }
+  var realmMapper: RealmMapper? { get }
 }
 
 extension Histograms {
@@ -16,10 +17,9 @@ extension Histograms {
 
    - Returns: A tuple containing histogram sketch update and bin sketch update.
    */
-  mutating func merge(_ primaryId: String, withId: String, kmax: Int? = nil) -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) {
-    var update = SketchUpdate<Histogram>()
+  mutating func merge(_ primaryId: String, withId: String, kmax: Int? = nil) {
     guard let with = find(byAssociation: withId) else {
-      return (update, SketchUpdate<Bin>())
+      return
     }
 
     // This gets split out from the first guard
@@ -31,17 +31,15 @@ extension Histograms {
     if target == nil {
       let newHist = Histogram(association: primaryId, type: with.type)
       histograms.insert(newHist)
-      update.added.insert(newHist)
       target = newHist
     }
     guard let primary = target else {
-      return (update, SketchUpdate<Bin>())
+      return
     }
 
     if with.count == 0 { // Probably using sum here
       histograms.remove(with)
-      update.removed.insert(with)
-      return (update, SketchUpdate<Bin>())
+      return
     }
 
     var changedKeys = [Bin]()
@@ -62,12 +60,7 @@ extension Histograms {
 
     var binUpdates = primary.trim()
     changedKeys.forEach { binUpdates.changed.insert($0) }
-
-    update.merged.append((primary, with))
-    update.changed.insert(primary)
     histograms.remove(with)
-    update.removed.insert(with)
-    return (update.distinct(), binUpdates.distinct())
   }
 
   /**
@@ -78,19 +71,14 @@ extension Histograms {
    
    - Returns: A tuple containing histogram sketch update and bin sketch update.
    */
-  mutating func remove(byAssociation association: String) -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) {
-    var update = SketchUpdate<Histogram>()
-    var binUpdate = SketchUpdate<Bin>()
+  mutating func remove(byAssociation association: String) {
     if let gone = histograms.filter({$0.association == association}).first {
       // iterate backward through bins removing them
       for i in stride(from: gone.bins.count-1, through: 0, by: -1) {
-        binUpdate.removed.insert(gone.bins[i])
         gone.bins.remove(at: i)
       }
       histograms.remove(gone)
-      update.removed.insert(gone)
     }
-    return (update.distinct(), binUpdate.distinct())
   }
   
   /**

@@ -13,14 +13,6 @@ internal final class ContextMatch {
 internal final class ContextStateState: Updatable {
 
   private let instance: SetSDK
-  private let disposeBag: DisposeBag = DisposeBag()
-
-  lazy private(set) var collection: Observable<ContextStateCollection> = self.latestCollection
-    .asObservable()
-    .filter { $0 != nil }
-    .map { $0! }
-    .share()
-  let latestCollection: Variable<ContextStateCollection?> = Variable(nil)
 
   private let arrival: ArrivalContext
   private let earlyArrival: EarlyArrivalContext
@@ -71,62 +63,122 @@ internal final class ContextStateState: Updatable {
   private let onWifi: OnWifiContext
   private let pluggedIn: PluggedInContext
 
-  init(instance: SetSDK, collection: ContextStateCollection? = nil) {
+  private(set) var collection: ContextStateCollection?
+
+  init(instance: SetSDK) {
     self.instance = instance
 
-    arrival = ArrivalContext().set(state: collection?.arrival)
-    earlyArrival = EarlyArrivalContext().set(state: collection?.earlyArrival)
-    normalArrival = NormalArrivalContext().set(state: collection?.normalArrival)
-    lateArrival = LateArrivalContext().set(state: collection?.lateArrival)
-    arrivedAtRarely = ArrivedAtRarelyContext().set(state: collection?.arrivedAtRarely)
-    arrivedAtSometimes = ArrivedAtSometimesContext().set(state: collection?.arrivedAtSometimes)
-    arrivedAtOften = ArrivedAtOftenContext().set(state: collection?.arrivedAtOften)
+    arrival = ArrivalContext()
+    earlyArrival = EarlyArrivalContext()
+    normalArrival = NormalArrivalContext()
+    lateArrival = LateArrivalContext()
+    arrivedAtRarely = ArrivedAtRarelyContext()
+    arrivedAtSometimes = ArrivedAtSometimesContext()
+    arrivedAtOften = ArrivedAtOftenContext()
 
-    homeCycle = CycleContext(name: "homeCycleContext").set(state: collection?.homeCycle)
-    workCycle = CycleContext(name: "workCycleContext").set(state: collection?.workCycle)
+    homeCycle = CycleContext(name: "homeCycleContext")
+    workCycle = CycleContext(name: "workCycleContext")
 
-    departure = DepartureContext().set(state: collection?.departure)
-    earlyDeparture = EarlyDepartureContext().set(state: collection?.earlyDeparture)
-    normalDeparture = NormalDepartureContext().set(state: collection?.normalDeparture)
-    lateDeparture = LateDepartureContext().set(state: collection?.lateDeparture)
-    departedFromRarely = DepartedFromRarelyContext().set(state: collection?.departedFromRarely)
-    departedFromSometimes = DepartedFromSometimesContext().set(state: collection?.departedFromSometimes)
-    departedFromOften = DepartedFromOftenContext().set(state: collection?.departedFromOften)
+    departure = DepartureContext()
+    earlyDeparture = EarlyDepartureContext()
+    normalDeparture = NormalDepartureContext()
+    lateDeparture = LateDepartureContext()
+    departedFromRarely = DepartedFromRarelyContext()
+    departedFromSometimes = DepartedFromSometimesContext()
+    departedFromOften = DepartedFromOftenContext()
 
-    atPlace = AtPlaceContext().set(state: collection?.atPlace)
-    atPlaceEarly = AtPlaceEarlyContext().set(state: collection?.atPlaceEarly)
-    atPlaceNormalTime = AtPlaceNormalTimeContext().set(state: collection?.atPlaceNormalTime)
-    atPlaceLate = AtPlaceLateContext().set(state: collection?.atPlaceLate)
+    atPlace = AtPlaceContext()
+    atPlaceEarly = AtPlaceEarlyContext()
+    atPlaceNormalTime = AtPlaceNormalTimeContext()
+    atPlaceLate = AtPlaceLateContext()
 
-    atPlaceNormalDuration = AtPlaceNormalDurationContext().set(state: collection?.atPlaceNormalDuration)
-    atPlaceLonger = AtPlaceLongerContext().set(state: collection?.atPlaceLonger)
+    atPlaceNormalDuration = AtPlaceNormalDurationContext()
+    atPlaceLonger = AtPlaceLongerContext()
 
-    atPlaceRarely = AtPlaceRarelyContext().set(state: collection?.atPlaceRarely)
-    atPlaceSometimes = AtPlaceSometimesContext().set(state: collection?.atPlaceSometimes)
-    atPlaceOften = AtPlaceOftenContext().set(state: collection?.atPlaceOften)
+    atPlaceRarely = AtPlaceRarelyContext()
+    atPlaceSometimes = AtPlaceSometimesContext()
+    atPlaceOften = AtPlaceOftenContext()
 
-    onTrip = OnTripContext().set(state: collection?.onTrip)
+    onTrip = OnTripContext()
 
-    stationary = StationaryContext().set(state: collection?.stationary)
-    moving = MovingContext().set(state: collection?.moving)
-    walking = WalkingContext().set(state: collection?.walking)
-    running = RunningContext().set(state: collection?.running)
-    cycling = CyclingContext().set(state: collection?.cycling)
-    automotive = AutomotiveContext().set(state: collection?.automotive)
+    stationary = StationaryContext()
+    moving = MovingContext()
+    walking = WalkingContext()
+    running = RunningContext()
+    cycling = CyclingContext()
+    automotive = AutomotiveContext()
 
-    weekend = WeekendContext().set(state: collection?.weekend)
+    weekend = WeekendContext()
 
-    morning = MorningContext().set(state: collection?.morning)
-    afternoon = AfternoonContext().set(state: collection?.afternoon)
-    evening = EveningContext().set(state: collection?.evening)
-    night = NightContext().set(state: collection?.night)
+    morning = MorningContext()
+    afternoon = AfternoonContext()
+    evening = EveningContext()
+    night = NightContext()
 
-    foreground = ForegroundContext().set(state: collection?.foreground)
-    background = BackgroundContext().set(state: collection?.background)
+    foreground = ForegroundContext()
+    background = BackgroundContext()
 
-    pluggedIn = PluggedInContext().set(state: collection?.pluggedIn)
+    pluggedIn = PluggedInContext()
 
-    onWifi = OnWifiContext().set(state: collection?.onWifi)
+    onWifi = OnWifiContext()
+  }
+
+  func set(collection: ContextStateCollection) {
+    self.collection = collection
+
+    arrival.set(state: collection.arrival)
+    earlyArrival.set(state: collection.earlyArrival)
+    normalArrival.set(state: collection.normalArrival)
+    lateArrival.set(state: collection.lateArrival)
+    arrivedAtRarely.set(state: collection.arrivedAtRarely)
+    arrivedAtSometimes.set(state: collection.arrivedAtSometimes)
+    arrivedAtOften.set(state: collection.arrivedAtOften)
+
+    homeCycle.set(state: collection.homeCycle)
+    workCycle.set(state: collection.workCycle)
+
+    departure.set(state: collection.departure)
+    earlyDeparture.set(state: collection.earlyDeparture)
+    normalDeparture.set(state: collection.normalDeparture)
+    lateDeparture.set(state: collection.lateDeparture)
+    departedFromRarely.set(state: collection.departedFromRarely)
+    departedFromSometimes.set(state: collection.departedFromSometimes)
+    departedFromOften.set(state: collection.departedFromOften)
+
+    atPlace.set(state: collection.atPlace)
+    atPlaceEarly.set(state: collection.atPlaceEarly)
+    atPlaceNormalTime.set(state: collection.atPlaceNormalTime)
+    atPlaceLate.set(state: collection.atPlaceLate)
+
+    atPlaceNormalDuration.set(state: collection.atPlaceNormalDuration)
+    atPlaceLonger.set(state: collection.atPlaceLonger)
+
+    atPlaceRarely.set(state: collection.atPlaceRarely)
+    atPlaceSometimes.set(state: collection.atPlaceSometimes)
+    atPlaceOften.set(state: collection.atPlaceOften)
+
+    onTrip.set(state: collection.onTrip)
+
+    stationary.set(state: collection.stationary)
+    moving.set(state: collection.moving)
+    walking.set(state: collection.walking)
+    running.set(state: collection.running)
+    cycling.set(state: collection.cycling)
+    automotive.set(state: collection.automotive)
+
+    weekend.set(state: collection.weekend)
+
+    morning.set(state: collection.morning)
+    afternoon.set(state: collection.afternoon)
+    evening.set(state: collection.evening)
+    night.set(state: collection.night)
+
+    foreground.set(state: collection.foreground)
+    background.set(state: collection.background)
+
+    pluggedIn.set(state: collection.pluggedIn)
+
+    onWifi.set(state: collection.onWifi)
   }
 
   func update() {
@@ -186,54 +238,56 @@ internal final class ContextStateState: Updatable {
 
     onWifi.update(featureState.wifi.state)
 
-    latestCollection.value = toCollection()
+    toCollection()
+    if let collection = collection {
+      instance.realmMapper.write(collection)
+    }
   }
 
-  func toCollection() -> ContextStateCollection {
+  func toCollection() {
     // TODO: add non-tradition contexts here? e.g, optimized?
-    return ContextStateCollection(id: "context_state",
-                                  created: now,
-                                  arrival: arrival.state.value,
-                                  earlyArrival: earlyArrival.state.value,
-                                  normalArrival: normalArrival.state.value,
-                                  lateArrival: lateArrival.state.value,
-                                  arrivedAtRarely: arrivedAtRarely.state.value,
-                                  arrivedAtSometimes: arrivedAtSometimes.state.value,
-                                  arrivedAtOften: arrivedAtOften.state.value,
-                                  departure: departure.state.value,
-                                  earlyDeparture: earlyDeparture.state.value,
-                                  normalDeparture: normalDeparture.state.value,
-                                  lateDeparture: lateDeparture.state.value,
-                                  departedFromRarely: departedFromRarely.state.value,
-                                  departedFromSometimes: departedFromSometimes.state.value,
-                                  departedFromOften: departedFromOften.state.value,
-                                  atPlace: atPlace.state.value,
-                                  atPlaceEarly: atPlaceEarly.state.value,
-                                  atPlaceNormalTime: atPlaceNormalTime.state.value,
-                                  atPlaceLate: atPlaceLate.state.value,
-                                  atPlaceNormalDuration: atPlaceNormalDuration.state.value,
-                                  atPlaceLonger: atPlaceLonger.state.value,
-                                  atPlaceRarely: atPlaceRarely.state.value,
-                                  atPlaceSometimes: atPlaceSometimes.state.value,
-                                  atPlaceOften: atPlaceOften.state.value,
-                                  onTrip: onTrip.state.value,
-                                  homeCycle: homeCycle.state.value,
-                                  workCycle: workCycle.state.value,
-                                  onWifi: onWifi.state.value,
-                                  pluggedIn: pluggedIn.state.value,
-                                  stationary: stationary.state.value,
-                                  moving: moving.state.value,
-                                  walking: walking.state.value,
-                                  running: running.state.value,
-                                  cycling: cycling.state.value,
-                                  automotive: automotive.state.value,
-                                  weekend: weekend.state.value,
-                                  morning: morning.state.value,
-                                  afternoon: afternoon.state.value,
-                                  evening: evening.state.value,
-                                  night: night.state.value,
-                                  foreground: foreground.state.value,
-                                  background: background.state.value)
+    collection = ContextStateCollection(id: "context_state",
+                                        arrival: arrival.state.value,
+                                        earlyArrival: earlyArrival.state.value,
+                                        normalArrival: normalArrival.state.value,
+                                        lateArrival: lateArrival.state.value,
+                                        arrivedAtRarely: arrivedAtRarely.state.value,
+                                        arrivedAtSometimes: arrivedAtSometimes.state.value,
+                                        arrivedAtOften: arrivedAtOften.state.value,
+                                        departure: departure.state.value,
+                                        earlyDeparture: earlyDeparture.state.value,
+                                        normalDeparture: normalDeparture.state.value,
+                                        lateDeparture: lateDeparture.state.value,
+                                        departedFromRarely: departedFromRarely.state.value,
+                                        departedFromSometimes: departedFromSometimes.state.value,
+                                        departedFromOften: departedFromOften.state.value,
+                                        atPlace: atPlace.state.value,
+                                        atPlaceEarly: atPlaceEarly.state.value,
+                                        atPlaceNormalTime: atPlaceNormalTime.state.value,
+                                        atPlaceLate: atPlaceLate.state.value,
+                                        atPlaceNormalDuration: atPlaceNormalDuration.state.value,
+                                        atPlaceLonger: atPlaceLonger.state.value,
+                                        atPlaceRarely: atPlaceRarely.state.value,
+                                        atPlaceSometimes: atPlaceSometimes.state.value,
+                                        atPlaceOften: atPlaceOften.state.value,
+                                        onTrip: onTrip.state.value,
+                                        homeCycle: homeCycle.state.value,
+                                        workCycle: workCycle.state.value,
+                                        onWifi: onWifi.state.value,
+                                        pluggedIn: pluggedIn.state.value,
+                                        stationary: stationary.state.value,
+                                        moving: moving.state.value,
+                                        walking: walking.state.value,
+                                        running: running.state.value,
+                                        cycling: cycling.state.value,
+                                        automotive: automotive.state.value,
+                                        weekend: weekend.state.value,
+                                        morning: morning.state.value,
+                                        afternoon: afternoon.state.value,
+                                        evening: evening.state.value,
+                                        night: night.state.value,
+                                        foreground: foreground.state.value,
+                                        background: background.state.value)
   }
 
   func match(context: Context) -> ContextMatch {

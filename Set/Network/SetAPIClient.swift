@@ -19,7 +19,7 @@ internal final class SetAPIClient {
         TokenData.instance.set(token: token, forScope: .client)
       })
   }
-  
+
   func registerUser() -> Observable<Token> {
     return configuration.network.request(.registerUser(clientId: configuration.clientId, userId: configuration.userId))
       .filterSuccessfulStatusCodes()
@@ -28,7 +28,7 @@ internal final class SetAPIClient {
         TokenData.instance.set(token: token, forScope: .user)
       })
   }
-  
+
   func createUser() -> Observable<Token> {
     return configuration.network.request(.createUser(clientId: configuration.clientId))
       .filterSuccessfulStatusCodes()
@@ -38,12 +38,12 @@ internal final class SetAPIClient {
       })
   }
 
-  func updateUserInfo(deviceToken: String?, userName: String?) -> Observable<Void> {
+  func updateUserInfo(deviceToken: String? = nil, userName: String? = nil) -> Observable<Void> {
     return configuration.network.request(.updateUserInfo(clientId: configuration.clientId, userId: configuration.userId, deviceToken: deviceToken, userName: userName))
       .filterSuccessfulStatusCodes()
       .map { _ in return }
   }
-  
+
   func refreshToken(_ token: Token, forScope scope: TokenScope) -> Observable<Token> {
     return configuration.network.request(.refreshToken(expiredToken: token.accessToken, refreshToken: token.refreshToken))
       .filterSuccessfulStatusCodes()
@@ -88,85 +88,22 @@ internal final class SetAPIClient {
       .mapJSON()
       .map { data -> StreamRequest in
         guard let json = data as? [String: Any],
-              let applicationStatesJSON = json["applicationStates"] as? [Any],
-              let batteryStatesJSON = json["batteryStates"] as? [Any],
-              let gpsEventsJSON = json["gpsEvents"] as? [Any],
-              let wifiEventsJSON = json["wifiEvents"] as? [Any],
-              let activityRecordsJSON = json["activityRecords"] as? [Any] else {
+              let ticksJSON = json["ticks"] as? [[String : Any]] else {
           return StreamRequest()
         }
-        /* We have some duplicate data on the server, so we'll reduce it out of each of these.
-         The data comes from the server already sorted */
-        let applicationStates: [ApplicationState] = applicationStatesJSON
-          .flatMap { data in
-            return ApplicationState(json: data as? [String : Any])
+        var ticks: [Tick] = []
+        for tickJSON in ticksJSON {
+          guard let id = tickJSON["id"] as? String,
+                let timestamp = (tickJSON["timestamp"] as? Int).flatMap({
+                  Date(millisecondsSince1970: $0)
+                }),
+                let tickData = tickJSON["data"] as? [String : Any],
+                let tick = Tick(id: id, created: timestamp, json: tickData) else {
+            continue
           }
-          .reduce([]) { results, state in
-            var states = results
-            let last = states.last
-            if last?.id != state.id && last?.timestamp != state.timestamp {
-              states.append(state)
-            }
-            return states
-          }
-        let batteryStates: [BatteryState] = batteryStatesJSON
-          .flatMap { data in
-            return BatteryState(json: data as? [String : Any])
-          }
-          .reduce([]) { results, state in
-            var states = results
-            let last = states.last
-            if last?.id != state.id && last?.timestamp != state.timestamp {
-              states.append(state)
-            }
-            return states
+          ticks.append(tick)
         }
-        let gpsEvents: [Point] = gpsEventsJSON
-          .flatMap { data in
-            return Point(json: data as? [String : Any])
-          }
-          .reduce([]) { results, point -> [Point] in
-            var points = results
-            let last = points.last
-            if last?.id != point.id {
-              if last?.recordTime == point.recordTime && last?.type != point.type {
-                points.append(point)
-              } else if last?.recordTime != point.recordTime {
-                points.append(point)
-              }
-            }
-            return points
-          }
-        let wifiEvents: [WifiVisitsEvent] = wifiEventsJSON
-          .flatMap { data in
-            return WifiVisitsEvent(json: data as? [String : Any])
-          }
-          .reduce([]) { results, event in
-            var events = results
-            let last = events.last
-            if last?.id != event.id && last?.action.primaryTimestamp != event.action.primaryTimestamp {
-              events.append(event)
-            }
-            return events
-        }
-        let activityRecords: [ActivityRecord] = activityRecordsJSON
-          .flatMap { data in
-            return ActivityRecord(json: data as? [String : Any])
-          }
-          .reduce([]) { results, record in
-            var records = results
-            let last = records.last
-            if last?.id != record.id && last?.timestamp != record.timestamp {
-              records.append(record)
-            }
-            return records
-        }
-
-        return StreamRequest(applicationStates: applicationStates,
-                             batteryStates: batteryStates,
-                             gpsEvents: gpsEvents,
-                             wifiEvents: wifiEvents,
-                             activityRecords: activityRecords)
+        return StreamRequest(ticks: ticks)
       }
   }
 

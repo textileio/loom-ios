@@ -20,32 +20,27 @@ internal class NeuralNet: FeatureConfiguration {
   let header: [String]
   let version: Int
 
+  let realmMapper: RealmMapper
+  let realmSyncer: RealmSyncer
   let featureState: FeatureState
 
-  let realm: Realm?
   let model: Sequential
   let optimizer: Optimizer!
   let configuration: NeuralNetConfiguration
 
-  lazy private(set) var layerData: Observable<LayerData> = self.latestLayerData
-    .asObservable()
-    .filter { $0 != nil }
-    .map { $0! }
-    .share()
-  let latestLayerData: Variable<LayerData?> = Variable(nil)
-
-  lazy private(set) var optimizerData: Observable<OptimizerData> = self.latestOptimizerData
-    .asObservable()
-    .filter { $0 != nil }
-    .map { $0! }
-    .share()
-  let latestOptimizerData: Variable<OptimizerData?> = Variable(nil)
-
-  init(realm: Realm? = nil, featureState: FeatureState, configuration: NeuralNetConfiguration, name: String, length: Int, version: Int, optimizer: Optimizer? = nil) {
+  init(realmMapper: RealmMapper,
+       realmSyncer: RealmSyncer,
+       featureState: FeatureState,
+       configuration: NeuralNetConfiguration,
+       name: String,
+       length: Int,
+       version: Int,
+       optimizer: Optimizer? = nil) {
     guard configuration.layers.count > 0 else {
       fatalError("Net missing layers")
     }
-    self.realm = realm
+    self.realmMapper = realmMapper
+    self.realmSyncer = realmSyncer
     self.featureState = featureState
     self.configuration = configuration
     self.name = name
@@ -59,7 +54,7 @@ internal class NeuralNet: FeatureConfiguration {
 
     // Load persisted optimizer data
     if let optimizer = optimizer,
-       let optimizerData: OptimizerData = realm?.objects(RealmOptimizerData.self)
+       let optimizerData: OptimizerData = realmMapper.realm.objects(RealmOptimizerData.self)
         .filter("name == %@", name)
         .map({ OptimizerData(persisted: $0)}).first {
       let cache: [[Matrix<Double>]] = optimizerData.version == version ? optimizerData.cache.map {
@@ -69,9 +64,9 @@ internal class NeuralNet: FeatureConfiguration {
     }
 
     // Load persisted layer data
-    let layerData: [LayerData] = realm?.objects(RealmLayerData.self)
+    let layerData: [LayerData] = realmMapper.realm.objects(RealmLayerData.self)
       .filter("name == %@", name)
-      .map { LayerData(persisted: $0) } ?? []
+      .map { LayerData(persisted: $0) }
     for (i, layer) in configuration.layers.enumerated() {
       if let data = layerData.first(where: { $0.order == i }) {
         let weights = data.version == version ? data.weights.map {
@@ -92,12 +87,14 @@ internal class NeuralNet: FeatureConfiguration {
 
       // Update stored optimizer data
       let cache = optimizer.cache.map { $0.map { NeuralNetUtils.doubles(fromMatrix: $0) } }
-      latestOptimizerData.value = OptimizerData(name: name, iterations: optimizer.iterations, cache: cache, version: version)
+      let optimizerData = OptimizerData(name: name, iterations: optimizer.iterations, cache: cache, version: version)
+      realmMapper.write(optimizerData)
 
       // Update stored layer data
       for (i, layer) in model.layers.enumerated() {
         let weights = layer.weights.map { NeuralNetUtils.doubles(fromMatrix: $0) }
-        latestLayerData.value = LayerData(name: name, id: layer.id, weights: weights, order: i, version: version)
+        let layerData = LayerData(name: name, id: layer.id, weights: weights, order: i, version: version)
+        realmMapper.write(layerData)
       }
     }
   }

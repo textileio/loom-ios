@@ -1,11 +1,11 @@
 import Foundation
 
-internal struct WifiTripSummary: CustomStringConvertible, TripSummarizable {
-  let previousDwell: WifiDwellSummary?
+internal final class WifiTripSummary: CustomStringConvertible, TripSummarizable {
   let beginTimestamp: Date
-  let beginLocation: WifiLocation
+  var beginLocation: WifiLocation
   let endTimestamp: Date
-  let endLocation: WifiLocation
+  var endLocation: WifiLocation
+  var previousDwell: WifiDwellSummary?
 
   var tripDuration: TimeInterval {
     return endTimestamp.timeIntervalSince(beginTimestamp)
@@ -18,11 +18,19 @@ internal struct WifiTripSummary: CustomStringConvertible, TripSummarizable {
   var summary: TripSummary {
     return TripSummary(leftId: beginLocation.id, dwellDuration: previousDwell?.duration, dwellEndTimestamp: previousDwell?.endTimestamp, dwellBeginTimestamp: previousDwell?.beginTimestamp, rightId: endLocation.id, rightStart: endTimestamp, tripDuration: tripDuration)
   }
+
+  init(beginTimestamp: Date, beginLocation: WifiLocation, endTimestamp: Date, endLocation: WifiLocation, previousDwell: WifiDwellSummary?) {
+    self.previousDwell = previousDwell
+    self.beginTimestamp = beginTimestamp
+    self.beginLocation = beginLocation
+    self.endTimestamp = endTimestamp
+    self.endLocation = endLocation
+  }
 }
 
-internal struct WifiDwellSummary: CustomStringConvertible, DwellSummarizable {
+internal final class WifiDwellSummary: CustomStringConvertible, DwellSummarizable {
   let beginTimestamp: Date
-  let location: WifiLocation
+  var location: WifiLocation
   let endTimestamp: Date
 
   var duration: TimeInterval {
@@ -35,6 +43,12 @@ internal struct WifiDwellSummary: CustomStringConvertible, DwellSummarizable {
 
   var summary: DwellSummary {
     return DwellSummary(beginTimestamp: beginTimestamp, placeId: location.id, endTimestamp: endTimestamp, duration: duration)
+  }
+
+  init(beginTimestamp: Date, location: WifiLocation, endTimestamp: Date) {
+    self.beginTimestamp = beginTimestamp
+    self.location = location
+    self.endTimestamp = endTimestamp
   }
 }
 
@@ -80,65 +94,53 @@ internal final class WifiLocationState {
     }
   }
 
+  let realmMapper: RealmMapper?
   let currentState: Variable<WifiLocationState.WifiState> = Variable(.unknown)
-  let completedTrip: Variable<WifiTripSummary?> = Variable(nil)
-  let completedDwell: Variable<WifiDwellSummary?> = Variable(nil)
 
-  lazy private(set) var completedTrips: Observable<WifiTripSummary> = self.completedTrip
-    .asObservable()
-    .filter { $0 != nil }
-    .map { $0! }
-
-  lazy private(set) var completedDwells: Observable<WifiDwellSummary> = self.completedDwell
-    .asObservable()
-    .filter { $0 != nil }
-    .map { $0! }
-
-  init(state: WifiLocationState.WifiState) {
-    self.currentState.value = state
+  init(realmMapper: RealmMapper? = nil) {
+    self.realmMapper = realmMapper
+    let state = realmMapper?.realm.object(ofType: RealmWifiState.self, forPrimaryKey: RealmWifiState.keyValue)
+      .flatMap({ WifiLocationState.WifiState(persisted: $0) })
+    currentState.value = state ?? .unknown
   }
 
-  func update(withEvent event: WifiVisitsEvent, onWifi wifi: WifiLocation) {
+  func update(withEvent event: WifiVisitEvent, onWifi wifi: WifiLocation) {
     switch event.action {
     case .arrive(let arrivalTime):
       // If were were already at a place and it is the same as the new arrival, ignore the new arrival
       if case .place(let existingPlace, _, _) = currentState.value, existingPlace.id == wifi.id {
         return
       }
+      SetSDK.instance.notifier.displayNotification(title: "Arrived (wifi)", body: wifi.ssid)
 
       // Check if we were on a trip and create a transition if so
       var tripSummary: WifiTripSummary?
       if case .trip(let begin, let beginLocation, let dwellSummary) = currentState.value {
 
         // Create new trip summary
-        tripSummary = WifiTripSummary(
-          previousDwell: dwellSummary,
-          beginTimestamp: begin,
-          beginLocation: beginLocation,
-          endTimestamp: arrivalTime,
-          endLocation: wifi
-        )
-
-        // Finally, update current trip summary
-        completedTrip.value = tripSummary!
+        tripSummary = WifiTripSummary(beginTimestamp: begin,
+                                      beginLocation: beginLocation,
+                                      endTimestamp: arrivalTime,
+                                      endLocation: wifi,
+                                      previousDwell: dwellSummary)
+        SetSDK.instance.notifier.displayNotification(title: "Wifi Trip Summary", body: tripSummary!.description)
       }
-      SetSDK.instance.notifier.displayNotification(title: "Wifi Arrival", body: wifi.ssid)
+
       currentState.value = .place(location: wifi, begin: arrivalTime, tripSummary: tripSummary)
+
     case .depart(_, let departureTime):
       // If we somehow get another departure for a trip we're already on, ignore the new departure
       if case .trip(_, let existingLocation, _) = currentState.value, existingLocation.id == wifi.id {
         return
       }
+      SetSDK.instance.notifier.displayNotification(title: "Departed (wifi)", body: wifi.ssid)
 
       // If we were dwelling and our departure is from the same place as we were dwelling, create a dwell summary
       var dwellSummary: WifiDwellSummary?
       if case .place(let dwellingLocation, let begin, _) = currentState.value, dwellingLocation.id == wifi.id {
-        dwellSummary = WifiDwellSummary(
-          beginTimestamp: begin,
-          location: dwellingLocation,
-          endTimestamp: departureTime
-        )
-        completedDwell.value = dwellSummary!
+        dwellSummary = WifiDwellSummary(beginTimestamp: begin,
+                                        location: dwellingLocation,
+                                        endTimestamp: departureTime)
         SetSDK.instance.notifier.displayNotification(title: "Wifi Dwell Summary", body: dwellSummary!.description)
       }
 
@@ -146,21 +148,57 @@ internal final class WifiLocationState {
     }
   }
 
-  // We'll leave the completed trip and dwell states alone for now. Anyone interested in
-  // that data has already consumed it by now, and should handle cluster removals and merges on their own.
-  func handleMerge(_ merged: SketchUpdate<WifiLocation>.MergedItems) {
-    if case .place(let currentLocation, let currentBegin, let currentTripSummary) = currentState.value, currentLocation.id == merged.removed.id {
-      currentState.value = .place(location: merged.updated, begin: currentBegin, tripSummary: currentTripSummary)
-    } else if case .trip(let begin, let from, let dwellSummary) = currentState.value, from.id == merged.removed.id {
-      currentState.value = .trip(begin: begin, from: merged.updated, dwellSummary: dwellSummary)
+  func handle(merged: SketchUpdate<WifiLocation>.MergedItems) {
+
+    if case .place(let location, let begin, let tripSummary) = currentState.value {
+      if tripSummary?.previousDwell?.location.id == merged.removed.id {
+        tripSummary?.previousDwell?.location = merged.updated
+      }
+      if tripSummary?.beginLocation.id == merged.removed.id {
+        tripSummary?.beginLocation = merged.updated
+      }
+      if tripSummary?.endLocation.id == merged.removed.id {
+        tripSummary?.endLocation = merged.updated
+      }
+      if location.id == merged.removed.id {
+        currentState.value = .place(location: merged.updated, begin: begin, tripSummary: tripSummary)
+      }
+    }
+
+    if case .trip(let begin, let from, let dwellSummary) = currentState.value {
+      if dwellSummary?.location.id == merged.removed.id {
+        dwellSummary?.location = merged.updated
+      }
+      if from.id == merged.removed.id {
+        currentState.value = .trip(begin: begin, from: merged.updated, dwellSummary: dwellSummary)
+      }
     }
   }
 
-  func handleRemove(location: WifiLocation) {
-    if case .place(let currentPlace, _, _) = currentState.value, currentPlace.id == location.id {
-      currentState.value = .unknown
-    } else if case .trip(_, let from, _) = currentState.value, from.id == location.id {
-      currentState.value = .unknown
+  func handle(removed: WifiLocation) {
+
+    if case .place(let location, let begin, let tripSummary) = currentState.value {
+      if tripSummary?.previousDwell?.location.id == removed.id {
+        tripSummary?.previousDwell = nil
+      }
+      if tripSummary?.beginLocation.id == removed.id {
+        currentState.value = .place(location: location, begin: begin, tripSummary: nil)
+      }
+      if tripSummary?.endLocation.id == removed.id {
+        currentState.value = .place(location: location, begin: begin, tripSummary: nil)
+      }
+      if location.id == removed.id {
+        currentState.value = .unknown
+      }
+    }
+
+    if case .trip(let begin, let from, let dwellSummary) = currentState.value {
+      if dwellSummary?.location.id == removed.id {
+        currentState.value = .trip(begin: begin, from: from, dwellSummary: nil)
+      }
+      if from.id == removed.id {
+        currentState.value = .unknown
+      }
     }
   }
 }

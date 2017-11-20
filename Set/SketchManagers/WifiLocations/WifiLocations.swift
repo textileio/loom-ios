@@ -1,69 +1,81 @@
 import Foundation
 
 internal final class WifiLocations: Sketch {
+  typealias T = WifiLocation
+  typealias C = WifiLocation
 
+  /// Optional DAO
+  let realmMapper: RealmMapper?
   /// String identifier
   var id: String
+  /// Collection of occurence histograms
+  var wifiLocations: Set<WifiLocation> = []
   /// For Hashable
   var hashValue: Int {
     return id.hashValue
   }
 
-  /// Collection of occurence histograms
-  var wifiLocations: Set<WifiLocation>
-
-  init(wifiLocations: Set<WifiLocation> = []) {
+  init(realmMapper: RealmMapper? = nil) {
     self.id = UUID().uuidString
-    self.wifiLocations = wifiLocations
+    self.realmMapper = realmMapper
+    let wifiLocations = realmMapper?.realm.objects(RealmWifiLocation.self).map { WifiLocation(persisted: $0) } ?? []
+    self.wifiLocations = Set(wifiLocations)
   }
 
-  // Helper function to merge WifiRecord and Cluster Association into a WifiLocation
-//  func add(_ input: WifiRecord, clusterId: String?) -> SketchUpdate<WifiLocation> {
-//    let location = WifiLocation(bssid: input.bssid, ssid: input.ssid, recordDate: input.recordDate, clusterId: clusterId)
-//    return self.add(location)
-//  }
+  func add(event: WifiVisitEvent) -> SketchUpdate<WifiLocation> {
+    guard case .arrive(let time) = event.action else {
+      return SketchUpdate()
+    }
+    let location = WifiLocation(bssid: event.bssid, ssid: event.ssid, timestamp: time, clusterId: nil)
+    return add(location)
+  }
 
   func add(record: WifiRecord) -> SketchUpdate<WifiLocation> {
-    let location = WifiLocation(bssid: record.bssid, ssid: record.ssid, recordDate: record.recordDate, clusterId: nil)
-    return self.add(location)
+    let location = WifiLocation(bssid: record.bssid, ssid: record.ssid, timestamp: record.timestamp, clusterId: nil)
+    return add(location)
   }
 
   func add(_ input: WifiLocation) -> SketchUpdate<WifiLocation> {
     var update = SketchUpdate<WifiLocation>()
 
     if let exists = find(byBSSID: input.bssid), let idx = wifiLocations.index(of: exists) {
-      wifiLocations[idx].recordDate = input.recordDate
+      wifiLocations[idx].timestamp = input.timestamp
       update.changed.insert(wifiLocations[idx])
     } else {
       // ADD
       wifiLocations.insert(input)
       update.added.insert(input)
     }
+
     return update.distinct()
   }
 
-  func pair(first: WifiRecord, second: WifiRecord) -> SketchUpdate<WifiLocation> {
+  func pair(records: (WifiRecord, WifiRecord)?) -> SketchUpdate<WifiLocation> {
     var update = SketchUpdate<WifiLocation>()
-    guard
-      let first = find(byBSSID: first.bssid),
-      let second = find(byBSSID: second.bssid),
-      second.id != first.id, // already recorded
-      (first.clusterId == nil || second.clusterId == nil) // always defer to location
-      else { return update }
+    guard let records = records else {
+      return update
+    }
+    guard let first = find(byBSSID: records.0.bssid),
+          let second = find(byBSSID: records.1.bssid),
+          second.id != first.id, // already recorded
+          (first.clusterId == nil || second.clusterId == nil) else { // always defer to location
+      return update
+    }
 
     let parent = second.clusterId != nil ? second : first
     let childCandidate = second.clusterId != nil ? first : second
 
     for child in wifiLocations.filter({ $0.id == childCandidate.id && $0.clusterId == nil }) {
       // migrate the child to having an id of the parent's id
-      let newLocation = WifiLocation(bssid: child.bssid, ssid: child.ssid, recordDate: child.recordDate, clusterId: parent.clusterId, id: parent.id)
+      let newLocation = WifiLocation(bssid: child.bssid, ssid: child.ssid, timestamp: child.timestamp, clusterId: parent.clusterId, id: parent.id)
       update.added.insert(newLocation)
       update.merged.append((newLocation, child))
       wifiLocations.remove(child)
       update.removed.insert(child)
       wifiLocations.insert(newLocation)
     }
-    return update
+
+    return update.distinct()
   }
 
   /// Merge WifiLocations by primary IDs. The only thing that causes merges are cluster merges
@@ -83,16 +95,15 @@ internal final class WifiLocations: Sketch {
       update.merged.append((primary, with))
       update.removed.insert(with)
       wifiLocations.remove(with)
-
-    }
-    else if let with = with, primary == nil {
-      let new = WifiLocation(bssid: with.bssid, ssid: with.ssid, recordDate: with.recordDate, clusterId: primaryId)
+    } else if let with = with, primary == nil {
+      let new = WifiLocation(bssid: with.bssid, ssid: with.ssid, timestamp: with.timestamp, clusterId: primaryId)
       /// location updates handle everything downstream, so just deal with it ourselves
       wifiLocations.insert(new)
       update.merged.insert((new, with), at: 0)
       update.removed.insert(with)
       wifiLocations.remove(with)
     }
+
     return update.distinct()
   }
 
@@ -103,12 +114,15 @@ internal final class WifiLocations: Sketch {
   ///
   /// - Parameters:
   ///   - cluster: The ID (or predicted parent) of the latest Cluster observed
-  ///   - wifi: The latest bssid etc info of a connected wifi
+  ///   - record: The latest bssid etc info of a connected wifi
   /// - Returns: SketchUpdate<WifiLocation>
-  func add(clusterId: String, wifi: WifiRecord) -> SketchUpdate<WifiLocation> {
+  func add(clusterId: String, record: WifiRecord) -> SketchUpdate<WifiLocation> {
     var update = SketchUpdate<WifiLocation>()
-    if let exists = find(byBSSID: wifi.bssid), let idx = wifiLocations.index(of: exists) {
-      let replacement = WifiLocation(bssid: exists.bssid, ssid: exists.ssid, recordDate: exists.recordDate, clusterId: clusterId)
+    if let exists = find(byBSSID: record.bssid), wifiLocations.index(of: exists) != nil {
+      let replacement = WifiLocation(bssid: exists.bssid,
+                                     ssid: exists.ssid,
+                                     timestamp: exists.timestamp,
+                                     clusterId: clusterId)
       if exists.clusterId != nil, exists.clusterId != clusterId {
         // We've seen this wifi at a different location in the past that still exists. For now, we'll just move it
         // Example, you move apartments and bring your router
@@ -125,8 +139,9 @@ internal final class WifiLocations: Sketch {
         wifiLocations.insert(replacement)
       }
     } else {
-      return self.add(record: wifi)
+      return add(record: record)
     }
+
     return update.distinct()
   }
 
@@ -136,6 +151,7 @@ internal final class WifiLocations: Sketch {
       wifiLocations.remove(gone)
       update.removed.insert(gone)
     }
+
     return update.distinct()
   }
 

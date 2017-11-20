@@ -1,6 +1,11 @@
 import Foundation
 
 internal final class Cycles: Sketch {
+  typealias T = TripSummary
+  typealias C = Cycle
+
+  /// Optional DAO
+  let realmMapper: RealmMapper?
 
   /// String identifier
   var id: String
@@ -8,56 +13,55 @@ internal final class Cycles: Sketch {
   /// String identifier of Start/End place id
   var initialAssociation: String?
 
+  /// Collection of Label
+  var cycles: Set<Cycle> = []
+
   /// For Hashable
   var hashValue: Int {
     return id.hashValue
   }
-
-  /// Collection of Label
-  var cycles: Set<Cycle>
 
   /// Spin up a new Cyles manager
   ///
   /// - Parameters:
   ///   - initialAssociation: an optional known start/end state Id. This can be set later, but until it is set, no new cycles will be recorded.
   ///   - cycles: any known cycles
-  init(id: String = UUID().uuidString, initialAssociation: String? = nil, cycles: Set<Cycle> = []) {
+  init(realmMapper: RealmMapper? = nil, id: String = UUID().uuidString, initialAssociation: String? = nil) {
+    self.realmMapper = realmMapper
     self.id = id
     self.initialAssociation = initialAssociation
-    self.cycles = cycles
+    let cycles: [Cycle] = realmMapper?.realm.objects(RealmCycle.self)
+      .filter("association == %@", id)
+      .map { Cycle(persisted: $0) } ?? []
+    self.cycles = Set(cycles)
   }
 
   /// Updates Cycle's knowledge of which state is the start and end state for every cycle. It wont delete previously completed cyles from a different start end, but it will drop the partial cycle if it doesn't start from the right place.
   ///
   /// - Parameter initialAssociation: The new start/end state ID
   /// - Returns: A SketchUpdate
-  func setInitialAssociation(initialAssociation: String? = nil) -> SketchUpdate<Cycle> {
+  func setInitialAssociation(initialAssociation: String? = nil) {
     guard self.initialAssociation != initialAssociation else {
-      return SketchUpdate<Cycle>()
+      return
     }
-    var update = SketchUpdate<Cycle>()
     // Drop any incomplete cycle IF it didn't start from the correct place
     if let incomplete = getIncomplete(), incomplete.initialAssociation != initialAssociation {
       cycles.remove(incomplete)
-      update.removed.insert(incomplete)
     }
     self.initialAssociation = initialAssociation
-    return update.distinct()
   }
 
   /// Starts a new partial cycle from the initialAssociation
   ///
   /// - Parameter input: The initial TripSummary out of initialAssociation
   /// - Returns: A SketchUpdate
-  internal func startFromInitialAssociation(_ input: TripSummary) -> SketchUpdate<Cycle> {
-    var update = SketchUpdate<Cycle>()
+  internal func startFromInitialAssociation(_ input: TripSummary) {
     guard let initialAssociation = initialAssociation else {
-      return update
+      return
     }
     // Drop any incomplete cycle
     if let incomplete = getIncomplete() {
       cycles.remove(incomplete)
-      update.removed.insert(incomplete)
     }
 
     // Create a new incomplete transition to work from
@@ -68,33 +72,29 @@ internal final class Cycles: Sketch {
 
     // add it to our cyles
     cycles.insert(newCycle)
-
-    // send it off as an addition
-    update.added.insert(newCycle)
-    return update.distinct()
   }
 
   /// The Sketch Add method
   ///
   /// - Parameter input: The latest Transition
   /// - Returns: A SketchUpdate
-  func add(_ input: TripSummary) -> SketchUpdate<Cycle> {
-    var update = SketchUpdate<Cycle>()
+  func add(_ input: TripSummary) {
     guard let initialAssociation = initialAssociation, input.leftId != input.rightId else {
-      return update.distinct()
+      return
     }
 
     // check to see if input starts from our initialAssociation
     if input.leftId == initialAssociation {
-      return startFromInitialAssociation(input)
+      startFromInitialAssociation(input)
+      return
     }
 
     // check to see if we have a working cycle to continue
     if let incomplete = getIncomplete() {
       guard incomplete.rightMostId != input.rightId else {
         // indicates we missed a step, but don't want to throw out the whole cycle (allows a bandaid...)
-        // with a lot more date, we should evaluate if this guard should remain or just be removed
-        return update.distinct()
+        // with a lot more data, we should evaluate if this guard should remain or just be removed
+        return
       }
 
       guard
@@ -105,8 +105,7 @@ internal final class Cycles: Sketch {
       else {
         // if we missed transistions, just drop the cycle
         cycles.remove(incomplete)
-        update.removed.insert(incomplete)
-        return update.distinct()
+        return
       }
 
       // insert it into our cycle
@@ -117,28 +116,22 @@ internal final class Cycles: Sketch {
         incomplete.closed = true
 
         // check that it isn't a duplicate cycle
-        for cycle in cycles where
-          cycle.id != incomplete.id &&
+        for cycle in cycles where cycle.id != incomplete.id &&
           cycle.states.count == incomplete.states.count &&
           cycle.sequenceId == incomplete.sequenceId {
-            // it is a duplicate, so remove it, and increment the count on the existing
-            cycle.observations += 1
-            cycle.weekends = true ? incomplete.weekends : cycle.weekends
-            cycle.weekdays = true ? incomplete.weekdays : cycle.weekdays
-            cycle.updated = incomplete.updated
-            cycles.update(with: cycle)
-            cycles.remove(incomplete)
-            update.changed.insert(cycle)
-            update.merged.insert((updated: cycle, removed: incomplete), at: 0)
-            update.removed.insert(incomplete)
-            return update.distinct()
+          // it is a duplicate, so remove it, and increment the count on the existing
+          cycle.observations += 1
+          cycle.weekends = true ? incomplete.weekends : cycle.weekends
+          cycle.weekdays = true ? incomplete.weekdays : cycle.weekdays
+          cycle.updated = incomplete.updated
+          cycles.update(with: cycle)
+          cycles.remove(incomplete)
+          return
         }
       }
 
       cycles.update(with: incomplete)
-      update.changed.insert(incomplete)
     }
-    return update.distinct()
   }
 
   /// Merges based on associationId of cluster merges
@@ -147,7 +140,7 @@ internal final class Cycles: Sketch {
   ///   - primaryId: The ID that will remain the same
   ///   - withId: The ID that will be merged into primaryId
   /// - Returns: A SketchUpdate
-  func merge(_ primaryId: String, withId: String) -> SketchUpdate<Cycle> {
+  func merge(_ primaryId: String, withId: String) {
     var updatesStaging = [Cycle]()
     // update our global initial state if necessary
     if self.initialAssociation == withId {
@@ -189,14 +182,14 @@ internal final class Cycles: Sketch {
       updatesStaging.append(cycle)
     }
 
-    return combineDuplicateCycles(updatedCycles: updatesStaging)
+    combineDuplicateCycles(updatedCycles: updatesStaging)
   }
 
   /// Removes a state from all cycles
   ///
   /// - Parameter association: The state id to remove
   /// - Returns: A SketchUpdate
-  func remove(byAssociation association: String) -> SketchUpdate<Cycle> {
+  func remove(byAssociation association: String) {
     var updatesStaging = [Cycle]()
     // check first to see if there are any to update
     for cycle in cycles.filter({ $0.states.contains(association)}) {
@@ -218,22 +211,19 @@ internal final class Cycles: Sketch {
       updatesStaging.append(cycle)
     }
 
-    return combineDuplicateCycles(updatedCycles: updatesStaging)
-
+    combineDuplicateCycles(updatedCycles: updatesStaging)
   }
 
   /// Handles merging two cycles with the same sequences
   ///
   /// - Parameter updatedCycles: an ordered list of potential cycles containing sequential duplicates
   /// - Returns: a SketchUpdate
-  func combineDuplicateCycles(updatedCycles: [Cycle]) -> SketchUpdate<Cycle> {
-    var update = SketchUpdate<Cycle>()
+  func combineDuplicateCycles(updatedCycles: [Cycle]) {
     var staging = updatedCycles
     // check to see if any of our tidy updated cycles arleady existed
     for (index, cycle) in staging.enumerated() {
       // the cycle has just been reduced to a non-start
       if cycle.states.count == 2 && cycle.initialAssociation == cycle.states.first && cycle.initialAssociation == cycle.states.last {
-        update.removed.insert(cycle)
         staging.remove(at: index)
       }
       // if it existed, updated the counts of the existing and drop the current
@@ -246,9 +236,7 @@ internal final class Cycles: Sketch {
         existing.weekends = cycle.weekends ? cycle.weekends == true : existing.weekends
         existing.weekdays = cycle.weekdays ? cycle.weekdays == true : existing.weekdays
         cycles.update(with: existing)
-        update.changed.insert(existing)
         cycles.remove(cycle)
-        update.removed.insert(cycle)
         staging.remove(at: index)
       }
     }
@@ -256,10 +244,7 @@ internal final class Cycles: Sketch {
     // finally register all our udpates
     for cycle in staging {
       cycles.update(with: cycle)
-      update.changed.insert(cycle)
     }
-    return update.distinct()
-
   }
 
   /// Returns the partial cycle currently being built
@@ -304,4 +289,3 @@ func == (lhs: Cycles, rhs: Cycles) -> Bool {
 func != (lhs: Cycles, rhs: Cycles) -> Bool {
   return !(lhs.id == rhs.id)
 }
-

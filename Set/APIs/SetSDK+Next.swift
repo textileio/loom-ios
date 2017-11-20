@@ -89,7 +89,7 @@ public extension SetSDK {
 
   internal func predictionToState(withPrediction prediction: MarkovPrediction, withConfidence confidence: Double = 1.0) -> PlaceContextState? {
     // Look up the predicted next place from our existing places
-    guard let existingSketchPlace = placesSketch.find(byId: prediction.rightId) else {
+    guard let existingSketchPlace = clustersSketch.find(byId: prediction.rightId) else {
       return nil
     }
     var label: String? = nil

@@ -15,15 +15,15 @@ internal struct CustomEventInput {
 
 /// Sketch of custom event histograms for each event type
 internal final class CustomEvents: Histograms {
+  typealias T = CustomEventInput
+  typealias C = Histogram
+  typealias CC = Bin
+
+  // Optional DAO
+  let realmMapper: RealmMapper?
+
   /// Collection of custom event histograms
-  var histograms: Set<Histogram>
-
-  var latestHistBins = Variable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)?>(nil)
-
-  lazy private(set) var sketchUpdates: Observable<(SketchUpdate<Histogram>, SketchUpdate<Bin>)> = self.latestHistBins
-    .asObservable()
-    .filter { $0 != nil }
-    .map { $0! }
+  var histograms: Set<Histogram> = []
 
   /**
    Initializes a new collection of custom event histograms.
@@ -33,15 +33,19 @@ internal final class CustomEvents: Histograms {
 
    - Returns: A sketch of custom event histograms.
    */
-  init(histograms: Set<Histogram> = []) {
-    self.histograms = histograms
+  init(realmMapper: RealmMapper? = nil) {
+    self.realmMapper = realmMapper
+    let histograms = realmMapper?.realm.objects(RealmHistogram.self)
+      .filter("type == %@", Histogram.ContainerType.customevents.rawValue)
+      .map { Histogram(persisted: $0) } ?? []
+    self.histograms = Set(histograms)
   }
 
   func add(event: String, date: Date) {
     // create an eventinput
     let eventInput = CustomEventInput(id: event, date: date)
     // add it to our histograms
-    self.latestHistBins.value = self.add(eventInput)
+    add(eventInput)
   }
   
   /**
@@ -49,29 +53,18 @@ internal final class CustomEvents: Histograms {
 
    - Parameters:
    - input: CustomEventInput
-
-   - Returns: A tuple containing histogram sketch update and bin sketch update.
    */
-  func add(_ input: CustomEventInput) -> (SketchUpdate<Histogram>, SketchUpdate<Bin>) {
-    var update = SketchUpdate<Histogram>()
-    var binUpdates = SketchUpdate<Bin>()
-
+  func add(_ input: CustomEventInput) {
     let histogram: Histogram
-
     if let h = find(byAssociation: input.id) {
       histogram = h
-      update.changed.insert(histogram)
     } else {
       // For our custom event histogram, we have a very large kmax, which basically treats it like a timeline
       histogram = Histogram(association: input.id, kmax: 100000, isGrowable: false, type: input.type)
       histogram.timeZone = TimeZone.current
       histograms.insert(histogram)
-      update.added.insert(histogram)
     }
-
-    binUpdates = histogram.add(valueOf(input.date))
-
-    return (update.distinct(), binUpdates.distinct())
+    _ = histogram.add(valueOf(input.date))
   }
 
   func valueOf(_ date: Date) -> Double {
@@ -79,6 +72,6 @@ internal final class CustomEvents: Histograms {
   }
 
   func find(byEventName event: String) -> Histogram? {
-    return self.find(byAssociation: event)
+    return find(byAssociation: event)
   }
 }

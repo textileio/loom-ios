@@ -3,28 +3,17 @@ import RealmSwift
 import Realm
 
 let baseRealmConfig = Realm.Configuration(
-  schemaVersion: 99,
-  migrationBlock: { migration, oldSchemaVersion in
-    // We haven’t migrated anything yet, so oldSchemaVersion == 0
-    if (oldSchemaVersion < 99) {
-      // Nothing to do!
-      // Realm will automatically detect new properties and removed properties
-      // And will update the schema on disk automatically
-    }
-  },
-  deleteRealmIfMigrationNeeded: false,
+  deleteRealmIfMigrationNeeded: true,
   objectTypes: [
     Token.self,
     RealmUserInfo.self,
-    RealmWifiRecord.self,
+    RealmWifiRecords.self,
     RealmWifiLocation.self,
     RealmWifiTripSummary.self,
     RealmWifiDwellSummary.self,
     RealmWifiState.self,
-    RealmWifiVisitsEvent.self,
-    RealmPoint.self,
     RealmLabel.self,
-    RealmPlace.self,
+    RealmCluster.self,
     RealmCycle.self,
     RealmBin.self,
     RealmHistogram.self,
@@ -38,7 +27,7 @@ let baseRealmConfig = Realm.Configuration(
     RealmGPSTripSummary.self,
     RealmGPSDwellSummary.self,
     RealmActivityRecord.self,
-    RealmState.self,
+    RealmGPSState.self,
     RealmBounds.self,
     RealmContextState.self,
     RealmPlaceContextState.self,
@@ -129,7 +118,7 @@ internal final class RealmUserInfo: Object {
 
   @objc dynamic var deviceToken: String?
   @objc dynamic var lastSeen: Date?
-  @objc dynamic var motionActivityEnabled = false
+  @objc dynamic var motionActivityEnabled: Bool = false
   @objc dynamic var userName: String?
 
   override static func primaryKey() -> String? {
@@ -147,7 +136,7 @@ internal final class RealmWifiLocation: Object {
   @objc dynamic var bssid: String = ""
   @objc dynamic var ssid: String = ""
   @objc dynamic var clusterId: String?
-  @objc dynamic var recordDate: Date = now
+  @objc dynamic var timestamp: Date = now
 
   override static func primaryKey() -> String? {
     return "locationId"
@@ -158,29 +147,16 @@ internal final class RealmWifiLocation: Object {
   }
 }
 
-internal final class RealmWifiVisitsEvent: Object {
-  @objc dynamic var id: String = UUID().uuidString
-  @objc dynamic var bssid: String = ""
-  @objc dynamic var ssid: String = ""
-  @objc dynamic var event: String = ""
-  @objc dynamic var timestamp: Date = now
-  @objc dynamic var secondaryTimestamp: Date?
+internal final class RealmWifiRecords: Object {
+  static let keyValue = "wifi_records"
+  @objc dynamic var key: String = RealmWifiRecords.keyValue
 
-  override static func primaryKey() -> String? {
-    return "id"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
-  }
-}
-
-internal final class RealmWifiRecord: Object {
-  @objc dynamic var key: String = ""
-  @objc dynamic var id: String = ""
-  @objc dynamic var bssid: String = ""
-  @objc dynamic var ssid: String = ""
-  @objc dynamic var recordDate: Date = now
+  @objc dynamic var latestBssid: String = ""
+  @objc dynamic var latestSsid: String = ""
+  @objc dynamic var latestTimestamp: Date = now
+  @objc dynamic var arrivalBssid: String = ""
+  @objc dynamic var arrivalSsid: String = ""
+  @objc dynamic var arrivalTimestamp: Date = now
 
   override static func primaryKey() -> String? {
     return "key"
@@ -191,30 +167,7 @@ internal final class RealmWifiRecord: Object {
   }
 }
 
-internal final class RealmPoint: Object {
-  @objc dynamic var id: String = ""
-  @objc dynamic var recordTime: Date = now
-  @objc dynamic var type: String = ""
-  @objc dynamic var longitude: Double = 0
-  @objc dynamic var latitude: Double = 0
-  @objc dynamic var altitude: Double = 0
-  @objc dynamic var horizontalAccuracy: Double = 0
-  @objc dynamic var verticalAccuracy: Double = 0
-  @objc dynamic var course: Double = 0
-  @objc dynamic var speed: Double = 0
-  @objc dynamic var timestamp: Date = now
-  @objc dynamic var timestamp2: Date?
-
-  override static func primaryKey() -> String? {
-    return "id"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
-  }
-}
-
-internal final class RealmPlace: Object {
+internal final class RealmCluster: Object {
   @objc dynamic var id: String = ""
   @objc dynamic var count: Int = 1
   @objc dynamic var mass: Double = 0.0
@@ -323,6 +276,7 @@ internal final class RealmTransition: Object {
   @objc dynamic var rightId: String = ""
   @objc dynamic var count: Int = 1
   @objc dynamic var between: Double = 0.0
+  @objc dynamic var created: Date = now
   @objc dynamic var lastObserved: Date = now
   @objc dynamic var parentId: String = ""
 
@@ -387,14 +341,14 @@ internal final class RealmInterpreterLog: Object {
 }
 
 internal final class RealmEventContextData: Object {
-  static let idKey = "event_context_data"
+  static let keyValue = "event_context_data"
+  @objc dynamic var key: String = RealmEventContextData.keyValue
 
-  @objc dynamic var id: String = RealmEventContextData.idKey
   @objc dynamic var contexts: Data?
   @objc dynamic var version: Int = 0
 
   override static func primaryKey() -> String? {
-    return "id"
+    return "key"
   }
 
   override class func shouldIncludeInDefaultSchema() -> Bool {
@@ -436,11 +390,12 @@ internal final class RealmOptimizerData: Object {
 internal final class RealmGPSTripSummary: Object {
   static let keyValue = "trip_summary"
   @objc dynamic var key: String = RealmGPSTripSummary.keyValue
+
   @objc dynamic var previousDwell: RealmGPSDwellSummary?
   @objc dynamic var beginTimestamp: Date = now
-  @objc dynamic var beginPlace: RealmPlace?
+  @objc dynamic var beginPlace: RealmCluster?
   @objc dynamic var endTimestamp: Date = now
-  @objc dynamic var endPlace: RealmPlace?
+  @objc dynamic var endPlace: RealmCluster?
   @objc dynamic var distance: Double = 0
   @objc dynamic var primaryMode: Int = -1
 
@@ -456,8 +411,9 @@ internal final class RealmGPSTripSummary: Object {
 internal final class RealmGPSDwellSummary: Object {
   static let keyValue = "dwell_summary"
   @objc dynamic var key: String = RealmGPSDwellSummary.keyValue
+
   @objc dynamic var beginTimestamp: Date = now
-  @objc dynamic var place: RealmPlace?
+  @objc dynamic var place: RealmCluster?
   @objc dynamic var endTimestamp: Date = now
 
   override static func primaryKey() -> String? {
@@ -489,12 +445,13 @@ internal final class RealmActivityRecord: Object {
   }
 }
 
-internal final class RealmState: Object {
+internal final class RealmGPSState: Object {
   static let keyValue = "location_state"
-  @objc dynamic var key: String = RealmState.keyValue
+  @objc dynamic var key: String = RealmGPSState.keyValue
+
   @objc dynamic var type: String = ""
   @objc dynamic var begin: Date?
-  @objc dynamic var cluster: RealmPlace?
+  @objc dynamic var cluster: RealmCluster?
   @objc dynamic var tripSummary: RealmGPSTripSummary?
   @objc dynamic var dwellSummary: RealmGPSDwellSummary?
 
@@ -510,6 +467,7 @@ internal final class RealmState: Object {
 internal final class RealmWifiTripSummary: Object {
   static let keyValue = "wifi_trip_summary"
   @objc dynamic var key: String = RealmWifiTripSummary.keyValue
+
   @objc dynamic var previousDwell: RealmWifiDwellSummary?
   @objc dynamic var beginTimestamp: Date = now
   @objc dynamic var beginLocation: RealmWifiLocation?
@@ -528,6 +486,7 @@ internal final class RealmWifiTripSummary: Object {
 internal final class RealmWifiDwellSummary: Object {
   static let keyValue = "wifi_dwell_summary"
   @objc dynamic var key: String = RealmWifiDwellSummary.keyValue
+
   @objc dynamic var beginTimestamp: Date = now
   @objc dynamic var location: RealmWifiLocation?
   @objc dynamic var endTimestamp: Date = now
@@ -544,6 +503,7 @@ internal final class RealmWifiDwellSummary: Object {
 internal final class RealmWifiState: Object {
   static let keyValue = "wifi_location_state"
   @objc dynamic var key: String = RealmWifiState.keyValue
+
   @objc dynamic var type: String = ""
   @objc dynamic var begin: Date?
   @objc dynamic var location: RealmWifiLocation?

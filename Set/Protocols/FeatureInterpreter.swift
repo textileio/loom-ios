@@ -2,15 +2,12 @@ import Foundation
 import RealmSwift
 
 internal protocol InterpreterLogSyncer {
-  var logs: Observable<SketchUpdate<InterpreterLog>> { get }
-  var latestLog: Variable<SketchUpdate<InterpreterLog>?> { get }
+  var realmSyncer: RealmSyncer { get }
 }
 
 internal protocol InterpreterLogValidator {
   associatedtype R
-  var realm: Realm? { get }
-  var updates: Observable<SketchUpdate<InterpreterLog>> { get }
-  var latestUpdate: Variable<SketchUpdate<InterpreterLog>?> { get }
+  var realmMapper: RealmMapper { get }
   func validate(logs: [InterpreterLog], with actual: R) -> [InterpreterLog]
 }
 
@@ -21,7 +18,7 @@ extension InterpreterLogValidator {
     for log in logs {
       update.removed.insert(log)
     }
-    latestUpdate.value = update
+    realmMapper.write(update)
   }
 }
 
@@ -91,20 +88,20 @@ extension FeatureInterpreter {
 extension FeatureInterpreter where Self: InterpreterLogSyncer {
 
   func sync(update: SketchUpdate<InterpreterLog>) {
-    latestLog.value = update
+    realmSyncer.write(update)
   }
 }
 
 extension FeatureInterpreter where Self: InterpreterLogValidator {
 
   func save(update: SketchUpdate<InterpreterLog>) {
-    latestUpdate.value = update
+    realmMapper.write(update)
   }
 
   func validate(with actual: R) {
-    let logs: [InterpreterLog] = realm?.objects(RealmInterpreterLog.self)
+    let logs: [InterpreterLog] = realmMapper.realm.objects(RealmInterpreterLog.self)
       .filter("name == %@", name)
-      .map { InterpreterLog(persisted: $0) } ?? []
+      .map { InterpreterLog(persisted: $0) }
     let validatedLogs = validate(logs: logs, with: actual)
 
     var syncUpdate = SketchUpdate<InterpreterLog>()

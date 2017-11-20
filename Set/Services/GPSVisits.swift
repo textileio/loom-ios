@@ -1,19 +1,22 @@
 import CoreLocation
 
-internal final class Visits: NSObject, VisitsProvider {
+internal final class GPSVisits: NSObject, Trigger {
+
+  let trigger: (TickType, @escaping () -> Void) -> Void
 
   lazy private(set) var enabled: Observable<Bool> = self.enabledVariable
     .asObservable()
     .distinctUntilChanged()
   let enabledVariable = Variable(false)
 
-  lazy private(set) var events: Observable<VisitsEvent> = self.eventsVariable
-    .asObservable()
-    .filter { $0 != nil }
-    .map { $0! }
-  let eventsVariable = Variable<VisitsEvent?>(nil)
-
   private let locationManager = CLLocationManager()
+
+  init(trigger: @escaping (TickType, @escaping () -> Void) -> Void) {
+    self.trigger = trigger
+    super.init()
+    locationManager.delegate = self
+    locationManager.pausesLocationUpdatesAutomatically = false
+  }
 
   func start() {
     handleAuthorizationStatus()
@@ -22,12 +25,6 @@ internal final class Visits: NSObject, VisitsProvider {
   func stop() {
     locationManager.stopMonitoringVisits()
     enabledVariable.value = false
-  }
-
-  override init() {
-    super.init()
-    locationManager.delegate = self
-    locationManager.pausesLocationUpdatesAutomatically = false
   }
 
   fileprivate func handleAuthorizationStatus(_ status: CLAuthorizationStatus? = nil) {
@@ -44,22 +41,21 @@ internal final class Visits: NSObject, VisitsProvider {
   }
 }
 
-extension Visits: CLLocationManagerDelegate {
+extension GPSVisits: CLLocationManagerDelegate {
+
   func locationManager(_ manager: CLLocationManager, didVisit visit: CLVisit) {
-    var a: VisitsAction?
+    var action: VisitAction
     if visit.departureDate != .distantFuture {
       let arrivalTime: Date? = visit.arrivalDate != .distantPast ? visit.arrivalDate : nil
-      a = .depart(arrivalTime: arrivalTime, departureTime: visit.departureDate)
+      action = .depart(arrivalTime: arrivalTime, departureTime: visit.departureDate)
     } else if visit.arrivalDate != .distantPast {
-      a = .arrive(time: visit.arrivalDate)
+      action = .arrive(time: visit.arrivalDate)
+    } else {
+      return
     }
-    guard let action = a else { return }
-    let event = VisitsEvent(
-      action: action,
-      coordinate: visit.coordinate,
-      horizontalAccuracy: visit.horizontalAccuracy
-    )
-    eventsVariable.value = event
+    trigger(.gpsVisit(event: GPSVisitEvent(action: action,
+                                           coordinate: visit.coordinate,
+                                           horizontalAccuracy: visit.horizontalAccuracy))) {}
   }
 
   func locationManager(_ manager: CLLocationManager, didChangeAuthorization status: CLAuthorizationStatus) {

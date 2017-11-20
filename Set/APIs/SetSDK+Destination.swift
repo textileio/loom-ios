@@ -26,7 +26,7 @@ public extension SetSDK {
     var results = [TripContextState]()
     for i in 0..<predictions.count {
       let best = predictions[i]
-      if let existingSketchPlace = set.placesSketch.find(byId: best.rightId) {
+      if let existingSketchPlace = set.clustersSketch.find(byId: best.rightId) {
         var startLabel: String? = nil
         var nextLabel: String? = nil
         if let home = set.getNamedPlace(type: .home).first {
