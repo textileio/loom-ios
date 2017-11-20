@@ -6,6 +6,6 @@ public extension SetSDK {
     guard SetSDK.instance.running else {
       return nil
     }
-    return SetSDK.instance.eventContextInterpreter.state.value?.0
+    return SetSDK.instance.featureManager.state.eventContextInterpreter.state.value?.0
   }
 }

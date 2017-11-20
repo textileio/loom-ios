@@ -24,7 +24,6 @@ extension InterpreterLogValidator {
 
 internal protocol FeatureInterpreter: FeatureProducer where I == (V, FeatureCollection) {
   associatedtype V
-  var featureState: FeatureState { get }
   func interpret(input: V, output: [Double]) -> (T?, String?)
   func getHeader(collection: FeatureCollection) -> [String]
   func getVector(collection: FeatureCollection) -> [Double]?

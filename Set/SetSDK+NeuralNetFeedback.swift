@@ -15,16 +15,11 @@ internal extension SetSDK {
       }
 
       let featureState: FeatureState = FeatureState(instance: self)
-      let net: HomeWorkFF2BinNeuralNet = HomeWorkFF2BinNeuralNet(realmMapper: realmMapper,
-                                                                 realmSyncer: realmSyncer,
-                                                                 featureState: featureState)
-
       let place: CurrentPlace = CurrentPlace(id: home.id, start: now)
       let input: FeatureProducerInput = FeatureProducerInput(date: now, place: place)
       featureState.update(input)
-      net.update()
 
-      if let oldState = net.state.value, case .home = oldState.0 {
+      if let oldState = featureState.homeWorkNeuralNet.state.value, case .home = oldState.0 {
         let decay = getDecay(updated: label.updated)
         if oldState.1.vector[0] * decay > state.1.vector[0] {
           return
@@ -47,16 +42,11 @@ internal extension SetSDK {
       }
 
       let featureState: FeatureState = FeatureState(instance: self)
-      let net: HomeWorkFF2BinNeuralNet = HomeWorkFF2BinNeuralNet(realmMapper: realmMapper,
-                                                                 realmSyncer: realmSyncer,
-                                                                 featureState: featureState)
-
       let place: CurrentPlace = CurrentPlace(id: work.id, start: now)
       let input: FeatureProducerInput = FeatureProducerInput(date: now, place: place)
       featureState.update(input)
-      net.update()
 
-      if let oldState = net.state.value, case .work = oldState.0 {
+      if let oldState = featureState.homeWorkNeuralNet.state.value, case .work = oldState.0 {
         let decay = getDecay(updated: label.updated)
         if oldState.1.vector[1] * decay > state.1.vector[1] {
           return

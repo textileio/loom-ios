@@ -297,7 +297,7 @@ internal final class ContextStateState: Updatable {
 
     case .optimized(let event):
       let match = ContextMatch()
-      if let prediction = instance.eventContextInterpreter.state.value?.0 {
+      if let prediction = instance.featureManager.state.eventContextInterpreter.state.value?.0 {
         match.result = prediction.events.contains(event)
       }
       return match

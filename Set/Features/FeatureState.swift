@@ -36,6 +36,8 @@ internal struct FeatureProducerInput {
 }
 
 internal final class FeatureState {
+  let instance: SetSDK
+
   let activity: ActivityFeature
   let application: ApplicationFeature
   let arrivalNormality: ArrivalNormalityFeature
@@ -62,7 +64,14 @@ internal final class FeatureState {
   let wifi: WifiFeature
   let workCycle: WorkCycleFeature
 
+  let homeWorkNeuralNet: HomeWorkFF2BinNeuralNet
+  let eventContextInterpreter: EventContextInterpreter
+  let passThroughInterpreter: PassThroughInterpreter
+
   init(instance: SetSDK) {
+    self.instance = instance
+
+    // Create features
     activity = ActivityFeature()
     application = ApplicationFeature()
     arrivalNormality = ArrivalNormalityFeature(source: instance.checkInSketch)
@@ -82,15 +91,25 @@ internal final class FeatureState {
     partOfDay = PartOfDayFeature()
     placeDurationNormality = PlaceDurationNormalityFeature(source: instance.durationsSketch)
     placeNormality = PlaceNormalityFeature(source: instance.occurrencesSketch)
-    placeRankInboundTransitionsPercentile = PlaceRankInboundTransitionsPercentileFeature(source: instance.transitionsSketch)
-    placeRankOutboundTransitionsPercentile = PlaceRankOutboundTransitionsPercentileFeature(source: instance.transitionsSketch)
+    placeRankInboundTransitionsPercentile =
+      PlaceRankInboundTransitionsPercentileFeature(source: instance.transitionsSketch)
+    placeRankOutboundTransitionsPercentile =
+      PlaceRankOutboundTransitionsPercentileFeature(source: instance.transitionsSketch)
     rankTotalDurationPercentile = RankTotalDurationPercentileFeature(source: instance.dwellTimesSketch)
     weekdayOccurrenceProportion = WeekdayOccurrenceProportionFeature(source: instance.weekDaySketch)
     wifi = WifiFeature()
     workCycle = WorkCycleFeature()
+
+    // Create feature interpreters
+    homeWorkNeuralNet =
+      HomeWorkFF2BinNeuralNet(realmMapper: instance.realmMapper, realmSyncer: instance.realmSyncer)
+    eventContextInterpreter = EventContextInterpreter(realmMapper: instance.realmMapper)
+    passThroughInterpreter = PassThroughInterpreter(realmSyncer: instance.realmSyncer)
   }
 
   func update(_ input: FeatureProducerInput) {
+
+    // Update features
     activity.update(input)
     application.update(input)
     arrivalNormality.update(input)
@@ -116,5 +135,44 @@ internal final class FeatureState {
     weekdayOccurrenceProportion.update(input)
     wifi.update(input)
     workCycle.update(input)
+
+    // Update every-tick feature interpreters
+    homeWorkNeuralNet.update(rankTotalDurationPercentile.feature(),
+                             placeRankOutboundTransitionsPercentile.feature(),
+                             placeRankInboundTransitionsPercentile.feature(),
+                             weekdayOccurrenceProportion.feature(),
+                             daytimeOccurrenceProportion.feature(),
+                             medianDwellTime.feature(),
+                             withValue: dwellStart.value())
+    passThroughInterpreter.update(activity.feature(),
+           application.feature(),
+           arrivalNormality.feature(),
+           battery.feature(),
+           checkInOccurrences.feature(),
+           checkOutOccurrences.feature(),
+           currentTime.feature(),
+           daytimeOccurrenceProportion.feature(),
+           departureNormality.feature(),
+           dwellDuration.feature(),
+           dwellStart.feature(),
+           elevenToThreeProportion.feature(),
+           isWeekend.feature(),
+           medianDwellTime.feature(),
+           nineToFiveProportion.feature(),
+           partOfDay.feature(),
+           placeDurationNormality.feature(),
+           placeRankInboundTransitionsPercentile.feature(),
+           rankTotalDurationPercentile.feature(),
+           placeRankOutboundTransitionsPercentile.feature(),
+           placeNormality.feature(),
+           weekdayOccurrenceProportion.feature(),
+           wifi.feature(),
+           homeWorkNeuralNet.feature(),
+           requireAll: false,
+           withValue: currentTime.value())
+  }
+
+  func add(event: String) {
+    eventContextInterpreter.update(currentTime.feature(), partOfDay.feature(), withValue: event)
   }
 }

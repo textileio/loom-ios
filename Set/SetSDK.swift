@@ -133,29 +133,21 @@ public class SetSDK {
   internal var gpsLocationState: GPSLocationState!
   internal var wifiLocationState: WifiLocationState!
 
-  internal var customEventsSketch: CustomEvents!
   internal var clustersSketch: Clusters!
-  internal var transitionsSketch: Transitions!
-  internal var occurrencesSketch: Occurrences!
-  internal var weekDaySketch: Occurrences!
-  internal var durationsSketch: Durations!
-  internal var dwellTimesSketch: Durations!
-  internal var checkOutSketch: Occurrences!
-  internal var checkInSketch: Occurrences!
+  internal var wifiLocations: WifiLocations!
   internal var labelsSketch: Labels!
-
+  internal var checkInSketch: Occurrences!
+  internal var checkOutSketch: Occurrences!
+  internal var weekDaySketch: Occurrences!
+  internal var dwellTimesSketch: Durations!
+  internal var occurrencesSketch: Occurrences!
   internal var homeCyclesSketch: Cycles!
   internal var workCyclesSketch: Cycles!
-
-  internal var wifiLocations: WifiLocations!
+  internal var transitionsSketch: Transitions!
+  internal var durationsSketch: Durations!
+  internal var customEventsSketch: CustomEvents!
 
   internal var featureManager: FeatureManager!
-
-  internal var homeWorkNeuralNet: HomeWorkFF2BinNeuralNet!
-
-  internal var eventContextInterpreter: EventContextInterpreter!
-  internal var passThroughInterpreter: PassThroughInterpreter!
-
   internal var contextManager: ContextManager!
 
   internal var realm: Realm!
@@ -269,6 +261,7 @@ public class SetSDK {
 
        SetSDK.shutDown()
    */
+  // TODO: Exactly which components need to be nil'd here?
   public func shutDown() {
     gpsVisits.stop()
     gpsRouteManager.stop()
@@ -278,11 +271,9 @@ public class SetSDK {
     streamPersister = nil
     configuration = nil
     apiClient = nil
+    userInfo = nil
     featureManager = nil
     contextManager = nil
-    homeWorkNeuralNet = nil
-    eventContextInterpreter = nil
-    passThroughInterpreter = nil
     disposeBag = DisposeBag()
     running = false
   }
@@ -316,16 +307,14 @@ public class SetSDK {
     // Update features
     featureManager.update(withTick: tick)
 
-    // Update interpreters
-    homeWorkNeuralNet.update()
-    passThroughInterpreter.update()
-
     // Update sketches based on model output
-    updateHomeLabel(fromState: homeWorkNeuralNet.state.value)
-    updateWorkLabel(fromState: homeWorkNeuralNet.state.value)
+    // TODO: Move to some sort of feedback flow from the net
+    updateHomeLabel(fromState: featureManager.state.homeWorkNeuralNet.state.value)
+    updateWorkLabel(fromState: featureManager.state.homeWorkNeuralNet.state.value)
 
     // Update cycles based on model output
-    setCycleInitialAssociation(fromState: homeWorkNeuralNet.state.value)
+    // TODO: Move to some sort of feedback flow from the net
+    setCycleInitialAssociation(fromState: featureManager.state.homeWorkNeuralNet.state.value)
 
     // Notify Dashboard of update
     updateDash.value = ()
@@ -420,8 +409,8 @@ public class SetSDK {
     case .customEvent(let name, let date):
       // Add event to events sketch
       customEventsSketch.add(event: name, date: date)
-      // Add event to context interpreter
-      eventContextInterpreter.add(event: name)
+      // Add event to feature state's context interpreter
+      featureManager.state.add(event: name)
     }
 
     // Update wifi locations with place merges and removals
@@ -686,13 +675,6 @@ public class SetSDK {
 
     // Create feature state
     featureManager = FeatureManager()
-
-    // Create net interpreters
-    homeWorkNeuralNet = HomeWorkFF2BinNeuralNet(realmMapper: realmMapper, realmSyncer: realmSyncer, featureState: featureManager.state)
-
-    // Create interpreters
-    eventContextInterpreter = EventContextInterpreter(realmMapper: realmMapper, featureState: featureManager.state)
-    passThroughInterpreter = PassThroughInterpreter(realmSyncer: realmSyncer, featureState: featureManager.state)
 
     // Create context manager
     contextManager = ContextManager()

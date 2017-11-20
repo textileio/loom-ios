@@ -51,7 +51,7 @@ extension GPSVisits: CLLocationManagerDelegate {
     } else if visit.arrivalDate != .distantPast {
       action = .arrive(time: visit.arrivalDate)
     } else {
-      return
+      action = .arrive(time: now)
     }
     trigger(.gpsVisit(event: GPSVisitEvent(action: action,
                                            coordinate: visit.coordinate,
