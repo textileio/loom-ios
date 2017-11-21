@@ -3,11 +3,7 @@ import RealmSwift
 import Realm
 
 let baseRealmConfig = Realm.Configuration(
-  schemaVersion: 100,
-  migrationBlock: { migration, oldSchemaVersion in
-    if (oldSchemaVersion < 100) {}
-  },
-  deleteRealmIfMigrationNeeded: false,
+  deleteRealmIfMigrationNeeded: true,
   objectTypes: [
     Token.self,
     RealmUserInfo.self,
