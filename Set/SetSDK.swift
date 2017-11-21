@@ -192,7 +192,6 @@ public class SetSDK {
        SetSDK.launch(configuration: configuration, completion: completionHandler)
    */
   public func launch(with configuration: Configuration, completion: @escaping (SetError?) -> Void) {
-    print(SetSDK.instance.version)
     guard !running else {
       completion(.sdkAlreadyRunning)
       return
