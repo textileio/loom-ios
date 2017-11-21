@@ -1,0 +1,170 @@
+import Foundation
+import CoreData
+
+class PersistentQueue<Item: Codable> {
+
+  enum Status {
+    case success
+    case failure
+  }
+
+  typealias FinishWithStatus = (Status) -> Void
+
+  private enum ItemState: String {
+    case pending
+    case processing
+  }
+
+  private let container: NSPersistentContainer
+  private var backgroundContext: NSManagedObjectContext?
+
+  init?(storeName: String, completion: @escaping (Error?) -> Void) {
+    let bundle = Bundle(identifier: "gl.set.Set")
+    guard let url = bundle?.url(forResource: "PersistentQueue", withExtension: "momd"),
+      let model = NSManagedObjectModel(contentsOf: url)
+    else {
+        return nil
+    }
+    container = NSPersistentContainer(name: storeName, managedObjectModel: model)
+    container.loadPersistentStores { [weak self] _, error in
+      self?.backgroundContext = self?.container.newBackgroundContext()
+      completion(error)
+    }
+  }
+
+  /**
+   Asynchronously enqueue an Item.
+   - Important: All work is done on a background thread!
+
+   - Parameters:
+   - item: Item to be pushed.
+   */
+  internal func enqueue(item: Item) {
+    let date = Date()
+    backgroundContext?.perform { [weak self] in
+      guard let context = self?.backgroundContext else {
+        return
+      }
+      do {
+        let encoder = JSONEncoder()
+        let data = try encoder.encode(item)
+        guard data.count > 0 else {
+          return
+        }
+        guard let item = NSEntityDescription.insertNewObject(forEntityName: "PersistentQueueItem", into: context) as? PersistentQueueItem else {
+          return
+        }
+        item.id = UUID().uuidString
+        item.timestamp = date
+        item.data = data
+        item.status = ItemState.pending.rawValue
+        try context.save()
+        try self?.container.viewContext.save()
+      } catch {
+        print(error)
+      }
+    }
+  }
+
+  /**
+   Asynchronously enqueue many Items.
+   - Important: All work is done on a background thread!
+
+   - Parameters:
+   - items: Items to be pushed.
+   */
+  internal func enqueue(items: [Item]) {
+    items.forEach { enqueue(item: $0) }
+  }
+
+  /**
+   Asynchronously dequeue item, deleting its backing object from the store.
+   - Important: All work is done and the completion closure is called on a background thread!
+
+   - Parameters:
+   - completion: Closure to call with retrieved item.
+   */
+  internal func dequeue(completion: @escaping (Item?, @escaping FinishWithStatus) -> Void) {
+    dequeue(limit: 1) { (items, finish) in
+      let item = items.first
+      completion(item, finish)
+    }
+  }
+
+  /**
+   Asynchronously dequeue all items, deleting their backing objects from the store.
+   - Important: All work is done and the completion closure is called on a background thread!
+
+   - Parameters:
+   - completion: Closure to call with retrieved items.
+   */
+  internal func dequeueAll(completion: @escaping ([Item], @escaping FinishWithStatus) -> Void) {
+    dequeue(completion: completion)
+  }
+
+  /**
+   Asynchronously dequeue limit number of items, deleting their backing objects from the store.
+   - Important: All work is done and the completion closure is called on a background thread!
+
+   - Parameters:
+   - limit: The maximum number of items to retrieve.
+   - completion: Closure to call with retrieved items.
+   */
+  internal func dequeue(limit: Int = 0, completion: @escaping ([Item], @escaping FinishWithStatus) -> Void) {
+    backgroundContext?.perform { [weak self] in
+      guard let context = self?.backgroundContext else {
+        return
+      }
+      let predicate = NSPredicate(format: "status = %@", ItemState.pending.rawValue)
+      let sort = NSSortDescriptor(key: "timestamp", ascending: true)
+      let fetch = NSFetchRequest<PersistentQueueItem>(entityName: "PersistentQueueItem")
+      fetch.predicate = predicate
+      if limit > 0 {
+        fetch.fetchLimit = limit
+      }
+      fetch.sortDescriptors = [sort]
+      guard let results = try? context.fetch(fetch) else {
+        let finish: FinishWithStatus = { _ in }
+        completion([], finish)
+        return
+      }
+      let items = results
+        .flatMap { $0.data }
+        .flatMap { data -> Item? in
+          let decoder = JSONDecoder()
+          return try? decoder.decode(Item.self, from: data)
+        }
+      results.forEach { $0.status = ItemState.processing.rawValue }
+      try? context.save()
+      try? self?.container.viewContext.save()
+
+      let finish: FinishWithStatus = { status in
+        switch status {
+        case .success:
+          results.forEach { context.delete($0) }
+        case .failure:
+          results.forEach { $0.status = ItemState.pending.rawValue }
+        }
+        try? context.save()
+        try? self?.container.viewContext.save()
+      }
+
+      completion(items, finish)
+    }
+  }
+
+  /**
+   Asynchronously clear all items, deleting their backing objects from the store.
+   - Important: All work is done and the completion closure is called on a background thread!
+
+   - Parameters:
+   - completion: Closure to call with retrieved items.
+   */
+  internal func clear(completion: @escaping () -> Void) {
+    dequeueAll { _, finish in
+      finish(.success)
+      completion()
+    }
+  }
+
+}
