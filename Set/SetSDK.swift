@@ -58,6 +58,7 @@ public class SetSDK {
   internal var featureManager: FeatureManager!
   internal var contextManager: ContextManager!
 
+  internal var storage: Storage?
   internal var realm: Realm!
   internal var realmMapper: RealmMapper!
   internal var realmSyncer: RealmSyncer!
@@ -98,7 +99,12 @@ public class SetSDK {
     self.configuration = configuration
     self.apiClient = SetAPIClient(configuration: configuration)
 
+    state = .launching
+
+    // TODO: Init async PeristentQueues
+
     do {
+      storage = try Storage()
       realm = try Realm(configuration: configuration.realmConfig)
     } catch {
       completion(.internalError)
@@ -106,13 +112,12 @@ public class SetSDK {
       return
     }
 
-    state = .launching
-
     if configuration.resetRealm {
       deleteComponents()
     }
 
-    TokenData.initialize(realm: realm)
+    TokenData.initialize(storage: storage)
+
     realmMapper = RealmMapper(realm: realm, persistant: configuration.usePersistence)
     realmSyncer = RealmSyncer(realm: realm,
                               persistant: configuration.usePersistence && configuration.syncToServer)

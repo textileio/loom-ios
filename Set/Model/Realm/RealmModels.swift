@@ -5,7 +5,6 @@ import Realm
 let baseRealmConfig = Realm.Configuration(
   deleteRealmIfMigrationNeeded: true,
   objectTypes: [
-    Token.self,
     RealmUserInfo.self,
     RealmWifiRecords.self,
     RealmWifiLocation.self,
@@ -41,76 +40,6 @@ let baseRealmConfig = Realm.Configuration(
     StreamData.self
   ]
 )
-
-internal final class Token: Object {
-  @objc dynamic var accessToken: String = ""
-  @objc dynamic var accessTokenExpiration: Date = now
-  @objc dynamic var refreshToken: String = ""
-  @objc dynamic var refreshTokenExpiration: Date = now
-  @objc dynamic var subjectId: String = ""
-  @objc dynamic var scope: String = TokenScope.none.rawValue
-  
-  override static func primaryKey() -> String? {
-    return "scope"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
-  }
-
-  func isValidForSubjectId(_ subjectId: String) -> Bool {
-    return subjectId == self.subjectId && accessTokenExpiration.compare(now) == .orderedDescending
-  }
-}
-
-internal enum TokenScope: String {
-  case none
-  case client
-  case user
-}
-
-internal final class TokenData {
-  
-  static private(set) var instance: TokenData!
-  
-  private var clientToken: Token?
-  private var userToken: Token?
-  
-  private let realm: Realm
-  
-  static func initialize(realm: Realm) {
-    instance = TokenData(realm: realm)
-  }
-  
-  func tokenForScope(_ tokenScope: TokenScope) -> Token? {
-    return realm.object(ofType: Token.self, forPrimaryKey: tokenScope.rawValue)
-  }
-  
-  func set(token: Token, forScope scope: TokenScope) {
-    guard scope != .none else { return }
-    token.scope = scope.rawValue
-    try! realm.write {
-      realm.add(token, update: true)
-    }
-  }
-  
-  func clearTokenForScope(_ scope: TokenScope) {
-    if let token = tokenForScope(scope) {
-      try! realm.write {
-        realm.delete(token)
-      }
-    }
-  }
-  
-  func clearAllTokens() {
-    clearTokenForScope(.client)
-    clearTokenForScope(.user)
-  }
-  
-  private init(realm: Realm) {
-    self.realm = realm
-  }
-}
 
 internal final class RealmUserInfo: Object {
   static let keyValue = "user_info"
