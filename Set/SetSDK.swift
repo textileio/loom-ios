@@ -117,6 +117,15 @@ public class SetSDK {
 
   public static let instance: SetSDK = SetSDK()
 
+  internal lazy var version: String = {
+    for bundle in Bundle.allBundles {
+      if let v = bundle.object(forInfoDictionaryKey: "version") as? String {
+        return v
+      }
+    }
+    return "unknown"
+  }()
+
   internal var configuration: Configuration!
   internal var apiClient: SetAPIClient!
   internal var userInfo: UserInfo!
@@ -183,6 +192,7 @@ public class SetSDK {
        SetSDK.launch(configuration: configuration, completion: completionHandler)
    */
   public func launch(with configuration: Configuration, completion: @escaping (SetError?) -> Void) {
+    print(SetSDK.instance.version)
     guard !running else {
       completion(.sdkAlreadyRunning)
       return

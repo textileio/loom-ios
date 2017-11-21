@@ -1563,7 +1563,12 @@ extension ContextEvent: Persistable {
        let parsedInfo = persistedInfo as? [String : [String : Any]] {
       info = parsedInfo
     }
-    self.init(id: persisted.id, type: eventType, handlerId: persisted.handlerId, created: persisted.created, info: info)
+    self.init(id: persisted.id,
+              type: eventType,
+              handlerId: persisted.handlerId,
+              created: persisted.created,
+              info: info,
+              sdkVersion: persisted.sdkVersion)
   }
 
   internal var persistableRepresentation: RealmContextEvent {
@@ -1585,6 +1590,7 @@ extension ContextEvent: Persistable {
     }
     model.bounds?.id = model.id
     model.info = infoData ?? Data()
+    model.sdkVersion = sdkVersion
     return model
   }
 

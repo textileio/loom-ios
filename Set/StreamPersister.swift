@@ -6,6 +6,7 @@ internal final class StreamData: Object {
   @objc dynamic var id: String = ""
   @objc dynamic var type: String = ""
   @objc dynamic var timestamp: Date = now
+  @objc dynamic var sdkVersion: String = ""
   @objc dynamic var data: Data = Data()
 
   override static func primaryKey() -> String? {
@@ -20,7 +21,8 @@ internal final class StreamData: Object {
     var json: [String: Any] = [
       "id": id,
       "type": type,
-      "timestamp": timestamp.milliseconds
+      "timestamp": timestamp.milliseconds,
+      "sdk_version": sdkVersion
     ]
     if let parsedData = try? JSONSerialization.jsonObject(with: data, options: []),
        let dataJSON = parsedData as? [String : Any] {
@@ -159,6 +161,7 @@ internal final class StreamPersister {
       data.id = streamable.streamId
       data.type = streamable.streamType.rawValue
       data.timestamp = streamable.streamTimestamp
+      data.sdkVersion = SetSDK.instance.version
       data.data = streamable.encodeStreamData()
       realm.add(data)
     }

@@ -11,7 +11,9 @@ internal final class SetAPIClient {
   }
 
   func registerClient() -> Observable<Token> {
-    guard let bundleId = configuration.bundleId else { return Observable.error(SetError.missingBundleId) }
+    guard let bundleId = configuration.bundleId else {
+      return Observable.error(SetError.missingBundleId)
+    }
     return configuration.network.request(.registerClient(clientId: configuration.clientId, clientSecret: configuration.clientSecret, bundleId: bundleId))
       .filterSuccessfulStatusCodes()
       .toToken()

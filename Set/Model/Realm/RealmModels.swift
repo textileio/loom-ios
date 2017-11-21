@@ -3,7 +3,11 @@ import RealmSwift
 import Realm
 
 let baseRealmConfig = Realm.Configuration(
-  deleteRealmIfMigrationNeeded: true,
+  schemaVersion: 100,
+  migrationBlock: { migration, oldSchemaVersion in
+    if (oldSchemaVersion < 100) {}
+  },
+  deleteRealmIfMigrationNeeded: false,
   objectTypes: [
     Token.self,
     RealmUserInfo.self,
@@ -692,6 +696,7 @@ internal final class RealmContextEvent: Object {
   @objc dynamic var handlerId: String = ""
   @objc dynamic var type: String = ""
   @objc dynamic var created: Date = Date()
+  @objc dynamic var sdkVersion: String = ""
   @objc dynamic var bounds: RealmBounds?
   @objc dynamic var info: Data = Data()
 
@@ -708,7 +713,8 @@ internal final class RealmContextEvent: Object {
       "id": id,
       "handler_id": handlerId,
       "type": type,
-      "created": created.iso8601
+      "created": created.iso8601,
+      "sdk_version": sdkVersion
     ]
     if let start = bounds?.start {
       json["start"] = start.iso8601
