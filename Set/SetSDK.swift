@@ -2,114 +2,13 @@ import Foundation
 import UIKit
 import RealmSwift
 
-internal protocol NowProvider {
-  static var now: Date { get }
-}
-
-internal struct RealTimeNowProvider: NowProvider {
-  static var now: Date {
-    return Date()
-  }
-}
-
-internal struct ManualNowProvider: NowProvider {
-  static var currentDate = Date()
-  static var now: Date {
-    return currentDate
-  }
-}
-
-internal var nowProvider: NowProvider.Type = RealTimeNowProvider.self
-
-internal var now: Date {
-  return nowProvider.now
-}
-
-internal func getNow() -> Date {
-  return now
-}
-
-public struct Configuration {
-  public let clientId: String
-  public let clientSecret: String
-  public let shareUserData: Bool
-  internal let userId: String
-  internal let bundleId: String?
-  internal let countryCode: String?
-  internal let tickGenerator: TickGenerator
-  internal let network: Network
-  internal let usePersistence: Bool
-  internal let inMemoryRealm: Bool
-  internal let resetRealm: Bool
-  internal var syncToServer: Bool {
-    return shareUserData && countryCode == "US" && tickGenerator is ProductionTickGenerator
-  }
-  internal var realmConfig: Realm.Configuration {
-    var config = baseRealmConfig
-    if inMemoryRealm {
-      config.inMemoryIdentifier = userId
-    } else {
-      config.fileURL = config.fileURL!.deletingLastPathComponent().appendingPathComponent("\(userId).realm")
-    }
-    return config
-  }
-
-  public init(clientId: String, clientSecret: String, shareUserData: Bool = false) {
-    let userId = UserId.value
-    let bundleId = Bundle.main.bundleIdentifier
-    let countryCode = Locale.current.regionCode
-    self.init(
-      clientId: clientId,
-      clientSecret: clientSecret,
-      userId: userId,
-      shareUserData: shareUserData,
-      bundleId: bundleId,
-      countryCode: countryCode,
-      tickGenerator: ProductionTickGenerator(),
-      network: Network(),
-      usePersistence: true,
-      inMemoryRealm: false,
-      resetRealm: false
-    )
-  }
-
-  internal init(clientId: String,
-                clientSecret: String,
-                userId: String,
-                shareUserData: Bool = false,
-                bundleId: String?,
-                countryCode: String?,
-                tickGenerator: TickGenerator,
-                network: Network,
-                usePersistence: Bool = true,
-                inMemoryRealm: Bool = false,
-                resetRealm: Bool = false) {
-    self.clientId = clientId
-    self.clientSecret = clientSecret
-    self.userId = userId
-    self.shareUserData = shareUserData
-    self.bundleId = bundleId
-    self.countryCode = countryCode
-    self.tickGenerator = tickGenerator
-    self.network = network
-    self.usePersistence = usePersistence
-    self.inMemoryRealm = inMemoryRealm
-    self.resetRealm = resetRealm
-  }
-
-  internal func subjectId(forTokenScope tokenScope: TokenScope) -> String? {
-    switch tokenScope {
-    case .client:
-      return clientId
-    case .user:
-      return userId
-    case .none:
-      return nil
-    }
-  }
-}
-
 public class SetSDK {
+
+  internal enum State {
+    case stopped
+    case launching
+    case running
+  }
 
   internal static let triggerMinInterval: TimeInterval = 1.0
   internal static let touchInterval: TimeInterval = 3600.0
@@ -173,7 +72,7 @@ public class SetSDK {
 
   internal let permissionsManager: PermissionsManager = PermissionsManager()
 
-  internal var running = false
+  internal var state = State.stopped
   internal var lastTrigger = Date.distantPast
 
   // Dashboard helpers
@@ -192,7 +91,7 @@ public class SetSDK {
        SetSDK.launch(configuration: configuration, completion: completionHandler)
    */
   public func launch(with configuration: Configuration, completion: @escaping (SetError?) -> Void) {
-    guard !running else {
+    guard state == .stopped else {
       completion(.sdkAlreadyRunning)
       return
     }
@@ -203,9 +102,11 @@ public class SetSDK {
       realm = try Realm(configuration: configuration.realmConfig)
     } catch {
       completion(.internalError)
-      running = false
+      state = .stopped
       return
     }
+
+    state = .launching
 
     if configuration.resetRealm {
       deleteComponents()
@@ -247,7 +148,7 @@ public class SetSDK {
           self?.setupRealtimeListeners()
         }
         DispatchQueue.main.async {
-          self?.running = true
+          self?.state = .running
           completion(nil)
           self?.trigger(tickType: .customEvent(name: "sdk-launch", date: now))
         }
@@ -258,7 +159,7 @@ public class SetSDK {
         } else {
           completion(.internalError)
         }
-        self?.running = false
+        self?.state = .stopped
       })
       .addDisposableTo(disposeBag)
   }
@@ -284,7 +185,7 @@ public class SetSDK {
     featureManager = nil
     contextManager = nil
     disposeBag = DisposeBag()
-    running = false
+    state = .stopped
   }
 
   internal func registeredForPushNotifications(withToken token: String) {
