@@ -319,8 +319,6 @@ public class SetSDK {
     case .customEvent(let name, let date):
       // Add event to events sketch
       customEventsSketch.add(event: name, date: date)
-      // Add event to feature state's context interpreter
-      featureManager.state.add(event: name)
     }
 
     // Update wifi locations with place merges and removals

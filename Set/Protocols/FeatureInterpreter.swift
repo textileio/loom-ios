@@ -116,13 +116,16 @@ extension FeatureInterpreter where Self: InterpreterLogValidator {
   }
 }
 
-extension FeatureInterpreter where Self: NeuralNet, Self: InterpreterLogValidator {
+extension FeatureInterpreter where Self: NeuralNet {
 
   func getVector(collection: FeatureCollection) -> [Double]? {
     let input = collection.getVector(mask: configuration.mask)
     let result = model.predict(input: [input])
     return result.last
   }
+}
+
+extension FeatureInterpreter where Self: NeuralNet, Self: InterpreterLogValidator {
 
   func getTrainingData(fromValidatedLogs logs: [InterpreterLog]) -> (inputs: [[Double]], targets: [[Double]]) {
     var inputs: [[Double]] = []

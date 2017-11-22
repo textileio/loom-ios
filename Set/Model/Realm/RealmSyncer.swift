@@ -59,6 +59,9 @@ extension InterpreterLog: Syncable {
       "created": created.milliseconds,
       "validated": validated
     ]
+    if let validationData = validationData {
+      object["validation_data"] = validationData
+    }
     let inputObject: [[String: Any]] = input.features.map { feature in
       var featureObject: [String: Any] = [
         "name": feature.name,
