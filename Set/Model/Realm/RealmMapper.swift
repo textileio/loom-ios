@@ -10,29 +10,6 @@ internal protocol Persistable {
   func delete(persisted: PersistableType)
 }
 
-extension UserInfo: Persistable {
-
-  internal init(persisted: RealmUserInfo) {
-    self.init(deviceToken: persisted.deviceToken,
-              lastSeen: persisted.lastSeen,
-              motionActivityEnabled: persisted.motionActivityEnabled,
-              userName: persisted.userName)
-  }
-
-  internal var persistableRepresentation: RealmUserInfo {
-    let model = RealmUserInfo()
-    model.deviceToken = deviceToken
-    model.lastSeen = lastSeen
-    model.motionActivityEnabled = motionActivityEnabled
-    model.userName = userName
-    return model
-  }
-
-  internal func delete(persisted: RealmUserInfo) {
-    persisted.realm?.delete(persisted)
-  }
-}
-
 extension WifiLocation: Persistable {
 
   internal convenience init(persisted: RealmWifiLocation) {

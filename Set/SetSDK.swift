@@ -536,10 +536,11 @@ public class SetSDK {
   private func buildComponents() {
 
     // Load last user info
-    if let persistedUserInfo = realm.object(ofType: RealmUserInfo.self, forPrimaryKey: RealmUserInfo.keyValue) {
-      userInfo = UserInfo(persisted: persistedUserInfo)
+    if let persistedUserInfo: UserInfo = storage?.retrieveObject(forKey: Storage.Keys.userInfo) {
+      userInfo = persistedUserInfo
     } else {
       userInfo = UserInfo()
+      try? storage?.store(object: userInfo, withKey: Storage.Keys.userInfo)
     }
 
     // Load tick provider
@@ -739,6 +740,7 @@ public class SetSDK {
   }
 
   private func deleteComponents() {
+    try! storage?.deleteObject(withKey: Storage.Keys.userInfo)
     try! realm.write {
       realm.deleteAll()
     }

@@ -30,7 +30,6 @@ class Storage {
   }
 
   func retrieveObject<T, U>(forKey key: U) -> T? where T: Decodable, U: RawRepresentable, U.RawValue == String {
-
     let d: Data
     do {
       d = try data(forKey: key)
@@ -39,6 +38,10 @@ class Storage {
     }
     let unarchiver = NSKeyedUnarchiver(forReadingWith: d)
     return unarchiver.decodeDecodable(T.self, forKey: key.rawValue)
+  }
+
+  func deleteObject<U>(withKey key: U) throws where U: RawRepresentable, U.RawValue == String {
+    try deleteData(forKey: key)
   }
 
   // MARK: Private
