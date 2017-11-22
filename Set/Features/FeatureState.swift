@@ -7,6 +7,7 @@ internal struct FeatureProducerInput {
   let gpsLocationState: GPSLocationState.State?
   let wifiLocationState: WifiLocationState.WifiState?
   let activityType: ActivityType?
+  let eventName: String?
   let place: CurrentPlace?
   let trip: CurrentTrip?
   let homeCycle: CurrentCycle?
@@ -18,6 +19,7 @@ internal struct FeatureProducerInput {
        gpsLocationState: GPSLocationState.State? = nil,
        wifiLocationState: WifiLocationState.WifiState? = nil,
        activityType: ActivityType? = nil,
+       eventName: String? = nil,
        place: CurrentPlace? = nil,
        trip: CurrentTrip? = nil,
        homeCycle: CurrentCycle? = nil,
@@ -28,6 +30,7 @@ internal struct FeatureProducerInput {
     self.gpsLocationState = gpsLocationState
     self.wifiLocationState = wifiLocationState
     self.activityType = activityType
+    self.eventName = eventName
     self.place = place
     self.trip = trip
     self.homeCycle = homeCycle
@@ -136,7 +139,7 @@ internal final class FeatureState {
     wifi.update(input)
     workCycle.update(input)
 
-    // Update every-tick feature interpreters
+    // Update home-work neural net
     homeWorkNeuralNet.update(rankTotalDurationPercentile.feature(),
                              placeRankOutboundTransitionsPercentile.feature(),
                              placeRankInboundTransitionsPercentile.feature(),
@@ -144,35 +147,38 @@ internal final class FeatureState {
                              daytimeOccurrenceProportion.feature(),
                              medianDwellTime.feature(),
                              withValue: dwellStart.value())
-    passThroughInterpreter.update(activity.feature(),
-           application.feature(),
-           arrivalNormality.feature(),
-           battery.feature(),
-           checkInOccurrences.feature(),
-           checkOutOccurrences.feature(),
-           currentTime.feature(),
-           daytimeOccurrenceProportion.feature(),
-           departureNormality.feature(),
-           dwellDuration.feature(),
-           dwellStart.feature(),
-           elevenToThreeProportion.feature(),
-           isWeekend.feature(),
-           medianDwellTime.feature(),
-           nineToFiveProportion.feature(),
-           partOfDay.feature(),
-           placeDurationNormality.feature(),
-           placeRankInboundTransitionsPercentile.feature(),
-           rankTotalDurationPercentile.feature(),
-           placeRankOutboundTransitionsPercentile.feature(),
-           placeNormality.feature(),
-           weekdayOccurrenceProportion.feature(),
-           wifi.feature(),
-           homeWorkNeuralNet.feature(),
-           requireAll: false,
-           withValue: currentTime.value())
-  }
 
-  func add(event: String) {
-    eventContextInterpreter.update(currentTime.feature(), partOfDay.feature(), withValue: event)
+    // Update pass through feature collection
+    passThroughInterpreter.update(activity.feature(),
+                                  application.feature(),
+                                  arrivalNormality.feature(),
+                                  battery.feature(),
+                                  checkInOccurrences.feature(),
+                                  checkOutOccurrences.feature(),
+                                  currentTime.feature(),
+                                  daytimeOccurrenceProportion.feature(),
+                                  departureNormality.feature(),
+                                  dwellDuration.feature(),
+                                  dwellStart.feature(),
+                                  elevenToThreeProportion.feature(),
+                                  isWeekend.feature(),
+                                  medianDwellTime.feature(),
+                                  nineToFiveProportion.feature(),
+                                  partOfDay.feature(),
+                                  placeDurationNormality.feature(),
+                                  placeRankInboundTransitionsPercentile.feature(),
+                                  rankTotalDurationPercentile.feature(),
+                                  placeRankOutboundTransitionsPercentile.feature(),
+                                  placeNormality.feature(),
+                                  weekdayOccurrenceProportion.feature(),
+                                  wifi.feature(),
+                                  homeWorkNeuralNet.feature(),
+                                  requireAll: false,
+                                  withValue: currentTime.value())
+
+    // Update event context interpreter only on an event-type tick
+    if let eventName = input.eventName {
+      eventContextInterpreter.update(currentTime.feature(), partOfDay.feature(), withValue: eventName)
+    }
   }
 }
