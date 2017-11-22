@@ -562,7 +562,7 @@ public class SetSDK {
     gpsRouteManager = GPSRouteManager(trigger: trigger)
 
     // Load active wifi visits
-    wifiVisits = WifiVisits(realmMapper: realmMapper)
+    wifiVisits = WifiVisits(wifiRecords: storage?.retrieveObject(forKey: Storage.Keys.wifiRecords))
 
     // Create location states
     gpsLocationState = GPSLocationState(realmMapper: realmMapper, routeProvider: gpsRouteManager)
@@ -688,10 +688,7 @@ public class SetSDK {
       }
 
       // Save wifi visits records
-      realm.delete(realm.objects(RealmWifiRecords.self))
-      if let wifiVisitsRecords = wifiVisits.records {
-        realm.add(wifiVisitsRecords.persistableRepresentation, update: true)
-      }
+      try? storage?.store(object: wifiVisits.records, withKey: Storage.Keys.wifiRecords)
 
       // Save gps location state
       realm.delete(realm.objects(RealmGPSState.self))
@@ -740,7 +737,11 @@ public class SetSDK {
   }
 
   private func deleteComponents() {
-    try! storage?.deleteObject(withKey: Storage.Keys.userInfo)
+    try? storage?.deleteObject(withKey: TokenScope.client)
+    try? storage?.deleteObject(withKey: TokenScope.user)
+    try? storage?.deleteObject(withKey: TokenScope.none)
+    try? storage?.deleteObject(withKey: Storage.Keys.userInfo)
+    try? storage?.deleteObject(withKey: Storage.Keys.wifiRecords)
     try! realm.write {
       realm.deleteAll()
     }

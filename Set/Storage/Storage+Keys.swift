@@ -3,8 +3,7 @@ extension Storage {
     case userInfo
     case clusters
     case wifiLocations
-    case latestWifiRecord
-    case arrivalWifiRecord
+    case wifiRecords
     case labels
     case gpsLocationState
     case wifiLocationState

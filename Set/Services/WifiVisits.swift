@@ -2,16 +2,11 @@ import Foundation
 
 internal final class WifiVisits {
 
-  let realmMapper: RealmMapper
-
   private(set) var records: WifiRecords?
   private(set) var detectedPair: (WifiRecord, WifiRecord)?
 
-  init(realmMapper: RealmMapper) {
-    self.realmMapper = realmMapper
-    records = realmMapper.realm.object(ofType: RealmWifiRecords.self, forPrimaryKey: "wifi_records").flatMap {
-      WifiRecords(persisted: $0)
-    }
+  init(wifiRecords: WifiRecords?) {
+    self.records = wifiRecords
   }
 
   func update(withRecord record: WifiRecord?) -> WifiVisitEvent? {

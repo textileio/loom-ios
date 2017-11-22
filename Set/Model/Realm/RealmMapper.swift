@@ -53,34 +53,6 @@ extension Label: Persistable {
   }
 }
 
-extension WifiRecords: Persistable {
-
-  internal init(persisted: RealmWifiRecords) {
-    let latest = WifiRecord(bssid: persisted.latestBssid,
-                            ssid: persisted.latestSsid,
-                            timestamp: persisted.latestTimestamp)
-    let arrival = WifiRecord(bssid: persisted.arrivalBssid,
-                             ssid: persisted.arrivalSsid,
-                             timestamp: persisted.arrivalTimestamp)
-    self.init(latest: latest, arrival: arrival)
-  }
-
-  internal var persistableRepresentation: RealmWifiRecords {
-    let records = RealmWifiRecords()
-    records.latestBssid = latest.bssid
-    records.latestSsid = latest.ssid
-    records.latestTimestamp = latest.timestamp
-    records.arrivalBssid = arrival.bssid
-    records.arrivalSsid = arrival.ssid
-    records.arrivalTimestamp = arrival.timestamp
-    return records
-  }
-
-  internal func delete(persisted: RealmWifiRecords) {
-    persisted.realm?.delete(persisted)
-  }
-}
-
 extension Cluster: Persistable {
 
   internal convenience init(persisted: RealmCluster) {

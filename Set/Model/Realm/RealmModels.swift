@@ -5,7 +5,6 @@ import Realm
 let baseRealmConfig = Realm.Configuration(
   deleteRealmIfMigrationNeeded: true,
   objectTypes: [
-    RealmWifiRecords.self,
     RealmWifiLocation.self,
     RealmWifiTripSummary.self,
     RealmWifiDwellSummary.self,
@@ -50,26 +49,6 @@ internal final class RealmWifiLocation: Object {
 
   override static func primaryKey() -> String? {
     return "locationId"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
-  }
-}
-
-internal final class RealmWifiRecords: Object {
-  static let keyValue = "wifi_records"
-  @objc dynamic var key: String = RealmWifiRecords.keyValue
-
-  @objc dynamic var latestBssid: String = ""
-  @objc dynamic var latestSsid: String = ""
-  @objc dynamic var latestTimestamp: Date = now
-  @objc dynamic var arrivalBssid: String = ""
-  @objc dynamic var arrivalSsid: String = ""
-  @objc dynamic var arrivalTimestamp: Date = now
-
-  override static func primaryKey() -> String? {
-    return "key"
   }
 
   override class func shouldIncludeInDefaultSchema() -> Bool {
