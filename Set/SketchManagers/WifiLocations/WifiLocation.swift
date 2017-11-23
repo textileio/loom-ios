@@ -1,6 +1,6 @@
 import Foundation
 
-internal final class WifiLocation: Sketchable {
+internal final class WifiLocation: Sketchable, Codable {
   var id: String
   var timestamp: Date
   let bssid: String

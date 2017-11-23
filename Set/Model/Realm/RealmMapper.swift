@@ -10,28 +10,6 @@ internal protocol Persistable {
   func delete(persisted: PersistableType)
 }
 
-extension WifiLocation: Persistable {
-
-  internal convenience init(persisted: RealmWifiLocation) {
-    self.init(bssid: persisted.bssid, ssid: persisted.ssid, timestamp: persisted.timestamp, clusterId: persisted.clusterId, id: persisted.id, locationId: persisted.locationId)
-  }
-
-  internal var persistableRepresentation: RealmWifiLocation {
-    let location = RealmWifiLocation()
-    location.id = id
-    location.bssid = bssid
-    location.ssid = ssid
-    location.timestamp = timestamp
-    location.clusterId = clusterId
-    location.locationId = locationId
-    return location
-  }
-
-  internal func delete(persisted: RealmWifiLocation) {
-    persisted.realm?.delete(persisted)
-  }
-}
-
 extension Label: Persistable {
 
   internal convenience init(persisted: RealmLabel) {
@@ -431,52 +409,6 @@ extension OptimizerData: Persistable {
   }
 }
 
-extension WifiTripSummary: Persistable {
-
-  internal convenience init(persisted: RealmWifiTripSummary) {
-    self.init(beginTimestamp: persisted.beginTimestamp,
-              beginLocation: WifiLocation(persisted: persisted.beginLocation ?? RealmWifiLocation()),
-              endTimestamp: persisted.endTimestamp,
-              endLocation: WifiLocation(persisted: persisted.endLocation ?? RealmWifiLocation()),
-              previousDwell: persisted.previousDwell.flatMap { WifiDwellSummary(persisted: $0) })
-  }
-
-  internal var persistableRepresentation: RealmWifiTripSummary {
-    let model = RealmWifiTripSummary()
-    model.previousDwell = previousDwell.flatMap { $0.persistableRepresentation }
-    model.beginTimestamp = beginTimestamp
-    model.beginLocation = beginLocation.persistableRepresentation
-    model.endTimestamp = endTimestamp
-    model.endLocation = endLocation.persistableRepresentation
-    return model
-  }
-
-  internal func delete(persisted: RealmWifiTripSummary) {
-    persisted.realm?.delete(persisted)
-  }
-}
-
-extension WifiDwellSummary: Persistable {
-
-  internal convenience init(persisted: RealmWifiDwellSummary) {
-    self.init(beginTimestamp: persisted.beginTimestamp,
-              location: WifiLocation(persisted: persisted.location ?? RealmWifiLocation()),
-              endTimestamp: persisted.endTimestamp)
-  }
-
-  internal var persistableRepresentation: RealmWifiDwellSummary {
-    let model = RealmWifiDwellSummary()
-    model.beginTimestamp = beginTimestamp
-    model.location = location.persistableRepresentation
-    model.endTimestamp = endTimestamp
-    return model
-  }
-
-  internal func delete(persisted: RealmWifiDwellSummary) {
-    persisted.realm?.delete(persisted)
-  }
-}
-
 extension ActivityRecord: Persistable {
 
   internal init(persisted: RealmActivityRecord) {
@@ -505,50 +437,6 @@ extension ActivityRecord: Persistable {
   }
 
   internal func delete(persisted: RealmActivityRecord) {
-    persisted.realm?.delete(persisted)
-  }
-}
-
-extension WifiLocationState.WifiState: Persistable {
-
-  internal init(persisted: RealmWifiState) {
-    switch persisted.type {
-    case "wifi_place":
-      let tripSummary = persisted.tripSummary.flatMap { WifiTripSummary(persisted: $0) }
-      self = .place(location: WifiLocation(persisted: persisted.location ?? RealmWifiLocation()), begin: persisted.begin ?? now, tripSummary: tripSummary)
-    case "wifi_trip":
-      let dwellSummary = persisted.dwellSummary.flatMap { WifiDwellSummary(persisted: $0) }
-      self = .trip(begin: persisted.begin ?? now, from: WifiLocation(persisted: persisted.location ?? RealmWifiLocation()), dwellSummary: dwellSummary)
-    default:
-      self = .unknown
-    }
-  }
-
-  internal var persistableRepresentation: RealmWifiState {
-    let model = RealmWifiState()
-    model.begin = begin
-    switch self {
-    case let .place(location, _, tripSummary):
-      model.type = "wifi_place"
-      model.location = location.persistableRepresentation
-      model.tripSummary = tripSummary.flatMap { $0.persistableRepresentation }
-    case let .trip(_, from, dwellSummary):
-      model.type = "wifi_trip"
-      model.location = from.persistableRepresentation
-      model.dwellSummary = dwellSummary.flatMap { $0.persistableRepresentation }
-    case .unknown:
-      model.type = "unknown"
-    }
-    return model
-  }
-
-  internal func delete(persisted: RealmWifiState) {
-    if let tripSummary = persisted.tripSummary {
-      persisted.realm?.delete(tripSummary)
-    }
-    if let dwellSummary = persisted.dwellSummary {
-      persisted.realm?.delete(dwellSummary)
-    }
     persisted.realm?.delete(persisted)
   }
 }

@@ -1,6 +1,6 @@
 import Foundation
 
-internal final class WifiTripSummary: CustomStringConvertible, TripSummarizable {
+internal final class WifiTripSummary: CustomStringConvertible, TripSummarizable, Codable, Equatable {
   let beginTimestamp: Date
   var beginLocation: WifiLocation
   let endTimestamp: Date
@@ -26,9 +26,17 @@ internal final class WifiTripSummary: CustomStringConvertible, TripSummarizable 
     self.endTimestamp = endTimestamp
     self.endLocation = endLocation
   }
+
+  static func ==(lhs: WifiTripSummary, rhs: WifiTripSummary) -> Bool {
+    return lhs.beginTimestamp == rhs.beginTimestamp
+      && lhs.beginLocation == rhs.beginLocation
+      && lhs.endTimestamp == rhs.endTimestamp
+      && lhs.endLocation == rhs.endLocation
+      && lhs.previousDwell == rhs.previousDwell
+  }
 }
 
-internal final class WifiDwellSummary: CustomStringConvertible, DwellSummarizable {
+internal final class WifiDwellSummary: CustomStringConvertible, DwellSummarizable, Codable, Equatable {
   let beginTimestamp: Date
   var location: WifiLocation
   let endTimestamp: Date
@@ -50,12 +58,19 @@ internal final class WifiDwellSummary: CustomStringConvertible, DwellSummarizabl
     self.location = location
     self.endTimestamp = endTimestamp
   }
+
+  static func ==(lhs: WifiDwellSummary, rhs: WifiDwellSummary) -> Bool {
+    return lhs.beginTimestamp == rhs.beginTimestamp
+      && lhs.location == rhs.location
+      && lhs.endTimestamp == rhs.endTimestamp
+  }
 }
 
 internal final class WifiLocationState {
   // TODO: Should there be a max limit on trip durtation/dwell time?
   // Issue #173
-  enum WifiState {
+  enum WifiState: Equatable {
+
     case place(location: WifiLocation, begin: Date, tripSummary: WifiTripSummary?)
     case trip(begin: Date, from: WifiLocation, dwellSummary: WifiDwellSummary?)
     case unknown
@@ -92,16 +107,25 @@ internal final class WifiLocationState {
         return nil
       }
     }
+
+    static func ==(lhs: WifiLocationState.WifiState, rhs: WifiLocationState.WifiState) -> Bool {
+      switch (lhs, rhs) {
+      case (.place(let location1, let begin1, let tripSummary1), .place(let location2, let begin2, let tripSummary2)):
+        return location1 == location2 && begin1 == begin2 && tripSummary1 == tripSummary2
+      case (.trip(let begin1, let from1, let dwellSummary1), .trip(let begin2, let from2, let dwellSummary2)):
+        return begin1 == begin2 && from1 == from2 && dwellSummary1 == dwellSummary2
+      case (.unknown, .unknown):
+        return true
+      default:
+        return false
+      }
+    }
   }
 
-  let realmMapper: RealmMapper?
   let currentState: Variable<WifiLocationState.WifiState> = Variable(.unknown)
 
-  init(realmMapper: RealmMapper? = nil) {
-    self.realmMapper = realmMapper
-    let state = realmMapper?.realm.object(ofType: RealmWifiState.self, forPrimaryKey: RealmWifiState.keyValue)
-      .flatMap({ WifiLocationState.WifiState(persisted: $0) })
-    currentState.value = state ?? .unknown
+  init(state: WifiState) {
+    currentState.value = state
   }
 
   func update(withEvent event: WifiVisitEvent, onWifi wifi: WifiLocation) {

@@ -567,13 +567,17 @@ public class SetSDK {
     // Create location states
     let gpsState: GPSLocationState.State = storage?.retrieveObject(forKey: Storage.Keys.gpsLocationState) ?? .unknown
     gpsLocationState = GPSLocationState(state: gpsState, routeProvider: gpsRouteManager)
-    wifiLocationState = WifiLocationState(realmMapper: realmMapper)
+    let wifiState: WifiLocationState.WifiState = storage?.retrieveObject(forKey: Storage.Keys.wifiLocationState) ?? .unknown
+    wifiLocationState = WifiLocationState(state: wifiState)
 
     // Create sketches
     clustersSketch = Clusters(clusters: Set(realm.objects(RealmCluster.self).map {
       Cluster(persisted: $0)
     }))
-    wifiLocations = WifiLocations(realmMapper: realmMapper)
+
+    let wifiLocationsData: Set<WifiLocation> = storage?.retrieveObject(forKey: Storage.Keys.wifiLocations) ?? Set()
+    wifiLocations = WifiLocations(wifiLocations: wifiLocationsData)
+
     labelsSketch = Labels(realmMapper: realmMapper)
     transitionsSketch = Transitions(realmMapper: realmMapper)
     occurrencesSketch = Occurrences(realmMapper: realmMapper, type: .occurrences, basis: .day)
@@ -610,10 +614,7 @@ public class SetSDK {
       }
 
       // Save wifi locations
-      realm.delete(realm.objects(RealmWifiLocation.self))
-      for obj in wifiLocations.wifiLocations {
-        realm.add(obj.persistableRepresentation, update: true)
-      }
+      try? storage?.store(object: wifiLocations.wifiLocations, withKey: Storage.Keys.wifiLocations)
 
       // Save labels
       realm.delete(realm.objects(RealmLabel.self))
@@ -695,8 +696,7 @@ public class SetSDK {
       try? storage?.store(object: gpsLocationState.currentState.value, withKey: Storage.Keys.gpsLocationState)
 
       // Save wifi location state
-      realm.delete(realm.objects(RealmWifiState.self))
-      realm.add(wifiLocationState.currentState.value.persistableRepresentation, update: true)
+      try? storage?.store(object: wifiLocationState.currentState.value, withKey: Storage.Keys.wifiLocationState)
     }
   }
 
@@ -742,6 +742,9 @@ public class SetSDK {
     try? storage?.deleteObject(withKey: TokenScope.none)
     try? storage?.deleteObject(withKey: Storage.Keys.userInfo)
     try? storage?.deleteObject(withKey: Storage.Keys.wifiRecords)
+    try? storage?.deleteObject(withKey: Storage.Keys.wifiLocations)
+    try? storage?.deleteObject(withKey: Storage.Keys.gpsLocationState)
+    try? storage?.deleteObject(withKey: Storage.Keys.wifiLocationState)
     try! realm.write {
       realm.deleteAll()
     }
