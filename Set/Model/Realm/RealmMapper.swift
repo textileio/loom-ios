@@ -10,27 +10,6 @@ internal protocol Persistable {
   func delete(persisted: PersistableType)
 }
 
-extension Label: Persistable {
-
-  internal convenience init(persisted: RealmLabel) {
-    self.init(text: persisted.text, association: persisted.association, id: persisted.id)
-  }
-
-  internal var persistableRepresentation: RealmLabel {
-    let label = RealmLabel()
-    label.id = id
-    label.text = text
-    label.association = association
-    label.updated = updated
-    label.created = created
-    return label
-  }
-
-  internal func delete(persisted: RealmLabel) {
-    persisted.realm?.delete(persisted)
-  }
-}
-
 extension Cluster: Persistable {
 
   internal convenience init(persisted: RealmCluster) {

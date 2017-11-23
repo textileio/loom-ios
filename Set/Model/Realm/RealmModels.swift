@@ -5,7 +5,6 @@ import Realm
 let baseRealmConfig = Realm.Configuration(
   deleteRealmIfMigrationNeeded: true,
   objectTypes: [
-    RealmLabel.self,
     RealmCluster.self,
     RealmCycle.self,
     RealmBin.self,
@@ -49,22 +48,6 @@ internal final class RealmCluster: Object {
   @objc dynamic var varianceY: Double = 0.0
   @objc dynamic var latestPointCovariance: Double = 0.0
   @objc dynamic var label: String?
-
-  override static func primaryKey() -> String? {
-    return "id"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
-  }
-}
-
-internal final class RealmLabel: Object {
-  @objc dynamic var id: String = ""
-  @objc dynamic var text: String = ""
-  @objc dynamic var association: String = ""
-  @objc dynamic var updated: Date = now
-  @objc dynamic var created: Date = now
 
   override static func primaryKey() -> String? {
     return "id"

@@ -575,10 +575,12 @@ public class SetSDK {
       Cluster(persisted: $0)
     }))
 
-    let wifiLocationsData: Set<WifiLocation> = storage?.retrieveObject(forKey: Storage.Keys.wifiLocations) ?? Set()
+    let wifiLocationsData: Set<WifiLocation> = storage?.retrieveObject(forKey: Storage.Keys.wifiLocations) ?? []
     wifiLocations = WifiLocations(wifiLocations: wifiLocationsData)
 
-    labelsSketch = Labels(realmMapper: realmMapper)
+    let labels: Set<Label> = storage?.retrieveObject(forKey: Storage.Keys.labels) ?? []
+    labelsSketch = Labels(labels: labels)
+
     transitionsSketch = Transitions(realmMapper: realmMapper)
     occurrencesSketch = Occurrences(realmMapper: realmMapper, type: .occurrences, basis: .day)
     weekDaySketch = Occurrences(realmMapper: realmMapper, type: .weekdays, basis: .weekday)
@@ -617,10 +619,7 @@ public class SetSDK {
       try? storage?.store(object: wifiLocations.wifiLocations, withKey: Storage.Keys.wifiLocations)
 
       // Save labels
-      realm.delete(realm.objects(RealmLabel.self))
-      for obj in labelsSketch.labels {
-        realm.add(obj.persistableRepresentation, update: true)
-      }
+      try? storage?.store(object: labelsSketch.labels, withKey: Storage.Keys.labels)
 
       // Save transitions
       realm.delete(realm.objects(RealmTransition.self))
@@ -745,6 +744,7 @@ public class SetSDK {
     try? storage?.deleteObject(withKey: Storage.Keys.wifiLocations)
     try? storage?.deleteObject(withKey: Storage.Keys.gpsLocationState)
     try? storage?.deleteObject(withKey: Storage.Keys.wifiLocationState)
+    try? storage?.deleteObject(withKey: Storage.Keys.labels)
     try! realm.write {
       realm.deleteAll()
     }
