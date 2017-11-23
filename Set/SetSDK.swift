@@ -565,7 +565,8 @@ public class SetSDK {
     wifiVisits = WifiVisits(wifiRecords: storage?.retrieveObject(forKey: Storage.Keys.wifiRecords))
 
     // Create location states
-    gpsLocationState = GPSLocationState(realmMapper: realmMapper, routeProvider: gpsRouteManager)
+    let gpsState: GPSLocationState.State = storage?.retrieveObject(forKey: Storage.Keys.gpsLocationState) ?? .unknown
+    gpsLocationState = GPSLocationState(state: gpsState, routeProvider: gpsRouteManager)
     wifiLocationState = WifiLocationState(realmMapper: realmMapper)
 
     // Create sketches
@@ -691,8 +692,7 @@ public class SetSDK {
       try? storage?.store(object: wifiVisits.records, withKey: Storage.Keys.wifiRecords)
 
       // Save gps location state
-      realm.delete(realm.objects(RealmGPSState.self))
-      realm.add(gpsLocationState.currentState.value.persistableRepresentation, update: true)
+      try? storage?.store(object: gpsLocationState.currentState.value, withKey: Storage.Keys.gpsLocationState)
 
       // Save wifi location state
       realm.delete(realm.objects(RealmWifiState.self))

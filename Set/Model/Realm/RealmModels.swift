@@ -21,10 +21,7 @@ let baseRealmConfig = Realm.Configuration(
     RealmLayerData.self,
     RealmEventContextData.self,
     RealmOptimizerData.self,
-    RealmGPSTripSummary.self,
-    RealmGPSDwellSummary.self,
     RealmActivityRecord.self,
-    RealmGPSState.self,
     RealmBounds.self,
     RealmContextState.self,
     RealmPlaceContextState.self,
@@ -276,44 +273,6 @@ internal final class RealmOptimizerData: Object {
   }
 }
 
-internal final class RealmGPSTripSummary: Object {
-  static let keyValue = "trip_summary"
-  @objc dynamic var key: String = RealmGPSTripSummary.keyValue
-
-  @objc dynamic var previousDwell: RealmGPSDwellSummary?
-  @objc dynamic var beginTimestamp: Date = now
-  @objc dynamic var beginPlace: RealmCluster?
-  @objc dynamic var endTimestamp: Date = now
-  @objc dynamic var endPlace: RealmCluster?
-  @objc dynamic var distance: Double = 0
-  @objc dynamic var primaryMode: Int = -1
-
-  override static func primaryKey() -> String? {
-    return "key"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
-  }
-}
-
-internal final class RealmGPSDwellSummary: Object {
-  static let keyValue = "dwell_summary"
-  @objc dynamic var key: String = RealmGPSDwellSummary.keyValue
-
-  @objc dynamic var beginTimestamp: Date = now
-  @objc dynamic var place: RealmCluster?
-  @objc dynamic var endTimestamp: Date = now
-
-  override static func primaryKey() -> String? {
-    return "key"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
-  }
-}
-
 internal final class RealmActivityRecord: Object {
   @objc dynamic var id: String = ""
   @objc dynamic var stationary = false
@@ -327,25 +286,6 @@ internal final class RealmActivityRecord: Object {
 
   override static func primaryKey() -> String? {
     return "id"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
-  }
-}
-
-internal final class RealmGPSState: Object {
-  static let keyValue = "location_state"
-  @objc dynamic var key: String = RealmGPSState.keyValue
-
-  @objc dynamic var type: String = ""
-  @objc dynamic var begin: Date?
-  @objc dynamic var cluster: RealmCluster?
-  @objc dynamic var tripSummary: RealmGPSTripSummary?
-  @objc dynamic var dwellSummary: RealmGPSDwellSummary?
-
-  override static func primaryKey() -> String? {
-    return "key"
   }
 
   override class func shouldIncludeInDefaultSchema() -> Bool {

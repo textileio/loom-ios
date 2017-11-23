@@ -1,7 +1,8 @@
 import Foundation
 import CoreLocation
 
-internal final class GPSTripSummary: CustomStringConvertible, TripSummarizable {
+internal final class GPSTripSummary: CustomStringConvertible, TripSummarizable, Codable {
+
   let beginTimestamp: Date
   var beginPlace: Cluster
   let endTimestamp: Date
@@ -35,7 +36,21 @@ internal final class GPSTripSummary: CustomStringConvertible, TripSummarizable {
   }
 }
 
-internal final class GPSDwellSummary: CustomStringConvertible, DwellSummarizable {
+extension GPSTripSummary: Equatable {
+  static func ==(lhs: GPSTripSummary, rhs: GPSTripSummary) -> Bool {
+    // DANGER: Cluser == only compares Cluster.id
+    return lhs.beginTimestamp == rhs.beginTimestamp
+      && lhs.beginPlace == rhs.beginPlace
+      && lhs.endTimestamp == rhs.endTimestamp
+      && lhs.endPlace == rhs.endPlace
+      && lhs.route == rhs.route
+      && lhs.distance == rhs.distance
+      && lhs.primaryMode == rhs.primaryMode
+      && lhs.previousDwell == rhs.previousDwell
+  }
+}
+
+internal final class GPSDwellSummary: CustomStringConvertible, DwellSummarizable, Codable {
   let beginTimestamp: Date
   var place: Cluster
   let endTimestamp: Date
@@ -59,12 +74,21 @@ internal final class GPSDwellSummary: CustomStringConvertible, DwellSummarizable
   }
 }
 
+extension GPSDwellSummary: Equatable {
+  // DANGER: Cluser == only compares Cluster.id
+  static func ==(lhs: GPSDwellSummary, rhs: GPSDwellSummary) -> Bool {
+    return lhs.beginTimestamp == rhs.beginTimestamp
+      && lhs.place == rhs.place
+      && lhs.endTimestamp == rhs.endTimestamp
+  }
+}
+
 internal final class GPSLocationState {
 
   // TODO: Should there be a max limit on trip durtation/dwell time?
   // Issue #173
 
-  enum State {
+  enum State: Equatable {
     case place(cluster: Cluster, begin: Date, tripSummary: GPSTripSummary?)
     case trip(begin: Date, from: Cluster, dwellSummary: GPSDwellSummary?)
     case unknown
@@ -101,22 +125,31 @@ internal final class GPSLocationState {
         return nil
       }
     }
+
+    static func ==(lhs: GPSLocationState.State, rhs: GPSLocationState.State) -> Bool {
+      switch (lhs, rhs) {
+      case (.place(let cluster1, let begin1, let tripSummary1), .place(let cluster2, let begin2, let tripSummary2)):
+        return cluster1 == cluster2 && begin1 == begin2 && tripSummary1 == tripSummary2
+      case (.trip(let begin1, let from1, let dwellSummary1), .trip(let begin2, let from2, let dwellSummary2)):
+        return begin1 == begin2 && from1 == from2 && dwellSummary1 == dwellSummary2
+      case (.unknown, .unknown):
+        return true
+      default:
+        return false
+      }
+    }
   }
 
-  let realmMapper: RealmMapper?
   let currentState: Variable<State> = Variable(.unknown)
   let tripMonitor: GPSTripMonitor
 
-  init(realmMapper: RealmMapper? = nil, routeProvider: GPSRouteManager) {
-    self.realmMapper = realmMapper
+  init(state: State, routeProvider: GPSRouteManager) {
 
     // TODO: Load these from trip state in new world
     let tripRoute: [GPSPoint] = []
     let tripActivities: [ActivityRecord] = []
 
-    let state = realmMapper?.realm.object(ofType: RealmGPSState.self, forPrimaryKey: RealmGPSState.keyValue)
-      .flatMap({ GPSLocationState.State(persisted: $0) })
-    currentState.value = state ?? .unknown
+    currentState.value = state
     tripMonitor = GPSTripMonitor(routeProvider: routeProvider)
     if case .trip = currentState.value {
       tripMonitor.start(withRoute: tripRoute, withActivities: tripActivities)

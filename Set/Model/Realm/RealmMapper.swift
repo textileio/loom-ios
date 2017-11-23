@@ -431,57 +431,6 @@ extension OptimizerData: Persistable {
   }
 }
 
-extension GPSTripSummary: Persistable {
-
-  internal convenience init(persisted: RealmGPSTripSummary) {
-    self.init(beginTimestamp: persisted.beginTimestamp,
-              beginPlace: Cluster(persisted: persisted.beginPlace ?? RealmCluster()),
-              endTimestamp: persisted.endTimestamp,
-              endPlace: Cluster(persisted: persisted.endPlace ?? RealmCluster()),
-              route: [], // TODO: figure out how to persist this with core data
-              distance: persisted.distance,
-              primaryMode: ActivityType.from(int: persisted.primaryMode),
-              previousDwell: persisted.previousDwell.flatMap { GPSDwellSummary(persisted: $0) })
-  }
-
-  internal var persistableRepresentation: RealmGPSTripSummary {
-    let model = RealmGPSTripSummary()
-    model.previousDwell = previousDwell.flatMap { $0.persistableRepresentation }
-    model.beginTimestamp = beginTimestamp
-    model.beginPlace = beginPlace.persistableRepresentation
-    model.endTimestamp = endTimestamp
-    model.endPlace = endPlace.persistableRepresentation
-    model.distance = distance
-    model.primaryMode = primaryMode.rawValue
-    return model
-  }
-
-  internal func delete(persisted: RealmGPSTripSummary) {
-    persisted.realm?.delete(persisted)
-  }
-}
-
-extension GPSDwellSummary: Persistable {
-
-  internal convenience init(persisted: RealmGPSDwellSummary) {
-    self.init(beginTimestamp: persisted.beginTimestamp,
-              place: Cluster(persisted: persisted.place ?? RealmCluster()),
-              endTimestamp: persisted.endTimestamp)
-  }
-
-  internal var persistableRepresentation: RealmGPSDwellSummary {
-    let model = RealmGPSDwellSummary()
-    model.beginTimestamp = beginTimestamp
-    model.place = place.persistableRepresentation
-    model.endTimestamp = endTimestamp
-    return model
-  }
-
-  internal func delete(persisted: RealmGPSDwellSummary) {
-    persisted.realm?.delete(persisted)
-  }
-}
-
 extension WifiTripSummary: Persistable {
 
   internal convenience init(persisted: RealmWifiTripSummary) {
@@ -556,50 +505,6 @@ extension ActivityRecord: Persistable {
   }
 
   internal func delete(persisted: RealmActivityRecord) {
-    persisted.realm?.delete(persisted)
-  }
-}
-
-extension GPSLocationState.State: Persistable {
-
-  internal init(persisted: RealmGPSState) {
-    switch persisted.type {
-    case "place":
-      let tripSummary = persisted.tripSummary.flatMap { GPSTripSummary(persisted: $0) }
-      self = .place(cluster: Cluster(persisted: persisted.cluster ?? RealmCluster()), begin: persisted.begin ?? now, tripSummary: tripSummary)
-    case "trip":
-      let dwellSummary = persisted.dwellSummary.flatMap { GPSDwellSummary(persisted: $0) }
-      self = .trip(begin: persisted.begin ?? now, from: Cluster(persisted: persisted.cluster ?? RealmCluster()), dwellSummary: dwellSummary)
-    default:
-      self = .unknown
-    }
-  }
-
-  internal var persistableRepresentation: RealmGPSState {
-    let model = RealmGPSState()
-    model.begin = begin
-    switch self {
-    case let .place(cluster, _, tripSummary):
-      model.type = "place"
-      model.cluster = cluster.persistableRepresentation
-      model.tripSummary = tripSummary.flatMap { $0.persistableRepresentation }
-    case let .trip(_, from, dwellSummary):
-      model.type = "trip"
-      model.cluster = from.persistableRepresentation
-      model.dwellSummary = dwellSummary.flatMap { $0.persistableRepresentation }
-    case .unknown:
-      model.type = "unknown"
-    }
-    return model
-  }
-
-  internal func delete(persisted: RealmGPSState) {
-    if let tripSummary = persisted.tripSummary {
-      persisted.realm?.delete(tripSummary)
-    }
-    if let dwellSummary = persisted.dwellSummary {
-      persisted.realm?.delete(dwellSummary)
-    }
     persisted.realm?.delete(persisted)
   }
 }

@@ -12,6 +12,12 @@ internal struct GPSPoint {
   }
 }
 
+extension GPSPoint: Equatable {
+  static func ==(lhs: GPSPoint, rhs: GPSPoint) -> Bool {
+    return lhs.timestamp == rhs.timestamp && lhs.location == rhs.location && lhs.floor == rhs.floor
+  }
+}
+
 extension GPSPoint {
 
   init?(json: [String: Any]?) {
