@@ -52,37 +52,6 @@ extension Cluster: Persistable {
   }
 }
 
-extension Transition: Persistable {
-
-  internal convenience init(persisted: RealmTransition) {
-    self.init(leftId: persisted.leftId,
-              rightId: persisted.rightId,
-              between: persisted.between,
-              count: persisted.count,
-              created: persisted.created,
-              lastObserved: persisted.lastObserved,
-              parentId: persisted.parentId,
-              id: persisted.id)
-  }
-
-  internal var persistableRepresentation: RealmTransition {
-    let model = RealmTransition()
-    model.id = id
-    model.leftId = leftId
-    model.rightId = rightId
-    model.between = between
-    model.count = count
-    model.created = created
-    model.lastObserved = lastObserved
-    model.parentId = parentId
-    return model
-  }
-
-  internal func delete(persisted: RealmTransition) {
-    persisted.realm?.delete(persisted)
-  }
-}
-
 extension Cycle: Persistable {
 
   internal convenience init(persisted: RealmCycle) {

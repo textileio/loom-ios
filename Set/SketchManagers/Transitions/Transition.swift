@@ -1,7 +1,7 @@
 import Foundation
 
 /// A Transition of any two object's by unique ID
-internal final class Transition: Sketchable {
+internal final class Transition: Sketchable, Codable {
   /// String identifier
   var id: String
   /// Left identifier

@@ -581,7 +581,9 @@ public class SetSDK {
     let labels: Set<Label> = storage?.retrieveObject(forKey: Storage.Keys.labels) ?? []
     labelsSketch = Labels(labels: labels)
 
-    transitionsSketch = Transitions(realmMapper: realmMapper)
+    let transitions: Set<Transition> = storage?.retrieveObject(forKey: Storage.Keys.transitions) ?? []
+    transitionsSketch = Transitions(transitions: transitions)
+
     occurrencesSketch = Occurrences(realmMapper: realmMapper, type: .occurrences, basis: .day)
     weekDaySketch = Occurrences(realmMapper: realmMapper, type: .weekdays, basis: .weekday)
     checkInSketch = Occurrences(realmMapper: realmMapper, type: .checkins, basis: .day)
@@ -622,10 +624,7 @@ public class SetSDK {
       try? storage?.store(object: labelsSketch.labels, withKey: Storage.Keys.labels)
 
       // Save transitions
-      realm.delete(realm.objects(RealmTransition.self))
-      for obj in transitionsSketch.transitions {
-        realm.add(obj.persistableRepresentation, update: true)
-      }
+      try? storage?.store(object: transitionsSketch.transitions, withKey: Storage.Keys.transitions)
 
       // Save histograms
       realm.delete(realm.objects(RealmHistogram.self))
@@ -736,6 +735,7 @@ public class SetSDK {
   }
 
   private func deleteComponents() {
+    // FIXME: Probably shouldnt delete token?
     try? storage?.deleteObject(withKey: TokenScope.client)
     try? storage?.deleteObject(withKey: TokenScope.user)
     try? storage?.deleteObject(withKey: TokenScope.none)
@@ -745,6 +745,7 @@ public class SetSDK {
     try? storage?.deleteObject(withKey: Storage.Keys.gpsLocationState)
     try? storage?.deleteObject(withKey: Storage.Keys.wifiLocationState)
     try? storage?.deleteObject(withKey: Storage.Keys.labels)
+    try? storage?.deleteObject(withKey: Storage.Keys.transitions)
     try! realm.write {
       realm.deleteAll()
     }

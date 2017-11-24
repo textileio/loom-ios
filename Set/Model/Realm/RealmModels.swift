@@ -9,7 +9,6 @@ let baseRealmConfig = Realm.Configuration(
     RealmCycle.self,
     RealmBin.self,
     RealmHistogram.self,
-    RealmTransition.self,
     RealmFeature.self,
     RealmFeatureCollection.self,
     RealmInterpreterLog.self,
@@ -108,25 +107,6 @@ internal final class RealmHistogram: Object {
   @objc dynamic var isGrowable: Bool = true
   @objc dynamic var type: Int = 0
   @objc dynamic var timeZone: String = "GMT"
-
-  override static func primaryKey() -> String? {
-    return "id"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
-  }
-}
-
-internal final class RealmTransition: Object {
-  @objc dynamic var id: String = ""
-  @objc dynamic var leftId: String = ""
-  @objc dynamic var rightId: String = ""
-  @objc dynamic var count: Int = 1
-  @objc dynamic var between: Double = 0.0
-  @objc dynamic var created: Date = now
-  @objc dynamic var lastObserved: Date = now
-  @objc dynamic var parentId: String = ""
 
   override static func primaryKey() -> String? {
     return "id"
