@@ -1,118 +1,80 @@
 import Foundation
 
-/// Used for the argument type of Occurrences.add()
-internal struct OccurrencesInput {
+// Used for the argument type of TemporalHistograms.add().
+internal struct TemporalInput: Codable {
   let id: String
   let date: Date
-  let type: Histogram.ContainerType
-
-  init(id: String, date: Date, type: Histogram.ContainerType) {
-    self.id = id
-    self.date = date
-    self.type = type
-  }
 }
 
-internal enum OccurrencesBasis {
+// Used for determining the angular units (and scale) to use for storing Date object in a circular histogram.
+internal enum TemporalBasis: String, Codable {
   case day
   case week
   case weekday
 }
 
-private func getSecondOfWeek(fromDate date: Date, inTimeZone timeZone: TimeZone) -> Double {
-  var cal = Calendar(identifier: .gregorian)
-  cal.timeZone = timeZone
-  let components = cal.dateComponents([.yearForWeekOfYear, .weekOfYear], from: date)
-  let beginningOfWeek = cal.date(from: components)!
-  return date.timeIntervalSince(beginningOfWeek)
-}
+// Sketch of temporal/circular histograms
+internal final class TemporalHistograms: TemporalSketch, Codable {
+  typealias T = TemporalInput
+  typealias C = CircularHistogram
+  typealias CC = CircularBin
 
-private func getSecondOfDay(fromDate date: Date, inTimeZone timeZone: TimeZone) -> Double {
-  var calendar = Calendar(identifier: .gregorian)
-  calendar.timeZone = timeZone
-  let beginningOfDay = calendar.startOfDay(for: date)
-  return date.timeIntervalSince(beginningOfDay)
-}
+  // Time 'span' used to characterize inputs
+  let basis: TemporalBasis
 
-private func getWeekday(fromDate date: Date, inTimeZone timeZone: TimeZone) -> Double {
-  var calendar = Calendar(identifier: .gregorian)
-  calendar.timeZone = timeZone
-  let weekday = calendar.component(.weekday, from: date)
-  return Double(weekday)
-}
+  // Collection (dictionary) of temporal/circular histograms
+  var histograms: [String: CircularHistogram] = [:]
 
-/// Sketch of occurence histograms for each places
-internal final class Occurrences: Histograms {
-  typealias T = OccurrencesInput
-  typealias C = Histogram
-  typealias CC = Bin
+  // The timezone associated with this set of histograms
+  public var timeZone = TimeZone(abbreviation: "UTC")!
 
-  /// Optional DAO
-  let realmMapper: RealmMapper?
-
-  /// Container type
-  let type: Histogram.ContainerType
-
-  /// Duration basis
-  let basis: OccurrencesBasis
-
-  /// Collection of occurence histograms
-  var histograms: Set<Histogram> = []
-
-  /**
-   Initializes a new collection of occurence histograms.
-
-   - Parameters:
-   - histograms: A set of histograms to seed with
-   - basis: The time span within which all occurrences should be measured.
-
-   - Returns: A sketch of occurrences histograms.
-   */
-  init(realmMapper: RealmMapper? = nil, type: Histogram.ContainerType, basis: OccurrencesBasis = .week) {
-    self.realmMapper = realmMapper
-    self.type = type
+  // Initializes a new collection of circular histograms.
+  //
+  // - Parameters:
+  //   - histograms: A dictionary of histograms to seed with
+  //   - timeZone: The local timezone to use for computing time offsets
+  //   - basis: The time span within which all occurrences should be measured.
+  //     This dictates which type of angular unit is used to store date inputs.
+  //
+  // - Returns: A sketch of temporal/circular histograms.
+  init(histograms: [String: CircularHistogram] = [:], timeZone: TimeZone? = nil, basis: TemporalBasis = .day) {
     self.basis = basis
-    let histograms = realmMapper?.realm.objects(RealmHistogram.self)
-      .filter("type == %@", type.rawValue)
-      .map { Histogram(persisted: $0)} ?? []
-    self.histograms = Set(histograms)
+    self.timeZone = timeZone ?? TimeZone.current
+    self.histograms = histograms
   }
 
-  /**
-   Adds an input to the sketch.
-
-   - Parameters:
-   - input: OccurrencesInput
-
-   - Returns: A tuple containing histogram sketch update and bin sketch update.
-   */
-  func add(_ input: OccurrencesInput) {
-    guard input.type == type else {
-      return
-    }
-
-    let histogram: Histogram
+  // Adds an input to the sketch.
+  //
+  // - Parameters:
+  //   - input: TemporalInput
+  func add(_ input: TemporalInput) {
+    let histogram: CircularHistogram
     if let h = find(byAssociation: input.id) {
       histogram = h
     } else {
-      // for our day of the week histogram, we force it to just be a histogram
-      let isGrowable = basis == .weekday ? false : true
-      let kmax = basis == .weekday ? 7 : 48
-      histogram = Histogram(association: input.id, kmax: kmax, isGrowable: isGrowable, type: input.type)
-      histogram.timeZone = TimeZone.current
-      histograms.insert(histogram)
+      // TODO: CircularHistogram's don't currently have the ability to increment maxBins (nor should they probably)
+      // TODO: We need to figure out the best maxBins to start with, and perhaps pre-'seed' the histogram with bins.
+      let maxBins: Int = (basis == .weekday ? 7 : 64)
+      let units: AngularUnits = (basis == .weekday ? .custom(scale: 7) : .seconds)
+      histogram = CircularHistogram(maxBins: maxBins, units: units)
+      if basis == .weekday { // Pre-seed histogram with 7 days and freeze it.
+        histogram.insert(contentsOf: Array(0..<7).map { Double($0) })
+        histogram.isAdaptive = false
+      }
+      histograms[input.id] = histogram
     }
-    _ = histogram.add(valueOf(input.date, inTimeZone: histogram.timeZone))
+    histogram.insert(item: valueOf(input.date))
   }
 
-  func valueOf(_ date: Date, inTimeZone timeZone: TimeZone) -> Double {
+  // Convert Date objects to relevant temporal basis
+  func valueOf(_ date: Date) -> Double {
     switch basis {
-    case .day:
-      return getSecondOfDay(fromDate: date, inTimeZone: timeZone)
+    case .week:
+      return getSecondOfWeek(fromDate: date, inTimeZone: timeZone)
     case .weekday:
       return getWeekday(fromDate: date, inTimeZone: timeZone)
     default:
-      return getSecondOfWeek(fromDate: date, inTimeZone: timeZone)
+      return getSecondOfDay(fromDate: date, inTimeZone: timeZone)
     }
   }
 }

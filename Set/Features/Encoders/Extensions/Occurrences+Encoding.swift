@@ -3,12 +3,6 @@ import Foundation
 extension Occurrences {
 
   internal enum BinBoundary: Double, CustomStringConvertible {
-//    case zero = 0
-//    case fifteenMinutes = 900
-//    case oneHour = 3600
-//    case fourHours = 14400
-//    case eightHours = 28800
-//    case sixteenHours = 57600
 
     case zero = 0
     case fifteenMinutes = 900
@@ -47,7 +41,7 @@ extension Occurrences {
     }
   }
 
-  /// Compute occurrence probabilities for a id for time offest bins as specified by boundaries using date at the start date.
+  /// Compute occurrence probabilities for `id` for offset from start `date` using `boundaries` offset bins.
   /// This will produce a tuple of arrays with the first representing time offset bins, and the second representing
   /// probabilities of a user being found at id within the window described by the time offset bins.
   func encode(id: String, date: Date, boundaries: [BinBoundary]) -> ([Double], [Double])? {
