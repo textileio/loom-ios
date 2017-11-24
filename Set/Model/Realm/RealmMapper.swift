@@ -229,7 +229,7 @@ extension Histogram: Persistable {
   internal convenience init(persisted: RealmHistogram) {
     let bins = persisted.realm?.objects(RealmBin.self)
       .filter("parentId == %@", persisted.id)
-      .map { Bin(persisted: $0) } ?? [Bin]()
+      .map { LinearBin(persisted: $0) } ?? [LinearBin]()
     let type = Histogram.ContainerType(rawValue: persisted.type) ?? .occurrences
     self.init(id: persisted.id, association: persisted.association, kmax: persisted.kmax, isWeighted: persisted.isWeighted, isGrowable: persisted.isGrowable, bins: bins, type: type)
     timeZone = TimeZone(identifier: persisted.timeZone)!
@@ -256,7 +256,7 @@ extension Histogram: Persistable {
   }
 }
 
-extension Bin: Persistable {
+extension LinearBin: Persistable {
 
   internal convenience init(persisted: RealmBin) {
     self.init(center: persisted.center, count: persisted.count, parentId: persisted.parentId, id: persisted.id)

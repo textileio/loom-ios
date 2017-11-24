@@ -1,7 +1,7 @@
 import Foundation
 
 internal protocol Histograms: SketchSketch {
-  /// Collection of occurence histograms
+  /// Collection of occurrence histograms
   var histograms: Set<Histogram> { get set }
   var realmMapper: RealmMapper? { get }
 }
@@ -37,12 +37,12 @@ extension Histograms {
       return
     }
 
-    if with.count == 0 { // Probably using sum here
+    if with.count == 0 {
       histograms.remove(with)
       return
     }
 
-    var changedKeys = [Bin]()
+    var changedKeys = [LinearBin]()
     for bin in with.bins {
       bin.parentId = primary.id
       primary.sortedInsert(bin)

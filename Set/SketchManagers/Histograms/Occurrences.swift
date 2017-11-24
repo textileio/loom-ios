@@ -19,7 +19,7 @@ internal enum OccurrencesBasis {
   case weekday
 }
 
-private func getSecondOfWeek(fromDate date: Date, inTimeZone timeZone: TimeZone) -> Double {
+internal func getSecondOfWeek(fromDate date: Date, inTimeZone timeZone: TimeZone) -> Double {
   var cal = Calendar(identifier: .gregorian)
   cal.timeZone = timeZone
   let components = cal.dateComponents([.yearForWeekOfYear, .weekOfYear], from: date)
@@ -27,25 +27,25 @@ private func getSecondOfWeek(fromDate date: Date, inTimeZone timeZone: TimeZone)
   return date.timeIntervalSince(beginningOfWeek)
 }
 
-private func getSecondOfDay(fromDate date: Date, inTimeZone timeZone: TimeZone) -> Double {
+internal func getSecondOfDay(fromDate date: Date, inTimeZone timeZone: TimeZone) -> Double {
   var calendar = Calendar(identifier: .gregorian)
   calendar.timeZone = timeZone
   let beginningOfDay = calendar.startOfDay(for: date)
   return date.timeIntervalSince(beginningOfDay)
 }
 
-private func getWeekday(fromDate date: Date, inTimeZone timeZone: TimeZone) -> Double {
+internal func getWeekday(fromDate date: Date, inTimeZone timeZone: TimeZone) -> Double {
   var calendar = Calendar(identifier: .gregorian)
   calendar.timeZone = timeZone
   let weekday = calendar.component(.weekday, from: date)
   return Double(weekday)
 }
 
-/// Sketch of occurence histograms for each places
+/// Sketch of occurrence histograms for each places
 internal final class Occurrences: Histograms {
   typealias T = OccurrencesInput
   typealias C = Histogram
-  typealias CC = Bin
+  typealias CC = LinearBin
 
   /// Optional DAO
   let realmMapper: RealmMapper?
@@ -56,7 +56,7 @@ internal final class Occurrences: Histograms {
   /// Duration basis
   let basis: OccurrencesBasis
 
-  /// Collection of occurence histograms
+  /// Collection of occurrence histograms
   var histograms: Set<Histogram> = []
 
   /**

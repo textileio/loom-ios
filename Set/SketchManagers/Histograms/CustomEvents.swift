@@ -17,7 +17,7 @@ internal struct CustomEventInput {
 internal final class CustomEvents: Histograms {
   typealias T = CustomEventInput
   typealias C = Histogram
-  typealias CC = Bin
+  typealias CC = LinearBin
 
   // Optional DAO
   let realmMapper: RealmMapper?

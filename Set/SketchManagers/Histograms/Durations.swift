@@ -17,7 +17,7 @@ internal struct DurationsInput {
 internal final class Durations: Histograms {
   typealias T = DurationsInput
   typealias C = Histogram
-  typealias CC = Bin
+  typealias CC = LinearBin
 
   /// Optional DAO
   let realmMapper: RealmMapper?
