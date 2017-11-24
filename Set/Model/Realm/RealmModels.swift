@@ -5,7 +5,6 @@ import Realm
 let baseRealmConfig = Realm.Configuration(
   deleteRealmIfMigrationNeeded: true,
   objectTypes: [
-    RealmCluster.self,
     RealmCycle.self,
     RealmBin.self,
     RealmHistogram.self,
@@ -29,33 +28,6 @@ let baseRealmConfig = Realm.Configuration(
     StreamData.self
   ]
 )
-
-internal final class RealmCluster: Object {
-  @objc dynamic var id: String = ""
-  @objc dynamic var count: Int = 1
-  @objc dynamic var mass: Double = 0.0
-  @objc dynamic var medianX: Double = 0.0
-  @objc dynamic var medianY: Double = 0.0
-  @objc dynamic var rawMedianX: Double = 0.0
-  @objc dynamic var rawMedianY: Double = 0.0
-  @objc dynamic var neighborId: String = ""
-  @objc dynamic var distToNeighbor: Double = 0.0
-  @objc dynamic var createdAt = now
-  @objc dynamic var lastUpdate = now
-  @objc dynamic var predictedParent: String?
-  @objc dynamic var varianceX: Double = 0.0
-  @objc dynamic var varianceY: Double = 0.0
-  @objc dynamic var latestPointCovariance: Double = 0.0
-  @objc dynamic var label: String?
-
-  override static func primaryKey() -> String? {
-    return "id"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
-  }
-}
 
 internal final class RealmCycle: Object {
   @objc dynamic var id: String = ""

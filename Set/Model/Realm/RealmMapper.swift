@@ -10,48 +10,6 @@ internal protocol Persistable {
   func delete(persisted: PersistableType)
 }
 
-extension Cluster: Persistable {
-
-  internal convenience init(persisted: RealmCluster) {
-    self.init(center: [persisted.medianX, persisted.medianY],
-              createdAt: persisted.createdAt,
-              lastUpdate: persisted.lastUpdate,
-              id: persisted.id)
-    count = persisted.count
-    mass = persisted.mass
-    rawMedian = [persisted.rawMedianX, persisted.rawMedianY]
-    neighborId = persisted.neighborId == "" ? nil : persisted.neighborId
-    distToNeighbor = persisted.distToNeighbor
-    predictedParent = persisted.predictedParent
-    variance = [persisted.varianceX, persisted.varianceY]
-    latestPointCovariance = persisted.latestPointCovariance
-  }
-
-  internal var persistableRepresentation: RealmCluster {
-    let model = RealmCluster()
-    model.id = id
-    model.count = count
-    model.mass = mass
-    model.medianX = median[0]
-    model.medianY = median[1]
-    model.rawMedianX = rawMedian[0]
-    model.rawMedianY = rawMedian[1]
-    model.neighborId = neighborId ?? ""
-    model.distToNeighbor = distToNeighbor
-    model.createdAt = createdAt
-    model.lastUpdate = lastUpdate
-    model.predictedParent = predictedParent
-    model.varianceX = variance[0]
-    model.varianceY = variance[1]
-    model.latestPointCovariance = latestPointCovariance
-    return model
-  }
-
-  internal func delete(persisted: RealmCluster) {
-    persisted.realm?.delete(persisted)
-  }
-}
-
 extension Cycle: Persistable {
 
   internal convenience init(persisted: RealmCycle) {

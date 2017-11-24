@@ -571,9 +571,8 @@ public class SetSDK {
     wifiLocationState = WifiLocationState(state: wifiState)
 
     // Create sketches
-    clustersSketch = Clusters(clusters: Set(realm.objects(RealmCluster.self).map {
-      Cluster(persisted: $0)
-    }))
+    let clusters: Set<Cluster> = storage?.retrieveObject(forKey: Storage.Keys.clusters) ?? []
+    clustersSketch = Clusters(clusters: clusters)
 
     let wifiLocationsData: Set<WifiLocation> = storage?.retrieveObject(forKey: Storage.Keys.wifiLocations) ?? []
     wifiLocations = WifiLocations(wifiLocations: wifiLocationsData)
@@ -612,11 +611,8 @@ public class SetSDK {
     try! realm.write {
 
       // Save clusters
-      realm.delete(realm.objects(RealmCluster.self))
-      for obj in clustersSketch.clusters {
-        realm.add(obj.persistableRepresentation, update: true)
-      }
-
+      try? storage?.store(object: clustersSketch.clusters, withKey: Storage.Keys.clusters)
+      
       // Save wifi locations
       try? storage?.store(object: wifiLocations.wifiLocations, withKey: Storage.Keys.wifiLocations)
 
@@ -740,6 +736,7 @@ public class SetSDK {
     try? storage?.deleteObject(withKey: TokenScope.user)
     try? storage?.deleteObject(withKey: TokenScope.none)
     try? storage?.deleteObject(withKey: Storage.Keys.userInfo)
+    try? storage?.deleteObject(withKey: Storage.Keys.clusters)
     try? storage?.deleteObject(withKey: Storage.Keys.wifiRecords)
     try? storage?.deleteObject(withKey: Storage.Keys.wifiLocations)
     try? storage?.deleteObject(withKey: Storage.Keys.gpsLocationState)
