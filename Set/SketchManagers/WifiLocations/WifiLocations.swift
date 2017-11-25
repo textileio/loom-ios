@@ -13,9 +13,9 @@ internal final class WifiLocations: Sketch {
     return id.hashValue
   }
 
-  init(wifiLocations: Set<WifiLocation>) {
+  init(wifiLocations: Set<WifiLocation>? = nil) {
     self.id = UUID().uuidString
-    self.wifiLocations = wifiLocations
+    self.wifiLocations = wifiLocations ?? []
   }
 
   func add(event: WifiVisitEvent) -> SketchUpdate<WifiLocation> {

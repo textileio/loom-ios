@@ -143,13 +143,13 @@ internal final class GPSLocationState {
   let currentState: Variable<State> = Variable(.unknown)
   let tripMonitor: GPSTripMonitor
 
-  init(state: State, routeProvider: GPSRouteManager) {
+  init(state: State? = nil, routeProvider: GPSRouteManager) {
 
     // TODO: Load these from trip state in new world
     let tripRoute: [GPSPoint] = []
     let tripActivities: [ActivityRecord] = []
 
-    currentState.value = state
+    currentState.value = state ?? .unknown
     tripMonitor = GPSTripMonitor(routeProvider: routeProvider)
     if case .trip = currentState.value {
       tripMonitor.start(withRoute: tripRoute, withActivities: tripActivities)

@@ -57,60 +57,6 @@ extension Cycle: Persistable {
   }
 }
 
-extension Histogram: Persistable {
-
-  internal convenience init(persisted: RealmHistogram) {
-    let bins = persisted.realm?.objects(RealmBin.self)
-      .filter("parentId == %@", persisted.id)
-      .map { Bin(persisted: $0) } ?? [Bin]()
-    let type = Histogram.ContainerType(rawValue: persisted.type) ?? .occurrences
-    self.init(id: persisted.id, association: persisted.association, kmax: persisted.kmax, isWeighted: persisted.isWeighted, isGrowable: persisted.isGrowable, bins: bins, type: type)
-    timeZone = TimeZone(identifier: persisted.timeZone)!
-    domainMin = persisted.domainMin
-    domainMax = persisted.domainMax
-  }
-
-  internal var persistableRepresentation: RealmHistogram {
-    let model = RealmHistogram()
-    model.id = id
-    model.association = association
-    model.kmax = kmax
-    model.domainMin = domainMin
-    model.domainMax = domainMax
-    model.isWeighted = isWeighted
-    model.isGrowable = isGrowable
-    model.type = type.rawValue
-    model.timeZone = timeZone.identifier
-    return model
-  }
-
-  internal func delete(persisted: RealmHistogram) {
-    persisted.realm?.delete(persisted)
-  }
-}
-
-extension Bin: Persistable {
-
-  internal convenience init(persisted: RealmBin) {
-    self.init(center: persisted.center, count: persisted.count, parentId: persisted.parentId, id: persisted.id)
-    bucketId = persisted.bucketId
-  }
-
-  internal var persistableRepresentation: RealmBin {
-    let model = RealmBin()
-    model.id = id
-    model.center = center
-    model.count = count
-    model.bucketId = bucketId
-    model.parentId = parentId
-    return model
-  }
-
-  internal func delete(persisted: RealmBin) {
-    persisted.realm?.delete(persisted)
-  }
-}
-
 extension Feature: Persistable {
 
   internal init(persisted: RealmFeature) {

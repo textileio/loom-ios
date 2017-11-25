@@ -6,8 +6,6 @@ let baseRealmConfig = Realm.Configuration(
   deleteRealmIfMigrationNeeded: true,
   objectTypes: [
     RealmCycle.self,
-    RealmBin.self,
-    RealmHistogram.self,
     RealmFeature.self,
     RealmFeatureCollection.self,
     RealmInterpreterLog.self,
@@ -43,42 +41,6 @@ internal final class RealmCycle: Object {
   @objc dynamic var start: Date = now
   @objc dynamic var weekends: Bool = false
   @objc dynamic var weekdays: Bool = false
-
-  override static func primaryKey() -> String? {
-    return "id"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
-  }
-}
-
-internal final class RealmBin: Object {
-  @objc dynamic var id: String = ""
-  @objc dynamic var center: Double = 0.0
-  @objc dynamic var count: Int = 1
-  @objc dynamic var bucketId: String = ""
-  @objc dynamic var parentId: String = ""
-
-  override static func primaryKey() -> String? {
-    return "id"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
-  }
-}
-
-internal final class RealmHistogram: Object {
-  @objc dynamic var id: String = ""
-  @objc dynamic var association: String?
-  @objc dynamic var kmax: Int = 48
-  @objc dynamic var domainMin: Double = Double.greatestFiniteMagnitude
-  @objc dynamic var domainMax: Double = Double.leastNormalMagnitude
-  @objc dynamic var isWeighted: Bool = false
-  @objc dynamic var isGrowable: Bool = true
-  @objc dynamic var type: Int = 0
-  @objc dynamic var timeZone: String = "GMT"
 
   override static func primaryKey() -> String? {
     return "id"

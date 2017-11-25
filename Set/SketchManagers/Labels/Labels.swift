@@ -13,9 +13,9 @@ internal final class Labels: Sketch {
     return id.hashValue
   }
 
-  init(labels: Set<Label>) {
+  init(labels: Set<Label>? = nil) {
     self.id = UUID().uuidString
-    self.labels = labels
+    self.labels = labels ?? []
   }
 
   func add(text: String, id: String, unique: Bool) {

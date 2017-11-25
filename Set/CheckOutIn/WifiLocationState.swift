@@ -124,8 +124,8 @@ internal final class WifiLocationState {
 
   let currentState: Variable<WifiLocationState.WifiState> = Variable(.unknown)
 
-  init(state: WifiState) {
-    currentState.value = state
+  init(state: WifiState? = nil) {
+    currentState.value = state ?? .unknown
   }
 
   func update(withEvent event: WifiVisitEvent, onWifi wifi: WifiLocation) {

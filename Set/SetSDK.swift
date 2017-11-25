@@ -565,31 +565,44 @@ public class SetSDK {
     wifiVisits = WifiVisits(wifiRecords: storage?.retrieveObject(forKey: Storage.Keys.wifiRecords))
 
     // Create location states
-    let gpsState: GPSLocationState.State = storage?.retrieveObject(forKey: Storage.Keys.gpsLocationState) ?? .unknown
+    let gpsState: GPSLocationState.State? = storage?.retrieveObject(forKey: Storage.Keys.gpsLocationState)
     gpsLocationState = GPSLocationState(state: gpsState, routeProvider: gpsRouteManager)
-    let wifiState: WifiLocationState.WifiState = storage?.retrieveObject(forKey: Storage.Keys.wifiLocationState) ?? .unknown
+    let wifiState: WifiLocationState.WifiState? = storage?.retrieveObject(forKey: Storage.Keys.wifiLocationState)
     wifiLocationState = WifiLocationState(state: wifiState)
 
     // Create sketches
     let clusters: Set<Cluster> = storage?.retrieveObject(forKey: Storage.Keys.clusters) ?? []
     clustersSketch = Clusters(clusters: clusters)
 
-    let wifiLocationsData: Set<WifiLocation> = storage?.retrieveObject(forKey: Storage.Keys.wifiLocations) ?? []
+    let wifiLocationsData: Set<WifiLocation>? = storage?.retrieveObject(forKey: Storage.Keys.wifiLocations)
     wifiLocations = WifiLocations(wifiLocations: wifiLocationsData)
 
-    let labels: Set<Label> = storage?.retrieveObject(forKey: Storage.Keys.labels) ?? []
+    let labels: Set<Label>? = storage?.retrieveObject(forKey: Storage.Keys.labels)
     labelsSketch = Labels(labels: labels)
 
-    let transitions: Set<Transition> = storage?.retrieveObject(forKey: Storage.Keys.transitions) ?? []
+    let transitions: Set<Transition>? = storage?.retrieveObject(forKey: Storage.Keys.transitions)
     transitionsSketch = Transitions(transitions: transitions)
 
-    occurrencesSketch = Occurrences(realmMapper: realmMapper, type: .occurrences, basis: .day)
-    weekDaySketch = Occurrences(realmMapper: realmMapper, type: .weekdays, basis: .weekday)
-    checkInSketch = Occurrences(realmMapper: realmMapper, type: .checkins, basis: .day)
-    checkOutSketch = Occurrences(realmMapper: realmMapper, type: .checkouts, basis: .day)
-    durationsSketch = Durations(realmMapper: realmMapper, type: .durations)
-    dwellTimesSketch = Durations(realmMapper: realmMapper, type: .dwelltimes)
-    customEventsSketch = CustomEvents(realmMapper: realmMapper)
+    let occurrencesHists: Set<Histogram>? = storage?.retrieveObject(forKey: Storage.Keys.occurrencesHistograms)
+    occurrencesSketch = Occurrences(histograms: occurrencesHists, type: .occurrences, basis: .day)
+
+    let weekDayHists: Set<Histogram>? = storage?.retrieveObject(forKey: Storage.Keys.weekDayHistograms)
+    weekDaySketch = Occurrences(histograms: weekDayHists, type: .weekdays, basis: .weekday)
+
+    let checkInHists: Set<Histogram>? = storage?.retrieveObject(forKey: Storage.Keys.checkInHistograms)
+    checkInSketch = Occurrences(histograms: checkInHists, type: .checkins, basis: .day)
+
+    let checkOutHists: Set<Histogram>? = storage?.retrieveObject(forKey: Storage.Keys.checkOutHistograms)
+    checkOutSketch = Occurrences(histograms: checkOutHists, type: .checkouts, basis: .day)
+
+    let durationsHists: Set<Histogram>? = storage?.retrieveObject(forKey: Storage.Keys.durationsHistograms)
+    durationsSketch = Durations(histograms: durationsHists, type: .durations)
+
+    let dwellTimesHists: Set<Histogram>? = storage?.retrieveObject(forKey: Storage.Keys.dwellTimesHistograms)
+    dwellTimesSketch = Durations(histograms: dwellTimesHists, type: .dwelltimes)
+
+    let customEventsHists: Set<Histogram>? = storage?.retrieveObject(forKey: Storage.Keys.customEventsHistograms)
+    customEventsSketch = CustomEvents(histograms: customEventsHists)
 
     // Create cycles
     let homeLabel: String? = labelsSketch.find(byText: "home").first.flatMap { $0.association }
@@ -623,50 +636,13 @@ public class SetSDK {
       try? storage?.store(object: transitionsSketch.transitions, withKey: Storage.Keys.transitions)
 
       // Save histograms
-      realm.delete(realm.objects(RealmHistogram.self))
-      realm.delete(realm.objects(RealmBin.self))
-      for obj in occurrencesSketch.histograms {
-        realm.add(obj.persistableRepresentation, update: true)
-        for bin in obj.bins {
-          realm.add(bin.persistableRepresentation, update: true)
-        }
-      }
-      for obj in weekDaySketch.histograms {
-        realm.add(obj.persistableRepresentation, update: true)
-        for bin in obj.bins {
-          realm.add(bin.persistableRepresentation, update: true)
-        }
-      }
-      for obj in checkInSketch.histograms {
-        realm.add(obj.persistableRepresentation, update: true)
-        for bin in obj.bins {
-          realm.add(bin.persistableRepresentation, update: true)
-        }
-      }
-      for obj in checkOutSketch.histograms {
-        realm.add(obj.persistableRepresentation, update: true)
-        for bin in obj.bins {
-          realm.add(bin.persistableRepresentation, update: true)
-        }
-      }
-      for obj in durationsSketch.histograms {
-        realm.add(obj.persistableRepresentation, update: true)
-        for bin in obj.bins {
-          realm.add(bin.persistableRepresentation, update: true)
-        }
-      }
-      for obj in dwellTimesSketch.histograms {
-        realm.add(obj.persistableRepresentation, update: true)
-        for bin in obj.bins {
-          realm.add(bin.persistableRepresentation, update: true)
-        }
-      }
-      for obj in customEventsSketch.histograms {
-        realm.add(obj.persistableRepresentation, update: true)
-        for bin in obj.bins {
-          realm.add(bin.persistableRepresentation, update: true)
-        }
-      }
+      try? storage?.store(object: occurrencesSketch.histograms, withKey: Storage.Keys.occurrencesHistograms)
+      try? storage?.store(object: weekDaySketch.histograms, withKey: Storage.Keys.weekDayHistograms)
+      try? storage?.store(object: checkInSketch.histograms, withKey: Storage.Keys.checkInHistograms)
+      try? storage?.store(object: checkOutSketch.histograms, withKey: Storage.Keys.checkOutHistograms)
+      try? storage?.store(object: durationsSketch.histograms, withKey: Storage.Keys.durationsHistograms)
+      try? storage?.store(object: dwellTimesSketch.histograms, withKey: Storage.Keys.dwellTimesHistograms)
+      try? storage?.store(object: customEventsSketch.histograms, withKey: Storage.Keys.customEventsHistograms)
 
       // Save cycles
       realm.delete(realm.objects(RealmCycle.self))
@@ -743,6 +719,13 @@ public class SetSDK {
     try? storage?.deleteObject(withKey: Storage.Keys.wifiLocationState)
     try? storage?.deleteObject(withKey: Storage.Keys.labels)
     try? storage?.deleteObject(withKey: Storage.Keys.transitions)
+    try? storage?.deleteObject(withKey: Storage.Keys.occurrencesHistograms)
+    try? storage?.deleteObject(withKey: Storage.Keys.weekDayHistograms)
+    try? storage?.deleteObject(withKey: Storage.Keys.checkInHistograms)
+    try? storage?.deleteObject(withKey: Storage.Keys.checkOutHistograms)
+    try? storage?.deleteObject(withKey: Storage.Keys.durationsHistograms)
+    try? storage?.deleteObject(withKey: Storage.Keys.dwellTimesHistograms)
+    try? storage?.deleteObject(withKey: Storage.Keys.customEventsHistograms)
     try! realm.write {
       realm.deleteAll()
     }
