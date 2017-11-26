@@ -607,8 +607,10 @@ public class SetSDK {
     // Create cycles
     let homeLabel: String? = labelsSketch.find(byText: "home").first.flatMap { $0.association }
     let workLabel: String? = labelsSketch.find(byText: "work").first.flatMap { $0.association }
-    homeCyclesSketch = Cycles(realmMapper: realmMapper, id: "home-cycles-sketch", initialAssociation: homeLabel)
-    workCyclesSketch = Cycles(realmMapper: realmMapper, id: "work-cycles-sketch", initialAssociation: workLabel)
+    let homeCycles: Set<Cycle>? = storage?.retrieveObject(forKey: Storage.Keys.homeCycles)
+    let workCycles: Set<Cycle>? = storage?.retrieveObject(forKey: Storage.Keys.workCycles)
+    homeCyclesSketch = Cycles(cycles: homeCycles, initialAssociation: homeLabel)
+    workCyclesSketch = Cycles(cycles: workCycles, initialAssociation: workLabel)
 
     // Create feature state
     featureManager = FeatureManager()
@@ -645,13 +647,8 @@ public class SetSDK {
       try? storage?.store(object: customEventsSketch.histograms, withKey: Storage.Keys.customEventsHistograms)
 
       // Save cycles
-      realm.delete(realm.objects(RealmCycle.self))
-      for obj in homeCyclesSketch.cycles {
-        realm.add(obj.persistableRepresentation, update: true)
-      }
-      for obj in workCyclesSketch.cycles {
-        realm.add(obj.persistableRepresentation, update: true)
-      }
+      try? storage?.store(object: homeCyclesSketch.cycles, withKey: Storage.Keys.homeCycles)
+      try? storage?.store(object: workCyclesSketch.cycles, withKey: Storage.Keys.workCycles)
 
       // Save context handlers
       realm.delete(realm.objects(RealmContextHandler.self))
@@ -726,6 +723,8 @@ public class SetSDK {
     try? storage?.deleteObject(withKey: Storage.Keys.durationsHistograms)
     try? storage?.deleteObject(withKey: Storage.Keys.dwellTimesHistograms)
     try? storage?.deleteObject(withKey: Storage.Keys.customEventsHistograms)
+    try? storage?.deleteObject(withKey: Storage.Keys.homeCycles)
+    try? storage?.deleteObject(withKey: Storage.Keys.workCycles)
     try! realm.write {
       realm.deleteAll()
     }

@@ -10,53 +10,6 @@ internal protocol Persistable {
   func delete(persisted: PersistableType)
 }
 
-extension Cycle: Persistable {
-
-  internal convenience init(persisted: RealmCycle) {
-    let parsedStates = try? JSONSerialization.jsonObject(with: persisted.states, options: [])
-    let states: [String]? = parsedStates as? [String]
-
-    let parsedOffsets = try? JSONSerialization.jsonObject(with: persisted.offsets, options: [])
-    let offsets: [Double]? = parsedOffsets as? [Double]
-
-    self.init(association: persisted.association,
-              initialAssociation: persisted.initialAssociation,
-              observations: persisted.observations,
-              states: states ?? [],
-              offsets: offsets ?? [],
-              created: persisted.created,
-              duration: persisted.duration,
-              closed: persisted.closed,
-              updated: persisted.updated,
-              weekdays: persisted.weekdays,
-              weekends: persisted.weekends,
-              id: persisted.id)
-  }
-
-  internal var persistableRepresentation: RealmCycle {
-    let statesData: Data? = try? JSONSerialization.data(withJSONObject: states, options: [])
-    let offsetsData: Data? = try? JSONSerialization.data(withJSONObject: offsets, options: [])
-    let model = RealmCycle()
-    model.id = id
-    model.association = association
-    model.initialAssociation = initialAssociation
-    model.observations = observations
-    model.states = statesData ?? Data()
-    model.offsets = offsetsData ?? Data()
-    model.duration = duration
-    model.closed = closed
-    model.updated = updated
-    model.created = created
-    model.weekends = weekends
-    model.weekdays = weekdays
-    return model
-  }
-
-  internal func delete(persisted: RealmCycle) {
-    persisted.realm?.delete(persisted)
-  }
-}
-
 extension Feature: Persistable {
 
   internal init(persisted: RealmFeature) {
