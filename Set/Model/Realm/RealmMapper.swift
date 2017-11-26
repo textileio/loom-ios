@@ -473,8 +473,7 @@ extension TripContextState: Persistable {
 extension ContextStateCollection: Persistable {
 
   internal convenience init(persisted: RealmContextStateCollection) {
-    self.init(id: persisted.id,
-              created: persisted.created,
+    self.init(created: persisted.created,
               arrival: persisted.arrival.flatMap { PlaceContextState.init(persisted: $0) },
               earlyArrival: persisted.earlyArrival.flatMap { PlaceContextState.init(persisted: $0) },
               normalArrival: persisted.normalArrival.flatMap { PlaceContextState.init(persisted: $0) },
@@ -518,7 +517,6 @@ extension ContextStateCollection: Persistable {
 
   internal var persistableRepresentation: RealmContextStateCollection {
     let model = RealmContextStateCollection()
-    model.id = id
     model.created = created
     model.arrival = arrival.flatMap { $0.persistableRepresentation }
     model.earlyArrival = earlyArrival.flatMap { $0.persistableRepresentation }

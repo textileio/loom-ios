@@ -246,8 +246,7 @@ internal final class ContextStateState: Updatable {
 
   func toCollection() {
     // TODO: add non-tradition contexts here? e.g, optimized?
-    collection = ContextStateCollection(id: "context_state",
-                                        arrival: arrival.state.value,
+    collection = ContextStateCollection(arrival: arrival.state.value,
                                         earlyArrival: earlyArrival.state.value,
                                         normalArrival: normalArrival.state.value,
                                         lateArrival: lateArrival.state.value,
