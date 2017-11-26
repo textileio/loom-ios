@@ -1,4 +1,4 @@
-public struct ContextState: State {
+public struct ContextState: State, Codable {
   public let name: String
   public let bounds: Bounds
   public let confidence: Double
@@ -15,5 +15,13 @@ public struct ContextState: State {
     dict["\(state.name)"] = true
     dict["\(state.name)Duration"] = state.bounds.duration ?? 0
     return dict
+  }
+}
+
+extension ContextState: Equatable {
+  public static func ==(lhs: ContextState, rhs: ContextState) -> Bool {
+    return lhs.name == rhs.name
+      && lhs.bounds == rhs.bounds
+      && lhs.confidence == rhs.confidence
   }
 }
