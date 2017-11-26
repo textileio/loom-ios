@@ -1,4 +1,4 @@
-public struct PlaceContextState: State {
+public struct PlaceContextState: State, Codable {
   public let name: String
   public let bounds: Bounds
   public let confidence: Double
@@ -22,5 +22,14 @@ public struct PlaceContextState: State {
       dict["\(state.name)Location"] = "\(location.latitude),\(location.longitude)"
     }
     return dict
+  }
+}
+
+extension PlaceContextState: Equatable {
+  public static func ==(lhs: PlaceContextState, rhs: PlaceContextState) -> Bool {
+    return lhs.name == rhs.name
+      && lhs.bounds == rhs.bounds
+      && lhs.confidence == rhs.confidence
+      && lhs.place == rhs.place
   }
 }
