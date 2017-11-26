@@ -19,8 +19,6 @@ extension Place: Equatable {
       && lhs.location?.latitude == rhs.location?.latitude
       && lhs.location?.longitude == rhs.location?.longitude
   }
-
-
 }
 
 public enum PlaceType {
@@ -29,22 +27,4 @@ public enum PlaceType {
   case any
   case labeled(_: String)
   case location(_: CLLocation)
-}
-
-public struct Trip {
-  public let id: String
-  public let start: Place
-  public let end: Place?
-  public let distance: Double
-  public let mode: TripMode
-  public let labels: [String]
-
-  init(id: String, start: Place, end: Place? = nil, distance: Double, mode: TripMode, labels: [String] = []) {
-    self.id = id
-    self.start = start
-    self.end = end
-    self.distance = distance
-    self.mode = mode
-    self.labels = labels
-  }
 }
