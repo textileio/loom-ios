@@ -240,7 +240,7 @@ internal final class ContextStateState: Updatable {
 
     toCollection()
     if let collection = collection {
-      instance.realmMapper.write(collection)
+      try? instance.storage?.store(object: collection, withKey: Storage.Keys.contextStateCollection)
     }
   }
 

@@ -13,10 +13,6 @@ let baseRealmConfig = Realm.Configuration(
     RealmOptimizerData.self,
     RealmActivityRecord.self,
     RealmBounds.self,
-    RealmContextState.self,
-    RealmPlaceContextState.self,
-    RealmTripContextState.self,
-    RealmContextStateCollection.self,
     RealmContext.self,
     RealmCondition.self,
     RealmContextHandler.self,
@@ -153,98 +149,6 @@ internal final class RealmBounds: Object {
   @objc dynamic var end: Date?
   @objc dynamic var endWindow: Double = 0
   @objc dynamic var endConfidence: Double = 0
-
-  override static func primaryKey() -> String? {
-    return "id"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
-  }
-}
-
-internal class RealmContextState: Object {
-  @objc dynamic var name: String = ""
-  @objc dynamic var bounds: RealmBounds?
-  @objc dynamic var confidence: Double = 0
-
-  override static func primaryKey() -> String? {
-    return "name"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
-  }
-}
-
-internal final class RealmPlaceContextState: RealmContextState {
-  @objc dynamic var placeId: String = ""
-  @objc dynamic var placeLocationX: Double = 0
-  @objc dynamic var placeLocationY: Double = 0
-  @objc dynamic var placeLabel: String?
-}
-
-internal final class RealmTripContextState: RealmContextState {
-  @objc dynamic var tripId: String = ""
-  @objc dynamic var tripMode: String = ""
-  @objc dynamic var tripLabel: String?
-  @objc dynamic var tripDistance: Double = 0
-  @objc dynamic var startId: String = ""
-  @objc dynamic var startLocationX: Double = 0
-  @objc dynamic var startLocationY: Double = 0
-  @objc dynamic var startLabel: String?
-  @objc dynamic var endId: String?
-  @objc dynamic var endLocationX: Double = 0
-  @objc dynamic var endLocationY: Double = 0
-  @objc dynamic var endLabel: String?
-}
-
-// Note: home and work cycles are intentionally absent from the persisted collection
-// because the bounds will always be in the future from now.
-internal final class RealmContextStateCollection: Object {
-  @objc dynamic var id: String = ""
-  @objc dynamic var created: Date = now
-  @objc dynamic var arrival: RealmPlaceContextState?
-  @objc dynamic var earlyArrival: RealmPlaceContextState?
-  @objc dynamic var normalArrival: RealmPlaceContextState?
-  @objc dynamic var lateArrival: RealmPlaceContextState?
-  @objc dynamic var arrivedAtRarely: RealmPlaceContextState?
-  @objc dynamic var arrivedAtSometimes: RealmPlaceContextState?
-  @objc dynamic var arrivedAtOften: RealmPlaceContextState?
-  @objc dynamic var departure: RealmPlaceContextState?
-  @objc dynamic var earlyDeparture: RealmPlaceContextState?
-  @objc dynamic var normalDeparture: RealmPlaceContextState?
-  @objc dynamic var lateDeparture: RealmPlaceContextState?
-  @objc dynamic var departedFromRarely: RealmPlaceContextState?
-  @objc dynamic var departedFromSometimes: RealmPlaceContextState?
-  @objc dynamic var departedFromOften: RealmPlaceContextState?
-  @objc dynamic var atPlace: RealmPlaceContextState?
-  @objc dynamic var atPlaceEarly: RealmPlaceContextState?
-  @objc dynamic var atPlaceNormalTime: RealmPlaceContextState?
-  @objc dynamic var atPlaceLate: RealmPlaceContextState?
-  @objc dynamic var atPlaceNormalDuration: RealmPlaceContextState?
-  @objc dynamic var atPlaceLonger: RealmPlaceContextState?
-  @objc dynamic var atPlaceRarely: RealmPlaceContextState?
-  @objc dynamic var atPlaceSometimes: RealmPlaceContextState?
-  @objc dynamic var atPlaceOften: RealmPlaceContextState?
-  @objc dynamic var onTrip: RealmTripContextState?
-  @objc dynamic var onWifi: RealmContextState?
-  @objc dynamic var cell: RealmContextState?
-  @objc dynamic var reachable: RealmContextState?
-  @objc dynamic var pluggedIn: RealmContextState?
-  @objc dynamic var stationary: RealmContextState?
-  @objc dynamic var moving: RealmContextState?
-  @objc dynamic var walking: RealmContextState?
-  @objc dynamic var running: RealmContextState?
-  @objc dynamic var cycling: RealmContextState?
-  @objc dynamic var automotive: RealmContextState?
-  @objc dynamic var weekend: RealmContextState?
-  @objc dynamic var morning: RealmContextState?
-  @objc dynamic var afternoon: RealmContextState?
-  @objc dynamic var evening: RealmContextState?
-  @objc dynamic var night: RealmContextState?
-  @objc dynamic var foreground: RealmContextState?
-  @objc dynamic var background: RealmContextState?
 
   override static func primaryKey() -> String? {
     return "id"

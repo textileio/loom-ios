@@ -12,9 +12,7 @@ internal final class ContextManager: Updatable {
 
   init(instance: SetSDK = SetSDK.instance) {
     self.instance = instance
-    let collection = instance.realmMapper.realm.object(ofType: RealmContextStateCollection.self,
-                                                       forPrimaryKey: "context_state")
-      .flatMap { ContextStateCollection(persisted: $0) }
+    let collection: ContextStateCollection? = instance.storage?.retrieveObject(forKey: Storage.Keys.contextStateCollection)
     let handlers = instance.realmMapper.realm.objects(RealmContextHandler.self)
       .map { ContextHandler(persisted: $0) }
     self.state = ContextStateState(instance: instance)
