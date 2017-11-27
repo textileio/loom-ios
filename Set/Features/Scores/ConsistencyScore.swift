@@ -29,6 +29,12 @@ internal struct ConsistencyScore {
     return Value.header + ["score"]
   }
 
+  func encode() -> [Double] {
+    var encoded = state.encode()
+    encoded.append(score)
+    return encoded
+  }
+
   var score: Double
 
   var state: Value {
