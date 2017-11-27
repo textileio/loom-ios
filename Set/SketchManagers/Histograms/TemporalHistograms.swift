@@ -1,6 +1,8 @@
 import Foundation
 
 // Used for the argument type of TemporalHistograms.add().
+// TODO: We use this instead of OccurrencesInput simply because we don't need all the extra info.
+// In fact, we don't even really _need_ the id here either (so we could just stick with Date inputs).
 internal struct TemporalInput: Codable {
   let id: String
   let date: Date

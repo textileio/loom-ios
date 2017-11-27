@@ -23,7 +23,7 @@ extension TemporalSketch {
     var target = find(byAssociation: primaryId)
     if target == nil {
       let newHist = CircularHistogram(units: with.units)
-      histograms[withId] = newHist
+      histograms[primaryId] = newHist
       target = newHist
     }
     guard let primary = target else { return }
@@ -33,9 +33,8 @@ extension TemporalSketch {
       return
     }
 
+    histograms[primaryId] = CircularHistogram.merge(primary, with)
     histograms.removeValue(forKey: withId)
-    histograms.removeValue(forKey: primaryId)
-    histograms[withId] = CircularHistogram.merge(primary, with)
   }
 
   // Removes an instance of a sketch.
@@ -45,9 +44,7 @@ extension TemporalSketch {
   //
   // - Returns: A tuple containing histogram sketch update and bin sketch update.
   mutating func remove(byAssociation association: String) {
-    if let gone = histograms.filter({ $0.0 == association }).first {
-      histograms.removeValue(forKey: gone.key)
-    }
+    histograms.removeValue(forKey: association)
   }
 
   // Finds the histogram with the given id.
@@ -57,7 +54,7 @@ extension TemporalSketch {
   //
   // - Returns: The histogram if found.
   func find(byAssociation association: String) -> CircularHistogram? {
-    return histograms.filter{ $0.0 == association }.first?.value
+    return histograms[association]
   }
 
 }
