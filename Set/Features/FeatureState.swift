@@ -61,6 +61,7 @@ internal final class FeatureState {
   let weekdayOccurrenceProportion: WeekdayOccurrenceProportionFeature
   let wifi: WifiFeature
   let workCycle: WorkCycleFeature
+  let chargingConsistency: ChargingConsistencyFeature
 
   init(instance: SetSDK) {
     activity = ActivityFeature()
@@ -88,6 +89,7 @@ internal final class FeatureState {
     weekdayOccurrenceProportion = WeekdayOccurrenceProportionFeature(source: instance.weekDaySketch)
     wifi = WifiFeature()
     workCycle = WorkCycleFeature()
+    chargingConsistency = ChargingConsistencyFeature(source: instance.chargingSketch)
   }
 
   func update(_ input: FeatureProducerInput) {
@@ -116,5 +118,6 @@ internal final class FeatureState {
     weekdayOccurrenceProportion.update(input)
     wifi.update(input)
     workCycle.update(input)
+    chargingConsistency.update(input)
   }
 }

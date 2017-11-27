@@ -143,6 +143,7 @@ public class SetSDK {
   internal var checkOutSketch: Occurrences!
   internal var checkInSketch: Occurrences!
   internal var labelsSketch: Labels!
+  internal var chargingSketch: TemporalHistograms!
 
   internal var homeCyclesSketch: Cycles!
   internal var workCyclesSketch: Cycles!
@@ -598,8 +599,6 @@ public class SetSDK {
         let input = OccurrencesInput(id: dwellSummary.placeId, date: date, type: .occurrences)
         occurrencesSketch.add(input)
       }
-
-      // TODO: Add something like a charging histogram here, and update it with a dwell summary. @carsonfarmer
     }
 
     // Update sketches based on an arrival
@@ -638,6 +637,10 @@ public class SetSDK {
       // Update cycles
       homeCyclesSketch.add(tripSummary)
       workCyclesSketch.add(tripSummary)
+    }
+
+    if let batteryState = tick.batteryState, case .charging = batteryState.value.0 {
+      chargingSketch.add(TemporalInput(id: "charging", date: tick.created))
     }
   }
 
@@ -689,6 +692,7 @@ public class SetSDK {
     durationsSketch = Durations(realmMapper: realmMapper, type: .durations)
     dwellTimesSketch = Durations(realmMapper: realmMapper, type: .dwelltimes)
     customEventsSketch = CustomEvents(realmMapper: realmMapper)
+    chargingSketch = TemporalHistograms() // TODO: Leaving this as empty un anticipation of new persistence work
 
     // Create cycles
     let homeLabel: String? = labelsSketch.find(byText: "home").first.flatMap { $0.association }
@@ -786,6 +790,9 @@ public class SetSDK {
           realm.add(bin.persistableRepresentation, update: true)
         }
       }
+
+      // TODO: Persist chargingSketch
+      // We _don't_ use the realm.add method in favor of the new persistence work underway.
 
       // Save cycles
       realm.delete(realm.objects(RealmCycle.self))
