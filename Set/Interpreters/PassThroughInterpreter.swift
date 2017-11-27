@@ -41,8 +41,9 @@ internal final class PassThroughInterpreter: FeatureInterpreter, InterpreterLogS
            featureState.placeNormality.feature(),
            featureState.weekdayOccurrenceProportion.feature(),
            featureState.wifi.feature(),
+           featureState.chargingConsistency.feature(),
            requireAll: false,
-           withValue: featureState.currentTime.value())
+           withValue: featureState.currentTime.value())gi
   }
 
   func interpret(input: Date, output: [Double]) -> (Date?, String?) {
