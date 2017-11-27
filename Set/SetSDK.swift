@@ -589,7 +589,7 @@ public class SetSDK {
       // Update dwell time durations
       dwellTimesSketch.add(DurationsInput(id: dwellSummary.placeId, duration: dwellSummary.duration, type: .dwelltimes))
 
-      // Udpate daily occurrences
+      // Update daily occurrences
       // TODO: Move somewhere?
       let upper = Int(dwellSummary.duration / 300.0) > 0 ? Int(dwellSummary.duration / 300.0) : 0
       let every5Minutes = 0..<upper
@@ -598,6 +598,8 @@ public class SetSDK {
         let input = OccurrencesInput(id: dwellSummary.placeId, date: date, type: .occurrences)
         occurrencesSketch.add(input)
       }
+
+      // TODO: Add something like a charging histogram here, and update it with a dwell summary. @carsonfarmer
     }
 
     // Update sketches based on an arrival
@@ -606,7 +608,7 @@ public class SetSDK {
       // Update weekday occurrences
       weekDaySketch.add(OccurrencesInput(id: arrival.id, date: arrival.date, type: .weekdays))
 
-      // Update checkin occurrences
+      // Update check-in occurrences
       checkInSketch.add(OccurrencesInput(id: arrival.id, date: arrival.date, type: .checkins))
     }
 
