@@ -9,7 +9,6 @@ let baseRealmConfig = Realm.Configuration(
     RealmFeatureCollection.self,
     RealmInterpreterLog.self,
     RealmLayerData.self,
-    RealmEventContextData.self,
     RealmOptimizerData.self,
     RealmActivityRecord.self,
     RealmBounds.self,
@@ -66,22 +65,6 @@ internal final class RealmInterpreterLog: Object {
 
   override static func primaryKey() -> String? {
     return "id"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
-  }
-}
-
-internal final class RealmEventContextData: Object {
-  static let keyValue = "event_context_data"
-  @objc dynamic var key: String = RealmEventContextData.keyValue
-
-  @objc dynamic var contexts: Data?
-  @objc dynamic var version: Int = 0
-
-  override static func primaryKey() -> String? {
-    return "key"
   }
 
   override class func shouldIncludeInDefaultSchema() -> Bool {

@@ -125,33 +125,6 @@ extension InterpreterLog: Persistable {
   }
 }
 
-extension EventContextData: Persistable {
-
-  internal init(persisted: RealmEventContextData) {
-    var eventCollection: [String: [[Double]]]?
-    if let persistedEvents = persisted.contexts,
-       let parsedEvents = try? JSONSerialization.jsonObject(with: persistedEvents, options: []) {
-      eventCollection = parsedEvents as? [String: [[Double]]]
-    }
-    self.init(contexts: eventCollection, version: persisted.version)
-  }
-
-  internal var persistableRepresentation: RealmEventContextData {
-    var eventData: Data?
-    if let eventCollection = contexts {
-      eventData = try? JSONSerialization.data(withJSONObject: eventCollection, options: [])
-    }
-    let model = RealmEventContextData()
-    model.contexts = eventData
-    model.version = version
-    return model
-  }
-
-  internal func delete(persisted: RealmEventContextData) {
-    persisted.realm?.delete(persisted)
-  }
-}
-
 extension LayerData: Persistable {
 
   internal init(persisted: RealmLayerData) {

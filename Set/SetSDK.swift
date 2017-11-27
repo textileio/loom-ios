@@ -726,6 +726,7 @@ public class SetSDK {
     try? storage?.deleteObject(withKey: Storage.Keys.homeCycles)
     try? storage?.deleteObject(withKey: Storage.Keys.workCycles)
     try? storage?.deleteObject(withKey: Storage.Keys.contextStateCollection)
+    try? storage?.deleteObject(withKey: Storage.Keys.eventContextData)
     try! realm.write {
       realm.deleteAll()
     }
