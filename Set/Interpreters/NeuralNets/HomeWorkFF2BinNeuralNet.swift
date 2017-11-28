@@ -1,6 +1,6 @@
 import Foundation
 
-internal final class HomeWorkFF2BinNeuralNet: NeuralNet, FeatureInterpreter, InterpreterLogSyncer, Updatable {
+internal final class HomeWorkFF2BinNeuralNet: NeuralNet, FeatureInterpreter {
 
   enum Value {
     case home(place: CurrentPlace)
@@ -23,25 +23,14 @@ internal final class HomeWorkFF2BinNeuralNet: NeuralNet, FeatureInterpreter, Int
 
   let state: Variable<(Value, Feature)?> = Variable(nil)
 
-  convenience init(realmMapper: RealmMapper, realmSyncer: RealmSyncer, featureState: FeatureState) {
+  convenience init(realmMapper: RealmMapper, realmSyncer: RealmSyncer) {
     let configuration = HomeWorkFF2BinNeuralNetConfig()
     self.init(realmMapper: realmMapper,
               realmSyncer: realmSyncer,
-              featureState: featureState,
               configuration: configuration,
               name: "homeWorkFF2Bin",
               length: 2,
               version: 7)
-  }
-
-  func update() {
-    update(featureState.rankTotalDurationPercentile.feature(),
-           featureState.placeRankOutboundTransitionsPercentile.feature(),
-           featureState.placeRankInboundTransitionsPercentile.feature(),
-           featureState.weekdayOccurrenceProportion.feature(),
-           featureState.daytimeOccurrenceProportion.feature(),
-           featureState.medianDwellTime.feature(),
-           withValue: featureState.dwellStart.value())
   }
 
   func interpret(input: CurrentPlace, output: [Double]) -> (Value?, String?) {

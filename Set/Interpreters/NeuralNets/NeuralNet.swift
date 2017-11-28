@@ -22,7 +22,6 @@ internal class NeuralNet: FeatureConfiguration {
 
   let realmMapper: RealmMapper
   let realmSyncer: RealmSyncer
-  let featureState: FeatureState
 
   let model: Sequential
   let optimizer: Optimizer!
@@ -30,7 +29,6 @@ internal class NeuralNet: FeatureConfiguration {
 
   init(realmMapper: RealmMapper,
        realmSyncer: RealmSyncer,
-       featureState: FeatureState,
        configuration: NeuralNetConfiguration,
        name: String,
        length: Int,
@@ -41,7 +39,6 @@ internal class NeuralNet: FeatureConfiguration {
     }
     self.realmMapper = realmMapper
     self.realmSyncer = realmSyncer
-    self.featureState = featureState
     self.configuration = configuration
     self.name = name
     header = NeuralNet.header(length: length)

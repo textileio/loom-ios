@@ -146,6 +146,12 @@ internal final class FeatureManager {
       }
     }
 
+    // Grab event name from tick type if exists
+    var eventName: String?
+    if case .customEvent(let name, _) = tick.type {
+      eventName = name
+    }
+
     return FeatureProducerInput(date: now,
                                 applicationState: tick.applicationState,
                                 batteryState: tick.batteryState,
@@ -154,6 +160,7 @@ internal final class FeatureManager {
                                 activityType: tick.activityRecords.flatMap {
                                   ActivityType.pimaryMode(activities: $0)
                                 },
+                                eventName: eventName,
                                 place: place,
                                 trip: trip,
                                 homeCycle: homeCycle,

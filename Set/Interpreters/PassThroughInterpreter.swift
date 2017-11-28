@@ -1,6 +1,6 @@
 import Foundation
 
-internal final class PassThroughInterpreter: FeatureInterpreter, InterpreterLogSyncer, Updatable {
+internal final class PassThroughInterpreter: FeatureInterpreter, InterpreterLogSyncer {
   typealias T = Date
   typealias V = Date
 
@@ -10,40 +10,9 @@ internal final class PassThroughInterpreter: FeatureInterpreter, InterpreterLogS
   let header: [String] = []
 
   let realmSyncer: RealmSyncer
-  let featureState: FeatureState
 
-  init(realmSyncer: RealmSyncer, featureState: FeatureState) {
+  init(realmSyncer: RealmSyncer) {
     self.realmSyncer = realmSyncer
-    self.featureState = featureState
-  }
-
-  func update() {
-    update(featureState.activity.feature(),
-           featureState.application.feature(),
-           featureState.arrivalNormality.feature(),
-           featureState.battery.feature(),
-           featureState.checkInOccurrences.feature(),
-           featureState.checkOutOccurrences.feature(),
-           featureState.currentTime.feature(),
-           featureState.daytimeOccurrenceProportion.feature(),
-           featureState.departureNormality.feature(),
-           featureState.dwellDuration.feature(),
-           featureState.dwellStart.feature(),
-           featureState.elevenToThreeProportion.feature(),
-           featureState.isWeekend.feature(),
-           featureState.medianDwellTime.feature(),
-           featureState.nineToFiveProportion.feature(),
-           featureState.partOfDay.feature(),
-           featureState.placeDurationNormality.feature(),
-           featureState.placeRankInboundTransitionsPercentile.feature(),
-           featureState.rankTotalDurationPercentile.feature(),
-           featureState.placeRankOutboundTransitionsPercentile.feature(),
-           featureState.placeNormality.feature(),
-           featureState.weekdayOccurrenceProportion.feature(),
-           featureState.wifi.feature(),
-           featureState.chargingConsistency.feature(),
-           requireAll: false,
-           withValue: featureState.currentTime.value())
   }
 
   func interpret(input: Date, output: [Double]) -> (Date?, String?) {

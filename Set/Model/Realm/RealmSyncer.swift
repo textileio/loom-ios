@@ -24,6 +24,7 @@ internal final class SyncAction: Object {
   @objc dynamic var action: String = ""
   @objc dynamic var data: String?
   @objc dynamic var created: Date = now
+  @objc dynamic var sdkVersion: String = ""
 
   override static func primaryKey() -> String? {
     return "id"
@@ -37,7 +38,8 @@ internal final class SyncAction: Object {
     var json: [String: Any] = [
       "association": association,
       "action": action,
-      "type": type
+      "type": type,
+      "sdk_version": sdkVersion
     ]
     if let data = data {
       json["data"] = data
@@ -57,6 +59,9 @@ extension InterpreterLog: Syncable {
       "created": created.milliseconds,
       "validated": validated
     ]
+    if let validationData = validationData {
+      object["validation_data"] = validationData
+    }
     let inputObject: [[String: Any]] = input.features.map { feature in
       var featureObject: [String: Any] = [
         "name": feature.name,
@@ -117,6 +122,7 @@ internal final class RealmSyncer {
     action.association = view.association
     action.type = type.rawValue
     action.action = actionType.rawValue
+    action.sdkVersion = SetSDK.instance.version
     switch actionType {
     case .create, .update:
       action.data = view.toString()

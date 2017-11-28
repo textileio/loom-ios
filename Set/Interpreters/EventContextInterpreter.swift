@@ -10,7 +10,6 @@ internal final class EventContextInterpreter: FeatureInterpreter {
   let header: [String] = Date.header + PartOfDayFeature.Value.header
 
   let realmMapper: RealmMapper
-  let featureState: FeatureState
 
   private var collection: [String: [[Double]]] = [:]
   private let mask: [[Int]] = [
@@ -19,9 +18,8 @@ internal final class EventContextInterpreter: FeatureInterpreter {
   ]
   private let tracking: Int = 5
 
-  init(realmMapper: RealmMapper, featureState: FeatureState) {
+  init(realmMapper: RealmMapper) {
     self.realmMapper = realmMapper
-    self.featureState = featureState
     let contextData = realmMapper.realm.object(ofType: RealmEventContextData.self,
                                                forPrimaryKey: RealmEventContextData.keyValue).flatMap {
       EventContextData(persisted: $0)
@@ -56,11 +54,5 @@ internal final class EventContextInterpreter: FeatureInterpreter {
 
   func getVector(collection: FeatureCollection) -> [Double]? {
     return collection.getVector(mask: mask)
-  }
-
-  func add(event: String) {
-    update(featureState.currentTime.feature(),
-           featureState.partOfDay.feature(),
-           withValue: event)
   }
 }

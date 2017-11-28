@@ -131,7 +131,8 @@ internal final class WifiLocations: Sketch {
         wifiLocations.remove(exists)
         update.removed.insert(exists)
         wifiLocations.insert(replacement)
-      } else {
+      } else if exists.clusterId == nil {
+        // if existing wifi clusterId is null, just blindly accept this one
         update.added.insert(replacement)
         update.merged.append((replacement, exists))
         wifiLocations.remove(exists)

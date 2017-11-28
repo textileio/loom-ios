@@ -2,120 +2,28 @@ import Foundation
 import UIKit
 import RealmSwift
 
-internal protocol NowProvider {
-  static var now: Date { get }
-}
-
-internal struct RealTimeNowProvider: NowProvider {
-  static var now: Date {
-    return Date()
-  }
-}
-
-internal struct ManualNowProvider: NowProvider {
-  static var currentDate = Date()
-  static var now: Date {
-    return currentDate
-  }
-}
-
-internal var nowProvider: NowProvider.Type = RealTimeNowProvider.self
-
-internal var now: Date {
-  return nowProvider.now
-}
-
-internal func getNow() -> Date {
-  return now
-}
-
-public struct Configuration {
-  public let clientId: String
-  public let clientSecret: String
-  public let shareUserData: Bool
-  internal let userId: String
-  internal let bundleId: String?
-  internal let countryCode: String?
-  internal let tickGenerator: TickGenerator
-  internal let network: Network
-  internal let usePersistence: Bool
-  internal let inMemoryRealm: Bool
-  internal let resetRealm: Bool
-  internal var syncToServer: Bool {
-    return shareUserData && countryCode == "US" && tickGenerator is ProductionTickGenerator
-  }
-  internal var realmConfig: Realm.Configuration {
-    var config = baseRealmConfig
-    if inMemoryRealm {
-      config.inMemoryIdentifier = userId
-    } else {
-      config.fileURL = config.fileURL!.deletingLastPathComponent().appendingPathComponent("\(userId).realm")
-    }
-    return config
-  }
-
-  public init(clientId: String, clientSecret: String, shareUserData: Bool = false) {
-    let userId = UserId.value
-    let bundleId = Bundle.main.bundleIdentifier
-    let countryCode = Locale.current.regionCode
-    self.init(
-      clientId: clientId,
-      clientSecret: clientSecret,
-      userId: userId,
-      shareUserData: shareUserData,
-      bundleId: bundleId,
-      countryCode: countryCode,
-      tickGenerator: ProductionTickGenerator(),
-      network: Network(),
-      usePersistence: true,
-      inMemoryRealm: false,
-      resetRealm: false
-    )
-  }
-
-  internal init(clientId: String,
-                clientSecret: String,
-                userId: String,
-                shareUserData: Bool = false,
-                bundleId: String?,
-                countryCode: String?,
-                tickGenerator: TickGenerator,
-                network: Network,
-                usePersistence: Bool = true,
-                inMemoryRealm: Bool = false,
-                resetRealm: Bool = false) {
-    self.clientId = clientId
-    self.clientSecret = clientSecret
-    self.userId = userId
-    self.shareUserData = shareUserData
-    self.bundleId = bundleId
-    self.countryCode = countryCode
-    self.tickGenerator = tickGenerator
-    self.network = network
-    self.usePersistence = usePersistence
-    self.inMemoryRealm = inMemoryRealm
-    self.resetRealm = resetRealm
-  }
-
-  internal func subjectId(forTokenScope tokenScope: TokenScope) -> String? {
-    switch tokenScope {
-    case .client:
-      return clientId
-    case .user:
-      return userId
-    case .none:
-      return nil
-    }
-  }
-}
-
 public class SetSDK {
+
+  internal enum State {
+    case stopped
+    case launching
+    case running
+  }
 
   internal static let triggerMinInterval: TimeInterval = 1.0
   internal static let touchInterval: TimeInterval = 3600.0
   internal static let internalEvents: [String] = ["sdk-launch", "app-active", "app-inactive"]
 
   public static let instance: SetSDK = SetSDK()
+
+  internal lazy var version: String = {
+    for bundle in Bundle.allBundles {
+      if let v = bundle.object(forInfoDictionaryKey: "version") as? String {
+        return v
+      }
+    }
+    return "unknown"
+  }()
 
   internal var configuration: Configuration!
   internal var apiClient: SetAPIClient!
@@ -133,31 +41,21 @@ public class SetSDK {
   internal var gpsLocationState: GPSLocationState!
   internal var wifiLocationState: WifiLocationState!
 
-  internal var customEventsSketch: CustomEvents!
   internal var clustersSketch: Clusters!
-  internal var transitionsSketch: Transitions!
-  internal var occurrencesSketch: Occurrences!
-  internal var weekDaySketch: Occurrences!
-  internal var durationsSketch: Durations!
-  internal var dwellTimesSketch: Durations!
-  internal var checkOutSketch: Occurrences!
-  internal var checkInSketch: Occurrences!
+  internal var wifiLocations: WifiLocations!
   internal var labelsSketch: Labels!
-  internal var chargingSketch: TemporalHistograms!
-
+  internal var checkInSketch: Occurrences!
+  internal var checkOutSketch: Occurrences!
+  internal var weekDaySketch: Occurrences!
+  internal var dwellTimesSketch: Durations!
   internal var homeCyclesSketch: Cycles!
   internal var workCyclesSketch: Cycles!
-
-  internal var wifiLocations: WifiLocations!
+  internal var transitionsSketch: Transitions!
+  internal var durationsSketch: Durations!
+  internal var customEventsSketch: CustomEvents!
+  internal var chargingSketch: TemporalHistograms!
 
   internal var featureManager: FeatureManager!
-
-  internal var durationNeuralNet: DurationFF5BinNeuralNet!
-  internal var homeWorkNeuralNet: HomeWorkFF2BinNeuralNet!
-
-  internal var eventContextInterpreter: EventContextInterpreter!
-  internal var passThroughInterpreter: PassThroughInterpreter!
-
   internal var contextManager: ContextManager!
 
   internal var realm: Realm!
@@ -174,7 +72,7 @@ public class SetSDK {
 
   internal let permissionsManager: PermissionsManager = PermissionsManager()
 
-  internal var running = false
+  internal var state = State.stopped
   internal var lastTrigger = Date.distantPast
 
   // Dashboard helpers
@@ -193,7 +91,7 @@ public class SetSDK {
        SetSDK.launch(configuration: configuration, completion: completionHandler)
    */
   public func launch(with configuration: Configuration, completion: @escaping (SetError?) -> Void) {
-    guard !running else {
+    guard state == .stopped else {
       completion(.sdkAlreadyRunning)
       return
     }
@@ -204,9 +102,11 @@ public class SetSDK {
       realm = try Realm(configuration: configuration.realmConfig)
     } catch {
       completion(.internalError)
-      running = false
+      state = .stopped
       return
     }
+
+    state = .launching
 
     if configuration.resetRealm {
       deleteComponents()
@@ -248,10 +148,9 @@ public class SetSDK {
           self?.setupRealtimeListeners()
         }
         DispatchQueue.main.async {
-          self?.trigger(tickType: .customEvent(name: "sdk-launch", date: now)) {
-            self?.running = true
-            completion(nil)
-          }
+          self?.state = .running
+          completion(nil)
+          self?.trigger(tickType: .customEvent(name: "sdk-launch", date: now))
         }
       }, onError: { [weak self] error in
         if case NetworkError.statusCode(let response, _) = error,
@@ -260,7 +159,7 @@ public class SetSDK {
         } else {
           completion(.internalError)
         }
-        self?.running = false
+        self?.state = .stopped
       })
       .addDisposableTo(disposeBag)
   }
@@ -272,6 +171,7 @@ public class SetSDK {
 
        SetSDK.shutDown()
    */
+  // TODO: Exactly which components need to be nil'd here?
   public func shutDown() {
     gpsVisits.stop()
     gpsRouteManager.stop()
@@ -281,14 +181,11 @@ public class SetSDK {
     streamPersister = nil
     configuration = nil
     apiClient = nil
+    userInfo = nil
     featureManager = nil
     contextManager = nil
-    durationNeuralNet = nil
-    homeWorkNeuralNet = nil
-    eventContextInterpreter = nil
-    passThroughInterpreter = nil
     disposeBag = DisposeBag()
-    running = false
+    state = .stopped
   }
 
   internal func registeredForPushNotifications(withToken token: String) {
@@ -320,17 +217,14 @@ public class SetSDK {
     // Update features
     featureManager.update(withTick: tick)
 
-    // Update models
-    homeWorkNeuralNet.update()
-    durationNeuralNet.update()
-    passThroughInterpreter.update()
-
     // Update sketches based on model output
-    updateHomeLabel(fromState: homeWorkNeuralNet.state.value)
-    updateWorkLabel(fromState: homeWorkNeuralNet.state.value)
+    // TODO: Move to some sort of feedback flow from the net
+    updateHomeLabel(fromState: featureManager.state.homeWorkNeuralNet.state.value)
+    updateWorkLabel(fromState: featureManager.state.homeWorkNeuralNet.state.value)
 
     // Update cycles based on model output
-    setCycleInitialAssociation(fromState: homeWorkNeuralNet.state.value)
+    // TODO: Move to some sort of feedback flow from the net
+    setCycleInitialAssociation(fromState: featureManager.state.homeWorkNeuralNet.state.value)
 
     // Notify Dashboard of update
     updateDash.value = ()
@@ -411,12 +305,6 @@ public class SetSDK {
       case .trip(let begin, let from, let _dwellSummary):
         departure = (from.id, begin)
         dwellSummary = _dwellSummary?.summary
-
-        // Feed departure into the duration net as a correction
-        // TODO: Validate from wifi dwell too?
-        if let dwellSummary = dwellSummary {
-          durationNeuralNet.validate(with: dwellSummary)
-        }
       default:
         break
       }
@@ -431,8 +319,6 @@ public class SetSDK {
     case .customEvent(let name, let date):
       // Add event to events sketch
       customEventsSketch.add(event: name, date: date)
-      // Add event to context interpreter
-      eventContextInterpreter.add(event: name)
     }
 
     // Update wifi locations with place merges and removals
@@ -702,14 +588,6 @@ public class SetSDK {
 
     // Create feature state
     featureManager = FeatureManager()
-
-    // Create net interpreters
-    durationNeuralNet = DurationFF5BinNeuralNet(realmMapper: realmMapper, realmSyncer: realmSyncer, featureState: featureManager.state)
-    homeWorkNeuralNet = HomeWorkFF2BinNeuralNet(realmMapper: realmMapper, realmSyncer: realmSyncer, featureState: featureManager.state)
-
-    // Create interpreters
-    eventContextInterpreter = EventContextInterpreter(realmMapper: realmMapper, featureState: featureManager.state)
-    passThroughInterpreter = PassThroughInterpreter(realmSyncer: realmSyncer, featureState: featureManager.state)
 
     // Create context manager
     contextManager = ContextManager()

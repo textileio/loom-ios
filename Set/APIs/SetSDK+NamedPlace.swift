@@ -4,13 +4,13 @@ import CoreLocation
 public extension SetSDK {
 
   internal func getPlaceLabel(fromPlaceId id: String) -> String? {
-    guard SetSDK.instance.running else { return nil }
+    guard SetSDK.instance.state == .running else { return nil }
     // TODO: We should manage an array not a singleton down the road
     return SetSDK.instance.labelsSketch.find(byAssociation: id).first?.text
   }
 
   internal func getNamedPlace(type: PlaceType) -> [Place] {
-    guard SetSDK.instance.running else { return [] }
+    guard SetSDK.instance.state == .running else { return [] }
     let set = SetSDK.instance
     switch type {
     case .home:

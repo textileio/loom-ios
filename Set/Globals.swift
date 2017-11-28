@@ -1,5 +1,32 @@
 import Foundation
 
+internal protocol NowProvider {
+  static var now: Date { get }
+}
+
+internal struct RealTimeNowProvider: NowProvider {
+  static var now: Date {
+    return Date()
+  }
+}
+
+internal struct ManualNowProvider: NowProvider {
+  static var currentDate = Date()
+  static var now: Date {
+    return currentDate
+  }
+}
+
+internal var nowProvider: NowProvider.Type = RealTimeNowProvider.self
+
+internal var now: Date {
+  return nowProvider.now
+}
+
+internal func getNow() -> Date {
+  return now
+}
+
 internal struct Globals {
 
   static let mainAsyncScheduler = MainScheduler.asyncInstance

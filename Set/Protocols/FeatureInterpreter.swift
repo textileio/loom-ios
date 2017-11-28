@@ -24,7 +24,6 @@ extension InterpreterLogValidator {
 
 internal protocol FeatureInterpreter: FeatureProducer where I == (V, FeatureCollection) {
   associatedtype V
-  var featureState: FeatureState { get }
   func interpret(input: V, output: [Double]) -> (T?, String?)
   func getHeader(collection: FeatureCollection) -> [String]
   func getVector(collection: FeatureCollection) -> [Double]?
@@ -117,13 +116,16 @@ extension FeatureInterpreter where Self: InterpreterLogValidator {
   }
 }
 
-extension FeatureInterpreter where Self: NeuralNet, Self: InterpreterLogValidator {
+extension FeatureInterpreter where Self: NeuralNet {
 
   func getVector(collection: FeatureCollection) -> [Double]? {
     let input = collection.getVector(mask: configuration.mask)
     let result = model.predict(input: [input])
     return result.last
   }
+}
+
+extension FeatureInterpreter where Self: NeuralNet, Self: InterpreterLogValidator {
 
   func getTrainingData(fromValidatedLogs logs: [InterpreterLog]) -> (inputs: [[Double]], targets: [[Double]]) {
     var inputs: [[Double]] = []

@@ -7,6 +7,7 @@ internal struct FeatureProducerInput {
   let gpsLocationState: GPSLocationState.State?
   let wifiLocationState: WifiLocationState.WifiState?
   let activityType: ActivityType?
+  let eventName: String?
   let place: CurrentPlace?
   let trip: CurrentTrip?
   let homeCycle: CurrentCycle?
@@ -18,6 +19,7 @@ internal struct FeatureProducerInput {
        gpsLocationState: GPSLocationState.State? = nil,
        wifiLocationState: WifiLocationState.WifiState? = nil,
        activityType: ActivityType? = nil,
+       eventName: String? = nil,
        place: CurrentPlace? = nil,
        trip: CurrentTrip? = nil,
        homeCycle: CurrentCycle? = nil,
@@ -28,6 +30,7 @@ internal struct FeatureProducerInput {
     self.gpsLocationState = gpsLocationState
     self.wifiLocationState = wifiLocationState
     self.activityType = activityType
+    self.eventName = eventName
     self.place = place
     self.trip = trip
     self.homeCycle = homeCycle
@@ -36,6 +39,8 @@ internal struct FeatureProducerInput {
 }
 
 internal final class FeatureState {
+  let instance: SetSDK
+
   let activity: ActivityFeature
   let application: ApplicationFeature
   let arrivalNormality: ArrivalNormalityFeature
@@ -63,7 +68,14 @@ internal final class FeatureState {
   let workCycle: WorkCycleFeature
   let chargingConsistency: ChargingConsistencyFeature
 
+  let homeWorkNeuralNet: HomeWorkFF2BinNeuralNet
+  let eventContextInterpreter: EventContextInterpreter
+  let passThroughInterpreter: PassThroughInterpreter
+
   init(instance: SetSDK) {
+    self.instance = instance
+
+    // Create features
     activity = ActivityFeature()
     application = ApplicationFeature()
     arrivalNormality = ArrivalNormalityFeature(source: instance.checkInSketch)
@@ -83,16 +95,26 @@ internal final class FeatureState {
     partOfDay = PartOfDayFeature()
     placeDurationNormality = PlaceDurationNormalityFeature(source: instance.durationsSketch)
     placeNormality = PlaceNormalityFeature(source: instance.occurrencesSketch)
-    placeRankInboundTransitionsPercentile = PlaceRankInboundTransitionsPercentileFeature(source: instance.transitionsSketch)
-    placeRankOutboundTransitionsPercentile = PlaceRankOutboundTransitionsPercentileFeature(source: instance.transitionsSketch)
+    placeRankInboundTransitionsPercentile =
+      PlaceRankInboundTransitionsPercentileFeature(source: instance.transitionsSketch)
+    placeRankOutboundTransitionsPercentile =
+      PlaceRankOutboundTransitionsPercentileFeature(source: instance.transitionsSketch)
     rankTotalDurationPercentile = RankTotalDurationPercentileFeature(source: instance.dwellTimesSketch)
     weekdayOccurrenceProportion = WeekdayOccurrenceProportionFeature(source: instance.weekDaySketch)
     wifi = WifiFeature()
     workCycle = WorkCycleFeature()
     chargingConsistency = ChargingConsistencyFeature(source: instance.chargingSketch)
+
+    // Create feature interpreters
+    homeWorkNeuralNet =
+      HomeWorkFF2BinNeuralNet(realmMapper: instance.realmMapper, realmSyncer: instance.realmSyncer)
+    eventContextInterpreter = EventContextInterpreter(realmMapper: instance.realmMapper)
+    passThroughInterpreter = PassThroughInterpreter(realmSyncer: instance.realmSyncer)
   }
 
   func update(_ input: FeatureProducerInput) {
+
+    // Update features
     activity.update(input)
     application.update(input)
     arrivalNormality.update(input)
@@ -119,5 +141,48 @@ internal final class FeatureState {
     wifi.update(input)
     workCycle.update(input)
     chargingConsistency.update(input)
+
+    // Update home-work neural net
+    homeWorkNeuralNet.update(rankTotalDurationPercentile.feature(),
+                             placeRankOutboundTransitionsPercentile.feature(),
+                             placeRankInboundTransitionsPercentile.feature(),
+                             weekdayOccurrenceProportion.feature(),
+                             daytimeOccurrenceProportion.feature(),
+                             medianDwellTime.feature(),
+                             withValue: dwellStart.value())
+
+    // Update pass through feature collection
+    passThroughInterpreter.update(activity.feature(),
+                                  application.feature(),
+                                  arrivalNormality.feature(),
+                                  battery.feature(),
+                                  checkInOccurrences.feature(),
+                                  checkOutOccurrences.feature(),
+                                  currentTime.feature(),
+                                  daytimeOccurrenceProportion.feature(),
+                                  departureNormality.feature(),
+                                  dwellDuration.feature(),
+                                  dwellStart.feature(),
+                                  elevenToThreeProportion.feature(),
+                                  isWeekend.feature(),
+                                  medianDwellTime.feature(),
+                                  nineToFiveProportion.feature(),
+                                  partOfDay.feature(),
+                                  placeDurationNormality.feature(),
+                                  placeRankInboundTransitionsPercentile.feature(),
+                                  rankTotalDurationPercentile.feature(),
+                                  placeRankOutboundTransitionsPercentile.feature(),
+                                  placeNormality.feature(),
+                                  weekdayOccurrenceProportion.feature(),
+                                  wifi.feature(),
+                                  homeWorkNeuralNet.feature(),
+                                  chargingConsistency.feature(),
+                                  requireAll: false,
+                                  withValue: currentTime.value())
+
+    // Update event context interpreter only on an event-type tick
+    if let eventName = input.eventName {
+      eventContextInterpreter.update(currentTime.feature(), partOfDay.feature(), withValue: eventName)
+    }
   }
 }

@@ -1,36 +1,23 @@
 import Foundation
 import RealmSwift
 
-internal final class DurationFF5BinNeuralNet: NeuralNet, FeatureInterpreter, InterpreterLogSyncer, InterpreterLogValidator, Updatable {
+internal final class DurationFF5BinNeuralNet: NeuralNet, FeatureInterpreter, InterpreterLogSyncer, InterpreterLogValidator {
   typealias T = DurationPredictionBounds
   typealias V = DwellDurationFeature.Value
   typealias R = DwellSummary
 
   let state: Variable<(DurationPredictionBounds, Feature)?> = Variable(nil)
 
-  convenience init(realmMapper: RealmMapper, realmSyncer: RealmSyncer, featureState: FeatureState) {
+  convenience init(realmMapper: RealmMapper, realmSyncer: RealmSyncer) {
     let configuration = DurationFF5BinNeuralNetConfig()
     let optimizer = RMSProp(loss: CategoricalCrossentropy())
     self.init(realmMapper: realmMapper,
               realmSyncer: realmSyncer,
-              featureState: featureState,
               configuration: configuration,
               name: "durationFF5Bin",
               length: 5,
               version: 7,
               optimizer: optimizer)
-  }
-
-  func update() {
-    update(featureState.currentTime.feature(),
-           featureState.dwellStart.feature(),
-           featureState.dwellDuration.feature(),
-           featureState.checkInOccurrences.feature(),
-           featureState.checkOutOccurrences.feature(),
-           featureState.battery.feature(),
-           featureState.nineToFiveProportion.feature(),
-           featureState.medianDwellTime.feature(),
-           withValue: featureState.dwellDuration.value())
   }
 
   func interpret(input: DwellDurationFeature.Value, output: [Double]) -> (DurationPredictionBounds?, String?) {
