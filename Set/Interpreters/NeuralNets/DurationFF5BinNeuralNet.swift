@@ -6,13 +6,13 @@ internal final class DurationFF5BinNeuralNet: NeuralNet, FeatureInterpreter, Int
   typealias V = DwellDurationFeature.Value
   typealias R = DwellSummary
 
+  let interpreterLogStorageKey = Storage.Keys.durationNeuralNetInterpreterLogs
+
   let state: Variable<(DurationPredictionBounds, Feature)?> = Variable(nil)
 
-  let realmMapper: RealmMapper
   let storage: Storage?
 
-  init(realmMapper: RealmMapper, storage: Storage?, realmSyncer: RealmSyncer) {
-    self.realmMapper = realmMapper
+  init(storage: Storage?, realmSyncer: RealmSyncer) {
     self.storage = storage
     let configuration = DurationFF5BinNeuralNetConfig()
     let optimizer = RMSProp(loss: CategoricalCrossentropy())

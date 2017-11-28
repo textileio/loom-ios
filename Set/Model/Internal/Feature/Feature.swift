@@ -1,6 +1,6 @@
 import Foundation
 
-internal struct Feature {
+internal struct Feature: Codable {
   let id: String
   let name: String
   let created: Date
@@ -17,5 +17,17 @@ internal struct Feature {
     self.vector = vector
     self.version = version
     self.association = association
+  }
+}
+
+extension Feature: Equatable {
+  static func ==(lhs: Feature, rhs: Feature) -> Bool {
+    return lhs.id == rhs.id
+      && lhs.name == rhs.name
+      && lhs.created == rhs.created
+      && lhs.header == rhs.header
+      && lhs.vector == rhs.vector
+      && lhs.version == rhs.version
+      && lhs.association == rhs.association
   }
 }

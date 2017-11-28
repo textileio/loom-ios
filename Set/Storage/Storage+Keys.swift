@@ -20,6 +20,7 @@ extension Storage {
     case contextStateCollection
     case durationNeuralNetLayerData
     case durationNeuralNetOptimizerData
+    case durationNeuralNetInterpreterLogs
     case eventContextData
     case contextHandlers
   }

@@ -5,66 +5,12 @@ import Realm
 let baseRealmConfig = Realm.Configuration(
   deleteRealmIfMigrationNeeded: true,
   objectTypes: [
-    RealmFeature.self,
-    RealmFeatureCollection.self,
-    RealmInterpreterLog.self,
     RealmBounds.self,
     RealmContextEvent.self,
     SyncAction.self,
     StreamData.self
   ]
 )
-
-internal final class RealmFeature: Object {
-  @objc dynamic var id: String = ""
-  @objc dynamic var name: String = ""
-  @objc dynamic var created: Date = now
-  @objc dynamic var header: Data = Data()
-  @objc dynamic var vector: Data = Data()
-  @objc dynamic var version: Int = 1
-  @objc dynamic var association: String?
-
-  override static func primaryKey() -> String? {
-    return "id"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
-  }
-}
-
-internal final class RealmFeatureCollection: Object {
-  @objc dynamic var id: String = ""
-  var features = List<RealmFeature>()
-  @objc dynamic var created: Date = now
-
-  override static func primaryKey() -> String? {
-    return "id"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
-  }
-}
-
-internal final class RealmInterpreterLog: Object {
-  @objc dynamic var id: String = ""
-  @objc dynamic var name: String = ""
-  @objc dynamic var created: Date = now
-  @objc dynamic var input: RealmFeatureCollection?
-  @objc dynamic var validationData: Data?
-  @objc dynamic var output: RealmFeature?
-  @objc dynamic var validated: Bool = false
-  @objc dynamic var correction: RealmFeature?
-
-  override static func primaryKey() -> String? {
-    return "id"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
-  }
-}
 
 internal final class RealmBounds: Object {
   @objc dynamic var id: String = ""
