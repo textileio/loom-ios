@@ -8,13 +8,14 @@ internal final class ContextManager: Updatable {
 
   private var registry: [String : ((ContextEvent) -> Void)] = [:]
 
+  // TODO: We should just persist this data structure, not the array of
+  // ContextHandles that back it, only to be synced with this data structure
   private(set) var handlers: [String : ContextHandler] = [:]
 
   init(instance: SetSDK = SetSDK.instance) {
     self.instance = instance
     let collection: ContextStateCollection? = instance.storage?.retrieveObject(forKey: Storage.Keys.contextStateCollection)
-    let handlers = instance.realmMapper.realm.objects(RealmContextHandler.self)
-      .map { ContextHandler(persisted: $0) }
+    let handlers: [ContextHandler] = instance.storage?.retrieveObject(forKey: Storage.Keys.contextHandlers) ?? []
     self.state = ContextStateState(instance: instance)
     if let collection = collection {
       self.state.set(collection: collection)
@@ -39,10 +40,10 @@ internal final class ContextManager: Updatable {
     if handlers[handler.id] == nil {
       handlers[handler.id] = handler
 
-      // Send addition update
-      var update = SketchUpdate<ContextHandler>()
-      update.added.insert(handler)
-      instance.realmMapper.write(update)
+      // Persist the new handler
+      var existingHandlers: [ContextHandler] = instance.storage?.retrieveObject(forKey: Storage.Keys.contextHandlers) ?? []
+      existingHandlers.append(handler)
+      try? instance.storage?.store(object: existingHandlers, withKey: Storage.Keys.contextHandlers)
     }
   }
 
@@ -78,7 +79,14 @@ internal final class ContextManager: Updatable {
     }
 
     // Write update
-    instance.realmMapper.write(update)
+    var existingHandlers: [ContextHandler] = instance.storage?.retrieveObject(forKey: Storage.Keys.contextHandlers) ?? []
+    for removed in update.removed {
+      if let indexToRemove = existingHandlers.index(of: removed) {
+        existingHandlers.remove(at: indexToRemove)
+      }
+    }
+    existingHandlers.append(contentsOf: update.added)
+    try? instance.storage?.store(object: existingHandlers, withKey: Storage.Keys.contextHandlers)
   }
 
   /// Un-registers a ContextHandler. After un-registering, the associated callback will
@@ -94,9 +102,11 @@ internal final class ContextManager: Updatable {
     handlers.removeValue(forKey: id)
 
     // Write removal update
-    var update = SketchUpdate<ContextHandler>()
-    update.removed.insert(handler)
-    instance.realmMapper.write(update)
+    var existingHandlers: [ContextHandler] = instance.storage?.retrieveObject(forKey: Storage.Keys.contextHandlers) ?? []
+    if let indexToRemove = existingHandlers.index(of: handler) {
+      existingHandlers.remove(at: indexToRemove)
+    }
+    try? instance.storage?.store(object: existingHandlers, withKey: Storage.Keys.contextHandlers)
   }
 
   /// Un-registers all locally registered ContextHandlers and their associated callbacks
@@ -108,6 +118,8 @@ internal final class ContextManager: Updatable {
       localHandlerIds.append(id)
     }
 
+    var existingHandlers: [ContextHandler] = instance.storage?.retrieveObject(forKey: Storage.Keys.contextHandlers) ?? []
+
     // Remove them from the registry and handlers
     for id in localHandlerIds {
       registry.removeValue(forKey: id)
@@ -115,10 +127,11 @@ internal final class ContextManager: Updatable {
 
       // Write removal updates
       guard let handler = handlers[id] else { continue }
-      var update = SketchUpdate<ContextHandler>()
-      update.removed.insert(handler)
-      instance.realmMapper.write(update)
+      if let indexToRemove = existingHandlers.index(of: handler) {
+        existingHandlers.remove(at: indexToRemove)
+      }
     }
+    try? instance.storage?.store(object: existingHandlers, withKey: Storage.Keys.contextHandlers)
   }
 
   /// Returns a Bool indicating whether or not _all_ of the provided contexts are matched.
@@ -234,9 +247,12 @@ internal final class ContextManager: Updatable {
       handlers[id] = updated
 
       // Write change update
-      var update = SketchUpdate<ContextHandler>()
-      update.changed.insert(updated)
-      instance.realmMapper.write(update)
+      var existingHandlers: [ContextHandler] = instance.storage?.retrieveObject(forKey: Storage.Keys.contextHandlers) ?? []
+      if let indexToRemove = existingHandlers.index(of: handler) {
+        existingHandlers.remove(at: indexToRemove)
+      }
+      existingHandlers.append(updated)
+      try? instance.storage?.store(object: existingHandlers, withKey: Storage.Keys.contextHandlers)
     }
   }
 

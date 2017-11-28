@@ -12,9 +12,6 @@ let baseRealmConfig = Realm.Configuration(
     RealmOptimizerData.self,
     RealmActivityRecord.self,
     RealmBounds.self,
-    RealmContext.self,
-    RealmCondition.self,
-    RealmContextHandler.self,
     RealmContextEvent.self,
     SyncAction.self,
     StreamData.self
@@ -132,63 +129,6 @@ internal final class RealmBounds: Object {
   @objc dynamic var end: Date?
   @objc dynamic var endWindow: Double = 0
   @objc dynamic var endConfidence: Double = 0
-
-  override static func primaryKey() -> String? {
-    return "id"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
-  }
-}
-
-internal final class RealmContext: Object {
-  @objc dynamic var id: String = ""
-  @objc dynamic var typeA: String = ""
-  @objc dynamic var typeB: String = ""
-  @objc dynamic var typeC: String = ""
-  @objc dynamic var typeD: String = ""
-  @objc dynamic var intervalA: Double = 0
-  @objc dynamic var locationAX: Double = 0
-  @objc dynamic var locationAY: Double = 0
-  @objc dynamic var locationBX: Double = 0
-  @objc dynamic var locationBY: Double = 0
-  var conditions = List<RealmCondition>()
-
-  override static func primaryKey() -> String? {
-    return "id"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
-  }
-}
-
-internal final class RealmCondition: Object {
-  @objc dynamic var id: String = ""
-  @objc dynamic var type: String = ""
-  @objc dynamic var count: Int = 0
-  @objc dynamic var interval: Double = 0
-
-  override static func primaryKey() -> String? {
-    return "id"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
-  }
-}
-
-internal final class RealmContextHandler: Object {
-  @objc dynamic var id: String = ""
-  var context = List<RealmContext>()
-  @objc dynamic var delay: Double = 0
-  @objc dynamic var type: String = ""
-  @objc dynamic var remote: Bool = false
-  @objc dynamic var updated: Int = 0
-  @objc dynamic var start: Date?
-  @objc dynamic var matchCount: Int = 0
-  @objc dynamic var notifyStartAfter: Date?
 
   override static func primaryKey() -> String? {
     return "id"

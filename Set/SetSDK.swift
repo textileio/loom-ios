@@ -651,10 +651,8 @@ public class SetSDK {
       try? storage?.store(object: workCyclesSketch.cycles, withKey: Storage.Keys.workCycles)
 
       // Save context handlers
-      realm.delete(realm.objects(RealmContextHandler.self))
-      for (_, obj) in contextManager.handlers {
-        realm.add(obj.persistableRepresentation, update: true)
-      }
+      let contextHandlers = contextManager.handlers.map { $1 }
+      try? storage?.store(object: contextHandlers, withKey: Storage.Keys.contextHandlers)
 
       // Save wifi visits records
       try? storage?.store(object: wifiVisits.records, withKey: Storage.Keys.wifiRecords)
@@ -727,6 +725,7 @@ public class SetSDK {
     try? storage?.deleteObject(withKey: Storage.Keys.workCycles)
     try? storage?.deleteObject(withKey: Storage.Keys.contextStateCollection)
     try? storage?.deleteObject(withKey: Storage.Keys.eventContextData)
+    try? storage?.deleteObject(withKey: Storage.Keys.contextHandlers)
     try! realm.write {
       realm.deleteAll()
     }

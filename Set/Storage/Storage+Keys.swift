@@ -21,5 +21,6 @@ extension Storage {
     case durationNeuralNetLayerData
     case durationNeuralNetOptimizerData
     case eventContextData
+    case contextHandlers
   }
 }

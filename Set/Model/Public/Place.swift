@@ -20,11 +20,3 @@ extension Place: Equatable {
       && lhs.location?.longitude == rhs.location?.longitude
   }
 }
-
-public enum PlaceType {
-  case home
-  case work
-  case any
-  case labeled(_: String)
-  case location(_: CLLocation)
-}
