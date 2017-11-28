@@ -125,68 +125,6 @@ extension InterpreterLog: Persistable {
   }
 }
 
-extension LayerData: Persistable {
-
-  internal init(persisted: RealmLayerData) {
-    var weights: [[Double]]?
-    if let persistedWeights = persisted.weights,
-       let parsedWeights = try? JSONSerialization.jsonObject(with: persistedWeights, options: []) {
-      weights = parsedWeights as? [[Double]]
-    }
-    self.init(name: persisted.name,
-              id: persisted.id,
-              weights: weights,
-              order: persisted.order,
-              version: persisted.version)
-  }
-
-  internal var persistableRepresentation: RealmLayerData {
-    var weightsData: Data?
-    if let weights = weights {
-      weightsData = try? JSONSerialization.data(withJSONObject: weights, options: [])
-    }
-    let model = RealmLayerData()
-    model.id = id
-    model.name = name
-    model.weights = weightsData
-    model.order = order
-    model.version = version
-    return model
-  }
-
-  internal func delete(persisted: RealmLayerData) {
-    persisted.realm?.delete(persisted)
-  }
-}
-
-extension OptimizerData: Persistable {
-
-  internal init(persisted: RealmOptimizerData) {
-    var cache: [[[[Double]]]]?
-    if let parsedCache = try? JSONSerialization.jsonObject(with: persisted.cache, options: []) {
-      cache = parsedCache as? [[[[Double]]]]
-    }
-    self.init(name: persisted.name,
-              iterations: persisted.iterations,
-              cache: cache ?? [],
-              version: persisted.version)
-  }
-
-  internal var persistableRepresentation: RealmOptimizerData {
-    let cacheData: Data? = try? JSONSerialization.data(withJSONObject: cache, options: [])
-    let model = RealmOptimizerData()
-    model.name = name
-    model.iterations = iterations
-    model.cache = cacheData ?? Data()
-    model.version = version
-    return model
-  }
-
-  internal func delete(persisted: RealmOptimizerData) {
-    persisted.realm?.delete(persisted)
-  }
-}
-
 extension ActivityRecord: Persistable {
 
   internal init(persisted: RealmActivityRecord) {

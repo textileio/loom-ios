@@ -8,8 +8,6 @@ let baseRealmConfig = Realm.Configuration(
     RealmFeature.self,
     RealmFeatureCollection.self,
     RealmInterpreterLog.self,
-    RealmLayerData.self,
-    RealmOptimizerData.self,
     RealmActivityRecord.self,
     RealmBounds.self,
     RealmContextEvent.self,
@@ -62,37 +60,6 @@ internal final class RealmInterpreterLog: Object {
 
   override static func primaryKey() -> String? {
     return "id"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
-  }
-}
-
-internal final class RealmLayerData: Object {
-  @objc dynamic var id: String = ""
-  @objc dynamic var name: String = ""
-  @objc dynamic var weights: Data?
-  @objc dynamic var order: Int = 0
-  @objc dynamic var version: Int = 0
-
-  override static func primaryKey() -> String? {
-    return "id"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
-  }
-}
-
-internal final class RealmOptimizerData: Object {
-  @objc dynamic var name: String = ""
-  @objc dynamic var iterations: Int = 0
-  @objc dynamic var cache: Data = Data()
-  @objc dynamic var version: Int = 0
-
-  override static func primaryKey() -> String? {
-    return "name"
   }
 
   override class func shouldIncludeInDefaultSchema() -> Bool {

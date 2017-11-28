@@ -726,6 +726,8 @@ public class SetSDK {
     try? storage?.deleteObject(withKey: Storage.Keys.contextStateCollection)
     try? storage?.deleteObject(withKey: Storage.Keys.eventContextData)
     try? storage?.deleteObject(withKey: Storage.Keys.contextHandlers)
+    try? storage?.deleteObject(withKey: Storage.Keys.durationNeuralNetLayerData)
+    try? storage?.deleteObject(withKey: Storage.Keys.durationNeuralNetOptimizerData)
     try! realm.write {
       realm.deleteAll()
     }

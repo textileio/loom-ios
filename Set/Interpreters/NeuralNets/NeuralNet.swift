@@ -20,24 +20,23 @@ internal class NeuralNet: FeatureConfiguration {
   let header: [String]
   let version: Int
 
-  let realmMapper: RealmMapper
   let realmSyncer: RealmSyncer
 
   let model: Sequential
   let optimizer: Optimizer!
   let configuration: NeuralNetConfiguration
 
-  init(realmMapper: RealmMapper,
-       realmSyncer: RealmSyncer,
+  init(realmSyncer: RealmSyncer,
        configuration: NeuralNetConfiguration,
        name: String,
        length: Int,
        version: Int,
-       optimizer: Optimizer? = nil) {
+       optimizer: Optimizer? = nil,
+       optimizerData: OptimizerData? = nil,
+       layerData: [LayerData]? = nil) {
     guard configuration.layers.count > 0 else {
       fatalError("Net missing layers")
     }
-    self.realmMapper = realmMapper
     self.realmSyncer = realmSyncer
     self.configuration = configuration
     self.name = name
@@ -51,9 +50,7 @@ internal class NeuralNet: FeatureConfiguration {
 
     // Load persisted optimizer data
     if let optimizer = optimizer,
-       let optimizerData: OptimizerData = realmMapper.realm.objects(RealmOptimizerData.self)
-        .filter("name == %@", name)
-        .map({ OptimizerData(persisted: $0)}).first {
+       let optimizerData = optimizerData {
       let cache: [[Matrix<Double>]] = optimizerData.version == version ? optimizerData.cache.map {
         $0.map { Matrix<Double>(unpack: $0) }
       } : []
@@ -61,11 +58,8 @@ internal class NeuralNet: FeatureConfiguration {
     }
 
     // Load persisted layer data
-    let layerData: [LayerData] = realmMapper.realm.objects(RealmLayerData.self)
-      .filter("name == %@", name)
-      .map { LayerData(persisted: $0) }
     for (i, layer) in configuration.layers.enumerated() {
-      if let data = layerData.first(where: { $0.order == i }) {
+      if let data = layerData?.first(where: { $0.order == i }) {
         let weights = data.version == version ? data.weights.map {
           Matrix<Double>(unpack: $0)
         } : nil
@@ -77,7 +71,7 @@ internal class NeuralNet: FeatureConfiguration {
   }
 
   // Back-propagate with the corrected output
-  func train(inputs: [[Double]], targets: [[Double]]) {
+  func train(inputs: [[Double]], targets: [[Double]]) -> (OptimizerData, [LayerData])? {
     if inputs.count > 0 && targets.count == inputs.count {
       model.train(input: Matrix<Double>(unpack: inputs),
                   target: Matrix<Double>(unpack: targets))
@@ -85,14 +79,15 @@ internal class NeuralNet: FeatureConfiguration {
       // Update stored optimizer data
       let cache = optimizer.cache.map { $0.map { NeuralNetUtils.doubles(fromMatrix: $0) } }
       let optimizerData = OptimizerData(name: name, iterations: optimizer.iterations, cache: cache, version: version)
-      realmMapper.write(optimizerData)
 
-      // Update stored layer data
-      for (i, layer) in model.layers.enumerated() {
+      let layerDatas = model.layers.enumerated().map { item -> LayerData in
+        let (i, layer) = item
         let weights = layer.weights.map { NeuralNetUtils.doubles(fromMatrix: $0) }
-        let layerData = LayerData(name: name, id: layer.id, weights: weights, order: i, version: version)
-        realmMapper.write(layerData)
+        return LayerData(name: name, id: layer.id, weights: weights, order: i, version: version)
       }
+      return (optimizerData, layerDatas)
+    } else {
+      return nil
     }
   }
 }

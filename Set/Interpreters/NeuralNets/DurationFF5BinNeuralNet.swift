@@ -8,16 +8,24 @@ internal final class DurationFF5BinNeuralNet: NeuralNet, FeatureInterpreter, Int
 
   let state: Variable<(DurationPredictionBounds, Feature)?> = Variable(nil)
 
-  convenience init(realmMapper: RealmMapper, realmSyncer: RealmSyncer) {
+  let realmMapper: RealmMapper
+  let storage: Storage?
+
+  init(realmMapper: RealmMapper, storage: Storage?, realmSyncer: RealmSyncer) {
+    self.realmMapper = realmMapper
+    self.storage = storage
     let configuration = DurationFF5BinNeuralNetConfig()
     let optimizer = RMSProp(loss: CategoricalCrossentropy())
-    self.init(realmMapper: realmMapper,
-              realmSyncer: realmSyncer,
+    let optimizerData: OptimizerData? = storage?.retrieveObject(forKey: Storage.Keys.durationNeuralNetOptimizerData)
+    let layerData: [LayerData] = storage?.retrieveObject(forKey: Storage.Keys.durationNeuralNetLayerData) ?? []
+    super.init(realmSyncer: realmSyncer,
               configuration: configuration,
               name: "durationFF5Bin",
               length: 5,
               version: 7,
-              optimizer: optimizer)
+              optimizer: optimizer,
+              optimizerData: optimizerData,
+              layerData: layerData)
   }
 
   func interpret(input: DwellDurationFeature.Value, output: [Double]) -> (DurationPredictionBounds?, String?) {
@@ -84,7 +92,11 @@ internal final class DurationFF5BinNeuralNet: NeuralNet, FeatureInterpreter, Int
     }
 
     let trainingData = getTrainingData(fromValidatedLogs: validated)
-    train(inputs: trainingData.inputs, targets: trainingData.targets)
+
+    if let (optimizerData, layerData) = train(inputs: trainingData.inputs, targets: trainingData.targets) {
+      try? storage?.store(object: optimizerData, withKey: Storage.Keys.durationNeuralNetOptimizerData)
+      try? storage?.store(object: layerData, withKey: Storage.Keys.durationNeuralNetLayerData)
+    }
 
     return validated
   }
