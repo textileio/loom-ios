@@ -125,38 +125,6 @@ extension InterpreterLog: Persistable {
   }
 }
 
-extension ActivityRecord: Persistable {
-
-  internal init(persisted: RealmActivityRecord) {
-    self.init(
-      stationary: persisted.stationary,
-      walking: persisted.walking,
-      running: persisted.running,
-      automotive: persisted.automotive,
-      cycling: persisted.cycling,
-      unknown: persisted.unknown,
-      timestamp: persisted.timestamp,
-      confidence: CMMotionActivityConfidence(rawValue: persisted.confidence)!)
-  }
-
-  internal var persistableRepresentation: RealmActivityRecord {
-    let model = RealmActivityRecord()
-    model.stationary = stationary
-    model.walking = walking
-    model.running = running
-    model.automotive = automotive
-    model.cycling = cycling
-    model.unknown = unknown
-    model.timestamp = timestamp
-    model.confidence = confidence.rawValue
-    return model
-  }
-
-  internal func delete(persisted: RealmActivityRecord) {
-    persisted.realm?.delete(persisted)
-  }
-}
-
 extension Bounds: Persistable {
 
   internal init(persisted: RealmBounds) {

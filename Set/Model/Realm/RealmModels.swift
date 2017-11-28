@@ -8,7 +8,6 @@ let baseRealmConfig = Realm.Configuration(
     RealmFeature.self,
     RealmFeatureCollection.self,
     RealmInterpreterLog.self,
-    RealmActivityRecord.self,
     RealmBounds.self,
     RealmContextEvent.self,
     SyncAction.self,
@@ -57,26 +56,6 @@ internal final class RealmInterpreterLog: Object {
   @objc dynamic var output: RealmFeature?
   @objc dynamic var validated: Bool = false
   @objc dynamic var correction: RealmFeature?
-
-  override static func primaryKey() -> String? {
-    return "id"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
-  }
-}
-
-internal final class RealmActivityRecord: Object {
-  @objc dynamic var id: String = ""
-  @objc dynamic var stationary = false
-  @objc dynamic var walking = false
-  @objc dynamic var running = false
-  @objc dynamic var automotive = false
-  @objc dynamic var cycling = false
-  @objc dynamic var unknown = false
-  @objc dynamic var timestamp: Date = now
-  @objc dynamic var confidence: Int = -1
 
   override static func primaryKey() -> String? {
     return "id"
