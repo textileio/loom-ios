@@ -48,6 +48,7 @@ public class SetSDK {
   internal var checkOutSketch: Occurrences!
   internal var weekDaySketch: Occurrences!
   internal var dwellTimesSketch: Durations!
+  internal var occurrencesSketch: Occurrences!
   internal var homeCyclesSketch: Cycles!
   internal var workCyclesSketch: Cycles!
   internal var transitionsSketch: Transitions!
