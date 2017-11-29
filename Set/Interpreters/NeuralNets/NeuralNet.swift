@@ -1,5 +1,4 @@
 import Foundation
-import RealmSwift
 
 internal protocol NeuralNetConfiguration {
   var layers: [Layer] { get }

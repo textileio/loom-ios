@@ -1,5 +1,4 @@
 import Foundation
-import RealmSwift
 
 internal struct StreamData: Codable, Equatable {
   let id: String

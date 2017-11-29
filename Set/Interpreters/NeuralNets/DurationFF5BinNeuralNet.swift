@@ -1,5 +1,4 @@
 import Foundation
-import RealmSwift
 
 internal final class DurationFF5BinNeuralNet: NeuralNet, FeatureInterpreter, InterpreterLogSyncer, InterpreterLogValidator {
   typealias T = DurationPredictionBounds

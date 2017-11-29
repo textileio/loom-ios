@@ -19,6 +19,7 @@ class PersistentQueue<Item: Codable> {
   private var backgroundContext: NSManagedObjectContext?
 
   init(storeName: String, completion: @escaping (PersistentQueue<Item>, Error?) -> Void) {
+    // TODO: Make it look at all bundles to find the url
     let bundle = Bundle(identifier: "gl.set.Set")
     let url = bundle?.url(forResource: "PersistentQueue", withExtension: "momd")
     let model = NSManagedObjectModel(contentsOf: url!)!

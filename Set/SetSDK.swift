@@ -107,7 +107,7 @@ public class SetSDK {
       return
     }
 
-    if configuration.resetRealm {
+    if configuration.resetPersistence {
       deleteStorageData()
     }
 
@@ -132,7 +132,7 @@ public class SetSDK {
     let createQueues = Observable.combineLatest([createContextEventsQueue, createSyncActionsQueue, createStreamDataQueue])
 
     let maybeDeleteQueueData = Observable<()>.create { [unowned self] observer in
-      if configuration.resetRealm {
+      if configuration.resetPersistence {
         self.deleteQueueData {
           observer.onNext(())
           observer.onCompleted()

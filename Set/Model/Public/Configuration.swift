@@ -1,5 +1,3 @@
-import RealmSwift
-
 public struct Configuration {
   public let clientId: String
   public let clientSecret: String
@@ -11,7 +9,7 @@ public struct Configuration {
   internal let network: Network
   internal let usePersistence: Bool
   internal let inMemoryRealm: Bool
-  internal let resetRealm: Bool
+  internal let resetPersistence: Bool
   internal var syncToServer: Bool {
     return shareUserData && countryCode == "US" && tickGenerator is ProductionTickGenerator
   }
@@ -31,7 +29,7 @@ public struct Configuration {
       network: Network(),
       usePersistence: true,
       inMemoryRealm: false,
-      resetRealm: false
+      resetPersistence: false
     )
   }
 
@@ -45,7 +43,7 @@ public struct Configuration {
                 network: Network,
                 usePersistence: Bool = true,
                 inMemoryRealm: Bool = false,
-                resetRealm: Bool = false) {
+                resetPersistence: Bool = false) {
     self.clientId = clientId
     self.clientSecret = clientSecret
     self.userId = userId
@@ -56,7 +54,7 @@ public struct Configuration {
     self.network = network
     self.usePersistence = usePersistence
     self.inMemoryRealm = inMemoryRealm
-    self.resetRealm = resetRealm
+    self.resetPersistence = resetPersistence
   }
 
   internal func subjectId(forTokenScope tokenScope: TokenScope) -> String? {

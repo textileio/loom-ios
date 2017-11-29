@@ -1,5 +1,4 @@
 import Foundation
-import RealmSwift
 
 internal protocol InterpreterLogSyncer {
   var syncer: Syncer? { get }
