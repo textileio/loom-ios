@@ -159,7 +159,7 @@ class PersistentQueue<Item: Codable> {
    - Important: All work is done and the completion closure is called on a background thread!
 
    - Parameters:
-   - completion: Closure to call with retrieved items.
+   - completion: Closure to call once stored data is cleared.
    */
   internal func clear(completion: @escaping () -> Void) {
     dequeueAll { _, finish in
