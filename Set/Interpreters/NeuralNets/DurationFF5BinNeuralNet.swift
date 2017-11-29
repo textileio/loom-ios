@@ -12,13 +12,13 @@ internal final class DurationFF5BinNeuralNet: NeuralNet, FeatureInterpreter, Int
 
   let storage: Storage?
 
-  init(storage: Storage?, realmSyncer: RealmSyncer) {
+  init(storage: Storage?, syncer: Syncer?) {
     self.storage = storage
     let configuration = DurationFF5BinNeuralNetConfig()
     let optimizer = RMSProp(loss: CategoricalCrossentropy())
     let optimizerData: OptimizerData? = storage?.retrieveObject(forKey: Storage.Keys.durationNeuralNetOptimizerData)
     let layerData: [LayerData] = storage?.retrieveObject(forKey: Storage.Keys.durationNeuralNetLayerData) ?? []
-    super.init(realmSyncer: realmSyncer,
+    super.init(syncer: syncer,
               configuration: configuration,
               name: "durationFF5Bin",
               length: 5,

@@ -8,35 +8,21 @@ internal extension SetSDK {
       return
     }
     let maxBatchSize = 50
-
-    let results = realm.objects(SyncAction.self)
-    guard results.count > 0 else {
-      completion()
-      return
-    }
-    let endCount = min(maxBatchSize, results.count)
-    let actions: [SyncAction] = Array(results[0..<endCount])
-    guard actions.count > 0 else {
-      completion()
-      return
-    }
-
-    apiClient.uploadSyncActions(actions: actions)
-      .subscribe(onNext: { [weak self] _ in
-        let deletable = actions.filter { data in
-          return !data.isInvalidated
-        }
-        try! self?.realm.write {
-          self?.realm.delete(deletable)
-        }
-        if results.count > actions.count {
-          self?.uploadSyncActions(completion: completion)
-        } else {
-          completion()
-        }
-      }, onError: { _ in
+    syncer?.queue.dequeue(limit: maxBatchSize) { [unowned self] actions, finish in
+      guard actions.count > 0 else {
+        finish(.clear)
         completion()
-      })
-      .disposed(by: disposeBag)
+        return
+      }
+      self.apiClient.uploadSyncActions(actions: actions)
+        .subscribe(onNext: { [unowned self] _ in
+          finish(.clear)
+          self.uploadSyncActions(completion: completion)
+          }, onError: { _ in
+            finish(.reEnqueue)
+            completion()
+        })
+        .disposed(by: self.disposeBag)
+    }
   }
 }

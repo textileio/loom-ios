@@ -23,9 +23,9 @@ internal final class HomeWorkFF2BinNeuralNet: NeuralNet, FeatureInterpreter {
 
   let state: Variable<(Value, Feature)?> = Variable(nil)
 
-  init(realmSyncer: RealmSyncer) {
+  init(syncer: Syncer?) {
     let configuration = HomeWorkFF2BinNeuralNetConfig()
-    super.init(realmSyncer: realmSyncer,
+    super.init(syncer: syncer,
               configuration: configuration,
               name: "homeWorkFF2Bin",
               length: 2,

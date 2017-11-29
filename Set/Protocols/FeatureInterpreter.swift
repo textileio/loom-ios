@@ -2,7 +2,7 @@ import Foundation
 import RealmSwift
 
 internal protocol InterpreterLogSyncer {
-  var realmSyncer: RealmSyncer { get }
+  var syncer: Syncer? { get }
 }
 
 internal protocol InterpreterLogValidator {
@@ -77,7 +77,7 @@ extension FeatureInterpreter {
 extension FeatureInterpreter where Self: InterpreterLogSyncer {
 
   func sync(update: SketchUpdate<InterpreterLog>) {
-    realmSyncer.write(update)
+    syncer?.write(update: update)
   }
 }
 

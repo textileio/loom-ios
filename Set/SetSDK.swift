@@ -64,7 +64,7 @@ public class SetSDK {
 //  internal var syncActionQueue: PersistentQueue<SyncAction>?
 
   internal var realm: Realm!
-  internal var realmSyncer: RealmSyncer!
+  internal var syncer: Syncer?
   internal var streamPersister: StreamPersister!
 
   internal let deviceToken: Variable<String?> = Variable(nil)
@@ -116,13 +116,11 @@ public class SetSDK {
     }
 
     if configuration.resetRealm {
-      deleteComponents()
+      deleteStorageData()
     }
 
     TokenData.initialize(storage: storage)
 
-    realmSyncer = RealmSyncer(realm: realm,
-                              persistant: configuration.usePersistence && configuration.syncToServer)
     streamPersister = StreamPersister(realm: realm,
                                       persistant: configuration.usePersistence && configuration.syncToServer)
 
@@ -130,8 +128,27 @@ public class SetSDK {
       .do(onNext: { [unowned self] queue in
         self.contextEventQueue = queue
       })
+      .map { _ in () }
+    let createSyncActionsQueue = queueCreationObservable(forType: SyncAction.self, andName: "syncActions")
+      .do(onNext: { queue in
+        self.syncer = Syncer(queue: queue, persistant: configuration.usePersistence && configuration.syncToServer)
+      })
+      .map { _ in () }
 
-    let createQueues = Observable.combineLatest([createContextEventsQueue])
+    let createQueues = Observable.combineLatest([createContextEventsQueue, createSyncActionsQueue])
+
+    let maybeDeleteQueueData = Observable<()>.create { [unowned self] observer in
+      if configuration.resetRealm {
+        self.deleteQueueData {
+          observer.onNext(())
+          observer.onCompleted()
+        }
+      } else {
+        observer.onNext(())
+        observer.onCompleted()
+      }
+      return Disposables.create()
+    }
 
     let clientToken = TokenData.instance.tokenForScope(.client)
     let clientRegistration: Observable<Token>
@@ -156,6 +173,9 @@ public class SetSDK {
       .map { _ in () }
 
     createQueues
+      .flatMap { _ in
+        return maybeDeleteQueueData
+      }
       .flatMap { _ in
         return serverRegistration
       }
@@ -193,7 +213,8 @@ public class SetSDK {
     gpsVisits.stop()
     gpsRouteManager.stop()
     realm = nil
-    realmSyncer = nil
+    contextEventQueue = nil
+    syncer = nil
     streamPersister = nil
     configuration = nil
     apiClient = nil
@@ -712,7 +733,7 @@ public class SetSDK {
     gpsVisits.start()
   }
 
-  private func deleteComponents() {
+  private func deleteStorageData() {
     try? storage?.deleteObject(withKey: TokenScope.client)
     try? storage?.deleteObject(withKey: TokenScope.user)
     try? storage?.deleteObject(withKey: TokenScope.none)
@@ -739,9 +760,16 @@ public class SetSDK {
     try? storage?.deleteObject(withKey: Storage.Keys.durationNeuralNetLayerData)
     try? storage?.deleteObject(withKey: Storage.Keys.durationNeuralNetOptimizerData)
     try? storage?.deleteObject(withKey: Storage.Keys.durationNeuralNetInterpreterLogs)
-    contextEventQueue?.clear {}
     try! realm.write {
       realm.deleteAll()
+    }
+  }
+
+  private func deleteQueueData(completion: @escaping () -> Void) {
+    contextEventQueue?.clear { [unowned self] in
+      self.syncer?.queue.clear {
+        completion()
+      }
     }
   }
 

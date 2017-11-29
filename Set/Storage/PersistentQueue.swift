@@ -70,7 +70,7 @@ class PersistentQueue<Item: Codable> {
    - Parameters:
    - items: Items to be pushed.
    */
-  internal func enqueue(items: [Item]) {
+  internal func enqueue<T: Sequence>(items: T) where T.Element == Item {
     items.forEach { enqueue(item: $0) }
   }
 

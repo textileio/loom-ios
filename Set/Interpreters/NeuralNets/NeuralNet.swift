@@ -20,13 +20,13 @@ internal class NeuralNet: FeatureConfiguration {
   let header: [String]
   let version: Int
 
-  let realmSyncer: RealmSyncer
+  let syncer: Syncer?
 
   let model: Sequential
   let optimizer: Optimizer!
   let configuration: NeuralNetConfiguration
 
-  init(realmSyncer: RealmSyncer,
+  init(syncer: Syncer?,
        configuration: NeuralNetConfiguration,
        name: String,
        length: Int,
@@ -37,7 +37,7 @@ internal class NeuralNet: FeatureConfiguration {
     guard configuration.layers.count > 0 else {
       fatalError("Net missing layers")
     }
-    self.realmSyncer = realmSyncer
+    self.syncer = syncer
     self.configuration = configuration
     self.name = name
     header = NeuralNet.header(length: length)
