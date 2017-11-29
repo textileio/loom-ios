@@ -74,7 +74,7 @@ class Storage {
 
   private func getDirectoryUrl() throws -> URL {
     let fileManager = FileManager()
-    let url = try fileManager.url(for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: true).appendingPathComponent("ColdStorage")
+    let url = try fileManager.url(for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: true).appendingPathComponent("Storage")
     return url
   }
 }
