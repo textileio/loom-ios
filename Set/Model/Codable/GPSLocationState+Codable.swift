@@ -6,26 +6,30 @@ extension GPSLocationState.State: Codable {
     case summary
   }
 
+  enum Types: String, Codable {
+    case place
+    case trip
+    case unknown
+  }
+
   init(from decoder: Decoder) throws {
     let container = try decoder.container(keyedBy: Keys.self)
-    let type = try container.decode(String.self, forKey: .type)
+    let type = try container.decode(Types.self, forKey: .type)
     switch type {
-    case "place":
+    case .place:
       self = .place(
         cluster: try container.decode(Cluster.self, forKey: .cluster),
         begin: try container.decode(Date.self, forKey: .begin),
         tripSummary: try container.decode(GPSTripSummary?.self, forKey: .summary)
       )
-    case "trip":
+    case .trip:
       self = .trip(
         begin: try container.decode(Date.self, forKey: .begin),
         from: try container.decode(Cluster.self, forKey: .cluster),
         dwellSummary: try container.decode(GPSDwellSummary?.self, forKey: .summary)
       )
-    case "unknown":
+    case .unknown:
       self = .unknown
-    default:
-      throw SetError.jsonDecodingError
     }
   }
 
@@ -33,17 +37,17 @@ extension GPSLocationState.State: Codable {
     var container = encoder.container(keyedBy: Keys.self)
     switch self {
     case .place(let cluster, let begin, let tripSummary):
-      try container.encode("place", forKey: .type)
+      try container.encode(Types.place, forKey: .type)
       try container.encode(cluster, forKey: .cluster)
       try container.encode(begin, forKey: .begin)
       try container.encode(tripSummary, forKey: .summary)
     case .trip(let begin, let from, let dwellSummary):
-      try container.encode("trip", forKey: .type)
+      try container.encode(Types.trip, forKey: .type)
       try container.encode(begin, forKey: .begin)
       try container.encode(from, forKey: .cluster)
       try container.encode(dwellSummary, forKey: .summary)
     case .unknown:
-      try container.encode("unknown", forKey: .type)
+      try container.encode(Types.unknown, forKey: .type)
     }
   }
 }
