@@ -5,70 +5,7 @@ import Realm
 let baseRealmConfig = Realm.Configuration(
   deleteRealmIfMigrationNeeded: true,
   objectTypes: [
-    RealmBounds.self,
-    RealmContextEvent.self,
     SyncAction.self,
     StreamData.self
   ]
 )
-
-internal final class RealmBounds: Object {
-  @objc dynamic var id: String = ""
-  @objc dynamic var type: String = ""
-  @objc dynamic var start: Date?
-  @objc dynamic var startWindow: Double = 0
-  @objc dynamic var startConfidence: Double = 0
-  @objc dynamic var end: Date?
-  @objc dynamic var endWindow: Double = 0
-  @objc dynamic var endConfidence: Double = 0
-
-  override static func primaryKey() -> String? {
-    return "id"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
-  }
-}
-
-internal final class RealmContextEvent: Object {
-  @objc dynamic var id: String = ""
-  @objc dynamic var handlerId: String = ""
-  @objc dynamic var type: String = ""
-  @objc dynamic var created: Date = Date()
-  @objc dynamic var sdkVersion: String = ""
-  @objc dynamic var bounds: RealmBounds?
-  @objc dynamic var info: Data = Data()
-
-  override static func primaryKey() -> String? {
-    return "id"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
-  }
-
-  internal func toJSON() -> [String: Any] {
-    var json: [String: Any] = [
-      "id": id,
-      "handler_id": handlerId,
-      "type": type,
-      "created": created.iso8601,
-      "sdk_version": sdkVersion
-    ]
-    if let start = bounds?.start {
-      json["start"] = start.iso8601
-      let end = bounds?.end ?? now
-      json["duration"] = end.timeIntervalSince(start)
-    }
-    var infoJSON: [String : [String : Any]] = [:]
-    if let persistedInfo = try? JSONSerialization.jsonObject(with: info, options: []),
-       let parsedInfo = persistedInfo as? [String : [String : Any]] {
-      infoJSON = parsedInfo
-    }
-    if infoJSON.count > 0 {
-      json["info"] = infoJSON
-    }
-    return json
-  }
-}

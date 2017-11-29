@@ -3,12 +3,12 @@ import CoreData
 
 class PersistentQueue<Item: Codable> {
 
-  enum Status {
-    case success
-    case failure
+  enum Completion {
+    case clear
+    case reEnqueue
   }
 
-  typealias FinishWithStatus = (Status) -> Void
+  typealias FinishWithCompletion = (Completion) -> Void
 
   private enum ItemState: String {
     case pending
@@ -18,17 +18,14 @@ class PersistentQueue<Item: Codable> {
   private let container: NSPersistentContainer
   private var backgroundContext: NSManagedObjectContext?
 
-  init?(storeName: String, completion: @escaping (Error?) -> Void) {
+  init(storeName: String, completion: @escaping (PersistentQueue<Item>, Error?) -> Void) {
     let bundle = Bundle(identifier: "gl.set.Set")
-    guard let url = bundle?.url(forResource: "PersistentQueue", withExtension: "momd"),
-      let model = NSManagedObjectModel(contentsOf: url)
-    else {
-        return nil
-    }
+    let url = bundle?.url(forResource: "PersistentQueue", withExtension: "momd")
+    let model = NSManagedObjectModel(contentsOf: url!)!
     container = NSPersistentContainer(name: storeName, managedObjectModel: model)
-    container.loadPersistentStores { [weak self] _, error in
-      self?.backgroundContext = self?.container.newBackgroundContext()
-      completion(error)
+    container.loadPersistentStores { [unowned self] _, error in
+      self.backgroundContext = self.container.newBackgroundContext()
+      completion(self, error)
     }
   }
 
@@ -84,7 +81,7 @@ class PersistentQueue<Item: Codable> {
    - Parameters:
    - completion: Closure to call with retrieved item.
    */
-  internal func dequeue(completion: @escaping (Item?, @escaping FinishWithStatus) -> Void) {
+  internal func dequeue(completion: @escaping (Item?, @escaping FinishWithCompletion) -> Void) {
     dequeue(limit: 1) { (items, finish) in
       let item = items.first
       completion(item, finish)
@@ -98,7 +95,7 @@ class PersistentQueue<Item: Codable> {
    - Parameters:
    - completion: Closure to call with retrieved items.
    */
-  internal func dequeueAll(completion: @escaping ([Item], @escaping FinishWithStatus) -> Void) {
+  internal func dequeueAll(completion: @escaping ([Item], @escaping FinishWithCompletion) -> Void) {
     dequeue(completion: completion)
   }
 
@@ -110,7 +107,7 @@ class PersistentQueue<Item: Codable> {
    - limit: The maximum number of items to retrieve.
    - completion: Closure to call with retrieved items.
    */
-  internal func dequeue(limit: Int = 0, completion: @escaping ([Item], @escaping FinishWithStatus) -> Void) {
+  internal func dequeue(limit: Int = 0, completion: @escaping ([Item], @escaping FinishWithCompletion) -> Void) {
     backgroundContext?.perform { [weak self] in
       guard let context = self?.backgroundContext else {
         return
@@ -124,7 +121,7 @@ class PersistentQueue<Item: Codable> {
       }
       fetch.sortDescriptors = [sort]
       guard let results = try? context.fetch(fetch) else {
-        let finish: FinishWithStatus = { _ in }
+        let finish: FinishWithCompletion = { _ in }
         completion([], finish)
         return
       }
@@ -138,11 +135,11 @@ class PersistentQueue<Item: Codable> {
       try? context.save()
       try? self?.container.viewContext.save()
 
-      let finish: FinishWithStatus = { status in
+      let finish: FinishWithCompletion = { status in
         switch status {
-        case .success:
+        case .clear:
           results.forEach { context.delete($0) }
-        case .failure:
+        case .reEnqueue:
           results.forEach { $0.status = ItemState.pending.rawValue }
         }
         try? context.save()
@@ -162,7 +159,7 @@ class PersistentQueue<Item: Codable> {
    */
   internal func clear(completion: @escaping () -> Void) {
     dequeueAll { _, finish in
-      finish(.success)
+      finish(.clear)
       completion()
     }
   }

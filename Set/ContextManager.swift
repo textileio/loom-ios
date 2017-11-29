@@ -262,7 +262,7 @@ internal final class ContextManager: Updatable {
       callback(event)
     }
     if handler.remote && instance.configuration.syncToServer {
-      instance.realmMapper.write(event)
+      instance.contextEventQueue?.enqueue(item: event)
     }
   }
 }

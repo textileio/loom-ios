@@ -59,6 +59,10 @@ public class SetSDK {
   internal var contextManager: ContextManager!
 
   internal var storage: Storage?
+  internal var contextEventQueue: PersistentQueue<ContextEvent>?
+//  internal var streamDataQueue: PersistentQueue<StreamData>?
+//  internal var syncActionQueue: PersistentQueue<SyncAction>?
+
   internal var realm: Realm!
   internal var realmMapper: RealmMapper!
   internal var realmSyncer: RealmSyncer!
@@ -124,6 +128,13 @@ public class SetSDK {
     streamPersister = StreamPersister(realm: realm,
                                       persistant: configuration.usePersistence && configuration.syncToServer)
 
+    let createContextEventsQueue = queueCreationObservable(forType: ContextEvent.self, andName: "contextEvents")
+      .do(onNext: { [unowned self] queue in
+        self.contextEventQueue = queue
+      })
+
+    let createQueues = Observable.combineLatest([createContextEventsQueue])
+
     let clientToken = TokenData.instance.tokenForScope(.client)
     let clientRegistration: Observable<Token>
     if clientToken?.isValidForSubjectId(configuration.clientId) == true {
@@ -146,7 +157,10 @@ public class SetSDK {
       }
       .map { _ in () }
 
-    serverRegistration
+    createQueues
+      .flatMap { _ in
+        return serverRegistration
+      }
       .subscribe(onNext: { [weak self] _ in
         self?.buildComponents()
         if self?.configuration.tickGenerator is ProductionTickGenerator {
@@ -728,8 +742,22 @@ public class SetSDK {
     try? storage?.deleteObject(withKey: Storage.Keys.contextHandlers)
     try? storage?.deleteObject(withKey: Storage.Keys.durationNeuralNetLayerData)
     try? storage?.deleteObject(withKey: Storage.Keys.durationNeuralNetOptimizerData)
+    try? storage?.deleteObject(withKey: Storage.Keys.durationNeuralNetInterpreterLogs)
     try! realm.write {
       realm.deleteAll()
+    }
+  }
+
+  private func queueCreationObservable<T>(forType type: T.Type, andName name: String) -> Observable<PersistentQueue<T>> {
+    return Observable<PersistentQueue<T>>.create { observer -> Disposable in
+      _ = PersistentQueue<T>(storeName: name) { queue, error in
+        if let error = error {
+          observer.onError(error)
+        }
+        observer.onNext(queue)
+        observer.onCompleted()
+      }
+      return Disposables.create()
     }
   }
 

@@ -55,7 +55,7 @@ internal final class SetAPIClient {
       })
   }
 
-  func uploadContextEvents(events: [RealmContextEvent]) -> Observable<Void> {
+  func uploadContextEvents(events: [ContextEvent]) -> Observable<Void> {
     let eventsJSON = events.map { $0.toJSON() }
     return configuration.network.request(.uploadContextEvents(clientId: configuration.clientId, userId: configuration.userId, eventsJSON: eventsJSON))
       .filterSuccessfulStatusCodes()
