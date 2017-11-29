@@ -8,35 +8,21 @@ internal extension SetSDK {
       return
     }
     let maxBatchSize = 500
-
-    let results = realm.objects(StreamData.self)
-    guard results.count > 0 else {
-      completion()
-      return
-    }
-    let endCount = min(maxBatchSize, results.count)
-    let data: [StreamData] = Array(results[0..<endCount])
-    guard data.count > 0 else {
-      completion()
-      return
-    }
-
-    apiClient.uploadStreamData(data: data)
-      .subscribe(onNext: { [weak self] _ in
-        let deletable = data.filter { data in
-          return !data.isInvalidated
-        }
-        try! self?.realm.write {
-          self?.realm.delete(deletable)
-        }
-        if results.count > data.count {
-          self?.uploadStreamData(completion: completion)
-        } else {
-          completion()
-        }
-      }, onError: { _ in
+    streamPersister?.queue.dequeue(limit: maxBatchSize) { [unowned self] data, finish in
+      guard data.count > 0 else {
+        finish(.clear)
         completion()
-      })
-      .disposed(by: disposeBag)
+        return
+      }
+      self.apiClient.uploadStreamData(data: data)
+        .subscribe(onNext: { [weak self] _ in
+          finish(.clear)
+          self?.uploadStreamData(completion: completion)
+        }, onError: { _ in
+          finish(.reEnqueue)
+          completion()
+        })
+        .disposed(by: self.disposeBag)
+    }
   }
 }

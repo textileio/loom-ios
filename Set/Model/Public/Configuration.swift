@@ -15,15 +15,6 @@ public struct Configuration {
   internal var syncToServer: Bool {
     return shareUserData && countryCode == "US" && tickGenerator is ProductionTickGenerator
   }
-  internal var realmConfig: Realm.Configuration {
-    var config = baseRealmConfig
-    if inMemoryRealm {
-      config.inMemoryIdentifier = userId
-    } else {
-      config.fileURL = config.fileURL!.deletingLastPathComponent().appendingPathComponent("\(userId).realm")
-    }
-    return config
-  }
 
   public init(clientId: String, clientSecret: String, shareUserData: Bool = false) {
     let userId = UserId.value

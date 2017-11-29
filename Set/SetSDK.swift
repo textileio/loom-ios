@@ -1,6 +1,5 @@
 import Foundation
 import UIKit
-import RealmSwift
 
 public class SetSDK {
 
@@ -60,12 +59,8 @@ public class SetSDK {
 
   internal var storage: Storage?
   internal var contextEventQueue: PersistentQueue<ContextEvent>?
-//  internal var streamDataQueue: PersistentQueue<StreamData>?
-//  internal var syncActionQueue: PersistentQueue<SyncAction>?
-
-  internal var realm: Realm!
   internal var syncer: Syncer?
-  internal var streamPersister: StreamPersister!
+  internal var streamPersister: StreamPersister?
 
   internal let deviceToken: Variable<String?> = Variable(nil)
   internal let userName: Variable<String?> = Variable(nil)
@@ -104,11 +99,8 @@ public class SetSDK {
 
     state = .launching
 
-    // TODO: Init async PeristentQueues
-
     do {
       storage = try Storage()
-      realm = try Realm(configuration: configuration.realmConfig)
     } catch {
       completion(.internalError)
       state = .stopped
@@ -121,9 +113,6 @@ public class SetSDK {
 
     TokenData.initialize(storage: storage)
 
-    streamPersister = StreamPersister(realm: realm,
-                                      persistant: configuration.usePersistence && configuration.syncToServer)
-
     let createContextEventsQueue = queueCreationObservable(forType: ContextEvent.self, andName: "contextEvents")
       .do(onNext: { [unowned self] queue in
         self.contextEventQueue = queue
@@ -134,8 +123,13 @@ public class SetSDK {
         self.syncer = Syncer(queue: queue, persistant: configuration.usePersistence && configuration.syncToServer)
       })
       .map { _ in () }
+    let createStreamDataQueue = queueCreationObservable(forType: StreamData.self, andName: "streamData")
+      .do(onNext: { queue in
+        self.streamPersister = StreamPersister(queue: queue, persistant: configuration.usePersistence && configuration.syncToServer)
+      })
+      .map { _ in () }
 
-    let createQueues = Observable.combineLatest([createContextEventsQueue, createSyncActionsQueue])
+    let createQueues = Observable.combineLatest([createContextEventsQueue, createSyncActionsQueue, createStreamDataQueue])
 
     let maybeDeleteQueueData = Observable<()>.create { [unowned self] observer in
       if configuration.resetRealm {
@@ -212,7 +206,6 @@ public class SetSDK {
   public func shutDown() {
     gpsVisits.stop()
     gpsRouteManager.stop()
-    realm = nil
     contextEventQueue = nil
     syncer = nil
     streamPersister = nil
@@ -245,7 +238,7 @@ public class SetSDK {
 
     // Persist the tick
     if configuration.tickGenerator is ProductionTickGenerator {
-      streamPersister.write(tick)
+      streamPersister?.write(tick)
     }
 
     // Update location state and sketches
@@ -655,46 +648,43 @@ public class SetSDK {
     guard configuration.usePersistence else {
       return
     }
-    try! realm.write {
+    // Save clusters
+    try? storage?.store(object: clustersSketch.clusters, withKey: Storage.Keys.clusters)
 
-      // Save clusters
-      try? storage?.store(object: clustersSketch.clusters, withKey: Storage.Keys.clusters)
-      
-      // Save wifi locations
-      try? storage?.store(object: wifiLocations.wifiLocations, withKey: Storage.Keys.wifiLocations)
+    // Save wifi locations
+    try? storage?.store(object: wifiLocations.wifiLocations, withKey: Storage.Keys.wifiLocations)
 
-      // Save labels
-      try? storage?.store(object: labelsSketch.labels, withKey: Storage.Keys.labels)
+    // Save labels
+    try? storage?.store(object: labelsSketch.labels, withKey: Storage.Keys.labels)
 
-      // Save transitions
-      try? storage?.store(object: transitionsSketch.transitions, withKey: Storage.Keys.transitions)
+    // Save transitions
+    try? storage?.store(object: transitionsSketch.transitions, withKey: Storage.Keys.transitions)
 
-      // Save histograms
-      try? storage?.store(object: occurrencesSketch.histograms, withKey: Storage.Keys.occurrencesHistograms)
-      try? storage?.store(object: weekDaySketch.histograms, withKey: Storage.Keys.weekDayHistograms)
-      try? storage?.store(object: checkInSketch.histograms, withKey: Storage.Keys.checkInHistograms)
-      try? storage?.store(object: checkOutSketch.histograms, withKey: Storage.Keys.checkOutHistograms)
-      try? storage?.store(object: durationsSketch.histograms, withKey: Storage.Keys.durationsHistograms)
-      try? storage?.store(object: dwellTimesSketch.histograms, withKey: Storage.Keys.dwellTimesHistograms)
-      try? storage?.store(object: customEventsSketch.histograms, withKey: Storage.Keys.customEventsHistograms)
+    // Save histograms
+    try? storage?.store(object: occurrencesSketch.histograms, withKey: Storage.Keys.occurrencesHistograms)
+    try? storage?.store(object: weekDaySketch.histograms, withKey: Storage.Keys.weekDayHistograms)
+    try? storage?.store(object: checkInSketch.histograms, withKey: Storage.Keys.checkInHistograms)
+    try? storage?.store(object: checkOutSketch.histograms, withKey: Storage.Keys.checkOutHistograms)
+    try? storage?.store(object: durationsSketch.histograms, withKey: Storage.Keys.durationsHistograms)
+    try? storage?.store(object: dwellTimesSketch.histograms, withKey: Storage.Keys.dwellTimesHistograms)
+    try? storage?.store(object: customEventsSketch.histograms, withKey: Storage.Keys.customEventsHistograms)
 
-      // Save cycles
-      try? storage?.store(object: homeCyclesSketch.cycles, withKey: Storage.Keys.homeCycles)
-      try? storage?.store(object: workCyclesSketch.cycles, withKey: Storage.Keys.workCycles)
+    // Save cycles
+    try? storage?.store(object: homeCyclesSketch.cycles, withKey: Storage.Keys.homeCycles)
+    try? storage?.store(object: workCyclesSketch.cycles, withKey: Storage.Keys.workCycles)
 
-      // Save context handlers
-      let contextHandlers = contextManager.handlers.map { $1 }
-      try? storage?.store(object: contextHandlers, withKey: Storage.Keys.contextHandlers)
+    // Save context handlers
+    let contextHandlers = contextManager.handlers.map { $1 }
+    try? storage?.store(object: contextHandlers, withKey: Storage.Keys.contextHandlers)
 
-      // Save wifi visits records
-      try? storage?.store(object: wifiVisits.records, withKey: Storage.Keys.wifiRecords)
+    // Save wifi visits records
+    try? storage?.store(object: wifiVisits.records, withKey: Storage.Keys.wifiRecords)
 
-      // Save gps location state
-      try? storage?.store(object: gpsLocationState.currentState.value, withKey: Storage.Keys.gpsLocationState)
+    // Save gps location state
+    try? storage?.store(object: gpsLocationState.currentState.value, withKey: Storage.Keys.gpsLocationState)
 
-      // Save wifi location state
-      try? storage?.store(object: wifiLocationState.currentState.value, withKey: Storage.Keys.wifiLocationState)
-    }
+    // Save wifi location state
+    try? storage?.store(object: wifiLocationState.currentState.value, withKey: Storage.Keys.wifiLocationState)
   }
 
   private func setupRealtimeListeners() {
@@ -760,9 +750,6 @@ public class SetSDK {
     try? storage?.deleteObject(withKey: Storage.Keys.durationNeuralNetLayerData)
     try? storage?.deleteObject(withKey: Storage.Keys.durationNeuralNetOptimizerData)
     try? storage?.deleteObject(withKey: Storage.Keys.durationNeuralNetInterpreterLogs)
-    try! realm.write {
-      realm.deleteAll()
-    }
   }
 
   private func deleteQueueData(completion: @escaping () -> Void) {
