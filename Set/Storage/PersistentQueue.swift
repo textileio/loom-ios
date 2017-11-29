@@ -19,10 +19,13 @@ class PersistentQueue<Item: Codable> {
   private var backgroundContext: NSManagedObjectContext?
 
   init(storeName: String, completion: @escaping (PersistentQueue<Item>, Error?) -> Void) {
-    // TODO: Make it look at all bundles to find the url
     let bundle = Bundle(identifier: "gl.set.Set")
-    let url = bundle?.url(forResource: "PersistentQueue", withExtension: "momd")
-    let model = NSManagedObjectModel(contentsOf: url!)!
+      ?? Bundle(identifier: "com.set.app")
+      ?? Bundle(identifier: "com.set.app-staging")
+      ?? Bundle(identifier: "com.set.app-development")
+      ?? Bundle(for: PersistentQueue.self)
+    let url = bundle.url(forResource: "PersistentQueue", withExtension: "momd")!
+    let model = NSManagedObjectModel(contentsOf: url)!
     container = NSPersistentContainer(name: storeName, managedObjectModel: model)
     container.loadPersistentStores { [unowned self] _, error in
       self.backgroundContext = self.container.newBackgroundContext()
