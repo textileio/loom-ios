@@ -79,11 +79,11 @@ class PersistentQueue<Item: Codable> {
   }
 
   /**
-   Asynchronously dequeue item, deleting its backing object from the store.
+   Asynchronously dequeue item.
    - Important: All work is done and the completion closure is called on a background thread!
 
    - Parameters:
-   - completion: Closure to call with retrieved item.
+   - completion: Closure to call with retrieved item and a closure that must be called when done processing the item.
    */
   internal func dequeue(completion: @escaping (Item?, @escaping FinishWithCompletion) -> Void) {
     dequeue(limit: 1) { (items, finish) in
@@ -93,25 +93,25 @@ class PersistentQueue<Item: Codable> {
   }
 
   /**
-   Asynchronously dequeue all items, deleting their backing objects from the store.
+   Asynchronously dequeue all items.
    - Important: All work is done and the completion closure is called on a background thread!
 
    - Parameters:
-   - completion: Closure to call with retrieved items.
+   - completion: Closure to call with retrieved items and a closure that must be called when done processing the items.
    */
   internal func dequeueAll(completion: @escaping ([Item], @escaping FinishWithCompletion) -> Void) {
-    dequeue(completion: completion)
+    dequeue(limit: 0, completion: completion)
   }
 
   /**
-   Asynchronously dequeue limit number of items, deleting their backing objects from the store.
+   Asynchronously dequeue limit number of items.
    - Important: All work is done and the completion closure is called on a background thread!
 
    - Parameters:
    - limit: The maximum number of items to retrieve.
-   - completion: Closure to call with retrieved items.
+   - completion: Closure to call with retrieved items and a closure that must be called when done processing the items.
    */
-  internal func dequeue(limit: Int = 0, completion: @escaping ([Item], @escaping FinishWithCompletion) -> Void) {
+  internal func dequeue(limit: Int, completion: @escaping ([Item], @escaping FinishWithCompletion) -> Void) {
     backgroundContext?.perform { [weak self] in
       guard let context = self?.backgroundContext else {
         return
