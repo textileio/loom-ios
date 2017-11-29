@@ -26,7 +26,7 @@ internal extension SetSDK {
         let deletable = data.filter { data in
           return !data.isInvalidated
         }
-        try! self?.realm.safeWrite {
+        try! self?.realm.write {
           self?.realm.delete(deletable)
         }
         if results.count > data.count {

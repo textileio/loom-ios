@@ -64,7 +64,6 @@ public class SetSDK {
 //  internal var syncActionQueue: PersistentQueue<SyncAction>?
 
   internal var realm: Realm!
-  internal var realmMapper: RealmMapper!
   internal var realmSyncer: RealmSyncer!
   internal var streamPersister: StreamPersister!
 
@@ -122,7 +121,6 @@ public class SetSDK {
 
     TokenData.initialize(storage: storage)
 
-    realmMapper = RealmMapper(realm: realm, persistant: configuration.usePersistence)
     realmSyncer = RealmSyncer(realm: realm,
                               persistant: configuration.usePersistence && configuration.syncToServer)
     streamPersister = StreamPersister(realm: realm,
@@ -195,7 +193,6 @@ public class SetSDK {
     gpsVisits.stop()
     gpsRouteManager.stop()
     realm = nil
-    realmMapper = nil
     realmSyncer = nil
     streamPersister = nil
     configuration = nil
@@ -716,7 +713,6 @@ public class SetSDK {
   }
 
   private func deleteComponents() {
-    // FIXME: Probably shouldnt delete token?
     try? storage?.deleteObject(withKey: TokenScope.client)
     try? storage?.deleteObject(withKey: TokenScope.user)
     try? storage?.deleteObject(withKey: TokenScope.none)
@@ -743,6 +739,7 @@ public class SetSDK {
     try? storage?.deleteObject(withKey: Storage.Keys.durationNeuralNetLayerData)
     try? storage?.deleteObject(withKey: Storage.Keys.durationNeuralNetOptimizerData)
     try? storage?.deleteObject(withKey: Storage.Keys.durationNeuralNetInterpreterLogs)
+    contextEventQueue?.clear {}
     try! realm.write {
       realm.deleteAll()
     }

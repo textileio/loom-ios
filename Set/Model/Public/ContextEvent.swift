@@ -36,13 +36,17 @@ internal extension ContextEvent {
       "id": id,
       "handler_id": handlerId,
       "type": typeString,
-      "created": created.iso8601
+      "created": created.iso8601,
+      "sdk_version": sdkVersion
     ]
     let rawBounds = type.bounds.rawBounds
     if let start = rawBounds.start {
       json["start"] = start.iso8601
       let end = rawBounds.end ?? now
       json["duration"] = end.timeIntervalSince(start)
+    }
+    if info.count > 0 {
+      json["info"] = info
     }
     return json
   }
