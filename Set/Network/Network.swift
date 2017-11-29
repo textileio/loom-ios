@@ -77,6 +77,8 @@ internal final class Network {
 
   private let sessionConfig: URLSessionConfiguration = {
     var config = URLSessionConfiguration.default
+    config.timeoutIntervalForRequest = 5
+    config.timeoutIntervalForResource = 30
     return config
   }()
   private lazy var session: URLSession = URLSession(configuration: self.sessionConfig)
