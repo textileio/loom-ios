@@ -14,7 +14,7 @@ public struct Configuration {
   }
 
   internal var storageScope: String {
-    return usePersistenceSandbox ? "replay" : "production"
+    return usePersistenceSandbox ? "sandbox" : "production"
   }
 
   public init(clientId: String, clientSecret: String, shareUserData: Bool = false) {
