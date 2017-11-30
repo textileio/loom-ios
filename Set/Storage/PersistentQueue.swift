@@ -18,7 +18,7 @@ class PersistentQueue<Item: Codable> {
   private let container: NSPersistentContainer
   private var backgroundContext: NSManagedObjectContext?
 
-  init(storeName: String, completion: @escaping (PersistentQueue<Item>, Error?) -> Void) {
+  init(scope: String? = nil, name: String, completion: @escaping (PersistentQueue<Item>, Error?) -> Void) {
     let bundle = Bundle(identifier: "gl.set.Set")
       ?? Bundle(identifier: "com.set.app")
       ?? Bundle(identifier: "com.set.app-staging")
@@ -26,7 +26,22 @@ class PersistentQueue<Item: Codable> {
       ?? Bundle(for: PersistentQueue.self)
     let url = bundle.url(forResource: "PersistentQueue", withExtension: "momd")!
     let model = NSManagedObjectModel(contentsOf: url)!
-    container = NSPersistentContainer(name: storeName, managedObjectModel: model)
+    container = NSPersistentContainer(name: name, managedObjectModel: model)
+
+    let fileManager = FileManager.default
+
+    var storeUrl = try! fileManager
+      .url(for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+      .appendingPathComponent("PersistentQueues", isDirectory: true)
+    if let scope = scope {
+      storeUrl.appendPathComponent(scope, isDirectory: true)
+    }
+    try! fileManager.createDirectory(at: storeUrl, withIntermediateDirectories: true, attributes: nil)
+
+    storeUrl.appendPathComponent(name + ".sqlite")
+    let description = NSPersistentStoreDescription(url: storeUrl)
+    container.persistentStoreDescriptions = [description]
+
     container.loadPersistentStores { [unowned self] _, error in
       self.backgroundContext = self.container.newBackgroundContext()
       completion(self, error)

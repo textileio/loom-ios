@@ -16,8 +16,9 @@ class Storage {
 
   // MARK: Public
 
-  init() throws {
-    try fileManager.createDirectory(at: try getDirectoryUrl(), withIntermediateDirectories: true, attributes: nil)
+  init(scope: String? = nil) throws {
+    self.scope = scope
+    try fileManager.createDirectory(at: try getDirectoryUrl(scope: scope), withIntermediateDirectories: true, attributes: nil)
   }
 
   func store<T, U>(object: T?, withKey key: U) throws where T: Swift.Encodable, U: RawRepresentable, U.RawValue == String {
@@ -46,7 +47,8 @@ class Storage {
 
   // MARK: Private
 
-  private let fileManager = FileManager()
+  private let fileManager = FileManager.default
+  private let scope: String?
 
   private func data<U>(forKey key: U) throws -> Data where U: RawRepresentable, U.RawValue == String {
     return try Data(contentsOf: try getUrl(forKey: key))
@@ -69,12 +71,16 @@ class Storage {
   }
 
   private func getUrl<U>(forKey key: U) throws -> URL where U: RawRepresentable, U.RawValue == String {
-    return try getDirectoryUrl().appendingPathComponent(key.rawValue)
+    return try getDirectoryUrl(scope: scope).appendingPathComponent(key.rawValue)
   }
 
-  private func getDirectoryUrl() throws -> URL {
-    let fileManager = FileManager()
-    let url = try fileManager.url(for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: true).appendingPathComponent("Storage")
+  private func getDirectoryUrl(scope: String?) throws -> URL {
+    var url = try fileManager
+      .url(for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+      .appendingPathComponent("Storage", isDirectory: true)
+    if let scope = scope {
+      url.appendPathComponent(scope, isDirectory: true)
+    }
     return url
   }
 }

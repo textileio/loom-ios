@@ -762,7 +762,7 @@ public class SetSDK {
 
   private func queueCreationObservable<T>(forType type: T.Type, andName name: String) -> Observable<PersistentQueue<T>> {
     return Observable<PersistentQueue<T>>.create { observer -> Disposable in
-      _ = PersistentQueue<T>(storeName: name) { queue, error in
+      _ = PersistentQueue<T>(name: name) { queue, error in
         if let error = error {
           observer.onError(error)
         }
