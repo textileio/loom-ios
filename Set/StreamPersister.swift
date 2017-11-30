@@ -153,15 +153,12 @@ extension Tick: Streamable {
 
 internal final class StreamPersister {
   let queue: PersistentQueue<StreamData>
-  let persistant: Bool
 
-  init(queue: PersistentQueue<StreamData>, persistant: Bool) {
+  init(queue: PersistentQueue<StreamData>) {
     self.queue = queue
-    self.persistant = persistant
   }
 
   func write<C>(_ streamable: C) where C: Streamable {
-    guard persistant else { return }
     let streamData = StreamData(
       id: streamable.streamId,
       type: streamable.streamType.rawValue,

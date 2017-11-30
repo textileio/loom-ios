@@ -1,17 +1,20 @@
 public struct Configuration {
   public let clientId: String
   public let clientSecret: String
-  public let shareUserData: Bool
   internal let userId: String
   internal let bundleId: String?
   internal let countryCode: String?
   internal let tickGenerator: TickGenerator
   internal let network: Network
-  internal let usePersistence: Bool
-  internal let inMemoryRealm: Bool
+  internal let usePersistenceSandbox: Bool
   internal let resetPersistence: Bool
+
   internal var syncToServer: Bool {
-    return shareUserData && countryCode == "US" && tickGenerator is ProductionTickGenerator
+    return countryCode == "US" && tickGenerator is ProductionTickGenerator
+  }
+
+  internal var storageScope: String {
+    return usePersistenceSandbox ? "replay" : "production"
   }
 
   public init(clientId: String, clientSecret: String, shareUserData: Bool = false) {
@@ -22,13 +25,11 @@ public struct Configuration {
       clientId: clientId,
       clientSecret: clientSecret,
       userId: userId,
-      shareUserData: shareUserData,
       bundleId: bundleId,
       countryCode: countryCode,
       tickGenerator: ProductionTickGenerator(),
       network: Network(),
-      usePersistence: true,
-      inMemoryRealm: false,
+      usePersistenceSandbox: false,
       resetPersistence: false
     )
   }
@@ -36,24 +37,20 @@ public struct Configuration {
   internal init(clientId: String,
                 clientSecret: String,
                 userId: String,
-                shareUserData: Bool = false,
                 bundleId: String?,
                 countryCode: String?,
                 tickGenerator: TickGenerator,
                 network: Network,
-                usePersistence: Bool = true,
-                inMemoryRealm: Bool = false,
+                usePersistenceSandbox: Bool = false,
                 resetPersistence: Bool = false) {
     self.clientId = clientId
     self.clientSecret = clientSecret
     self.userId = userId
-    self.shareUserData = shareUserData
     self.bundleId = bundleId
     self.countryCode = countryCode
     self.tickGenerator = tickGenerator
     self.network = network
-    self.usePersistence = usePersistence
-    self.inMemoryRealm = inMemoryRealm
+    self.usePersistenceSandbox = usePersistenceSandbox
     self.resetPersistence = resetPersistence
   }
 

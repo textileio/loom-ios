@@ -100,7 +100,7 @@ public class SetSDK {
     state = .launching
 
     do {
-      storage = try Storage()
+      storage = try Storage(scope: configuration.storageScope)
     } catch {
       completion(.internalError)
       state = .stopped
@@ -113,23 +113,34 @@ public class SetSDK {
 
     TokenData.initialize(storage: storage)
 
-    let createContextEventsQueue = queueCreationObservable(forType: ContextEvent.self, andName: "contextEvents")
-      .do(onNext: { [unowned self] queue in
-        self.contextEventQueue = queue
-      })
-      .map { _ in () }
-    let createSyncActionsQueue = queueCreationObservable(forType: SyncAction.self, andName: "syncActions")
-      .do(onNext: { queue in
-        self.syncer = Syncer(queue: queue, persistant: configuration.usePersistence && configuration.syncToServer)
-      })
-      .map { _ in () }
-    let createStreamDataQueue = queueCreationObservable(forType: StreamData.self, andName: "streamData")
-      .do(onNext: { queue in
-        self.streamPersister = StreamPersister(queue: queue, persistant: configuration.usePersistence && configuration.syncToServer)
-      })
-      .map { _ in () }
+    let createQueues: Observable<Void>
+    if configuration.syncToServer {
+      let createContextEventsQueue = queueCreationObservable(forType: ContextEvent.self, andName: "contextEvents")
+        .do(onNext: { [unowned self] queue in
+          self.contextEventQueue = queue
+        })
+        .map { _ in () }
+      let createSyncActionsQueue = queueCreationObservable(forType: SyncAction.self, andName: "syncActions")
+        .do(onNext: { queue in
+          self.syncer = Syncer(queue: queue)
+        })
+        .map { _ in () }
+      let createStreamDataQueue = queueCreationObservable(forType: StreamData.self, andName: "streamData")
+        .do(onNext: { queue in
+          self.streamPersister = StreamPersister(queue: queue)
+        })
+        .map { _ in () }
 
-    let createQueues = Observable.combineLatest([createContextEventsQueue, createSyncActionsQueue, createStreamDataQueue])
+      createQueues = Observable.combineLatest(
+        createContextEventsQueue,
+        createSyncActionsQueue,
+        createStreamDataQueue
+      ) { _, _, _ in
+        return ()
+      }
+    } else {
+      createQueues = Observable.just(())
+    }
 
     let maybeDeleteQueueData = Observable<()>.create { [unowned self] observer in
       if configuration.resetPersistence {
@@ -645,9 +656,6 @@ public class SetSDK {
   }
 
   private func saveComponents() {
-    guard configuration.usePersistence else {
-      return
-    }
     // Save clusters
     try? storage?.store(object: clustersSketch.clusters, withKey: Storage.Keys.clusters)
 
@@ -753,16 +761,25 @@ public class SetSDK {
   }
 
   private func deleteQueueData(completion: @escaping () -> Void) {
-    contextEventQueue?.clear { [unowned self] in
-      self.syncer?.queue.clear {
-        completion()
+    guard let contextEventQueue = contextEventQueue,
+      let syncer = syncer,
+      let streamPersister = streamPersister
+    else {
+      completion()
+      return
+    }
+    contextEventQueue.clear {
+      syncer.queue.clear {
+        streamPersister.queue.clear {
+          completion()
+        }
       }
     }
   }
 
   private func queueCreationObservable<T>(forType type: T.Type, andName name: String) -> Observable<PersistentQueue<T>> {
-    return Observable<PersistentQueue<T>>.create { observer -> Disposable in
-      _ = PersistentQueue<T>(name: name) { queue, error in
+    return Observable<PersistentQueue<T>>.create { [unowned self] observer -> Disposable in
+      _ = PersistentQueue<T>(scope: self.configuration.storageScope, name: name) { queue, error in
         if let error = error {
           observer.onError(error)
         }

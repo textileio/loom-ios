@@ -119,11 +119,9 @@ extension InterpreterLog: Syncable {
 
 internal struct Syncer {
   let queue: PersistentQueue<SyncAction>
-  let persistant: Bool
 
-  init(queue: PersistentQueue<SyncAction>, persistant: Bool) {
+  init(queue: PersistentQueue<SyncAction>) {
     self.queue = queue
-    self.persistant = persistant
   }
 
   private static func action(_ actionType: SyncActionType, _ view: Syncable, _ type: SyncableType) -> SyncAction {
@@ -144,7 +142,6 @@ internal struct Syncer {
   }
 
   func write<C: Syncable>(update: SketchUpdate<C>) {
-    guard persistant else { return }
     queue.enqueue(items: update.added.map { Syncer.action(.create, $0, C.type) })
     queue.enqueue(items: update.changed.map { Syncer.action(.update, $0, C.type) })
     queue.enqueue(items: update.removed.map { Syncer.action(.delete, $0, C.type) })
