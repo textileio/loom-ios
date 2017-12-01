@@ -30,14 +30,6 @@ internal extension SetSDK {
       .disposed(by: disposeBag)
   }
 
-  func update(motionActivityEnabled: Bool) {
-    guard motionActivityEnabled != userInfo.motionActivityEnabled else {
-      return
-    }
-    userInfo = userInfo.update(motionActivityEnabled: motionActivityEnabled)
-    try? self.storage?.store(object: self.userInfo, withKey: Storage.Keys.userInfo)
-  }
-
   func update(lastSeen: Date) {
     userInfo = userInfo.update(lastSeen: lastSeen)
     try? self.storage?.store(object: self.userInfo, withKey: Storage.Keys.userInfo)

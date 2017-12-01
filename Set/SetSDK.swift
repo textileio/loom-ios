@@ -745,6 +745,7 @@ public class SetSDK {
     try? storage?.deleteObject(withKey: Storage.Keys.durationNeuralNetLayerData)
     try? storage?.deleteObject(withKey: Storage.Keys.durationNeuralNetOptimizerData)
     try? storage?.deleteObject(withKey: Storage.Keys.durationNeuralNetInterpreterLogs)
+    permissionsManager.disableMotionActivity()
   }
 
   private func deleteQueueData() {
