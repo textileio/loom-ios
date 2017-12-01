@@ -4,8 +4,6 @@ internal final class WifiLocations: Sketch {
   typealias T = WifiLocation
   typealias C = WifiLocation
 
-  /// Optional DAO
-  let realmMapper: RealmMapper?
   /// String identifier
   var id: String
   /// Collection of occurence histograms
@@ -15,11 +13,9 @@ internal final class WifiLocations: Sketch {
     return id.hashValue
   }
 
-  init(realmMapper: RealmMapper? = nil) {
+  init(wifiLocations: Set<WifiLocation>? = nil) {
     self.id = UUID().uuidString
-    self.realmMapper = realmMapper
-    let wifiLocations = realmMapper?.realm.objects(RealmWifiLocation.self).map { WifiLocation(persisted: $0) } ?? []
-    self.wifiLocations = Set(wifiLocations)
+    self.wifiLocations = wifiLocations ?? []
   }
 
   func add(event: WifiVisitEvent) -> SketchUpdate<WifiLocation> {

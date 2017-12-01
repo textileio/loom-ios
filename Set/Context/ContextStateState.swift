@@ -240,14 +240,13 @@ internal final class ContextStateState: Updatable {
 
     toCollection()
     if let collection = collection {
-      instance.realmMapper.write(collection)
+      try? instance.storage?.store(object: collection, withKey: Storage.Keys.contextStateCollection)
     }
   }
 
   func toCollection() {
     // TODO: add non-tradition contexts here? e.g, optimized?
-    collection = ContextStateCollection(id: "context_state",
-                                        arrival: arrival.state.value,
+    collection = ContextStateCollection(arrival: arrival.state.value,
                                         earlyArrival: earlyArrival.state.value,
                                         normalArrival: normalArrival.state.value,
                                         lateArrival: lateArrival.state.value,

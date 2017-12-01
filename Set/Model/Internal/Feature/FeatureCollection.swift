@@ -1,6 +1,6 @@
 import Foundation
 
-internal struct FeatureCollection {
+internal struct FeatureCollection: Codable {
   let id: String
   let features: [Feature]
   let created: Date
@@ -21,5 +21,13 @@ internal struct FeatureCollection {
 
   func getHeader() -> [String] {
     return features.map { $0.header }.flatMap { $0 }
+  }
+}
+
+extension FeatureCollection: Equatable {
+  static func ==(lhs: FeatureCollection, rhs: FeatureCollection) -> Bool {
+    return lhs.id == rhs.id
+      && lhs.features == rhs.features
+      && lhs.created == rhs.created
   }
 }

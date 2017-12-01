@@ -19,9 +19,6 @@ internal final class Durations: Histograms {
   typealias C = Histogram
   typealias CC = Bin
 
-  /// Optional DAO
-  let realmMapper: RealmMapper?
-
   /// Container type
   let type: Histogram.ContainerType
 
@@ -35,13 +32,9 @@ internal final class Durations: Histograms {
 
    - Returns: A sketch of duration histograms.
    */
-  init(realmMapper: RealmMapper? = nil, type: Histogram.ContainerType) {
-    self.realmMapper = realmMapper
+  init(histograms: Set<Histogram>? = nil, type: Histogram.ContainerType) {
     self.type = type
-    let histograms = realmMapper?.realm.objects(RealmHistogram.self)
-      .filter("type == %@", type.rawValue)
-      .map { Histogram(persisted: $0) } ?? []
-    self.histograms = Set(histograms)
+    self.histograms = histograms ?? []
   }
   
   /**

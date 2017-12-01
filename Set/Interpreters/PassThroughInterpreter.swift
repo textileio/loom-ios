@@ -9,10 +9,10 @@ internal final class PassThroughInterpreter: FeatureInterpreter, InterpreterLogS
   let name = "passThrough"
   let header: [String] = []
 
-  let realmSyncer: RealmSyncer
+  let syncer: Syncer?
 
-  init(realmSyncer: RealmSyncer) {
-    self.realmSyncer = realmSyncer
+  init(syncer: Syncer?) {
+    self.syncer = syncer
   }
 
   func interpret(input: Date, output: [Double]) -> (Date?, String?) {

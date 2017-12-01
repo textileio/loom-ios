@@ -3,7 +3,6 @@ import Foundation
 internal protocol Histograms: SketchSketch {
   /// Collection of occurence histograms
   var histograms: Set<Histogram> { get set }
-  var realmMapper: RealmMapper? { get }
 }
 
 extension Histograms {

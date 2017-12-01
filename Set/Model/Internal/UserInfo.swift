@@ -1,6 +1,6 @@
 import Foundation
 
-internal struct UserInfo {
+internal struct UserInfo: Codable {
   let deviceToken: String?
   let lastSeen: Date?
   let motionActivityEnabled: Bool

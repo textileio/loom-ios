@@ -1,4 +1,4 @@
-public struct CycleContextState: State {
+public struct CycleContextState: State, Codable {
   public let name: String
   public let bounds: Bounds
   public let confidence: Double
@@ -30,5 +30,16 @@ public struct CycleContextState: State {
       dict["\(state.name)LocationOffset\(i)"] = state.offsets[safe: i] ?? -1
     }
     return dict
+  }
+}
+
+extension CycleContextState: Equatable {
+  public static func ==(lhs: CycleContextState, rhs: CycleContextState) -> Bool {
+    return lhs.name == rhs.name
+      && lhs.bounds == rhs.bounds
+      && lhs.confidence == rhs.confidence
+      && lhs.places == rhs.places
+      && lhs.offsets == rhs.offsets
+      && lhs.from == rhs.from
   }
 }

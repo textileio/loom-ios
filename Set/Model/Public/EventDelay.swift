@@ -1,4 +1,4 @@
-public enum EventDelay: TimeInterval {
+public enum EventDelay: TimeInterval, Codable {
   case fiveSeconds = 5
   case fifteenSeconds = 15
   case thirtySeconds = 30
@@ -33,3 +33,5 @@ public enum EventDelay: TimeInterval {
     return .oneHour
   }
 }
+
+extension EventDelay: Equatable { }

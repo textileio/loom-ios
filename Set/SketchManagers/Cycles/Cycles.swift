@@ -4,36 +4,28 @@ internal final class Cycles: Sketch {
   typealias T = TripSummary
   typealias C = Cycle
 
-  /// Optional DAO
-  let realmMapper: RealmMapper?
-
-  /// String identifier
-  var id: String
-
   /// String identifier of Start/End place id
   var initialAssociation: String?
 
+  /// String identifier
+  var id: String
   /// Collection of Label
   var cycles: Set<Cycle> = []
-
-  /// For Hashable
-  var hashValue: Int {
-    return id.hashValue
-  }
 
   /// Spin up a new Cyles manager
   ///
   /// - Parameters:
   ///   - initialAssociation: an optional known start/end state Id. This can be set later, but until it is set, no new cycles will be recorded.
+  /// For Hashable
+  var hashValue: Int {
+    return id.hashValue
+  }
+
   ///   - cycles: any known cycles
-  init(realmMapper: RealmMapper? = nil, id: String = UUID().uuidString, initialAssociation: String? = nil) {
-    self.realmMapper = realmMapper
-    self.id = id
+  init(cycles: Set<Cycle>? = nil, id: String = UUID().uuidString, initialAssociation: String? = nil) {
     self.initialAssociation = initialAssociation
-    let cycles: [Cycle] = realmMapper?.realm.objects(RealmCycle.self)
-      .filter("association == %@", id)
-      .map { Cycle(persisted: $0) } ?? []
-    self.cycles = Set(cycles)
+    self.id = id
+    self.cycles = cycles ?? []
   }
 
   /// Updates Cycle's knowledge of which state is the start and end state for every cycle. It wont delete previously completed cyles from a different start end, but it will drop the partial cycle if it doesn't start from the right place.
@@ -65,7 +57,7 @@ internal final class Cycles: Sketch {
     }
 
     // Create a new incomplete transition to work from
-    let newCycle: Cycle = Cycle(association: self.id, initialAssociation: initialAssociation, observations: 1, states: [initialAssociation], offsets: [0.0], created: input.dwellEndTimestamp ?? input.rightStart.addingTimeInterval(-1 * input.tripDuration))
+    let newCycle: Cycle = Cycle(initialAssociation: initialAssociation, observations: 1, states: [initialAssociation], offsets: [0.0], created: input.dwellEndTimestamp ?? input.rightStart.addingTimeInterval(-1 * input.tripDuration))
 
     // add our first transition
     newCycle.insert(state: input.rightId, updated: input.rightStart)

@@ -9,7 +9,7 @@ internal final class EventContextInterpreter: FeatureInterpreter {
   let name = "eventPrediction"
   let header: [String] = Date.header + PartOfDayFeature.Value.header
 
-  let realmMapper: RealmMapper
+  let storage: Storage?
 
   private var collection: [String: [[Double]]] = [:]
   private let mask: [[Int]] = [
@@ -18,12 +18,9 @@ internal final class EventContextInterpreter: FeatureInterpreter {
   ]
   private let tracking: Int = 5
 
-  init(realmMapper: RealmMapper) {
-    self.realmMapper = realmMapper
-    let contextData = realmMapper.realm.object(ofType: RealmEventContextData.self,
-                                               forPrimaryKey: RealmEventContextData.keyValue).flatMap {
-      EventContextData(persisted: $0)
-    }
+  init(storage: Storage?) {
+    self.storage = storage
+    let contextData: EventContextData? = storage?.retrieveObject(forKey: Storage.Keys.eventContextData)
     set(contextData: contextData)
   }
 
@@ -44,7 +41,7 @@ internal final class EventContextInterpreter: FeatureInterpreter {
     }
 
     let contextData = EventContextData(contexts: collection, version: version)
-    realmMapper.write(contextData)
+    try? storage?.store(object: contextData, withKey: Storage.Keys.eventContextData)
 
     return (
       EventPrediction(events: matches, confidence: 1.0),

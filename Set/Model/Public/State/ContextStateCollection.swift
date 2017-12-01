@@ -1,5 +1,4 @@
-public final class ContextStateCollection {
-  let id: String
+public final class ContextStateCollection: Codable {
   public let created: Date
   public let arrival: PlaceContextState?
   public let earlyArrival: PlaceContextState?
@@ -43,8 +42,7 @@ public final class ContextStateCollection {
   public let foreground: ContextState?
   public let background: ContextState?
 
-  init(id: String,
-       created: Date = now,
+  init(created: Date = now,
        arrival: PlaceContextState? = nil,
        earlyArrival: PlaceContextState? = nil,
        normalArrival: PlaceContextState? = nil,
@@ -86,7 +84,6 @@ public final class ContextStateCollection {
        night: ContextState? = nil,
        foreground: ContextState? = nil,
        background: ContextState? = nil) {
-    self.id = id
     self.created = created
     self.arrival = arrival
     self.earlyArrival = earlyArrival
@@ -175,5 +172,52 @@ public final class ContextStateCollection {
     dict += ContextState.toDict(foreground)
     dict += ContextState.toDict(background)
     return dict
+  }
+}
+
+extension ContextStateCollection: Equatable {
+  public static func ==(lhs: ContextStateCollection, rhs: ContextStateCollection) -> Bool {
+    return lhs.created == rhs.created
+      && lhs.arrival == rhs.arrival
+      && lhs.earlyArrival == rhs.earlyArrival
+      && lhs.normalArrival == rhs.normalArrival
+      && lhs.lateArrival == rhs.lateArrival
+      && lhs.arrivedAtRarely == rhs.arrivedAtRarely
+      && lhs.arrivedAtSometimes == rhs.arrivedAtSometimes
+      && lhs.arrivedAtOften == rhs.arrivedAtOften
+      && lhs.departure == rhs.departure
+      && lhs.earlyDeparture == rhs.earlyDeparture
+      && lhs.normalDeparture == rhs.normalDeparture
+      && lhs.lateDeparture == rhs.lateDeparture
+      && lhs.departedFromRarely == rhs.departedFromRarely
+      && lhs.departedFromSometimes == rhs.departedFromSometimes
+      && lhs.departedFromOften == rhs.departedFromOften
+      && lhs.atPlace == rhs.atPlace
+      && lhs.atPlaceEarly == rhs.atPlaceEarly
+      && lhs.atPlaceNormalTime == rhs.atPlaceNormalTime
+      && lhs.atPlaceLate == rhs.atPlaceLate
+      && lhs.atPlaceNormalDuration == rhs.atPlaceNormalDuration
+      && lhs.atPlaceLonger == rhs.atPlaceLonger
+      && lhs.atPlaceRarely == rhs.atPlaceRarely
+      && lhs.atPlaceSometimes == rhs.atPlaceSometimes
+      && lhs.atPlaceOften == rhs.atPlaceOften
+      && lhs.onTrip == rhs.onTrip
+      && lhs.homeCycle == rhs.homeCycle
+      && lhs.workCycle == rhs.workCycle
+      && lhs.onWifi == rhs.onWifi
+      && lhs.pluggedIn == rhs.pluggedIn
+      && lhs.stationary == rhs.stationary
+      && lhs.moving == rhs.moving
+      && lhs.walking == rhs.walking
+      && lhs.running == rhs.running
+      && lhs.cycling == rhs.cycling
+      && lhs.automotive == rhs.automotive
+      && lhs.weekend == rhs.weekend
+      && lhs.morning == rhs.morning
+      && lhs.afternoon == rhs.afternoon
+      && lhs.evening == rhs.evening
+      && lhs.night == rhs.night
+      && lhs.foreground == rhs.foreground
+      && lhs.background == rhs.background
   }
 }

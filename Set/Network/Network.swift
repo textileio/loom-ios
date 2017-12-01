@@ -30,7 +30,7 @@ extension ObservableType where Self.E == (response: HTTPURLResponse, data: Data)
 }
 
 extension ObservableType where Self.E == (response: HTTPURLResponse, data: Data) {
-  func toToken() -> Observable<Token> {
+  func toToken(withScope scope: TokenScope) -> Observable<Token> {
     return self
       .mapJSON()
       .map { json -> Token in
@@ -42,13 +42,14 @@ extension ObservableType where Self.E == (response: HTTPURLResponse, data: Data)
               let subjectId = dict["subject_id"] as? String else {
           throw SetError.jsonDecodingError
         }
-
-        let token = Token()
-        token.accessToken = accessToken
-        token.accessTokenExpiration = Date(timeIntervalSince1970: expiresAt)
-        token.refreshToken = refreshToken
-        token.refreshTokenExpiration = Date(timeIntervalSince1970: refreshExpiresAt)
-        token.subjectId = subjectId
+        let token = Token(
+          accessToken: accessToken,
+          accessTokenExpiration: Date(timeIntervalSince1970: expiresAt),
+          refreshToken: refreshToken,
+          refreshTokenExpiration: Date(timeIntervalSince1970: refreshExpiresAt),
+          subjectId: subjectId,
+          scope: scope
+        )
         return token
       }
   }
@@ -76,6 +77,8 @@ internal final class Network {
 
   private let sessionConfig: URLSessionConfiguration = {
     var config = URLSessionConfiguration.default
+    config.timeoutIntervalForRequest = 5
+    config.timeoutIntervalForResource = 30
     return config
   }()
   private lazy var session: URLSession = URLSession(configuration: self.sessionConfig)

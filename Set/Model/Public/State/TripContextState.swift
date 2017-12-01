@@ -1,4 +1,4 @@
-public struct TripContextState: State {
+public struct TripContextState: State, Codable {
   public let name: String
   public let bounds: Bounds
   public let confidence: Double
@@ -31,5 +31,14 @@ public struct TripContextState: State {
       }
     }
     return dict
+  }
+}
+
+extension TripContextState: Equatable {
+  public static func ==(lhs: TripContextState, rhs: TripContextState) -> Bool {
+    return lhs.name == rhs.name
+      && lhs.bounds == rhs.bounds
+      && lhs.confidence == rhs.confidence
+      && lhs.trip == rhs.trip
   }
 }

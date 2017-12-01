@@ -1,5 +1,4 @@
 import Foundation
-import RealmSwift
 
 internal enum SyncActionType: String {
   case create
@@ -17,21 +16,24 @@ internal protocol Syncable {
   func toString() -> String?
 }
 
-internal final class SyncAction: Object {
-  @objc dynamic var id: String = UUID().uuidString
-  @objc dynamic var association: String = ""
-  @objc dynamic var type: String = ""
-  @objc dynamic var action: String = ""
-  @objc dynamic var data: String?
-  @objc dynamic var created: Date = now
-  @objc dynamic var sdkVersion: String = ""
+internal struct SyncAction: Codable, Equatable {
+  let id: String
+  let association: String
+  let type: String
+  let action: String
+  let data: String?
+  let created: Date
+  let sdkVersion: String
 
-  override static func primaryKey() -> String? {
-    return "id"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
+  init(id: String = UUID().uuidString, association: String,
+       type: String, action: String, data: String?, created: Date = now, sdkVersion: String) {
+    self.id = id
+    self.association = association
+    self.type = type
+    self.action = action
+    self.data = data
+    self.created = created
+    self.sdkVersion = sdkVersion
   }
 
   func toJSON() -> [String: Any] {
@@ -45,6 +47,16 @@ internal final class SyncAction: Object {
       json["data"] = data
     }
     return json
+  }
+
+  static func ==(lhs: SyncAction, rhs: SyncAction) -> Bool {
+    return lhs.id == rhs.id
+      && lhs.association == rhs.association
+      && lhs.type == rhs.type
+      && lhs.action == rhs.action
+      && lhs.data == rhs.data
+      && lhs.created == rhs.created
+      && lhs.sdkVersion == rhs.sdkVersion
   }
 }
 
@@ -108,41 +120,33 @@ extension InterpreterLog: Syncable {
   }
 }
 
-internal final class RealmSyncer {
-  var realm: Realm
-  let persistant: Bool
+internal struct Syncer {
+  let queue: PersistentQueue<SyncAction>
 
-  init(realm: Realm, persistant: Bool) {
-    self.realm = realm
-    self.persistant = persistant
+  init(queue: PersistentQueue<SyncAction>) {
+    self.queue = queue
   }
 
   private static func action(_ actionType: SyncActionType, _ view: Syncable, _ type: SyncableType) -> SyncAction {
-    let action = SyncAction()
-    action.association = view.association
-    action.type = type.rawValue
-    action.action = actionType.rawValue
-    action.sdkVersion = SetSDK.instance.version
+    let data: String?
     switch actionType {
     case .create, .update:
-      action.data = view.toString()
-    default: break
+      data = view.toString()
+    default:
+      data = nil
     }
-    return action
+    return SyncAction(
+      association: view.association,
+      type: type.rawValue,
+      action: actionType.rawValue,
+      data: data,
+      sdkVersion: SetSDK.instance.version
+    )
   }
 
-  func write<C>(_ update: SketchUpdate<C>) where C: Syncable {
-    guard persistant else { return }
-    try! realm.write {
-      update.added.forEach { view in
-        realm.add(RealmSyncer.action(.create, view, C.type))
-      }
-      update.changed.forEach { view in
-        realm.add(RealmSyncer.action(.update, view, C.type))
-      }
-      update.removed.forEach { view in
-        realm.add(RealmSyncer.action(.delete, view, C.type))
-      }
-    }
+  func write<C: Syncable>(update: SketchUpdate<C>) {
+    queue.enqueue(items: update.added.map { Syncer.action(.create, $0, C.type) })
+    queue.enqueue(items: update.changed.map { Syncer.action(.update, $0, C.type) })
+    queue.enqueue(items: update.removed.map { Syncer.action(.delete, $0, C.type) })
   }
 }

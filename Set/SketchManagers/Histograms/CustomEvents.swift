@@ -19,9 +19,6 @@ internal final class CustomEvents: Histograms {
   typealias C = Histogram
   typealias CC = Bin
 
-  // Optional DAO
-  let realmMapper: RealmMapper?
-
   /// Collection of custom event histograms
   var histograms: Set<Histogram> = []
 
@@ -33,12 +30,8 @@ internal final class CustomEvents: Histograms {
 
    - Returns: A sketch of custom event histograms.
    */
-  init(realmMapper: RealmMapper? = nil) {
-    self.realmMapper = realmMapper
-    let histograms = realmMapper?.realm.objects(RealmHistogram.self)
-      .filter("type == %@", Histogram.ContainerType.customevents.rawValue)
-      .map { Histogram(persisted: $0) } ?? []
-    self.histograms = Set(histograms)
+  init(histograms: Set<Histogram>? = nil) {
+    self.histograms = histograms ?? []
   }
 
   func add(event: String, date: Date) {
