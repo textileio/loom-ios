@@ -1,4 +1,4 @@
-extension Bin: Codable {
+extension LinearBin: Codable {
 
   enum Keys: String, CodingKey {
     case id

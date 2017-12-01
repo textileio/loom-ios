@@ -39,10 +39,10 @@ internal final class TemporalHistograms: TemporalSketch, Codable {
   //     This dictates which type of angular unit is used to store date inputs.
   //
   // - Returns: A sketch of temporal/circular histograms.
-  init(histograms: [String: CircularHistogram] = [:], timeZone: TimeZone? = nil, basis: TemporalBasis = .day) {
+  init(histograms: [String: CircularHistogram]?, timeZone: TimeZone? = nil, basis: TemporalBasis = .day) {
     self.basis = basis
     self.timeZone = timeZone ?? TimeZone.current
-    self.histograms = histograms
+    self.histograms = histograms ?? [:]
   }
 
   // Adds an input to the sketch.

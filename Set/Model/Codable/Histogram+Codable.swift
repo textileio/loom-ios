@@ -23,7 +23,7 @@ extension Histogram: Codable {
       kmax: try container.decode(Int.self, forKey: .kmax),
       isWeighted: try container.decode(Bool.self, forKey: .isWeighted),
       isGrowable: try container.decode(Bool.self, forKey: .isGrowable),
-      bins: try container.decode([Bin].self, forKey: .bins),
+      bins: try container.decode([LinearBin].self, forKey: .bins),
       type: try container.decode(Histogram.ContainerType.self, forKey: .containerType)
     )
     domainMin = try container.decode(Double.self, forKey: .domainMin)
