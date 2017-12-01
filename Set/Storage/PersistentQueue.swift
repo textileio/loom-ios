@@ -41,7 +41,9 @@ class PersistentQueue<Item: Codable> {
     let description = NSPersistentStoreDescription(url: storeUrl)
     container.persistentStoreDescriptions = [description]
 
-    container.loadPersistentStores { [unowned self] _, error in
+    container.loadPersistentStores { _, error in
+      // IMPORTANT: Intentionally capturing self here so the closure retains a reference
+      // to this PersistentQueue until whoever provided the completion callback can retain it.
       completion(self, error)
     }
   }
