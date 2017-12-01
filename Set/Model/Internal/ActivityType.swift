@@ -1,4 +1,4 @@
-internal enum ActivityType: Int {
+internal enum ActivityType: Int, Codable {
   case unknown = -1
   case stationary = 0
   case walking = 1

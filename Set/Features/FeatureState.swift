@@ -107,9 +107,9 @@ internal final class FeatureState {
 
     // Create feature interpreters
     homeWorkNeuralNet =
-      HomeWorkFF2BinNeuralNet(realmMapper: instance.realmMapper, realmSyncer: instance.realmSyncer)
-    eventContextInterpreter = EventContextInterpreter(realmMapper: instance.realmMapper)
-    passThroughInterpreter = PassThroughInterpreter(realmSyncer: instance.realmSyncer)
+      HomeWorkFF2BinNeuralNet(syncer: instance.syncer)
+    eventContextInterpreter = EventContextInterpreter(storage: instance.storage)
+    passThroughInterpreter = PassThroughInterpreter(syncer: instance.syncer)
   }
 
   func update(_ input: FeatureProducerInput) {

@@ -1,25 +1,14 @@
 import Foundation
-import RealmSwift
 
 internal protocol InterpreterLogSyncer {
-  var realmSyncer: RealmSyncer { get }
+  var syncer: Syncer? { get }
 }
 
 internal protocol InterpreterLogValidator {
   associatedtype R
-  var realmMapper: RealmMapper { get }
+  var interpreterLogStorageKey: Storage.Keys { get }
+  var storage: Storage? { get }
   func validate(logs: [InterpreterLog], with actual: R) -> [InterpreterLog]
-}
-
-extension InterpreterLogValidator {
-
-  func delete(logs: [InterpreterLog]) {
-    var update = SketchUpdate<InterpreterLog>()
-    for log in logs {
-      update.removed.insert(log)
-    }
-    realmMapper.write(update)
-  }
 }
 
 internal protocol FeatureInterpreter: FeatureProducer where I == (V, FeatureCollection) {
@@ -87,20 +76,20 @@ extension FeatureInterpreter {
 extension FeatureInterpreter where Self: InterpreterLogSyncer {
 
   func sync(update: SketchUpdate<InterpreterLog>) {
-    realmSyncer.write(update)
+    syncer?.write(update: update)
   }
 }
 
 extension FeatureInterpreter where Self: InterpreterLogValidator {
 
-  func save(update: SketchUpdate<InterpreterLog>) {
-    realmMapper.write(update)
+  func save(log: InterpreterLog) {
+    var logs: [InterpreterLog] = storage?.retrieveObject(forKey: interpreterLogStorageKey) ?? []
+    logs.append(log)
+    try? storage?.store(object: logs, withKey: interpreterLogStorageKey)
   }
 
   func validate(with actual: R) {
-    let logs: [InterpreterLog] = realmMapper.realm.objects(RealmInterpreterLog.self)
-      .filter("name == %@", name)
-      .map { InterpreterLog(persisted: $0) }
+    let logs: [InterpreterLog] = storage?.retrieveObject(forKey: interpreterLogStorageKey) ?? []
     let validatedLogs = validate(logs: logs, with: actual)
 
     var syncUpdate = SketchUpdate<InterpreterLog>()
@@ -112,7 +101,7 @@ extension FeatureInterpreter where Self: InterpreterLogValidator {
     sync(update: syncUpdate)
 
     // Delete existing logs from local storage.
-    delete(logs: logs)
+    try? storage?.deleteObject(withKey: interpreterLogStorageKey)
   }
 }
 

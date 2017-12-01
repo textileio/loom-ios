@@ -1,8 +1,6 @@
 import Foundation
 
-internal final class Cycle: Sketchable {
-  // the Cycle Manager's ID
-  var association: String
+internal final class Cycle: Sketchable, Codable {
   // state id of the start/end of the cycle
   var initialAssociation: String
   // an array of strictly ordered transitions IDs
@@ -41,9 +39,8 @@ internal final class Cycle: Sketchable {
     return id.hashValue
   }
 
-  init(association: String, initialAssociation: String, observations: Int = 0, states: [String] = [], offsets: [Double] = [0.0], created: Date, duration: Double? = nil, closed: Bool? = nil, updated: Date? = nil, weekdays: Bool? = nil, weekends: Bool? = nil, id: String? = nil) {
+  init(initialAssociation: String, observations: Int = 0, states: [String] = [], offsets: [Double] = [0.0], created: Date, duration: Double? = nil, closed: Bool? = nil, updated: Date? = nil, weekdays: Bool? = nil, weekends: Bool? = nil, id: String? = nil) {
     self.id = id ?? UUID().uuidString
-    self.association = association
     self.initialAssociation = initialAssociation
     self.states = states
     self.offsets = offsets

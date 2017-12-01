@@ -23,7 +23,7 @@ internal final class ProductionTickGenerator: TickGenerator {
   }
 
   func getActivityRecords(completion: @escaping ([ActivityRecord]?) -> Void) {
-    guard instance.userInfo.motionActivityEnabled else {
+    guard instance.permissionsManager.motionActivityEnabled else {
       completion(nil)
       return
     }

@@ -3,40 +3,21 @@ import Foundation
 internal extension SetSDK {
 
   func uploadSyncActions(completion: @escaping () -> Void) {
-    guard configuration.syncToServer else {
-      completion()
-      return
-    }
     let maxBatchSize = 50
-
-    let results = realm.objects(SyncAction.self)
-    guard results.count > 0 else {
+    let result = syncer?.queue.dequeue(limit: maxBatchSize)
+    guard let actions = result?.0, actions.count > 0 else {
+      result?.1(.clear)
       completion()
       return
     }
-    let endCount = min(maxBatchSize, results.count)
-    let actions: [SyncAction] = Array(results[0..<endCount])
-    guard actions.count > 0 else {
-      completion()
-      return
-    }
-
-    apiClient.uploadSyncActions(actions: actions)
+    self.apiClient.uploadSyncActions(actions: actions)
       .subscribe(onNext: { [weak self] _ in
-        let deletable = actions.filter { data in
-          return !data.isInvalidated
-        }
-        try! self?.realm.safeWrite {
-          self?.realm.delete(deletable)
-        }
-        if results.count > actions.count {
-          self?.uploadSyncActions(completion: completion)
-        } else {
-          completion()
-        }
+        result?.1(.clear)
+        self?.uploadSyncActions(completion: completion)
       }, onError: { _ in
+        result?.1(.reEnqueue)
         completion()
       })
-      .disposed(by: disposeBag)
+      .disposed(by: self.disposeBag)
   }
 }

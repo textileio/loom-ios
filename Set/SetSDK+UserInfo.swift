@@ -11,7 +11,7 @@ internal extension SetSDK {
       .subscribe(onNext: { [weak self] _ in
         guard let `self` = self else { return }
         self.userInfo = self.userInfo.update(deviceToken: deviceToken)
-        self.realmMapper.write(self.userInfo)
+        try? self.storage?.store(object: self.userInfo, withKey: Storage.Keys.userInfo)
       })
       .disposed(by: disposeBag)
   }
@@ -25,21 +25,13 @@ internal extension SetSDK {
       .subscribe(onNext: { [weak self] _ in
         guard let `self` = self else { return }
         self.userInfo = self.userInfo.update(userName: userName)
-        self.realmMapper.write(self.userInfo)
+        try? self.storage?.store(object: self.userInfo, withKey: Storage.Keys.userInfo)
       })
       .disposed(by: disposeBag)
   }
 
-  func update(motionActivityEnabled: Bool) {
-    guard motionActivityEnabled != userInfo.motionActivityEnabled else {
-      return
-    }
-    userInfo = userInfo.update(motionActivityEnabled: motionActivityEnabled)
-    realmMapper.write(userInfo)
-  }
-
   func update(lastSeen: Date) {
     userInfo = userInfo.update(lastSeen: lastSeen)
-    realmMapper.write(userInfo)
+    try? self.storage?.store(object: self.userInfo, withKey: Storage.Keys.userInfo)
   }
 }

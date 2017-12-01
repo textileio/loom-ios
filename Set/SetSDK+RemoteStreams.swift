@@ -3,40 +3,22 @@ import Foundation
 internal extension SetSDK {
 
   func uploadStreamData(completion: @escaping () -> Void) {
-    guard configuration.syncToServer else {
-      completion()
-      return
-    }
     let maxBatchSize = 500
-
-    let results = realm.objects(StreamData.self)
-    guard results.count > 0 else {
+    let result = streamPersister?.queue.dequeue(limit: maxBatchSize)
+    guard let data = result?.0, data.count > 0 else {
+      result?.1(.clear)
       completion()
       return
     }
-    let endCount = min(maxBatchSize, results.count)
-    let data: [StreamData] = Array(results[0..<endCount])
-    guard data.count > 0 else {
-      completion()
-      return
-    }
-
-    apiClient.uploadStreamData(data: data)
+    self.apiClient.uploadStreamData(data: data)
       .subscribe(onNext: { [weak self] _ in
-        let deletable = data.filter { data in
-          return !data.isInvalidated
-        }
-        try! self?.realm.safeWrite {
-          self?.realm.delete(deletable)
-        }
-        if results.count > data.count {
-          self?.uploadStreamData(completion: completion)
-        } else {
-          completion()
-        }
+        result?.1(.clear)
+        self?.uploadStreamData(completion: completion)
       }, onError: { _ in
+        result?.1(.reEnqueue)
         completion()
       })
-      .disposed(by: disposeBag)
+      .disposed(by: self.disposeBag)
   }
+
 }

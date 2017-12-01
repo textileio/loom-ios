@@ -47,9 +47,6 @@ internal final class Occurrences: Histograms {
   typealias C = Histogram
   typealias CC = LinearBin
 
-  /// Optional DAO
-  let realmMapper: RealmMapper?
-
   /// Container type
   let type: Histogram.ContainerType
 
@@ -68,14 +65,10 @@ internal final class Occurrences: Histograms {
 
    - Returns: A sketch of occurrences histograms.
    */
-  init(realmMapper: RealmMapper? = nil, type: Histogram.ContainerType, basis: OccurrencesBasis = .week) {
-    self.realmMapper = realmMapper
+  init(histograms: Set<Histogram>? = nil, type: Histogram.ContainerType, basis: OccurrencesBasis = .week) {
     self.type = type
     self.basis = basis
-    let histograms = realmMapper?.realm.objects(RealmHistogram.self)
-      .filter("type == %@", type.rawValue)
-      .map { Histogram(persisted: $0)} ?? []
-    self.histograms = Set(histograms)
+    self.histograms = histograms ?? []
   }
 
   /**

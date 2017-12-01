@@ -1,4 +1,4 @@
-public enum TripMode: String {
+public enum TripMode: String, Codable {
   case unknown
   case walking
   case running

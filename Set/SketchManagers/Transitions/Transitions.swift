@@ -16,8 +16,6 @@ internal final class Transitions: Sketch {
   typealias T = TransitionsInput
   typealias C = Transition
 
-  /// Optional DAO
-  let realmMapper: RealmMapper?
   /// String identifier
   var id: String
   /// Set collection of current bins
@@ -37,12 +35,9 @@ internal final class Transitions: Sketch {
    
    - Returns: A collection of bins.
    */
-  init(realmMapper: RealmMapper? = nil) {
+  init(transitions: Set<Transition>? = nil) {
     self.id = UUID().uuidString
-    self.realmMapper = realmMapper
-    let transitions = realmMapper?.realm.objects(RealmTransition.self)
-      .map { Transition(persisted: $0) } ?? []
-    self.transitions = Set(transitions)
+    self.transitions = transitions ?? []
     self.count = self.transitions.reduce(0) { $0 + $1.count }
   }
 

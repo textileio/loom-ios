@@ -16,27 +16,27 @@ internal final class SetAPIClient {
     }
     return configuration.network.request(.registerClient(clientId: configuration.clientId, clientSecret: configuration.clientSecret, bundleId: bundleId))
       .filterSuccessfulStatusCodes()
-      .toToken()
+      .toToken(withScope: .client)
       .do(onNext: { token in
-        TokenData.instance.set(token: token, forScope: .client)
+        try TokenData.instance.set(token: token)
       })
   }
 
   func registerUser() -> Observable<Token> {
     return configuration.network.request(.registerUser(clientId: configuration.clientId, userId: configuration.userId))
       .filterSuccessfulStatusCodes()
-      .toToken()
+      .toToken(withScope: .user)
       .do(onNext: { token in
-        TokenData.instance.set(token: token, forScope: .user)
+        try TokenData.instance.set(token: token)
       })
   }
 
   func createUser() -> Observable<Token> {
     return configuration.network.request(.createUser(clientId: configuration.clientId))
       .filterSuccessfulStatusCodes()
-      .toToken()
+      .toToken(withScope: .user)
       .do(onNext: { token in
-        TokenData.instance.set(token: token, forScope: .user)
+        try TokenData.instance.set(token: token)
       })
   }
 
@@ -49,13 +49,13 @@ internal final class SetAPIClient {
   func refreshToken(_ token: Token, forScope scope: TokenScope) -> Observable<Token> {
     return configuration.network.request(.refreshToken(expiredToken: token.accessToken, refreshToken: token.refreshToken))
       .filterSuccessfulStatusCodes()
-      .toToken()
+      .toToken(withScope: scope)
       .do(onNext: { token in
-        TokenData.instance.set(token: token, forScope: scope)
+        try TokenData.instance.set(token: token)
       })
   }
 
-  func uploadContextEvents(events: [RealmContextEvent]) -> Observable<Void> {
+  func uploadContextEvents(events: [ContextEvent]) -> Observable<Void> {
     let eventsJSON = events.map { $0.toJSON() }
     return configuration.network.request(.uploadContextEvents(clientId: configuration.clientId, userId: configuration.userId, eventsJSON: eventsJSON))
       .filterSuccessfulStatusCodes()

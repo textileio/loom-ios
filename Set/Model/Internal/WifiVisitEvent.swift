@@ -1,6 +1,6 @@
 import CoreLocation
 
-internal struct WifiRecord {
+internal struct WifiRecord: Codable {
   let bssid: String
   let ssid: String
   let timestamp: Date
@@ -27,7 +27,7 @@ extension WifiRecord {
   }
 }
 
-internal struct WifiRecords {
+internal struct WifiRecords: Codable {
   let latest: WifiRecord
   let arrival: WifiRecord
 

@@ -1,20 +1,18 @@
 import Foundation
-import RealmSwift
 
-internal final class StreamData: Object {
-  @objc dynamic var _id: String = UUID().uuidString
-  @objc dynamic var id: String = ""
-  @objc dynamic var type: String = ""
-  @objc dynamic var timestamp: Date = now
-  @objc dynamic var sdkVersion: String = ""
-  @objc dynamic var data: Data = Data()
+internal struct StreamData: Codable, Equatable {
+  let id: String
+  let type: String
+  let timestamp: Date
+  let sdkVersion: String
+  let data: Data
 
-  override static func primaryKey() -> String? {
-    return "_id"
-  }
-
-  override class func shouldIncludeInDefaultSchema() -> Bool {
-    return false
+  init(id: String, type: String, timestamp: Date = now, sdkVersion: String, data: Data = Data()) {
+    self.id = id
+    self.type = type
+    self.timestamp = timestamp
+    self.sdkVersion = sdkVersion
+    self.data = data
   }
 
   func toJSON() -> [String: Any] {
@@ -29,6 +27,14 @@ internal final class StreamData: Object {
       json["data"] = dataJSON
     }
     return json
+  }
+
+  static func ==(lhs: StreamData, rhs: StreamData) -> Bool {
+    return lhs.id == rhs.id
+      && lhs.type == rhs.type
+      && lhs.timestamp == rhs.timestamp
+      && lhs.sdkVersion == rhs.sdkVersion
+      && lhs.data == rhs.data
   }
 }
 
@@ -146,24 +152,20 @@ extension Tick: Streamable {
 }
 
 internal final class StreamPersister {
-  let realm: Realm
-  let persistant: Bool
+  let queue: PersistentQueue<StreamData>
 
-  init(realm: Realm, persistant: Bool) {
-    self.realm = realm
-    self.persistant = persistant
+  init(queue: PersistentQueue<StreamData>) {
+    self.queue = queue
   }
 
   func write<C>(_ streamable: C) where C: Streamable {
-    guard persistant else { return }
-    try! realm.write {
-      let data = StreamData()
-      data.id = streamable.streamId
-      data.type = streamable.streamType.rawValue
-      data.timestamp = streamable.streamTimestamp
-      data.sdkVersion = SetSDK.instance.version
-      data.data = streamable.encodeStreamData()
-      realm.add(data)
-    }
+    let streamData = StreamData(
+      id: streamable.streamId,
+      type: streamable.streamType.rawValue,
+      timestamp: streamable.streamTimestamp,
+      sdkVersion: SetSDK.instance.version,
+      data: streamable.encodeStreamData()
+    )
+    queue.enqueue(item: streamData)
   }
 }

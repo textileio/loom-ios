@@ -1,6 +1,6 @@
 import Foundation
 
-internal final class Label: Sketchable {
+internal final class Label: Sketchable, Codable {
   /// String identifier
   var text:        String
   var association:  String

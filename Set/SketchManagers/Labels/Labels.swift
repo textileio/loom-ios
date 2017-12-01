@@ -4,8 +4,6 @@ internal final class Labels: Sketch {
   typealias T = Label
   typealias C = Label
 
-  /// Optional DAO
-  let realmMapper: RealmMapper?
   /// String identifier
   var id: String
   /// Collection of Label
@@ -15,11 +13,9 @@ internal final class Labels: Sketch {
     return id.hashValue
   }
 
-  init(realmMapper: RealmMapper? = nil) {
-    self.realmMapper = realmMapper
+  init(labels: Set<Label>? = nil) {
     self.id = UUID().uuidString
-    let labels = realmMapper?.realm.objects(RealmLabel.self).map { Label(persisted: $0) } ?? []
-    self.labels = Set(labels)
+    self.labels = labels ?? []
   }
 
   func add(text: String, id: String, unique: Bool) {
