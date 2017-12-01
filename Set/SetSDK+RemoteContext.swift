@@ -31,26 +31,21 @@ internal extension SetSDK {
   }
 
   func uploadContextEvents(completion: @escaping () -> Void) {
-    guard configuration.syncToServer else {
+    let maxBatchSize = 50
+    let result = contextEventQueue?.dequeue(limit: maxBatchSize)
+    guard let contextEvents = result?.0, contextEvents.count > 0 else {
+      result?.1(.clear)
       completion()
       return
     }
-    let maxBatchSize = 50
-    contextEventQueue?.dequeue(limit: maxBatchSize) { [unowned self] contextEvents, finish in
-      guard contextEvents.count > 0 else {
-        finish(.clear)
+    self.apiClient.uploadContextEvents(events: contextEvents)
+      .subscribe(onNext: { [weak self] _ in
+        result?.1(.clear)
+        self?.uploadContextEvents(completion: completion)
+      }, onError: { _ in
+        result?.1(.reEnqueue)
         completion()
-        return
-      }
-      self.apiClient.uploadContextEvents(events: contextEvents)
-        .subscribe(onNext: { [unowned self] _ in
-          finish(.clear)
-          self.uploadContextEvents(completion: completion)
-        }, onError: { _ in
-          finish(.reEnqueue)
-          completion()
-        })
-        .disposed(by: self.disposeBag)
-    }
+      })
+      .disposed(by: self.disposeBag)
   }
 }

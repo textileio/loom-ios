@@ -142,19 +142,6 @@ public class SetSDK {
       createQueues = Observable.just(())
     }
 
-    let maybeDeleteQueueData = Observable<()>.create { [unowned self] observer in
-      if configuration.resetPersistence {
-        self.deleteQueueData {
-          observer.onNext(())
-          observer.onCompleted()
-        }
-      } else {
-        observer.onNext(())
-        observer.onCompleted()
-      }
-      return Disposables.create()
-    }
-
     let clientToken = TokenData.instance.tokenForScope(.client)
     let clientRegistration: Observable<Token>
     if clientToken?.isValidForSubjectId(configuration.clientId) == true {
@@ -178,9 +165,11 @@ public class SetSDK {
       .map { _ in () }
 
     createQueues
-      .flatMap { _ in
-        return maybeDeleteQueueData
-      }
+      .do(onNext: { [unowned self] _ in
+        if self.configuration.resetPersistence {
+          self.deleteQueueData()
+        }
+      })
       .flatMap { _ in
         return serverRegistration
       }
@@ -760,21 +749,10 @@ public class SetSDK {
     try? storage?.deleteObject(withKey: Storage.Keys.durationNeuralNetInterpreterLogs)
   }
 
-  private func deleteQueueData(completion: @escaping () -> Void) {
-    guard let contextEventQueue = contextEventQueue,
-      let syncer = syncer,
-      let streamPersister = streamPersister
-    else {
-      completion()
-      return
-    }
-    contextEventQueue.clear {
-      syncer.queue.clear {
-        streamPersister.queue.clear {
-          completion()
-        }
-      }
-    }
+  private func deleteQueueData() {
+    contextEventQueue?.clear()
+    syncer?.queue.clear()
+    streamPersister?.queue.clear()
   }
 
   private func queueCreationObservable<T>(forType type: T.Type, andName name: String) -> Observable<PersistentQueue<T>> {

@@ -3,26 +3,21 @@ import Foundation
 internal extension SetSDK {
 
   func uploadSyncActions(completion: @escaping () -> Void) {
-    guard configuration.syncToServer else {
+    let maxBatchSize = 50
+    let result = syncer?.queue.dequeue(limit: maxBatchSize)
+    guard let actions = result?.0, actions.count > 0 else {
+      result?.1(.clear)
       completion()
       return
     }
-    let maxBatchSize = 50
-    syncer?.queue.dequeue(limit: maxBatchSize) { [unowned self] actions, finish in
-      guard actions.count > 0 else {
-        finish(.clear)
+    self.apiClient.uploadSyncActions(actions: actions)
+      .subscribe(onNext: { [weak self] _ in
+        result?.1(.clear)
+        self?.uploadSyncActions(completion: completion)
+      }, onError: { _ in
+        result?.1(.reEnqueue)
         completion()
-        return
-      }
-      self.apiClient.uploadSyncActions(actions: actions)
-        .subscribe(onNext: { [unowned self] _ in
-          finish(.clear)
-          self.uploadSyncActions(completion: completion)
-          }, onError: { _ in
-            finish(.reEnqueue)
-            completion()
-        })
-        .disposed(by: self.disposeBag)
-    }
+      })
+      .disposed(by: self.disposeBag)
   }
 }

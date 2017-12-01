@@ -16,7 +16,6 @@ class PersistentQueue<Item: Codable> {
   }
 
   private let container: NSPersistentContainer
-  private var backgroundContext: NSManagedObjectContext?
 
   init(scope: String? = nil, name: String, completion: @escaping (PersistentQueue<Item>, Error?) -> Void) {
     let bundle = Bundle(identifier: "gl.set.Set")
@@ -43,7 +42,6 @@ class PersistentQueue<Item: Codable> {
     container.persistentStoreDescriptions = [description]
 
     container.loadPersistentStores { [unowned self] _, error in
-      self.backgroundContext = self.container.newBackgroundContext()
       completion(self, error)
     }
   }
@@ -56,29 +54,22 @@ class PersistentQueue<Item: Codable> {
    - item: Item to be pushed.
    */
   internal func enqueue(item: Item) {
-    let date = Date()
-    backgroundContext?.perform { [weak self] in
-      guard let context = self?.backgroundContext else {
+    do {
+      let encoder = JSONEncoder()
+      let data = try encoder.encode(item)
+      guard data.count > 0 else {
         return
       }
-      do {
-        let encoder = JSONEncoder()
-        let data = try encoder.encode(item)
-        guard data.count > 0 else {
-          return
-        }
-        guard let item = NSEntityDescription.insertNewObject(forEntityName: "PersistentQueueItem", into: context) as? PersistentQueueItem else {
-          return
-        }
-        item.id = UUID().uuidString
-        item.timestamp = date
-        item.data = data
-        item.status = ItemState.pending.rawValue
-        try context.save()
-        try self?.container.viewContext.save()
-      } catch {
-        print(error)
+      guard let item = NSEntityDescription.insertNewObject(forEntityName: "PersistentQueueItem", into: container.viewContext) as? PersistentQueueItem else {
+        return
       }
+      item.id = UUID().uuidString
+      item.timestamp = Date()
+      item.data = data
+      item.status = ItemState.pending.rawValue
+      try container.viewContext.save()
+    } catch {
+      print(error)
     }
   }
 
@@ -100,11 +91,9 @@ class PersistentQueue<Item: Codable> {
    - Parameters:
    - completion: Closure to call with retrieved item and a closure that must be called when done processing the item.
    */
-  internal func dequeue(completion: @escaping (Item?, @escaping FinishWithCompletion) -> Void) {
-    dequeue(limit: 1) { (items, finish) in
-      let item = items.first
-      completion(item, finish)
-    }
+  internal func dequeue() -> (Item?, FinishWithCompletion) {
+    let results = dequeue(limit: 1)
+    return (results.0.first, results.1)
   }
 
   /**
@@ -114,8 +103,9 @@ class PersistentQueue<Item: Codable> {
    - Parameters:
    - completion: Closure to call with retrieved items and a closure that must be called when done processing the items.
    */
-  internal func dequeueAll(completion: @escaping ([Item], @escaping FinishWithCompletion) -> Void) {
-    dequeue(limit: 0, completion: completion)
+  internal func dequeueAll() -> ([Item], FinishWithCompletion) {
+    let results = dequeue(limit: 0)
+    return results
   }
 
   /**
@@ -126,47 +116,39 @@ class PersistentQueue<Item: Codable> {
    - limit: The maximum number of items to retrieve.
    - completion: Closure to call with retrieved items and a closure that must be called when done processing the items.
    */
-  internal func dequeue(limit: Int, completion: @escaping ([Item], @escaping FinishWithCompletion) -> Void) {
-    backgroundContext?.perform { [weak self] in
-      guard let context = self?.backgroundContext else {
-        return
-      }
-      let predicate = NSPredicate(format: "status = %@", ItemState.pending.rawValue)
-      let sort = NSSortDescriptor(key: "timestamp", ascending: true)
-      let fetch = NSFetchRequest<PersistentQueueItem>(entityName: "PersistentQueueItem")
-      fetch.predicate = predicate
-      if limit > 0 {
-        fetch.fetchLimit = limit
-      }
-      fetch.sortDescriptors = [sort]
-      guard let results = try? context.fetch(fetch) else {
-        let finish: FinishWithCompletion = { _ in }
-        completion([], finish)
-        return
-      }
-      let items = results
-        .flatMap { $0.data }
-        .flatMap { data -> Item? in
-          let decoder = JSONDecoder()
-          return try? decoder.decode(Item.self, from: data)
-        }
-      results.forEach { $0.status = ItemState.processing.rawValue }
-      try? context.save()
-      try? self?.container.viewContext.save()
-
-      let finish: FinishWithCompletion = { status in
-        switch status {
-        case .clear:
-          results.forEach { context.delete($0) }
-        case .reEnqueue:
-          results.forEach { $0.status = ItemState.pending.rawValue }
-        }
-        try? context.save()
-        try? self?.container.viewContext.save()
-      }
-
-      completion(items, finish)
+  internal func dequeue(limit: Int) -> ([Item], FinishWithCompletion) {
+    let context = container.viewContext
+    let predicate = NSPredicate(format: "status = %@", ItemState.pending.rawValue)
+    let sort = NSSortDescriptor(key: "timestamp", ascending: true)
+    let fetch = NSFetchRequest<PersistentQueueItem>(entityName: "PersistentQueueItem")
+    fetch.predicate = predicate
+    if limit > 0 {
+      fetch.fetchLimit = limit
     }
+    fetch.sortDescriptors = [sort]
+    guard let results = try? context.fetch(fetch) else {
+      let finish: FinishWithCompletion = { _ in }
+      return ([], finish)
+    }
+    let items = results
+      .flatMap { $0.data }
+      .flatMap { data -> Item? in
+        let decoder = JSONDecoder()
+        return try? decoder.decode(Item.self, from: data)
+    }
+    results.forEach { $0.status = ItemState.processing.rawValue }
+    try? context.save()
+
+    let finish: FinishWithCompletion = { status in
+      switch status {
+      case .clear:
+        results.forEach { context.delete($0) }
+      case .reEnqueue:
+        results.forEach { $0.status = ItemState.pending.rawValue }
+      }
+      try? context.save()
+    }
+    return (items, finish)
   }
 
   /**
@@ -176,11 +158,9 @@ class PersistentQueue<Item: Codable> {
    - Parameters:
    - completion: Closure to call once stored data is cleared.
    */
-  internal func clear(completion: @escaping () -> Void) {
-    dequeueAll { _, finish in
-      finish(.clear)
-      completion()
-    }
+  internal func clear() {
+    let results = dequeueAll()
+    results.1(.clear)
   }
 
 }

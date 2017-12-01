@@ -3,26 +3,22 @@ import Foundation
 internal extension SetSDK {
 
   func uploadStreamData(completion: @escaping () -> Void) {
-    guard configuration.syncToServer else {
+    let maxBatchSize = 500
+    let result = streamPersister?.queue.dequeue(limit: maxBatchSize)
+    guard let data = result?.0, data.count > 0 else {
+      result?.1(.clear)
       completion()
       return
     }
-    let maxBatchSize = 500
-    streamPersister?.queue.dequeue(limit: maxBatchSize) { [unowned self] data, finish in
-      guard data.count > 0 else {
-        finish(.clear)
+    self.apiClient.uploadStreamData(data: data)
+      .subscribe(onNext: { [weak self] _ in
+        result?.1(.clear)
+        self?.uploadStreamData(completion: completion)
+      }, onError: { _ in
+        result?.1(.reEnqueue)
         completion()
-        return
-      }
-      self.apiClient.uploadStreamData(data: data)
-        .subscribe(onNext: { [weak self] _ in
-          finish(.clear)
-          self?.uploadStreamData(completion: completion)
-        }, onError: { _ in
-          finish(.reEnqueue)
-          completion()
-        })
-        .disposed(by: self.disposeBag)
-    }
+      })
+      .disposed(by: self.disposeBag)
   }
+
 }
