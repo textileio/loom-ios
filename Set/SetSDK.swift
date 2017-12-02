@@ -632,7 +632,7 @@ public class SetSDK {
     let customEventsHists: Set<Histogram>? = storage?.retrieveObject(forKey: Storage.Keys.customEventsHistograms)
     customEventsSketch = CustomEvents(histograms: customEventsHists)
 
-    let chargingSketchHists: [String: CircularHistogram]? = storage?.retrieveObject(forKey: Storage.Keys.customEventsHistograms)
+    let chargingSketchHists: [String: CircularHistogram]? = storage?.retrieveObject(forKey: Storage.Keys.chargingSketch)
     chargingSketch = TemporalHistograms(histograms: chargingSketchHists, basis: .day)
 
     // Create cycles
@@ -671,6 +671,7 @@ public class SetSDK {
     try? storage?.store(object: durationsSketch.histograms, withKey: Storage.Keys.durationsHistograms)
     try? storage?.store(object: dwellTimesSketch.histograms, withKey: Storage.Keys.dwellTimesHistograms)
     try? storage?.store(object: customEventsSketch.histograms, withKey: Storage.Keys.customEventsHistograms)
+    try? storage?.store(object: chargingSketch.histograms, withKey: Storage.Keys.chargingSketch)
 
     // Save cycles
     try? storage?.store(object: homeCyclesSketch.cycles, withKey: Storage.Keys.homeCycles)

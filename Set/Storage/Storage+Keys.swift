@@ -23,5 +23,6 @@ extension Storage {
     case durationNeuralNetInterpreterLogs
     case eventContextData
     case contextHandlers
+    case chargingSketch
   }
 }
