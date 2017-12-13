@@ -24,5 +24,6 @@ extension Storage {
     case eventContextData
     case contextHandlers
     case chargingSketch
+    case loomState
   }
 }

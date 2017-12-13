@@ -28,10 +28,11 @@ internal extension SetSDK {
       context?.setObject(log, forKeyedSubscript: "log" as NSString)
 
       // Setup persistence method
-      let save: @convention(block) (String) -> Void = { input in
+      let save: @convention(block) (String) -> Void = { [unowned self] input in
         guard let data = input.data(using: .utf8) else {
           return
         }
+        try? self.storage?.store(object: data, withKey: Storage.Keys.loomState)
         let parsedState = try? JSONSerialization.jsonObject(with: data, options: [])
         let state: [String : Any]? = parsedState as? [String : Any]
         print(state)

@@ -572,14 +572,16 @@ public class SetSDK {
   }
 
   private func buildJSComponents(completion: @escaping () -> Void) {
-    loadLoom { context in
+    loadLoom { [unowned self] context in
       guard let context = context else {
         completion()
         return
       }
+      let persistedData: Data? = self.storage?.retrieveObject(forKey: Storage.Keys.loomState)
+      let args = persistedData != nil ? [String(data: persistedData!, encoding: .utf8)] : []
       self.runtime = context.objectForKeyedSubscript("global")
         .objectForKeyedSubscript("runtime")
-        .invokeMethod("start", withArguments: [])
+        .invokeMethod("start", withArguments: args)
       completion()
     }
   }
