@@ -3,22 +3,22 @@ import JavaScriptCore
 internal extension SetSDK {
 
   func loadLoom(completion: @escaping (JSContext?) -> Void) {
-
+    var aUrl: URL?
     #if DEBUG
-      print("DEBUG!")
+      let bundle = Bundle(identifier: "gl.set.Set")
+        ?? Bundle(identifier: "com.set.app")
+        ?? Bundle(identifier: "com.set.app-staging")
+        ?? Bundle(identifier: "com.set.app-development")
+        ?? Bundle(for: SetSDK.self)
+      aUrl = bundle.url(forResource: "loom.es5", withExtension: "js")
     #else
-      print("PROD")
+      aUrl = URL(string: "https://s3.amazonaws.com/textile-core-sta/loom/loom.es5.min.js")
     #endif
 
-    guard let url = Bundle.main.url(forResource: "loom.es5", withExtension: "js") else {
+    guard let url = aUrl else {
       completion(nil)
       return
     }
-
-//    guard let url = URL(string: "https://s3.amazonaws.com/textile-core-sta/loom/loom.es5.min.js") else {
-//      completion(nil)
-//      return
-//    }
 
     URLSession.shared.dataTask(with: url) { [unowned self] data, _, _ in
       guard let data = data,
