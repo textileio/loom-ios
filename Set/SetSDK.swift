@@ -80,6 +80,8 @@ public class SetSDK {
   // Dashboard helpers
   internal let updateDash: Variable<Void> = Variable(())
 
+  internal var context: JSContext?
+
   fileprivate init() {}
 
   /**

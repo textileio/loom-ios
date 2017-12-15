@@ -3,21 +3,33 @@ import JavaScriptCore
 internal extension SetSDK {
 
   func loadLoom(completion: @escaping (JSContext?) -> Void) {
-    guard let url = URL(string: "https://s3.amazonaws.com/textile-core-sta/loom/loom.es5.min.js") else {
+
+    #if DEBUG
+      print("DEBUG!")
+    #else
+      print("PROD")
+    #endif
+
+    guard let url = Bundle.main.url(forResource: "loom.es5", withExtension: "js") else {
       completion(nil)
       return
     }
 
-    URLSession.shared.dataTask(with: url) { data, _, _ in
+//    guard let url = URL(string: "https://s3.amazonaws.com/textile-core-sta/loom/loom.es5.min.js") else {
+//      completion(nil)
+//      return
+//    }
+
+    URLSession.shared.dataTask(with: url) { [unowned self] data, _, _ in
       guard let data = data,
             let js = String(data: data, encoding: String.Encoding.utf8) else {
         completion(nil)
         return
       }
-      let context = JSContext()
+      self.context = JSContext()
 
       // Setup an exception handler
-      context?.exceptionHandler = { context, exception in
+      self.context?.exceptionHandler = { context, exception in
         NSLog("JS Error: \(exception?.description ?? "unknown error")")
       }
 
@@ -25,7 +37,7 @@ internal extension SetSDK {
       let log: @convention(block) (String) -> Void = { input in
         NSLog("JS Log: \(input)")
       }
-      context?.setObject(log, forKeyedSubscript: "log" as NSString)
+      self.context?.setObject(log, forKeyedSubscript: "log" as NSString)
 
       // Setup persistence method
       let save: @convention(block) (String) -> Void = { [unowned self] input in
@@ -37,12 +49,12 @@ internal extension SetSDK {
         let state: [String : Any]? = parsedState as? [String : Any]
         print(state)
       }
-      context?.setObject(save, forKeyedSubscript: "__save" as NSString)
+      self.context?.setObject(save, forKeyedSubscript: "__save" as NSString)
 
       // Initialize the JS runtime
-      _ = context?.evaluateScript(js)
+      _ = self.context?.evaluateScript(js)
 
-      completion(context)
+      completion(self.context)
     }.resume()
   }
 }
