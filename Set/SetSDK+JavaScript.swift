@@ -1,0 +1,47 @@
+import JavaScriptCore
+
+internal extension SetSDK {
+
+  func loadLoom(completion: @escaping (JSContext?) -> Void) {
+    guard let url = URL(string: "https://s3.amazonaws.com/textile-core-sta/loom/loom.es5.min.js") else {
+      completion(nil)
+      return
+    }
+
+    URLSession.shared.dataTask(with: url) { data, _, _ in
+      guard let data = data,
+            let js = String(data: data, encoding: String.Encoding.utf8) else {
+        completion(nil)
+        return
+      }
+      let context = JSContext()
+
+      // Setup an exception handler
+      context?.exceptionHandler = { context, exception in
+        NSLog("JS Error: \(exception?.description ?? "unknown error")")
+      }
+
+      // Setup a JS -> Swift logger
+      let log: @convention(block) (String) -> Void = { input in
+        NSLog("JS Log: \(input)")
+      }
+      context?.setObject(log, forKeyedSubscript: "log" as NSString)
+
+      // Setup persistence method
+      let save: @convention(block) (String) -> Void = { input in
+        guard let data = input.data(using: .utf8) else {
+          return
+        }
+        let parsedState = try? JSONSerialization.jsonObject(with: data, options: [])
+        let state: [String : Any]? = parsedState as? [String : Any]
+        print(state)
+      }
+      context?.setObject(save, forKeyedSubscript: "__save" as NSString)
+
+      // Initialize the JS runtime
+      _ = context?.evaluateScript(js)
+
+      completion(context)
+    }.resume()
+  }
+}

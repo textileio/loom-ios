@@ -1,5 +1,5 @@
-import Foundation
 import UIKit
+import JavaScriptCore
 
 public class SetSDK {
 
@@ -32,6 +32,8 @@ public class SetSDK {
   internal var batteryStateProvider: BatteryStateProvider!
   internal var wifiRecordsProvider: WifiRecordsProvider!
   internal var activityRecordsProvider: ActivityRecordsProvider!
+
+  internal var runtime: JSValue!
 
   internal var gpsVisits: GPSVisits!
   internal var gpsRouteManager: GPSRouteManager!
@@ -175,14 +177,16 @@ public class SetSDK {
         return serverRegistration
       }
       .subscribe(onNext: { [weak self] _ in
-        self?.buildComponents()
-        if self?.configuration.tickGenerator is ProductionTickGenerator {
-          self?.setupRealtimeListeners()
-        }
-        DispatchQueue.main.async {
-          self?.state = .running
-          completion(nil)
-          self?.trigger(tickType: .customEvent(name: "sdk-launch", date: now))
+        self?.buildJSComponents {
+          self?.buildSwiftComponents()
+          if self?.configuration.tickGenerator is ProductionTickGenerator {
+            self?.setupRealtimeListeners()
+          }
+          DispatchQueue.main.async {
+            self?.state = .running
+            completion(nil)
+            self?.trigger(tickType: .customEvent(name: "sdk-launch", date: now))
+          }
         }
       }, onError: { [weak self] error in
         if case NetworkError.statusCode(let response, _) = error,
@@ -244,6 +248,12 @@ public class SetSDK {
 
     // Update location state and sketches
     update(withTick: tick)
+    let runtimeTick = StreamData(id: tick.streamId,
+                                 type: tick.streamType.rawValue,
+                                 timestamp: tick.streamTimestamp,
+                                 sdkVersion: SetSDK.instance.version,
+                                 data: tick.encodeStreamData()).toJSON()
+    runtime.invokeMethod("updateWith", withArguments: [runtimeTick])
 
     // Update features
     featureManager.update(withTick: tick)
@@ -561,7 +571,20 @@ public class SetSDK {
     }
   }
 
-  private func buildComponents() {
+  private func buildJSComponents(completion: @escaping () -> Void) {
+    loadLoom { context in
+      guard let context = context else {
+        completion()
+        return
+      }
+      self.runtime = context.objectForKeyedSubscript("global")
+        .objectForKeyedSubscript("runtime")
+        .invokeMethod("start", withArguments: [])
+      completion()
+    }
+  }
+
+  private func buildSwiftComponents() {
 
     // Load last user info
     if let persistedUserInfo: UserInfo = storage?.retrieveObject(forKey: Storage.Keys.userInfo) {

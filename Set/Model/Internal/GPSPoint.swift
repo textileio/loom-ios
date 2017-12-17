@@ -50,12 +50,12 @@ extension GPSPoint {
 
   init?(json: [String: Any]?) {
     guard let json = json,
-          let timestamp = json["timestamp"] as? Int,
+          let timestamp = Date.fromJSON(value: json["timestamp"]),
           let location = json["location"] as? [String: Any] else {
       return nil
     }
-    self.timestamp = Date(millisecondsSince1970: timestamp)
-    guard let _timestamp = location["timestamp"] as? Int,
+    self.timestamp = timestamp
+    guard let _timestamp = Date.fromJSON(value: location["timestamp"]),
           let coordinates = location["location"] as? [Double],
           let longitude = coordinates[safe: 0],
           let latitude = coordinates[safe: 1],
@@ -73,7 +73,7 @@ extension GPSPoint {
                                verticalAccuracy: verticalAccuracy,
                                course: course,
                                speed: speed,
-                               timestamp: Date(millisecondsSince1970: _timestamp))
+                               timestamp: _timestamp)
     self.floor = location["floor"] as? Int
   }
 }

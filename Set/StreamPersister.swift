@@ -20,6 +20,7 @@ internal struct StreamData: Codable, Equatable {
       "id": id,
       "type": type,
       "timestamp": timestamp.milliseconds,
+      "timestamp_iso": timestamp.iso8601Local,
       "sdk_version": sdkVersion
     ]
     if let parsedData = try? JSONSerialization.jsonObject(with: data, options: []),
@@ -75,20 +76,20 @@ extension Tick: Streamable {
     if let applicationState = applicationState {
       data["application_state"] = [
         "value": applicationState.value.rawValue,
-        "timestamp": applicationState.timestamp.milliseconds
+        "timestamp": applicationState.timestamp.iso8601Local
       ]
     }
     if let batteryState = batteryState {
       data["battery_state"] = [
         "value1": batteryState.value.0.rawValue,
         "value2": batteryState.value.1,
-        "timestamp": batteryState.timestamp.milliseconds
+        "timestamp": batteryState.timestamp.iso8601Local
       ]
     }
     if let activityRecords = activityRecords {
       var records: [[String : Any]] = []
       for record in activityRecords {
-        records.append(["timestamp": record.timestamp.milliseconds,
+        records.append(["timestamp": record.timestamp.iso8601Local,
                         "confidence": record.confidence.rawValue,
                         "value": record.compact()])
       }
@@ -96,7 +97,7 @@ extension Tick: Streamable {
     }
     if let wifiRecord = wifiRecord {
       data["wifi_record"] = [
-        "timestamp": wifiRecord.timestamp.milliseconds,
+        "timestamp": wifiRecord.timestamp.iso8601Local,
         "bssid": wifiRecord.bssid,
         "ssid": wifiRecord.ssid
       ]
@@ -109,10 +110,10 @@ extension Tick: Streamable {
       data["type"] = "gps_visit"
       var action: [String: Any] = [
         "type": event.action.eventType,
-        "primary_timestamp": event.action.primaryTimestamp.milliseconds
+        "primary_timestamp": event.action.primaryTimestamp.iso8601Local
       ]
       if let secondaryTimestamp = event.action.secondaryTimestamp {
-        action["secondary_timestamp"] = secondaryTimestamp.milliseconds
+        action["secondary_timestamp"] = secondaryTimestamp.iso8601Local
       }
       data["data"] = [
         "action": action,
@@ -123,7 +124,7 @@ extension Tick: Streamable {
     case .gpsRoute(let point):
       data["type"] = "gps_route"
       var location: [String : Any] = [
-        "timestamp": point.location.timestamp.milliseconds,
+        "timestamp": point.location.timestamp.iso8601Local,
         "coordinate": [point.location.coordinate.longitude,
                        point.location.coordinate.latitude],
         "altitude": point.location.altitude,
@@ -136,14 +137,14 @@ extension Tick: Streamable {
         location["floor"] = floor
       }
       data["data"] = [
-        "timestamp": point.timestamp.milliseconds,
+        "timestamp": point.timestamp.iso8601Local,
         "location": location
       ]
     case .customEvent(let name, let date):
       data["type"] = "custom_event"
       data["data"] = [
         "name": name,
-        "timestamp": date.milliseconds
+        "timestamp": date.iso8601Local
       ]
     }
 

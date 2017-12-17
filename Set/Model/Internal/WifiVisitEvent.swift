@@ -16,12 +16,12 @@ extension WifiRecord {
 
   init?(json: [String: Any]?) {
     guard let json = json,
-          let timestamp = json["timestamp"] as? Int,
+          let timestamp = Date.fromJSON(value: json["timestamp"]),
           let bssid = json["bssid"] as? String,
           let ssid = json["ssid"] as? String else {
       return nil
     }
-    self.timestamp = Date(millisecondsSince1970: timestamp)
+    self.timestamp = timestamp
     self.bssid = bssid
     self.ssid = ssid
   }
