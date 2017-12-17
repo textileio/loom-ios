@@ -61,9 +61,7 @@ extension Tick {
     case "custom_event":
       guard let data = json["data"] as? [String : Any],
             let name = data["name"] as? String,
-            let timestamp = (data["timestamp"] as? Int).flatMap({
-              Date(millisecondsSince1970: $0)
-            }) else {
+            let timestamp = Date.fromJSON(value: data["timestamp"]) else {
         return nil
       }
       self.type = .customEvent(name: name, date: timestamp)

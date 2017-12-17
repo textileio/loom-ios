@@ -30,18 +30,14 @@ extension GPSVisitEvent {
     guard let json = json,
           let action = json["action"] as? [String: Any],
           let eventType = action["type"] as? String,
-          let primaryTimestamp = (action["primary_timestamp"] as? Int).flatMap({
-            Date(millisecondsSince1970: $0)
-          }),
+          let primaryTimestamp = Date.fromJSON(value: action["primary_timestamp"]),
           let coordinates = json["coordinate"] as? [Double],
           let longitude = coordinates[safe: 0],
           let latitude = coordinates[safe: 1],
           let horizontalAccuracy = json["horizontal_accuracy"] as? Double else {
       return nil
     }
-    let secondaryTimestamp = (action["secondary_timestamp"] as? Int).flatMap {
-      Date(millisecondsSince1970: $0)
-    }
+    let secondaryTimestamp = Date.fromJSON(value: action["secondary_timestamp"])
     switch eventType {
     case "arrive":
       self.action = .arrive(time: primaryTimestamp)

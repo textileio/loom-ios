@@ -14,12 +14,12 @@ extension ApplicationState {
 
   init?(json: [String: Any]?) {
     guard let json = json,
-          let timestamp = json["timestamp"] as? Int,
+          let timestamp = Date.fromJSON(value: json["timestamp"]),
           let rawValue = json["value"] as? Int,
           let value = UIApplicationState(rawValue: rawValue) else {
       return nil
     }
-    self.timestamp = Date(millisecondsSince1970: timestamp)
+    self.timestamp = timestamp
     self.value = value
   }
 }

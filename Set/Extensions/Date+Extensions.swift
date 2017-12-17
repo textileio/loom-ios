@@ -17,6 +17,10 @@ extension Date {
     return Formatter.iso8601.string(from: self)
   }
 
+  static func from(iso8601: String) -> Date? {
+    return Formatter.iso8601.date(from: iso8601)
+  }
+
   struct LocalFormatter {
     static let iso8601: DateFormatter = {
       let formatter = DateFormatter()
@@ -31,6 +35,10 @@ extension Date {
     return LocalFormatter.iso8601.string(from: self)
   }
 
+  static func localFrom(iso8601: String) -> Date? {
+    return LocalFormatter.iso8601.date(from: iso8601)
+  }
+
   var milliseconds: Int {
     return Int(self.timeIntervalSince1970 * 1000.0)
   }
@@ -41,6 +49,16 @@ extension Date {
 
   init(millisecondsSince1970: Double) {
     self.init(timeIntervalSince1970: millisecondsSince1970 / 1000)
+  }
+
+  static func fromJSON(value: Any?) -> Date? {
+    if let int = value as? Int {
+      return Date(millisecondsSince1970: int)
+    }
+    if let str = value as? String {
+      return Date.localFrom(iso8601: str)
+    }
+    return nil
   }
   
 }

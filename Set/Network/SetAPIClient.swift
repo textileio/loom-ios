@@ -95,12 +95,11 @@ internal final class SetAPIClient {
         }
         var ticks: [Tick] = []
         for tickJSON in ticksJSON {
+          let timestampISO = Date.fromJSON(value: tickJSON["timestamp_iso"])
           guard let id = tickJSON["id"] as? String,
-                let timestamp = (tickJSON["timestamp"] as? Int).flatMap({
-                  Date(millisecondsSince1970: $0)
-                }),
+                let timestamp = Date.fromJSON(value: tickJSON["timestamp"]),
                 let tickData = tickJSON["data"] as? [String : Any],
-                let tick = Tick(id: id, created: timestamp, json: tickData) else {
+                let tick = Tick(id: id, created: timestampISO ?? timestamp, json: tickData) else {
             continue
           }
           ticks.append(tick)

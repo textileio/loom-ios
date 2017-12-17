@@ -58,12 +58,12 @@ extension ActivityRecord {
 
   init?(json: [String: Any]?) {
     guard let json = json,
-          let timestamp = json["timestamp"] as? Int,
+          let timestamp = Date.fromJSON(value: json["timestamp"]),
           let confidenceRaw = json["confidence"] as? Int,
           let confidence = CMMotionActivityConfidence(rawValue: confidenceRaw) else {
       return nil
     }
-    self.timestamp = Date(millisecondsSince1970: timestamp)
+    self.timestamp = timestamp
     self.confidence = confidence
 
     // Try to parse long-form format
