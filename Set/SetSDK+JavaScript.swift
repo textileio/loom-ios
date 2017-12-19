@@ -3,16 +3,16 @@ import JavaScriptCore
 internal extension SetSDK {
 
   func loadLoom(completion: @escaping (JSContext?) -> Void) {
+    let bundle = Bundle(identifier: "gl.set.Set")
+      ?? Bundle(identifier: "com.set.app")
+      ?? Bundle(identifier: "com.set.app-staging")
+      ?? Bundle(identifier: "com.set.app-development")
+      ?? Bundle(for: SetSDK.self)
     var aUrl: URL?
     #if DEBUG
-      let bundle = Bundle(identifier: "gl.set.Set")
-        ?? Bundle(identifier: "com.set.app")
-        ?? Bundle(identifier: "com.set.app-staging")
-        ?? Bundle(identifier: "com.set.app-development")
-        ?? Bundle(for: SetSDK.self)
-      aUrl = bundle.url(forResource: "loom.es5", withExtension: "js")
+      aUrl = bundle.url(forResource: "loom.es5.pretty", withExtension: "js")
     #else
-      aUrl = URL(string: "https://s3.amazonaws.com/textile-core-sta/loom/loom.es5.min.js")
+      aUrl = bundle.url(forResource: "loom.es5.min", withExtension: "js")
     #endif
 
     guard let url = aUrl else {
