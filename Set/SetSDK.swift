@@ -221,6 +221,7 @@ public class SetSDK {
     userInfo = nil
     featureManager = nil
     contextManager = nil
+    runtime = nil
     disposeBag = DisposeBag()
     state = .stopped
   }
