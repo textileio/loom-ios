@@ -15,37 +15,10 @@ class PersistentQueue<Item: Codable> {
     case processing
   }
 
-  private let container: NSPersistentContainer
+  private let coreDataManager: CoreDataManager
 
-  init(scope: String? = nil, name: String, completion: @escaping (PersistentQueue<Item>, Error?) -> Void) {
-    let bundle = Bundle(identifier: "gl.set.Set")
-      ?? Bundle(identifier: "com.set.app")
-      ?? Bundle(identifier: "com.set.app-staging")
-      ?? Bundle(identifier: "com.set.app-development")
-      ?? Bundle(for: PersistentQueue.self)
-    let url = bundle.url(forResource: "PersistentQueue", withExtension: "momd")!
-    let model = NSManagedObjectModel(contentsOf: url)!
-    container = NSPersistentContainer(name: name, managedObjectModel: model)
-
-    let fileManager = FileManager.default
-
-    var storeUrl = try! fileManager
-      .url(for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-      .appendingPathComponent("PersistentQueues", isDirectory: true)
-    if let scope = scope {
-      storeUrl.appendPathComponent(scope, isDirectory: true)
-    }
-    try! fileManager.createDirectory(at: storeUrl, withIntermediateDirectories: true, attributes: nil)
-
-    storeUrl.appendPathComponent(name + ".sqlite")
-    let description = NSPersistentStoreDescription(url: storeUrl)
-    container.persistentStoreDescriptions = [description]
-
-    container.loadPersistentStores { _, error in
-      // IMPORTANT: Intentionally capturing self here so the closure retains a reference
-      // to this PersistentQueue until whoever provided the completion callback can retain it.
-      completion(self, error)
-    }
+  init(scope: String? = nil, name: String) {
+    coreDataManager = CoreDataManager(scope: scope, storeName: name, modelName: "PersistentQueue")
   }
 
   /**
@@ -62,14 +35,14 @@ class PersistentQueue<Item: Codable> {
       guard data.count > 0 else {
         return
       }
-      guard let item = NSEntityDescription.insertNewObject(forEntityName: "PersistentQueueItem", into: container.viewContext) as? PersistentQueueItem else {
+      guard let item = NSEntityDescription.insertNewObject(forEntityName: "PersistentQueueItem", into: coreDataManager.managedObjectContext) as? PersistentQueueItem else {
         return
       }
       item.id = UUID().uuidString
       item.timestamp = Date()
       item.data = data
       item.status = ItemState.pending.rawValue
-      try container.viewContext.save()
+      coreDataManager.saveChanges()
     } catch {
       print(error)
     }
@@ -119,7 +92,7 @@ class PersistentQueue<Item: Codable> {
    - completion: Closure to call with retrieved items and a closure that must be called when done processing the items.
    */
   internal func dequeue(limit: Int) -> ([Item], FinishWithCompletion) {
-    let context = container.viewContext
+    let context = coreDataManager.managedObjectContext
     let predicate = NSPredicate(format: "status = %@", ItemState.pending.rawValue)
     let sort = NSSortDescriptor(key: "timestamp", ascending: true)
     let fetch = NSFetchRequest<PersistentQueueItem>(entityName: "PersistentQueueItem")
