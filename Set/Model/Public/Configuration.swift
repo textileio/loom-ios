@@ -4,14 +4,9 @@ public struct Configuration {
   internal let userId: String
   internal let bundleId: String?
   internal let countryCode: String?
-  internal let tickGenerator: TickGenerator
   internal let network: Network
   internal let usePersistenceSandbox: Bool
   internal let resetPersistence: Bool
-
-  internal var syncToServer: Bool {
-    return countryCode == "US" && tickGenerator is ProductionTickGenerator
-  }
 
   internal var storageScope: String {
     return usePersistenceSandbox ? "sandbox" : "production"
@@ -27,7 +22,6 @@ public struct Configuration {
       userId: userId,
       bundleId: bundleId,
       countryCode: countryCode,
-      tickGenerator: ProductionTickGenerator(),
       network: Network(),
       usePersistenceSandbox: false,
       resetPersistence: false
@@ -39,7 +33,6 @@ public struct Configuration {
                 userId: String,
                 bundleId: String?,
                 countryCode: String?,
-                tickGenerator: TickGenerator,
                 network: Network,
                 usePersistenceSandbox: Bool = false,
                 resetPersistence: Bool = false) {
@@ -48,7 +41,6 @@ public struct Configuration {
     self.userId = userId
     self.bundleId = bundleId
     self.countryCode = countryCode
-    self.tickGenerator = tickGenerator
     self.network = network
     self.usePersistenceSandbox = usePersistenceSandbox
     self.resetPersistence = resetPersistence

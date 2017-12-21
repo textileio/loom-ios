@@ -67,7 +67,9 @@ public class SetSDK {
 
   internal let notifier = Notifier()
 
-  internal let permissionsManager: PermissionsManager = PermissionsManager()
+  internal lazy var tickGenerator: TickGenerator = ProductionTickGenerator(instance: self)
+  internal let tickQueue = PersistentQueue<StreamData>(name: "ticks")
+  internal let permissionsManager = PermissionsManager()
 
   internal var state = State.stopped
   internal var lastTrigger = Date.distantPast
@@ -76,6 +78,10 @@ public class SetSDK {
   internal let updateDash: Variable<Void> = Variable(())
 
   internal var context: JSContext?
+
+  internal var syncToServer: Bool {
+    return configuration?.countryCode == "US" && self.tickGenerator is ProductionTickGenerator
+  }
 
   fileprivate init() {}
 
@@ -113,7 +119,7 @@ public class SetSDK {
 
     TokenData.initialize(storage: storage)
 
-    if configuration.syncToServer {
+    if syncToServer {
       contextEventQueue = PersistentQueue<ContextEvent>(scope: configuration.storageScope, name: "contextEvents")
       syncer = Syncer(queue: PersistentQueue<SyncAction>(scope: configuration.storageScope, name: "syncActions"))
       streamPersister = StreamPersister(queue: PersistentQueue<StreamData>(scope: configuration.storageScope, name: "streamData"))
@@ -149,7 +155,7 @@ public class SetSDK {
       .subscribe(onNext: { [weak self] _ in
         self?.buildJSComponents()
         self?.buildSwiftComponents()
-        if self?.configuration.tickGenerator is ProductionTickGenerator {
+        if self?.tickGenerator is ProductionTickGenerator {
           self?.setupRealtimeListeners()
         }
         DispatchQueue.main.async {
@@ -200,7 +206,7 @@ public class SetSDK {
   internal func trigger(tickType type: TickType, completion: @escaping () -> Void = {}) {
 
     // Generate a tick
-    configuration.tickGenerator.generate(type: type) { tick in
+    self.tickGenerator.generate(type: type) { tick in
       guard let tick = tick else {
         completion()
         return
@@ -212,7 +218,7 @@ public class SetSDK {
   internal func handle(tick: Tick, completion: @escaping () -> Void = {}) {
 
     // Persist the tick
-    if configuration.tickGenerator is ProductionTickGenerator {
+    if self.tickGenerator is ProductionTickGenerator {
       streamPersister?.write(tick)
     }
 
@@ -223,7 +229,7 @@ public class SetSDK {
                                  timestamp: tick.streamTimestamp,
                                  sdkVersion: SetSDK.instance.version,
                                  data: tick.encodeStreamData()).toJSON()
-    runtime?.invokeMethod("updateWith", withArguments: [runtimeTick])
+    _ = runtime?.invokeMethod("updateWith", withArguments: [runtimeTick])
 
     // Update features
     featureManager.update(withTick: tick)

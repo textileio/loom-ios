@@ -261,7 +261,7 @@ internal final class ContextManager: Updatable {
     if let callback = registry[handler.id] {
       callback(event)
     }
-    if handler.remote && instance.configuration.syncToServer {
+    if handler.remote && instance.syncToServer {
       instance.contextEventQueue?.enqueue(item: event)
     }
   }

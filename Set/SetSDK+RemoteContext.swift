@@ -3,7 +3,7 @@ import Foundation
 internal extension SetSDK {
 
   func checkRemoteContextHandlers(forceGet: Bool = false, completion: @escaping () -> Void = {  }) {
-    guard configuration.syncToServer else {
+    guard syncToServer else {
       completion()
       return
     }
