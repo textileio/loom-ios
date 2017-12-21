@@ -2,46 +2,52 @@ import JavaScriptCore
 
 internal extension SetSDK {
 
-  func loadLoom(completion: @escaping (JSContext?) -> Void) {
-    guard let url = URL(string: "https://s3.amazonaws.com/textile-core-sta/loom/loom.es5.min.js") else {
-      completion(nil)
-      return
+  func loadLoom() -> JSContext? {
+    let bundle = Bundle(identifier: "gl.set.Set")
+      ?? Bundle(identifier: "com.set.app")
+      ?? Bundle(identifier: "com.set.app-staging")
+      ?? Bundle(identifier: "com.set.app-development")
+      ?? Bundle(for: SetSDK.self)
+    var aUrl: URL?
+    #if DEBUG
+      aUrl = bundle.url(forResource: "loom.es5.pretty", withExtension: "js")
+    #else
+      aUrl = bundle.url(forResource: "loom.es5.min", withExtension: "js")
+    #endif
+
+    guard let url = aUrl,
+      let data = try? Data(contentsOf: url),
+      let js = String(data: data, encoding: String.Encoding.utf8)
+    else {
+      return nil
     }
 
-    URLSession.shared.dataTask(with: url) { data, _, _ in
-      guard let data = data,
-            let js = String(data: data, encoding: String.Encoding.utf8) else {
-        completion(nil)
+    let context = JSContext()
+
+    // Setup an exception handler
+    context?.exceptionHandler = { context, exception in
+      NSLog("JS Error: \(exception?.description ?? "unknown error")")
+    }
+
+    // Setup a JS -> Swift logger
+    let log: @convention(block) (String) -> Void = { input in
+      NSLog("JS Log: \(input)")
+    }
+    context?.setObject(log, forKeyedSubscript: "log" as NSString)
+
+    // Setup persistence method
+    let save: @convention(block) (String) -> Void = { [unowned self] input in
+      print(input)
+      guard let data = input.data(using: .utf8) else {
         return
       }
-      let context = JSContext()
+      try? self.storage?.store(object: data, withKey: Storage.Keys.loomState)
+    }
+    context?.setObject(save, forKeyedSubscript: "__save" as NSString)
 
-      // Setup an exception handler
-      context?.exceptionHandler = { context, exception in
-        NSLog("JS Error: \(exception?.description ?? "unknown error")")
-      }
+    // Initialize the JS runtime
+    _ = context?.evaluateScript(js)
 
-      // Setup a JS -> Swift logger
-      let log: @convention(block) (String) -> Void = { input in
-        NSLog("JS Log: \(input)")
-      }
-      context?.setObject(log, forKeyedSubscript: "log" as NSString)
-
-      // Setup persistence method
-      let save: @convention(block) (String) -> Void = { input in
-        guard let data = input.data(using: .utf8) else {
-          return
-        }
-        let parsedState = try? JSONSerialization.jsonObject(with: data, options: [])
-        let state: [String : Any]? = parsedState as? [String : Any]
-        print(state)
-      }
-      context?.setObject(save, forKeyedSubscript: "__save" as NSString)
-
-      // Initialize the JS runtime
-      _ = context?.evaluateScript(js)
-
-      completion(context)
-    }.resume()
+    return context
   }
 }
