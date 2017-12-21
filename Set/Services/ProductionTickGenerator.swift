@@ -2,14 +2,19 @@ internal final class ProductionTickGenerator: TickGenerator {
   let instance: SetSDK
   let isSyncable: Bool = true
 
+  private let applicationStateProvider = ApplicationStateProvider()
+  private let batteryStateProvider = BatteryStateProvider()
+  private let wifiRecordsProvider = WifiRecordsProvider()
+  private let activityRecordsProvider = ActivityRecordsProvider()
+
   init(instance: SetSDK = SetSDK.instance) {
     self.instance = instance
   }
 
   func generate(type: TickType, completion: @escaping (Tick?) -> Void) {
-    instance.applicationStateProvider.getLatest { applicationState in
-      self.instance.batteryStateProvider.getLatest { batteryState in
-        self.instance.wifiRecordsProvider.getLatest { wifiRecord in
+    applicationStateProvider.getLatest { applicationState in
+      self.batteryStateProvider.getLatest { batteryState in
+        self.wifiRecordsProvider.getLatest { wifiRecord in
           self.getActivityRecords { activityRecords in
             completion(Tick(type: type,
                             applicationState: applicationState,
@@ -27,7 +32,7 @@ internal final class ProductionTickGenerator: TickGenerator {
       completion(nil)
       return
     }
-    instance.activityRecordsProvider.getLatest { activityRecords in
+    activityRecordsProvider.getLatest { activityRecords in
       completion(activityRecords)
     }
   }

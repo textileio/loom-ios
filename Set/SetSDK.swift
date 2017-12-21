@@ -28,11 +28,6 @@ public class SetSDK {
   internal var apiClient: SetAPIClient!
   internal var userInfo: UserInfo!
 
-  internal var applicationStateProvider: ApplicationStateProvider!
-  internal var batteryStateProvider: BatteryStateProvider!
-  internal var wifiRecordsProvider: WifiRecordsProvider!
-  internal var activityRecordsProvider: ActivityRecordsProvider!
-
   internal var runtime: JSValue!
 
   internal var gpsVisits: GPSVisits!
@@ -566,18 +561,6 @@ public class SetSDK {
       userInfo = UserInfo()
       try? storage?.store(object: userInfo, withKey: Storage.Keys.userInfo)
     }
-
-    // Load tick provider
-    applicationStateProvider = ApplicationStateProvider()
-
-    // Load battery state provider
-    batteryStateProvider = BatteryStateProvider()
-
-    // Load wifi record provider
-    wifiRecordsProvider = WifiRecordsProvider()
-
-    // Load activity record provider
-    activityRecordsProvider = ActivityRecordsProvider()
 
     // Load gps visits
     gpsVisits = GPSVisits(trigger: trigger)
