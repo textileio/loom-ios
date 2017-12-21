@@ -1,6 +1,6 @@
 import UIKit
 
-internal struct ApplicationState {
+internal struct ApplicationState: Codable {
   let value: UIApplicationState
   let timestamp: Date
 
