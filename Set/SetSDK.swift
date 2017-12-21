@@ -118,33 +118,14 @@ public class SetSDK {
 
     TokenData.initialize(storage: storage)
 
-    let createQueues: Observable<Void>
     if configuration.syncToServer {
-      let createContextEventsQueue = queueCreationObservable(forType: ContextEvent.self, andName: "contextEvents")
-        .do(onNext: { [unowned self] queue in
-          self.contextEventQueue = queue
-        })
-        .map { _ in () }
-      let createSyncActionsQueue = queueCreationObservable(forType: SyncAction.self, andName: "syncActions")
-        .do(onNext: { queue in
-          self.syncer = Syncer(queue: queue)
-        })
-        .map { _ in () }
-      let createStreamDataQueue = queueCreationObservable(forType: StreamData.self, andName: "streamData")
-        .do(onNext: { queue in
-          self.streamPersister = StreamPersister(queue: queue)
-        })
-        .map { _ in () }
+      contextEventQueue = PersistentQueue<ContextEvent>(scope: configuration.storageScope, name: "contextEvents")
+      syncer = Syncer(queue: PersistentQueue<SyncAction>(scope: configuration.storageScope, name: "syncActions"))
+      streamPersister = StreamPersister(queue: PersistentQueue<StreamData>(scope: configuration.storageScope, name: "streamData"))
+    }
 
-      createQueues = Observable.combineLatest(
-        createContextEventsQueue,
-        createSyncActionsQueue,
-        createStreamDataQueue
-      ) { _, _, _ in
-        return ()
-      }
-    } else {
-      createQueues = Observable.just(())
+    if self.configuration.resetPersistence {
+      self.deleteQueueData()
     }
 
     let clientToken = TokenData.instance.tokenForScope(.client)
@@ -169,15 +150,7 @@ public class SetSDK {
       }
       .map { _ in () }
 
-    createQueues
-      .do(onNext: { [unowned self] _ in
-        if self.configuration.resetPersistence {
-          self.deleteQueueData()
-        }
-      })
-      .flatMap { _ in
-        return serverRegistration
-      }
+    return serverRegistration
       .subscribe(onNext: { [weak self] _ in
         self?.buildJSComponents()
         self?.buildSwiftComponents()
@@ -782,19 +755,6 @@ public class SetSDK {
     contextEventQueue?.clear()
     syncer?.queue.clear()
     streamPersister?.queue.clear()
-  }
-
-  private func queueCreationObservable<T>(forType type: T.Type, andName name: String) -> Observable<PersistentQueue<T>> {
-    return Observable<PersistentQueue<T>>.create { [unowned self] observer -> Disposable in
-      _ = PersistentQueue<T>(scope: self.configuration.storageScope, name: name) { queue, error in
-        if let error = error {
-          observer.onError(error)
-        }
-        observer.onNext(queue)
-        observer.onCompleted()
-      }
-      return Disposables.create()
-    }
   }
 
   @objc private func applicationDidBecomeActive(_ notification: NSNotification) {
