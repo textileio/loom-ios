@@ -33,7 +33,7 @@ public class SetSDK {
   internal var wifiRecordsProvider: WifiRecordsProvider!
   internal var activityRecordsProvider: ActivityRecordsProvider!
 
-  internal var runtime: JSValue!
+  internal var runtime: JSValue?
 
   internal var gpsVisits: GPSVisits!
   internal var gpsRouteManager: GPSRouteManager!
@@ -179,16 +179,15 @@ public class SetSDK {
         return serverRegistration
       }
       .subscribe(onNext: { [weak self] _ in
-        self?.buildJSComponents {
-          self?.buildSwiftComponents()
-          if self?.configuration.tickGenerator is ProductionTickGenerator {
-            self?.setupRealtimeListeners()
-          }
-          DispatchQueue.main.async {
-            self?.state = .running
-            completion(nil)
-            self?.trigger(tickType: .customEvent(name: "sdk-launch", date: now))
-          }
+        self?.buildJSComponents()
+        self?.buildSwiftComponents()
+        if self?.configuration.tickGenerator is ProductionTickGenerator {
+          self?.setupRealtimeListeners()
+        }
+        DispatchQueue.main.async {
+          self?.state = .running
+          completion(nil)
+          self?.trigger(tickType: .customEvent(name: "sdk-launch", date: now))
         }
       }, onError: { [weak self] error in
         if case NetworkError.statusCode(let response, _) = error,
@@ -256,7 +255,7 @@ public class SetSDK {
                                  timestamp: tick.streamTimestamp,
                                  sdkVersion: SetSDK.instance.version,
                                  data: tick.encodeStreamData()).toJSON()
-    runtime.invokeMethod("updateWith", withArguments: [runtimeTick])
+    runtime?.invokeMethod("updateWith", withArguments: [runtimeTick])
 
     // Update features
     featureManager.update(withTick: tick)
@@ -574,19 +573,13 @@ public class SetSDK {
     }
   }
 
-  private func buildJSComponents(completion: @escaping () -> Void) {
-    loadLoom { [unowned self] context in
-      guard let context = context else {
-        completion()
-        return
-      }
-      let persistedData: Data? = self.storage?.retrieveObject(forKey: Storage.Keys.loomState)
-      let args = persistedData != nil ? [String(data: persistedData!, encoding: .utf8)] : []
-      self.runtime = context.objectForKeyedSubscript("global")
-        .objectForKeyedSubscript("runtime")
-        .invokeMethod("start", withArguments: args)
-      completion()
-    }
+  private func buildJSComponents() {
+    context = loadLoom()
+    let persistedData: Data? = self.storage?.retrieveObject(forKey: Storage.Keys.loomState)
+    let args: [Any] = persistedData != nil ? [String(data: persistedData!, encoding: .utf8) as Any] : []
+    runtime = context?.objectForKeyedSubscript("global")
+      .objectForKeyedSubscript("runtime")
+      .invokeMethod("start", withArguments: args)
   }
 
   private func buildSwiftComponents() {
