@@ -69,6 +69,7 @@ public class SetSDK {
 
   internal lazy var tickGenerator: TickGenerator = ProductionTickGenerator(instance: self)
   internal let tickQueue = PersistentQueue<StreamData>(name: "ticks")
+
   internal let permissionsManager = PermissionsManager()
 
   internal var state = State.stopped
@@ -80,7 +81,7 @@ public class SetSDK {
   internal var context: JSContext?
 
   internal var syncToServer: Bool {
-    return configuration?.countryCode == "US" && self.tickGenerator is ProductionTickGenerator
+    return configuration?.countryCode == "US" && tickGenerator is ProductionTickGenerator
   }
 
   fileprivate init() {}
