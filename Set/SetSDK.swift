@@ -205,69 +205,58 @@ public class SetSDK {
   }
 
   internal func trigger(tickType type: TickType, completion: @escaping () -> Void = {}) {
-
     // Generate a tick
     self.tickGenerator.generate(type: type) { tick in
       guard let tick = tick else {
         completion()
         return
       }
-      self.handle(tick: tick, completion: completion)
+      // Persist the tick for syncing to server
+      if self.tickGenerator is ProductionTickGenerator {
+        self.streamPersister?.write(tick)
+      }
+      // Queue up the tick for SDK processing
+      let streamDataTick = StreamData(
+        id: tick.streamId,
+        type: tick.streamType.rawValue,
+        timestamp: tick.streamTimestamp,
+        sdkVersion: SetSDK.instance.version,
+        data: tick.encodeStreamData()
+      )
+      self.tickQueue.enqueue(item: streamDataTick)
+      if self.state == .running {
+        self.processTicks(completion: completion)
+      }
     }
   }
 
-  internal func handle(tick: Tick, completion: @escaping () -> Void = {}) {
+  internal func processTicks(completion: @escaping () -> Void = {}) {
 
-    // Persist the tick
-    if self.tickGenerator is ProductionTickGenerator {
-      streamPersister?.write(tick)
-    }
+    let (ticks, complete) = tickQueue.dequeueAll()
 
-    // Update location state and sketches
-    update(withTick: tick)
-    let runtimeTick = StreamData(id: tick.streamId,
-                                 type: tick.streamType.rawValue,
-                                 timestamp: tick.streamTimestamp,
-                                 sdkVersion: SetSDK.instance.version,
-                                 data: tick.encodeStreamData()).toJSON()
-    _ = runtime?.invokeMethod("updateWith", withArguments: [runtimeTick])
+    ticks
+      .map { $0.toJSON() }
+      .forEach { _ = runtime?.invokeMethod("updateWith", withArguments: [$0]) }
 
-    // Update features
-    featureManager.update(withTick: tick)
-
-    // Update sketches based on model output
-    // TODO: Move to some sort of feedback flow from the net
-    updateHomeLabel(fromState: featureManager.state.homeWorkNeuralNet.state.value)
-    updateWorkLabel(fromState: featureManager.state.homeWorkNeuralNet.state.value)
-
-    // Update cycles based on model output
-    // TODO: Move to some sort of feedback flow from the net
-    setCycleInitialAssociation(fromState: featureManager.state.homeWorkNeuralNet.state.value)
+    complete(.clear)
 
     // Notify Dashboard of update
     updateDash.value = ()
 
-    // Check remote handlers
-    checkRemoteContextHandlers {
+    // Save
+    self.saveComponents()
 
-      // Update contexts
-      self.contextManager.update()
+    // Throttle downstream tick handling after sketch + location state updates
+    guard now.timeIntervalSince(self.lastTrigger) > SetSDK.triggerMinInterval else {
+      completion()
+      return
+    }
+    self.lastTrigger = now
 
-      // Save
-      self.saveComponents()
-
-      // Throttle downstream tick handling after sketch + location state updates
-      guard now.timeIntervalSince(self.lastTrigger) > SetSDK.triggerMinInterval else {
-        completion()
-        return
-      }
-      self.lastTrigger = now
-
-      // Send any pending context events to server
-      self.uploadContextEvents {
-        self.uploadStreamData {
-          self.uploadSyncActions(completion: completion)
-        }
+    // Send any pending context events to server
+    self.uploadContextEvents {
+      self.uploadStreamData {
+        self.uploadSyncActions(completion: completion)
       }
     }
   }

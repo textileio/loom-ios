@@ -46,7 +46,15 @@ internal final class HistoricalTickGenerator: TickGenerator {
     }
     ManualNowProvider.currentDate = tick.created
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-      self.instance.handle(tick: tick) {
+      let streamDataTick = StreamData(
+        id: tick.streamId,
+        type: tick.streamType.rawValue,
+        timestamp: tick.streamTimestamp,
+        sdkVersion: SetSDK.instance.version,
+        data: tick.encodeStreamData()
+      )
+      self.instance.tickQueue.enqueue(item: streamDataTick)
+      self.instance.processTicks {
         self.play(from: from + 1)
       }
     }
