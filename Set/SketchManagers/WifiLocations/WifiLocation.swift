@@ -1,6 +1,6 @@
 import Foundation
 
-internal final class WifiLocation: Codable {
+internal final class WifiLocation: Codable, Equatable, Hashable {
   var id: String
   var timestamp: Date
   let bssid: String

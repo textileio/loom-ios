@@ -1,11 +1,11 @@
 import Foundation
 
-internal enum ContextHandlerType: String, Codable, Equatable {
+internal enum ContextHandlerType: String, Codable, Equatable, Hashable {
   case all
   case any
 }
 
-internal struct ContextHandler: Codable {
+internal struct ContextHandler: Codable, Hashable {
 
   static func ==(lhs: ContextHandler, rhs: ContextHandler) -> Bool {
     return lhs.id == rhs.id
