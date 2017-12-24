@@ -6,7 +6,6 @@ internal enum SetAPI {
   case createUser(clientId: String)
   case updateUserInfo(clientId: String, userId: String, deviceToken: String?, userName: String?)
   case refreshToken(expiredToken: String, refreshToken: String)
-  case getContextHandlers(clientId: String, userId: String)
   case uploadContextEvents(clientId: String, userId: String, eventsJSON: [[String : Any]])
   case getStreamData(clientId: String, userId: String, start: Date, stop: Date, types: [StreamType])
   case uploadStreamData(clientId: String, userId: String, dataJSON: [[String : Any]])
@@ -33,8 +32,6 @@ extension SetAPI {
       return "/applications/\(clientId)/users/\(userId)/userInfo"
     case .refreshToken:
       return "/auth/access_token"
-    case .getContextHandlers(let clientId, let userId):
-      return "/applications/\(clientId)/users/\(userId)/recipes"
     case .uploadContextEvents(let clientId, let userId, _):
       return "/applications/\(clientId)/users/\(userId)/recipes/events"
     case .getStreamData(let clientId, let userId, _, _, _):
@@ -50,7 +47,7 @@ extension SetAPI {
       return .put
     case .registerClient, .createUser, .refreshToken:
       return .post
-    case .getContextHandlers, .getStreamData:
+    case .getStreamData:
       return .get
     }
   }
@@ -83,8 +80,6 @@ extension SetAPI {
         "access_token" : expiredToken,
         "refresh_token": refreshToken
       ]
-    case .getContextHandlers:
-      return nil
     case .uploadContextEvents(_, _, let eventsJSON):
       return [
         "events": eventsJSON
@@ -106,7 +101,7 @@ extension SetAPI {
     switch self {
     case .registerClient, .registerUser, .createUser, .refreshToken:
       return futureExpiringTokenFromData(stubbedResponse("Token"))
-    case .getContextHandlers, .getStreamData:
+    case .getStreamData:
       return "[]".utf8Encoded
     default:
       return "".utf8Encoded
@@ -119,7 +114,7 @@ extension SetAPI {
       return .none
     case .registerUser, .createUser:
       return .client
-    case .updateUserInfo, .uploadContextEvents, .getContextHandlers, .uploadStreamData, .getStreamData:
+    case .updateUserInfo, .uploadContextEvents, .uploadStreamData, .getStreamData:
       return .user
     default:
       return .none

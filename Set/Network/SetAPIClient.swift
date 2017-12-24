@@ -62,21 +62,6 @@ internal final class SetAPIClient {
       .map { _ in return }
   }
 
-  func getRemoteContextHandlers() -> Observable<[ContextHandler]> {
-    return configuration.network.request(.getContextHandlers(clientId: configuration.clientId, userId: configuration.userId))
-      .filterSuccessfulStatusCodes()
-      .mapJSON()
-      .map { json -> [ContextHandler] in
-        guard let recipes = json as? [Any] else { return [] }
-        return recipes
-          .map { recipe -> ContextHandler? in
-            guard let json = recipe as? [String : Any] else { return nil }
-            return ContextHandler(json: json)
-          }
-          .flatMap { $0 }
-      }
-  }
-
   func uploadStreamData(data: [StreamData]) -> Observable<Void> {
     let dataJSON = data.map { $0.toJSON() }
     return configuration.network.request(.uploadStreamData(clientId: configuration.clientId, userId: configuration.userId, dataJSON: dataJSON))
