@@ -1,6 +1,6 @@
 import Foundation
 
-internal struct InterpreterLog: Sketchable, Codable {
+internal struct InterpreterLog: Codable {
   let id: String
   let name: String
   let created: Date

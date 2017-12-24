@@ -107,11 +107,4 @@ internal final class SetAPIClient {
         return StreamRequest(ticks: ticks)
       }
   }
-
-  func uploadSyncActions(actions: [SyncAction]) -> Observable<[SyncAction]> {
-    let actionsJSON = actions.map { $0.toJSON() }
-    return configuration.network.request(.uploadSyncActions(clientId: configuration.clientId, userId: configuration.userId, actionsJSON: actionsJSON))
-      .filterSuccessfulStatusCodes()
-      .map { _ in return actions }
-  }
 }

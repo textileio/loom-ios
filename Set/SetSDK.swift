@@ -32,32 +32,9 @@ public class SetSDK {
 
   internal var gpsVisits: GPSVisits!
   internal var gpsRouteManager: GPSRouteManager!
-  internal var wifiVisits: WifiVisits!
-
-  internal var gpsLocationState: GPSLocationState!
-  internal var wifiLocationState: WifiLocationState!
-
-  internal var clustersSketch: Clusters!
-  internal var wifiLocations: WifiLocations!
-  internal var labelsSketch: Labels!
-  internal var checkInSketch: Occurrences!
-  internal var checkOutSketch: Occurrences!
-  internal var weekDaySketch: Occurrences!
-  internal var dwellTimesSketch: Durations!
-  internal var occurrencesSketch: Occurrences!
-  internal var homeCyclesSketch: Cycles!
-  internal var workCyclesSketch: Cycles!
-  internal var transitionsSketch: Transitions!
-  internal var durationsSketch: Durations!
-  internal var customEventsSketch: CustomEvents!
-  internal var chargingSketch: TemporalHistograms!
-
-  internal var featureManager: FeatureManager!
-  internal var contextManager: ContextManager!
 
   internal var storage: Storage?
   internal var contextEventQueue: PersistentQueue<ContextEvent>?
-  internal var syncer: Syncer?
   internal var streamPersister: StreamPersister?
 
   internal let deviceToken: Variable<String?> = Variable(nil)
@@ -122,7 +99,6 @@ public class SetSDK {
 
     if syncToServer {
       contextEventQueue = PersistentQueue<ContextEvent>(scope: configuration.storageScope, name: "contextEvents")
-      syncer = Syncer(queue: PersistentQueue<SyncAction>(scope: configuration.storageScope, name: "syncActions"))
       streamPersister = StreamPersister(queue: PersistentQueue<StreamData>(scope: configuration.storageScope, name: "streamData"))
     }
 
@@ -188,13 +164,10 @@ public class SetSDK {
     gpsVisits.stop()
     gpsRouteManager.stop()
     contextEventQueue = nil
-    syncer = nil
     streamPersister = nil
     configuration = nil
     apiClient = nil
     userInfo = nil
-    featureManager = nil
-    contextManager = nil
     runtime = nil
     disposeBag = DisposeBag()
     state = .stopped
@@ -255,285 +228,7 @@ public class SetSDK {
 
     // Send any pending context events to server
     self.uploadContextEvents {
-      self.uploadStreamData {
-        self.uploadSyncActions(completion: completion)
-      }
-    }
-  }
-
-  private func update(withTick tick: Tick) {
-
-    // Capture gps / wifi summaries, arrival, and departure for post tick type handling
-    var arrival: (id: String, date: Date)?
-    var tripSummary: TripSummary?
-    var departure: (id: String, date: Date)?
-    var dwellSummary: DwellSummary?
-
-    // Collect all place (gps + wifi) merges and removals
-    var placeMerges: [(updated: String, removed: String)] = []
-    var placeRemovals: [String] = []
-
-    // Handle tick type that caused this update
-    switch tick.type {
-    case .silentPush:
-      // Nothing to do
-      break
-    case .gpsVisit(let event):
-
-      // Update places
-      let clustersUpdate = clustersSketch.add(event: event)
-
-      // Update gps location state with cluster merges and removals
-      for merged in clustersUpdate.merged {
-        gpsLocationState.handle(merged: merged)
-        placeMerges.append((merged.updated.id, merged.removed.id))
-      }
-      for removed in clustersUpdate.removed {
-        gpsLocationState.handle(removed: removed)
-        placeRemovals.append(removed.id)
-      }
-
-      // Combine gps visit event with place additions and update gps location state
-      if let added = clustersUpdate.added.first {
-        // TODO: write a getParent method on Clusters
-        if let parentId = added.predictedParent,
-           let parent = clustersSketch.find(byId: parentId) {
-          gpsLocationState.update(withEvent: event, cluster: parent)
-        } else {
-          gpsLocationState.update(withEvent: event, cluster: added)
-        }
-      }
-
-      // Save segment history
-      switch gpsLocationState.currentState.value {
-      case .place(let cluster, let begin, let _tripSummary):
-        arrival = (cluster.id, begin)
-        tripSummary = _tripSummary?.summary
-      case .trip(let begin, let from, let _dwellSummary):
-        departure = (from.id, begin)
-        dwellSummary = _dwellSummary?.summary
-      default:
-        break
-      }
-
-    case .gpsRoute(let point):
-      // Add point and tick activities to running trip monitor
-      gpsLocationState.tripMonitor.route.append(point)
-      if let activityRecords = tick.activityRecords {
-        gpsLocationState.tripMonitor.activities.append(contentsOf: activityRecords)
-      }
-
-    case .customEvent(let name, let date):
-      // Add event to events sketch
-      customEventsSketch.add(event: name, date: date)
-    }
-
-    // Update wifi locations with place merges and removals
-    let wifiLocationsMerges = placeMerges.map { merge in
-      return wifiLocations.merge(merge.updated, withId: merge.removed)
-    }
-    let wifiLocationsMergesMerged = SketchUpdate.merge(wifiLocationsMerges)
-    let wifiLocationsRemovals = placeRemovals.map { id in
-      return wifiLocations.remove(byAssociation: id)
-    }
-    let wifiLocationsRemovalsMerged = SketchUpdate.merge(wifiLocationsRemovals)
-
-    // Update wifi location state with place merges and removals
-    for merge in wifiLocationsMergesMerged.merged {
-      wifiLocationState.handle(merged: merge)
-    }
-    for removed in wifiLocationsMergesMerged.removed {
-      wifiLocationState.handle(removed: removed)
-    }
-    for merge in wifiLocationsRemovalsMerged.merged {
-      wifiLocationState.handle(merged: merge)
-    }
-    for removed in wifiLocationsRemovalsMerged.removed {
-      wifiLocationState.handle(removed: removed)
-    }
-
-    // Manually "trigger" a wifi visit event
-    if let wifiVisit = wifiVisits.update(withRecord: tick.wifiRecord) {
-
-      switch wifiVisit.action {
-      case .arrive:
-
-        // Convert wifi arrival event to gps arrival event
-        // TODO: Make helper methods for getting a cluster from wifiVisit and other similar verbose lookups
-        if gpsVisits.enabledVariable.value,
-           let wifiLocation = wifiLocations.find(byBSSID: wifiVisit.bssid),
-           let wifiLocationClusterId = wifiLocation.clusterId,
-           let wifiLocationCluster = clustersSketch.find(byId: wifiLocationClusterId) {
-          let event = GPSVisitEvent.from(wifiVisitEvent: wifiVisit, cluster: wifiLocationCluster)
-          gpsLocationState.update(withEvent: event, cluster: wifiLocationCluster)
-        }
-
-        // Update wifi pairs
-        let wifiLocationsPairing = wifiLocations.pair(records: wifiVisits.detectedPair)
-
-        // Update wifi location state with pairing merges and removals
-        for merge in wifiLocationsPairing.merged {
-          wifiLocationState.handle(merged: merge)
-          placeMerges.append((merge.updated.id, merge.removed.id))
-        }
-        for removed in wifiLocationsPairing.removed {
-          wifiLocationState.handle(removed: removed)
-          // NOTE: Intentionally omitting removals here
-        }
-
-        // Update wifi locations
-        let wifiLocationsUpdate = wifiLocations.add(event: wifiVisit)
-
-        // Update wifi location state with wifi location merges and removals
-        for merge in wifiLocationsUpdate.merged {
-          wifiLocationState.handle(merged: merge)
-          placeMerges.append((merge.updated.id, merge.removed.id))
-        }
-        for removed in wifiLocationsUpdate.removed {
-          wifiLocationState.handle(removed: removed)
-          placeRemovals.append(removed.id)
-        }
-
-        // Update wifi locations with known cluster id from gps locations
-        if case .place(let known, _, _) = gpsLocationState.currentState.value,
-           let wifiRecord = tick.wifiRecord {
-          let wifiLocationsAssociation = wifiLocations.add(clusterId: known.id, record: wifiRecord)
-
-          // Update wifi location state with the association merges and removals
-          for merge in wifiLocationsAssociation.merged {
-            wifiLocationState.handle(merged: merge)
-            placeMerges.append((merge.updated.id, merge.removed.id))
-
-          }
-          for removed in wifiLocationsAssociation.removed {
-            wifiLocationState.handle(removed: removed)
-            placeRemovals.append(removed.id)
-          }
-        }
-
-      case .depart:
-        break
-      }
-
-      if let wifiLocation = wifiLocations.find(byBSSID: wifiVisit.bssid) {
-        wifiLocationState.update(withEvent: wifiVisit, onWifi: wifiLocation)
-      }
-
-      // Save segment history
-      if !gpsVisits.enabledVariable.value {
-        switch wifiLocationState.currentState.value {
-        case .place(let location, let begin, let _tripSummary):
-          arrival = (location.id, begin)
-          tripSummary = _tripSummary?.summary
-        case .trip(let begin, let from, let _dwellSummary):
-          departure = (from.id, begin)
-          dwellSummary = _dwellSummary?.summary
-        default:
-          break
-        }
-      }
-    }
-
-    // Handle downstream sketch merges
-    placeMerges.forEach { merge in
-      labelsSketch.merge(merge.updated, withId: merge.removed)
-      checkInSketch.merge(merge.updated, withId: merge.removed)
-      checkOutSketch.merge(merge.updated, withId: merge.removed)
-      weekDaySketch.merge(merge.updated, withId: merge.removed)
-      dwellTimesSketch.merge(merge.updated, withId: merge.removed)
-      occurrencesSketch.merge(merge.updated, withId: merge.removed)
-      homeCyclesSketch.merge(merge.updated, withId: merge.removed)
-      workCyclesSketch.merge(merge.updated, withId: merge.removed)
-    }
-    let transitionsMerges = placeMerges.map { merge in
-      return transitionsSketch.merge(merge.updated, withId: merge.removed)
-    }
-    SketchUpdate.merge(transitionsMerges).merged.forEach { merge in
-      durationsSketch.merge(merge.updated.id, withId: merge.removed.id)
-    }
-
-    // Handle downstream sketch removals
-    placeRemovals.forEach { id in
-      labelsSketch.remove(byAssociation: id)
-      checkInSketch.remove(byAssociation: id)
-      checkOutSketch.remove(byAssociation: id)
-      weekDaySketch.remove(byAssociation: id)
-      dwellTimesSketch.remove(byAssociation: id)
-      occurrencesSketch.remove(byAssociation: id)
-      homeCyclesSketch.remove(byAssociation: id)
-      workCyclesSketch.remove(byAssociation: id)
-    }
-    let transitionsRemovals = placeRemovals.map { id in
-      return transitionsSketch.remove(id)
-    }
-    SketchUpdate.merge(transitionsRemovals).removed.forEach { transition in
-      durationsSketch.remove(byAssociation: transition.id)
-    }
-
-    // Update sketches based on a departure
-    if let departure = departure {
-
-      // Update checkout occurrences
-      checkOutSketch.add(OccurrencesInput(id: departure.id, date: departure.date, type: .checkouts))
-    }
-
-    // Update sketches based on a dwell summary
-    if let dwellSummary = dwellSummary {
-
-      // Update dwell time durations
-      dwellTimesSketch.add(DurationsInput(id: dwellSummary.placeId, duration: dwellSummary.duration, type: .dwelltimes))
-
-      // Update daily occurrences
-      // TODO: Move somewhere?
-      let upper = Int(dwellSummary.duration / 300.0) > 0 ? Int(dwellSummary.duration / 300.0) : 0
-      let every5Minutes = 0..<upper
-      every5Minutes.forEach { fiveMinutes in
-        let date = dwellSummary.beginTimestamp.addingTimeInterval(TimeInterval(300 * fiveMinutes))
-        let input = OccurrencesInput(id: dwellSummary.placeId, date: date, type: .occurrences)
-        occurrencesSketch.add(input)
-      }
-    }
-
-    // Update sketches based on an arrival
-    if let arrival = arrival {
-
-      // Update weekday occurrences
-      weekDaySketch.add(OccurrencesInput(id: arrival.id, date: arrival.date, type: .weekdays))
-
-      // Update check-in occurrences
-      checkInSketch.add(OccurrencesInput(id: arrival.id, date: arrival.date, type: .checkins))
-    }
-
-    // Update sketches based on a trip summary
-    if let tripSummary = tripSummary {
-
-      // Add the new transition
-      let transitionsAdditions = transitionsSketch.add(TransitionsInput(leftId: tripSummary.leftId,
-                                                                        rightId: tripSummary.rightId,
-                                                                        value: tripSummary.dwellDuration ?? 0,
-                                                                        between: tripSummary.tripDuration,
-                                                                        created: tripSummary.rightStart))
-
-      // Update pre-transition duration sketch from trip summary
-      if tripSummary.dwellDuration != nil {
-        transitionsAdditions.merged.forEach { merge in
-          durationsSketch.merge(merge.updated.id, withId: merge.removed.id)
-        }
-        transitionsAdditions.removed.forEach { transition in
-          durationsSketch.remove(byAssociation: transition.id)
-        }
-        transitionsAdditions.added.forEach { transition in
-          durationsSketch.add(DurationsInput(id: transition.id, duration: transition.value, type: .durations))
-        }
-      }
-
-      // Update cycles
-      homeCyclesSketch.add(tripSummary)
-      workCyclesSketch.add(tripSummary)
-    }
-
-    if let batteryState = tick.batteryState, case .charging = batteryState.value.0 {
-      chargingSketch.add(TemporalInput(id: "charging", date: tick.created))
+      self.uploadStreamData(completion: completion)
     }
   }
 
@@ -561,107 +256,10 @@ public class SetSDK {
 
     // Load gps route manager
     gpsRouteManager = GPSRouteManager(trigger: trigger)
-
-    // Load active wifi visits
-    wifiVisits = WifiVisits(wifiRecords: storage?.retrieveObject(forKey: Storage.Keys.wifiRecords))
-
-    // Create location states
-    let gpsState: GPSLocationState.State? = storage?.retrieveObject(forKey: Storage.Keys.gpsLocationState)
-    gpsLocationState = GPSLocationState(state: gpsState, routeProvider: gpsRouteManager)
-    let wifiState: WifiLocationState.WifiState? = storage?.retrieveObject(forKey: Storage.Keys.wifiLocationState)
-    wifiLocationState = WifiLocationState(state: wifiState)
-
-    // Create sketches
-    let clusters: Set<Cluster> = storage?.retrieveObject(forKey: Storage.Keys.clusters) ?? []
-    clustersSketch = Clusters(clusters: clusters)
-
-    let wifiLocationsData: Set<WifiLocation>? = storage?.retrieveObject(forKey: Storage.Keys.wifiLocations)
-    wifiLocations = WifiLocations(wifiLocations: wifiLocationsData)
-
-    let labels: Set<Label>? = storage?.retrieveObject(forKey: Storage.Keys.labels)
-    labelsSketch = Labels(labels: labels)
-
-    let transitions: Set<Transition>? = storage?.retrieveObject(forKey: Storage.Keys.transitions)
-    transitionsSketch = Transitions(transitions: transitions)
-
-    let occurrencesHists: Set<Histogram>? = storage?.retrieveObject(forKey: Storage.Keys.occurrencesHistograms)
-    occurrencesSketch = Occurrences(histograms: occurrencesHists, type: .occurrences, basis: .day)
-
-    let weekDayHists: Set<Histogram>? = storage?.retrieveObject(forKey: Storage.Keys.weekDayHistograms)
-    weekDaySketch = Occurrences(histograms: weekDayHists, type: .weekdays, basis: .weekday)
-
-    let checkInHists: Set<Histogram>? = storage?.retrieveObject(forKey: Storage.Keys.checkInHistograms)
-    checkInSketch = Occurrences(histograms: checkInHists, type: .checkins, basis: .day)
-
-    let checkOutHists: Set<Histogram>? = storage?.retrieveObject(forKey: Storage.Keys.checkOutHistograms)
-    checkOutSketch = Occurrences(histograms: checkOutHists, type: .checkouts, basis: .day)
-
-    let durationsHists: Set<Histogram>? = storage?.retrieveObject(forKey: Storage.Keys.durationsHistograms)
-    durationsSketch = Durations(histograms: durationsHists, type: .durations)
-
-    let dwellTimesHists: Set<Histogram>? = storage?.retrieveObject(forKey: Storage.Keys.dwellTimesHistograms)
-    dwellTimesSketch = Durations(histograms: dwellTimesHists, type: .dwelltimes)
-
-    let customEventsHists: Set<Histogram>? = storage?.retrieveObject(forKey: Storage.Keys.customEventsHistograms)
-    customEventsSketch = CustomEvents(histograms: customEventsHists)
-
-    let chargingSketchHists: [String: CircularHistogram]? = storage?.retrieveObject(forKey: Storage.Keys.chargingSketch)
-    chargingSketch = TemporalHistograms(histograms: chargingSketchHists, basis: .day)
-
-    // Create cycles
-    let homeLabel: String? = labelsSketch.find(byText: "home").first.flatMap { $0.association }
-    let workLabel: String? = labelsSketch.find(byText: "work").first.flatMap { $0.association }
-    let homeCycles: Set<Cycle>? = storage?.retrieveObject(forKey: Storage.Keys.homeCycles)
-    let workCycles: Set<Cycle>? = storage?.retrieveObject(forKey: Storage.Keys.workCycles)
-    homeCyclesSketch = Cycles(cycles: homeCycles, initialAssociation: homeLabel)
-    workCyclesSketch = Cycles(cycles: workCycles, initialAssociation: workLabel)
-
-    // Create feature state
-    featureManager = FeatureManager()
-
-    // Create context manager
-    contextManager = ContextManager()
   }
 
   private func saveComponents() {
-    // Save clusters
-    try? storage?.store(object: clustersSketch.clusters, withKey: Storage.Keys.clusters)
 
-    // Save wifi locations
-    try? storage?.store(object: wifiLocations.wifiLocations, withKey: Storage.Keys.wifiLocations)
-
-    // Save labels
-    try? storage?.store(object: labelsSketch.labels, withKey: Storage.Keys.labels)
-
-    // Save transitions
-    try? storage?.store(object: transitionsSketch.transitions, withKey: Storage.Keys.transitions)
-
-    // Save histograms
-    try? storage?.store(object: occurrencesSketch.histograms, withKey: Storage.Keys.occurrencesHistograms)
-    try? storage?.store(object: weekDaySketch.histograms, withKey: Storage.Keys.weekDayHistograms)
-    try? storage?.store(object: checkInSketch.histograms, withKey: Storage.Keys.checkInHistograms)
-    try? storage?.store(object: checkOutSketch.histograms, withKey: Storage.Keys.checkOutHistograms)
-    try? storage?.store(object: durationsSketch.histograms, withKey: Storage.Keys.durationsHistograms)
-    try? storage?.store(object: dwellTimesSketch.histograms, withKey: Storage.Keys.dwellTimesHistograms)
-    try? storage?.store(object: customEventsSketch.histograms, withKey: Storage.Keys.customEventsHistograms)
-    try? storage?.store(object: chargingSketch.histograms, withKey: Storage.Keys.chargingSketch)
-
-    // Save cycles
-    try? storage?.store(object: homeCyclesSketch.cycles, withKey: Storage.Keys.homeCycles)
-    try? storage?.store(object: workCyclesSketch.cycles, withKey: Storage.Keys.workCycles)
-
-    // Save context handlers
-    let contextHandlers = contextManager.handlers.map { $1 }
-    try? storage?.store(object: contextHandlers, withKey: Storage.Keys.contextHandlers)
-
-    // Save wifi visits records
-    try? storage?.store(object: wifiVisits.records, withKey: Storage.Keys.wifiRecords)
-
-    // Save gps location state
-    try? storage?.store(object: gpsLocationState.currentState.value, withKey: Storage.Keys.gpsLocationState)
-
-    // Save wifi location state
-    try? storage?.store(object: wifiLocationState.currentState.value, withKey: Storage.Keys.wifiLocationState)
   }
 
   private func setupRealtimeListeners() {
@@ -732,7 +330,6 @@ public class SetSDK {
 
   private func deleteQueueData() {
     contextEventQueue?.clear()
-    syncer?.queue.clear()
     streamPersister?.queue.clear()
   }
 

@@ -5,7 +5,7 @@ internal enum ContextHandlerType: String, Codable, Equatable {
   case any
 }
 
-internal struct ContextHandler: Sketchable, Codable {
+internal struct ContextHandler: Codable {
 
   static func ==(lhs: ContextHandler, rhs: ContextHandler) -> Bool {
     return lhs.id == rhs.id
