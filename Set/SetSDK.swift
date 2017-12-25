@@ -37,8 +37,23 @@ public class SetSDK {
   internal var contextEventQueue: PersistentQueue<ContextEvent>?
   internal var streamPersister: StreamPersister?
 
-  internal let deviceToken: Variable<String?> = Variable(nil)
-  internal let userName: Variable<String?> = Variable(nil)
+  internal var deviceToken: String? {
+    didSet {
+      guard let token = deviceToken else {
+        return
+      }
+      update(deviceToken: token)
+    }
+  }
+
+  internal var userName: String? {
+    didSet {
+      guard let userName = userName else {
+        return
+      }
+      update(userName: userName)
+    }
+  }
 
   internal var disposeBag = DisposeBag()
 
@@ -51,9 +66,6 @@ public class SetSDK {
 
   internal var state = State.stopped
   internal var lastTrigger = Date.distantPast
-
-  // Dashboard helpers
-  internal let updateDash: Variable<Void> = Variable(())
 
   internal var context: JSContext?
 
@@ -174,7 +186,7 @@ public class SetSDK {
   }
 
   internal func registeredForPushNotifications(withToken token: String) {
-    deviceToken.value = token
+    deviceToken = token
   }
 
   internal func trigger(tickType type: TickType, completion: @escaping () -> Void = {}) {
@@ -212,9 +224,6 @@ public class SetSDK {
       .forEach { _ = runtime?.invokeMethod("updateWith", withArguments: [$0]) }
 
     complete(.clear)
-
-    // Notify Dashboard of update
-    updateDash.value = ()
 
     // Save
     self.saveComponents()
@@ -263,27 +272,6 @@ public class SetSDK {
   }
 
   private func setupRealtimeListeners() {
-
-    // Send device token changes to the server
-    deviceToken.asObservable()
-      .subscribe(onNext: { [weak self] token in
-        guard let `self` = self, let token = token else {
-          return
-        }
-        self.update(deviceToken: token)
-      })
-      .disposed(by: disposeBag)
-
-    // Send user name changes to the server
-    userName.asObservable()
-      .subscribe(onNext: { [weak self] userName in
-        guard let `self` = self, let userName = userName else {
-          return
-        }
-        self.update(userName: userName)
-      })
-      .disposed(by: disposeBag)
-
     // Add application state listeners
     NotificationCenter.default.addObserver(self,
                                            selector:#selector(applicationDidBecomeActive(_:)),
