@@ -4,11 +4,6 @@ internal final class GPSVisits: NSObject, Trigger {
 
   let trigger: (TickType, @escaping () -> Void) -> Void
 
-  lazy private(set) var enabled: Observable<Bool> = self.enabledVariable
-    .asObservable()
-    .distinctUntilChanged()
-  let enabledVariable = Variable(false)
-
   private let locationManager = CLLocationManager()
 
   init(trigger: @escaping (TickType, @escaping () -> Void) -> Void) {
@@ -24,7 +19,6 @@ internal final class GPSVisits: NSObject, Trigger {
 
   func stop() {
     locationManager.stopMonitoringVisits()
-    enabledVariable.value = false
   }
 
   fileprivate func handleAuthorizationStatus(_ status: CLAuthorizationStatus? = nil) {
@@ -33,10 +27,8 @@ internal final class GPSVisits: NSObject, Trigger {
     case .authorizedAlways:
       locationManager.allowsBackgroundLocationUpdates = true
       locationManager.startMonitoringVisits()
-      enabledVariable.value = true
     default:
       locationManager.stopMonitoringVisits()
-      enabledVariable.value = false
     }
   }
 }
