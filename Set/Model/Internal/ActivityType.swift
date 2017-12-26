@@ -1,3 +1,5 @@
+import Foundation
+
 internal enum ActivityType: Int, Codable {
   case unknown = -1
   case stationary = 0

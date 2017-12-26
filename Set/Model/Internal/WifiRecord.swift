@@ -1,3 +1,5 @@
+import Foundation
+
 internal struct WifiRecord: Codable {
   let bssid: String
   let ssid: String

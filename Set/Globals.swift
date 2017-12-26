@@ -29,9 +29,6 @@ internal func getNow() -> Date {
 
 internal struct Globals {
 
-  static let mainAsyncScheduler = MainScheduler.asyncInstance
-  static let backgroundWorkScheduler = ConcurrentDispatchQueueScheduler(queue: DispatchQueue(label: "SetBackgroundWork"))
-
   static let dateFormatter: DateFormatter = {
     let formatter = DateFormatter()
     formatter.dateStyle = .short

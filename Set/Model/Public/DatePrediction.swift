@@ -1,3 +1,5 @@
+import Foundation
+
 public struct DatePrediction: Codable {
   public let date: Date
   public var confidence: Double

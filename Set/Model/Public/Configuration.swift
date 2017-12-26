@@ -1,3 +1,5 @@
+import Foundation
+
 public struct Configuration {
   public let clientId: String
   public let clientSecret: String

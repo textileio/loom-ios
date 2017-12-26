@@ -1,3 +1,5 @@
+import Foundation
+
 public enum Bounds {
   case unknown
   case past(start: Date, end: Date)

@@ -119,7 +119,7 @@ internal final class SetAPIClient {
   }
 
   func getStreamData(start: Date, stop: Date, types: StreamType..., completion: @escaping (StreamRequest?, Error?) -> Void) {
-    configuration.network.request(.getStreamData(clientId: configuration.clientId, userId: configuration.userId, start: start, stop: stop, types: types)) { data, response, error in
+    configuration.network.request(.getStreamData(clientId: configuration.clientId, userId: configuration.userId, start: start, stop: stop, types: types)) { data, _, error in
       if let error = error {
         completion(nil, error)
         return

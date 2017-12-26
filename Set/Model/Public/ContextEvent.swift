@@ -1,3 +1,5 @@
+import Foundation
+
 public struct ContextEvent {
   internal let id: String
   public let type: EventType
