@@ -9,8 +9,6 @@ internal final class HistoricalTickGenerator: TickGenerator {
 
   var request = StreamRequest()
 
-  private let disposeBag = DisposeBag()
-
   init(instance: SetSDK = SetSDK.instance, start: Date, end: Date, wifiOnly: Bool = false) {
     self.instance = instance
     self.start = start
@@ -23,12 +21,10 @@ internal final class HistoricalTickGenerator: TickGenerator {
   }
 
   func query() {
-    instance.apiClient.getStreamData(start: start, stop: end, types: .tick)
-      .subscribe(onNext: { [weak self] request in
-        self?.request = request
-        self?.play(from: 0)
-      })
-      .disposed(by: disposeBag)
+    instance.apiClient.getStreamData(start: start, stop: end, types: .tick) { request, error in
+      self.request = request ?? StreamRequest()
+      self.play(from: 0)
+    }
   }
 
   func play(from: Int) {

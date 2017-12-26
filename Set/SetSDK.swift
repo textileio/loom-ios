@@ -55,8 +55,6 @@ public class SetSDK {
     }
   }
 
-  internal var disposeBag = DisposeBag()
-
   internal let notifier = Notifier()
 
   internal lazy var tickGenerator: TickGenerator = ProductionTickGenerator(instance: self)
@@ -119,49 +117,48 @@ public class SetSDK {
     }
 
     let clientToken = TokenData.instance.tokenForScope(.client)
-    let clientRegistration: Observable<Token>
+    let clientRegistration: (@escaping (Token?, Error?) -> Void) -> Void
     if clientToken?.isValidForSubjectId(configuration.clientId) == true {
-      clientRegistration = Observable.just(clientToken!)
+      clientRegistration = { completion in
+        completion(clientToken!, nil)
+      }
     } else {
-      clientRegistration = apiClient.registerClient()
+      clientRegistration = apiClient.registerClient
     }
 
     let userToken = TokenData.instance.tokenForScope(.user)
-    let userRegistration: Observable<Token>
+    let userRegistration: (@escaping (Token?, Error?) -> Void) -> Void
     if userToken?.isValidForSubjectId(configuration.userId) == true {
-      userRegistration = Observable.just(userToken!)
+      userRegistration = { completion in
+        completion(userToken!, nil)
+      }
     } else {
-      userRegistration = apiClient.registerUser()
+      userRegistration = apiClient.registerUser
     }
 
-    let serverRegistration = clientRegistration
-      .flatMap { _ in
-        return userRegistration
-      }
-      .map { _ in () }
+    // TODO: Deal with errors, including response code error
+//    if case NetworkError.statusCode(let response, _) = error,
+//      response?.statusCode == 401 || response?.statusCode == 403 || response?.statusCode == 404 {
+//      completion(.invalidAppToken)
+//    } else {
+//      completion(.internalError)
+//    }
+//    self?.state = .stopped
 
-    return serverRegistration
-      .subscribe(onNext: { [weak self] _ in
-        self?.buildJSComponents()
-        self?.buildSwiftComponents()
-        if self?.tickGenerator is ProductionTickGenerator {
-          self?.setupRealtimeListeners()
+    clientRegistration { _, error in
+      userRegistration { _, error in
+        self.buildJSComponents()
+        self.buildSwiftComponents()
+        if self.tickGenerator is ProductionTickGenerator {
+          self.setupRealtimeListeners()
         }
         DispatchQueue.main.async {
-          self?.state = .running
+          self.state = .running
           completion(nil)
-          self?.trigger(tickType: .customEvent(name: "sdk-launch", date: now))
+          self.trigger(tickType: .customEvent(name: "sdk-launch", date: now))
         }
-      }, onError: { [weak self] error in
-        if case NetworkError.statusCode(let response, _) = error,
-           response.statusCode == 401 || response.statusCode == 403 || response.statusCode == 404 {
-          completion(.invalidAppToken)
-        } else {
-          completion(.internalError)
-        }
-        self?.state = .stopped
-      })
-      .addDisposableTo(disposeBag)
+      }
+    }
   }
 
   /**
@@ -181,7 +178,6 @@ public class SetSDK {
     apiClient = nil
     userInfo = nil
     runtime = nil
-    disposeBag = DisposeBag()
     state = .stopped
   }
 

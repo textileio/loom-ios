@@ -10,14 +10,15 @@ internal extension SetSDK {
       completion()
       return
     }
-    self.apiClient.uploadContextEvents(events: contextEvents)
-      .subscribe(onNext: { [weak self] _ in
-        result?.1(.clear)
-        self?.uploadContextEvents(completion: completion)
-      }, onError: { _ in
+    apiClient.uploadContextEvents(events: contextEvents) { error in
+      // TODO: Get invalid response code handling in here
+      if error != nil {
         result?.1(.reEnqueue)
         completion()
-      })
-      .disposed(by: self.disposeBag)
+        return
+      }
+      result?.1(.clear)
+      self.uploadContextEvents(completion: completion)
+    }
   }
 }

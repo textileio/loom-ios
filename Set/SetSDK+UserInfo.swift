@@ -6,28 +6,20 @@ internal extension SetSDK {
     guard deviceToken != userInfo.deviceToken else {
       return
     }
-
-    apiClient.updateUserInfo(deviceToken: deviceToken)
-      .subscribe(onNext: { [weak self] _ in
-        guard let `self` = self else { return }
-        self.userInfo = self.userInfo.update(deviceToken: deviceToken)
-        try? self.storage?.store(object: self.userInfo, withKey: Storage.Keys.userInfo)
-      })
-      .disposed(by: disposeBag)
+    apiClient.updateUserInfo(deviceToken: deviceToken) { _ in
+      self.userInfo = self.userInfo.update(deviceToken: deviceToken)
+      try? self.storage?.store(object: self.userInfo, withKey: Storage.Keys.userInfo)
+    }
   }
 
   func update(userName: String) {
     guard userName != userInfo.userName else {
       return
     }
-
-    apiClient.updateUserInfo(userName: userName)
-      .subscribe(onNext: { [weak self] _ in
-        guard let `self` = self else { return }
-        self.userInfo = self.userInfo.update(userName: userName)
-        try? self.storage?.store(object: self.userInfo, withKey: Storage.Keys.userInfo)
-      })
-      .disposed(by: disposeBag)
+    apiClient.updateUserInfo(userName: userName) { _ in
+      self.userInfo = self.userInfo.update(userName: userName)
+      try? self.storage?.store(object: self.userInfo, withKey: Storage.Keys.userInfo)
+    }
   }
 
   func update(lastSeen: Date) {
