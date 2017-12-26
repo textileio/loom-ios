@@ -10,6 +10,14 @@ internal final class SetAPIClient {
     self.configuration.network.apiClient = self
   }
 
+  func registerClient(completion: (Token?, Error?) -> Void) {
+    // TODO: Implement this
+  }
+
+  func registerUser(completion: (Token, Error?) -> Void) {
+    // TODO: Implement this
+  }
+
   func registerClient() -> Observable<Token> {
     guard let bundleId = configuration.bundleId else {
       return Observable.error(SetError.missingBundleId)
@@ -44,6 +52,55 @@ internal final class SetAPIClient {
     return configuration.network.request(.updateUserInfo(clientId: configuration.clientId, userId: configuration.userId, deviceToken: deviceToken, userName: userName))
       .filterSuccessfulStatusCodes()
       .map { _ in return }
+  }
+
+  func refreshToken(_ token: Token, forScope scope: TokenScope, completion: @escaping (Token?, Error?) -> Void) {
+    configuration.network.request(.refreshToken(expiredToken: token.accessToken, refreshToken: token.refreshToken)) { data, response, error in
+      if let error = error {
+        completion(nil, error)
+        return
+      }
+      // 401, the refresh token was no good
+      if response?.statusCode == 401 {
+        switch scope {
+        case .client:
+          self.registerClient(completion: completion)
+          return
+        case .user:
+          self.registerUser(completion: completion)
+          return
+        case .none:
+          completion(nil, nil)
+          return
+        }
+      }
+      guard
+        let jsonData = data,
+        let json = try? JSONSerialization.jsonObject(with: jsonData, options: .allowFragments),
+        let dict = json as? [String : Any],
+        let accessToken = dict["access_token"] as? String,
+        let expiresAt = dict["expires_at"] as? Double,
+        let refreshToken = dict["refresh_token"] as? String,
+        let refreshExpiresAt = dict["refresh_expires_at"] as? Double,
+        let subjectId = dict["subject_id"] as? String
+      else {
+        completion(nil, NetworkError.jsonMapping(response: response, data: data))
+      }
+      let token = Token(
+        accessToken: accessToken,
+        accessTokenExpiration: Date(timeIntervalSince1970: expiresAt),
+        refreshToken: refreshToken,
+        refreshTokenExpiration: Date(timeIntervalSince1970: refreshExpiresAt),
+        subjectId: subjectId,
+        scope: scope
+      )
+      do {
+        try TokenData.instance.set(token: token)
+        completion(token, nil)
+      } catch {
+        completion(nil, error)
+      }
+    }
   }
 
   func refreshToken(_ token: Token, forScope scope: TokenScope) -> Observable<Token> {
