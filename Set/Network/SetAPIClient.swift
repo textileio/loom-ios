@@ -1,6 +1,12 @@
 import CoreLocation
 import CoreMotion
 
+extension HTTPURLResponse {
+  var successfulResponseCode: Bool {
+    return (200...399).contains(statusCode)
+  }
+}
+
 internal final class SetAPIClient {
 
   let configuration: Configuration

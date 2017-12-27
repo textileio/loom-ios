@@ -11,8 +11,12 @@ internal extension SetSDK {
       return
     }
     apiClient.uploadStreamData(data: data) { response, error in
-      // TODO: Get invalid response codes handled
       if error != nil {
+        result?.1(.reEnqueue)
+        completion()
+        return
+      }
+      if let response = response, !response.successfulResponseCode {
         result?.1(.reEnqueue)
         completion()
         return

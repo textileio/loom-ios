@@ -6,8 +6,10 @@ internal extension SetSDK {
     guard deviceToken != userInfo.deviceToken else {
       return
     }
-    apiClient.updateUserInfo(deviceToken: deviceToken) { _, response in
-      // TODO: Examine response code and error
+    apiClient.updateUserInfo(deviceToken: deviceToken) { response, error in
+      guard error == nil && response?.successfulResponseCode == true else {
+        return
+      }
       self.userInfo = self.userInfo.update(deviceToken: deviceToken)
       try? self.storage?.store(object: self.userInfo, withKey: Storage.Keys.userInfo)
     }
@@ -17,8 +19,10 @@ internal extension SetSDK {
     guard userName != userInfo.userName else {
       return
     }
-    apiClient.updateUserInfo(userName: userName) { _, response in
-      // TODO: Examine response code and error
+    apiClient.updateUserInfo(userName: userName) { response, error in
+      guard error == nil && response?.successfulResponseCode == true else {
+        return
+      }
       self.userInfo = self.userInfo.update(userName: userName)
       try? self.storage?.store(object: self.userInfo, withKey: Storage.Keys.userInfo)
     }

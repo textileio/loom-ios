@@ -134,23 +134,42 @@ public class SetSDK {
       userRegistration = apiClient.registerUser
     }
 
-    // TODO: Deal with errors, including response code error
-//    if case NetworkError.statusCode(let response, _) = error,
-//      response?.statusCode == 401 || response?.statusCode == 403 || response?.statusCode == 404 {
-//      completion(.invalidAppToken)
-//    } else {
-//      completion(.internalError)
-//    }
-//    self?.state = .stopped
-
     clientRegistration { _, response, error in
+      if let error = error {
+        DispatchQueue.main.async {
+          completion(.error(error: error))
+          self.state = .stopped
+        }
+        return
+      }
+      if let response = response, !response.successfulResponseCode {
+        DispatchQueue.main.async {
+          completion(.invalidAppToken)
+          self.state = .stopped
+        }
+        return
+      }
       userRegistration { _, response, error in
-        self.buildJSComponents()
-        self.buildSwiftComponents()
-        if self.tickGenerator is ProductionTickGenerator {
-          self.setupRealtimeListeners()
+        if let error = error {
+          DispatchQueue.main.async {
+            completion(.error(error: error))
+            self.state = .stopped
+          }
+          return
+        }
+        if let response = response, !response.successfulResponseCode {
+          DispatchQueue.main.async {
+            completion(.invalidAppToken)
+            self.state = .stopped
+          }
+          return
         }
         DispatchQueue.main.async {
+          self.buildJSComponents()
+          self.buildSwiftComponents()
+          if self.tickGenerator is ProductionTickGenerator {
+            self.setupRealtimeListeners()
+          }
           self.state = .running
           completion(nil)
           self.trigger(tickType: .customEvent(name: "sdk-launch", date: now))

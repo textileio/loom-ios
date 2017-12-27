@@ -1,11 +1,5 @@
 import Foundation
 
-//if (200...399).contains(responseAndData.0.statusCode) {
-//  return responseAndData
-//} else {
-//  throw NetworkError.statusCode(response: responseAndData.0, data: responseAndData.1)
-//}
-
 internal enum NetworkError: Error {
   case statusCode(response: HTTPURLResponse?, data: Data?)
   case jsonMapping(response: HTTPURLResponse?, data: Data?)

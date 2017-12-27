@@ -21,7 +21,7 @@ internal final class HistoricalTickGenerator: TickGenerator {
   }
 
   func query() {
-    instance.apiClient.getStreamData(start: start, stop: end, types: .tick) { request, response, error in
+    instance.apiClient.getStreamData(start: start, stop: end, types: .tick) { request, _, _ in
       self.request = request ?? StreamRequest()
       self.play(from: 0)
     }
