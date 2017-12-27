@@ -34,7 +34,6 @@ public class SetSDK {
   internal var gpsRouteManager: GPSRouteManager!
 
   internal var storage: Storage?
-  internal var contextEventQueue: PersistentQueue<ContextEvent>?
   internal var streamPersister: StreamPersister?
 
   internal var deviceToken: String? {
@@ -108,7 +107,6 @@ public class SetSDK {
     TokenData.initialize(storage: storage)
 
     if syncToServer {
-      contextEventQueue = PersistentQueue<ContextEvent>(scope: configuration.storageScope, name: "contextEvents")
       streamPersister = StreamPersister(queue: PersistentQueue<StreamData>(scope: configuration.storageScope, name: "streamData"))
     }
 
@@ -172,7 +170,6 @@ public class SetSDK {
   public func shutDown() {
     gpsVisits.stop()
     gpsRouteManager.stop()
-    contextEventQueue = nil
     streamPersister = nil
     configuration = nil
     apiClient = nil
@@ -231,10 +228,8 @@ public class SetSDK {
     }
     self.lastTrigger = now
 
-    // Send any pending context events to server
-    self.uploadContextEvents {
-      self.uploadStreamData(completion: completion)
-    }
+    // Send any pending stream data to server
+    self.uploadStreamData(completion: completion)
   }
 
   private func buildJSComponents() {
@@ -291,7 +286,6 @@ public class SetSDK {
   }
 
   private func deleteQueueData() {
-    contextEventQueue?.clear()
     streamPersister?.queue.clear()
   }
 

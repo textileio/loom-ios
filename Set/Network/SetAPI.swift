@@ -6,7 +6,6 @@ internal enum SetAPI {
   case createUser(clientId: String)
   case updateUserInfo(clientId: String, userId: String, deviceToken: String?, userName: String?)
   case refreshToken(expiredToken: String, refreshToken: String)
-  case uploadContextEvents(clientId: String, userId: String, eventsJSON: [[String : Any]])
   case getStreamData(clientId: String, userId: String, start: Date, stop: Date, types: [StreamType])
   case uploadStreamData(clientId: String, userId: String, dataJSON: [[String : Any]])
 }
@@ -32,8 +31,6 @@ extension SetAPI {
       return "/applications/\(clientId)/users/\(userId)/userInfo"
     case .refreshToken:
       return "/auth/access_token"
-    case .uploadContextEvents(let clientId, let userId, _):
-      return "/applications/\(clientId)/users/\(userId)/recipes/events"
     case .getStreamData(let clientId, let userId, _, _, _):
       return "/applications/\(clientId)/users/\(userId)/stream"
     case .uploadStreamData(let clientId, let userId, _):
@@ -43,7 +40,7 @@ extension SetAPI {
 
   var method: HTTPMethod {
     switch self {
-    case .registerUser, .updateUserInfo, .uploadContextEvents, .uploadStreamData:
+    case .registerUser, .updateUserInfo, .uploadStreamData:
       return .put
     case .registerClient, .createUser, .refreshToken:
       return .post
@@ -80,10 +77,6 @@ extension SetAPI {
         "access_token" : expiredToken,
         "refresh_token": refreshToken
       ]
-    case .uploadContextEvents(_, _, let eventsJSON):
-      return [
-        "events": eventsJSON
-      ]
     case .getStreamData(_, _, let start, let stop, let types):
       return [
         "start": start.milliseconds,
@@ -114,7 +107,7 @@ extension SetAPI {
       return .none
     case .registerUser, .createUser:
       return .client
-    case .updateUserInfo, .uploadContextEvents, .uploadStreamData, .getStreamData:
+    case .updateUserInfo, .uploadStreamData, .getStreamData:
       return .user
     default:
       return .none

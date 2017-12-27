@@ -74,13 +74,6 @@ internal final class SetAPIClient {
     }
   }
 
-  func uploadContextEvents(events: [ContextEvent], completion: @escaping (HTTPURLResponse?, Error?) -> Void) {
-    let eventsJSON = events.map { $0.toJSON() }
-    configuration.network.request(.uploadContextEvents(clientId: configuration.clientId, userId: configuration.userId, eventsJSON: eventsJSON)) { _, response, error in
-      completion(response, error)
-    }
-  }
-
   func uploadStreamData(data: [StreamData], completion: @escaping (HTTPURLResponse?, Error?) -> Void) {
     let dataJSON = data.map { $0.toJSON() }
     configuration.network.request(.uploadStreamData(clientId: configuration.clientId, userId: configuration.userId, dataJSON: dataJSON)) { _, response, error in
