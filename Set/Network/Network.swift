@@ -61,9 +61,9 @@ internal final class Network {
         }
       }
     }
-    authenticateEndpoint(target) { error in
+    authenticateEndpoint(target) { response, error in
       if let error = error {
-        completion(nil, nil, error)
+        completion(nil, response, error)
         return
       }
       actualRequest { data, response, error in
@@ -81,12 +81,12 @@ internal final class Network {
             return
           }
           if target.tokenScope == .client {
-            self.apiClient.registerClient { _, _ in
+            self.apiClient.registerClient { _, _, _ in
               self.request(target, isRetry: true, completion: completion)
             }
             return
           } else if target.tokenScope == .user {
-            self.apiClient.registerUser { _, _ in
+            self.apiClient.registerUser { _, _, _ in
               self.request(target, isRetry: true, completion: completion)
             }
             return
@@ -148,25 +148,25 @@ internal final class Network {
     return request
   }
 
-  private func authenticateEndpoint(_ endpoint: SetAPI, completion: @escaping (Error?) -> Void) {
+  private func authenticateEndpoint(_ endpoint: SetAPI, completion: @escaping (HTTPURLResponse?, Error?) -> Void) {
     let tokenScope = endpoint.tokenScope
     if case .none = tokenScope {
       // We don't need a token, just let things proceed
-      completion(nil)
+      completion(nil, nil)
       return
     }
     let token = TokenData.instance.tokenForScope(tokenScope)
     if let subjectId = apiClient.configuration.subjectId(forTokenScope: tokenScope), token?.isValidForSubjectId(subjectId) == true {
       // We already have a valid token
-      completion(nil)
+      completion(nil, nil)
       return
     }
-    tokenRequest(refreshingToken: token, withScope: tokenScope) { _, error in
-      completion(error)
+    tokenRequest(refreshingToken: token, withScope: tokenScope) { _, response, error in
+      completion(response, error)
     }
   }
 
-  private func tokenRequest(refreshingToken token: Token?, withScope tokenScope: TokenScope, completion: @escaping (Token?, Error?) -> Void) {
+  private func tokenRequest(refreshingToken token: Token?, withScope tokenScope: TokenScope, completion: @escaping (Token?, HTTPURLResponse?, Error?) -> Void) {
     if let token = token {
       apiClient.refreshToken(token, forScope: tokenScope, completion: completion)
     } else {
@@ -176,7 +176,7 @@ internal final class Network {
       case .user:
         return apiClient.registerUser(completion: completion)
       case .none:
-        completion(nil, nil) // This can't happen
+        completion(nil, nil, nil) // This can't happen
       }
     }
   }

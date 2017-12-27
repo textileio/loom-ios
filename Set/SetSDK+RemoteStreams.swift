@@ -10,7 +10,7 @@ internal extension SetSDK {
       completion()
       return
     }
-    apiClient.uploadStreamData(data: data) { error in
+    apiClient.uploadStreamData(data: data) { response, error in
       // TODO: Get invalid response codes handled
       if error != nil {
         result?.1(.reEnqueue)

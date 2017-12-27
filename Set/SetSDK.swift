@@ -117,20 +117,20 @@ public class SetSDK {
     }
 
     let clientToken = TokenData.instance.tokenForScope(.client)
-    let clientRegistration: (@escaping (Token?, Error?) -> Void) -> Void
+    let clientRegistration: (@escaping (Token?, HTTPURLResponse?, Error?) -> Void) -> Void
     if clientToken?.isValidForSubjectId(configuration.clientId) == true {
       clientRegistration = { completion in
-        completion(clientToken!, nil)
+        completion(clientToken!, nil, nil)
       }
     } else {
       clientRegistration = apiClient.registerClient
     }
 
     let userToken = TokenData.instance.tokenForScope(.user)
-    let userRegistration: (@escaping (Token?, Error?) -> Void) -> Void
+    let userRegistration: (@escaping (Token?, HTTPURLResponse?, Error?) -> Void) -> Void
     if userToken?.isValidForSubjectId(configuration.userId) == true {
       userRegistration = { completion in
-        completion(userToken!, nil)
+        completion(userToken!, nil, nil)
       }
     } else {
       userRegistration = apiClient.registerUser
@@ -145,8 +145,8 @@ public class SetSDK {
 //    }
 //    self?.state = .stopped
 
-    clientRegistration { _, error in
-      userRegistration { _, error in
+    clientRegistration { _, response, error in
+      userRegistration { _, response, error in
         self.buildJSComponents()
         self.buildSwiftComponents()
         if self.tickGenerator is ProductionTickGenerator {

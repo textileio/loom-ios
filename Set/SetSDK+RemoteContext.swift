@@ -10,7 +10,7 @@ internal extension SetSDK {
       completion()
       return
     }
-    apiClient.uploadContextEvents(events: contextEvents) { error in
+    apiClient.uploadContextEvents(events: contextEvents) { response, error in
       // TODO: Get invalid response code handling in here
       if error != nil {
         result?.1(.reEnqueue)
