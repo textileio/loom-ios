@@ -11,14 +11,7 @@ internal final class GPSVisits: NSObject, Trigger {
     super.init()
     locationManager.delegate = self
     locationManager.pausesLocationUpdatesAutomatically = false
-  }
-
-  func start() {
     handleAuthorizationStatus()
-  }
-
-  func stop() {
-    locationManager.stopMonitoringVisits()
   }
 
   fileprivate func handleAuthorizationStatus(_ status: CLAuthorizationStatus? = nil) {

@@ -9,6 +9,12 @@ public class SetSDK {
     case running
   }
 
+  internal enum AuthorizationState {
+    case unauthorized
+    case authorizing
+    case authorized
+  }
+
   internal static let triggerMinInterval: TimeInterval = 1.0
   internal static let touchInterval: TimeInterval = 3600.0
   internal static let internalEvents: [String] = ["sdk-launch", "app-active", "app-inactive"]
@@ -30,8 +36,8 @@ public class SetSDK {
 
   internal var runtime: JSValue?
 
-  internal var gpsVisits: GPSVisits!
-  internal var gpsRouteManager: GPSRouteManager!
+  internal lazy var gpsVisits: GPSVisits = GPSVisits(trigger: self.trigger)
+  internal lazy var gpsRouteManager: GPSRouteManager = GPSRouteManager(trigger: self.trigger)
 
   internal var storage: Storage?
   internal var streamPersister: StreamPersister?
@@ -62,6 +68,8 @@ public class SetSDK {
   internal let permissionsManager = PermissionsManager()
 
   internal var state = State.stopped
+  internal var authorizationState = AuthorizationState.unauthorized
+
   internal var lastTrigger = Date.distantPast
 
   internal var context: JSContext?
@@ -70,7 +78,11 @@ public class SetSDK {
     return configuration?.countryCode == "US" && tickGenerator is ProductionTickGenerator
   }
 
-  fileprivate init() {}
+  fileprivate init() {
+    // Trigger these lazy vars to load
+    let _ = gpsVisits
+    let _ = gpsRouteManager
+  }
 
   /**
    Start the SetSDK
@@ -181,8 +193,6 @@ public class SetSDK {
    */
   // TODO: Exactly which components need to be nil'd here?
   public func shutDown() {
-    gpsVisits.stop()
-    gpsRouteManager.stop()
     streamPersister = nil
     configuration = nil
     apiClient = nil
@@ -263,12 +273,6 @@ public class SetSDK {
       userInfo = UserInfo()
       try? storage?.store(object: userInfo, withKey: Storage.Keys.userInfo)
     }
-
-    // Load gps visits
-    gpsVisits = GPSVisits(trigger: trigger)
-
-    // Load gps route manager
-    gpsRouteManager = GPSRouteManager(trigger: trigger)
   }
 
   private func saveComponents() {
@@ -285,9 +289,6 @@ public class SetSDK {
                                            selector:#selector(applicationDidEnterBackground(_:)),
                                            name:NSNotification.Name.UIApplicationDidEnterBackground,
                                            object: nil)
-
-    // Start the GPS visits provider
-    gpsVisits.start()
   }
 
   private func deleteStorageData() {

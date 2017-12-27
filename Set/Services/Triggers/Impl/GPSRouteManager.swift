@@ -8,34 +8,30 @@ internal final class GPSRouteManager: NSObject, Trigger {
   fileprivate let locationManager = CLLocationManager()
 
   fileprivate var currentlyMonitoredRegion: CLRegion?
-  fileprivate var started = false
 
   fileprivate var lastLocation: GPSPoint?
 
   init(trigger: @escaping (TickType, @escaping () -> Void) -> Void) {
     self.trigger = trigger
     super.init()
-    locationManager.pausesLocationUpdatesAutomatically = false
     locationManager.delegate = self
+    locationManager.pausesLocationUpdatesAutomatically = false
+    handleAuthorizationStatus()
   }
 
-  func start(location: GPSPoint?) {
-    started = true
-    if case .authorizedAlways = CLLocationManager.authorizationStatus() {
+  fileprivate func handleAuthorizationStatus(_ status: CLAuthorizationStatus? = nil) {
+    let status = status ?? CLLocationManager.authorizationStatus()
+    switch status {
+    case .authorizedAlways:
       locationManager.allowsBackgroundLocationUpdates = true
       locationManager.startMonitoringSignificantLocationChanges()
+      process(point: lastLocation)
+    default:
+      locationManager.stopMonitoringSignificantLocationChanges()
+      if let region = currentlyMonitoredRegion {
+        locationManager.stopMonitoring(for: region)
+      }
     }
-    process(point: location, withRadius: 1000)
-  }
-
-  func stop() {
-    started = false
-    locationManager.stopMonitoringSignificantLocationChanges()
-    if let region = currentlyMonitoredRegion {
-      locationManager.stopMonitoring(for: region)
-    }
-    lastLocation = nil
-    currentlyMonitoredRegion = nil
   }
 
   fileprivate func process(point: GPSPoint?, withRadius radius: CLLocationDistance = 500) {
@@ -70,16 +66,6 @@ extension GPSRouteManager: CLLocationManagerDelegate {
   }
 
   func locationManager(_ manager: CLLocationManager, didChangeAuthorization status: CLAuthorizationStatus) {
-    switch status {
-    case .authorizedAlways where started == true:
-      locationManager.allowsBackgroundLocationUpdates = true
-      locationManager.startMonitoringSignificantLocationChanges()
-      process(point: lastLocation)
-    default:
-      locationManager.stopMonitoringSignificantLocationChanges()
-      if let region = currentlyMonitoredRegion {
-        locationManager.stopMonitoring(for: region)
-      }
-    }
+    handleAuthorizationStatus()
   }
 }
