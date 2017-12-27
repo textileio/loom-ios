@@ -135,44 +135,38 @@ public class SetSDK {
     }
 
     clientRegistration { _, response, error in
-      if let error = error {
-        DispatchQueue.main.async {
+      DispatchQueue.main.async {
+        if let error = error {
           completion(.error(error: error))
           self.state = .stopped
-        }
-        return
-      }
-      if let response = response, !response.successfulResponseCode {
-        DispatchQueue.main.async {
-          completion(.invalidAppToken)
-          self.state = .stopped
-        }
-        return
-      }
-      userRegistration { _, response, error in
-        if let error = error {
-          DispatchQueue.main.async {
-            completion(.error(error: error))
-            self.state = .stopped
-          }
           return
         }
         if let response = response, !response.successfulResponseCode {
-          DispatchQueue.main.async {
-            completion(.invalidAppToken)
-            self.state = .stopped
-          }
+          completion(.invalidAppToken)
+          self.state = .stopped
           return
         }
-        DispatchQueue.main.async {
-          self.buildJSComponents()
-          self.buildSwiftComponents()
-          if self.tickGenerator is ProductionTickGenerator {
-            self.setupRealtimeListeners()
+        userRegistration { _, response, error in
+          DispatchQueue.main.async {
+            if let error = error {
+              completion(.error(error: error))
+              self.state = .stopped
+              return
+            }
+            if let response = response, !response.successfulResponseCode {
+              completion(.invalidAppToken)
+              self.state = .stopped
+              return
+            }
+            self.buildJSComponents()
+            self.buildSwiftComponents()
+            if self.tickGenerator is ProductionTickGenerator {
+              self.setupRealtimeListeners()
+            }
+            self.state = .running
+            completion(nil)
+            self.trigger(tickType: .customEvent(name: "sdk-launch", date: now))
           }
-          self.state = .running
-          completion(nil)
-          self.trigger(tickType: .customEvent(name: "sdk-launch", date: now))
         }
       }
     }
