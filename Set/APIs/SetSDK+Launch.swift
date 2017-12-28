@@ -14,7 +14,7 @@ public extension SetSDK {
 
        SetSDK.authorize(with: configuration, completion: completionHandler)
    */
-  public static func authorize(with configuration: Configuration, completion: @escaping (SetError?) -> Void) {
+  public static func authorize(with configuration: Credentials, completion: @escaping (SetError?) -> Void) {
     SetSDK.instance.authorize(with: configuration, completion: completion)
   }
 }

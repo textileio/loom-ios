@@ -7,32 +7,32 @@ internal final class TokenData {
   private var clientToken: Token?
   private var userToken: Token?
 
-  private let storage: Storage?
+  private let storage: Storage
 
-  static func initialize(storage: Storage?) {
+  static func initialize(storage: Storage) {
     instance = TokenData(storage: storage)
   }
 
   func tokenForScope(_ tokenScope: TokenScope) -> Token? {
-    return storage?.retrieveObject(forKey: tokenScope)
+    return storage.retrieveObject(forKey: tokenScope)
   }
 
-  func set(token: Token) throws {
+  func set(token: Token) {
     guard token.scope != .none else { return }
-    try storage?.store(object: token, withKey: token.scope)
+    storage.store(object: token, withKey: token.scope)
   }
 
-  func clearTokenForScope(_ scope: TokenScope) throws {
+  func clearTokenForScope(_ scope: TokenScope) {
     let token: Token? = nil
-    try storage?.store(object: token, withKey: scope)
+    storage.store(object: token, withKey: scope)
   }
 
-  func clearAllTokens() throws {
-    try clearTokenForScope(.client)
-    try clearTokenForScope(.user)
+  func clearAllTokens() {
+    clearTokenForScope(.client)
+    clearTokenForScope(.user)
   }
 
-  private init(storage: Storage?) {
+  private init(storage: Storage) {
     self.storage = storage
   }
 }

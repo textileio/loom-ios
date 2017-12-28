@@ -19,7 +19,7 @@ public class SetSDK {
   internal static let touchInterval: TimeInterval = 3600.0
   internal static let internalEvents: [String] = ["sdk-launch", "app-active", "app-inactive"]
 
-  public static let instance: SetSDK = SetSDK(internalConfiguration: InternalConfiguration())
+  internal static let instance: SetSDK = SetSDK(configuration: Configuration())
 
   internal lazy var version: String = {
     for bundle in Bundle.allBundles {
@@ -30,35 +30,12 @@ public class SetSDK {
     return "unknown"
   }()
 
-  internal var internalConfiguration: InternalConfiguration {
+  internal var configuration: Configuration {
     didSet {
-      storage = Storage(scope: internalConfiguration.storageScope)
-      TokenData.initialize(storage: storage)
-
-      // Load last user info
-      if let persistedUserInfo: UserInfo = storage.retrieveObject(forKey: Storage.Keys.userInfo) {
-        userInfo = persistedUserInfo
-      } else {
-        userInfo = UserInfo()
-        storage.store(object: userInfo, withKey: Storage.Keys.userInfo)
-      }
-
-      if internalConfiguration.tickGenerator is ProductionTickGenerator {
-        setupRealtimeListeners()
-      }
-
-      if internalConfiguration.syncToServer {
-        streamPersister = StreamPersister(queue: PersistentQueue<StreamData>(scope: internalConfiguration.storageScope, name: "streamData"))
-      } else {
-        streamPersister = nil
-      }
-      if internalConfiguration.resetPersistence {
-        deleteStorageData()
-        deleteQueueData()
-      }
+      processConfiguration()
     }
   }
-  internal var configuration: Configuration?
+  internal var credentials: Credentials?
   internal var apiClient: SetAPIClient?
 
   internal lazy var gpsVisits: GPSVisits = GPSVisits(trigger: self.trigger)
@@ -93,9 +70,10 @@ public class SetSDK {
     }
   }
 
-  internal init(internalConfiguration: InternalConfiguration) {
-    self.internalConfiguration = internalConfiguration
+  internal init(configuration: Configuration) {
+    self.configuration = configuration
     state = .launching
+    processConfiguration()
     buildJSComponents()
     buildSwiftComponents()
     // Trigger these lazy vars to load
@@ -104,19 +82,19 @@ public class SetSDK {
     state = .running
   }
 
-  internal func authorize(with configuration: Configuration, completion: @escaping (SetError?) -> Void) {
+  internal func authorize(with credentials: Credentials, completion: @escaping (SetError?) -> Void) {
     guard authorizationState == .unauthorized else {
       completion(.authorizationAlreadyInProcess)
       return
     }
-    self.configuration = configuration
-    self.apiClient = SetAPIClient(internalConfiguration: internalConfiguration, configuration: configuration)
+    self.credentials = credentials
+    self.apiClient = SetAPIClient(configuration: configuration, credentials: credentials)
 
     authorizationState = .authorizing
 
     let clientToken = TokenData.instance.tokenForScope(.client)
     let clientRegistration: ((@escaping (Token?, HTTPURLResponse?, Error?) -> Void) -> Void)?
-    if clientToken?.isValidForSubjectId(configuration.clientId) == true {
+    if clientToken?.isValidForSubjectId(credentials.clientId) == true {
       clientRegistration = { completion in
         completion(clientToken!, nil, nil)
       }
@@ -173,13 +151,13 @@ public class SetSDK {
 
   internal func trigger(tickType type: TickType, completion: @escaping () -> Void = {}) {
     // Generate a tick
-    self.internalConfiguration.tickGenerator.generate(type: type) { tick in
+    self.configuration.tickGenerator.generate(type: type) { tick in
       guard let tick = tick else {
         completion()
         return
       }
       // Persist the tick for syncing to server
-      if self.internalConfiguration.tickGenerator is ProductionTickGenerator {
+      if self.configuration.tickGenerator is ProductionTickGenerator {
         self.streamPersister?.write(tick)
       }
       // Queue up the tick for SDK processing
@@ -231,15 +209,45 @@ public class SetSDK {
 
   }
 
+  private func processConfiguration() {
+    NotificationCenter.default.removeObserver(self, name: NSNotification.Name.UIApplicationDidBecomeActive, object: nil)
+    NotificationCenter.default.removeObserver(self, name: NSNotification.Name.UIApplicationDidEnterBackground, object: nil)
+
+    storage = Storage(scope: configuration.storageScope)
+    TokenData.initialize(storage: storage)
+
+    // Load last user info
+    if let persistedUserInfo: UserInfo = storage.retrieveObject(forKey: Storage.Keys.userInfo) {
+      userInfo = persistedUserInfo
+    } else {
+      userInfo = UserInfo()
+      storage.store(object: userInfo, withKey: Storage.Keys.userInfo)
+    }
+
+    if configuration.tickGenerator is ProductionTickGenerator {
+      setupRealtimeListeners()
+    }
+
+    if configuration.syncToServer {
+      streamPersister = StreamPersister(queue: PersistentQueue<StreamData>(scope: configuration.storageScope, name: "streamData"))
+    } else {
+      streamPersister = nil
+    }
+    if configuration.resetPersistence {
+      deleteStorageData()
+      deleteQueueData()
+    }
+  }
+
   private func setupRealtimeListeners() {
     // Add application state listeners
     NotificationCenter.default.addObserver(self,
-                                           selector:#selector(applicationDidBecomeActive(_:)),
-                                           name:NSNotification.Name.UIApplicationDidBecomeActive,
+                                           selector: #selector(applicationDidBecomeActive(_:)),
+                                           name: NSNotification.Name.UIApplicationDidBecomeActive,
                                            object: nil)
     NotificationCenter.default.addObserver(self,
-                                           selector:#selector(applicationDidEnterBackground(_:)),
-                                           name:NSNotification.Name.UIApplicationDidEnterBackground,
+                                           selector: #selector(applicationDidEnterBackground(_:)),
+                                           name: NSNotification.Name.UIApplicationDidEnterBackground,
                                            object: nil)
   }
 
@@ -248,7 +256,6 @@ public class SetSDK {
     storage.deleteObject(withKey: TokenScope.user)
     storage.deleteObject(withKey: TokenScope.none)
     storage.deleteObject(withKey: Storage.Keys.userInfo)
-    internalConfiguration.permissionsManager.disableMotionActivity()
   }
 
   private func deleteQueueData() {

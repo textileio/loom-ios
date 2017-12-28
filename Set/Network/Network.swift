@@ -150,7 +150,7 @@ internal final class Network {
       return
     }
     let token = TokenData.instance.tokenForScope(tokenScope)
-    if let subjectId = apiClient.configuration.subjectId(forTokenScope: tokenScope), token?.isValidForSubjectId(subjectId) == true {
+    if let subjectId = apiClient.subjectId(forTokenScope: tokenScope), token?.isValidForSubjectId(subjectId) == true {
       // We already have a valid token
       completion(nil, nil)
       return

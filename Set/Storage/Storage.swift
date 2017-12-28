@@ -33,7 +33,9 @@ class Storage {
   }
 
   func retrieveObject<T, U>(forKey key: U) -> T? where T: Decodable, U: RawRepresentable, U.RawValue == String {
-    let d = data(forKey: key)
+    guard let d = data(forKey: key) else {
+      return nil
+    }
     let unarchiver = NSKeyedUnarchiver(forReadingWith: d)
     return unarchiver.decodeDecodable(T.self, forKey: key.rawValue)
   }
@@ -57,11 +59,11 @@ class Storage {
     return url
   }
 
-  private func data<U>(forKey key: U) -> Data where U: RawRepresentable, U.RawValue == String {
+  private func data<U>(forKey key: U) -> Data? where U: RawRepresentable, U.RawValue == String {
     guard let url = getUrl(forKey: key) else {
-      return Data()
+      return nil
     }
-    return (try? Data(contentsOf: url)) ?? Data()
+    return try? Data(contentsOf: url)
   }
 
   private func write<U>(data: Data, forKey key: U) where U: RawRepresentable, U.RawValue == String {

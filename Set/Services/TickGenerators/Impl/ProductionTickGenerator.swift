@@ -1,15 +1,12 @@
+import CoreMotion
+
 internal final class ProductionTickGenerator: TickGenerator {
-  let instance: SetSDK
   let isSyncable: Bool = true
 
   private let applicationStateProvider = ApplicationStateProvider()
   private let batteryStateProvider = BatteryStateProvider()
   private let wifiRecordsProvider = WifiRecordsProvider()
   private let activityRecordsProvider = ActivityRecordsProvider()
-
-  init(instance: SetSDK = SetSDK.instance) {
-    self.instance = instance
-  }
 
   func generate(type: TickType, completion: @escaping (Tick?) -> Void) {
     applicationStateProvider.getLatest { applicationState in
@@ -28,7 +25,7 @@ internal final class ProductionTickGenerator: TickGenerator {
   }
 
   func getActivityRecords(completion: @escaping ([ActivityRecord]?) -> Void) {
-    guard instance.internalConfiguration.permissionsManager.motionActivityEnabled else {
+    guard CMMotionActivityManager.permissionGranted else {
       completion(nil)
       return
     }

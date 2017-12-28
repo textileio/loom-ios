@@ -1,8 +1,9 @@
 import Foundation
 
-internal struct InternalConfiguration {
+internal struct Configuration {
 
-  let permissionsManager: PermissionsManager
+  let userId: String
+  let bundleId: String?
   let tickGenerator: TickGenerator
   let countryCode: String?
   let network: Network
@@ -18,14 +19,16 @@ internal struct InternalConfiguration {
   }
 
   init(
-    permissionsManager: PermissionsManager = PermissionsManager(),
+    userId: String = UserId.value,
+    bundleId: String? = Bundle.main.bundleIdentifier,
     tickGenerator: TickGenerator = ProductionTickGenerator(),
     countryCode: String? = Locale.current.regionCode,
     network: Network = Network(),
     usePersistenceSandbox: Bool = false,
     resetPersistence: Bool = false
   ) {
-    self.permissionsManager = permissionsManager
+    self.userId = userId
+    self.bundleId = bundleId
     self.tickGenerator = tickGenerator
     self.countryCode = countryCode
     self.network = network

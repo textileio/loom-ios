@@ -9,13 +9,13 @@ extension HTTPURLResponse {
 
 internal final class SetAPIClient {
 
-  let internalConfiguration: InternalConfiguration
   let configuration: Configuration
+  let credentials: Credentials
 
-  init(internalConfiguration: InternalConfiguration, configuration: Configuration) {
-    self.internalConfiguration = internalConfiguration
+  init(configuration: Configuration, credentials: Credentials) {
     self.configuration = configuration
-    self.internalConfiguration.network.apiClient = self
+    self.credentials = credentials
+    self.configuration.network.apiClient = self
   }
 
   func registerClient(completion: @escaping (Token?, HTTPURLResponse?, Error?) -> Void) {
@@ -23,7 +23,7 @@ internal final class SetAPIClient {
       completion(nil, nil, SetError.missingBundleId)
       return
     }
-    internalConfiguration.network.request(.registerClient(clientId: configuration.clientId, clientSecret: configuration.clientSecret, bundleId: bundleId)) { data, response, error in
+    configuration.network.request(.registerClient(clientId: credentials.clientId, clientSecret: credentials.clientSecret, bundleId: bundleId)) { data, response, error in
       if let error = error {
         completion(nil, response, error)
         return
@@ -33,7 +33,7 @@ internal final class SetAPIClient {
   }
 
   func registerUser(completion: @escaping (Token?, HTTPURLResponse?, Error?) -> Void) {
-    internalConfiguration.network.request(.registerUser(clientId: configuration.clientId, userId: configuration.userId)) { data, response, error in
+    configuration.network.request(.registerUser(clientId: credentials.clientId, userId: configuration.userId)) { data, response, error in
       if let error = error {
         completion(nil, response, error)
         return
@@ -43,7 +43,7 @@ internal final class SetAPIClient {
   }
 
   func createUser(completion: @escaping (Token?, HTTPURLResponse?, Error?) -> Void) {
-    internalConfiguration.network.request(.createUser(clientId: configuration.clientId), completion: { data, response, error in
+    configuration.network.request(.createUser(clientId: credentials.clientId), completion: { data, response, error in
       if let error = error {
         completion(nil, response, error)
         return
@@ -53,13 +53,13 @@ internal final class SetAPIClient {
   }
 
   func updateUserInfo(deviceToken: String? = nil, userName: String? = nil, completion: @escaping (HTTPURLResponse?, Error?) -> Void) {
-    internalConfiguration.network.request(.updateUserInfo(clientId: configuration.clientId, userId: configuration.userId, deviceToken: deviceToken, userName: userName)) { _, response, error in
+    configuration.network.request(.updateUserInfo(clientId: credentials.clientId, userId: configuration.userId, deviceToken: deviceToken, userName: userName)) { _, response, error in
       completion(response, error)
     }
   }
 
   func refreshToken(_ token: Token, forScope scope: TokenScope, completion: @escaping (Token?, HTTPURLResponse?, Error?) -> Void) {
-    internalConfiguration.network.request(.refreshToken(expiredToken: token.accessToken, refreshToken: token.refreshToken)) { data, response, error in
+    configuration.network.request(.refreshToken(expiredToken: token.accessToken, refreshToken: token.refreshToken)) { data, response, error in
       if let error = error {
         completion( nil, response, error)
         return
@@ -84,13 +84,13 @@ internal final class SetAPIClient {
 
   func uploadStreamData(data: [StreamData], completion: @escaping (HTTPURLResponse?, Error?) -> Void) {
     let dataJSON = data.map { $0.toJSON() }
-    internalConfiguration.network.request(.uploadStreamData(clientId: configuration.clientId, userId: configuration.userId, dataJSON: dataJSON)) { _, response, error in
+    configuration.network.request(.uploadStreamData(clientId: credentials.clientId, userId: configuration.userId, dataJSON: dataJSON)) { _, response, error in
       completion(response, error)
     }
   }
 
   func getStreamData(start: Date, stop: Date, types: StreamType..., completion: @escaping (StreamRequest?, HTTPURLResponse?, Error?) -> Void) {
-    internalConfiguration.network.request(.getStreamData(clientId: configuration.clientId, userId: configuration.userId, start: start, stop: stop, types: types)) { data, response, error in
+    configuration.network.request(.getStreamData(clientId: credentials.clientId, userId: configuration.userId, start: start, stop: stop, types: types)) { data, response, error in
       if let error = error {
         completion(nil, response, error)
         return
@@ -116,6 +116,17 @@ internal final class SetAPIClient {
         return tick
       }
       completion(StreamRequest(ticks: ticks), response, nil)
+    }
+  }
+
+  func subjectId(forTokenScope tokenScope: TokenScope) -> String? {
+    switch tokenScope {
+    case .client:
+      return credentials.clientId
+    case .user:
+      return configuration.userId
+    case .none:
+      return nil
     }
   }
 
