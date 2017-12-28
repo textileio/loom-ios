@@ -19,7 +19,7 @@ public class SetSDK {
   internal static let touchInterval: TimeInterval = 3600.0
   internal static let internalEvents: [String] = ["sdk-launch", "app-active", "app-inactive"]
 
-  public static let instance: SetSDK = SetSDK()
+  public static let instance: SetSDK = SetSDK(internalConfiguration: InternalConfiguration())
 
   internal lazy var version: String = {
     for bundle in Bundle.allBundles {
@@ -30,17 +30,50 @@ public class SetSDK {
     return "unknown"
   }()
 
-  internal var configuration: Configuration!
-  internal var apiClient: SetAPIClient!
-  internal var userInfo: UserInfo!
+  internal var internalConfiguration: InternalConfiguration {
+    didSet {
+      storage = Storage(scope: internalConfiguration.storageScope)
+      TokenData.initialize(storage: storage)
 
-  internal var runtime: JSValue?
+      // Load last user info
+      if let persistedUserInfo: UserInfo = storage.retrieveObject(forKey: Storage.Keys.userInfo) {
+        userInfo = persistedUserInfo
+      } else {
+        userInfo = UserInfo()
+        storage.store(object: userInfo, withKey: Storage.Keys.userInfo)
+      }
+
+      if internalConfiguration.tickGenerator is ProductionTickGenerator {
+        setupRealtimeListeners()
+      }
+
+      if internalConfiguration.syncToServer {
+        streamPersister = StreamPersister(queue: PersistentQueue<StreamData>(scope: internalConfiguration.storageScope, name: "streamData"))
+      } else {
+        streamPersister = nil
+      }
+      if internalConfiguration.resetPersistence {
+        deleteStorageData()
+        deleteQueueData()
+      }
+    }
+  }
+  internal var configuration: Configuration?
+  internal var apiClient: SetAPIClient?
 
   internal lazy var gpsVisits: GPSVisits = GPSVisits(trigger: self.trigger)
   internal lazy var gpsRouteManager: GPSRouteManager = GPSRouteManager(trigger: self.trigger)
-
-  internal var storage: Storage?
+  internal var storage = Storage()
   internal var streamPersister: StreamPersister?
+  internal let tickQueue = PersistentQueue<StreamData>(name: "ticks")
+  internal var userInfo = UserInfo()
+  internal let notifier = Notifier()
+
+  internal var runtime: JSValue?
+
+  internal var state = State.stopped
+  internal var authorizationState = AuthorizationState.unauthorized
+  internal var lastTrigger = Date.distantPast
 
   internal var deviceToken: String? {
     didSet {
@@ -60,122 +93,72 @@ public class SetSDK {
     }
   }
 
-  internal let notifier = Notifier()
-
-  internal lazy var tickGenerator: TickGenerator = ProductionTickGenerator(instance: self)
-  internal let tickQueue = PersistentQueue<StreamData>(name: "ticks")
-
-  internal let permissionsManager = PermissionsManager()
-
-  internal var state = State.stopped
-  internal var authorizationState = AuthorizationState.unauthorized
-
-  internal var lastTrigger = Date.distantPast
-
-  internal var context: JSContext?
-
-  internal var syncToServer: Bool {
-    return configuration?.countryCode == "US" && tickGenerator is ProductionTickGenerator
-  }
-
-  fileprivate init() {
+  internal init(internalConfiguration: InternalConfiguration) {
+    self.internalConfiguration = internalConfiguration
+    state = .launching
+    buildJSComponents()
+    buildSwiftComponents()
     // Trigger these lazy vars to load
-    let _ = gpsVisits
-    let _ = gpsRouteManager
+    _ = gpsVisits
+    _ = gpsRouteManager
+    state = .running
   }
 
-  /**
-   Start the SetSDK
-
-   - parameter configuration: a Configuration settings object
-   - parameter completion: startup callback
-
-   Example:
-
-       SetSDK.launch(configuration: configuration, completion: completionHandler)
-   */
-  public func launch(with configuration: Configuration, completion: @escaping (SetError?) -> Void) {
-    guard state == .stopped else {
-      completion(.sdkAlreadyRunning)
+  internal func authorize(with configuration: Configuration, completion: @escaping (SetError?) -> Void) {
+    guard authorizationState == .unauthorized else {
+      completion(.authorizationAlreadyInProcess)
       return
     }
     self.configuration = configuration
-    self.apiClient = SetAPIClient(configuration: configuration)
+    self.apiClient = SetAPIClient(internalConfiguration: internalConfiguration, configuration: configuration)
 
-    state = .launching
-
-    do {
-      storage = try Storage(scope: configuration.storageScope)
-    } catch {
-      completion(.internalError)
-      state = .stopped
-      return
-    }
-
-    if configuration.resetPersistence {
-      deleteStorageData()
-    }
-
-    TokenData.initialize(storage: storage)
-
-    if syncToServer {
-      streamPersister = StreamPersister(queue: PersistentQueue<StreamData>(scope: configuration.storageScope, name: "streamData"))
-    }
-
-    if self.configuration.resetPersistence {
-      self.deleteQueueData()
-    }
+    authorizationState = .authorizing
 
     let clientToken = TokenData.instance.tokenForScope(.client)
-    let clientRegistration: (@escaping (Token?, HTTPURLResponse?, Error?) -> Void) -> Void
+    let clientRegistration: ((@escaping (Token?, HTTPURLResponse?, Error?) -> Void) -> Void)?
     if clientToken?.isValidForSubjectId(configuration.clientId) == true {
       clientRegistration = { completion in
         completion(clientToken!, nil, nil)
       }
     } else {
-      clientRegistration = apiClient.registerClient
+      clientRegistration = apiClient?.registerClient
     }
 
     let userToken = TokenData.instance.tokenForScope(.user)
-    let userRegistration: (@escaping (Token?, HTTPURLResponse?, Error?) -> Void) -> Void
+    let userRegistration: ((@escaping (Token?, HTTPURLResponse?, Error?) -> Void) -> Void)?
     if userToken?.isValidForSubjectId(configuration.userId) == true {
       userRegistration = { completion in
         completion(userToken!, nil, nil)
       }
     } else {
-      userRegistration = apiClient.registerUser
+      userRegistration = apiClient?.registerUser
     }
 
-    clientRegistration { _, response, error in
+    clientRegistration? { _, response, error in
       DispatchQueue.main.async {
         if let error = error {
           completion(.error(error: error))
-          self.state = .stopped
+          self.authorizationState = .unauthorized
           return
         }
         if let response = response, !response.successfulResponseCode {
           completion(.invalidAppToken)
-          self.state = .stopped
+          self.authorizationState = .unauthorized
           return
         }
-        userRegistration { _, response, error in
+        userRegistration? { _, response, error in
           DispatchQueue.main.async {
             if let error = error {
               completion(.error(error: error))
-              self.state = .stopped
+              self.authorizationState = .unauthorized
               return
             }
             if let response = response, !response.successfulResponseCode {
               completion(.invalidAppToken)
-              self.state = .stopped
+              self.authorizationState = .unauthorized
               return
             }
-            self.buildJSComponents()
-            self.buildSwiftComponents()
-            if self.tickGenerator is ProductionTickGenerator {
-              self.setupRealtimeListeners()
-            }
-            self.state = .running
+            self.authorizationState = .authorized
             completion(nil)
             self.trigger(tickType: .customEvent(name: "sdk-launch", date: now))
           }
@@ -184,36 +167,19 @@ public class SetSDK {
     }
   }
 
-  /**
-   Shutdown the SetSDK
-
-   Example:
-
-       SetSDK.shutDown()
-   */
-  // TODO: Exactly which components need to be nil'd here?
-  public func shutDown() {
-    streamPersister = nil
-    configuration = nil
-    apiClient = nil
-    userInfo = nil
-    runtime = nil
-    state = .stopped
-  }
-
   internal func registeredForPushNotifications(withToken token: String) {
     deviceToken = token
   }
 
   internal func trigger(tickType type: TickType, completion: @escaping () -> Void = {}) {
     // Generate a tick
-    self.tickGenerator.generate(type: type) { tick in
+    self.internalConfiguration.tickGenerator.generate(type: type) { tick in
       guard let tick = tick else {
         completion()
         return
       }
       // Persist the tick for syncing to server
-      if self.tickGenerator is ProductionTickGenerator {
+      if self.internalConfiguration.tickGenerator is ProductionTickGenerator {
         self.streamPersister?.write(tick)
       }
       // Queue up the tick for SDK processing
@@ -241,9 +207,6 @@ public class SetSDK {
 
     complete(.clear)
 
-    // Save
-    self.saveComponents()
-
     // Throttle downstream tick handling after sketch + location state updates
     guard now.timeIntervalSince(self.lastTrigger) > SetSDK.triggerMinInterval else {
       completion()
@@ -256,8 +219,8 @@ public class SetSDK {
   }
 
   private func buildJSComponents() {
-    context = loadLoom()
-    let persistedData: Data? = self.storage?.retrieveObject(forKey: Storage.Keys.loomState)
+    let context = loadLoom()
+    let persistedData: Data? = self.storage.retrieveObject(forKey: Storage.Keys.loomState)
     let args: [Any] = persistedData != nil ? [String(data: persistedData!, encoding: .utf8) as Any] : []
     runtime = context?.objectForKeyedSubscript("global")
       .objectForKeyedSubscript("runtime")
@@ -265,17 +228,6 @@ public class SetSDK {
   }
 
   private func buildSwiftComponents() {
-
-    // Load last user info
-    if let persistedUserInfo: UserInfo = storage?.retrieveObject(forKey: Storage.Keys.userInfo) {
-      userInfo = persistedUserInfo
-    } else {
-      userInfo = UserInfo()
-      try? storage?.store(object: userInfo, withKey: Storage.Keys.userInfo)
-    }
-  }
-
-  private func saveComponents() {
 
   }
 
@@ -292,11 +244,11 @@ public class SetSDK {
   }
 
   private func deleteStorageData() {
-    try? storage?.deleteObject(withKey: TokenScope.client)
-    try? storage?.deleteObject(withKey: TokenScope.user)
-    try? storage?.deleteObject(withKey: TokenScope.none)
-    try? storage?.deleteObject(withKey: Storage.Keys.userInfo)
-    permissionsManager.disableMotionActivity()
+    storage.deleteObject(withKey: TokenScope.client)
+    storage.deleteObject(withKey: TokenScope.user)
+    storage.deleteObject(withKey: TokenScope.none)
+    storage.deleteObject(withKey: Storage.Keys.userInfo)
+    internalConfiguration.permissionsManager.disableMotionActivity()
   }
 
   private func deleteQueueData() {

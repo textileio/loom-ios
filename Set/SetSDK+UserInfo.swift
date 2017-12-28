@@ -6,12 +6,12 @@ internal extension SetSDK {
     guard deviceToken != userInfo.deviceToken else {
       return
     }
-    apiClient.updateUserInfo(deviceToken: deviceToken) { response, error in
+    apiClient?.updateUserInfo(deviceToken: deviceToken) { response, error in
       guard error == nil && response?.successfulResponseCode == true else {
         return
       }
       self.userInfo = self.userInfo.update(deviceToken: deviceToken)
-      try? self.storage?.store(object: self.userInfo, withKey: Storage.Keys.userInfo)
+      self.storage.store(object: self.userInfo, withKey: Storage.Keys.userInfo)
     }
   }
 
@@ -19,17 +19,17 @@ internal extension SetSDK {
     guard userName != userInfo.userName else {
       return
     }
-    apiClient.updateUserInfo(userName: userName) { response, error in
+    apiClient?.updateUserInfo(userName: userName) { response, error in
       guard error == nil && response?.successfulResponseCode == true else {
         return
       }
       self.userInfo = self.userInfo.update(userName: userName)
-      try? self.storage?.store(object: self.userInfo, withKey: Storage.Keys.userInfo)
+      self.storage.store(object: self.userInfo, withKey: Storage.Keys.userInfo)
     }
   }
 
   func update(lastSeen: Date) {
     userInfo = userInfo.update(lastSeen: lastSeen)
-    try? self.storage?.store(object: self.userInfo, withKey: Storage.Keys.userInfo)
+    self.storage.store(object: self.userInfo, withKey: Storage.Keys.userInfo)
   }
 }

@@ -1,4 +1,5 @@
 public enum SetError: Error {
+  case authorizationAlreadyInProcess
   case sdkAlreadyRunning
   case sdkNotInitialized
   case invalidAppToken

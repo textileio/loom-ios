@@ -41,7 +41,7 @@ internal extension SetSDK {
       guard let data = input.data(using: .utf8) else {
         return
       }
-      try? self.storage?.store(object: data, withKey: Storage.Keys.loomState)
+      self.storage.store(object: data, withKey: Storage.Keys.loomState)
     }
     context?.setObject(save, forKeyedSubscript: "__save" as NSString)
 
