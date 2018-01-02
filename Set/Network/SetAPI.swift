@@ -6,11 +6,8 @@ internal enum SetAPI {
   case createUser(clientId: String)
   case updateUserInfo(clientId: String, userId: String, deviceToken: String?, userName: String?)
   case refreshToken(expiredToken: String, refreshToken: String)
-  case getContextHandlers(clientId: String, userId: String)
-  case uploadContextEvents(clientId: String, userId: String, eventsJSON: [[String : Any]])
   case getStreamData(clientId: String, userId: String, start: Date, stop: Date, types: [StreamType])
   case uploadStreamData(clientId: String, userId: String, dataJSON: [[String : Any]])
-  case uploadSyncActions(clientId: String, userId: String, actionsJSON: [[String: Any]])
 }
 
 extension SetAPI {
@@ -34,26 +31,20 @@ extension SetAPI {
       return "/applications/\(clientId)/users/\(userId)/userInfo"
     case .refreshToken:
       return "/auth/access_token"
-    case .getContextHandlers(let clientId, let userId):
-      return "/applications/\(clientId)/users/\(userId)/recipes"
-    case .uploadContextEvents(let clientId, let userId, _):
-      return "/applications/\(clientId)/users/\(userId)/recipes/events"
     case .getStreamData(let clientId, let userId, _, _, _):
       return "/applications/\(clientId)/users/\(userId)/stream"
     case .uploadStreamData(let clientId, let userId, _):
       return "/applications/\(clientId)/users/\(userId)/stream"
-    case .uploadSyncActions(let clientId, let userId, _):
-      return "/applications/\(clientId)/users/\(userId)/sketches"
     }
   }
 
   var method: HTTPMethod {
     switch self {
-    case .registerUser, .updateUserInfo, .uploadContextEvents, .uploadStreamData:
+    case .registerUser, .updateUserInfo, .uploadStreamData:
       return .put
-    case .registerClient, .createUser, .refreshToken, .uploadSyncActions:
+    case .registerClient, .createUser, .refreshToken:
       return .post
-    case .getContextHandlers, .getStreamData:
+    case .getStreamData:
       return .get
     }
   }
@@ -86,12 +77,6 @@ extension SetAPI {
         "access_token" : expiredToken,
         "refresh_token": refreshToken
       ]
-    case .getContextHandlers:
-      return nil
-    case .uploadContextEvents(_, _, let eventsJSON):
-      return [
-        "events": eventsJSON
-      ]
     case .getStreamData(_, _, let start, let stop, let types):
       return [
         "start": start.milliseconds,
@@ -102,10 +87,6 @@ extension SetAPI {
       return [
         "data": dataJSON
       ]
-    case .uploadSyncActions(_, _, let actionsJSON):
-      return [
-        "actions": actionsJSON
-      ]
     }
   }
 
@@ -113,7 +94,7 @@ extension SetAPI {
     switch self {
     case .registerClient, .registerUser, .createUser, .refreshToken:
       return futureExpiringTokenFromData(stubbedResponse("Token"))
-    case .getContextHandlers, .getStreamData:
+    case .getStreamData:
       return "[]".utf8Encoded
     default:
       return "".utf8Encoded
@@ -126,7 +107,7 @@ extension SetAPI {
       return .none
     case .registerUser, .createUser:
       return .client
-    case .updateUserInfo, .uploadContextEvents, .getContextHandlers, .uploadStreamData, .getStreamData, .uploadSyncActions:
+    case .updateUserInfo, .uploadStreamData, .getStreamData:
       return .user
     default:
       return .none

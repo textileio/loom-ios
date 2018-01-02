@@ -1,117 +1,162 @@
 import CoreLocation
 import CoreMotion
 
+extension HTTPURLResponse {
+  var successfulResponseCode: Bool {
+    return (200...399).contains(statusCode)
+  }
+}
+
 internal final class SetAPIClient {
 
   let configuration: Configuration
+  let credentials: Credentials
 
-  init(configuration: Configuration) {
+  init(configuration: Configuration, credentials: Credentials) {
     self.configuration = configuration
+    self.credentials = credentials
     self.configuration.network.apiClient = self
   }
 
-  func registerClient() -> Observable<Token> {
+  func registerClient(completion: @escaping (Token?, HTTPURLResponse?, Error?) -> Void) {
     guard let bundleId = configuration.bundleId else {
-      return Observable.error(SetError.missingBundleId)
+      completion(nil, nil, SetError.missingBundleId)
+      return
     }
-    return configuration.network.request(.registerClient(clientId: configuration.clientId, clientSecret: configuration.clientSecret, bundleId: bundleId))
-      .filterSuccessfulStatusCodes()
-      .toToken(withScope: .client)
-      .do(onNext: { token in
-        try TokenData.instance.set(token: token)
-      })
-  }
-
-  func registerUser() -> Observable<Token> {
-    return configuration.network.request(.registerUser(clientId: configuration.clientId, userId: configuration.userId))
-      .filterSuccessfulStatusCodes()
-      .toToken(withScope: .user)
-      .do(onNext: { token in
-        try TokenData.instance.set(token: token)
-      })
-  }
-
-  func createUser() -> Observable<Token> {
-    return configuration.network.request(.createUser(clientId: configuration.clientId))
-      .filterSuccessfulStatusCodes()
-      .toToken(withScope: .user)
-      .do(onNext: { token in
-        try TokenData.instance.set(token: token)
-      })
-  }
-
-  func updateUserInfo(deviceToken: String? = nil, userName: String? = nil) -> Observable<Void> {
-    return configuration.network.request(.updateUserInfo(clientId: configuration.clientId, userId: configuration.userId, deviceToken: deviceToken, userName: userName))
-      .filterSuccessfulStatusCodes()
-      .map { _ in return }
-  }
-
-  func refreshToken(_ token: Token, forScope scope: TokenScope) -> Observable<Token> {
-    return configuration.network.request(.refreshToken(expiredToken: token.accessToken, refreshToken: token.refreshToken))
-      .filterSuccessfulStatusCodes()
-      .toToken(withScope: scope)
-      .do(onNext: { token in
-        try TokenData.instance.set(token: token)
-      })
-  }
-
-  func uploadContextEvents(events: [ContextEvent]) -> Observable<Void> {
-    let eventsJSON = events.map { $0.toJSON() }
-    return configuration.network.request(.uploadContextEvents(clientId: configuration.clientId, userId: configuration.userId, eventsJSON: eventsJSON))
-      .filterSuccessfulStatusCodes()
-      .map { _ in return }
-  }
-
-  func getRemoteContextHandlers() -> Observable<[ContextHandler]> {
-    return configuration.network.request(.getContextHandlers(clientId: configuration.clientId, userId: configuration.userId))
-      .filterSuccessfulStatusCodes()
-      .mapJSON()
-      .map { json -> [ContextHandler] in
-        guard let recipes = json as? [Any] else { return [] }
-        return recipes
-          .map { recipe -> ContextHandler? in
-            guard let json = recipe as? [String : Any] else { return nil }
-            return ContextHandler(json: json)
-          }
-          .flatMap { $0 }
+    configuration.network.request(.registerClient(clientId: credentials.clientId, clientSecret: credentials.clientSecret, bundleId: bundleId)) { data, response, error in
+      if let error = error {
+        completion(nil, response, error)
+        return
       }
+      self.toToken(data: data, response: response, scope: .client, withCompletion: completion)
+    }
   }
 
-  func uploadStreamData(data: [StreamData]) -> Observable<Void> {
+  func registerUser(completion: @escaping (Token?, HTTPURLResponse?, Error?) -> Void) {
+    configuration.network.request(.registerUser(clientId: credentials.clientId, userId: configuration.userId)) { data, response, error in
+      if let error = error {
+        completion(nil, response, error)
+        return
+      }
+      self.toToken(data: data, response: response, scope: .user, withCompletion: completion)
+    }
+  }
+
+  func createUser(completion: @escaping (Token?, HTTPURLResponse?, Error?) -> Void) {
+    configuration.network.request(.createUser(clientId: credentials.clientId), completion: { data, response, error in
+      if let error = error {
+        completion(nil, response, error)
+        return
+      }
+      self.toToken(data: data, response: response, scope: .user, withCompletion: completion)
+    })
+  }
+
+  func updateUserInfo(deviceToken: String? = nil, userName: String? = nil, completion: @escaping (HTTPURLResponse?, Error?) -> Void) {
+    configuration.network.request(.updateUserInfo(clientId: credentials.clientId, userId: configuration.userId, deviceToken: deviceToken, userName: userName)) { _, response, error in
+      completion(response, error)
+    }
+  }
+
+  func refreshToken(_ token: Token, forScope scope: TokenScope, completion: @escaping (Token?, HTTPURLResponse?, Error?) -> Void) {
+    configuration.network.request(.refreshToken(expiredToken: token.accessToken, refreshToken: token.refreshToken)) { data, response, error in
+      if let error = error {
+        completion( nil, response, error)
+        return
+      }
+      // 401, the refresh token was no good
+      if response?.statusCode == 401 {
+        switch scope {
+        case .client:
+          self.registerClient(completion: completion)
+          return
+        case .user:
+          self.registerUser(completion: completion)
+          return
+        case .none:
+          completion(nil, response, nil)
+          return
+        }
+      }
+      self.toToken(data: data, response: response, scope: scope, withCompletion: completion)
+    }
+  }
+
+  func uploadStreamData(data: [StreamData], completion: @escaping (HTTPURLResponse?, Error?) -> Void) {
     let dataJSON = data.map { $0.toJSON() }
-    return configuration.network.request(.uploadStreamData(clientId: configuration.clientId, userId: configuration.userId, dataJSON: dataJSON))
-      .filterSuccessfulStatusCodes()
-      .map { _ in return }
+    configuration.network.request(.uploadStreamData(clientId: credentials.clientId, userId: configuration.userId, dataJSON: dataJSON)) { _, response, error in
+      completion(response, error)
+    }
   }
 
-  func getStreamData(start: Date, stop: Date, types: StreamType...) -> Observable<StreamRequest> {
-    return configuration.network.request(.getStreamData(clientId: configuration.clientId, userId: configuration.userId, start: start, stop: stop, types: types))
-      .filterSuccessfulStatusCodes()
-      .mapJSON()
-      .map { data -> StreamRequest in
-        guard let json = data as? [String: Any],
-              let ticksJSON = json["ticks"] as? [[String : Any]] else {
-          return StreamRequest()
-        }
-        var ticks: [Tick] = []
-        for tickJSON in ticksJSON {
-          let timestampISO = Date.fromJSON(value: tickJSON["timestamp_iso"])
-          guard let id = tickJSON["id"] as? String,
-                let timestamp = Date.fromJSON(value: tickJSON["timestamp"]),
-                let tickData = tickJSON["data"] as? [String : Any],
-                let tick = Tick(id: id, created: timestampISO ?? timestamp, json: tickData) else {
-            continue
-          }
-          ticks.append(tick)
-        }
-        return StreamRequest(ticks: ticks)
+  func getStreamData(start: Date, stop: Date, types: StreamType..., completion: @escaping (StreamRequest?, HTTPURLResponse?, Error?) -> Void) {
+    configuration.network.request(.getStreamData(clientId: credentials.clientId, userId: configuration.userId, start: start, stop: stop, types: types)) { data, response, error in
+      if let error = error {
+        completion(nil, response, error)
+        return
       }
+      guard
+        let jsonData = data,
+        let json = try? JSONSerialization.jsonObject(with: jsonData, options: .allowFragments),
+        let dict = json as? [String : Any],
+        let ticksJSON = dict["ticks"] as? [[String : Any]]
+      else {
+        completion(StreamRequest(), response, nil)
+        return
+      }
+      let ticks = ticksJSON.flatMap { tickJSON -> Tick? in
+        let timestampISO = Date.fromJSON(value: tickJSON["timestamp_iso"])
+        guard let id = tickJSON["id"] as? String,
+          let timestamp = Date.fromJSON(value: tickJSON["timestamp"]),
+          let tickData = tickJSON["data"] as? [String : Any],
+          let tick = Tick(id: id, created: timestampISO ?? timestamp, json: tickData)
+        else {
+            return nil
+        }
+        return tick
+      }
+      completion(StreamRequest(ticks: ticks), response, nil)
+    }
   }
 
-  func uploadSyncActions(actions: [SyncAction]) -> Observable<[SyncAction]> {
-    let actionsJSON = actions.map { $0.toJSON() }
-    return configuration.network.request(.uploadSyncActions(clientId: configuration.clientId, userId: configuration.userId, actionsJSON: actionsJSON))
-      .filterSuccessfulStatusCodes()
-      .map { _ in return actions }
+  func subjectId(forTokenScope tokenScope: TokenScope) -> String? {
+    switch tokenScope {
+    case .client:
+      return credentials.clientId
+    case .user:
+      return configuration.userId
+    case .none:
+      return nil
+    }
+  }
+
+  private func toToken(data: Data?, response: HTTPURLResponse?, scope: TokenScope, withCompletion completion: @escaping (Token?, HTTPURLResponse?, Error?) -> Void) {
+    guard
+      let jsonData = data,
+      let json = try? JSONSerialization.jsonObject(with: jsonData, options: .allowFragments),
+      let dict = json as? [String : Any],
+      let accessToken = dict["access_token"] as? String,
+      let expiresAt = dict["expires_at"] as? Double,
+      let refreshToken = dict["refresh_token"] as? String,
+      let refreshExpiresAt = dict["refresh_expires_at"] as? Double,
+      let subjectId = dict["subject_id"] as? String
+    else {
+      completion(nil, response, NetworkError.jsonMapping(response: response, data: data))
+      return
+    }
+    let token = Token(
+      accessToken: accessToken,
+      accessTokenExpiration: Date(timeIntervalSince1970: expiresAt),
+      refreshToken: refreshToken,
+      refreshTokenExpiration: Date(timeIntervalSince1970: refreshExpiresAt),
+      subjectId: subjectId,
+      scope: scope
+    )
+    do {
+      try TokenData.instance.set(token: token)
+      completion(token, response, nil)
+    } catch {
+      completion(nil, response, error)
+    }
   }
 }

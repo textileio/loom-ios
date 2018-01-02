@@ -1,3 +1,5 @@
+import Foundation
+
 internal enum TokenScope: String, Codable {
   case none
   case client

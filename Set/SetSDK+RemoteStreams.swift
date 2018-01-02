@@ -10,15 +10,20 @@ internal extension SetSDK {
       completion()
       return
     }
-    self.apiClient.uploadStreamData(data: data)
-      .subscribe(onNext: { [weak self] _ in
-        result?.1(.clear)
-        self?.uploadStreamData(completion: completion)
-      }, onError: { _ in
+    apiClient?.uploadStreamData(data: data) { response, error in
+      if error != nil {
         result?.1(.reEnqueue)
         completion()
-      })
-      .disposed(by: self.disposeBag)
+        return
+      }
+      if let response = response, !response.successfulResponseCode {
+        result?.1(.reEnqueue)
+        completion()
+        return
+      }
+      result?.1(.clear)
+      self.uploadStreamData(completion: completion)
+    }
   }
 
 }

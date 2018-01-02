@@ -21,14 +21,6 @@ public extension SetSDK {
       completionHandler(.noData)
       return
     }
-    if userInfo["recipesAvailable"] as? Bool == true {
-      SetSDK.instance.checkRemoteContextHandlers(forceGet: true) {
-        SetSDK.instance.trigger(tickType: .silentPush) {
-          completionHandler(.newData)
-        }
-      }
-      return
-    }
     SetSDK.instance.trigger(tickType: .silentPush) {
       completionHandler(.newData)
     }

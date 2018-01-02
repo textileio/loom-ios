@@ -1,66 +1,12 @@
 import Foundation
 
-extension ObservableType where Self.E == (response: HTTPURLResponse, data: Data) {
-  func filterSuccessfulStatusCodes() -> Observable<(response: HTTPURLResponse, data: Data)> {
-    return self.map { responseAndData in
-      if (200...399).contains(responseAndData.0.statusCode) {
-        return responseAndData
-      } else {
-        throw NetworkError.statusCode(response: responseAndData.0, data: responseAndData.1)
-      }
-    }
-  }
-}
-
-extension ObservableType where Self.E == (response: HTTPURLResponse, data: Data) {
-  func mapJSON(failsOnEmptyData: Bool = true) -> Observable<Any> {
-    return self
-      .filterSuccessfulStatusCodes()
-      .map { response, data in
-        do {
-          return try JSONSerialization.jsonObject(with: data, options: .allowFragments)
-        } catch {
-          if data.count < 1 && !failsOnEmptyData {
-            return NSNull()
-          }
-          throw NetworkError.jsonMapping(response: response, data: data)
-        }
-      }
-  }
-}
-
-extension ObservableType where Self.E == (response: HTTPURLResponse, data: Data) {
-  func toToken(withScope scope: TokenScope) -> Observable<Token> {
-    return self
-      .mapJSON()
-      .map { json -> Token in
-        guard let dict = json as? [String : Any],
-              let accessToken = dict["access_token"] as? String,
-              let expiresAt = dict["expires_at"] as? Double,
-              let refreshToken = dict["refresh_token"] as? String,
-              let refreshExpiresAt = dict["refresh_expires_at"] as? Double,
-              let subjectId = dict["subject_id"] as? String else {
-          throw SetError.jsonDecodingError
-        }
-        let token = Token(
-          accessToken: accessToken,
-          accessTokenExpiration: Date(timeIntervalSince1970: expiresAt),
-          refreshToken: refreshToken,
-          refreshTokenExpiration: Date(timeIntervalSince1970: refreshExpiresAt),
-          subjectId: subjectId,
-          scope: scope
-        )
-        return token
-      }
-  }
-}
-
 internal enum NetworkError: Error {
-  case statusCode(response: HTTPURLResponse, data: Data)
-  case jsonMapping(response: HTTPURLResponse, data: Data)
+  case statusCode(response: HTTPURLResponse?, data: Data?)
+  case jsonMapping(response: HTTPURLResponse?, data: Data?)
   case stubResponseCreation
   case malformedEndpoint
   case jsonSerialization
+  case invalidResponse
 }
 
 internal enum HTTPMethod: String {
@@ -83,45 +29,65 @@ internal final class Network {
   }()
   private lazy var session: URLSession = URLSession(configuration: self.sessionConfig)
 
-  func request(_ target: SetAPI, isRetry: Bool = false) -> Observable<(response: HTTPURLResponse, data: Data)> {
-    return Observable.deferred { [unowned self] in
-      let actualRequest: Observable<(response: HTTPURLResponse, data: Data)>
-      if self.shouldStub {
-        let sampleResponseData = self.stubResponseGenerator(target)
-        if let url = self.createUrl(forTarget: target),
-           let httpResponse = HTTPURLResponse(url: url, statusCode: sampleResponseData.0, httpVersion: nil, headerFields: nil) {
-          actualRequest = Observable.just((httpResponse, sampleResponseData.1))
-        } else {
-          actualRequest = Observable.error(NetworkError.stubResponseCreation)
+  func request(_ target: SetAPI, isRetry: Bool = false, completion: @escaping (Data?, HTTPURLResponse?, Error?) -> Void) {
+    let actualRequest: (@escaping (Data?, URLResponse?, Error?) -> Void) -> Void
+    if self.shouldStub {
+      let sampleResponseData = self.stubResponseGenerator(target)
+      if let url = self.createUrl(forTarget: target),
+        let httpResponse = HTTPURLResponse(url: url, statusCode: sampleResponseData.0, httpVersion: nil, headerFields: nil) {
+        actualRequest = { completion in
+          completion(sampleResponseData.1, httpResponse, nil)
         }
       } else {
-        let urlRequest = try self.createRequest(forTarget: target)
-        actualRequest = self.session.rx.response(request: urlRequest)
+        actualRequest = { completion in
+          completion(nil, nil, NetworkError.stubResponseCreation)
+        }
       }
-      return self.authenticateEndpoint(target)
-        .flatMap { _ in
-          return actualRequest
+    } else {
+      do {
+        let urlRequest = try self.createRequest(forTarget: target)
+        actualRequest = { completion in
+          self.session.dataTask(with: urlRequest, completionHandler: completion).resume()
         }
-        .observeOn(MainScheduler.instance)
-        .flatMap { [unowned self] response, data -> Observable<(response: HTTPURLResponse, data: Data)> in
-          if response.statusCode == 401 {
-            if isRetry {
-              return Observable.just((response, data))
-            }
-            if target.tokenScope == .client {
-              return self.apiClient.registerClient()
-                .flatMap { _ in
-                  return self.request(target, isRetry: true)
-                }
-            } else if target.tokenScope == .user {
-              return self.apiClient.registerUser()
-                .flatMap { _ in
-                  return self.request(target, isRetry: true)
-                }
-            }
+      } catch {
+        actualRequest = { completion in
+          completion(nil, nil, error)
+        }
+      }
+    }
+    authenticateEndpoint(target) { response, error in
+      if let error = error {
+        completion(nil, response, error)
+        return
+      }
+      actualRequest { data, response, error in
+        if let error = error {
+          completion(data, response as? HTTPURLResponse, error)
+          return
+        }
+        guard let response = response as? HTTPURLResponse else {
+          completion(data, nil, NetworkError.invalidResponse)
+          return
+        }
+        if response.statusCode == 401 {
+          if isRetry {
+            completion(data, response, error)
+            return
           }
-          return Observable.just((response, data))
+          if target.tokenScope == .client {
+            self.apiClient.registerClient { _, _, _ in
+              self.request(target, isRetry: true, completion: completion)
+            }
+            return
+          } else if target.tokenScope == .user {
+            self.apiClient.registerUser { _, _, _ in
+              self.request(target, isRetry: true, completion: completion)
+            }
+            return
+          }
         }
+        completion(data, response, error)
+      }
     }
   }
 
@@ -176,59 +142,35 @@ internal final class Network {
     return request
   }
 
-  private func authenticateEndpoint(_ endpoint: SetAPI) -> Observable<Void> {
+  private func authenticateEndpoint(_ endpoint: SetAPI, completion: @escaping (HTTPURLResponse?, Error?) -> Void) {
     let tokenScope = endpoint.tokenScope
-
     if case .none = tokenScope {
       // We don't need a token, just let things proceed
-      return Observable.just(())
+      completion(nil, nil)
+      return
     }
-
     let token = TokenData.instance.tokenForScope(tokenScope)
-
-    if let subjectId = apiClient.configuration.subjectId(forTokenScope: tokenScope), token?.isValidForSubjectId(subjectId) == true {
-      // We have a valid token, bypass updating the token
-      return Observable.just(())
+    if let subjectId = apiClient.subjectId(forTokenScope: tokenScope), token?.isValidForSubjectId(subjectId) == true {
+      // We already have a valid token
+      completion(nil, nil)
+      return
     }
-
-    return tokenRequest(refreshingToken: token, withScope: tokenScope).map { _ in return () }
+    tokenRequest(refreshingToken: token, withScope: tokenScope) { _, response, error in
+      completion(response, error)
+    }
   }
 
-  private func tokenRequest(refreshingToken token: Token?, withScope tokenScope: TokenScope) -> Observable<Token> {
+  private func tokenRequest(refreshingToken token: Token?, withScope tokenScope: TokenScope, completion: @escaping (Token?, HTTPURLResponse?, Error?) -> Void) {
     if let token = token {
-      return  apiClient.refreshToken(token, forScope: tokenScope)
-        .catchError { [weak self] e -> Observable<Token> in
-          guard let `self` = self else {
-            throw SetError.internalError
-          }
-
-          // If we have any error other than 401 from the server, just let the request error out
-          guard let error = e as? NetworkError,
-                case .statusCode(let response, _) = error,
-                response.statusCode == 401 else {
-            throw e
-          }
-
-          // 401, the refresh token was no good
-          switch tokenScope {
-          case .client:
-            // Register the client
-            return self.apiClient.registerClient()
-          case .user:
-            // Register the user
-            return self.apiClient.registerUser()
-          default:
-            throw SetError.internalError // This can't happen
-          }
-      }
+      apiClient.refreshToken(token, forScope: tokenScope, completion: completion)
     } else {
       switch tokenScope {
       case .client:
-        return apiClient.registerClient()
+        apiClient.registerClient(completion: completion)
       case .user:
-        return apiClient.registerUser()
-      default:
-        return Observable.error(SetError.internalError) // This can't happen
+        return apiClient.registerUser(completion: completion)
+      case .none:
+        completion(nil, nil, nil) // This can't happen
       }
     }
   }
