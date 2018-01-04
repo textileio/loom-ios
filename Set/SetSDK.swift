@@ -199,10 +199,12 @@ public class SetSDK {
   private func buildJSComponents() {
     let context = loadLoom()
     let persistedData: Data? = self.storage.retrieveObject(forKey: Storage.Keys.loomState)
-    let args: [Any] = persistedData != nil ? [String(data: persistedData!, encoding: .utf8) as Any] : []
+    let stateString = String(data: persistedData!, encoding: .utf8)
+    let args: [Any] = persistedData != nil ? [stateString as Any] : []
     runtime = context?.objectForKeyedSubscript("global")
       .objectForKeyedSubscript("runtime")
       .invokeMethod("start", withArguments: args)
+    NotificationCenter.default.post(name: .jsStateAvailable, object: stateString)
   }
 
   private func buildSwiftComponents() {
@@ -243,11 +245,11 @@ public class SetSDK {
     // Add application state listeners
     NotificationCenter.default.addObserver(self,
                                            selector: #selector(applicationDidBecomeActive(_:)),
-                                           name: NSNotification.Name.UIApplicationDidBecomeActive,
+                                           name: .UIApplicationDidBecomeActive,
                                            object: nil)
     NotificationCenter.default.addObserver(self,
                                            selector: #selector(applicationDidEnterBackground(_:)),
-                                           name: NSNotification.Name.UIApplicationDidEnterBackground,
+                                           name: .UIApplicationDidEnterBackground,
                                            object: nil)
   }
 

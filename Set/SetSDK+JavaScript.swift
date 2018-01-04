@@ -42,6 +42,9 @@ internal extension SetSDK {
         return
       }
       self.storage.store(object: data, withKey: Storage.Keys.loomState)
+
+      let notification = Notification(name: .jsStateAvailable, object: input, userInfo: nil)
+      NotificationCenter.default.post(notification)
     }
     context?.setObject(save, forKeyedSubscript: "__save" as NSString)
 
@@ -50,4 +53,8 @@ internal extension SetSDK {
 
     return context
   }
+}
+
+extension Notification.Name {
+  static let jsStateAvailable = Notification.Name("jsStateAvailable")
 }
