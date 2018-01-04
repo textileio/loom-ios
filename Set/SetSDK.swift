@@ -199,8 +199,8 @@ public class SetSDK {
   private func buildJSComponents() {
     let context = loadLoom()
     let persistedData: Data? = self.storage.retrieveObject(forKey: Storage.Keys.loomState)
-    let stateString = String(data: persistedData!, encoding: .utf8)
-    let args: [Any] = persistedData != nil ? [stateString as Any] : []
+    let stateString = persistedData != nil ? String(data: persistedData!, encoding: .utf8) : "{}"
+    let args = [stateString as Any]
     runtime = context?.objectForKeyedSubscript("global")
       .objectForKeyedSubscript("runtime")
       .invokeMethod("start", withArguments: args)
