@@ -74,8 +74,6 @@ public class SetSDK {
     self.configuration = configuration
     state = .launching
     processConfiguration()
-    buildJSComponents()
-    buildSwiftComponents()
     // Trigger these lazy vars to load
     _ = gpsVisits
     _ = gpsRouteManager
@@ -215,6 +213,10 @@ public class SetSDK {
     NotificationCenter.default.removeObserver(self, name: NSNotification.Name.UIApplicationDidBecomeActive, object: nil)
     NotificationCenter.default.removeObserver(self, name: NSNotification.Name.UIApplicationDidEnterBackground, object: nil)
 
+    if let credentials = credentials {
+      apiClient = SetAPIClient(configuration: configuration, credentials: credentials)
+    }
+
     storage = Storage(scope: configuration.storageScope)
     TokenData.initialize(storage: storage)
 
@@ -239,6 +241,8 @@ public class SetSDK {
       deleteStorageData()
       deleteQueueData()
     }
+    buildJSComponents()
+    buildSwiftComponents()
   }
 
   private func setupRealtimeListeners() {
@@ -258,6 +262,7 @@ public class SetSDK {
     storage.deleteObject(withKey: TokenScope.user)
     storage.deleteObject(withKey: TokenScope.none)
     storage.deleteObject(withKey: Storage.Keys.userInfo)
+    storage.deleteObject(withKey: Storage.Keys.loomState)
   }
 
   private func deleteQueueData() {

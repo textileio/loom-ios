@@ -13,7 +13,7 @@ function start(jsonString) {
 }
 exports.start = start;
 
-},{"./src/Loom":78,"textile-rug":57}],2:[function(require,module,exports){
+},{"./src/Loom":79,"textile-rug":57}],2:[function(require,module,exports){
 'use strict';
 
 var nop = function() {};
@@ -14113,6 +14113,7 @@ exports.Motion = Motion;
 const VisitAction_1 = require("./src/VisitAction");
 exports.VisitAction = VisitAction_1.VisitAction;
 const StateManager_1 = require("./src/StateManager");
+exports.State = StateManager_1.State;
 exports.StateType = StateManager_1.StateType;
 exports.PlaceState = StateManager_1.PlaceState;
 exports.TripState = StateManager_1.TripState;
@@ -14150,7 +14151,6 @@ exports.default = DwellSummary;
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const geo = require("geolib");
-const pubsub = require("pubsub-js");
 const rug = require("textile-rug");
 const DwellSummary_1 = require("./DwellSummary");
 const TripSummary_1 = require("./TripSummary");
@@ -14194,7 +14194,7 @@ class Manager extends StateManager_1.StateManager {
                     // Update current state to "place" w/ summary
                     this.state = new StateManager_1.PlaceState(event.action.arrivalTime, place, tripSummary);
                     // Publish trip summary
-                    pubsub.publishSync("trips.gps.summary", tripSummary);
+                    this.publish("trips.gps.summary", tripSummary);
                     break;
                 }
                 // Update current state to "place"
@@ -14219,7 +14219,7 @@ class Manager extends StateManager_1.StateManager {
                     // Update current state to "trip" w/ summary
                     this.state = new StateManager_1.TripState(event.action.departureTime, place, dwellSummary, [departure], 0, []);
                     // Publish dwell summary
-                    pubsub.publishSync("places.gps.summary", dwellSummary);
+                    this.publish("places.gps.summary", dwellSummary);
                     break;
                 }
                 // Update current state to "trip"
@@ -14250,7 +14250,7 @@ class Manager extends StateManager_1.StateManager {
             for (const record of activityRecords) {
                 this.state.activityRecords.push(record);
             }
-            pubsub.publishSync("trips.gps.waypoint", {
+            this.publish("trips.gps.waypoint", {
                 route: this.state.route,
                 distance: this.state.started,
                 duration: this.duration(luxon_1.DateTime.local().toISO()),
@@ -14261,7 +14261,7 @@ class Manager extends StateManager_1.StateManager {
 }
 exports.Manager = Manager;
 
-},{"./DwellSummary":34,"./Motion":36,"./StateManager":37,"./TripSummary":39,"./VisitAction":40,"geolib":21,"luxon":22,"pubsub-js":24,"textile-rug":57}],36:[function(require,module,exports){
+},{"./DwellSummary":34,"./Motion":36,"./StateManager":37,"./TripSummary":39,"./VisitAction":40,"geolib":21,"luxon":22,"textile-rug":57}],36:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const rug = require("textile-rug");
@@ -14402,7 +14402,7 @@ exports.ActivityRecord = ActivityRecord;
 },{"textile-rug":57}],37:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-const pubsub = require("pubsub-js");
+const rug = require("textile-rug");
 const TripSummary_1 = require("./TripSummary");
 const DwellSummary_1 = require("./DwellSummary");
 const Motion_1 = require("./Motion");
@@ -14450,13 +14450,6 @@ class StateManager {
     constructor(state) {
         this.type = "base";
         this.state = state || new UnknownState();
-        // Subscribe to external merges and removals
-        pubsub.subscribe("places.merge", (topic, data) => {
-            this.handleMerge(data.updated, data.removed);
-        });
-        pubsub.subscribe("places.remove", (topic, data) => {
-            this.handleRemove(data);
-        });
     }
     static _fromJSON(type, json) {
         if (!json || !json.state) {
@@ -14565,13 +14558,13 @@ class StateManager {
         // Handle place state
         if (this.state instanceof PlaceState) {
             if (this.state.tripSummary) {
-                pubsub.publishSync("trips." + this.type + ".end", {
+                this.publish("trips." + this.type + ".end", {
                     association: [this.state.tripSummary.from, this.state.tripSummary.to].join("->"),
                     timestamp: this.state.tripSummary.end,
                     duration: this.state.tripSummary.duration,
                 });
             }
-            pubsub.publishSync("places." + this.type + ".start", {
+            this.publish("places." + this.type + ".start", {
                 association: this.state.at,
                 timestamp: this.state.started,
             });
@@ -14579,13 +14572,13 @@ class StateManager {
         // Handle trip state
         if (this.state instanceof TripState) {
             if (this.state.dwellSummary) {
-                pubsub.publishSync("places." + this.type + ".end", {
+                this.publish("places." + this.type + ".end", {
                     association: this.state.dwellSummary.place,
                     timestamp: this.state.dwellSummary.end,
                     duration: this.state.dwellSummary.duration,
                 });
             }
-            pubsub.publishSync("trips." + this.type + ".start", {
+            this.publish("trips." + this.type + ".start", {
                 association: this.state.from,
                 timestamp: this.state.started,
             });
@@ -14599,7 +14592,7 @@ class StateManager {
                 timestamp,
                 duration: this.duration(timestamp),
             };
-            pubsub.publishSync("places." + this.type + ".touch", data);
+            this.publish("places." + this.type + ".touch", data);
         }
         // Handle trip state
         if (this.state instanceof TripState) {
@@ -14608,13 +14601,16 @@ class StateManager {
                 timestamp,
                 duration: this.duration(timestamp),
             };
-            pubsub.publishSync("trips." + this.type + ".touch", data);
+            this.publish("trips." + this.type + ".touch", data);
         }
+    }
+    publish(name, data) {
+        rug.log(data, name);
     }
 }
 exports.StateManager = StateManager;
 
-},{"./DwellSummary":34,"./Motion":36,"./TripSummary":39,"luxon":22,"pubsub-js":24}],38:[function(require,module,exports){
+},{"./DwellSummary":34,"./Motion":36,"./TripSummary":39,"luxon":22,"textile-rug":57}],38:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const luxon_1 = require("luxon");
@@ -14673,7 +14669,6 @@ var VisitAction;
 },{}],41:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-const pubsub = require("pubsub-js");
 const DwellSummary_1 = require("./DwellSummary");
 const TripSummary_1 = require("./TripSummary");
 const VisitAction_1 = require("./VisitAction");
@@ -14710,7 +14705,7 @@ class Manager extends StateManager_1.StateManager {
                     // Update current state to "place" w/ summary
                     this.state = new StateManager_1.PlaceState(event.action.arrivalTime, place, tripSummary);
                     // Publish trip summary
-                    pubsub.publishSync("trips.wifi.summary", tripSummary);
+                    this.publish("trips.wifi.summary", tripSummary);
                     break;
                 }
                 // Update current state to "place"
@@ -14730,7 +14725,7 @@ class Manager extends StateManager_1.StateManager {
                     // Update current state to "trip" w/ summary
                     this.state = new StateManager_1.TripState(event.action.departureTime, place, dwellSummary);
                     // Publish dwell summary
-                    pubsub.publishSync("places.wifi.summary", dwellSummary);
+                    this.publish("places.wifi.summary", dwellSummary);
                     break;
                 }
                 // Update current state to "trip"
@@ -14819,7 +14814,7 @@ class Visits {
 Visits.maxPairInterval = 1200;
 exports.Visits = Visits;
 
-},{"./DwellSummary":34,"./StateManager":37,"./TripSummary":39,"./VisitAction":40,"luxon":22,"pubsub-js":24,"textile-rug":57}],42:[function(require,module,exports){
+},{"./DwellSummary":34,"./StateManager":37,"./TripSummary":39,"./VisitAction":40,"luxon":22,"textile-rug":57}],42:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const Places = require("./src/Places");
@@ -15237,511 +15232,24 @@ Manager.UNPAIRED_ARRIVAL_AGE_THRESHOLD = 129600; // one and a half days seconds
 exports.Manager = Manager;
 
 },{"geolib":21,"luxon":22,"pubsub-js":24,"textile-needlepoint":44,"textile-rug":55,"uuid/v4":75}],44:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-const GPS = require("./src/GPS");
-exports.GPS = GPS;
-const WiFi = require("./src/WiFi");
-exports.WiFi = WiFi;
-const Motion = require("./src/Motion");
-exports.Motion = Motion;
-const VisitAction_1 = require("./src/VisitAction");
-exports.VisitAction = VisitAction_1.VisitAction;
-const StateManager_1 = require("./src/StateManager");
-exports.State = StateManager_1.State;
-exports.StateType = StateManager_1.StateType;
-exports.PlaceState = StateManager_1.PlaceState;
-exports.TripState = StateManager_1.TripState;
-exports.UnknownState = StateManager_1.UnknownState;
-const DwellSummary_1 = require("./src/DwellSummary");
-exports.DwellSummary = DwellSummary_1.default;
-const TripSummary_1 = require("./src/TripSummary");
-exports.TripSummary = TripSummary_1.default;
-
-},{"./src/DwellSummary":45,"./src/GPS":46,"./src/Motion":47,"./src/StateManager":48,"./src/TripSummary":50,"./src/VisitAction":51,"./src/WiFi":52}],45:[function(require,module,exports){
+arguments[4][33][0].apply(exports,arguments)
+},{"./src/DwellSummary":45,"./src/GPS":46,"./src/Motion":47,"./src/StateManager":48,"./src/TripSummary":50,"./src/VisitAction":51,"./src/WiFi":52,"dup":33}],45:[function(require,module,exports){
 arguments[4][34][0].apply(exports,arguments)
 },{"./Summary":49,"dup":34,"textile-rug":53}],46:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-const geo = require("geolib");
-const rug = require("textile-rug");
-const DwellSummary_1 = require("./DwellSummary");
-const TripSummary_1 = require("./TripSummary");
-const VisitAction_1 = require("./VisitAction");
-const Motion_1 = require("./Motion");
-const StateManager_1 = require("./StateManager");
-const luxon_1 = require("luxon");
-class Manager extends StateManager_1.StateManager {
-    constructor() {
-        super(...arguments);
-        this.type = "gps";
-    }
-    static fromJSON(json) {
-        try {
-            return StateManager_1.StateManager._fromJSON(Manager, json);
-        }
-        catch (error) {
-            rug.log(error.toString(), "Error parsing GPS.Manager");
-            return new Manager();
-        }
-    }
-    add(event, place) {
-        switch (event.action.type) {
-            case VisitAction_1.VisitAction.Type.arrive:
-                // If we're already at a place and it's the same as the new arrival, ignore the new arrival
-                if (this.state instanceof StateManager_1.PlaceState && this.state.at === place) {
-                    return false;
-                }
-                if (!event.action.arrivalTime) {
-                    return false;
-                }
-                // If we were on a trip, create a trip summary
-                if (this.state instanceof StateManager_1.TripState) {
-                    // Add arrival point to route
-                    const arrival = {
-                        timestamp: event.action.arrivalTime,
-                        location: event.location,
-                    };
-                    this.updateTrip(arrival);
-                    const tripSummary = new TripSummary_1.default(this.state.started, event.action.arrivalTime, this.state.from, place, this.state.dwellSummary, this.state.distance, Motion_1.ActivityRecord.primaryMode(this.state.activityRecords || []));
-                    // Update current state to "place" w/ summary
-                    this.state = new StateManager_1.PlaceState(event.action.arrivalTime, place, tripSummary);
-                    // Publish trip summary
-                    this.publish("trips.gps.summary", tripSummary);
-                    break;
-                }
-                // Update current state to "place"
-                this.state = new StateManager_1.PlaceState(event.action.arrivalTime, place);
-                break;
-            case VisitAction_1.VisitAction.Type.depart:
-                // If we somehow get another departure for a trip we're already on, ignore the new departure
-                if (this.state instanceof StateManager_1.TripState && this.state.from === place) {
-                    return false;
-                }
-                if (!event.action.departureTime) {
-                    return false;
-                }
-                // Create an origin for the trip
-                const departure = {
-                    timestamp: event.action.departureTime,
-                    location: event.location,
-                };
-                // If we were dwelling and our departure is from the same place as we were dwelling, create a dwell summary
-                if (this.state instanceof StateManager_1.PlaceState && this.state.at === place) {
-                    const dwellSummary = new DwellSummary_1.default(this.state.started, event.action.departureTime, this.state.at);
-                    // Update current state to "trip" w/ summary
-                    this.state = new StateManager_1.TripState(event.action.departureTime, place, dwellSummary, [departure], 0, []);
-                    // Publish dwell summary
-                    this.publish("places.gps.summary", dwellSummary);
-                    break;
-                }
-                // Update current state to "trip"
-                this.state = new StateManager_1.TripState(event.action.departureTime, place, undefined, [departure], 0, []);
-                break;
-        }
-        this.publishChange();
-        return true;
-    }
-    updateTrip(point, activityRecords) {
-        // Only in trip state
-        if (this.state instanceof StateManager_1.TripState) {
-            if (!this.state.route) {
-                this.state.route = [];
-            }
-            if (this.state.route.length > 0) {
-                const origin = this.state.route[this.state.route.length - 1];
-                if (!this.state.distance) {
-                    this.state.distance = 0;
-                }
-                this.state.distance += geo.getDistance(origin.location, point.location);
-            }
-            this.state.route.push(point);
-            activityRecords = activityRecords || [];
-            if (!this.state.activityRecords) {
-                this.state.activityRecords = [];
-            }
-            for (const record of activityRecords) {
-                this.state.activityRecords.push(record);
-            }
-            this.publish("trips.gps.waypoint", {
-                route: this.state.route,
-                distance: this.state.started,
-                duration: this.duration(luxon_1.DateTime.local().toISO()),
-                mode: Motion_1.ActivityRecord.primaryMode(this.state.activityRecords),
-            });
-        }
-    }
-}
-exports.Manager = Manager;
-
-},{"./DwellSummary":45,"./Motion":47,"./StateManager":48,"./TripSummary":50,"./VisitAction":51,"geolib":21,"luxon":22,"textile-rug":53}],47:[function(require,module,exports){
+arguments[4][35][0].apply(exports,arguments)
+},{"./DwellSummary":45,"./Motion":47,"./StateManager":48,"./TripSummary":50,"./VisitAction":51,"dup":35,"geolib":21,"luxon":22,"textile-rug":53}],47:[function(require,module,exports){
 arguments[4][36][0].apply(exports,arguments)
 },{"dup":36,"textile-rug":53}],48:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-const rug = require("textile-rug");
-const TripSummary_1 = require("./TripSummary");
-const DwellSummary_1 = require("./DwellSummary");
-const Motion_1 = require("./Motion");
-const luxon_1 = require("luxon");
-var StateType;
-(function (StateType) {
-    StateType["place"] = "place";
-    StateType["trip"] = "trip";
-    StateType["unknown"] = "unknown";
-})(StateType = exports.StateType || (exports.StateType = {}));
-class State {
-    constructor(type) {
-        this.type = type;
-    }
-}
-exports.State = State;
-class UnknownState extends State {
-    constructor() {
-        super(StateType.unknown);
-    }
-}
-exports.UnknownState = UnknownState;
-class PlaceState extends State {
-    constructor(started, at, tripSummary) {
-        super(StateType.place);
-        this.started = started;
-        this.at = at;
-        this.tripSummary = tripSummary;
-    }
-}
-exports.PlaceState = PlaceState;
-class TripState extends State {
-    constructor(started, from, dwellSummary, route, distance, activityRecords) {
-        super(StateType.trip);
-        this.started = started;
-        this.from = from;
-        this.dwellSummary = dwellSummary;
-        this.route = route;
-        this.distance = distance;
-        this.activityRecords = activityRecords;
-    }
-}
-exports.TripState = TripState;
-class StateManager {
-    constructor(state) {
-        this.type = "base";
-        this.state = state || new UnknownState();
-    }
-    static _fromJSON(type, json) {
-        if (!json || !json.state) {
-            return new type();
-        }
-        if (json.state.type === "place") {
-            const state = new PlaceState(json.state.started, json.state.at, TripSummary_1.default.fromJSON(json.state.tripSummary));
-            return new type(state);
-        }
-        if (json.state.type === "trip") {
-            const state = new TripState(json.state.started, json.state.from, DwellSummary_1.default.fromJSON(json.state.dwellSummary), (json.state.route || []).map((point) => {
-                return { timestamp: point.timestamp, location: point.location };
-            }), json.state.distance, (json.state.activityRecords || []).map((record) => {
-                return Motion_1.ActivityRecord.fromJSON(record);
-            }).filter((record) => !!record));
-            return new type(state);
-        }
-        return new type();
-    }
-    add(event, place) {
-        return false;
-    }
-    duration(since) {
-        if (this.state instanceof PlaceState || this.state instanceof TripState) {
-            return luxon_1.DateTime.fromISO(since).diff(luxon_1.DateTime.fromISO(this.state.started))
-                .as("milliseconds");
-        }
-    }
-    association() {
-        if (this.state instanceof PlaceState) {
-            return this.state.at;
-        }
-        else if (this.state instanceof TripState) {
-            return this.state.from;
-        }
-        return;
-    }
-    handleMerge(updated, removed) {
-        if (this.state instanceof PlaceState) {
-            // Handle trip summary
-            if (this.state.tripSummary) {
-                if (this.state.tripSummary.fromDwell
-                    && this.state.tripSummary.fromDwell.place === removed) {
-                    this.state.tripSummary.fromDwell.place = updated;
-                }
-                if (this.state.tripSummary.from === removed) {
-                    this.state.tripSummary.from = updated;
-                }
-                if (this.state.tripSummary.to === removed) {
-                    this.state.tripSummary.to = updated;
-                }
-            }
-            // Handle at
-            if (this.state.at === removed) {
-                this.state.at = updated;
-            }
-        }
-        if (this.state instanceof TripState) {
-            // Handle dwell summary
-            if (this.state.dwellSummary) {
-                if (this.state.dwellSummary.place === removed) {
-                    this.state.dwellSummary.place = updated;
-                }
-            }
-            // Handle from
-            if (this.state.from === removed) {
-                this.state.from = updated;
-            }
-        }
-    }
-    handleRemove(place) {
-        if (this.state instanceof PlaceState) {
-            // Handle trip summary
-            const tripSummary = this.state.tripSummary;
-            if (tripSummary) {
-                if (tripSummary.fromDwell && tripSummary.fromDwell.place === place) {
-                    tripSummary.fromDwell = undefined;
-                    this.state.tripSummary = tripSummary;
-                }
-                if (tripSummary.from === place) {
-                    this.state.tripSummary = undefined;
-                }
-                if (tripSummary.to === place) {
-                    this.state.tripSummary = undefined;
-                }
-            }
-            // Handle at
-            if (this.state.at === place) {
-                this.state = new UnknownState();
-            }
-        }
-        if (this.state instanceof TripState) {
-            // Handle dwell summary
-            if (this.state.dwellSummary) {
-                if (this.state.dwellSummary.place === place) {
-                    this.state.dwellSummary = undefined;
-                }
-            }
-            // Handle from
-            if (this.state.from === place) {
-                this.state = new UnknownState();
-            }
-        }
-    }
-    publishChange() {
-        // Handle place state
-        if (this.state instanceof PlaceState) {
-            if (this.state.tripSummary) {
-                this.publish("trips." + this.type + ".end", {
-                    association: [this.state.tripSummary.from, this.state.tripSummary.to].join("->"),
-                    timestamp: this.state.tripSummary.end,
-                    duration: this.state.tripSummary.duration,
-                });
-            }
-            this.publish("places." + this.type + ".start", {
-                association: this.state.at,
-                timestamp: this.state.started,
-            });
-        }
-        // Handle trip state
-        if (this.state instanceof TripState) {
-            if (this.state.dwellSummary) {
-                this.publish("places." + this.type + ".end", {
-                    association: this.state.dwellSummary.place,
-                    timestamp: this.state.dwellSummary.end,
-                    duration: this.state.dwellSummary.duration,
-                });
-            }
-            this.publish("trips." + this.type + ".start", {
-                association: this.state.from,
-                timestamp: this.state.started,
-            });
-        }
-    }
-    publishCurrent(timestamp) {
-        // Handle place state
-        if (this.state instanceof PlaceState) {
-            const data = {
-                association: this.state.at,
-                timestamp,
-                duration: this.duration(timestamp),
-            };
-            this.publish("places." + this.type + ".touch", data);
-        }
-        // Handle trip state
-        if (this.state instanceof TripState) {
-            const data = {
-                association: this.state.from,
-                timestamp,
-                duration: this.duration(timestamp),
-            };
-            this.publish("trips." + this.type + ".touch", data);
-        }
-    }
-    publish(name, data) {
-        rug.log(data, name);
-    }
-}
-exports.StateManager = StateManager;
-
-},{"./DwellSummary":45,"./Motion":47,"./TripSummary":50,"luxon":22,"textile-rug":53}],49:[function(require,module,exports){
+arguments[4][37][0].apply(exports,arguments)
+},{"./DwellSummary":45,"./Motion":47,"./TripSummary":50,"dup":37,"luxon":22,"textile-rug":53}],49:[function(require,module,exports){
 arguments[4][38][0].apply(exports,arguments)
 },{"dup":38,"luxon":22}],50:[function(require,module,exports){
 arguments[4][39][0].apply(exports,arguments)
 },{"./DwellSummary":45,"./Summary":49,"dup":39,"textile-rug":53}],51:[function(require,module,exports){
 arguments[4][40][0].apply(exports,arguments)
 },{"dup":40}],52:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-const DwellSummary_1 = require("./DwellSummary");
-const TripSummary_1 = require("./TripSummary");
-const VisitAction_1 = require("./VisitAction");
-const StateManager_1 = require("./StateManager");
-const luxon_1 = require("luxon");
-const rug = require("textile-rug");
-class Manager extends StateManager_1.StateManager {
-    constructor() {
-        super(...arguments);
-        this.type = "wifi";
-    }
-    static fromJSON(json) {
-        try {
-            return StateManager_1.StateManager._fromJSON(Manager, json);
-        }
-        catch (error) {
-            rug.log(error.toString(), "Error parsing WiFi.Manager");
-            return new Manager();
-        }
-    }
-    add(event, place) {
-        switch (event.action.type) {
-            case VisitAction_1.VisitAction.Type.arrive:
-                // If we're already at a place and it's the same as the new arrival, ignore the new arrival
-                if (this.state instanceof StateManager_1.PlaceState && this.state.at === place) {
-                    return false;
-                }
-                if (!event.action.arrivalTime) {
-                    return false;
-                }
-                // If we were on a trip, create a trip summary
-                if (this.state instanceof StateManager_1.TripState) {
-                    const tripSummary = new TripSummary_1.default(this.state.started, event.action.arrivalTime, this.state.from, place, this.state.dwellSummary);
-                    // Update current state to "place" w/ summary
-                    this.state = new StateManager_1.PlaceState(event.action.arrivalTime, place, tripSummary);
-                    // Publish trip summary
-                    this.publish("trips.wifi.summary", tripSummary);
-                    break;
-                }
-                // Update current state to "place"
-                this.state = new StateManager_1.PlaceState(event.action.arrivalTime, place);
-                break;
-            case VisitAction_1.VisitAction.Type.depart:
-                // If we somehow get another departure for a trip we're already on, ignore the new departure
-                if (this.state instanceof StateManager_1.TripState && this.state.from === place) {
-                    return false;
-                }
-                if (!event.action.departureTime) {
-                    return false;
-                }
-                // If we were dwelling and our departure is from the same place as we were dwelling, create a dwell summary
-                if (this.state instanceof StateManager_1.PlaceState && this.state.at === place) {
-                    const dwellSummary = new DwellSummary_1.default(this.state.started, event.action.departureTime, this.state.at);
-                    // Update current state to "trip" w/ summary
-                    this.state = new StateManager_1.TripState(event.action.departureTime, place, dwellSummary);
-                    // Publish dwell summary
-                    this.publish("places.wifi.summary", dwellSummary);
-                    break;
-                }
-                // Update current state to "trip"
-                this.state = new StateManager_1.TripState(event.action.departureTime, place);
-                break;
-        }
-        this.publishChange();
-        return true;
-    }
-}
-exports.Manager = Manager;
-class Visits {
-    constructor(records) {
-        this.records = records;
-    }
-    static fromJSON(json) {
-        if (!json) {
-            return new Visits();
-        }
-        try {
-            return new Visits(json.records);
-        }
-        catch (error) {
-            rug.log(error, "Error parsing WiFi.Visits");
-            return new Visits();
-        }
-    }
-    static areSimilarSSID(ssid1, ssid2) {
-        return Visits.sanitizeSSID(ssid1) === Visits.sanitizeSSID(ssid2);
-    }
-    static sanitizeSSID(ssid) {
-        return ssid.replace(/guest|public|private|2.4ghz|2.4g|5ghz|5g/ig, "").toLowerCase().trim();
-    }
-    update(record) {
-        this.detectedPair = undefined;
-        if (!record) {
-            // No record, depart
-            return this.depart();
-        }
-        if (!this.records) {
-            // First record, we can arrive
-            return this.arrive(record);
-        }
-        if (this.records.latest.bssid === record.bssid) {
-            // Nothing changed, update latest
-            this.records = { latest: record, arrival: this.records.arrival };
-            return;
-        }
-        // See if we are flipping between two access points of same wifi
-        if (Visits.areSimilarSSID(this.records.latest.ssid, record.ssid)
-            && luxon_1.DateTime.fromISO(record.timestamp).diff(luxon_1.DateTime.fromISO(this.records.latest.timestamp))
-                .as("seconds") < Visits.maxPairInterval) {
-            this.detectedPair = { first: this.records.latest, second: record };
-        }
-        // We're at a different place than last cycle
-        return this.arrive(record);
-    }
-    arrive(record) {
-        this.records = { latest: record, arrival: record };
-        return {
-            action: {
-                type: VisitAction_1.VisitAction.Type.arrive,
-                arrivalTime: record.timestamp,
-            },
-            bssid: record.bssid,
-            ssid: record.ssid,
-        };
-    }
-    depart() {
-        if (!this.records) {
-            return;
-        }
-        const event = {
-            action: {
-                type: VisitAction_1.VisitAction.Type.depart,
-                arrivalTime: this.records.arrival.timestamp,
-                departureTime: this.records.latest.timestamp,
-            },
-            bssid: this.records.arrival.bssid,
-            ssid: this.records.arrival.ssid,
-        };
-        this.records = undefined;
-        return event;
-    }
-}
-Visits.maxPairInterval = 1200;
-exports.Visits = Visits;
-
-},{"./DwellSummary":45,"./StateManager":48,"./TripSummary":50,"./VisitAction":51,"luxon":22,"textile-rug":53}],53:[function(require,module,exports){
+arguments[4][41][0].apply(exports,arguments)
+},{"./DwellSummary":45,"./StateManager":48,"./TripSummary":50,"./VisitAction":51,"dup":41,"luxon":22,"textile-rug":53}],53:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const log_1 = require("./src/log");
@@ -17939,7 +17447,7 @@ EventManager.internalEvents = new Map([
 ]);
 exports.EventManager = EventManager;
 
-},{"./Sketches/Managers/HistogramManager":87,"pubsub-js":24}],77:[function(require,module,exports){
+},{"./Sketches/Managers/HistogramManager":88,"pubsub-js":24}],77:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
@@ -17999,9 +17507,41 @@ exports.Feature = Feature;
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
+const rug = require("textile-rug");
+const textile_needlepoint_1 = require("textile-needlepoint");
+class GPSManager extends textile_needlepoint_1.GPS.Manager {
+    static fromJSON(json) {
+        try {
+            return super._fromJSON(GPSManager, json);
+        }
+        catch (error) {
+            rug.log(error.toString(), "Error parsing GPS.Manager");
+            return new GPSManager();
+        }
+    }
+    constructor(state) {
+        super(state);
+        pubsub.subscribe("places.merge", (topic, data) => {
+            this.handleMerge(data.updated, data.removed);
+        });
+        pubsub.subscribe("places.remove", (topic, data) => {
+            this.handleRemove(data);
+        });
+    }
+    publish(name, data) {
+        pubsub.publishSync(name, data);
+    }
+}
+exports.GPSManager = GPSManager;
+
+},{"pubsub-js":24,"textile-needlepoint":33,"textile-rug":57}],79:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const pubsub = require("pubsub-js");
 const save_1 = require("./save");
 const stream_1 = require("./stream");
 const textile_needlepoint_1 = require("textile-needlepoint");
+const GPSManager_1 = require("./Locations/GPSManager");
 const textile_places_1 = require("textile-places");
 const TagsManager_1 = require("./Sketches/Managers/TagsManager");
 const CyclesManager_1 = require("./Sketches/Managers/CyclesManager");
@@ -18015,7 +17555,7 @@ const ModelManager_1 = require("./Models/Managers/ModelManager");
 class Loom {
     constructor(json) {
         this.features = new Map();
-        this.gpsManager = json.gpsManager ? textile_needlepoint_1.GPS.Manager.fromJSON(json.gpsManager) : new textile_needlepoint_1.GPS.Manager();
+        this.gpsManager = json.gpsManager ? GPSManager_1.GPSManager.fromJSON(json.gpsManager) : new GPSManager_1.GPSManager();
         this.wifiManager = json.wifiManager ? textile_needlepoint_1.WiFi.Manager.fromJSON(json.wifiManager) : new textile_needlepoint_1.WiFi.Manager();
         this.wifiVisits = json.wifiVisits ? textile_needlepoint_1.WiFi.Visits.fromJSON(json.wifiVisits) : new textile_needlepoint_1.WiFi.Visits();
         this.stateManager = json.stateManager ? StateManager_1.StateManager.fromJSON(json.stateManager) : new StateManager_1.StateManager();
@@ -18103,7 +17643,7 @@ class Loom {
 }
 exports.default = Loom;
 
-},{"./EventManager":76,"./Models/Managers/ModelManager":81,"./Sketches/Managers/CircularHistograms":85,"./Sketches/Managers/CyclesManager":86,"./Sketches/Managers/LinearHistograms":88,"./Sketches/Managers/TagsManager":89,"./Sketches/Managers/TransitionsManager":90,"./StateManager":91,"./Tick":92,"./save":94,"./stream":95,"pubsub-js":24,"textile-needlepoint":33,"textile-places":42}],79:[function(require,module,exports){
+},{"./EventManager":76,"./Locations/GPSManager":78,"./Models/Managers/ModelManager":82,"./Sketches/Managers/CircularHistograms":86,"./Sketches/Managers/CyclesManager":87,"./Sketches/Managers/LinearHistograms":89,"./Sketches/Managers/TagsManager":90,"./Sketches/Managers/TransitionsManager":91,"./StateManager":92,"./Tick":93,"./save":95,"./stream":96,"pubsub-js":24,"textile-needlepoint":33,"textile-places":42}],80:[function(require,module,exports){
 module.exports={
   "type": "sequence",
   "name": "textile_home_work",
@@ -18151,7 +17691,7 @@ module.exports={
   ]
 }
 
-},{}],80:[function(require,module,exports){
+},{}],81:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const Model_1 = require("./Model");
@@ -18177,7 +17717,7 @@ class HomeWorkModel extends Model_1.Model {
 }
 exports.HomeWorkModel = HomeWorkModel;
 
-},{"../Feature":77,"./HomeWorkModel.json":79,"./Model":82}],81:[function(require,module,exports){
+},{"../Feature":77,"./HomeWorkModel.json":80,"./Model":83}],82:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const HomeWorkModel_1 = require("../HomeWorkModel");
@@ -18207,7 +17747,7 @@ class ModelManager {
 }
 exports.ModelManager = ModelManager;
 
-},{"../HomeWorkModel":80}],82:[function(require,module,exports){
+},{"../HomeWorkModel":81}],83:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const Feature_1 = require("../Feature");
@@ -18241,7 +17781,7 @@ class Model {
 exports.Model = Model;
 mixins_1.applyMixins(Model, [Feature_1.Feature.Publisher]);
 
-},{"../Feature":77,"../mixins":93,"adnn/nn":8,"adnn/tensor":18}],83:[function(require,module,exports){
+},{"../Feature":77,"../mixins":94,"adnn/nn":8,"adnn/tensor":18}],84:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const textile_crochet_1 = require("textile-crochet");
@@ -18482,7 +18022,7 @@ mixins_1.applyMixins(CircularHistogram, [HistogramManager_1.HistogramMixins, Fea
     CircularHistogram.Config = Config;
 })(CircularHistogram = exports.CircularHistogram || (exports.CircularHistogram = {}));
 
-},{"../Feature":77,"../mixins":93,"./Managers/HistogramManager":87,"luxon":22,"textile-crochet":25}],84:[function(require,module,exports){
+},{"../Feature":77,"../mixins":94,"./Managers/HistogramManager":88,"luxon":22,"textile-crochet":25}],85:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const textile_crochet_1 = require("textile-crochet");
@@ -18658,7 +18198,7 @@ mixins_1.applyMixins(LinearHistogram, [HistogramManager_1.HistogramMixins, Featu
     LinearHistogram.FrequencyConfig = FrequencyConfig;
 })(LinearHistogram = exports.LinearHistogram || (exports.LinearHistogram = {}));
 
-},{"../Feature":77,"../mixins":93,"./Managers/HistogramManager":87,"luxon":22,"textile-crochet":25}],85:[function(require,module,exports){
+},{"../Feature":77,"../mixins":94,"./Managers/HistogramManager":88,"luxon":22,"textile-crochet":25}],86:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const HistogramManager_1 = require("./HistogramManager");
@@ -18728,7 +18268,7 @@ class CircularHistograms extends HistogramManager_1.HistogramManager {
 }
 exports.CircularHistograms = CircularHistograms;
 
-},{"../CircularHistogram":83,"./HistogramManager":87,"textile-crochet":25}],86:[function(require,module,exports){
+},{"../CircularHistogram":84,"./HistogramManager":88,"textile-crochet":25}],87:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
@@ -18818,7 +18358,7 @@ class CyclesManager extends textile_cycles_1.Cycles.Manager {
 exports.CyclesManager = CyclesManager;
 mixins_1.applyMixins(CyclesManager, [Feature_1.Feature.Publisher]);
 
-},{"../../Feature":77,"../../mixins":93,"./HistogramManager":87,"pubsub-js":24,"textile-cycles":30,"textile-rug":57}],87:[function(require,module,exports){
+},{"../../Feature":77,"../../mixins":94,"./HistogramManager":88,"pubsub-js":24,"textile-cycles":30,"textile-rug":57}],88:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
@@ -19001,7 +18541,7 @@ class HistogramMixins {
 }
 exports.HistogramMixins = HistogramMixins;
 
-},{"../../Feature":77,"../../mixins":93,"luxon":22,"pubsub-js":24}],88:[function(require,module,exports){
+},{"../../Feature":77,"../../mixins":94,"luxon":22,"pubsub-js":24}],89:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const HistogramManager_1 = require("./HistogramManager");
@@ -19106,7 +18646,7 @@ class LinearHistograms extends HistogramManager_1.HistogramManager {
 }
 exports.LinearHistograms = LinearHistograms;
 
-},{"../../Feature":77,"../LinearHistogram":84,"./HistogramManager":87}],89:[function(require,module,exports){
+},{"../../Feature":77,"../LinearHistogram":85,"./HistogramManager":88}],90:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
@@ -19191,7 +18731,7 @@ class TagsManager extends textile_tags_1.Tags.Manager {
 exports.TagsManager = TagsManager;
 mixins_1.applyMixins(TagsManager, [Feature_1.Feature.Publisher]);
 
-},{"../../Feature":77,"../../mixins":93,"./HistogramManager":87,"pubsub-js":24,"textile-rug":57,"textile-tags":59}],90:[function(require,module,exports){
+},{"../../Feature":77,"../../mixins":94,"./HistogramManager":88,"pubsub-js":24,"textile-rug":57,"textile-tags":59}],91:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
@@ -19290,7 +18830,7 @@ class TransitionsManager extends textile_transitions_1.Transitions.Manager {
 exports.TransitionsManager = TransitionsManager;
 mixins_1.applyMixins(TransitionsManager, [Feature_1.Feature.Publisher]);
 
-},{"../../Feature":77,"../../mixins":93,"./HistogramManager":87,"pubsub-js":24,"textile-rug":57,"textile-transitions":61}],91:[function(require,module,exports){
+},{"../../Feature":77,"../../mixins":94,"./HistogramManager":88,"pubsub-js":24,"textile-rug":57,"textile-transitions":61}],92:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
@@ -19399,7 +18939,7 @@ class StateManager {
 exports.StateManager = StateManager;
 mixins_1.applyMixins(StateManager, [Feature_1.Feature.Publisher]);
 
-},{"./Feature":77,"./Sketches/Managers/HistogramManager":87,"./mixins":93,"luxon":22,"pubsub-js":24,"textile-rug":57}],92:[function(require,module,exports){
+},{"./Feature":77,"./Sketches/Managers/HistogramManager":88,"./mixins":94,"luxon":22,"pubsub-js":24,"textile-rug":57}],93:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const textile_needlepoint_1 = require("textile-needlepoint");
@@ -19632,7 +19172,7 @@ function getTickFrom(json) {
 }
 exports.getTickFrom = getTickFrom;
 
-},{"luxon":22,"textile-needlepoint":33}],93:[function(require,module,exports){
+},{"luxon":22,"textile-needlepoint":33}],94:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 function applyMixins(derivedCtor, baseCtors) {
@@ -19644,7 +19184,7 @@ function applyMixins(derivedCtor, baseCtors) {
 }
 exports.applyMixins = applyMixins;
 
-},{}],94:[function(require,module,exports){
+},{}],95:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const rug = require("textile-rug");
@@ -19675,7 +19215,7 @@ function _save(loom, pretty = false) {
 }
 exports.default = _save;
 
-},{"textile-rug":57}],95:[function(require,module,exports){
+},{"textile-rug":57}],96:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const rug = require("textile-rug");
