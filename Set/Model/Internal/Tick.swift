@@ -15,8 +15,9 @@ internal struct Tick {
   let batteryState: BatteryState?
   let activityRecords: [ActivityRecord]?
   let wifiRecord: WifiRecord?
+  let metadata: TickMetadata?
 
-  init(id: String = UUID().uuidString, created: Date = now, type: TickType, applicationState: ApplicationState?, batteryState: BatteryState?, wifiRecord: WifiRecord?, activityRecords: [ActivityRecord]?) {
+  init(id: String = UUID().uuidString, created: Date = now, type: TickType, applicationState: ApplicationState?, batteryState: BatteryState?, wifiRecord: WifiRecord?, activityRecords: [ActivityRecord]?, metadata: TickMetadata?) {
     self.id = id
     self.created = created
     self.type = type
@@ -24,6 +25,7 @@ internal struct Tick {
     self.batteryState = batteryState
     self.wifiRecord = wifiRecord
     self.activityRecords = activityRecords
+    self.metadata = metadata
   }
 }
 
@@ -43,6 +45,7 @@ extension Tick {
     self.batteryState = BatteryState(json: batteryStateJSON)
     self.wifiRecord = WifiRecord(json: wifiRecordJSON)
     self.activityRecords = activityRecordsJSON.flatMap { $0.flatMap { ActivityRecord(json: $0) }}
+    self.metadata = TickMetadata() // Stateless, so no need to grab from json?
     switch typeRaw {
     case "silent_push":
       self.type = .silentPush

@@ -168,6 +168,7 @@ public class SetSDK {
         sdkVersion: SetSDK.instance.version,
         data: tick.encodeStreamData()
       )
+      let test = SetSDK.instance.userInfo
       self.tickQueue.enqueue(item: streamDataTick)
       if self.state == .running {
         self.processTicks(completion: completion)
