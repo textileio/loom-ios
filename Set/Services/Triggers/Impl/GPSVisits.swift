@@ -84,7 +84,7 @@ extension GPSVisits: CLLocationManagerDelegate {
       }
       let medic = LocationMedic(
         location: location,
-        desiredAccuracy: 20,
+        desiredAccuracy: 30,
         timeout: 20) { location, improved in
           print(Date(), "got medic arrival with accuracy:", location.horizontalAccuracy, "improved:", improved, to: &TextLog.log)
           let action = VisitAction.arrive(time: visit.arrivalDate) // The real arrival time
