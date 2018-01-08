@@ -5,7 +5,7 @@ class LocationMedic: NSObject, CLLocationManagerDelegate {
 
   private let locationManager = CLLocationManager()
   private lazy var timer: Timer = Timer(timeInterval: self.timeout, repeats: false) { _ in
-    print(Date(), "completing because of timeout", to: &TextLog.log)
+    print(Globals.dateFormatterWithSeconds.string(from: Date()), "completing because of timeout", to: &TextLog.log)
     self.completeWithLocation(self.inputLocation, improved: false)
   }
   private let inputLocation: CLLocation
@@ -46,16 +46,16 @@ class LocationMedic: NSObject, CLLocationManagerDelegate {
     guard let location = locations.last,
       location.horizontalAccuracy <= desiredAccuracy,
       location.timestamp >= inputLocation.timestamp else {
-      print(Date(), "completing because location wasn't suitable", to: &TextLog.log)
+      print(Globals.dateFormatterWithSeconds.string(from: Date()), "completing because location wasn't suitable", to: &TextLog.log)
       completeWithLocation(inputLocation, improved: false)
       return
     }
-    print(Date(), "completing with improved location", to: &TextLog.log)
+    print(Globals.dateFormatterWithSeconds.string(from: Date()), "completing with improved location", to: &TextLog.log)
     completeWithLocation(location, improved: true)
   }
 
   func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-    print(Date(), "completing because of error:", error.localizedDescription, to: &TextLog.log)
+    print(Globals.dateFormatterWithSeconds.string(from: Date()), "completing because of error:", error.localizedDescription, to: &TextLog.log)
     completeWithLocation(inputLocation, improved: false)
   }
 }

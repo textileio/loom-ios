@@ -29,6 +29,12 @@ internal func getNow() -> Date {
 
 internal struct Globals {
 
+  static let dateFormatterWithSeconds: DateFormatter = {
+    let formatter = DateFormatter()
+    formatter.dateFormat = "MM-dd-yyyy HH:mm:ss a"
+    return formatter
+  }()
+
   static let dateFormatter: DateFormatter = {
     let formatter = DateFormatter()
     formatter.dateStyle = .short

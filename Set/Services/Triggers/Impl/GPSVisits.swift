@@ -34,7 +34,7 @@ extension GPSVisits: CLLocationManagerDelegate {
     if visit.departureDate != .distantFuture {
       // Create a closure that can be called to process the departure
       let processDeparture: (@escaping () -> Void) -> Void = { completion in
-        print(Date(), "departure with accuracy:", visit.horizontalAccuracy, to: &TextLog.log)
+        print(Globals.dateFormatterWithSeconds.string(from: Date()), "departure with accuracy:", visit.horizontalAccuracy, to: &TextLog.log)
         let arrivalTime: Date? = visit.arrivalDate != .distantPast ? visit.arrivalDate : nil
         let action = VisitAction.depart(arrivalTime: arrivalTime, departureTime: visit.departureDate)
         self.trigger(
@@ -51,7 +51,7 @@ extension GPSVisits: CLLocationManagerDelegate {
       // If we're currently processing an arrival, cancel the processing and just
       // trigger the original arrival data and then trigger the departure we just received
       if let arrivalData = processingArrivalData {
-        print(Date(), "canceling processing arrival", to: &TextLog.log)
+        print(Globals.dateFormatterWithSeconds.string(from: Date()), "canceling processing arrival", to: &TextLog.log)
         arrivalData.1.cancel()
         let action = VisitAction.arrive(time: arrivalData.0.arrivalDate)
         let endBgTask: () -> Void = {
@@ -72,7 +72,7 @@ extension GPSVisits: CLLocationManagerDelegate {
         processDeparture({})
       }
     } else if visit.arrivalDate != .distantPast {
-      print(Date(), "processing arrival with accuracy:", visit.horizontalAccuracy, to: &TextLog.log)
+      print(Globals.dateFormatterWithSeconds.string(from: Date()), "processing arrival with accuracy:", visit.horizontalAccuracy, to: &TextLog.log)
       let location = CLLocation(
         coordinate: visit.coordinate,
         altitude: 0,
@@ -86,7 +86,7 @@ extension GPSVisits: CLLocationManagerDelegate {
         location: location,
         desiredAccuracy: 30,
         timeout: 20) { location, improved in
-          print(Date(), "got medic arrival with accuracy:", location.horizontalAccuracy, "improved:", improved, to: &TextLog.log)
+          print(Globals.dateFormatterWithSeconds.string(from: Date()), "got medic arrival with accuracy:", location.horizontalAccuracy, "improved:", improved, to: &TextLog.log)
           let action = VisitAction.arrive(time: visit.arrivalDate) // The real arrival time
           self.trigger(
             .gpsVisit(
