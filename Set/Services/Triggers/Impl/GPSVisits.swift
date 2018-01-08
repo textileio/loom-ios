@@ -6,7 +6,7 @@ internal final class GPSVisits: NSObject, Trigger {
   let trigger: (TickType, @escaping () -> Void) -> Void
 
   private let locationManager = CLLocationManager()
-  private var processingArrivalData: (CLVisit, LocationMedic, UIBackgroundTaskIdentifier)?
+  private var processingArrivalData: (CLVisit, LocationMedic)?
 
   init(trigger: @escaping (TickType, @escaping () -> Void) -> Void) {
     self.trigger = trigger
@@ -33,7 +33,7 @@ extension GPSVisits: CLLocationManagerDelegate {
   func locationManager(_ manager: CLLocationManager, didVisit visit: CLVisit) {
     if visit.departureDate != .distantFuture {
       // Create a closure that can be called to process the departure
-      let processDeparture: (@escaping () -> Void) -> Void = { completion in
+      let processDeparture: () -> Void = {
         print(Globals.dateFormatterWithSeconds.string(from: Date()), "departure with accuracy:", visit.horizontalAccuracy, to: &TextLog.log)
         let arrivalTime: Date? = visit.arrivalDate != .distantPast ? visit.arrivalDate : nil
         let action = VisitAction.depart(arrivalTime: arrivalTime, departureTime: visit.departureDate)
@@ -44,9 +44,8 @@ extension GPSVisits: CLLocationManagerDelegate {
               coordinate: visit.coordinate,
               horizontalAccuracy: visit.horizontalAccuracy
             )
-          ),
-          completion
-        )
+          )
+        ) {}
       }
       // If we're currently processing an arrival, cancel the processing and just
       // trigger the original arrival data and then trigger the departure we just received
@@ -54,9 +53,6 @@ extension GPSVisits: CLLocationManagerDelegate {
         print(Globals.dateFormatterWithSeconds.string(from: Date()), "canceling processing arrival", to: &TextLog.log)
         arrivalData.1.cancel()
         let action = VisitAction.arrive(time: arrivalData.0.arrivalDate)
-        let endBgTask: () -> Void = {
-          UIApplication.shared.endBackgroundTask(arrivalData.2)
-        }
         trigger(
           .gpsVisit(
             event: GPSVisitEvent(
@@ -65,11 +61,11 @@ extension GPSVisits: CLLocationManagerDelegate {
               horizontalAccuracy: arrivalData.0.horizontalAccuracy
             )
           ),
-          { processDeparture(endBgTask) }
+          processDeparture
         )
         processingArrivalData = nil
       } else {
-        processDeparture({})
+        processDeparture()
       }
     } else if visit.arrivalDate != .distantPast {
       print(Globals.dateFormatterWithSeconds.string(from: Date()), "processing arrival with accuracy:", visit.horizontalAccuracy, to: &TextLog.log)
@@ -101,7 +97,7 @@ extension GPSVisits: CLLocationManagerDelegate {
           }
           self.processingArrivalData = nil
         }
-      processingArrivalData = (visit, medic, bgTaskId)
+      processingArrivalData = (visit, medic)
     }
   }
 
