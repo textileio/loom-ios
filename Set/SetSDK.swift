@@ -74,8 +74,6 @@ public class SetSDK {
     self.configuration = configuration
     state = .launching
     processConfiguration()
-    buildJSComponents()
-    buildSwiftComponents()
     // Trigger these lazy vars to load
     _ = gpsVisits
     _ = gpsRouteManager
@@ -199,10 +197,12 @@ public class SetSDK {
   private func buildJSComponents() {
     let context = loadLoom()
     let persistedData: Data? = self.storage.retrieveObject(forKey: Storage.Keys.loomState)
-    let args: [Any] = persistedData != nil ? [String(data: persistedData!, encoding: .utf8) as Any] : []
+    let stateString = persistedData != nil ? String(data: persistedData!, encoding: .utf8) : "{}"
+    let args = [stateString as Any]
     runtime = context?.objectForKeyedSubscript("global")
       .objectForKeyedSubscript("runtime")
       .invokeMethod("start", withArguments: args)
+    NotificationCenter.default.post(name: .jsStateAvailable, object: stateString)
   }
 
   private func buildSwiftComponents() {
@@ -212,6 +212,10 @@ public class SetSDK {
   private func processConfiguration() {
     NotificationCenter.default.removeObserver(self, name: NSNotification.Name.UIApplicationDidBecomeActive, object: nil)
     NotificationCenter.default.removeObserver(self, name: NSNotification.Name.UIApplicationDidEnterBackground, object: nil)
+
+    if let credentials = credentials {
+      apiClient = SetAPIClient(configuration: configuration, credentials: credentials)
+    }
 
     storage = Storage(scope: configuration.storageScope)
     TokenData.initialize(storage: storage)
@@ -237,17 +241,19 @@ public class SetSDK {
       deleteStorageData()
       deleteQueueData()
     }
+    buildJSComponents()
+    buildSwiftComponents()
   }
 
   private func setupRealtimeListeners() {
     // Add application state listeners
     NotificationCenter.default.addObserver(self,
                                            selector: #selector(applicationDidBecomeActive(_:)),
-                                           name: NSNotification.Name.UIApplicationDidBecomeActive,
+                                           name: .UIApplicationDidBecomeActive,
                                            object: nil)
     NotificationCenter.default.addObserver(self,
                                            selector: #selector(applicationDidEnterBackground(_:)),
-                                           name: NSNotification.Name.UIApplicationDidEnterBackground,
+                                           name: .UIApplicationDidEnterBackground,
                                            object: nil)
   }
 
@@ -256,6 +262,7 @@ public class SetSDK {
     storage.deleteObject(withKey: TokenScope.user)
     storage.deleteObject(withKey: TokenScope.none)
     storage.deleteObject(withKey: Storage.Keys.userInfo)
+    storage.deleteObject(withKey: Storage.Keys.loomState)
   }
 
   private func deleteQueueData() {
