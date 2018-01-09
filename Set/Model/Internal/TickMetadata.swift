@@ -1,6 +1,5 @@
 import CoreMotion
 import CoreLocation
-import AVFoundation
 
 internal struct PermissionsState {
   var motionPermissions: Bool {
