@@ -2,6 +2,7 @@ import CoreMotion
 import CoreLocation
 
 internal struct PermissionsState {
+  var timestamp: Date
   var motionPermissions: Bool {
     return CMMotionActivityManager.permissionGranted
   }
@@ -10,6 +11,10 @@ internal struct PermissionsState {
   }
   var locationPermissions: CLAuthorizationStatus {
     return CLLocationManager.authorizationStatus()
+  }
+
+  init(timestamp: Date = now) {
+    self.timestamp = timestamp
   }
 }
 

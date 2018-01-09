@@ -122,6 +122,7 @@ extension Tick: Streamable {
 
     if let permissionsState = permissionsState {
       data["permissions_state"] = [
+        "timestamp": permissionsState.timestamp.iso8601Local,
         "motion_permissions": permissionsState.motionPermissions,
         "location_services_enabled": permissionsState.locationServicesEnabled,
         "location_permissions": permissionsState.locationPermissions.rawValue
