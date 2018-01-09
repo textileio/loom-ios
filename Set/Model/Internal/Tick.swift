@@ -15,7 +15,9 @@ internal struct Tick {
   let batteryState: BatteryState?
   let activityRecords: [ActivityRecord]?
   let wifiRecord: WifiRecord?
-  let metadata: TickMetadata?
+  let permissionsState: PermissionsState?
+  let audioState: Any?
+  let systemInformation: SystemInformation?
 
   init(id: String = UUID().uuidString, created: Date = now, type: TickType, applicationState: ApplicationState?, batteryState: BatteryState?, wifiRecord: WifiRecord?, activityRecords: [ActivityRecord]?) {
     self.id = id
@@ -25,7 +27,6 @@ internal struct Tick {
     self.batteryState = batteryState
     self.wifiRecord = wifiRecord
     self.activityRecords = activityRecords
-    self.metadata = TickMetadata() // TODO: Stateless, so no need to grab input?
   }
 }
 
