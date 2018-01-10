@@ -13,7 +13,7 @@ function start(jsonString) {
 }
 exports.start = start;
 
-},{"./src/Loom":78,"textile-rug":57}],2:[function(require,module,exports){
+},{"./src/Loom":79,"textile-rug":57}],2:[function(require,module,exports){
 'use strict';
 
 var nop = function() {};
@@ -12702,6 +12702,13 @@ class CircularHistogram {
         this.bins = new SortedArray_1.default(bins, (a, b) => {
             return a.center < b.center ? -1 : (a.center > b.center ? 1 : 0);
         });
+        // Initialize properties external to bins with bin values/info
+        this.bins.forEach((b) => {
+            this.itemCount += b.count;
+            const item = this.fromRadians(b.center);
+            this.limits.min = this.limits.min !== undefined ? Math.min(this.limits.min, item) : item;
+            this.limits.max = this.limits.max !== undefined ? Math.max(this.limits.max, item) : item;
+        });
     }
     // Get the number of bins.
     get binCount() {
@@ -12829,9 +12836,9 @@ class CircularHistogram {
         const lower = normalize ? this.toRadians(start) : start;
         const upper = normalize ? this.toRadians(stop) : stop;
         if (lower < upper) {
-            return (lower <= angle) && (angle <= upper);
+            return (lower <= angle) && (angle < upper);
         }
-        return (lower <= angle) || (angle <= upper);
+        return (lower <= angle) || (angle < upper);
     }
     // Evaluate the approximated empirical probability density function at a given value.
     // - Description:
@@ -12877,18 +12884,30 @@ class CircularHistogram {
     }
     // Get the bin with the largest count.
     largestBin() {
-        return this.bins.reduce((a, b) => (a.count > b.count) ? a : b);
+        if (this.itemCount < 1) {
+            return undefined;
+        }
+        return this.bins.reduce((a, b) => (a.count > b.count) ? a : b, new Bin(0, -1));
     }
     // Get the bin with the smallest center.
     maxBin() {
+        if (this.itemCount < 1) {
+            return undefined;
+        }
         return this.bins.get(-1);
     }
     // Get the bin with the largest center.
     minBin() {
+        if (this.itemCount < 1) {
+            return undefined;
+        }
         return this.bins.get(0);
     }
     // Estimate the (fractional) number of items between two angular end-points.
     countItems(start = 0, stop) {
+        if (this.itemCount < 1) {
+            return 0;
+        }
         // (A variation on) Algorithm 3: Sum Procedure from Ben-Haim & Tom-Tov (2010) p 852
         // Algorithm input requires a histogram h (self), and two points b_i and b_z such that p_1 < b_i < b_z < p_B, and
         // returns the estimated number of points in the interval [b_i, b_z].
@@ -13121,6 +13140,12 @@ class LinearHistogram {
         this.bins = new SortedArray_1.default(bins, (a, b) => {
             return a.center < b.center ? -1 : (a.center > b.center ? 1 : 0);
         });
+        // Initialize properties external to bins with bin values/info
+        this.bins.forEach((b) => {
+            this.itemCount += b.count;
+            this.limits.min = this.limits.min !== undefined ? Math.min(this.limits.min, b.center) : b.center;
+            this.limits.max = this.limits.max !== undefined ? Math.max(this.limits.max, b.center) : b.center;
+        });
     }
     // Compute the (possibly weighted) difference between two bin means.
     // - Parameters:
@@ -13257,18 +13282,30 @@ class LinearHistogram {
     }
     // Get the bin with the largest count.
     largestBin() {
-        return this.bins.reduce((a, b) => (a.count > b.count) ? a : b);
+        if (this.itemCount < 1) {
+            return undefined;
+        }
+        return this.bins.reduce((a, b) => (a.count > b.count) ? a : b, new Bin(0, -1));
     }
     // Get the bin with the smallest center.
     maxBin() {
+        if (this.itemCount < 1) {
+            return undefined;
+        }
         return this.bins.get(-1);
     }
     // Get the bin with the largest center.
     minBin() {
+        if (this.itemCount < 1) {
+            return undefined;
+        }
         return this.bins.get(0);
     }
     // Estimate the (fractional) number of items between two angular end-points.
     countItems(start, stop) {
+        if (this.itemCount < 1) {
+            return 0;
+        }
         // (A variation on) Algorithm 3: Sum Procedure from Ben-Haim & Tom-Tov (2010) p 852
         // Algorithm input requires a histogram h (self), and two points b_i and b_z such that p_1 < b_i < b_z < p_B, and
         // returns the estimated number of points in the interval [b_i, b_z].
@@ -13282,6 +13319,9 @@ class LinearHistogram {
         return this.cumulativeCount(upper) - this.cumulativeCount(lower);
     }
     cumulativeCount(stop) {
+        if (this.itemCount < 1) {
+            return 0;
+        }
         // (A variation on) Algorithm 3: Sum Procedure from Ben-Haim & Tom-Tov (2010) p 852
         // Algorithm input requires a histogram h (self), and a point b such that p < b < p_B, and
         // returns the estimated number of points in the interval (-∞, b].
@@ -13552,7 +13592,7 @@ class SortedArray {
             if (index < 0) {
                 return this.wrapIndex(this.length + index, true);
             }
-            else if (index >= this.length) {
+            else if (index >= this.length && this.length !== 0) {
                 return this.wrapIndex(index - this.length, true);
             }
         }
@@ -13856,9 +13896,6 @@ var Cycle = /** @class */ (function () {
         }
         return remainders;
     };
-    Cycle.prototype.getEpoch = function (iso) {
-        return luxon_1.DateTime.fromISO(iso).valueOf();
-    };
     Cycle.prototype.deduplicate = function () {
         var last;
         var indicies = this.states.map(function (s, idx) {
@@ -13898,6 +13935,9 @@ var Cycle = /** @class */ (function () {
         }
         return hash1 + (hash2 * 1566083941);
         /* tslint:enable:no-bitwise*/
+    };
+    Cycle.prototype.getEpoch = function (iso) {
+        return luxon_1.DateTime.fromISO(iso).valueOf();
     };
     return Cycle;
 }());
@@ -14073,6 +14113,7 @@ exports.Motion = Motion;
 const VisitAction_1 = require("./src/VisitAction");
 exports.VisitAction = VisitAction_1.VisitAction;
 const StateManager_1 = require("./src/StateManager");
+exports.State = StateManager_1.State;
 exports.StateType = StateManager_1.StateType;
 exports.PlaceState = StateManager_1.PlaceState;
 exports.TripState = StateManager_1.TripState;
@@ -14110,7 +14151,6 @@ exports.default = DwellSummary;
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const geo = require("geolib");
-const pubsub = require("pubsub-js");
 const rug = require("textile-rug");
 const DwellSummary_1 = require("./DwellSummary");
 const TripSummary_1 = require("./TripSummary");
@@ -14154,7 +14194,7 @@ class Manager extends StateManager_1.StateManager {
                     // Update current state to "place" w/ summary
                     this.state = new StateManager_1.PlaceState(event.action.arrivalTime, place, tripSummary);
                     // Publish trip summary
-                    pubsub.publishSync("trips.gps.summary", tripSummary);
+                    this.publish("trips.gps.summary", tripSummary);
                     break;
                 }
                 // Update current state to "place"
@@ -14179,7 +14219,7 @@ class Manager extends StateManager_1.StateManager {
                     // Update current state to "trip" w/ summary
                     this.state = new StateManager_1.TripState(event.action.departureTime, place, dwellSummary, [departure], 0, []);
                     // Publish dwell summary
-                    pubsub.publishSync("places.gps.summary", dwellSummary);
+                    this.publish("places.gps.summary", dwellSummary);
                     break;
                 }
                 // Update current state to "trip"
@@ -14210,7 +14250,7 @@ class Manager extends StateManager_1.StateManager {
             for (const record of activityRecords) {
                 this.state.activityRecords.push(record);
             }
-            pubsub.publishSync("trips.gps.waypoint", {
+            this.publish("trips.gps.waypoint", {
                 route: this.state.route,
                 distance: this.state.started,
                 duration: this.duration(luxon_1.DateTime.local().toISO()),
@@ -14221,7 +14261,7 @@ class Manager extends StateManager_1.StateManager {
 }
 exports.Manager = Manager;
 
-},{"./DwellSummary":34,"./Motion":36,"./StateManager":37,"./TripSummary":39,"./VisitAction":40,"geolib":21,"luxon":22,"pubsub-js":24,"textile-rug":57}],36:[function(require,module,exports){
+},{"./DwellSummary":34,"./Motion":36,"./StateManager":37,"./TripSummary":39,"./VisitAction":40,"geolib":21,"luxon":22,"textile-rug":57}],36:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const rug = require("textile-rug");
@@ -14362,7 +14402,7 @@ exports.ActivityRecord = ActivityRecord;
 },{"textile-rug":57}],37:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-const pubsub = require("pubsub-js");
+const rug = require("textile-rug");
 const TripSummary_1 = require("./TripSummary");
 const DwellSummary_1 = require("./DwellSummary");
 const Motion_1 = require("./Motion");
@@ -14410,13 +14450,6 @@ class StateManager {
     constructor(state) {
         this.type = "base";
         this.state = state || new UnknownState();
-        // Subscribe to external merges and removals
-        pubsub.subscribe("places.merge", (topic, data) => {
-            this.handleMerge(data.updated, data.removed);
-        });
-        pubsub.subscribe("places.remove", (topic, data) => {
-            this.handleRemove(data);
-        });
     }
     static _fromJSON(type, json) {
         if (!json || !json.state) {
@@ -14525,13 +14558,13 @@ class StateManager {
         // Handle place state
         if (this.state instanceof PlaceState) {
             if (this.state.tripSummary) {
-                pubsub.publishSync("trips." + this.type + ".end", {
+                this.publish("trips." + this.type + ".end", {
                     association: [this.state.tripSummary.from, this.state.tripSummary.to].join("->"),
                     timestamp: this.state.tripSummary.end,
                     duration: this.state.tripSummary.duration,
                 });
             }
-            pubsub.publishSync("places." + this.type + ".start", {
+            this.publish("places." + this.type + ".start", {
                 association: this.state.at,
                 timestamp: this.state.started,
             });
@@ -14539,13 +14572,13 @@ class StateManager {
         // Handle trip state
         if (this.state instanceof TripState) {
             if (this.state.dwellSummary) {
-                pubsub.publishSync("places." + this.type + ".end", {
+                this.publish("places." + this.type + ".end", {
                     association: this.state.dwellSummary.place,
                     timestamp: this.state.dwellSummary.end,
                     duration: this.state.dwellSummary.duration,
                 });
             }
-            pubsub.publishSync("trips." + this.type + ".start", {
+            this.publish("trips." + this.type + ".start", {
                 association: this.state.from,
                 timestamp: this.state.started,
             });
@@ -14559,7 +14592,7 @@ class StateManager {
                 timestamp,
                 duration: this.duration(timestamp),
             };
-            pubsub.publishSync("places." + this.type + ".touch", data);
+            this.publish("places." + this.type + ".touch", data);
         }
         // Handle trip state
         if (this.state instanceof TripState) {
@@ -14568,13 +14601,16 @@ class StateManager {
                 timestamp,
                 duration: this.duration(timestamp),
             };
-            pubsub.publishSync("trips." + this.type + ".touch", data);
+            this.publish("trips." + this.type + ".touch", data);
         }
+    }
+    publish(name, data) {
+        rug.log(data, name);
     }
 }
 exports.StateManager = StateManager;
 
-},{"./DwellSummary":34,"./Motion":36,"./TripSummary":39,"luxon":22,"pubsub-js":24}],38:[function(require,module,exports){
+},{"./DwellSummary":34,"./Motion":36,"./TripSummary":39,"luxon":22,"textile-rug":57}],38:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const luxon_1 = require("luxon");
@@ -14633,7 +14669,6 @@ var VisitAction;
 },{}],41:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-const pubsub = require("pubsub-js");
 const DwellSummary_1 = require("./DwellSummary");
 const TripSummary_1 = require("./TripSummary");
 const VisitAction_1 = require("./VisitAction");
@@ -14670,7 +14705,7 @@ class Manager extends StateManager_1.StateManager {
                     // Update current state to "place" w/ summary
                     this.state = new StateManager_1.PlaceState(event.action.arrivalTime, place, tripSummary);
                     // Publish trip summary
-                    pubsub.publishSync("trips.wifi.summary", tripSummary);
+                    this.publish("trips.wifi.summary", tripSummary);
                     break;
                 }
                 // Update current state to "place"
@@ -14690,7 +14725,7 @@ class Manager extends StateManager_1.StateManager {
                     // Update current state to "trip" w/ summary
                     this.state = new StateManager_1.TripState(event.action.departureTime, place, dwellSummary);
                     // Publish dwell summary
-                    pubsub.publishSync("places.wifi.summary", dwellSummary);
+                    this.publish("places.wifi.summary", dwellSummary);
                     break;
                 }
                 // Update current state to "trip"
@@ -14779,7 +14814,7 @@ class Visits {
 Visits.maxPairInterval = 1200;
 exports.Visits = Visits;
 
-},{"./DwellSummary":34,"./StateManager":37,"./TripSummary":39,"./VisitAction":40,"luxon":22,"pubsub-js":24,"textile-rug":57}],42:[function(require,module,exports){
+},{"./DwellSummary":34,"./StateManager":37,"./TripSummary":39,"./VisitAction":40,"luxon":22,"textile-rug":57}],42:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const Places = require("./src/Places");
@@ -15202,11 +15237,11 @@ arguments[4][33][0].apply(exports,arguments)
 arguments[4][34][0].apply(exports,arguments)
 },{"./Summary":49,"dup":34,"textile-rug":53}],46:[function(require,module,exports){
 arguments[4][35][0].apply(exports,arguments)
-},{"./DwellSummary":45,"./Motion":47,"./StateManager":48,"./TripSummary":50,"./VisitAction":51,"dup":35,"geolib":21,"luxon":22,"pubsub-js":24,"textile-rug":53}],47:[function(require,module,exports){
+},{"./DwellSummary":45,"./Motion":47,"./StateManager":48,"./TripSummary":50,"./VisitAction":51,"dup":35,"geolib":21,"luxon":22,"textile-rug":53}],47:[function(require,module,exports){
 arguments[4][36][0].apply(exports,arguments)
 },{"dup":36,"textile-rug":53}],48:[function(require,module,exports){
 arguments[4][37][0].apply(exports,arguments)
-},{"./DwellSummary":45,"./Motion":47,"./TripSummary":50,"dup":37,"luxon":22,"pubsub-js":24}],49:[function(require,module,exports){
+},{"./DwellSummary":45,"./Motion":47,"./TripSummary":50,"dup":37,"luxon":22,"textile-rug":53}],49:[function(require,module,exports){
 arguments[4][38][0].apply(exports,arguments)
 },{"dup":38,"luxon":22}],50:[function(require,module,exports){
 arguments[4][39][0].apply(exports,arguments)
@@ -15214,7 +15249,7 @@ arguments[4][39][0].apply(exports,arguments)
 arguments[4][40][0].apply(exports,arguments)
 },{"dup":40}],52:[function(require,module,exports){
 arguments[4][41][0].apply(exports,arguments)
-},{"./DwellSummary":45,"./StateManager":48,"./TripSummary":50,"./VisitAction":51,"dup":41,"luxon":22,"pubsub-js":24,"textile-rug":53}],53:[function(require,module,exports){
+},{"./DwellSummary":45,"./StateManager":48,"./TripSummary":50,"./VisitAction":51,"dup":41,"luxon":22,"textile-rug":53}],53:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const log_1 = require("./src/log");
@@ -17388,9 +17423,9 @@ module.exports = v4;
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
 const HistogramManager_1 = require("./Sketches/Managers/HistogramManager");
-class Events {
+class EventManager {
     static publish(event) {
-        const internal = Events.internalEvents.get(event.name);
+        const internal = EventManager.internalEvents.get(event.name);
         const topic = internal ? internal.topic : "events.start";
         const data = {
             association: internal ? internal.name : event.name,
@@ -17399,7 +17434,7 @@ class Events {
         pubsub.publishSync(topic, data);
     }
 }
-Events.internalEvents = new Map([
+EventManager.internalEvents = new Map([
     ["sdk-launch", {
             name: "sdk_launch", topic: HistogramManager_1.Topic.eventsStart,
         }],
@@ -17410,30 +17445,30 @@ Events.internalEvents = new Map([
             name: "app_active", topic: HistogramManager_1.Topic.eventsEnd,
         }],
 ]);
-exports.Events = Events;
+exports.EventManager = EventManager;
 
-},{"./Sketches/Managers/HistogramManager":87,"pubsub-js":24}],77:[function(require,module,exports){
+},{"./Sketches/Managers/HistogramManager":88,"pubsub-js":24}],77:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
 const luxon_1 = require("luxon");
 class Feature {
-    constructor(type, value, derived, vector) {
+    constructor(type, value, association) {
         this.created = luxon_1.DateTime.local().toISO();
         this.type = type;
         this.value = value;
-        this.derived = derived;
-        this.vector = vector;
+        this.association = association;
     }
     getVector() {
-        if (this.vector) {
-            return this.vector;
-        }
         switch (this.type) {
             case Feature.Type.double:
             case Feature.Type.int:
+            case Feature.Type.boolean:
                 const value = this.value;
-                if (!isNaN(value)) {
+                if (value !== undefined) {
+                    if (value instanceof Array) {
+                        return value.map((n) => n);
+                    }
                     return [value];
                 }
                 break;
@@ -17450,14 +17485,17 @@ exports.Feature = Feature;
         Type["int"] = "int";
         Type["double"] = "double";
         Type["string"] = "string";
+        Type["boolean"] = "boolean";
     })(Type = Feature.Type || (Feature.Type = {}));
     class Publisher {
         publish(key, generated) {
-            for (const [name, generator] of generated) {
-                const feature = generator();
-                if (feature) {
-                    const topic = ["features", key, name].join(".");
-                    pubsub.publishSync(topic, feature);
+            for (const [theme, generator] of generated) {
+                const features = generator();
+                if (features) {
+                    for (const [name, feature] of features) {
+                        const topic = ["features", key, theme, name].join(".");
+                        pubsub.publishSync(topic, feature);
+                    }
                 }
             }
         }
@@ -17469,9 +17507,41 @@ exports.Feature = Feature;
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
+const rug = require("textile-rug");
+const textile_needlepoint_1 = require("textile-needlepoint");
+class GPSManager extends textile_needlepoint_1.GPS.Manager {
+    static fromJSON(json) {
+        try {
+            return super._fromJSON(GPSManager, json);
+        }
+        catch (error) {
+            rug.log(error.toString(), "Error parsing GPS.Manager");
+            return new GPSManager();
+        }
+    }
+    constructor(state) {
+        super(state);
+        pubsub.subscribe("places.merge", (topic, data) => {
+            this.handleMerge(data.updated, data.removed);
+        });
+        pubsub.subscribe("places.remove", (topic, data) => {
+            this.handleRemove(data);
+        });
+    }
+    publish(name, data) {
+        pubsub.publishSync(name, data);
+    }
+}
+exports.GPSManager = GPSManager;
+
+},{"pubsub-js":24,"textile-needlepoint":33,"textile-rug":57}],79:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const pubsub = require("pubsub-js");
 const save_1 = require("./save");
 const stream_1 = require("./stream");
 const textile_needlepoint_1 = require("textile-needlepoint");
+const GPSManager_1 = require("./Locations/GPSManager");
 const textile_places_1 = require("textile-places");
 const TagsManager_1 = require("./Sketches/Managers/TagsManager");
 const CyclesManager_1 = require("./Sketches/Managers/CyclesManager");
@@ -17479,14 +17549,16 @@ const TransitionsManager_1 = require("./Sketches/Managers/TransitionsManager");
 const Tick_1 = require("./Tick");
 const CircularHistograms_1 = require("./Sketches/Managers/CircularHistograms");
 const LinearHistograms_1 = require("./Sketches/Managers/LinearHistograms");
-const Events_1 = require("./Events");
+const StateManager_1 = require("./StateManager");
+const EventManager_1 = require("./EventManager");
 const ModelManager_1 = require("./Models/Managers/ModelManager");
 class Loom {
     constructor(json) {
         this.features = new Map();
-        this.gpsManager = json.gpsManager ? textile_needlepoint_1.GPS.Manager.fromJSON(json.gpsManager) : new textile_needlepoint_1.GPS.Manager();
+        this.gpsManager = json.gpsManager ? GPSManager_1.GPSManager.fromJSON(json.gpsManager) : new GPSManager_1.GPSManager();
         this.wifiManager = json.wifiManager ? textile_needlepoint_1.WiFi.Manager.fromJSON(json.wifiManager) : new textile_needlepoint_1.WiFi.Manager();
         this.wifiVisits = json.wifiVisits ? textile_needlepoint_1.WiFi.Visits.fromJSON(json.wifiVisits) : new textile_needlepoint_1.WiFi.Visits();
+        this.stateManager = json.stateManager ? StateManager_1.StateManager.fromJSON(json.stateManager) : new StateManager_1.StateManager();
         this.places = json.places ? textile_places_1.Places.Manager.fromJSON(json.places) : new textile_places_1.Places.Manager([]);
         this.transitions = json.transitions ? TransitionsManager_1.TransitionsManager.fromJSON(json.transitions) : new TransitionsManager_1.TransitionsManager([]);
         this.tags = json.tags ? TagsManager_1.TagsManager.fromJSON(json.tags) : new TagsManager_1.TagsManager([]);
@@ -17532,7 +17604,7 @@ class Loom {
                 break;
             case Tick_1.TickType.customEvent:
                 if (tick.customEvent) {
-                    Events_1.Events.publish(tick.customEvent);
+                    EventManager_1.EventManager.publish(tick.customEvent);
                 }
                 break;
         }
@@ -17543,7 +17615,20 @@ class Loom {
             this.wifiManager.add(wifiVisit, wifiVisit.bssid);
             // rug.log(this.wifiManager.state, "WiFi State")
         }
-        // Publish current state
+        // Update "charging" state
+        switch (tick.batteryState.state) {
+            case Tick_1.UIBatteryState.full:
+            case Tick_1.UIBatteryState.charging:
+                this.stateManager.update("charging", true, tick.batteryState.timestamp);
+                break;
+            case Tick_1.UIBatteryState.unplugged:
+            case Tick_1.UIBatteryState.unknown:
+                this.stateManager.update("charging", false, tick.batteryState.timestamp);
+                break;
+        }
+        // Generate state manager features
+        this.stateManager.generate("states");
+        // Publish current location state
         this.gpsManager.publishCurrent(tick.timestamp);
         this.wifiManager.publishCurrent(tick.timestamp);
         // Run models
@@ -17558,16 +17643,16 @@ class Loom {
 }
 exports.default = Loom;
 
-},{"./Events":76,"./Models/Managers/ModelManager":81,"./Sketches/Managers/CircularHistograms":85,"./Sketches/Managers/CyclesManager":86,"./Sketches/Managers/LinearHistograms":88,"./Sketches/Managers/TagsManager":89,"./Sketches/Managers/TransitionsManager":90,"./Tick":91,"./save":93,"./stream":94,"pubsub-js":24,"textile-needlepoint":33,"textile-places":42}],79:[function(require,module,exports){
+},{"./EventManager":76,"./Locations/GPSManager":78,"./Models/Managers/ModelManager":82,"./Sketches/Managers/CircularHistograms":86,"./Sketches/Managers/CyclesManager":87,"./Sketches/Managers/LinearHistograms":89,"./Sketches/Managers/TagsManager":90,"./Sketches/Managers/TransitionsManager":91,"./StateManager":92,"./Tick":93,"./save":95,"./stream":96,"pubsub-js":24,"textile-needlepoint":33,"textile-places":42}],80:[function(require,module,exports){
 module.exports={
   "type": "sequence",
   "name": "textile_home_work",
   "features": [
-    "dwelling_durations.rank.sum",
-    "transitions.rank.outbound",
-    "transitions.rank.inbound",
-    "arrivals_dow.windows.seven",
-    "dwelling_sod.windows.eight"
+    "dwelling_durations.ordered_sum.index",
+    "transitions.outbound.rank",
+    "transitions.inbound.rank",
+    "arrivals_dow.seven_windows.proportions",
+    "dwelling_sod.eight_windows.proportions"
   ],
   "networks": [
     {
@@ -17606,7 +17691,7 @@ module.exports={
   ]
 }
 
-},{}],80:[function(require,module,exports){
+},{}],81:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const Model_1 = require("./Model");
@@ -17618,15 +17703,12 @@ class HomeWorkModel extends Model_1.Model {
     }
     generators(key, association, input) {
         return new Map([
-            ["home", () => {
+            ["is", () => {
                     if (association) {
-                        return new Feature_1.Feature(Feature_1.Feature.Type.string, association, undefined, [input[0]]);
-                    }
-                    return;
-                }],
-            ["work", () => {
-                    if (association) {
-                        return new Feature_1.Feature(Feature_1.Feature.Type.string, association, undefined, [input[1]]);
+                        return new Map([
+                            ["home", new Feature_1.Feature(Feature_1.Feature.Type.string, input[0], association)],
+                            ["work", new Feature_1.Feature(Feature_1.Feature.Type.string, input[1], association)],
+                        ]);
                     }
                     return;
                 }],
@@ -17635,7 +17717,7 @@ class HomeWorkModel extends Model_1.Model {
 }
 exports.HomeWorkModel = HomeWorkModel;
 
-},{"../Feature":77,"./HomeWorkModel.json":79,"./Model":82}],81:[function(require,module,exports){
+},{"../Feature":77,"./HomeWorkModel.json":80,"./Model":83}],82:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const HomeWorkModel_1 = require("../HomeWorkModel");
@@ -17665,7 +17747,7 @@ class ModelManager {
 }
 exports.ModelManager = ModelManager;
 
-},{"../HomeWorkModel":80}],82:[function(require,module,exports){
+},{"../HomeWorkModel":81}],83:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const Feature_1 = require("../Feature");
@@ -17699,7 +17781,7 @@ class Model {
 exports.Model = Model;
 mixins_1.applyMixins(Model, [Feature_1.Feature.Publisher]);
 
-},{"../Feature":77,"../mixins":92,"adnn/nn":8,"adnn/tensor":18}],83:[function(require,module,exports){
+},{"../Feature":77,"../mixins":94,"adnn/nn":8,"adnn/tensor":18}],84:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const textile_crochet_1 = require("textile-crochet");
@@ -17725,12 +17807,13 @@ class CircularHistogram extends textile_crochet_1.CircularHistogram {
                     const value = this.itemCount;
                     const nearest = this.nearestBin(input);
                     const proportion = nearest ? nearest.count / value : 0.0;
-                    return new Feature_1.Feature(Feature_1.Feature.Type.double, value, new Map([
-                        ["proportional", proportion],
-                        ["new", value < 2],
-                        ["familiar", value >= 2 && value <= 10],
-                        ["known", value > 10],
-                    ]));
+                    return new Map([
+                        ["value", new Feature_1.Feature(Feature_1.Feature.Type.double, value)],
+                        ["proportional", new Feature_1.Feature(Feature_1.Feature.Type.double, proportion)],
+                        ["new", new Feature_1.Feature(Feature_1.Feature.Type.boolean, value < 2)],
+                        ["familiar", new Feature_1.Feature(Feature_1.Feature.Type.boolean, value >= 2 && value <= 10)],
+                        ["known", new Feature_1.Feature(Feature_1.Feature.Type.boolean, value > 10)],
+                    ]);
                 }],
             /**
              * Histogram mean.
@@ -17742,14 +17825,16 @@ class CircularHistogram extends textile_crochet_1.CircularHistogram {
                     if (value === undefined) {
                         return;
                     }
-                    const distance = this.shortestDistance(input, value);
+                    // NOTE: We use negative distance here
+                    const distance = -this.shortestDistance(input, value);
                     const scaled = distance / this.modulo;
-                    return new Feature_1.Feature(Feature_1.Feature.Type.double, value, new Map([
-                        ["distanceTo", distance],
-                        ["scaledDistanceTo", scaled],
-                        ["earlierThan", scaled < 0],
-                        ["laterThan", scaled > 0],
-                    ]));
+                    return new Map([
+                        ["value", new Feature_1.Feature(Feature_1.Feature.Type.double, value)],
+                        ["distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, distance)],
+                        ["scaled_distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, scaled)],
+                        ["earlier_than", new Feature_1.Feature(Feature_1.Feature.Type.boolean, scaled > 0)],
+                        ["later_than", new Feature_1.Feature(Feature_1.Feature.Type.boolean, scaled < 0)],
+                    ]);
                 }],
             /**
              * Histogram mode.
@@ -17764,14 +17849,16 @@ class CircularHistogram extends textile_crochet_1.CircularHistogram {
                         return;
                     }
                     const value = largest.center;
-                    const distance = this.shortestDistance(input, value);
+                    // NOTE: We use negative distance here
+                    const distance = -this.shortestDistance(input, value);
                     const scaled = distance / this.modulo; // TODO: Should this actually use modulo or the current limits?
-                    return new Feature_1.Feature(Feature_1.Feature.Type.double, value, new Map([
-                        ["distanceTo", distance],
-                        ["scaledDistanceTo", scaled],
-                        ["earlierThan", scaled < 0],
-                        ["laterThan", scaled > 0],
-                    ]));
+                    return new Map([
+                        ["value", new Feature_1.Feature(Feature_1.Feature.Type.double, value)],
+                        ["distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, distance)],
+                        ["scaled_distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, scaled)],
+                        ["is_earlier", new Feature_1.Feature(Feature_1.Feature.Type.boolean, scaled > 0)],
+                        ["is_later", new Feature_1.Feature(Feature_1.Feature.Type.boolean, scaled < 0)],
+                    ]);
                 }],
             /**
              * Nearest histogram bin to input.
@@ -17783,11 +17870,11 @@ class CircularHistogram extends textile_crochet_1.CircularHistogram {
                     if (nearest === undefined) {
                         return;
                     }
-                    const value = nearest.center;
-                    const count = nearest.count;
-                    return new Feature_1.Feature(Feature_1.Feature.Type.double, value, new Map([
-                        ["count", count],
-                    ]));
+                    return new Map([
+                        ["value", new Feature_1.Feature(Feature_1.Feature.Type.double, nearest.center)],
+                        ["count", new Feature_1.Feature(Feature_1.Feature.Type.int, nearest.count)],
+                        ["proportion", new Feature_1.Feature(Feature_1.Feature.Type.double, nearest.count / this.itemCount)],
+                    ]);
                 }],
             /**
              * Input consistency score (aka resultant vector length of distribution).
@@ -17806,11 +17893,12 @@ class CircularHistogram extends textile_crochet_1.CircularHistogram {
                     if (value === undefined) {
                         return;
                     }
-                    return new Feature_1.Feature(Feature_1.Feature.Type.double, value, new Map([
-                        ["singular", value > (1 - 1e-6)],
-                        ["consistent", value >= 0.8],
-                        ["variable", value < 0.8],
-                    ]));
+                    return new Map([
+                        ["score", new Feature_1.Feature(Feature_1.Feature.Type.double, value)],
+                        ["is_singular", new Feature_1.Feature(Feature_1.Feature.Type.boolean, value > (1 - 1e-6))],
+                        ["is_consistent", new Feature_1.Feature(Feature_1.Feature.Type.boolean, value >= 0.8)],
+                        ["is_variable", new Feature_1.Feature(Feature_1.Feature.Type.boolean, value < 0.8)],
+                    ]);
                 }],
             /**
              * Input normality score.
@@ -17828,17 +17916,18 @@ class CircularHistogram extends textile_crochet_1.CircularHistogram {
                     }
                     const distance = this.shortestDistance(input, largest.center);
                     const value = this.density(input) * (distance < 0 ? -1 : +1);
-                    return new Feature_1.Feature(Feature_1.Feature.Type.double, value, new Map([
-                        ["earlierThan", (distance < 0) && (value < 0.2)],
-                        ["laterThan", (distance > 0) && (value < 0.2)],
-                    ]));
+                    return new Map([
+                        ["score", new Feature_1.Feature(Feature_1.Feature.Type.double, value)],
+                        ["is_earlier", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (distance < 0) && (value < 0.2))],
+                        ["is_later", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (distance > 0) && (value < 0.2))],
+                    ]);
                 }],
             /**
              * Current window
              * - Description: Breaks the histogram into 7 or 8 equi-width bins/windows. e.g., 3 hour windows or 1 day bins.
              * - Derived: Categorical representation of the consistency score.
              */
-            ["windows.seven", () => {
+            ["seven_windows", () => {
                     const width = this.modulo / 7;
                     const bins = [...Array(7)].map((a, i) => i * width + width);
                     let value;
@@ -17855,7 +17944,10 @@ class CircularHistogram extends textile_crochet_1.CircularHistogram {
                     if (value === undefined) {
                         return;
                     }
-                    return new Feature_1.Feature(Feature_1.Feature.Type.double, value, undefined, counts);
+                    return new Map([
+                        ["current", new Feature_1.Feature(Feature_1.Feature.Type.double, value)],
+                        ["proportions", new Feature_1.Feature(Feature_1.Feature.Type.double, counts)],
+                    ]);
                 }],
             /**
              * Current window
@@ -17863,7 +17955,7 @@ class CircularHistogram extends textile_crochet_1.CircularHistogram {
              * - Derived: Categorical representation of the consistency score.
              * TODO: Having two of these features doesn't seem ideal. Better way to capture conditional features?
              */
-            ["windows.eight", () => {
+            ["eight_windows", () => {
                     const width = this.modulo / 8;
                     const bins = [...Array(8)].map((a, i) => i * width + width);
                     let value;
@@ -17880,7 +17972,10 @@ class CircularHistogram extends textile_crochet_1.CircularHistogram {
                     if (value === undefined) {
                         return;
                     }
-                    return new Feature_1.Feature(Feature_1.Feature.Type.double, value, undefined, counts);
+                    return new Map([
+                        ["current", new Feature_1.Feature(Feature_1.Feature.Type.double, value)],
+                        ["proportions", new Feature_1.Feature(Feature_1.Feature.Type.double, counts)],
+                    ]);
                 }],
         ]);
     }
@@ -17927,7 +18022,7 @@ mixins_1.applyMixins(CircularHistogram, [HistogramManager_1.HistogramMixins, Fea
     CircularHistogram.Config = Config;
 })(CircularHistogram = exports.CircularHistogram || (exports.CircularHistogram = {}));
 
-},{"../Feature":77,"../mixins":92,"./Managers/HistogramManager":87,"luxon":22,"textile-crochet":25}],84:[function(require,module,exports){
+},{"../Feature":77,"../mixins":94,"./Managers/HistogramManager":88,"luxon":22,"textile-crochet":25}],85:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const textile_crochet_1 = require("textile-crochet");
@@ -17953,11 +18048,15 @@ class LinearHistogram extends textile_crochet_1.LinearHistogram {
              */
             ["count", () => {
                     const value = this.itemCount;
+                    if (value < 1) {
+                        return;
+                    }
                     const nearest = this.nearestBin(input);
                     const proportion = nearest ? nearest.count / value : 0.0;
-                    return new Feature_1.Feature(Feature_1.Feature.Type.double, value, new Map([
-                        ["proportional", proportion],
-                    ]));
+                    return new Map([
+                        ["value", new Feature_1.Feature(Feature_1.Feature.Type.double, value)],
+                        ["proportional", new Feature_1.Feature(Feature_1.Feature.Type.double, proportion)],
+                    ]);
                 }],
             /**
              * Raw distance to mean.
@@ -17980,15 +18079,16 @@ class LinearHistogram extends textile_crochet_1.LinearHistogram {
                     const scaled = distance / (max - min);
                     const dailyFrequency = Math.abs(value - 86400) < Math.abs(value - 86400 * 7);
                     const weeklyFrequency = Math.abs(value - 86400 * 7) < Math.abs(value - 86400 * 30);
-                    return new Feature_1.Feature(Feature_1.Feature.Type.double, value, new Map([
-                        ["distance", distance],
-                        ["scaled", scaled],
-                        ["less", scaled < 0],
-                        ["more", 0 < scaled],
-                        ["dailyFrequency", dailyFrequency],
-                        ["weeklyFrequency", weeklyFrequency],
-                        ["monthlyFrequency", dailyFrequency === false && weeklyFrequency === false],
-                    ]));
+                    return new Map([
+                        ["value", new Feature_1.Feature(Feature_1.Feature.Type.double, value)],
+                        ["distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, distance)],
+                        ["scaled_distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, scaled)],
+                        ["less_than", new Feature_1.Feature(Feature_1.Feature.Type.int, scaled > 0 ? 1 : 0)],
+                        ["more_than", new Feature_1.Feature(Feature_1.Feature.Type.int, scaled < 0 ? 1 : 0)],
+                        ["is_daily_frequency", new Feature_1.Feature(Feature_1.Feature.Type.int, dailyFrequency ? 1 : 0)],
+                        ["is_weekly_frequency", new Feature_1.Feature(Feature_1.Feature.Type.int, weeklyFrequency ? 1 : 0)],
+                        ["is_monthly_frequency", new Feature_1.Feature(Feature_1.Feature.Type.int, (dailyFrequency === false && weeklyFrequency === false) ? 1 : 0)],
+                    ]);
                 }],
             /**
              * Raw distance to mode.
@@ -18013,15 +18113,16 @@ class LinearHistogram extends textile_crochet_1.LinearHistogram {
                     const scaled = distance / (max - min);
                     const dailyFrequency = Math.abs(value - 86400) < Math.abs(value - 86400 * 7);
                     const weeklyFrequency = Math.abs(value - 86400 * 7) < Math.abs(value - 86400 * 30);
-                    return new Feature_1.Feature(Feature_1.Feature.Type.double, value, new Map([
-                        ["distanceTo", distance],
-                        ["scaledDistanceTo", scaled],
-                        ["lessThan", scaled < 0],
-                        ["moreThan", 0 < scaled],
-                        ["dailyFrequencyOf", dailyFrequency],
-                        ["weeklyFrequencyOf", weeklyFrequency],
-                        ["monthlyFrequencyOf", dailyFrequency === false && weeklyFrequency === false],
-                    ]));
+                    return new Map([
+                        ["value", new Feature_1.Feature(Feature_1.Feature.Type.double, value)],
+                        ["distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, distance)],
+                        ["scaled_distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, scaled)],
+                        ["less_than", new Feature_1.Feature(Feature_1.Feature.Type.int, scaled > 0 ? 1 : 0)],
+                        ["more_than", new Feature_1.Feature(Feature_1.Feature.Type.int, scaled < 0 ? 1 : 0)],
+                        ["is_daily_frequency", new Feature_1.Feature(Feature_1.Feature.Type.int, dailyFrequency ? 1 : 0)],
+                        ["is_weekly_frequency", new Feature_1.Feature(Feature_1.Feature.Type.int, weeklyFrequency ? 1 : 0)],
+                        ["is_monthly_frequency", new Feature_1.Feature(Feature_1.Feature.Type.int, (dailyFrequency === false && weeklyFrequency === false) ? 1 : 0)],
+                    ]);
                 }],
             /**
              * Nearest histogram bin to input.
@@ -18033,11 +18134,11 @@ class LinearHistogram extends textile_crochet_1.LinearHistogram {
                     if (nearest === undefined) {
                         return;
                     }
-                    const value = nearest.center;
-                    const count = nearest.count;
-                    return new Feature_1.Feature(Feature_1.Feature.Type.double, value, new Map([
-                        ["count", count],
-                    ]));
+                    return new Map([
+                        ["value", new Feature_1.Feature(Feature_1.Feature.Type.double, nearest.center)],
+                        ["count", new Feature_1.Feature(Feature_1.Feature.Type.int, nearest.count)],
+                        ["proportion", new Feature_1.Feature(Feature_1.Feature.Type.double, nearest.count / this.itemCount)],
+                    ]);
                 }],
             /**
              * One minus the cummulative density
@@ -18050,10 +18151,11 @@ class LinearHistogram extends textile_crochet_1.LinearHistogram {
                     }
                     const distance = largest.center - input;
                     const value = this.density(input) * (distance < 0 ? -1 : +1);
-                    return new Feature_1.Feature(Feature_1.Feature.Type.double, value, new Map([
-                        ["shorterThan", (distance < 0) && (value < 0.2)],
-                        ["longerThan", (distance > 0) && (value < 0.2)],
-                    ]));
+                    return new Map([
+                        ["score", new Feature_1.Feature(Feature_1.Feature.Type.double, value)],
+                        ["is_shorter", new Feature_1.Feature(Feature_1.Feature.Type.int, (distance > 0) && (value < 0.2) ? 1 : 0)],
+                        ["is_longer", new Feature_1.Feature(Feature_1.Feature.Type.int, (distance < 0) && (value < 0.2) ? 1 : 0)],
+                    ]);
                 }],
         ]);
     }
@@ -18096,7 +18198,7 @@ mixins_1.applyMixins(LinearHistogram, [HistogramManager_1.HistogramMixins, Featu
     LinearHistogram.FrequencyConfig = FrequencyConfig;
 })(LinearHistogram = exports.LinearHistogram || (exports.LinearHistogram = {}));
 
-},{"../Feature":77,"../mixins":92,"./Managers/HistogramManager":87,"luxon":22,"textile-crochet":25}],85:[function(require,module,exports){
+},{"../Feature":77,"../mixins":94,"./Managers/HistogramManager":88,"luxon":22,"textile-crochet":25}],86:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const HistogramManager_1 = require("./HistogramManager");
@@ -18115,29 +18217,33 @@ class CircularHistograms extends HistogramManager_1.HistogramManager {
             for (const histogramId of Object.keys(histogramType)) {
                 const histogramWrapper = histogramType[histogramId];
                 const instance = histogramWrapper.instance;
-                const bins = instance.bins.data.map((json) => {
-                    const bin = new CircularHistogram_1.CircularHistogram.Bin(json.center, json.count);
-                    bin.sum = json.sum;
-                    return bin;
-                });
-                const histogram = new CircularHistogram_1.CircularHistogram(instance.maxBins, instance.modulo, bins);
-                histogram.isWeighted = instance.isWeighted;
-                histogram.isAdaptive = instance.isAdaptive;
-                histogram.itemCount = instance.itemCount;
-                histogram.limits = instance.limits;
-                histogram.updated = instance.updated;
-                const metadata = histogramWrapper.metadata;
-                const metadataMap = new Map();
-                for (const key of Object.keys(metadata)) {
-                    metadataMap.set(key, metadata[key]);
+                if (instance !== undefined) {
+                    const bins = instance.bins.data.map((json) => {
+                        const bin = new CircularHistogram_1.CircularHistogram.Bin(json.center, json.count);
+                        bin.sum = json.sum;
+                        return bin;
+                    });
+                    const histogram = new CircularHistogram_1.CircularHistogram(instance.maxBins, instance.modulo, bins);
+                    histogram.isWeighted = instance.isWeighted;
+                    histogram.isAdaptive = instance.isAdaptive;
+                    histogram.itemCount = instance.itemCount;
+                    histogram.limits = instance.limits;
+                    histogram.updated = instance.updated;
+                    const metadata = histogramWrapper.metadata;
+                    const metadataMap = new Map();
+                    for (const key of Object.keys(metadata)) {
+                        metadataMap.set(key, metadata[key]);
+                    }
+                    const instanceWrapper = {
+                        instance: histogram,
+                        metadata: metadataMap,
+                    };
+                    innerMap.set(histogramId, instanceWrapper);
                 }
-                const instanceWrapper = {
-                    instance: histogram,
-                    metadata: metadataMap,
-                };
-                innerMap.set(histogramId, instanceWrapper);
             }
-            outerMap.set(histogramTypeKey, innerMap);
+            if (innerMap.size > 0) {
+                outerMap.set(histogramTypeKey, innerMap);
+            }
         }
         return new CircularHistograms(outerMap);
     }
@@ -18151,6 +18257,7 @@ class CircularHistograms extends HistogramManager_1.HistogramManager {
             ["departures_dow", new Config(100, textile_crochet_1.CircularHistogram.Unit.daysOfWeek, HistogramManager_1.Topic.placesEnd, [HistogramManager_1.Topic.tripsTouch])],
             ["event_arrivals_sod", new Config(100, textile_crochet_1.CircularHistogram.Unit.secondsOfDay, HistogramManager_1.Topic.eventsStart, [])],
             ["event_arrivals_dow", new Config(100, textile_crochet_1.CircularHistogram.Unit.daysOfWeek, HistogramManager_1.Topic.eventsStart, [])],
+            ["states_sod", new Config(100, textile_crochet_1.CircularHistogram.Unit.secondsOfDay, HistogramManager_1.Topic.statesTouch, [])],
         ]);
         super(histograms, configs);
     }
@@ -18161,7 +18268,7 @@ class CircularHistograms extends HistogramManager_1.HistogramManager {
 }
 exports.CircularHistograms = CircularHistograms;
 
-},{"../CircularHistogram":83,"./HistogramManager":87,"textile-crochet":25}],86:[function(require,module,exports){
+},{"../CircularHistogram":84,"./HistogramManager":88,"textile-crochet":25}],87:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
@@ -18193,10 +18300,12 @@ class CyclesManager extends textile_cycles_1.Cycles.Manager {
             this.remove(data);
         });
         // Subscribe to gps trip summaries
-        // TODO: Are we concered with wifi trips?
+        // TODO: Are we concerned with wifi trips?
         pubsub.subscribe(HistogramManager_1.Topic.tripsSummary, (topic, data) => {
             const summary = data;
             this.add(summary.from, summary.to, summary.start, summary.end);
+            // Generate features
+            this.generate("cycles", summary.to, 0);
         });
         // Subscribe to place touches
         pubsub.subscribe(HistogramManager_1.Topic.placesTouch, (topic, data) => {
@@ -18204,7 +18313,13 @@ class CyclesManager extends textile_cycles_1.Cycles.Manager {
         });
         // Subscribe to trip touches
         pubsub.subscribe(HistogramManager_1.Topic.tripsTouch, (topic, data) => {
-            this.generate("cycles", data.association, data.duration);
+            this.generate("cycles", data.association, -1);
+        });
+        // Subscribe to home model output
+        pubsub.subscribe("features.models.is.home", (topic, data) => {
+            if (data.type === Feature_1.Feature.Type.double && data.value > 0.95 && data.association) {
+                this.setInitialAssociation(data.association);
+            }
         });
     }
     generate(key, association, input) {
@@ -18212,26 +18327,30 @@ class CyclesManager extends textile_cycles_1.Cycles.Manager {
     }
     add(from, to, fromEnd, toStart) {
         super.add(from, to, fromEnd, toStart);
-        // Generate features
-        this.generate("cycles", to, 0.0);
     }
     generators(key, association, input) {
         return new Map([
-            ["mean.stopsLeft", () => {
+            ["stops_left", () => {
                     const connects = [].concat.apply([], super.getCurrentCycles().map((cycle) => cycle.stopsLeft(association)))
                         .filter((c) => c !== undefined);
+                    if (connects.length === 0) {
+                        return;
+                    }
                     const sum = connects.length > 0 ? connects.reduce((a, b) => a + b) : 0;
                     const value = Math.round(sum / connects.length);
-                    return new Feature_1.Feature(Feature_1.Feature.Type.double, value);
+                    return new Map([["mean", new Feature_1.Feature(Feature_1.Feature.Type.double, value)]]);
                 }],
-            ["mean.timeLeft", () => {
+            ["time_left", () => {
                     const connects = [].concat.apply([], super.getCurrentCycles().map((cycle) => cycle.timeAfter(association)))
                         .filter((c) => c !== undefined);
+                    if (connects.length === 0) {
+                        return;
+                    }
                     const sum = connects.length > 0 ? connects.reduce((a, b) => a + b) : 0;
                     const avg = sum / connects.length;
-                    const remaining = avg - (input ? input : 0.0);
+                    const remaining = input ? avg - input : avg;
                     const value = remaining > 0 ? remaining : 0.0;
-                    return new Feature_1.Feature(Feature_1.Feature.Type.double, value);
+                    return new Map([["mean", new Feature_1.Feature(Feature_1.Feature.Type.double, value)]]);
                 }],
         ]);
     }
@@ -18239,7 +18358,7 @@ class CyclesManager extends textile_cycles_1.Cycles.Manager {
 exports.CyclesManager = CyclesManager;
 mixins_1.applyMixins(CyclesManager, [Feature_1.Feature.Publisher]);
 
-},{"../../Feature":77,"../../mixins":92,"./HistogramManager":87,"pubsub-js":24,"textile-cycles":30,"textile-rug":57}],87:[function(require,module,exports){
+},{"../../Feature":77,"../../mixins":94,"./HistogramManager":88,"pubsub-js":24,"textile-cycles":30,"textile-rug":57}],88:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
@@ -18260,6 +18379,9 @@ var Topic;
     Topic["tripsSummary"] = "trips.gps.summary";
     Topic["transitionsMerge"] = "transitions.merge";
     Topic["transitionsRemove"] = "transitions.remove";
+    Topic["statesStart"] = "states.start";
+    Topic["statesTouch"] = "states.touch";
+    Topic["statesEnd"] = "states.end";
     Topic["eventsStart"] = "events.start";
     Topic["eventsEnd"] = "events.end";
 })(Topic = exports.Topic || (exports.Topic = {}));
@@ -18419,7 +18541,7 @@ class HistogramMixins {
 }
 exports.HistogramMixins = HistogramMixins;
 
-},{"../../Feature":77,"../../mixins":92,"luxon":22,"pubsub-js":24}],88:[function(require,module,exports){
+},{"../../Feature":77,"../../mixins":94,"luxon":22,"pubsub-js":24}],89:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const HistogramManager_1 = require("./HistogramManager");
@@ -18439,30 +18561,34 @@ class LinearHistograms extends HistogramManager_1.HistogramManager {
             for (const histogramId of Object.keys(histogramType)) {
                 const histogramWrapper = histogramType[histogramId];
                 const instance = histogramWrapper.instance;
-                const bins = instance.bins.data.map((json) => {
-                    const bin = new LinearHistogram_1.LinearHistogram.Bin(json.center, json.count);
-                    bin.sum = json.sum;
-                    bin.spread = json.spread;
-                    return bin;
-                });
-                const histogram = new LinearHistogram_1.LinearHistogram(instance.maxBins, bins);
-                histogram.isWeighted = instance.isWeighted;
-                histogram.isAdaptive = instance.isAdaptive;
-                histogram.itemCount = instance.itemCount;
-                histogram.limits = instance.limits;
-                histogram.updated = instance.updated;
-                const metadata = histogramWrapper.metadata;
-                const metadataMap = new Map();
-                for (const key of Object.keys(metadata)) {
-                    metadataMap.set(key, metadata[key]);
+                if (instance !== undefined) {
+                    const bins = instance.bins.data.map((json) => {
+                        const bin = new LinearHistogram_1.LinearHistogram.Bin(json.center, json.count);
+                        bin.sum = json.sum;
+                        bin.spread = json.spread;
+                        return bin;
+                    });
+                    const histogram = new LinearHistogram_1.LinearHistogram(instance.maxBins, bins);
+                    histogram.isWeighted = instance.isWeighted;
+                    histogram.isAdaptive = instance.isAdaptive;
+                    histogram.itemCount = instance.itemCount;
+                    histogram.limits = instance.limits;
+                    histogram.updated = instance.updated;
+                    const metadata = histogramWrapper.metadata;
+                    const metadataMap = new Map();
+                    for (const key of Object.keys(metadata)) {
+                        metadataMap.set(key, metadata[key]);
+                    }
+                    const instanceWrapper = {
+                        instance: histogram,
+                        metadata: metadataMap,
+                    };
+                    innerMap.set(histogramId, instanceWrapper);
                 }
-                const instanceWrapper = {
-                    instance: histogram,
-                    metadata: metadataMap,
-                };
-                innerMap.set(histogramId, instanceWrapper);
             }
-            outerMap.set(histogramTypeKey, innerMap);
+            if (innerMap.size > 0) {
+                outerMap.set(histogramTypeKey, innerMap);
+            }
         }
         return new LinearHistograms(outerMap);
     }
@@ -18470,6 +18596,7 @@ class LinearHistograms extends HistogramManager_1.HistogramManager {
         const configs = new Map([
             ["dwelling_durations", new Config(100, HistogramManager_1.Topic.placesEnd, [HistogramManager_1.Topic.placesTouch])],
             ["trip_durations", new Config(100, HistogramManager_1.Topic.tripsEnd, [HistogramManager_1.Topic.tripsTouch])],
+            ["state_durations", new Config(100, HistogramManager_1.Topic.statesEnd, [HistogramManager_1.Topic.statesTouch])],
             ["visit_frequencies", new FrequencyConfig(100, HistogramManager_1.Topic.placesStart, [])],
             ["event_frequencies", new FrequencyConfig(100, HistogramManager_1.Topic.eventsStart, [])],
         ]);
@@ -18480,9 +18607,9 @@ class LinearHistograms extends HistogramManager_1.HistogramManager {
         // by looking at the key for dwell_durations
         return new Map([
             /**
-             * Calculates the rank of sum entries (x axis) of the current assocation compared to all other histograms
+             * Calculates the index of the current ordered sum (x axis) relative to all other ordered sums
              */
-            ["rank.sum", () => {
+            ["ordered_sum", () => {
                     const keySet = this.histograms.get(key);
                     if (!keySet) {
                         return;
@@ -18491,36 +18618,35 @@ class LinearHistograms extends HistogramManager_1.HistogramManager {
                     let currentTotal = 0;
                     let currentWithDecay = 0;
                     for (const [assoc, histogram] of keySet) {
-                        const currentValue = histogram.instance.bins
-                            .map((a) => a.count * a.center)
-                            .reduce((a, b) => a + b);
+                        const currentValue = histogram.instance.bins.reduce((a, b) => a + b.sum, 0);
                         const decay = currentValue * histogram.instance.decay(180);
-                        sums.push([association, currentValue, decay]);
+                        sums.push([currentValue, decay]);
                         if (assoc === association) {
                             currentTotal = currentValue;
                             currentWithDecay = decay;
                         }
                     }
-                    const value = sums.sort((a, b) => a[1] - b[1]).findIndex((el) => {
-                        return el[1] === currentTotal;
+                    const value = sums.sort((a, b) => a[0] - b[0]).findIndex((el) => {
+                        return el[0] === currentTotal;
                     });
                     const normalized = (value < 20 ? 20 - value : 0) / 20.0;
-                    const decayedValue = sums.sort((a, b) => a[2] - b[2]).findIndex((el) => {
-                        return el[2] === currentWithDecay;
+                    const decayedValue = sums.sort((a, b) => a[1] - b[1]).findIndex((el) => {
+                        return el[1] === currentWithDecay;
                     });
                     const normalizedDecay = (decayedValue < 20 ? 20 - decayedValue : 0) / 20.0;
-                    return new Feature_1.Feature(Feature_1.Feature.Type.double, value, new Map([
-                        ["normalized", normalized],
-                        ["decayed", decayedValue],
-                        ["normalizedDecay", normalizedDecay]
-                    ]), [normalizedDecay]);
+                    return new Map([
+                        ["index", new Feature_1.Feature(Feature_1.Feature.Type.double, value)],
+                        ["normalized", new Feature_1.Feature(Feature_1.Feature.Type.double, normalized)],
+                        ["decayed", new Feature_1.Feature(Feature_1.Feature.Type.double, decayedValue)],
+                        ["normalizedDecay", new Feature_1.Feature(Feature_1.Feature.Type.double, normalizedDecay)],
+                    ]);
                 }],
         ]);
     }
 }
 exports.LinearHistograms = LinearHistograms;
 
-},{"../../Feature":77,"../LinearHistogram":84,"./HistogramManager":87}],89:[function(require,module,exports){
+},{"../../Feature":77,"../LinearHistogram":85,"./HistogramManager":88}],90:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
@@ -18552,12 +18678,12 @@ class TagsManager extends textile_tags_1.Tags.Manager {
             this.remove(data);
         });
         // Subscribe to home model output
-        pubsub.subscribe("features.models.home", (topic, data) => {
-            if (typeof data.value === "string" && data.vector) {
-                if (data.vector[0] > 0.95) {
-                    this.add(data.value, data.created, true, "home");
+        pubsub.subscribe("features.models.is.home", (topic, data) => {
+            if (data.type === Feature_1.Feature.Type.double && data.association) {
+                if (data.value > 0.95) {
+                    this.add(data.association, data.created, true, "home");
                 }
-                this.generate("tags", data.value, "place");
+                this.generate("tags", data.association, "place");
             }
         });
         // Subscribe to place touches
@@ -18579,22 +18705,22 @@ class TagsManager extends textile_tags_1.Tags.Manager {
     }
     generators(key, association, input) {
         return new Map([
-            ["atHome", () => {
+            ["at", () => {
                     if (input === "place") {
                         const homeTag = super.exists("home");
                         if (homeTag) {
                             const value = super.exists("home", association) ? 1 : 0;
-                            return new Feature_1.Feature(Feature_1.Feature.Type.int, value);
+                            return new Map([["home", new Feature_1.Feature(Feature_1.Feature.Type.int, value)]]);
                         }
                     }
                     return;
                 }],
-            ["departedHome", () => {
+            ["departed", () => {
                     if (input === "trip") {
                         const homeTag = super.exists("home");
                         if (homeTag) {
                             const value = super.exists("home", association) ? 1 : 0;
-                            return new Feature_1.Feature(Feature_1.Feature.Type.int, value);
+                            return new Map([["home", new Feature_1.Feature(Feature_1.Feature.Type.int, value)]]);
                         }
                     }
                     return;
@@ -18605,7 +18731,7 @@ class TagsManager extends textile_tags_1.Tags.Manager {
 exports.TagsManager = TagsManager;
 mixins_1.applyMixins(TagsManager, [Feature_1.Feature.Publisher]);
 
-},{"../../Feature":77,"../../mixins":92,"./HistogramManager":87,"pubsub-js":24,"textile-rug":57,"textile-tags":59}],90:[function(require,module,exports){
+},{"../../Feature":77,"../../mixins":94,"./HistogramManager":88,"pubsub-js":24,"textile-rug":57,"textile-tags":59}],91:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
@@ -18659,44 +18785,44 @@ class TransitionsManager extends textile_transitions_1.Transitions.Manager {
     add(from, to, value, between, created) {
         super.add(from, to, value, between, created);
         // Generate features
-        const association = textile_transitions_1.Transitions.Manager.getId(from, to);
-        this.generate("transitions", association, value);
+        this.generate("transitions", to, value);
     }
     generators(key, association, input) {
         // We may want to tweak this, but for now:
         // - if association is a full transition id, then a new transition was added
         // - otherwise, id will be the place we're at OR the origin place of a current trip
         return new Map([
-            ["rank.inbound", () => {
+            ["inbound", () => {
                     const value = super.rankInboundPercentileForPlaceId(association);
                     const normalized = super.rankInboundPercentileForPlaceId(association, 20);
                     if (value === undefined || normalized === undefined) {
                         return;
                     }
-                    return new Feature_1.Feature(Feature_1.Feature.Type.double, value, new Map([["normalized", normalized]]), [normalized]);
+                    return new Map([
+                        ["rank", new Feature_1.Feature(Feature_1.Feature.Type.double, value)],
+                        ["normalized", new Feature_1.Feature(Feature_1.Feature.Type.double, normalized)],
+                    ]);
                 }],
-            ["rank.outbound", () => {
+            ["outbound", () => {
                     const value = super.rankOutboundPercentileForPlaceId(association);
                     const normalized = super.rankOutboundPercentileForPlaceId(association, 20);
                     if (value === undefined || normalized === undefined) {
                         return;
                     }
-                    return new Feature_1.Feature(Feature_1.Feature.Type.double, value, new Map([["normalized", normalized]]), [normalized]);
+                    return new Map([
+                        ["rank", new Feature_1.Feature(Feature_1.Feature.Type.double, value)],
+                        ["normalized", new Feature_1.Feature(Feature_1.Feature.Type.double, normalized)],
+                    ]);
                 }],
             ["centrality", () => {
                     const value = super.centralityMetrics().get(association);
                     if (value === undefined) {
                         return;
                     }
-                    return new Feature_1.Feature(Feature_1.Feature.Type.double, 
-                    // TODO: Maybe come up with a custom composite version that combines multiple centrality metrics?
-                    value.degree || 0, // Not ideal to pick a single metric here?
-                    new Map([
-                        ["degree", value.degree],
-                        ["eigenvector", value.eigenvector],
-                    ]), 
-                    // Or'ing on zero is ok because it will just return 0 if it _is_ 0
-                    [value.degree || 0, value.eigenvector || 0]);
+                    return new Map([
+                        ["degree", new Feature_1.Feature(Feature_1.Feature.Type.double, value.degree || 0)],
+                        ["eigenvector", new Feature_1.Feature(Feature_1.Feature.Type.double, value.eigenvector || 0)],
+                    ]);
                 }],
         ]);
     }
@@ -18704,7 +18830,116 @@ class TransitionsManager extends textile_transitions_1.Transitions.Manager {
 exports.TransitionsManager = TransitionsManager;
 mixins_1.applyMixins(TransitionsManager, [Feature_1.Feature.Publisher]);
 
-},{"../../Feature":77,"../../mixins":92,"./HistogramManager":87,"pubsub-js":24,"textile-rug":57,"textile-transitions":61}],91:[function(require,module,exports){
+},{"../../Feature":77,"../../mixins":94,"./HistogramManager":88,"pubsub-js":24,"textile-rug":57,"textile-transitions":61}],92:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const pubsub = require("pubsub-js");
+const rug = require("textile-rug");
+const Feature_1 = require("./Feature");
+const mixins_1 = require("./mixins");
+const HistogramManager_1 = require("./Sketches/Managers/HistogramManager");
+const luxon_1 = require("luxon");
+class StateManager {
+    static fromJSON(json) {
+        if (!json || !json.states || Object.keys(json.states).length === 0) {
+            return new StateManager();
+        }
+        try {
+            const states = new Map();
+            for (const key of Object.keys(json.states)) {
+                const state = json.states[key];
+                if (state.started && state.duration !== undefined && state.active !== undefined) {
+                    states.set(key, state);
+                }
+            }
+            return new StateManager(states);
+        }
+        catch (error) {
+            rug.log(error.toString(), "Error parsing StateManager");
+            return new StateManager();
+        }
+    }
+    constructor(states) {
+        this.states = states || new Map();
+    }
+    /**
+     * Add or Update a state. Emits start, ongoing, and end events.
+     * @param {string} name
+     * @param {boolean} active
+     * @param {string} timestamp
+     */
+    update(name, active, timestamp) {
+        let state = this.states.get(name);
+        if (!state) {
+            state = {
+                started: timestamp,
+                duration: 0,
+                active: false,
+            };
+            this.states.set(name, state);
+        }
+        if (active) {
+            if (!state.active) {
+                // The state has started
+                state.started = timestamp;
+                const data = {
+                    association: name,
+                    timestamp: state.started,
+                };
+                pubsub.publishSync(HistogramManager_1.Topic.statesStart, data);
+            }
+            state.active = true;
+            // This is an ongoing state
+            state.duration = luxon_1.DateTime.fromISO(timestamp).diff(luxon_1.DateTime.fromISO(state.started)).as("seconds");
+            const data = {
+                association: name,
+                timestamp,
+                duration: state.duration,
+            };
+            pubsub.publishSync(HistogramManager_1.Topic.statesTouch, data);
+        }
+        else if (state.active) {
+            // The state has ended
+            state.active = false;
+            const data = {
+                association: name,
+                timestamp,
+                duration: state.duration,
+            };
+            pubsub.publishSync(HistogramManager_1.Topic.statesEnd, data);
+        }
+    }
+    generate(key) {
+        this.publish(key, this.generators(key));
+    }
+    generators(key) {
+        const entries = new Map();
+        for (const [name, state] of this.states) {
+            /**
+             * Reports whether or not the state is active and the current duration (of active states)
+             */
+            entries.set(name, () => {
+                const baseMap = new Map([["is_active", new Feature_1.Feature(Feature_1.Feature.Type.boolean, state.active)]]);
+                if (state.active) {
+                    baseMap.set("duration", new Feature_1.Feature(Feature_1.Feature.Type.double, state.duration));
+                }
+                return baseMap;
+            });
+        }
+        return entries;
+    }
+    serialize() {
+        const obj = { states: {} };
+        for (const [name, state] of this.states) {
+            obj.states[name] = state;
+        }
+        return obj;
+    }
+}
+exports.StateManager = StateManager;
+mixins_1.applyMixins(StateManager, [Feature_1.Feature.Publisher]);
+
+},{"./Feature":77,"./Sketches/Managers/HistogramManager":88,"./mixins":94,"luxon":22,"pubsub-js":24,"textile-rug":57}],93:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const textile_needlepoint_1 = require("textile-needlepoint");
@@ -18937,7 +19172,7 @@ function getTickFrom(json) {
 }
 exports.getTickFrom = getTickFrom;
 
-},{"luxon":22,"textile-needlepoint":33}],92:[function(require,module,exports){
+},{"luxon":22,"textile-needlepoint":33}],94:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 function applyMixins(derivedCtor, baseCtors) {
@@ -18949,7 +19184,7 @@ function applyMixins(derivedCtor, baseCtors) {
 }
 exports.applyMixins = applyMixins;
 
-},{}],93:[function(require,module,exports){
+},{}],95:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const rug = require("textile-rug");
@@ -18960,6 +19195,7 @@ function _save(loom, pretty = false) {
             gpsManager: loom.gpsManager,
             wifiManager: loom.wifiManager,
             wifiVisits: loom.wifiVisits,
+            stateManager: loom.stateManager.serialize(),
             places: loom.places,
             transitions: loom.transitions,
             circularHistograms: loom.circularHistograms.serialize(),
@@ -18979,7 +19215,7 @@ function _save(loom, pretty = false) {
 }
 exports.default = _save;
 
-},{"textile-rug":57}],94:[function(require,module,exports){
+},{"textile-rug":57}],96:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const rug = require("textile-rug");
