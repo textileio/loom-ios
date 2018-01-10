@@ -15,6 +15,10 @@ internal struct Tick {
   let batteryState: BatteryState?
   let activityRecords: [ActivityRecord]?
   let wifiRecord: WifiRecord?
+  let systemInformation: SystemInformation?
+  var permissionsState: PermissionsState? {
+    return PermissionsState()
+  }
 
   init(id: String = UUID().uuidString, created: Date = now, type: TickType, applicationState: ApplicationState?, batteryState: BatteryState?, wifiRecord: WifiRecord?, activityRecords: [ActivityRecord]?) {
     self.id = id
@@ -24,6 +28,7 @@ internal struct Tick {
     self.batteryState = batteryState
     self.wifiRecord = wifiRecord
     self.activityRecords = activityRecords
+    self.systemInformation = SystemInformation()
   }
 }
 
@@ -43,6 +48,7 @@ extension Tick {
     self.batteryState = BatteryState(json: batteryStateJSON)
     self.wifiRecord = WifiRecord(json: wifiRecordJSON)
     self.activityRecords = activityRecordsJSON.flatMap { $0.flatMap { ActivityRecord(json: $0) }}
+    self.systemInformation = SystemInformation()
     switch typeRaw {
     case "silent_push":
       self.type = .silentPush

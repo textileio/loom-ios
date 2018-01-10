@@ -103,6 +103,32 @@ extension Tick: Streamable {
       ]
     }
 
+    if let systemInformation = systemInformation {
+      let osInformation = [
+        "name": systemInformation.osInformation.name as Any,
+        "release": systemInformation.osInformation.release as Any,
+        "revision": systemInformation.osInformation.revision as Any,
+        "type": systemInformation.osInformation.type as Any,
+        "version": systemInformation.osInformation.version
+      ]
+      data["system_information"] = [
+        "hostname": systemInformation.hostname as Any,
+        "model": systemInformation.model as Any,
+        "manufacturer": systemInformation.manufacturer as Any,
+        "version": systemInformation.version,
+        "os_information": osInformation
+      ]
+    }
+
+    if let permissionsState = permissionsState {
+      data["permissions_state"] = [
+        "timestamp": permissionsState.timestamp.iso8601Local,
+        "motion_permissions": permissionsState.motionPermissions,
+        "location_services_enabled": permissionsState.locationServicesEnabled,
+        "location_permissions": permissionsState.locationPermissions.rawValue
+      ]
+    }
+
     switch type {
     case .silentPush:
       data["type"] = "silent_push"
