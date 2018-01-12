@@ -107,7 +107,6 @@ extension Tick: Streamable {
       let osInformation = [
         "name": systemInformation.osInformation.name as Any,
         "release": systemInformation.osInformation.release as Any,
-        "revision": systemInformation.osInformation.revision as Any,
         "type": systemInformation.osInformation.type as Any,
         "version": systemInformation.osInformation.version
       ]

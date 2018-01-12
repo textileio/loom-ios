@@ -22,7 +22,6 @@ internal struct SystemInformation {
   internal struct OperatingSystemInformation {
     let name: String? = "iOS"
     let release: String? = Sysctl.osRelease
-    let revision: Int32? = Sysctl.osRev
     let type: String? = Sysctl.osType
     let version: String = Sysctl.osVersion
   }
