@@ -1,13 +1,13 @@
 import JavaScriptCore
 
-internal extension SetSDK {
+internal extension Loom {
 
   func loadLoom() -> JSContext? {
-    let bundle = Bundle(identifier: "gl.set.Set")
+    let bundle = Bundle(identifier: "io.textile.loom")
       ?? Bundle(identifier: "com.set.app")
       ?? Bundle(identifier: "com.set.app-staging")
       ?? Bundle(identifier: "com.set.app-development")
-      ?? Bundle(for: SetSDK.self)
+      ?? Bundle(for: Loom.self)
     var aUrl: URL?
     #if DEBUG
       aUrl = bundle.url(forResource: "loom.es5.pretty", withExtension: "js")

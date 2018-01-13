@@ -7,7 +7,7 @@ class CoreDataManager {
   private let modelName: String
 
   private lazy var managedObjectModel: NSManagedObjectModel? = {
-    let bundle = Bundle(identifier: "gl.set.Set")
+    let bundle = Bundle(identifier: "io.textile.loom")
       ?? Bundle(identifier: "com.set.app")
       ?? Bundle(identifier: "com.set.app-staging")
       ?? Bundle(identifier: "com.set.app-development")

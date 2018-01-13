@@ -29,7 +29,7 @@ extension GPSPoint: Codable {
     let container = try decoder.container(keyedBy: Keys.self)
     let locationData = try container.decode(Data.self, forKey: .location)
     guard let location = NSKeyedUnarchiver.unarchiveObject(with: locationData) as? CLLocation else {
-      throw SetError.jsonDecodingError
+      throw LoomError.jsonDecodingError
     }
     self.init(
       timestamp: try container.decode(Date.self, forKey: .timestamp),

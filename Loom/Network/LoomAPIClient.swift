@@ -7,7 +7,7 @@ extension HTTPURLResponse {
   }
 }
 
-internal final class SetAPIClient {
+internal final class LoomAPIClient {
 
   let configuration: Configuration
   let credentials: Credentials
@@ -20,7 +20,7 @@ internal final class SetAPIClient {
 
   func registerClient(completion: @escaping (Token?, HTTPURLResponse?, Error?) -> Void) {
     guard let bundleId = configuration.bundleId else {
-      completion(nil, nil, SetError.missingBundleId)
+      completion(nil, nil, LoomError.missingBundleId)
       return
     }
     configuration.network.request(.registerClient(clientId: credentials.clientId, clientSecret: credentials.clientSecret, bundleId: bundleId)) { data, response, error in

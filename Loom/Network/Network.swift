@@ -17,9 +17,9 @@ internal enum HTTPMethod: String {
 
 internal final class Network {
 
-  weak var apiClient: SetAPIClient!
+  weak var apiClient: LoomAPIClient!
   private let shouldStub: Bool
-  private let stubResponseGenerator: (SetAPI) -> (Int, Data)
+  private let stubResponseGenerator: (LoomAPI) -> (Int, Data)
 
   private let sessionConfig: URLSessionConfiguration = {
     var config = URLSessionConfiguration.default
@@ -29,7 +29,7 @@ internal final class Network {
   }()
   private lazy var session: URLSession = URLSession(configuration: self.sessionConfig)
 
-  func request(_ target: SetAPI, isRetry: Bool = false, completion: @escaping (Data?, HTTPURLResponse?, Error?) -> Void) {
+  func request(_ target: LoomAPI, isRetry: Bool = false, completion: @escaping (Data?, HTTPURLResponse?, Error?) -> Void) {
     let actualRequest: (@escaping (Data?, URLResponse?, Error?) -> Void) -> Void
     if self.shouldStub {
       let sampleResponseData = self.stubResponseGenerator(target)
@@ -93,13 +93,13 @@ internal final class Network {
 
   init(
     shouldStub: Bool = false,
-    stubResponseGenerator: @escaping (SetAPI) -> (Int, Data) = { target in return (200, target.sampleData) }
+    stubResponseGenerator: @escaping (LoomAPI) -> (Int, Data) = { target in return (200, target.sampleData) }
   ) {
     self.shouldStub = shouldStub
     self.stubResponseGenerator = stubResponseGenerator
   }
 
-  private func createUrl(forTarget target: SetAPI) -> URL? {
+  private func createUrl(forTarget target: LoomAPI) -> URL? {
     // Build the URL with path and possible query items
     var urlComponents = URLComponents(url: target.baseURL, resolvingAgainstBaseURL: false)
     urlComponents?.path = target.path
@@ -116,7 +116,7 @@ internal final class Network {
     return urlComponents?.url
   }
 
-  private func createRequest(forTarget target: SetAPI) throws -> URLRequest {
+  private func createRequest(forTarget target: LoomAPI) throws -> URLRequest {
     guard let url = createUrl(forTarget: target) else {
       throw NetworkError.malformedEndpoint
     }
@@ -142,7 +142,7 @@ internal final class Network {
     return request
   }
 
-  private func authenticateEndpoint(_ endpoint: SetAPI, completion: @escaping (HTTPURLResponse?, Error?) -> Void) {
+  private func authenticateEndpoint(_ endpoint: LoomAPI, completion: @escaping (HTTPURLResponse?, Error?) -> Void) {
     let tokenScope = endpoint.tokenScope
     if case .none = tokenScope {
       // We don't need a token, just let things proceed
