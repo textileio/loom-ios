@@ -1,6 +1,6 @@
 import Foundation
 
-internal extension SetSDK {
+internal extension Loom {
 
   func uploadStreamData(completion: @escaping () -> Void) {
     let maxBatchSize = 500

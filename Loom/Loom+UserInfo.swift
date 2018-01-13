@@ -1,6 +1,6 @@
 import Foundation
 
-internal extension SetSDK {
+internal extension Loom {
 
   func update(deviceToken: String) {
     guard deviceToken != userInfo.deviceToken else {

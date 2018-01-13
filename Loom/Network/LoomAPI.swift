@@ -1,6 +1,6 @@
 import Foundation
 
-internal enum SetAPI {
+internal enum LoomAPI {
   case registerClient(clientId: String, clientSecret: String, bundleId: String)
   case registerUser(clientId: String, userId: String)
   case createUser(clientId: String)
@@ -10,7 +10,7 @@ internal enum SetAPI {
   case uploadStreamData(clientId: String, userId: String, dataJSON: [[String : Any]])
 }
 
-extension SetAPI {
+extension LoomAPI {
 
   var baseURL: URL {
     for bundle in Bundle.allBundles {

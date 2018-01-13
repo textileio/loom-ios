@@ -1,4 +1,4 @@
-public enum SetError: Error {
+public enum LoomError: Error {
   case authorizationAlreadyInProcess
   case sdkAlreadyRunning
   case sdkNotInitialized

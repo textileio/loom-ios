@@ -2,13 +2,13 @@ import Foundation
 import UIKit
 import UserNotifications
 
-public extension SetSDK {
+public extension Loom {
 
   public static func registeredForPushNotifications(withToken token: Data) {
     let tokenParts = token.map { data -> String in
       return String(format: "%02.2hhx", data)
     }
-    SetSDK.instance.registeredForPushNotifications(withToken: tokenParts.joined())
+    Loom.instance.registeredForPushNotifications(withToken: tokenParts.joined())
   }
 
   public static func failedToRegisterForPushNotifications(withError error: Error) {
@@ -21,7 +21,7 @@ public extension SetSDK {
       completionHandler(.noData)
       return
     }
-    SetSDK.instance.trigger(tickType: .silentPush) {
+    Loom.instance.trigger(tickType: .silentPush) {
       completionHandler(.newData)
     }
   }

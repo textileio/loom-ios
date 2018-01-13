@@ -1,7 +1,7 @@
 import UIKit
 import JavaScriptCore
 
-public class SetSDK {
+public class Loom {
 
   internal enum State {
     case stopped
@@ -19,7 +19,7 @@ public class SetSDK {
   internal static let touchInterval: TimeInterval = 3600.0
   internal static let internalEvents: [String] = ["sdk-launch", "app-active", "app-inactive"]
 
-  internal static let instance: SetSDK = SetSDK(configuration: Configuration())
+  internal static let instance: Loom = Loom(configuration: Configuration())
 
   internal lazy var version: String = {
     for bundle in Bundle.allBundles {
@@ -36,7 +36,7 @@ public class SetSDK {
     }
   }
   internal var credentials: Credentials?
-  internal var apiClient: SetAPIClient?
+  internal var apiClient: LoomAPIClient?
 
   internal lazy var gpsVisits: GPSVisits = GPSVisits(trigger: self.trigger)
   internal lazy var gpsRouteManager: GPSRouteManager = GPSRouteManager(trigger: self.trigger)
@@ -80,13 +80,13 @@ public class SetSDK {
     state = .running
   }
 
-  internal func authorize(with credentials: Credentials, completion: @escaping (SetError?) -> Void) {
+  internal func authorize(with credentials: Credentials, completion: @escaping (LoomError?) -> Void) {
     guard authorizationState == .unauthorized else {
       completion(.authorizationAlreadyInProcess)
       return
     }
     self.credentials = credentials
-    self.apiClient = SetAPIClient(configuration: configuration, credentials: credentials)
+    self.apiClient = LoomAPIClient(configuration: configuration, credentials: credentials)
 
     authorizationState = .authorizing
 
@@ -163,7 +163,7 @@ public class SetSDK {
         id: tick.streamId,
         type: tick.streamType.rawValue,
         timestamp: tick.streamTimestamp,
-        sdkVersion: SetSDK.instance.version,
+        sdkVersion: Loom.instance.version,
         data: tick.encodeStreamData()
       )
 
@@ -185,7 +185,7 @@ public class SetSDK {
     complete(.clear)
 
     // Throttle downstream tick handling after sketch + location state updates
-    guard now.timeIntervalSince(self.lastTrigger) > SetSDK.triggerMinInterval else {
+    guard now.timeIntervalSince(self.lastTrigger) > Loom.triggerMinInterval else {
       completion()
       return
     }
@@ -215,7 +215,7 @@ public class SetSDK {
     NotificationCenter.default.removeObserver(self, name: NSNotification.Name.UIApplicationDidEnterBackground, object: nil)
 
     if let credentials = credentials {
-      apiClient = SetAPIClient(configuration: configuration, credentials: credentials)
+      apiClient = LoomAPIClient(configuration: configuration, credentials: credentials)
     }
 
     storage = Storage(scope: configuration.storageScope)

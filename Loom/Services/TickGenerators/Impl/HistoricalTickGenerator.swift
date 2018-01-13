@@ -1,7 +1,7 @@
 import Foundation
 
 internal final class HistoricalTickGenerator: TickGenerator {
-  let instance: SetSDK
+  let instance: Loom
 
   let start: Date
   let end: Date
@@ -9,7 +9,7 @@ internal final class HistoricalTickGenerator: TickGenerator {
 
   var request = StreamRequest()
 
-  init(instance: SetSDK = SetSDK.instance, start: Date, end: Date, wifiOnly: Bool = false) {
+  init(instance: Loom = Loom.instance, start: Date, end: Date, wifiOnly: Bool = false) {
     self.instance = instance
     self.start = start
     self.end = end
@@ -46,7 +46,7 @@ internal final class HistoricalTickGenerator: TickGenerator {
         id: tick.streamId,
         type: tick.streamType.rawValue,
         timestamp: tick.streamTimestamp,
-        sdkVersion: SetSDK.instance.version,
+        sdkVersion: Loom.instance.version,
         data: tick.encodeStreamData()
       )
       self.instance.tickQueue.enqueue(item: streamDataTick)

@@ -1,7 +1,7 @@
 import Foundation
 
-public extension SetSDK {
+public extension Loom {
   public static func set(userName: String) {
-    SetSDK.instance.userName = userName
+    Loom.instance.userName = userName
   }
 }

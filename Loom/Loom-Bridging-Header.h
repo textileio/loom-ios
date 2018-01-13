@@ -1,4 +1,4 @@
-#ifndef Set_Bridging_Header_h
-#define Set_Bridging_Header_h
+#ifndef Loom_Bridging_Header_h
+#define Loom_Bridging_Header_h
 
-#endif /* Set_Bridging_Header_h */
+#endif /* Loom_Bridging_Header_h */
