@@ -4,7 +4,7 @@ Pod::Spec.new do |s|
     s.summary           = 'Loom is a mobile extension to help developers create personalized experiences both in-app and through push notifications.'
     s.homepage          = 'http://textile.io/'
     s.documentation_url = 'http://docs.textile.io/'
-    s.social_media_url  = 'http://twitter.com/everyset'
+    s.social_media_url  = 'https://twitter.com/Textile10'
 
     s.authors           = { 'Textile' => 'contact@textile.io' }
     s.license           = { :type => 'Commercial', :file => 'LICENSE' }
