@@ -17,9 +17,9 @@ internal struct UserId {
       UserId.userDefaultsSave(userId: id)
       userId = id
     }
-    // If the userId is a phone number, create a UUID userId and replace the phone number
-    let phoneNumberPattern = "^[0-9]{11}$"
-    if userId.range(of: phoneNumberPattern, options: .regularExpression) != nil {
+    // If the userId is not a UUID, create a UUID userId and replace the old id
+    let uuidPattern = "^[0-9A-Z]{8}-[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{12}$"
+    if userId.range(of: uuidPattern, options: .regularExpression) == nil {
       let id = UUID().uuidString
       KeychainService.saveUserId(token: id)
       UserId.userDefaultsSave(userId: id)
