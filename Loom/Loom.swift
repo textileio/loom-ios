@@ -42,6 +42,7 @@ public class Loom {
   internal lazy var gpsRouteManager: GPSRouteManager = GPSRouteManager(trigger: self.trigger)
   internal var storage = Storage()
   internal var streamPersister: StreamPersister?
+  internal var featureSetsQueue: PersistentQueue<Data>?
   internal let tickQueue = PersistentQueue<StreamData>(name: "ticks")
   internal var userInfo = UserInfo()
   internal let notifier = Notifier()
@@ -180,7 +181,9 @@ public class Loom {
 
     ticks
       .map { $0.toJSON() }
-      .forEach { _ = runtime?.invokeMethod("updateWith", withArguments: [$0]) }
+      .forEach {
+        _ = runtime?.invokeMethod("updateWith", withArguments: [$0])
+      }
 
     complete(.clear)
 
@@ -191,8 +194,10 @@ public class Loom {
     }
     self.lastTrigger = now
 
-    // Send any pending stream data to server
-    self.uploadStreamData(completion: completion)
+    // Send any pending stream data and feature sets to server
+    self.uploadStreamData {
+      self.uploadFeatureSets(completion: completion)
+    }
   }
 
   private func buildJSComponents() {
@@ -233,10 +238,14 @@ public class Loom {
       setupRealtimeListeners()
     }
 
+    featureSetsQueue = PersistentQueue<Data>(name: "featureSets")
+
     if configuration.syncToServer {
       streamPersister = StreamPersister(queue: PersistentQueue<StreamData>(scope: configuration.storageScope, name: "streamData"))
+//      featureSetsQueue = PersistentQueue<Data>(name: "featureSets")
     } else {
       streamPersister = nil
+//      featureSetsQueue = nil
     }
     if configuration.resetPersistence {
       deleteStorageData()
@@ -267,7 +276,9 @@ public class Loom {
   }
 
   private func deleteQueueData() {
+    tickQueue.clear()
     streamPersister?.queue.clear()
+    featureSetsQueue?.clear()
   }
 
   @objc private func applicationDidBecomeActive(_ notification: NSNotification) {
