@@ -238,14 +238,12 @@ public class Loom {
       setupRealtimeListeners()
     }
 
-    featureSetsQueue = PersistentQueue<Data>(name: "featureSets")
-
     if configuration.syncToServer {
       streamPersister = StreamPersister(queue: PersistentQueue<StreamData>(scope: configuration.storageScope, name: "streamData"))
-//      featureSetsQueue = PersistentQueue<Data>(name: "featureSets")
+      featureSetsQueue = PersistentQueue<Data>(name: "featureSets")
     } else {
       streamPersister = nil
-//      featureSetsQueue = nil
+      featureSetsQueue = nil
     }
     if configuration.resetPersistence {
       deleteStorageData()
