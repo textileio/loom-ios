@@ -12,15 +12,15 @@ internal struct UserId {
       UserId.userDefaultsSave(userId: id)
       userId = id
     } else {
-      let id = UUID().uuidString
+      let id = UUID().uuidString.lowercased()
       KeychainService.saveUserId(token: id)
       UserId.userDefaultsSave(userId: id)
       userId = id
     }
     // If the userId is not a UUID, create a UUID userId and replace the old id
-    let uuidPattern = "^[0-9A-Z]{8}-[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{12}$"
+    let uuidPattern = "^[0-9A-Za-z]{8}-[0-9A-Za-z]{4}-[0-9A-Za-z]{4}-[0-9A-Za-z]{4}-[0-9A-Za-z]{12}$"
     if userId.range(of: uuidPattern, options: .regularExpression) == nil {
-      let id = UUID().uuidString
+      let id = UUID().uuidString.lowercased()
       KeychainService.saveUserId(token: id)
       UserId.userDefaultsSave(userId: id)
       userId = id
