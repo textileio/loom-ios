@@ -13,7 +13,7 @@ function start(jsonString) {
 }
 exports.start = start;
 
-},{"./src/Loom":79,"textile-rug":57}],2:[function(require,module,exports){
+},{"./src/Loom":66,"textile-rug":44}],2:[function(require,module,exports){
 'use strict';
 
 var nop = function() {};
@@ -3661,7 +3661,7 @@ var objectKeys = Object.keys || function (obj) {
 };
 
 }).call(this,typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
-},{"util/":70}],21:[function(require,module,exports){
+},{"util/":57}],21:[function(require,module,exports){
 /*! geolib 2.0.23 by Manuel Bieh
 * Library to provide geo functions like distance calculation,
 * conversion of decimal coordinates to sexagesimal and vice versa, etc.
@@ -13186,7 +13186,7 @@ class LinearHistogram {
         const compareFunction = this.bins.compareFunction;
         this.bins = new SortedArray_1.default();
         this.bins.compareFunction = compareFunction;
-        this.limits = { min: NaN, max: NaN };
+        this.limits = { min: undefined, max: undefined };
     }
     // Get the min observed value.
     min() {
@@ -13219,6 +13219,47 @@ class LinearHistogram {
     standardDeviation() {
         const variance = this.variance();
         return variance !== undefined ? Math.sqrt(variance) : undefined;
+    }
+    // Compute an approximate (binned) sample skewness value.
+    sampleSkewness() {
+        if (this.itemCount < 3) {
+            return undefined;
+        }
+        const mean = this.mean();
+        if (mean !== undefined) {
+            const n = this.itemCount;
+            let cubed = 0;
+            let squared = 0;
+            this.bins.forEach((b) => {
+                const diff = b.center - mean;
+                cubed += Math.pow(diff, 3) * b.count;
+                squared += Math.pow(diff, 2) * b.count;
+            });
+            const std = Math.sqrt(squared / (n - 1));
+            const cubedStd = Math.pow(std, 3);
+            return n * cubed / ((n - 1) * (n - 2) * cubedStd);
+        }
+        return undefined;
+    }
+    // Compute an approximate (binned) sample kurtosis value.
+    // Note: This is quite unstable, but provides a decent approximation to excess kurtosis
+    sampleKurtosis() {
+        if (this.itemCount < 4) {
+            return undefined;
+        }
+        const mean = this.mean();
+        if (mean !== undefined) {
+            const n = this.itemCount;
+            let second = 0;
+            let fourth = 0;
+            this.bins.forEach((b) => {
+                const diff = b.center - mean;
+                second += Math.pow(diff, 2) * b.count;
+                fourth += Math.pow(diff, 4) * b.count;
+            });
+            return (n - 1) / ((n - 2) * (n - 3)) * (n * (n + 1) * fourth / Math.pow(second, 2) - 3 * (n - 1));
+        }
+        return undefined;
     }
     // Evaluate the approximated empirical probability density function at a given value.
     // - Description:
@@ -13257,6 +13298,82 @@ class LinearHistogram {
             .filter((a) => a.count > 1 || a.center === value)
             .map((b) => (b.count / this.itemCount) * utils_1.gaussianDensity(value, b.center, Math.sqrt(b.spread)))
             .reduce((a, b) => a + b);
+    }
+    median() {
+        if (this.itemCount > this.maxBins) {
+            return this.quantile(0.5);
+        }
+        // Return the 'exact' median when possible
+        const index = Math.floor(this.binCount / 2);
+        const middle = this.bins.get(index);
+        if (this.binCount % 2 === 0) {
+            return LinearHistogram.combineBins(middle, this.bins.get(index - 1)).center;
+        }
+        else {
+            return middle.center;
+        }
+    }
+    quantile(p) {
+        // (A variation on) Algorithm 4: Uniform Procedure from Ben-Haim & Tom-Tov (2010) p 853
+        // Algorithm input requires a Histogram h, and a quantile/percentage p
+        // For percentage p {0, ..., 1}, return a number u with the property that the number of points <= u is:
+        // p * ∑_{i=1}^B m_i (total count of points in histogram)
+        if (this.itemCount < 1 || this.binCount === 0) {
+            return undefined;
+        }
+        if (p <= 0) {
+            return this.min();
+        }
+        else if (p >= 1) {
+            return this.max();
+        }
+        // Step 2: Set s = j/B ∑_{i=1}^B m_i (or in our case, p * ∑_{i=1}^B m_i)
+        const s = this.itemCount * p;
+        // Step 3: Find i such that sum([−∞, p_i ]) < s < sum([−∞, p_i+1 ]).
+        // In other words, find bins that bracket s and interpolate s's cumulative
+        // sum from their cumulative sums's.
+        let loBin = this.minBin();
+        if (!loBin) {
+            return undefined;
+        }
+        let cumn = 0;
+        let lowerCumn = 0;
+        let index = -1;
+        while (lowerCumn <= s) {
+            loBin = this.bins.get(index++);
+            lowerCumn = cumn + loBin.count / 2;
+            cumn += loBin.count;
+        }
+        const hiBin = index === this.bins.length ? this.bins.get(index - 1) : this.bins.get(index);
+        const upperCumn = cumn + hiBin.count / 2;
+        // Step 4: Set d to be the difference between s and sum([−∞, p_i]).
+        const d = (lowerCumn - s);
+        // Step 5
+        // Search for u_j such that
+        // d = ((m_i + m_{uj}) / 2) * ((u_j − p_i) / p_{i+1} - p_i)
+        // where
+        // m_{uj} = m_i + ((m_{i+1} − m_i) / (p_{i+1} - p_i))* (u_j − p_i).
+        const a = hiBin.count - loBin.count; // a = m_{i+1} − m_i
+        let z = 0;
+        // NOTE: Unlike in the paper, we handle some edge cases where a == 0,
+        // and/or we can do a simpler interpolation...
+        if (a === 0) {
+            const b = upperCumn - lowerCumn;
+            if (b !== 0) {
+                z = (s - lowerCumn) / b;
+            } // Otherwise, stick with z = 0 (i.e., no interpolation)
+        }
+        else {
+            // substituting z = (u_j − p_i) / (p_{i+1} − p_i)
+            // we obtain a quadratic equation a * z^2 + b* z + c = 0, with...
+            // a as above, and...
+            const b = 2 * loBin.count; // b = 2_m
+            const c = 2 * d; // c = -2_d
+            // z = -b + √(b^2 - 4ac) / 2a
+            z = (-b + Math.sqrt(b * b - 4 * a * c)) / (2 * a);
+        }
+        // Hence set u_j = p_i + (p_{i+1} − p_i)* z, where z is above...
+        return loBin.center + (hiBin.center - loBin.center) * z;
     }
     // Get the bin closest to a given input angle.
     nearestBin(value) {
@@ -13943,7 +14060,7 @@ var Cycle = /** @class */ (function () {
 }());
 exports.Cycle = Cycle;
 
-},{"luxon":22,"uuid":71}],32:[function(require,module,exports){
+},{"luxon":22,"uuid":58}],32:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 var Cycle_1 = require("./Cycle");
@@ -14147,7 +14264,7 @@ class DwellSummary extends Summary_1.default {
 }
 exports.default = DwellSummary;
 
-},{"./Summary":38,"textile-rug":57}],35:[function(require,module,exports){
+},{"./Summary":38,"textile-rug":44}],35:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const geo = require("geolib");
@@ -14261,7 +14378,7 @@ class Manager extends StateManager_1.StateManager {
 }
 exports.Manager = Manager;
 
-},{"./DwellSummary":34,"./Motion":36,"./StateManager":37,"./TripSummary":39,"./VisitAction":40,"geolib":21,"luxon":22,"textile-rug":57}],36:[function(require,module,exports){
+},{"./DwellSummary":34,"./Motion":36,"./StateManager":37,"./TripSummary":39,"./VisitAction":40,"geolib":21,"luxon":22,"textile-rug":44}],36:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const rug = require("textile-rug");
@@ -14399,7 +14516,7 @@ class ActivityRecord {
 }
 exports.ActivityRecord = ActivityRecord;
 
-},{"textile-rug":57}],37:[function(require,module,exports){
+},{"textile-rug":44}],37:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const rug = require("textile-rug");
@@ -14610,7 +14727,7 @@ class StateManager {
 }
 exports.StateManager = StateManager;
 
-},{"./DwellSummary":34,"./Motion":36,"./TripSummary":39,"luxon":22,"textile-rug":57}],38:[function(require,module,exports){
+},{"./DwellSummary":34,"./Motion":36,"./TripSummary":39,"luxon":22,"textile-rug":44}],38:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const luxon_1 = require("luxon");
@@ -14654,7 +14771,7 @@ class TripSummary extends Summary_1.default {
 }
 exports.default = TripSummary;
 
-},{"./DwellSummary":34,"./Summary":38,"textile-rug":57}],40:[function(require,module,exports){
+},{"./DwellSummary":34,"./Summary":38,"textile-rug":44}],40:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 var VisitAction;
@@ -14814,7 +14931,7 @@ class Visits {
 Visits.maxPairInterval = 1200;
 exports.Visits = Visits;
 
-},{"./DwellSummary":34,"./StateManager":37,"./TripSummary":39,"./VisitAction":40,"luxon":22,"textile-rug":57}],42:[function(require,module,exports){
+},{"./DwellSummary":34,"./StateManager":37,"./TripSummary":39,"./VisitAction":40,"luxon":22,"textile-rug":44}],42:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const Places = require("./src/Places");
@@ -15231,31 +15348,13 @@ Manager.STALE_SATELITTE_MASS_THRESHOLD = 7.5;
 Manager.UNPAIRED_ARRIVAL_AGE_THRESHOLD = 129600; // one and a half days seconds
 exports.Manager = Manager;
 
-},{"geolib":21,"luxon":22,"pubsub-js":24,"textile-needlepoint":44,"textile-rug":55,"uuid/v4":75}],44:[function(require,module,exports){
-arguments[4][33][0].apply(exports,arguments)
-},{"./src/DwellSummary":45,"./src/GPS":46,"./src/Motion":47,"./src/StateManager":48,"./src/TripSummary":50,"./src/VisitAction":51,"./src/WiFi":52,"dup":33}],45:[function(require,module,exports){
-arguments[4][34][0].apply(exports,arguments)
-},{"./Summary":49,"dup":34,"textile-rug":53}],46:[function(require,module,exports){
-arguments[4][35][0].apply(exports,arguments)
-},{"./DwellSummary":45,"./Motion":47,"./StateManager":48,"./TripSummary":50,"./VisitAction":51,"dup":35,"geolib":21,"luxon":22,"textile-rug":53}],47:[function(require,module,exports){
-arguments[4][36][0].apply(exports,arguments)
-},{"dup":36,"textile-rug":53}],48:[function(require,module,exports){
-arguments[4][37][0].apply(exports,arguments)
-},{"./DwellSummary":45,"./Motion":47,"./TripSummary":50,"dup":37,"luxon":22,"textile-rug":53}],49:[function(require,module,exports){
-arguments[4][38][0].apply(exports,arguments)
-},{"dup":38,"luxon":22}],50:[function(require,module,exports){
-arguments[4][39][0].apply(exports,arguments)
-},{"./DwellSummary":45,"./Summary":49,"dup":39,"textile-rug":53}],51:[function(require,module,exports){
-arguments[4][40][0].apply(exports,arguments)
-},{"dup":40}],52:[function(require,module,exports){
-arguments[4][41][0].apply(exports,arguments)
-},{"./DwellSummary":45,"./StateManager":48,"./TripSummary":50,"./VisitAction":51,"dup":41,"luxon":22,"textile-rug":53}],53:[function(require,module,exports){
+},{"geolib":21,"luxon":22,"pubsub-js":24,"textile-needlepoint":33,"textile-rug":44,"uuid/v4":62}],44:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const log_1 = require("./src/log");
 exports.log = log_1.default;
 
-},{"./src/log":54}],54:[function(require,module,exports){
+},{"./src/log":45}],45:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 function _log(input, message) {
@@ -15280,43 +15379,13 @@ function toString(input) {
     }
 }
 
-},{}],55:[function(require,module,exports){
-arguments[4][53][0].apply(exports,arguments)
-},{"./src/log":56,"dup":53}],56:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-function _log(input, message) {
-    message = message ? message + ": " : "";
-    if (typeof log === "function") {
-        log(message + toString(input));
-    }
-    else {
-        /* tslint:disable */
-        console.log(message + toString(input));
-        /* tslint:enable */
-    }
-}
-exports.default = _log;
-function toString(input) {
-    if (typeof input === "object") {
-        return JSON.stringify(input);
-    }
-    else {
-        return input.toString();
-    }
-}
-
-},{}],57:[function(require,module,exports){
-arguments[4][53][0].apply(exports,arguments)
-},{"./src/log":58,"dup":53}],58:[function(require,module,exports){
-arguments[4][54][0].apply(exports,arguments)
-},{"dup":54}],59:[function(require,module,exports){
+},{}],46:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 var Tags = require("./src/Tags");
 exports.Tags = Tags;
 
-},{"./src/Tags":60}],60:[function(require,module,exports){
+},{"./src/Tags":47}],47:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 var Manager = /** @class */ (function () {
@@ -15399,13 +15468,13 @@ var Manager = /** @class */ (function () {
 }());
 exports.Manager = Manager;
 
-},{}],61:[function(require,module,exports){
+},{}],48:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const Transitions = require("./src/Transitions");
 exports.Transitions = Transitions;
 
-},{"./src/Transitions":62}],62:[function(require,module,exports){
+},{"./src/Transitions":49}],49:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
@@ -15666,7 +15735,7 @@ class Manager {
 }
 exports.Manager = Manager;
 
-},{"luxon":22,"pubsub-js":24,"textile-weave":63}],63:[function(require,module,exports){
+},{"luxon":22,"pubsub-js":24,"textile-weave":50}],50:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const Graph_1 = require("./src/Graph");
@@ -15676,7 +15745,7 @@ exports.DiGraph = DiGraph_1.DiGraph;
 const Algorithms = require("./src/Algorithms");
 exports.Algorithms = Algorithms;
 
-},{"./src/Algorithms":64,"./src/DiGraph":65,"./src/Graph":66}],64:[function(require,module,exports){
+},{"./src/Algorithms":51,"./src/DiGraph":52,"./src/Graph":53}],51:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const index_1 = require("../index");
@@ -15851,7 +15920,7 @@ function completeGraph(n, graph) {
 }
 exports.completeGraph = completeGraph;
 
-},{"../index":63}],65:[function(require,module,exports){
+},{"../index":50}],52:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const Graph_1 = require("./Graph");
@@ -16207,7 +16276,7 @@ class DiGraph extends Graph_1.Graph {
 }
 exports.DiGraph = DiGraph;
 
-},{"./Graph":66}],66:[function(require,module,exports){
+},{"./Graph":53}],53:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const ts_deepcopy_1 = require("ts-deepcopy");
@@ -16589,9 +16658,9 @@ class Graph {
 }
 exports.Graph = Graph;
 
-},{"ts-deepcopy":67}],67:[function(require,module,exports){
+},{"ts-deepcopy":54}],54:[function(require,module,exports){
 !function(e,t){if("object"==typeof exports&&"object"==typeof module)module.exports=t();else if("function"==typeof define&&define.amd)define([],t);else{var r=t();for(var n in r)("object"==typeof exports?exports:e)[n]=r[n]}}(this,function(){return function(e){function t(n){if(r[n])return r[n].exports;var o=r[n]={i:n,l:!1,exports:{}};return e[n].call(o.exports,o,o.exports,t),o.l=!0,o.exports}var r={};return t.m=e,t.c=r,t.i=function(e){return e},t.d=function(e,r,n){t.o(e,r)||Object.defineProperty(e,r,{configurable:!1,enumerable:!0,get:n})},t.n=function(e){var r=e&&e.__esModule?function(){return e.default}:function(){return e};return t.d(r,"a",r),r},t.o=function(e,t){return Object.prototype.hasOwnProperty.call(e,t)},t.p="",t(t.s=1)}([function(e,t,r){"use strict";var n=this&&this.__assign||Object.assign||function(e){for(var t,r=1,n=arguments.length;r<n;r++){t=arguments[r];for(var o in t)Object.prototype.hasOwnProperty.call(t,o)&&(e[o]=t[o])}return e};Object.defineProperty(t,"__esModule",{value:!0}),t.default=function(e){return o.execute(e)};var o;!function(e){e.execute=function(t){var r;return null===t?r=t:Array.isArray(t)?(r=[],t.forEach(function(e,t,n){r.push(e)}),r.forEach(function(t){("object"==typeof t&&t!=={}||Array.isArray(t))&&(t=e.execute(t))})):"object"==typeof t?(r=n({},t),Object.keys(r).forEach(function(t){"object"==typeof r[t]&&(r[t]=e.execute(r[t]))})):r=t,r}}(o||(o={}))},function(e,t,r){e.exports=r(0)}])});
-},{}],68:[function(require,module,exports){
+},{}],55:[function(require,module,exports){
 if (typeof Object.create === 'function') {
   // implementation from standard node.js 'util' module
   module.exports = function inherits(ctor, superCtor) {
@@ -16616,14 +16685,14 @@ if (typeof Object.create === 'function') {
   }
 }
 
-},{}],69:[function(require,module,exports){
+},{}],56:[function(require,module,exports){
 module.exports = function isBuffer(arg) {
   return arg && typeof arg === 'object'
     && typeof arg.copy === 'function'
     && typeof arg.fill === 'function'
     && typeof arg.readUInt8 === 'function';
 }
-},{}],70:[function(require,module,exports){
+},{}],57:[function(require,module,exports){
 (function (process,global){
 // Copyright Joyent, Inc. and other Node contributors.
 //
@@ -17213,7 +17282,7 @@ function hasOwnProperty(obj, prop) {
 }
 
 }).call(this,require('_process'),typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
-},{"./support/isBuffer":69,"_process":23,"inherits":68}],71:[function(require,module,exports){
+},{"./support/isBuffer":56,"_process":23,"inherits":55}],58:[function(require,module,exports){
 var v1 = require('./v1');
 var v4 = require('./v4');
 
@@ -17223,7 +17292,7 @@ uuid.v4 = v4;
 
 module.exports = uuid;
 
-},{"./v1":74,"./v4":75}],72:[function(require,module,exports){
+},{"./v1":61,"./v4":62}],59:[function(require,module,exports){
 /**
  * Convert array of 16 byte values to UUID string format of the form:
  * XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX
@@ -17248,7 +17317,7 @@ function bytesToUuid(buf, offset) {
 
 module.exports = bytesToUuid;
 
-},{}],73:[function(require,module,exports){
+},{}],60:[function(require,module,exports){
 (function (global){
 // Unique ID creation requires a high quality random # generator.  In the
 // browser this is a little complicated due to unknown quality of Math.random()
@@ -17285,7 +17354,7 @@ if (!rng) {
 module.exports = rng;
 
 }).call(this,typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
-},{}],74:[function(require,module,exports){
+},{}],61:[function(require,module,exports){
 var rng = require('./lib/rng');
 var bytesToUuid = require('./lib/bytesToUuid');
 
@@ -17387,7 +17456,7 @@ function v1(options, buf, offset) {
 
 module.exports = v1;
 
-},{"./lib/bytesToUuid":72,"./lib/rng":73}],75:[function(require,module,exports){
+},{"./lib/bytesToUuid":59,"./lib/rng":60}],62:[function(require,module,exports){
 var rng = require('./lib/rng');
 var bytesToUuid = require('./lib/bytesToUuid');
 
@@ -17418,7 +17487,7 @@ function v4(options, buf, offset) {
 
 module.exports = v4;
 
-},{"./lib/bytesToUuid":72,"./lib/rng":73}],76:[function(require,module,exports){
+},{"./lib/bytesToUuid":59,"./lib/rng":60}],63:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
@@ -17447,7 +17516,7 @@ EventManager.internalEvents = new Map([
 ]);
 exports.EventManager = EventManager;
 
-},{"./Sketches/Managers/HistogramManager":88,"pubsub-js":24}],77:[function(require,module,exports){
+},{"./Sketches/Managers/HistogramManager":75,"pubsub-js":24}],64:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
@@ -17503,7 +17572,7 @@ exports.Feature = Feature;
     Feature.Publisher = Publisher;
 })(Feature = exports.Feature || (exports.Feature = {}));
 
-},{"luxon":22,"pubsub-js":24}],78:[function(require,module,exports){
+},{"luxon":22,"pubsub-js":24}],65:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
@@ -17534,7 +17603,7 @@ class GPSManager extends textile_needlepoint_1.GPS.Manager {
 }
 exports.GPSManager = GPSManager;
 
-},{"pubsub-js":24,"textile-needlepoint":33,"textile-rug":57}],79:[function(require,module,exports){
+},{"pubsub-js":24,"textile-needlepoint":33,"textile-rug":44}],66:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
@@ -17552,6 +17621,7 @@ const LinearHistograms_1 = require("./Sketches/Managers/LinearHistograms");
 const StateManager_1 = require("./StateManager");
 const EventManager_1 = require("./EventManager");
 const ModelManager_1 = require("./Models/Managers/ModelManager");
+const SystemPublisher_1 = require("./SystemPublisher");
 class Loom {
     constructor(json) {
         this.features = new Map();
@@ -17559,6 +17629,7 @@ class Loom {
         this.wifiManager = json.wifiManager ? textile_needlepoint_1.WiFi.Manager.fromJSON(json.wifiManager) : new textile_needlepoint_1.WiFi.Manager();
         this.wifiVisits = json.wifiVisits ? textile_needlepoint_1.WiFi.Visits.fromJSON(json.wifiVisits) : new textile_needlepoint_1.WiFi.Visits();
         this.stateManager = json.stateManager ? StateManager_1.StateManager.fromJSON(json.stateManager) : new StateManager_1.StateManager();
+        this.systemPublisher = json.systemPublisher ? SystemPublisher_1.SystemPublisher.fromJSON(json.systemPublisher) : new SystemPublisher_1.SystemPublisher();
         this.places = json.places ? textile_places_1.Places.Manager.fromJSON(json.places) : new textile_places_1.Places.Manager([]);
         this.transitions = json.transitions ? TransitionsManager_1.TransitionsManager.fromJSON(json.transitions) : new TransitionsManager_1.TransitionsManager([]);
         this.tags = json.tags ? TagsManager_1.TagsManager.fromJSON(json.tags) : new TagsManager_1.TagsManager([]);
@@ -17626,6 +17697,8 @@ class Loom {
                 this.stateManager.update("charging", false, tick.batteryState.timestamp);
                 break;
         }
+        // Update and generate system publisher features
+        this.systemPublisher.publishCurrent(tick);
         // Generate state manager features
         this.stateManager.generate("states");
         // Publish current location state
@@ -17634,7 +17707,7 @@ class Loom {
         // Run models
         this.models.update(this.features, this.gpsManager.association());
         // Stream features
-        stream_1.default(this.features);
+        stream_1.default(this.features, tick.timestamp);
         // Clear features
         this.features.clear();
         // Save state
@@ -17643,14 +17716,14 @@ class Loom {
 }
 exports.default = Loom;
 
-},{"./EventManager":76,"./Locations/GPSManager":78,"./Models/Managers/ModelManager":82,"./Sketches/Managers/CircularHistograms":86,"./Sketches/Managers/CyclesManager":87,"./Sketches/Managers/LinearHistograms":89,"./Sketches/Managers/TagsManager":90,"./Sketches/Managers/TransitionsManager":91,"./StateManager":92,"./Tick":93,"./save":95,"./stream":96,"pubsub-js":24,"textile-needlepoint":33,"textile-places":42}],80:[function(require,module,exports){
+},{"./EventManager":63,"./Locations/GPSManager":65,"./Models/Managers/ModelManager":69,"./Sketches/Managers/CircularHistograms":73,"./Sketches/Managers/CyclesManager":74,"./Sketches/Managers/LinearHistograms":76,"./Sketches/Managers/TagsManager":77,"./Sketches/Managers/TransitionsManager":78,"./StateManager":79,"./SystemPublisher":80,"./Tick":81,"./save":83,"./stream":84,"pubsub-js":24,"textile-needlepoint":33,"textile-places":42}],67:[function(require,module,exports){
 module.exports={
   "type": "sequence",
   "name": "textile_home_work",
   "features": [
-    "dwelling_durations.ordered_sum.index",
-    "transitions.outbound.rank",
-    "transitions.inbound.rank",
+    "dwelling_durations.ordered_sum.normalizedDecay",
+    "transitions.outbound.normalized",
+    "transitions.inbound.normalized",
     "arrivals_dow.seven_windows.proportions",
     "dwelling_sod.eight_windows.proportions"
   ],
@@ -17691,7 +17764,7 @@ module.exports={
   ]
 }
 
-},{}],81:[function(require,module,exports){
+},{}],68:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const Model_1 = require("./Model");
@@ -17717,7 +17790,7 @@ class HomeWorkModel extends Model_1.Model {
 }
 exports.HomeWorkModel = HomeWorkModel;
 
-},{"../Feature":77,"./HomeWorkModel.json":80,"./Model":83}],82:[function(require,module,exports){
+},{"../Feature":64,"./HomeWorkModel.json":67,"./Model":70}],69:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const HomeWorkModel_1 = require("../HomeWorkModel");
@@ -17747,7 +17820,7 @@ class ModelManager {
 }
 exports.ModelManager = ModelManager;
 
-},{"../HomeWorkModel":81}],83:[function(require,module,exports){
+},{"../HomeWorkModel":68}],70:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const Feature_1 = require("../Feature");
@@ -17781,7 +17854,7 @@ class Model {
 exports.Model = Model;
 mixins_1.applyMixins(Model, [Feature_1.Feature.Publisher]);
 
-},{"../Feature":77,"../mixins":94,"adnn/nn":8,"adnn/tensor":18}],84:[function(require,module,exports){
+},{"../Feature":64,"../mixins":82,"adnn/nn":8,"adnn/tensor":18}],71:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const textile_crochet_1 = require("textile-crochet");
@@ -18022,7 +18095,7 @@ mixins_1.applyMixins(CircularHistogram, [HistogramManager_1.HistogramMixins, Fea
     CircularHistogram.Config = Config;
 })(CircularHistogram = exports.CircularHistogram || (exports.CircularHistogram = {}));
 
-},{"../Feature":77,"../mixins":94,"./Managers/HistogramManager":88,"luxon":22,"textile-crochet":25}],85:[function(require,module,exports){
+},{"../Feature":64,"../mixins":82,"./Managers/HistogramManager":75,"luxon":22,"textile-crochet":25}],72:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const textile_crochet_1 = require("textile-crochet");
@@ -18030,6 +18103,9 @@ const HistogramManager_1 = require("./Managers/HistogramManager");
 const Feature_1 = require("../Feature");
 const mixins_1 = require("../mixins");
 const luxon_1 = require("luxon");
+// const linspace = (a: number = 0, b: number = 1, num: number = 10, endpoint: boolean = true) => {
+//   return [...Array(num).keys()].map((i) => ((i * b + (num - i) * a) / (num - (endpoint ? 1 : 0))))
+// }
 class LinearHistogram extends textile_crochet_1.LinearHistogram {
     constructor(maxBins, bins = []) {
         super(maxBins, bins);
@@ -18040,30 +18116,92 @@ class LinearHistogram extends textile_crochet_1.LinearHistogram {
     generators(key, association, input) {
         return new Map([
             /**
-             * Raw counts
-             * - Description:
-             *   Nothing fancy here, just a simple pass-through feature that returns raw counts.
-             * - Derived
-             *   Proportion of counts that have occurred in the current bin
+             * Raw total count, as well as counts above and below mean.
              */
             ["count", () => {
                     const value = this.itemCount;
+                    const mean = this.mean();
+                    if (mean === undefined) {
+                        return;
+                    }
+                    const belowMean = this.cumulativeCount(mean);
                     if (value < 1) {
                         return;
                     }
-                    const nearest = this.nearestBin(input);
-                    const proportion = nearest ? nearest.count / value : 0.0;
                     return new Map([
-                        ["value", new Feature_1.Feature(Feature_1.Feature.Type.double, value)],
-                        ["proportional", new Feature_1.Feature(Feature_1.Feature.Type.double, proportion)],
+                        ["total", new Feature_1.Feature(Feature_1.Feature.Type.double, value)],
+                        ["above_mean", new Feature_1.Feature(Feature_1.Feature.Type.double, value - belowMean)],
+                        ["below_mean", new Feature_1.Feature(Feature_1.Feature.Type.double, belowMean)],
                     ]);
                 }],
             /**
+             * Statistical summmary statistics
+             */
+            ["summary", () => {
+                    const mean = this.mean();
+                    const median = this.median();
+                    const std = this.standardDeviation();
+                    const vari = this.variance();
+                    const max = this.max();
+                    const min = this.min();
+                    if (mean === undefined
+                        || median === undefined
+                        || std === undefined
+                        || vari === undefined
+                        || max === undefined
+                        || min === undefined) {
+                        return;
+                    }
+                    const sum = mean * this.itemCount;
+                    return new Map([
+                        ["mean", new Feature_1.Feature(Feature_1.Feature.Type.double, mean)],
+                        ["median", new Feature_1.Feature(Feature_1.Feature.Type.double, median)],
+                        ["standard_deviation", new Feature_1.Feature(Feature_1.Feature.Type.double, std)],
+                        ["variance", new Feature_1.Feature(Feature_1.Feature.Type.double, vari)],
+                        ["minimum", new Feature_1.Feature(Feature_1.Feature.Type.double, min)],
+                        ["maximum", new Feature_1.Feature(Feature_1.Feature.Type.double, max)],
+                        ["total_sum", new Feature_1.Feature(Feature_1.Feature.Type.double, sum)],
+                    ]);
+                }],
+            /**
+             * Distributional shape metrics
+             */
+            ["shape", () => {
+                    const shapeMap = new Map();
+                    const limits = this.limits;
+                    let range = 0;
+                    if (limits.max !== undefined && limits.min !== undefined) {
+                        range = limits.max - limits.min;
+                        // Boolean variable denoting if the std is higher than `r` times the range (i.e., diff between max and min).
+                        // std(x) > r * (max(X)-min(X))
+                        // According to a rule of the thumb, the standard deviation should be a forth of the range of the values.
+                        shapeMap.set("large_sigma", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (this.standardDeviation() || 0) > (range / 4)));
+                    }
+                    const mean = this.mean();
+                    const sigma = this.standardDeviation();
+                    if (mean !== undefined && sigma !== undefined) {
+                        const variance = Math.pow(sigma, 2);
+                        const lower = this.cumulativeCount(mean - 2 * sigma);
+                        const higher = this.itemCount - this.cumulativeCount(mean + 2 * sigma);
+                        // Ratio (proportion) of values that are more than 2*std(x) (so 2sigma) away from the mean.
+                        shapeMap.set("two_sigma_proportion", new Feature_1.Feature(Feature_1.Feature.Type.double, (lower + higher) / this.itemCount));
+                        // Boolean variable denoting if the variance of x is greater than its standard deviation.
+                        shapeMap.set("variance_greater_than_sigma", new Feature_1.Feature(Feature_1.Feature.Type.boolean, variance > sigma));
+                    }
+                    // Boolean variable denoting if the distribution looks symmetric. This is the case if:
+                    // |mean(x) - median(x)| < r * (max(x) - min(x)) where (in this case) r is 0.05, or 5%.
+                    const median = this.median();
+                    const min = this.min();
+                    const max = this.max();
+                    if (median !== undefined && mean !== undefined && min !== undefined && max !== undefined) {
+                        const diff = Math.abs(mean - median);
+                        const maxDiff = max - min;
+                        shapeMap.set("is_symmetric_looking", new Feature_1.Feature(Feature_1.Feature.Type.boolean, diff < (0.05 * maxDiff)));
+                    }
+                    return shapeMap;
+                }],
+            /**
              * Raw distance to mean.
-             * - Description:
-             *   Mean bin center in the histogram
-             * - Derived:
-             *   distance between current bin and mean bin (in units of histogram)
              */
             ["mean", () => {
                     const value = this.mean();
@@ -18157,6 +18295,24 @@ class LinearHistogram extends textile_crochet_1.LinearHistogram {
                         ["is_longer", new Feature_1.Feature(Feature_1.Feature.Type.int, (distance < 0) && (value < 0.2) ? 1 : 0)],
                     ]);
                 }],
+            /**
+             * Binned entrophy
+             * Calculates the value of
+             * - \sum_{k=0}^{min(max_bins, len(x))} p_k log(p_k) \cdot \mathbf{1}_{(p_k > 0)}
+             * where `p_k` is the percentage of samples in bin `k`.
+             */
+            ["binned_entropy", () => {
+                    const value = this.bins
+                        .filter((b) => b.center !== 0)
+                        .map((b) => {
+                        const p = b.count / this.itemCount;
+                        return p * Math.log(p);
+                    })
+                        .reduce((a, b) => a + b, 0);
+                    return new Map([
+                        ["score", new Feature_1.Feature(Feature_1.Feature.Type.double, -value)],
+                    ]);
+                }],
         ]);
     }
 }
@@ -18173,7 +18329,7 @@ mixins_1.applyMixins(LinearHistogram, [HistogramManager_1.HistogramMixins, Featu
             return new LinearHistogram(this.maxBins);
         }
         getValue(input) {
-            if (input.duration !== undefined) {
+            if (input.duration !== undefined && input.duration > 0) {
                 return {
                     value: input.duration / 1000,
                     metadata: new Map(),
@@ -18186,11 +18342,15 @@ mixins_1.applyMixins(LinearHistogram, [HistogramManager_1.HistogramMixins, Featu
     class FrequencyConfig extends Config {
         getValue(input, updated) {
             if (input.timestamp !== undefined && updated) {
-                const between = luxon_1.DateTime.fromISO(input.timestamp).diff(luxon_1.DateTime.fromISO(updated)).as("seconds");
-                return {
-                    value: between,
-                    metadata: new Map(),
-                };
+                const end = luxon_1.DateTime.fromISO(input.timestamp);
+                const start = luxon_1.DateTime.fromISO(updated);
+                if (end >= start) {
+                    const between = end.diff(start).as("seconds");
+                    return {
+                        value: between,
+                        metadata: new Map(),
+                    };
+                }
             }
             return;
         }
@@ -18198,7 +18358,7 @@ mixins_1.applyMixins(LinearHistogram, [HistogramManager_1.HistogramMixins, Featu
     LinearHistogram.FrequencyConfig = FrequencyConfig;
 })(LinearHistogram = exports.LinearHistogram || (exports.LinearHistogram = {}));
 
-},{"../Feature":77,"../mixins":94,"./Managers/HistogramManager":88,"luxon":22,"textile-crochet":25}],86:[function(require,module,exports){
+},{"../Feature":64,"../mixins":82,"./Managers/HistogramManager":75,"luxon":22,"textile-crochet":25}],73:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const HistogramManager_1 = require("./HistogramManager");
@@ -18251,13 +18411,13 @@ class CircularHistograms extends HistogramManager_1.HistogramManager {
         const configs = new Map([
             ["arrivals_sod", new Config(100, textile_crochet_1.CircularHistogram.Unit.secondsOfDay, HistogramManager_1.Topic.placesStart, [HistogramManager_1.Topic.placesTouch])],
             ["arrivals_dow", new Config(100, textile_crochet_1.CircularHistogram.Unit.daysOfWeek, HistogramManager_1.Topic.placesStart, [HistogramManager_1.Topic.placesTouch])],
-            ["dwelling_sod", new Config(100, textile_crochet_1.CircularHistogram.Unit.secondsOfDay, HistogramManager_1.Topic.placesTouch, [])],
-            ["dwelling_dow", new Config(100, textile_crochet_1.CircularHistogram.Unit.daysOfWeek, HistogramManager_1.Topic.placesTouch, [])],
+            ["places_sod", new Config(100, textile_crochet_1.CircularHistogram.Unit.secondsOfDay, HistogramManager_1.Topic.placesTouch, [])],
+            ["places_dow", new Config(100, textile_crochet_1.CircularHistogram.Unit.daysOfWeek, HistogramManager_1.Topic.placesTouch, [])],
             ["departures_sod", new Config(100, textile_crochet_1.CircularHistogram.Unit.secondsOfDay, HistogramManager_1.Topic.placesEnd, [HistogramManager_1.Topic.tripsTouch])],
             ["departures_dow", new Config(100, textile_crochet_1.CircularHistogram.Unit.daysOfWeek, HistogramManager_1.Topic.placesEnd, [HistogramManager_1.Topic.tripsTouch])],
-            ["event_arrivals_sod", new Config(100, textile_crochet_1.CircularHistogram.Unit.secondsOfDay, HistogramManager_1.Topic.eventsStart, [])],
-            ["event_arrivals_dow", new Config(100, textile_crochet_1.CircularHistogram.Unit.daysOfWeek, HistogramManager_1.Topic.eventsStart, [])],
-            ["states_sod", new Config(100, textile_crochet_1.CircularHistogram.Unit.secondsOfDay, HistogramManager_1.Topic.statesTouch, [])],
+            ["events_sod", new Config(100, textile_crochet_1.CircularHistogram.Unit.secondsOfDay, HistogramManager_1.Topic.eventsStart, [])],
+            ["events_dow", new Config(100, textile_crochet_1.CircularHistogram.Unit.daysOfWeek, HistogramManager_1.Topic.eventsStart, [])],
+            ["states_charging_sod", new Config(100, textile_crochet_1.CircularHistogram.Unit.secondsOfDay, HistogramManager_1.Topic.chargingTouch, [])],
         ]);
         super(histograms, configs);
     }
@@ -18268,7 +18428,7 @@ class CircularHistograms extends HistogramManager_1.HistogramManager {
 }
 exports.CircularHistograms = CircularHistograms;
 
-},{"../CircularHistogram":84,"./HistogramManager":88,"textile-crochet":25}],87:[function(require,module,exports){
+},{"../CircularHistogram":71,"./HistogramManager":75,"textile-crochet":25}],74:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
@@ -18358,7 +18518,7 @@ class CyclesManager extends textile_cycles_1.Cycles.Manager {
 exports.CyclesManager = CyclesManager;
 mixins_1.applyMixins(CyclesManager, [Feature_1.Feature.Publisher]);
 
-},{"../../Feature":77,"../../mixins":94,"./HistogramManager":88,"pubsub-js":24,"textile-cycles":30,"textile-rug":57}],88:[function(require,module,exports){
+},{"../../Feature":64,"../../mixins":82,"./HistogramManager":75,"pubsub-js":24,"textile-cycles":30,"textile-rug":44}],75:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
@@ -18379,9 +18539,9 @@ var Topic;
     Topic["tripsSummary"] = "trips.gps.summary";
     Topic["transitionsMerge"] = "transitions.merge";
     Topic["transitionsRemove"] = "transitions.remove";
-    Topic["statesStart"] = "states.start";
-    Topic["statesTouch"] = "states.touch";
-    Topic["statesEnd"] = "states.end";
+    Topic["chargingStart"] = "states.charging.start";
+    Topic["chargingTouch"] = "states.charging.touch";
+    Topic["chargingEnd"] = "states.charging.end";
     Topic["eventsStart"] = "events.start";
     Topic["eventsEnd"] = "events.end";
 })(Topic = exports.Topic || (exports.Topic = {}));
@@ -18541,7 +18701,7 @@ class HistogramMixins {
 }
 exports.HistogramMixins = HistogramMixins;
 
-},{"../../Feature":77,"../../mixins":94,"luxon":22,"pubsub-js":24}],89:[function(require,module,exports){
+},{"../../Feature":64,"../../mixins":82,"luxon":22,"pubsub-js":24}],76:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const HistogramManager_1 = require("./HistogramManager");
@@ -18594,11 +18754,11 @@ class LinearHistograms extends HistogramManager_1.HistogramManager {
     }
     constructor(histograms) {
         const configs = new Map([
-            ["dwelling_durations", new Config(100, HistogramManager_1.Topic.placesEnd, [HistogramManager_1.Topic.placesTouch])],
-            ["trip_durations", new Config(100, HistogramManager_1.Topic.tripsEnd, [HistogramManager_1.Topic.tripsTouch])],
-            ["state_durations", new Config(100, HistogramManager_1.Topic.statesEnd, [HistogramManager_1.Topic.statesTouch])],
-            ["visit_frequencies", new FrequencyConfig(100, HistogramManager_1.Topic.placesStart, [])],
-            ["event_frequencies", new FrequencyConfig(100, HistogramManager_1.Topic.eventsStart, [])],
+            ["places_durations", new Config(100, HistogramManager_1.Topic.placesEnd, [HistogramManager_1.Topic.placesTouch])],
+            ["trips_durations", new Config(100, HistogramManager_1.Topic.tripsEnd, [HistogramManager_1.Topic.tripsTouch])],
+            ["states_charging_durations", new Config(100, HistogramManager_1.Topic.chargingEnd, [HistogramManager_1.Topic.chargingTouch])],
+            ["arrivals_frequencies", new FrequencyConfig(100, HistogramManager_1.Topic.placesStart, [])],
+            ["events_frequencies", new FrequencyConfig(100, HistogramManager_1.Topic.eventsStart, [])],
         ]);
         super(histograms, configs);
     }
@@ -18615,25 +18775,26 @@ class LinearHistograms extends HistogramManager_1.HistogramManager {
                         return;
                     }
                     const sums = [];
-                    let currentTotal = 0;
-                    let currentWithDecay = 0;
                     for (const [assoc, histogram] of keySet) {
                         const currentValue = histogram.instance.bins.reduce((a, b) => a + b.sum, 0);
                         const decay = currentValue * histogram.instance.decay(180);
-                        sums.push([currentValue, decay]);
-                        if (assoc === association) {
-                            currentTotal = currentValue;
-                            currentWithDecay = decay;
-                        }
+                        sums.push([assoc, currentValue, decay]);
                     }
-                    const value = sums.sort((a, b) => a[0] - b[0]).findIndex((el) => {
-                        return el[0] === currentTotal;
+                    const ti = sums.findIndex((el) => {
+                        return el[0] === association;
                     });
-                    const normalized = (value < 20 ? 20 - value : 0) / 20.0;
-                    const decayedValue = sums.sort((a, b) => a[1] - b[1]).findIndex((el) => {
-                        return el[1] === currentWithDecay;
+                    const value = sums[ti][1];
+                    const decayedValue = sums[ti][2];
+                    const sortedValue = sums.slice().sort((a, b) => b[1] - a[1]);
+                    const ni = sortedValue.findIndex((el) => {
+                        return el[0] === association;
                     });
-                    const normalizedDecay = (decayedValue < 20 ? 20 - decayedValue : 0) / 20.0;
+                    const normalized = (ni < 20 ? 20 - ni : 0) / 20.0;
+                    const sortedDecay = sums.slice().sort((a, b) => b[2] - a[2]);
+                    const nd = sortedDecay.findIndex((el) => {
+                        return el[0] === association;
+                    });
+                    const normalizedDecay = (nd < 20 ? 20 - nd : 0) / 20.0;
                     return new Map([
                         ["index", new Feature_1.Feature(Feature_1.Feature.Type.double, value)],
                         ["normalized", new Feature_1.Feature(Feature_1.Feature.Type.double, normalized)],
@@ -18646,7 +18807,7 @@ class LinearHistograms extends HistogramManager_1.HistogramManager {
 }
 exports.LinearHistograms = LinearHistograms;
 
-},{"../../Feature":77,"../LinearHistogram":85,"./HistogramManager":88}],90:[function(require,module,exports){
+},{"../../Feature":64,"../LinearHistogram":72,"./HistogramManager":75}],77:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
@@ -18731,7 +18892,7 @@ class TagsManager extends textile_tags_1.Tags.Manager {
 exports.TagsManager = TagsManager;
 mixins_1.applyMixins(TagsManager, [Feature_1.Feature.Publisher]);
 
-},{"../../Feature":77,"../../mixins":94,"./HistogramManager":88,"pubsub-js":24,"textile-rug":57,"textile-tags":59}],91:[function(require,module,exports){
+},{"../../Feature":64,"../../mixins":82,"./HistogramManager":75,"pubsub-js":24,"textile-rug":44,"textile-tags":46}],78:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
@@ -18772,11 +18933,11 @@ class TransitionsManager extends textile_transitions_1.Transitions.Manager {
         });
         // Subscribe to place touches
         pubsub.subscribe(HistogramManager_1.Topic.placesTouch, (topic, data) => {
-            this.generate("transitions", data.association, data.duration);
+            this.generate("trips", data.association, data.duration);
         });
         // Subscribe to trip touches
         pubsub.subscribe(HistogramManager_1.Topic.tripsTouch, (topic, data) => {
-            this.generate("transitions", data.association, data.duration);
+            this.generate("trips", data.association, data.duration);
         });
     }
     generate(key, association, input) {
@@ -18785,7 +18946,7 @@ class TransitionsManager extends textile_transitions_1.Transitions.Manager {
     add(from, to, value, between, created) {
         super.add(from, to, value, between, created);
         // Generate features
-        this.generate("transitions", to, value);
+        this.generate("trips", to, value);
     }
     generators(key, association, input) {
         // We may want to tweak this, but for now:
@@ -18830,14 +18991,13 @@ class TransitionsManager extends textile_transitions_1.Transitions.Manager {
 exports.TransitionsManager = TransitionsManager;
 mixins_1.applyMixins(TransitionsManager, [Feature_1.Feature.Publisher]);
 
-},{"../../Feature":77,"../../mixins":94,"./HistogramManager":88,"pubsub-js":24,"textile-rug":57,"textile-transitions":61}],92:[function(require,module,exports){
+},{"../../Feature":64,"../../mixins":82,"./HistogramManager":75,"pubsub-js":24,"textile-rug":44,"textile-transitions":48}],79:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
 const rug = require("textile-rug");
 const Feature_1 = require("./Feature");
 const mixins_1 = require("./mixins");
-const HistogramManager_1 = require("./Sketches/Managers/HistogramManager");
 const luxon_1 = require("luxon");
 class StateManager {
     static fromJSON(json) {
@@ -18886,7 +19046,8 @@ class StateManager {
                     association: name,
                     timestamp: state.started,
                 };
-                pubsub.publishSync(HistogramManager_1.Topic.statesStart, data);
+                const topic = ["states", name, "start"].join(".");
+                pubsub.publishSync(topic, data);
             }
             state.active = true;
             // This is an ongoing state
@@ -18896,7 +19057,8 @@ class StateManager {
                 timestamp,
                 duration: state.duration,
             };
-            pubsub.publishSync(HistogramManager_1.Topic.statesTouch, data);
+            const topic = ["states", name, "touch"].join(".");
+            pubsub.publishSync(topic, data);
         }
         else if (state.active) {
             // The state has ended
@@ -18906,7 +19068,8 @@ class StateManager {
                 timestamp,
                 duration: state.duration,
             };
-            pubsub.publishSync(HistogramManager_1.Topic.statesEnd, data);
+            const topic = ["states", name, "end"].join(".");
+            pubsub.publishSync(topic, data);
         }
     }
     generate(key) {
@@ -18939,11 +19102,205 @@ class StateManager {
 exports.StateManager = StateManager;
 mixins_1.applyMixins(StateManager, [Feature_1.Feature.Publisher]);
 
-},{"./Feature":77,"./Sketches/Managers/HistogramManager":88,"./mixins":94,"luxon":22,"pubsub-js":24,"textile-rug":57}],93:[function(require,module,exports){
+},{"./Feature":64,"./mixins":82,"luxon":22,"pubsub-js":24,"textile-rug":44}],80:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const Feature_1 = require("./Feature");
+const mixins_1 = require("./mixins");
+const Tick_1 = require("./Tick");
+const rug = require("textile-rug");
+const luxon_1 = require("luxon");
+class SystemPublisher {
+    static fromJSON(json) {
+        if (!json || (!json.lastUpdate && !json.initDate)) {
+            return new SystemPublisher();
+        }
+        try {
+            return new SystemPublisher(json.lastUpdate, json.initDate);
+        }
+        catch (error) {
+            rug.log(error.toString(), "Error parsing SystemPublisher json");
+        }
+        return new SystemPublisher();
+    }
+    constructor(lastUpdate, initDate) {
+        const now = luxon_1.DateTime.local().toISO();
+        this.lastUpdate = lastUpdate || now;
+        this.initDate = initDate || now;
+    }
+    serialize() {
+        return {
+            lastUpdate: this.lastUpdate,
+            initDate: this.initDate,
+        };
+    }
+    publishCurrent(tick) {
+        this.tick = tick;
+        this.generate("system");
+        this.lastUpdate = tick.timestamp;
+    }
+    generate(key) {
+        this.publish(key, this.generators());
+    }
+    generators() {
+        const baseMap = new Map();
+        const tick = this.tick;
+        if (tick) {
+            baseMap.set("sdk", () => {
+                const sdkMap = new Map([
+                    ["version", new Feature_1.Feature(Feature_1.Feature.Type.string, tick.sdkVersion || "unknown")],
+                ]);
+                const initDate = this.initDate;
+                if (initDate) {
+                    const interval = luxon_1.DateTime.fromISO(tick.timestamp).diff(luxon_1.DateTime.fromISO(initDate)).as("seconds");
+                    sdkMap.set("timestamp", new Feature_1.Feature(Feature_1.Feature.Type.string, initDate || "unknown"));
+                    sdkMap.set("interval", new Feature_1.Feature(Feature_1.Feature.Type.string, interval || "unknown"));
+                }
+                return sdkMap;
+            });
+            const lastUpdate = this.lastUpdate;
+            if (lastUpdate) {
+                const interval = luxon_1.DateTime.fromISO(tick.timestamp).diff(luxon_1.DateTime.fromISO(lastUpdate)).as("seconds");
+                baseMap.set("last_update", () => {
+                    return new Map([
+                        ["timestamp", new Feature_1.Feature(Feature_1.Feature.Type.string, lastUpdate)],
+                        ["interval", new Feature_1.Feature(Feature_1.Feature.Type.int, interval)],
+                    ]);
+                });
+            }
+            baseMap.set("battery", () => {
+                return new Map([
+                    ["level", new Feature_1.Feature(Feature_1.Feature.Type.double, tick.batteryState.value)],
+                    ["is_charging", new Feature_1.Feature(Feature_1.Feature.Type.boolean, tick.batteryState.state === Tick_1.UIBatteryState.charging)],
+                    ["is_full", new Feature_1.Feature(Feature_1.Feature.Type.boolean, tick.batteryState.state === Tick_1.UIBatteryState.full)],
+                    ["is_unplugged", new Feature_1.Feature(Feature_1.Feature.Type.boolean, tick.batteryState.state === Tick_1.UIBatteryState.unplugged)],
+                    ["is_unknown", new Feature_1.Feature(Feature_1.Feature.Type.boolean, tick.batteryState.state === Tick_1.UIBatteryState.unknown)],
+                ]);
+            });
+            baseMap.set("activity", () => {
+                return new Map([
+                    ["is_stationary", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (tick.activityRecords || []).some((r) => r.stationary))],
+                    ["is_walking", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (tick.activityRecords || []).some((r) => r.walking))],
+                    ["is_running", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (tick.activityRecords || []).some((r) => r.running))],
+                    ["is_cycling", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (tick.activityRecords || []).some((r) => r.cycling))],
+                    ["is_automotive", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (tick.activityRecords || []).some((r) => r.automotive))],
+                    ["is_unknown", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (tick.activityRecords || []).some((r) => r.unknown))],
+                ]);
+            });
+            baseMap.set("state", () => {
+                return new Map([
+                    ["is_active", new Feature_1.Feature(Feature_1.Feature.Type.boolean, tick.applicationState.state === Tick_1.UIApplicationState.active)],
+                    ["is_inactive", new Feature_1.Feature(Feature_1.Feature.Type.boolean, tick.applicationState.state === Tick_1.UIApplicationState.inactive)],
+                    ["is_backgrounded", new Feature_1.Feature(Feature_1.Feature.Type.boolean, tick.applicationState.state === Tick_1.UIApplicationState.background)],
+                ]);
+            });
+            const systemInformation = tick.systemInformation;
+            if (systemInformation) {
+                baseMap.set("device", () => {
+                    return new Map([
+                        ["hostname", new Feature_1.Feature(Feature_1.Feature.Type.string, systemInformation.hostname || "unknown")],
+                        ["model", new Feature_1.Feature(Feature_1.Feature.Type.string, systemInformation.model || "unknown")],
+                        ["manufacturer", new Feature_1.Feature(Feature_1.Feature.Type.string, systemInformation.manufacturer || "unknown")],
+                        ["version", new Feature_1.Feature(Feature_1.Feature.Type.string, systemInformation.version)],
+                    ]);
+                });
+                baseMap.set("os", () => {
+                    return new Map([
+                        ["name", new Feature_1.Feature(Feature_1.Feature.Type.string, systemInformation.osInformation.name || "unknown")],
+                        ["release", new Feature_1.Feature(Feature_1.Feature.Type.string, systemInformation.osInformation.release || "unknown")],
+                        ["type", new Feature_1.Feature(Feature_1.Feature.Type.string, systemInformation.osInformation.type || "unknown")],
+                        ["version", new Feature_1.Feature(Feature_1.Feature.Type.string, systemInformation.osInformation.version)],
+                    ]);
+                });
+            }
+            const permissionsState = tick.permissionsState;
+            if (permissionsState) {
+                baseMap.set("permissions", () => {
+                    return new Map([
+                        ["motion.authorized", new Feature_1.Feature(Feature_1.Feature.Type.boolean, permissionsState.motionPermissions)],
+                        ["location.enabled", new Feature_1.Feature(Feature_1.Feature.Type.boolean, permissionsState.locationServicesEnabled)],
+                        ["location.not_determined", new Feature_1.Feature(Feature_1.Feature.Type.boolean, permissionsState.locationPermissions === "notDetermined")],
+                        ["location.restricted", new Feature_1.Feature(Feature_1.Feature.Type.boolean, permissionsState.locationPermissions === "restricted")],
+                        ["location.denied", new Feature_1.Feature(Feature_1.Feature.Type.boolean, permissionsState.locationPermissions === "denied")],
+                        ["location.authorized_always", new Feature_1.Feature(Feature_1.Feature.Type.boolean, permissionsState.locationPermissions === "authorizedAlways")],
+                        ["location.authorized_when_in_use", new Feature_1.Feature(Feature_1.Feature.Type.boolean, permissionsState.locationPermissions === "authorizedWhenInUse")],
+                    ]);
+                });
+            }
+            const datetime = luxon_1.DateTime.fromISO(tick.timestamp);
+            const is_night = datetime.hour < 5 || 21 <= datetime.hour;
+            baseMap.set("timestamp", () => {
+                return new Map([
+                    // Epoch milliseconds
+                    ["epoch", new Feature_1.Feature(Feature_1.Feature.Type.int, datetime.valueOf())],
+                    // ISO 8601-compliant string representation
+                    ["iso_code", new Feature_1.Feature(Feature_1.Feature.Type.string, datetime.toISO())],
+                    // Year (like 2017)
+                    ["year", new Feature_1.Feature(Feature_1.Feature.Type.int, datetime.year)],
+                    // Month (1-12)
+                    ["month", new Feature_1.Feature(Feature_1.Feature.Type.int, datetime.month)],
+                    // Week number of the week year (1-52ish)
+                    ["week", new Feature_1.Feature(Feature_1.Feature.Type.int, datetime.weekNumber)],
+                    // Day of the year (1-365ish)
+                    ["ordinal", new Feature_1.Feature(Feature_1.Feature.Type.int, datetime.ordinal)],
+                    //  Day of the month (1-30ish)
+                    ["monthday", new Feature_1.Feature(Feature_1.Feature.Type.int, datetime.day)],
+                    // 1 is Monday and 7 is Sunday
+                    ["weekday", new Feature_1.Feature(Feature_1.Feature.Type.int, parseInt(datetime.weekday, 10))],
+                    // Hour of the day (0-23)
+                    ["hour", new Feature_1.Feature(Feature_1.Feature.Type.int, datetime.hour)],
+                    // Minute of the hour (0-59)
+                    ["minute", new Feature_1.Feature(Feature_1.Feature.Type.int, datetime.minute)],
+                    // Second of the minute (0-59)
+                    ["second", new Feature_1.Feature(Feature_1.Feature.Type.int, datetime.second)],
+                    // AM versus PM
+                    ["is_pm", new Feature_1.Feature(Feature_1.Feature.Type.boolean, datetime.hour > 11)],
+                    // AM versus PM
+                    ["is_weekend", new Feature_1.Feature(Feature_1.Feature.Type.boolean, parseInt(datetime.weekday, 10) > 5)],
+                    // Part of day is night (9pm - 5am))
+                    ["is_night", new Feature_1.Feature(Feature_1.Feature.Type.boolean, is_night)],
+                    // Part of day is morning (5am - 12pm)
+                    ["is_morning", new Feature_1.Feature(Feature_1.Feature.Type.boolean, !is_night && datetime.hour < 12)],
+                    // Part of day is afternoon (12pm - 5pm)
+                    ["is_afternoon", new Feature_1.Feature(Feature_1.Feature.Type.boolean, !is_night && datetime.hour >= 12 && datetime.hour < 17)],
+                    // Part of day is evening (5pm - 9pm)
+                    ["is_evening", new Feature_1.Feature(Feature_1.Feature.Type.boolean, !is_night && datetime.hour >= 17)],
+                    // UTC offset (in minutes)
+                    ["utc_offset", new Feature_1.Feature(Feature_1.Feature.Type.int, datetime.offset)],
+                    // Name of the time zone
+                    ["zone_name", new Feature_1.Feature(Feature_1.Feature.Type.string, datetime.zoneName)],
+                ]);
+            });
+        }
+        return baseMap;
+    }
+}
+exports.SystemPublisher = SystemPublisher;
+mixins_1.applyMixins(SystemPublisher, [Feature_1.Feature.Publisher]);
+
+},{"./Feature":64,"./Tick":81,"./mixins":82,"luxon":22,"textile-rug":44}],81:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const textile_needlepoint_1 = require("textile-needlepoint");
 const luxon_1 = require("luxon");
+// // The current authorization state of the native application.
+var CLAuthorizationStatus;
+(function (CLAuthorizationStatus) {
+    // User has not yet made a choice with regards to this application
+    CLAuthorizationStatus["notDetermined"] = "notDetermined";
+    // This application is not authorized to use location services.  Due to active restrictions on location services,
+    // the user cannot change this status, and may not have personally denied authorization
+    CLAuthorizationStatus["restricted"] = "restricted";
+    // User has explicitly denied authorization for this application, or location services are disabled in Settings.
+    CLAuthorizationStatus["denied"] = "denied";
+    // User has granted authorization to use their location at any time, including monitoring for regions, visits, or
+    // significant location changes.
+    CLAuthorizationStatus["authorizedAlways"] = "authorizedAlways";
+    // User has granted authorization to use their location only when your app is visible to them (it will be made
+    // visible to them if you continue to receive location updates while in the background).  Authorization to use
+    // launch APIs has not been granted.
+    CLAuthorizationStatus["authorizedWhenInUse"] = "authorizedWhenInUse";
+})(CLAuthorizationStatus = exports.CLAuthorizationStatus || (exports.CLAuthorizationStatus = {}));
 var UIApplicationState;
 (function (UIApplicationState) {
     UIApplicationState["active"] = "active";
@@ -19081,6 +19438,45 @@ function getTickFrom(json) {
             }
         }
     }
+    if (json.data.system_information) {
+        tick.systemInformation = {
+            hostname: json.data.system_information.hostname,
+            model: json.data.system_information.model,
+            manufacturer: json.data.system_information.manufacturer,
+            version: json.data.system_information.version,
+            osInformation: {
+                name: json.data.system_information.os_information.name,
+                release: json.data.system_information.os_information.release,
+                type: json.data.system_information.os_information.type,
+                version: json.data.system_information.os_information.version,
+            },
+        };
+    }
+    if (json.data.permissions_state) {
+        let locationPermissions;
+        switch (json.data.permissions_state.location_permissions) {
+            case 1:
+                locationPermissions = CLAuthorizationStatus.restricted;
+                break;
+            case 2:
+                locationPermissions = CLAuthorizationStatus.denied;
+                break;
+            case 3:
+                locationPermissions = CLAuthorizationStatus.authorizedAlways;
+                break;
+            case 4:
+                locationPermissions = CLAuthorizationStatus.authorizedWhenInUse;
+                break;
+            default:
+                locationPermissions = CLAuthorizationStatus.notDetermined;
+        }
+        tick.permissionsState = {
+            timestamp: json.data.permissions_state.timestamp,
+            motionPermissions: json.data.permissions_state.motion_permissions,
+            locationServicesEnabled: json.data.permissions_state.location_services_enabled,
+            locationPermissions,
+        };
+    }
     const data = json.data.data;
     switch (tick.type) {
         case TickType.gpsVisit:
@@ -19172,7 +19568,7 @@ function getTickFrom(json) {
 }
 exports.getTickFrom = getTickFrom;
 
-},{"luxon":22,"textile-needlepoint":33}],94:[function(require,module,exports){
+},{"luxon":22,"textile-needlepoint":33}],82:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 function applyMixins(derivedCtor, baseCtors) {
@@ -19184,7 +19580,7 @@ function applyMixins(derivedCtor, baseCtors) {
 }
 exports.applyMixins = applyMixins;
 
-},{}],95:[function(require,module,exports){
+},{}],83:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const rug = require("textile-rug");
@@ -19196,6 +19592,7 @@ function _save(loom, pretty = false) {
             wifiManager: loom.wifiManager,
             wifiVisits: loom.wifiVisits,
             stateManager: loom.stateManager.serialize(),
+            systemPublisher: loom.systemPublisher.serialize(),
             places: loom.places,
             transitions: loom.transitions,
             circularHistograms: loom.circularHistograms.serialize(),
@@ -19215,14 +19612,36 @@ function _save(loom, pretty = false) {
 }
 exports.default = _save;
 
-},{"textile-rug":57}],96:[function(require,module,exports){
+},{"textile-rug":44}],84:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const rug = require("textile-rug");
-function _stream(features) {
+function _stream(features, timestamp) {
+    const set = {};
+    for (const [name, feature] of features) {
+        const names = name.split(".");
+        if (names.length === 0) {
+            continue;
+        }
+        const list = [].concat(names[0].split("_"), names.slice(1));
+        let level = set;
+        for (const n of list) {
+            if (!level[n]) {
+                level[n] = {};
+            }
+            level = level[n];
+        }
+        level.value = feature.value;
+        if (feature.association) {
+            level.association = feature.association;
+        }
+    }
     let payload;
     try {
-        payload = JSON.stringify(features);
+        payload = JSON.stringify({
+            timestamp,
+            features: set,
+        });
     }
     catch (error) {
         rug.log(error);
@@ -19233,15 +19652,8 @@ function _stream(features) {
     if (typeof __stream === "function") {
         __stream(payload);
     }
-    else {
-        const keys = [];
-        for (const key of features.keys()) {
-            keys.push(key);
-        }
-        rug.log(keys.length > 0 ? keys.join(",") : "empty", "Mock stream");
-    }
 }
 exports.default = _stream;
 
-},{"textile-rug":57}]},{},[1])(1)
+},{"textile-rug":44}]},{},[1])(1)
 });
