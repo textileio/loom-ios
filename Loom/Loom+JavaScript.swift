@@ -37,7 +37,6 @@ internal extension Loom {
 
     // Setup persistence method
     let save: @convention(block) (String) -> Void = { [unowned self] input in
-      print(input)
       guard let data = input.data(using: .utf8) else {
         return
       }
@@ -47,6 +46,13 @@ internal extension Loom {
       NotificationCenter.default.post(notification)
     }
     context?.setObject(save, forKeyedSubscript: "__save" as NSString)
+
+    let stream: @convention(block) (String) -> Void = { [unowned self] input in
+      if let data = input.data(using: .utf8) {
+        self.featureSetsQueue?.enqueue(item: data)
+      }
+    }
+    context?.setObject(stream, forKeyedSubscript: "__stream" as NSString)
 
     // Initialize the JS runtime
     _ = context?.evaluateScript(js)

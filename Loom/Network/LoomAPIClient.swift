@@ -119,6 +119,12 @@ internal final class LoomAPIClient {
     }
   }
 
+  func uploadFeatureSets(_ featureSets: [[String : Any]], completion: @escaping (HTTPURLResponse?, Error?) -> Void) {
+    configuration.network.request(.uploadFeatureSets(clientId: credentials.clientId, userId: configuration.userId, featureSets: featureSets)) { _, response, error in
+      completion(response, error)
+    }
+  }
+
   func subjectId(forTokenScope tokenScope: TokenScope) -> String? {
     switch tokenScope {
     case .client:

@@ -8,17 +8,18 @@ internal enum LoomAPI {
   case refreshToken(expiredToken: String, refreshToken: String)
   case getStreamData(clientId: String, userId: String, start: Date, stop: Date, types: [StreamType])
   case uploadStreamData(clientId: String, userId: String, dataJSON: [[String : Any]])
+  case uploadFeatureSets(clientId: String, userId: String, featureSets: [[String : Any]])
 }
 
 extension LoomAPI {
 
   var baseURL: URL {
     for bundle in Bundle.allBundles {
-      if let url = bundle.object(forInfoDictionaryKey: "SetAPIUrl") as? String {
+      if let url = bundle.object(forInfoDictionaryKey: "TextileAPIUrl") as? String {
         return URL(string: url)!
       }
     }
-    return URL(string: "https://api.set.gl")!
+    return URL(string: "https://api.textile.io")!
   }
 
   var path: String {
@@ -35,12 +36,14 @@ extension LoomAPI {
       return "/applications/\(clientId)/users/\(userId)/stream"
     case .uploadStreamData(let clientId, let userId, _):
       return "/applications/\(clientId)/users/\(userId)/stream"
+    case .uploadFeatureSets(let clientId, let userId, _):
+      return "/applications/\(clientId)/users/\(userId)/features"
     }
   }
 
   var method: HTTPMethod {
     switch self {
-    case .registerUser, .updateUserInfo, .uploadStreamData:
+    case .registerUser, .updateUserInfo, .uploadStreamData, .uploadFeatureSets:
       return .put
     case .registerClient, .createUser, .refreshToken:
       return .post
@@ -87,6 +90,10 @@ extension LoomAPI {
       return [
         "data": dataJSON
       ]
+    case .uploadFeatureSets(_, _, let featureSets):
+      return [
+        "sets": featureSets
+      ]
     }
   }
 
@@ -107,7 +114,7 @@ extension LoomAPI {
       return .none
     case .registerUser, .createUser:
       return .client
-    case .updateUserInfo, .uploadStreamData, .getStreamData:
+    case .updateUserInfo, .uploadStreamData, .getStreamData, .uploadFeatureSets:
       return .user
     default:
       return .none
