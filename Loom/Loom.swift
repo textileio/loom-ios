@@ -74,6 +74,7 @@ public class Loom {
   internal init(configuration: Configuration) {
     self.configuration = configuration
     state = .launching
+    UIApplication.shared.registerForRemoteNotifications()
     processConfiguration()
     // Trigger these lazy vars to load
     _ = gpsVisits
