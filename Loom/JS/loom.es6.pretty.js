@@ -13,7 +13,7 @@ function start(jsonString) {
 }
 exports.start = start;
 
-},{"./src/Loom":66,"textile-rug":44}],2:[function(require,module,exports){
+},{"./src/Loom":67,"textile-rug":44}],2:[function(require,module,exports){
 'use strict';
 
 var nop = function() {};
@@ -7206,6 +7206,9 @@ var Util = function () {
   }, {
     key: 'bestBy',
     value: function bestBy(arr, by, compare) {
+      if (arr.length === 0) {
+        return undefined;
+      }
       return arr.reduce(function (best, next) {
         var pair = [by(next), next];
         if (!best) {
@@ -7364,7 +7367,7 @@ var Util = function () {
     key: 'normalizeZone',
     value: function normalizeZone(input) {
       if (Util.isUndefined(input) || input === null) {
-        return LocalZone.instance;
+        return Settings.defaultZone;
       } else if (input instanceof Zone) {
         return input;
       } else if (Util.isString(input)) {
@@ -8487,7 +8490,7 @@ var Duration = function () {
     }
 
     /**
-     * Create an DateTime from a Javascript object with keys like 'years' and 'hours'.
+     * Create an Duration from a Javascript object with keys like 'years' and 'hours'.
      * @param {Object} obj - the object to create the DateTime from
      * @param {number} obj.years
      * @param {number} obj.months
@@ -8514,7 +8517,7 @@ var Duration = function () {
     }
 
     /**
-     * Create a DateTime from an ISO 8601 duration string.
+     * Create a Duration from an ISO 8601 duration string.
      * @param {string} text - text to parse
      * @param {Object} opts - options for parsing
      * @param {string} [obj.locale='en-US'] - the locale to use
@@ -8544,7 +8547,7 @@ var Duration = function () {
     key: 'invalid',
     value: function invalid(reason) {
       if (!reason) {
-        throw new InvalidArgumentError('need to specify a reason the DateTime is invalid');
+        throw new InvalidArgumentError('need to specify a reason the Duration is invalid');
       }
       if (Settings.throwOnInvalid) {
         throw new InvalidDurationError(reason);
@@ -10473,7 +10476,7 @@ var DateTime = function () {
      * By default, the setter keeps the underlying time the same (as in, the same UTC timestamp), but the new instance will report different local times and consider DSTs when making computations, as with {@link plus}. You may wish to use {@link toLocal} and {@link toUTC} which provide simple convenience wrappers for commonly used zones.
      * @param {string|Zone} [zone='local'] - a zone identifier. As a string, that can be any IANA zone supported by the host environment, or a fixed-offset name of the form 'utc+3', or the strings 'local' or 'utc'. You may also supply an instance of a {@link Zone} class.
      * @param {object} opts - options
-     * @param {boolean} [opts.keepCalendarTime=false] - If true, adjust the underlying time so that the local time stays the same, but in the target zone. You should rarely need this.
+     * @param {boolean} [opts.keepLocalTime=false] - If true, adjust the underlying time so that the local time stays the same, but in the target zone. You should rarely need this.
      * @return {DateTime}
      */
 
@@ -10481,6 +10484,8 @@ var DateTime = function () {
     key: 'setZone',
     value: function setZone(zone) {
       var _ref2 = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {},
+          _ref2$keepLocalTime = _ref2.keepLocalTime,
+          keepLocalTime = _ref2$keepLocalTime === undefined ? false : _ref2$keepLocalTime,
           _ref2$keepCalendarTim = _ref2.keepCalendarTime,
           keepCalendarTime = _ref2$keepCalendarTim === undefined ? false : _ref2$keepCalendarTim;
 
@@ -10490,7 +10495,8 @@ var DateTime = function () {
       } else if (!zone.isValid) {
         return DateTime.invalid(UNSUPPORTED_ZONE);
       } else {
-        var newTS = keepCalendarTime ? this.ts + (this.o - zone.offset(this.ts)) * 60 * 1000 : this.ts;
+        var newTS = keepLocalTime || keepCalendarTime // keepCalendarTime is the deprecated name for keepLocalTime
+        ? this.ts + (this.o - zone.offset(this.ts)) * 60 * 1000 : this.ts;
         return clone(this, { ts: newTS, zone: zone });
       }
     }
@@ -10680,8 +10686,8 @@ var DateTime = function () {
      * @param {string} fmt - the format string
      * @param {object} opts - options
      * @param {boolean} opts.round - round numerical values
-     * @example DateTime.local().toFormat('yyyy LLL dd') //=> '2017 avr. 22'
-     * @example DateTime.local().setLocale('fr').toFormat('yyyy LLL dd') //=> '2017 Apr 22'
+     * @example DateTime.local().toFormat('yyyy LLL dd') //=> '2017 Apr 22'
+     * @example DateTime.local().setLocale('fr').toFormat('yyyy LLL dd') //=> '2017 avr. 22'
      * @example DateTime.local().toFormat("HH 'hours and' mm 'minutes'") //=> '20 hours and 55 minutes'
      * @return {string}
      */
@@ -11053,7 +11059,7 @@ var DateTime = function () {
 
       var computeDayDelta = function computeDayDelta() {
         var utcDayStart = function utcDayStart(dt) {
-          return dt.toUTC(0, { keepCalendarTime: true }).startOf('day').valueOf();
+          return dt.toUTC(0, { keepLocalTime: true }).startOf('day').valueOf();
         },
             ms = utcDayStart(post) - utcDayStart(cursor);
         return Math.floor(Duration.fromMillis(ms, opts).shiftTo('days').days);
@@ -11167,7 +11173,7 @@ var DateTime = function () {
     /**
      * Return the min of several date times
      * @param {...DateTime} dateTimes - the DateTimes from which to choose the minimum
-     * @return {DateTime}
+     * @return {DateTime} the min DateTime, or undefined if called with no argument
      */
 
   }, {
@@ -11976,7 +11982,7 @@ var DateTime = function () {
     /**
      * Return the max of several date times
      * @param {...DateTime} dateTimes - the DateTimes from which to choose the maximum
-     * @return {DateTime}
+     * @return {DateTime} the max DateTime, or undefined if called with no argument
      */
 
   }, {
@@ -12417,191 +12423,194 @@ License: MIT - http://mrgnrdrck.mit-license.org
 https://github.com/mroderick/PubSubJS
 */
 (function (root, factory){
-	'use strict';
+    'use strict';
 
-	var PubSub = {};
-	root.PubSub = PubSub;
-	factory(PubSub);
+    var PubSub = {};
+    root.PubSub = PubSub;
 
-	// AMD support
-	if (typeof define === 'function' && define.amd){
-		define(function() { return PubSub; });
+    var define = root.define;
 
-	// CommonJS and Node.js module support
-	} else if (typeof exports === 'object'){
-		if (module !== undefined && module.exports) {
-			exports = module.exports = PubSub; // Node.js specific `module.exports`
-		}
-		exports.PubSub = PubSub; // CommonJS module 1.1.1 spec
-		module.exports = exports = PubSub; // CommonJS
-	}
+    factory(PubSub);
+
+    // AMD support
+    if (typeof define === 'function' && define.amd){
+        define(function() { return PubSub; });
+
+        // CommonJS and Node.js module support
+    } else if (typeof exports === 'object'){
+        if (module !== undefined && module.exports) {
+            exports = module.exports = PubSub; // Node.js specific `module.exports`
+        }
+        exports.PubSub = PubSub; // CommonJS module 1.1.1 spec
+        module.exports = exports = PubSub; // CommonJS
+    }
 
 }(( typeof window === 'object' && window ) || this, function (PubSub){
-	'use strict';
+    'use strict';
 
-	var messages = {},
-		lastUid = -1;
+    var messages = {},
+        lastUid = -1;
 
-	function hasKeys(obj){
-		var key;
+    function hasKeys(obj){
+        var key;
 
-		for (key in obj){
-			if ( obj.hasOwnProperty(key) ){
-				return true;
-			}
-		}
-		return false;
-	}
+        for (key in obj){
+            if ( obj.hasOwnProperty(key) ){
+                return true;
+            }
+        }
+        return false;
+    }
 
-	/**
+    /**
 	 *	Returns a function that throws the passed exception, for use as argument for setTimeout
 	 *	@param { Object } ex An Error object
 	 */
-	function throwException( ex ){
-		return function reThrowException(){
-			throw ex;
-		};
-	}
+    function throwException( ex ){
+        return function reThrowException(){
+            throw ex;
+        };
+    }
 
-	function callSubscriberWithDelayedExceptions( subscriber, message, data ){
-		try {
-			subscriber( message, data );
-		} catch( ex ){
-			setTimeout( throwException( ex ), 0);
-		}
-	}
+    function callSubscriberWithDelayedExceptions( subscriber, message, data ){
+        try {
+            subscriber( message, data );
+        } catch( ex ){
+            setTimeout( throwException( ex ), 0);
+        }
+    }
 
-	function callSubscriberWithImmediateExceptions( subscriber, message, data ){
-		subscriber( message, data );
-	}
+    function callSubscriberWithImmediateExceptions( subscriber, message, data ){
+        subscriber( message, data );
+    }
 
-	function deliverMessage( originalMessage, matchedMessage, data, immediateExceptions ){
-		var subscribers = messages[matchedMessage],
-			callSubscriber = immediateExceptions ? callSubscriberWithImmediateExceptions : callSubscriberWithDelayedExceptions,
-			s;
+    function deliverMessage( originalMessage, matchedMessage, data, immediateExceptions ){
+        var subscribers = messages[matchedMessage],
+            callSubscriber = immediateExceptions ? callSubscriberWithImmediateExceptions : callSubscriberWithDelayedExceptions,
+            s;
 
-		if ( !messages.hasOwnProperty( matchedMessage ) ) {
-			return;
-		}
+        if ( !messages.hasOwnProperty( matchedMessage ) ) {
+            return;
+        }
 
-		for (s in subscribers){
-			if ( subscribers.hasOwnProperty(s)){
-				callSubscriber( subscribers[s], originalMessage, data );
-			}
-		}
-	}
+        for (s in subscribers){
+            if ( subscribers.hasOwnProperty(s)){
+                callSubscriber( subscribers[s], originalMessage, data );
+            }
+        }
+    }
 
-	function createDeliveryFunction( message, data, immediateExceptions ){
-		return function deliverNamespaced(){
-			var topic = String( message ),
-				position = topic.lastIndexOf( '.' );
+    function createDeliveryFunction( message, data, immediateExceptions ){
+        return function deliverNamespaced(){
+            var topic = String( message ),
+                position = topic.lastIndexOf( '.' );
 
-			// deliver the message as it is now
-			deliverMessage(message, message, data, immediateExceptions);
+            // deliver the message as it is now
+            deliverMessage(message, message, data, immediateExceptions);
 
-			// trim the hierarchy and deliver message to each level
-			while( position !== -1 ){
-				topic = topic.substr( 0, position );
-				position = topic.lastIndexOf('.');
-				deliverMessage( message, topic, data, immediateExceptions );
-			}
-		};
-	}
+            // trim the hierarchy and deliver message to each level
+            while( position !== -1 ){
+                topic = topic.substr( 0, position );
+                position = topic.lastIndexOf('.');
+                deliverMessage( message, topic, data, immediateExceptions );
+            }
+        };
+    }
 
-	function messageHasSubscribers( message ){
-		var topic = String( message ),
-			found = Boolean(messages.hasOwnProperty( topic ) && hasKeys(messages[topic])),
-			position = topic.lastIndexOf( '.' );
+    function messageHasSubscribers( message ){
+        var topic = String( message ),
+            found = Boolean(messages.hasOwnProperty( topic ) && hasKeys(messages[topic])),
+            position = topic.lastIndexOf( '.' );
 
-		while ( !found && position !== -1 ){
-			topic = topic.substr( 0, position );
-			position = topic.lastIndexOf( '.' );
-			found = Boolean(messages.hasOwnProperty( topic ) && hasKeys(messages[topic]));
-		}
+        while ( !found && position !== -1 ){
+            topic = topic.substr( 0, position );
+            position = topic.lastIndexOf( '.' );
+            found = Boolean(messages.hasOwnProperty( topic ) && hasKeys(messages[topic]));
+        }
 
-		return found;
-	}
+        return found;
+    }
 
-	function publish( message, data, sync, immediateExceptions ){
-		var deliver = createDeliveryFunction( message, data, immediateExceptions ),
-			hasSubscribers = messageHasSubscribers( message );
+    function publish( message, data, sync, immediateExceptions ){
+        var deliver = createDeliveryFunction( message, data, immediateExceptions ),
+            hasSubscribers = messageHasSubscribers( message );
 
-		if ( !hasSubscribers ){
-			return false;
-		}
+        if ( !hasSubscribers ){
+            return false;
+        }
 
-		if ( sync === true ){
-			deliver();
-		} else {
-			setTimeout( deliver, 0 );
-		}
-		return true;
-	}
+        if ( sync === true ){
+            deliver();
+        } else {
+            setTimeout( deliver, 0 );
+        }
+        return true;
+    }
 
-	/**
+    /**
 	 *	PubSub.publish( message[, data] ) -> Boolean
 	 *	- message (String): The message to publish
 	 *	- data: The data to pass to subscribers
 	 *	Publishes the the message, passing the data to it's subscribers
 	**/
-	PubSub.publish = function( message, data ){
-		return publish( message, data, false, PubSub.immediateExceptions );
-	};
+    PubSub.publish = function( message, data ){
+        return publish( message, data, false, PubSub.immediateExceptions );
+    };
 
-	/**
+    /**
 	 *	PubSub.publishSync( message[, data] ) -> Boolean
 	 *	- message (String): The message to publish
 	 *	- data: The data to pass to subscribers
 	 *	Publishes the the message synchronously, passing the data to it's subscribers
 	**/
-	PubSub.publishSync = function( message, data ){
-		return publish( message, data, true, PubSub.immediateExceptions );
-	};
+    PubSub.publishSync = function( message, data ){
+        return publish( message, data, true, PubSub.immediateExceptions );
+    };
 
-	/**
+    /**
 	 *	PubSub.subscribe( message, func ) -> String
 	 *	- message (String): The message to subscribe to
 	 *	- func (Function): The function to call when a new message is published
 	 *	Subscribes the passed function to the passed message. Every returned token is unique and should be stored if
 	 *	you need to unsubscribe
 	**/
-	PubSub.subscribe = function( message, func ){
-		if ( typeof func !== 'function'){
-			return false;
-		}
+    PubSub.subscribe = function( message, func ){
+        if ( typeof func !== 'function'){
+            return false;
+        }
 
-		// message is not registered yet
-		if ( !messages.hasOwnProperty( message ) ){
-			messages[message] = {};
-		}
+        // message is not registered yet
+        if ( !messages.hasOwnProperty( message ) ){
+            messages[message] = {};
+        }
 
-		// forcing token as String, to allow for future expansions without breaking usage
-		// and allow for easy use as key names for the 'messages' object
-		var token = 'uid_' + String(++lastUid);
-		messages[message][token] = func;
+        // forcing token as String, to allow for future expansions without breaking usage
+        // and allow for easy use as key names for the 'messages' object
+        var token = 'uid_' + String(++lastUid);
+        messages[message][token] = func;
 
-		// return token for unsubscribing
-		return token;
-	};
+        // return token for unsubscribing
+        return token;
+    };
 
-	/* Public: Clears all subscriptions
+    /* Public: Clears all subscriptions
 	 */
-	PubSub.clearAllSubscriptions = function clearAllSubscriptions(){
-		messages = {};
-	};
+    PubSub.clearAllSubscriptions = function clearAllSubscriptions(){
+        messages = {};
+    };
 
-	/*Public: Clear subscriptions by the topic
+    /*Public: Clear subscriptions by the topic
 	*/
-	PubSub.clearSubscriptions = function clearSubscriptions(topic){
-		var m;
-		for (m in messages){
-			if (messages.hasOwnProperty(m) && m.indexOf(topic) === 0){
-				delete messages[m];
-			}
-		}
-	};
+    PubSub.clearSubscriptions = function clearSubscriptions(topic){
+        var m;
+        for (m in messages){
+            if (messages.hasOwnProperty(m) && m.indexOf(topic) === 0){
+                delete messages[m];
+            }
+        }
+    };
 
-	/* Public: removes subscriptions.
+    /* Public: removes subscriptions.
 	 * When passed a token, removes a specific subscription.
 	 * When passed a function, removes all subscriptions for that function
 	 * When passed a topic, removes all subscriptions for that topic (hierarchy)
@@ -12620,53 +12629,53 @@ https://github.com/mroderick/PubSubJS
 	 *		// Example 3 - unsubscribing a topic
 	 *		PubSub.unsubscribe('mytopic');
 	 */
-	PubSub.unsubscribe = function(value){
-		var descendantTopicExists = function(topic) {
-				var m;
-				for ( m in messages ){
-					if ( messages.hasOwnProperty(m) && m.indexOf(topic) === 0 ){
-						// a descendant of the topic exists:
-						return true;
-					}
-				}
+    PubSub.unsubscribe = function(value){
+        var descendantTopicExists = function(topic) {
+                var m;
+                for ( m in messages ){
+                    if ( messages.hasOwnProperty(m) && m.indexOf(topic) === 0 ){
+                        // a descendant of the topic exists:
+                        return true;
+                    }
+                }
 
-				return false;
-			},
-			isTopic    = typeof value === 'string' && ( messages.hasOwnProperty(value) || descendantTopicExists(value) ),
-			isToken    = !isTopic && typeof value === 'string',
-			isFunction = typeof value === 'function',
-			result = false,
-			m, message, t;
+                return false;
+            },
+            isTopic    = typeof value === 'string' && ( messages.hasOwnProperty(value) || descendantTopicExists(value) ),
+            isToken    = !isTopic && typeof value === 'string',
+            isFunction = typeof value === 'function',
+            result = false,
+            m, message, t;
 
-		if (isTopic){
-			PubSub.clearSubscriptions(value);
-			return;
-		}
+        if (isTopic){
+            PubSub.clearSubscriptions(value);
+            return;
+        }
 
-		for ( m in messages ){
-			if ( messages.hasOwnProperty( m ) ){
-				message = messages[m];
+        for ( m in messages ){
+            if ( messages.hasOwnProperty( m ) ){
+                message = messages[m];
 
-				if ( isToken && message[value] ){
-					delete message[value];
-					result = value;
-					// tokens are unique, so we can just stop here
-					break;
-				}
+                if ( isToken && message[value] ){
+                    delete message[value];
+                    result = value;
+                    // tokens are unique, so we can just stop here
+                    break;
+                }
 
-				if (isFunction) {
-					for ( t in message ){
-						if (message.hasOwnProperty(t) && message[t] === value){
-							delete message[t];
-							result = true;
-						}
-					}
-				}
-			}
-		}
+                if (isFunction) {
+                    for ( t in message ){
+                        if (message.hasOwnProperty(t) && message[t] === value){
+                            delete message[t];
+                            result = true;
+                        }
+                    }
+                }
+            }
+        }
 
-		return result;
-	};
+        return result;
+    };
 }));
 
 },{}],25:[function(require,module,exports){
@@ -14013,6 +14022,9 @@ var Cycle = /** @class */ (function () {
         }
         return remainders;
     };
+    Cycle.prototype.getEpoch = function (iso) {
+        return luxon_1.DateTime.fromISO(iso).valueOf();
+    };
     Cycle.prototype.deduplicate = function () {
         var last;
         var indicies = this.states.map(function (s, idx) {
@@ -14052,9 +14064,6 @@ var Cycle = /** @class */ (function () {
         }
         return hash1 + (hash2 * 1566083941);
         /* tslint:enable:no-bitwise*/
-    };
-    Cycle.prototype.getEpoch = function (iso) {
-        return luxon_1.DateTime.fromISO(iso).valueOf();
     };
     return Cycle;
 }());
@@ -15728,7 +15737,7 @@ class Manager {
         const eigenvector = textile_weave_1.Algorithms.eigenvectorCentrality(G, "count", 500);
         const result = new Map();
         for (const node of G) {
-            result.set(node, { degree: degree.get(node), eigenvector: eigenvector.get(node) });
+            result.set(node, { degree: degree.get(node), eigenvector: eigenvector ? eigenvector.get(node) : undefined });
         }
         return result;
     }
@@ -15857,7 +15866,7 @@ function eigenvectorCentrality(graph, attr, maxIter = 100, tolerance = 1e-6) {
         }
     }
     // TODO: Should we throw here? Return an empty Map? Returning a half-baked x is probably _not_ right!
-    return new Map(); // Power iteration failed to converge in `maxIter` iterations!
+    return undefined; // Power iteration failed to converge in `maxIter` iterations!
 }
 exports.eigenvectorCentrality = eigenvectorCentrality;
 const swap = (array, pos1, pos2) => {
@@ -16167,7 +16176,7 @@ class DiGraph extends Graph_1.Graph {
      * @returns An iterator of (node, degree) tuples.
      */
     *degreeIter(attr) {
-        for (const node of this.succ.keys()) {
+        for (const [node] of this.nodes()) {
             const outDegree = this.outDegree(node, attr);
             const inDegree = this.inDegree(node, attr);
             let sum;
@@ -16209,7 +16218,7 @@ class DiGraph extends Graph_1.Graph {
      * @returns The node out-degree is the sum of edges outgoing from that node.
      */
     outDegree(node, attr) {
-        const nbrs = this.succ.get(node);
+        const nbrs = this.edge.get(node);
         if (nbrs !== undefined) {
             if (attr === undefined) {
                 return nbrs.size;
@@ -16504,18 +16513,20 @@ class Graph {
     }
     /**
      * Return the number of edges in the graph.
-     * @param attr The edge attribute that holds the numerical value used as a weight. If not defined,
+     * @param {string} attr The edge attribute that holds the numerical value used as a weight. If not defined,
      * then each edge has weight 1.
-     * @returns The number of edges or sum of edge weights in the graph.
+     * @returns {number} The number of edges or sum of edge weights in the graph.
      */
     edgeCount(attr) {
         let s = 0;
+        /* tslint:disable: no-unused-variable */
         for (const [, degree] of this.degreeIter(attr)) {
             s += degree || 0;
         }
+        /* tslint:enable: no-unused-variable */
         s = s / 2;
         if (attr === undefined) {
-            return Math.floor(s);
+            return Math.floor(s); // int(s)
         }
         else {
             return s;
@@ -16654,6 +16665,16 @@ class Graph {
         const nlist = Array.from(nodes);
         // Add edge between last and first nodes
         this.addEdge(nlist[nlist.length - 1], nlist[0], attrs);
+    }
+    toNeighborsMap() {
+        const map = new Map();
+        for (const node of this) {
+            const nbrs = this.neighbors(node);
+            if (nbrs !== undefined) {
+                map.set(node, Array.from(nbrs));
+            }
+        }
+        return map;
     }
 }
 exports.Graph = Graph;
@@ -17516,7 +17537,7 @@ EventManager.internalEvents = new Map([
 ]);
 exports.EventManager = EventManager;
 
-},{"./Sketches/Managers/HistogramManager":75,"pubsub-js":24}],64:[function(require,module,exports){
+},{"./Sketches/Managers/HistogramManager":76,"pubsub-js":24}],64:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
@@ -17607,10 +17628,33 @@ exports.GPSManager = GPSManager;
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
+const rug = require("textile-rug");
+const textile_needlepoint_1 = require("textile-needlepoint");
+class WiFiManager extends textile_needlepoint_1.WiFi.Manager {
+    static fromJSON(json) {
+        try {
+            return super._fromJSON(WiFiManager, json);
+        }
+        catch (error) {
+            rug.log(error.toString(), "Error parsing WiFiManager");
+            return new WiFiManager();
+        }
+    }
+    publish(name, data) {
+        pubsub.publishSync(name, data);
+    }
+}
+exports.WiFiManager = WiFiManager;
+
+},{"pubsub-js":24,"textile-needlepoint":33,"textile-rug":44}],67:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const pubsub = require("pubsub-js");
 const save_1 = require("./save");
 const stream_1 = require("./stream");
 const textile_needlepoint_1 = require("textile-needlepoint");
 const GPSManager_1 = require("./Locations/GPSManager");
+const WiFiManager_1 = require("./Locations/WiFiManager");
 const textile_places_1 = require("textile-places");
 const TagsManager_1 = require("./Sketches/Managers/TagsManager");
 const CyclesManager_1 = require("./Sketches/Managers/CyclesManager");
@@ -17626,7 +17670,7 @@ class Loom {
     constructor(json) {
         this.features = new Map();
         this.gpsManager = json.gpsManager ? GPSManager_1.GPSManager.fromJSON(json.gpsManager) : new GPSManager_1.GPSManager();
-        this.wifiManager = json.wifiManager ? textile_needlepoint_1.WiFi.Manager.fromJSON(json.wifiManager) : new textile_needlepoint_1.WiFi.Manager();
+        this.wifiManager = json.wifiManager ? WiFiManager_1.WiFiManager.fromJSON(json.wifiManager) : new WiFiManager_1.WiFiManager();
         this.wifiVisits = json.wifiVisits ? textile_needlepoint_1.WiFi.Visits.fromJSON(json.wifiVisits) : new textile_needlepoint_1.WiFi.Visits();
         this.stateManager = json.stateManager ? StateManager_1.StateManager.fromJSON(json.stateManager) : new StateManager_1.StateManager();
         this.systemPublisher = json.systemPublisher ? SystemPublisher_1.SystemPublisher.fromJSON(json.systemPublisher) : new SystemPublisher_1.SystemPublisher();
@@ -17651,7 +17695,6 @@ class Loom {
         }
     }
     update(tick) {
-        // rug.log("Received tick...")
         switch (tick.type) {
             case Tick_1.TickType.silentPush:
                 // Nothing to do
@@ -17663,14 +17706,12 @@ class Loom {
                     // Update gps location state
                     if (placeId) {
                         this.gpsManager.add(tick.gpsVisit, placeId);
-                        // rug.log(this.gpsManager.state, "GPS State")
                     }
                 }
                 break;
             case Tick_1.TickType.gpsRoute:
                 if (tick.gpsRoute) {
                     this.gpsManager.updateTrip(tick.gpsRoute, tick.activityRecords);
-                    // rug.log(this.gpsManager.state, "GPS State")
                 }
                 break;
             case Tick_1.TickType.customEvent:
@@ -17684,7 +17725,6 @@ class Loom {
         if (wifiVisit) {
             // Update wifi location state
             this.wifiManager.add(wifiVisit, wifiVisit.bssid);
-            // rug.log(this.wifiManager.state, "WiFi State")
         }
         // Update "charging" state
         switch (tick.batteryState.state) {
@@ -17707,7 +17747,11 @@ class Loom {
         // Run models
         this.models.update(this.features, this.gpsManager.association());
         // Stream features
-        stream_1.default(this.features, tick.timestamp);
+        stream_1.default(this.features, tick.timestamp, (set) => {
+            if (this.streamListener) {
+                this.streamListener(set);
+            }
+        });
         // Clear features
         this.features.clear();
         // Save state
@@ -17716,16 +17760,16 @@ class Loom {
 }
 exports.default = Loom;
 
-},{"./EventManager":63,"./Locations/GPSManager":65,"./Models/Managers/ModelManager":69,"./Sketches/Managers/CircularHistograms":73,"./Sketches/Managers/CyclesManager":74,"./Sketches/Managers/LinearHistograms":76,"./Sketches/Managers/TagsManager":77,"./Sketches/Managers/TransitionsManager":78,"./StateManager":79,"./SystemPublisher":80,"./Tick":81,"./save":83,"./stream":84,"pubsub-js":24,"textile-needlepoint":33,"textile-places":42}],67:[function(require,module,exports){
+},{"./EventManager":63,"./Locations/GPSManager":65,"./Locations/WiFiManager":66,"./Models/Managers/ModelManager":70,"./Sketches/Managers/CircularHistograms":74,"./Sketches/Managers/CyclesManager":75,"./Sketches/Managers/LinearHistograms":77,"./Sketches/Managers/TagsManager":78,"./Sketches/Managers/TransitionsManager":79,"./StateManager":80,"./SystemPublisher":81,"./Tick":82,"./save":84,"./stream":85,"pubsub-js":24,"textile-needlepoint":33,"textile-places":42}],68:[function(require,module,exports){
 module.exports={
   "type": "sequence",
   "name": "textile_home_work",
   "features": [
-    "dwelling_durations.ordered_sum.normalizedDecay",
-    "transitions.outbound.normalized",
-    "transitions.inbound.normalized",
+    "places_durations.ordered_sum.normalizedDecay",
+    "trips.outbound.normalized",
+    "trips.inbound.normalized",
     "arrivals_dow.seven_windows.proportions",
-    "dwelling_sod.eight_windows.proportions"
+    "places_sod.eight_windows.proportions"
   ],
   "networks": [
     {
@@ -17764,7 +17808,7 @@ module.exports={
   ]
 }
 
-},{}],68:[function(require,module,exports){
+},{}],69:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const Model_1 = require("./Model");
@@ -17790,7 +17834,7 @@ class HomeWorkModel extends Model_1.Model {
 }
 exports.HomeWorkModel = HomeWorkModel;
 
-},{"../Feature":64,"./HomeWorkModel.json":67,"./Model":70}],69:[function(require,module,exports){
+},{"../Feature":64,"./HomeWorkModel.json":68,"./Model":71}],70:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const HomeWorkModel_1 = require("../HomeWorkModel");
@@ -17820,7 +17864,7 @@ class ModelManager {
 }
 exports.ModelManager = ModelManager;
 
-},{"../HomeWorkModel":68}],70:[function(require,module,exports){
+},{"../HomeWorkModel":69}],71:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const Feature_1 = require("../Feature");
@@ -17854,7 +17898,7 @@ class Model {
 exports.Model = Model;
 mixins_1.applyMixins(Model, [Feature_1.Feature.Publisher]);
 
-},{"../Feature":64,"../mixins":82,"adnn/nn":8,"adnn/tensor":18}],71:[function(require,module,exports){
+},{"../Feature":64,"../mixins":83,"adnn/nn":8,"adnn/tensor":18}],72:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const textile_crochet_1 = require("textile-crochet");
@@ -18095,7 +18139,7 @@ mixins_1.applyMixins(CircularHistogram, [HistogramManager_1.HistogramMixins, Fea
     CircularHistogram.Config = Config;
 })(CircularHistogram = exports.CircularHistogram || (exports.CircularHistogram = {}));
 
-},{"../Feature":64,"../mixins":82,"./Managers/HistogramManager":75,"luxon":22,"textile-crochet":25}],72:[function(require,module,exports){
+},{"../Feature":64,"../mixins":83,"./Managers/HistogramManager":76,"luxon":22,"textile-crochet":25}],73:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const textile_crochet_1 = require("textile-crochet");
@@ -18358,7 +18402,7 @@ mixins_1.applyMixins(LinearHistogram, [HistogramManager_1.HistogramMixins, Featu
     LinearHistogram.FrequencyConfig = FrequencyConfig;
 })(LinearHistogram = exports.LinearHistogram || (exports.LinearHistogram = {}));
 
-},{"../Feature":64,"../mixins":82,"./Managers/HistogramManager":75,"luxon":22,"textile-crochet":25}],73:[function(require,module,exports){
+},{"../Feature":64,"../mixins":83,"./Managers/HistogramManager":76,"luxon":22,"textile-crochet":25}],74:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const HistogramManager_1 = require("./HistogramManager");
@@ -18428,7 +18472,7 @@ class CircularHistograms extends HistogramManager_1.HistogramManager {
 }
 exports.CircularHistograms = CircularHistograms;
 
-},{"../CircularHistogram":71,"./HistogramManager":75,"textile-crochet":25}],74:[function(require,module,exports){
+},{"../CircularHistogram":72,"./HistogramManager":76,"textile-crochet":25}],75:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
@@ -18518,7 +18562,7 @@ class CyclesManager extends textile_cycles_1.Cycles.Manager {
 exports.CyclesManager = CyclesManager;
 mixins_1.applyMixins(CyclesManager, [Feature_1.Feature.Publisher]);
 
-},{"../../Feature":64,"../../mixins":82,"./HistogramManager":75,"pubsub-js":24,"textile-cycles":30,"textile-rug":44}],75:[function(require,module,exports){
+},{"../../Feature":64,"../../mixins":83,"./HistogramManager":76,"pubsub-js":24,"textile-cycles":30,"textile-rug":44}],76:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
@@ -18701,7 +18745,7 @@ class HistogramMixins {
 }
 exports.HistogramMixins = HistogramMixins;
 
-},{"../../Feature":64,"../../mixins":82,"luxon":22,"pubsub-js":24}],76:[function(require,module,exports){
+},{"../../Feature":64,"../../mixins":83,"luxon":22,"pubsub-js":24}],77:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const HistogramManager_1 = require("./HistogramManager");
@@ -18807,7 +18851,7 @@ class LinearHistograms extends HistogramManager_1.HistogramManager {
 }
 exports.LinearHistograms = LinearHistograms;
 
-},{"../../Feature":64,"../LinearHistogram":72,"./HistogramManager":75}],77:[function(require,module,exports){
+},{"../../Feature":64,"../LinearHistogram":73,"./HistogramManager":76}],78:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
@@ -18892,7 +18936,7 @@ class TagsManager extends textile_tags_1.Tags.Manager {
 exports.TagsManager = TagsManager;
 mixins_1.applyMixins(TagsManager, [Feature_1.Feature.Publisher]);
 
-},{"../../Feature":64,"../../mixins":82,"./HistogramManager":75,"pubsub-js":24,"textile-rug":44,"textile-tags":46}],78:[function(require,module,exports){
+},{"../../Feature":64,"../../mixins":83,"./HistogramManager":76,"pubsub-js":24,"textile-rug":44,"textile-tags":46}],79:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
@@ -18991,7 +19035,7 @@ class TransitionsManager extends textile_transitions_1.Transitions.Manager {
 exports.TransitionsManager = TransitionsManager;
 mixins_1.applyMixins(TransitionsManager, [Feature_1.Feature.Publisher]);
 
-},{"../../Feature":64,"../../mixins":82,"./HistogramManager":75,"pubsub-js":24,"textile-rug":44,"textile-transitions":48}],79:[function(require,module,exports){
+},{"../../Feature":64,"../../mixins":83,"./HistogramManager":76,"pubsub-js":24,"textile-rug":44,"textile-transitions":48}],80:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
@@ -19102,7 +19146,7 @@ class StateManager {
 exports.StateManager = StateManager;
 mixins_1.applyMixins(StateManager, [Feature_1.Feature.Publisher]);
 
-},{"./Feature":64,"./mixins":82,"luxon":22,"pubsub-js":24,"textile-rug":44}],80:[function(require,module,exports){
+},{"./Feature":64,"./mixins":83,"luxon":22,"pubsub-js":24,"textile-rug":44}],81:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const Feature_1 = require("./Feature");
@@ -19278,7 +19322,7 @@ class SystemPublisher {
 exports.SystemPublisher = SystemPublisher;
 mixins_1.applyMixins(SystemPublisher, [Feature_1.Feature.Publisher]);
 
-},{"./Feature":64,"./Tick":81,"./mixins":82,"luxon":22,"textile-rug":44}],81:[function(require,module,exports){
+},{"./Feature":64,"./Tick":82,"./mixins":83,"luxon":22,"textile-rug":44}],82:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const textile_needlepoint_1 = require("textile-needlepoint");
@@ -19568,7 +19612,7 @@ function getTickFrom(json) {
 }
 exports.getTickFrom = getTickFrom;
 
-},{"luxon":22,"textile-needlepoint":33}],82:[function(require,module,exports){
+},{"luxon":22,"textile-needlepoint":33}],83:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 function applyMixins(derivedCtor, baseCtors) {
@@ -19580,7 +19624,7 @@ function applyMixins(derivedCtor, baseCtors) {
 }
 exports.applyMixins = applyMixins;
 
-},{}],83:[function(require,module,exports){
+},{}],84:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const rug = require("textile-rug");
@@ -19612,11 +19656,11 @@ function _save(loom, pretty = false) {
 }
 exports.default = _save;
 
-},{"textile-rug":44}],84:[function(require,module,exports){
+},{"textile-rug":44}],85:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const rug = require("textile-rug");
-function _stream(features, timestamp) {
+function _stream(features, timestamp, callback) {
     const set = {};
     for (const [name, feature] of features) {
         const names = name.split(".");
@@ -19636,12 +19680,10 @@ function _stream(features, timestamp) {
             level.association = feature.association;
         }
     }
+    const result = { timestamp, features: set };
     let payload;
     try {
-        payload = JSON.stringify({
-            timestamp,
-            features: set,
-        });
+        payload = JSON.stringify(result);
     }
     catch (error) {
         rug.log(error);
@@ -19652,6 +19694,7 @@ function _stream(features, timestamp) {
     if (typeof __stream === "function") {
         __stream(payload);
     }
+    callback(result);
 }
 exports.default = _stream;
 
