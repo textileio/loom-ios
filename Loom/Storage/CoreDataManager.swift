@@ -70,7 +70,7 @@ class CoreDataManager {
     self.modelName = modelName
   }
 
-  public func saveChanges() {
+  internal func saveChanges() {
     managedObjectContext.performAndWait {
       do {
         if self.managedObjectContext.hasChanges {

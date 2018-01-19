@@ -1,9 +1,5 @@
 public extension Loom {
 
-  public static func initialize() {
-    _ = Loom.instance
-  }
-
   /**
    Authorize Loom
 

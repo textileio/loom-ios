@@ -2,7 +2,7 @@ import CoreLocation
 
 extension CLLocationCoordinate2D: Codable {
 
-  enum Keys: String, CodingKey {
+  private enum Keys: String, CodingKey {
     case latitude
     case longitude
   }
