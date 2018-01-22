@@ -37,12 +37,18 @@ public class Loom {
   }
   internal var credentials: Credentials?
   internal var apiClient: LoomAPIClient?
+  internal lazy private(set) var loggly: Loggly = {
+    let loggly = Loggly()
+    loggly.tags = []
+    return loggly
+  }()
 
   internal lazy var gpsVisits: GPSVisits = GPSVisits(trigger: self.trigger)
   internal lazy var gpsRouteManager: GPSRouteManager = GPSRouteManager(trigger: self.trigger)
   internal var storage = Storage()
   internal var streamPersister: StreamPersister?
   internal var featureSetsQueue: PersistentQueue<Data>?
+  internal var jsContextErrorsQueue: PersistentQueue<Data>?
   internal let tickQueue = PersistentQueue<StreamData>(name: "ticks")
   internal var userInfo = UserInfo()
   internal let notifier = Notifier()
@@ -119,7 +125,7 @@ public class Loom {
           self.authorizationState = .unauthorized
           return
         }
-        if let response = response, !response.successfulResponseCode {
+        if let response = response, !response.successfulResponseCode() {
           completion(.invalidAppToken)
           self.authorizationState = .unauthorized
           return
@@ -131,7 +137,7 @@ public class Loom {
               self.authorizationState = .unauthorized
               return
             }
-            if let response = response, !response.successfulResponseCode {
+            if let response = response, !response.successfulResponseCode() {
               completion(.invalidAppToken)
               self.authorizationState = .unauthorized
               return
@@ -197,7 +203,9 @@ public class Loom {
 
     // Send any pending stream data and feature sets to server
     self.uploadStreamData {
-      self.uploadFeatureSets(completion: completion)
+      self.uploadFeatureSets {
+        self.uploadJsContextErrors(completion: completion)
+      }
     }
   }
 
@@ -242,9 +250,11 @@ public class Loom {
     if configuration.syncToServer {
       streamPersister = StreamPersister(queue: PersistentQueue<StreamData>(scope: configuration.storageScope, name: "streamData"))
       featureSetsQueue = PersistentQueue<Data>(name: "featureSets")
+      jsContextErrorsQueue = PersistentQueue<Data>(name: "jsContextErrors")
     } else {
       streamPersister = nil
       featureSetsQueue = nil
+      jsContextErrorsQueue = nil
     }
     if configuration.resetPersistence {
       deleteStorageData()

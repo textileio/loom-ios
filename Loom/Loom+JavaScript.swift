@@ -25,8 +25,16 @@ internal extension Loom {
     let context = JSContext()
 
     // Setup an exception handler
-    context?.exceptionHandler = { context, exception in
+    context?.exceptionHandler = { [weak self] context, exception in
       NSLog("JS Error: \(exception?.description ?? "unknown error")")
+      let message = exception?.description ?? "unknown error"
+      let dict: [String: Any] = [
+        "timestamp": now.iso8601,
+        "message": message
+      ]
+      if let data = try? JSONSerialization.data(withJSONObject: dict, options: []) {
+        self?.jsContextErrorsQueue?.enqueue(item: data)
+      }
     }
 
     // Setup a JS -> Swift logger

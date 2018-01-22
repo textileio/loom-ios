@@ -7,7 +7,7 @@ internal extension Loom {
       return
     }
     apiClient?.updateUserInfo(deviceToken: deviceToken) { response, error in
-      guard error == nil && response?.successfulResponseCode == true else {
+      guard error == nil && response?.successfulResponseCode() == true else {
         return
       }
       self.userInfo = self.userInfo.update(deviceToken: deviceToken)
@@ -20,7 +20,7 @@ internal extension Loom {
       return
     }
     apiClient?.updateUserInfo(userName: userName) { response, error in
-      guard error == nil && response?.successfulResponseCode == true else {
+      guard error == nil && response?.successfulResponseCode() == true else {
         return
       }
       self.userInfo = self.userInfo.update(userName: userName)
