@@ -39,7 +39,9 @@ public class Loom {
   internal var apiClient: LoomAPIClient?
   internal lazy private(set) var loggly: Loggly = {
     let loggly = Loggly()
-    loggly.tags = []
+    let loomIOSVersionTag = "loom-ios-version_\(Loom.instance.loomIOSVersion)"
+    let loomCoreVersionTag = "loom-core-version_\(Loom.instance.loomCoreVersion)"
+    loggly.tags = [loomIOSVersionTag, loomCoreVersionTag]
     return loggly
   }()
 

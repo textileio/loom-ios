@@ -34,7 +34,9 @@ internal extension Loom {
       let message = exception?.description ?? "unknown error"
       let dict: [String: Any] = [
         "timestamp": now.iso8601,
-        "message": message
+        "message": message,
+        "loom-core-version": Loom.instance.loomCoreVersion,
+        "loom-ios-version": Loom.instance.loomIOSVersion
       ]
       if let data = try? JSONSerialization.data(withJSONObject: dict, options: []) {
         self?.jsContextErrorsQueue?.enqueue(item: data)

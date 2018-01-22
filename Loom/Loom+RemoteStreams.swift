@@ -67,7 +67,7 @@ internal extension Loom {
       return
     }
     let events = data.flatMap { String(data: $0, encoding: .utf8) }
-    loggly.logEvents(events, withTag: "jscontext-errors") { error in
+    loggly.logEvents(events, withTag: "jscontext-error") { error in
       if error != nil {
         result?.1(.reEnqueue)
         completion()
