@@ -35,8 +35,10 @@ internal extension Loom {
       let dict: [String: Any] = [
         "timestamp": now.iso8601,
         "message": message,
-        "loom-core-version": Loom.instance.loomCoreVersion,
-        "loom-ios-version": Loom.instance.loomIOSVersion
+        "loom-core-version": self?.loomCoreVersion ?? "unknown",
+        "loom-ios-version": self?.loomIOSVersion ?? "unknown",
+        "client-id": self?.credentials?.clientId ?? "unknown",
+        "user-id": self?.configuration.userId
       ]
       if let data = try? JSONSerialization.data(withJSONObject: dict, options: []) {
         self?.jsContextErrorsQueue?.enqueue(item: data)
