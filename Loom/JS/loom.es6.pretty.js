@@ -1,7 +1,7 @@
 var global = {};(function(f){if(typeof exports==="object"&&typeof module!=="undefined"){module.exports=f()}else if(typeof define==="function"&&define.amd){define([],f)}else{var g;if(typeof window!=="undefined"){g=window}else if(typeof global!=="undefined"){g=global}else if(typeof self!=="undefined"){g=self}else{g=this}g.runtime = f()}})(function(){var define,module,exports;return (function e(t,n,r){function s(o,u){if(!n[o]){if(!t[o]){var a=typeof require=="function"&&require;if(!u&&a)return a(o,!0);if(i)return i(o,!0);var f=new Error("Cannot find module '"+o+"'");throw f.code="MODULE_NOT_FOUND",f}var l=n[o]={exports:{}};t[o][0].call(l.exports,function(e){var n=t[o][1][e];return s(n?n:e)},l,l.exports,e,t,n,r)}return n[o].exports}var i=typeof require=="function"&&require;for(var o=0;o<r.length;o++)s(r[o]);return s})({1:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-const rug = require("textile-rug");
+const rug = require("@textile/rug");
 const Loom_1 = require("./src/Loom");
 function start(jsonString) {
     rug.log("Loom started");
@@ -13,7 +13,3993 @@ function start(jsonString) {
 }
 exports.start = start;
 
-},{"./src/Loom":67,"textile-rug":44}],2:[function(require,module,exports){
+},{"./src/Loom":68,"@textile/rug":21}],2:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const CircularHistogram_1 = require("./src/CircularHistogram");
+exports.CircularHistogram = CircularHistogram_1.CircularHistogram;
+const LinearHistogram_1 = require("./src/LinearHistogram");
+exports.LinearHistogram = LinearHistogram_1.LinearHistogram;
+
+},{"./src/CircularHistogram":3,"./src/LinearHistogram":4}],3:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const SortedArray_1 = require("./SortedArray");
+const utils_1 = require("./utils");
+class CircularHistogram {
+    // Main constructor
+    constructor(maxBins = 64, modulo = Unit.radians, bins = []) {
+        // The maximum number of bins to use to approximate the data distribution
+        this.maxBins = 64;
+        // Whether this is a weighted histogram. TODO: Not currently used.
+        this.isWeighted = true;
+        // Whether or not the histogram bins are allowed to dynamically adjust to the data.
+        this.isAdaptive = true;
+        // The total count/number of inserts. h_c = ∑_{i=1}^B m_i) (using notation from paper)
+        this.itemCount = 0;
+        // The observed range of the underlying distribution [min, max]
+        this.limits = { min: undefined, max: undefined };
+        // The angle or value at which inputs are 'wrapped'
+        this.modulo = Unit.radians;
+        this.maxBins = maxBins;
+        this.modulo = modulo;
+        this.bins = new SortedArray_1.default(bins, (a, b) => {
+            return a.center < b.center ? -1 : (a.center > b.center ? 1 : 0);
+        }, true);
+        // Initialize properties external to bins with bin values/info
+        this.bins.forEach((b) => {
+            this.itemCount += b.count;
+            const item = this.fromRadians(b.center);
+            this.limits.min = this.limits.min !== undefined ? Math.min(this.limits.min, item) : item;
+            this.limits.max = this.limits.max !== undefined ? Math.max(this.limits.max, item) : item;
+        });
+    }
+    // Get the number of bins.
+    get binCount() {
+        return this.bins.length;
+    }
+    // Get whether the histogram has any bins.
+    get isEmpty() {
+        return this.bins.length < 1;
+    }
+    // Reset the histogram values and bins.
+    reset() {
+        this.itemCount = 0;
+        const compareFunction = this.bins.compareFunction;
+        this.bins = new SortedArray_1.default([], compareFunction, true);
+        this.limits = { min: undefined, max: undefined };
+    }
+    // Get the min observed value
+    min() {
+        return this.limits.min;
+    }
+    // Get the max observed values
+    max() {
+        return this.limits.max;
+    }
+    // Get the approximate circular mean
+    mean() {
+        if (this.itemCount < 1) {
+            return undefined;
+        }
+        // Computed sum of sin and cos of angular values
+        const sum = this.bins.reduce((a, b) => {
+            return { sum: { sin: a.sum.sin + b.sum.sin, cos: a.sum.cos + b.sum.cos } };
+        }, { sum: { sin: 0, cos: 0 } });
+        const meanAngle = Math.atan2(sum.sum.sin / this.itemCount, sum.sum.cos / this.itemCount);
+        return this.fromRadians(meanAngle);
+    }
+    // Get approximate circular variance.
+    // TODO: Check if it is possible to `convert` this (i.e., does it make sense)?
+    //
+    // - References:
+    //   - Zar, J H (2010). Biostatistical analysis. Prentice Hall. equ. 26.17/18
+    variance() {
+        if (this.itemCount < 2) {
+            return undefined;
+        }
+        const length = this.resultantLength();
+        return length !== undefined ? 1 - length : undefined;
+    }
+    // Get approximate angular variance.
+    // TODO: Check if it is possible to `convert` this (i.e., does it make sense)?
+    //
+    // - References:
+    //   - Zar, J H (2010). Biostatistical analysis. Prentice Hall. equ. 26.17/18
+    angularVariance() {
+        if (this.itemCount < 2) {
+            return undefined;
+        }
+        const variance = this.variance();
+        return variance !== undefined ? 2 * variance : undefined;
+    }
+    // Get approximate circular standard deviation.
+    //
+    // Computes the circular standard deviation as defined by Mardia (1972): sqrt(-2 * ln(r)) where r is the mean
+    // resultant length of the circular data.
+    //
+    // - References:
+    //   - Mardia, K.V. (1972) Statistics of Directional Data. Academic Press, London, sec. 26.5, p. 617
+    //   - Zar, J H (2010). Biostatistical analysis. Prentice Hall. sec. 26.5, p. 617
+    standardDeviation() {
+        if (this.itemCount < 2) {
+            return undefined;
+        }
+        const length = this.resultantLength() || 0;
+        return this.fromRadians(Math.sqrt(-2.0 * Math.log(length)));
+    }
+    // Get approximate angular standard deviation.
+    // TODO: Check if it is possible to `convert` this (i.e., does it make sense)?
+    angularStandardDeviation() {
+        if (this.itemCount < 2) {
+            return undefined;
+        }
+        const angularVariance = this.angularVariance();
+        return angularVariance !== undefined ? Math.sqrt(angularVariance) : undefined;
+    }
+    // Get approximate mean resultant length (aka vector strength).
+    //
+    // Each observation is treated as a unit vector, or point on the unit circle. The resultant vector of the
+    // observations is found, and the length of the resultant vector divided by the sample size is returned.
+    //
+    // - References:
+    //   - Fisher, Nicholas I. Statistical analysis of circular data. Cambridge University Press, 1995.
+    //   - Jammalamadaka, S. Rao and SenGupta, A. (2001). Topics in Circular Statistics, Section 1.3, World Scientific
+    //     Press, Singapore.
+    //   - Berens, P. (2009). CircStat: A MATLAB Toolbox for Circular Statistics. Journal of Statistical Software,
+    //     31(10), 1 - 21. doi:http://dx.doi.org/10.18637/jss.v031.i10
+    //   - Zar, J H (2010). Biostatistical analysis. Prentice Hall.
+    resultantLength() {
+        if (this.itemCount < 1) {
+            return undefined;
+        }
+        // We compute the resultant vector length R = ||\hat{r}\\, where \hat{r} = 1 / N * \sum_i^n r_i, and
+        // r_i = (cos \alpha_i, sin \alpha_i).
+        // According to Berens (2009), the estimation of R is biased when binned data is used. This bias can be corrected
+        // for by supplying the bin spacing d as a third optional argument and computing a correction factor (Zar 1999),
+        // c = d / 2 * sin(d/2), and then setting R_c = c * R. Since we're storing a running total of sines and cosines,
+        // we don't need to do this... but it might be useful for future reference.
+        // Computed sum of sin and cos of angular values
+        const sum = this.bins.reduce((a, b) => {
+            return { sum: { sin: a.sum.sin + b.sum.sin, cos: a.sum.cos + b.sum.cos } };
+        }, { sum: { sin: 0, cos: 0 } });
+        return Math.sqrt(Math.pow(sum.sum.sin, 2) + Math.pow(sum.sum.cos, 2)) / this.itemCount;
+    }
+    shortestDistance(from, to) {
+        const halfScale = this.modulo / 2;
+        const diff = this.normalizeHalf(from - to);
+        if (diff > halfScale) {
+            return diff - this.modulo;
+        }
+        return diff;
+    }
+    // Check if an input angle is between two other angles
+    isBetween(value, start, stop, normalize = true) {
+        const angle = normalize ? this.toRadians(value) : value;
+        const lower = normalize ? this.toRadians(start) : start;
+        const upper = normalize ? this.toRadians(stop) : stop;
+        if (lower < upper) {
+            return (lower <= angle) && (angle < upper);
+        }
+        return (lower <= angle) || (angle < upper);
+    }
+    // Evaluate the approximated empirical probability density function at a given value.
+    // - Description:
+    //   See description for `density` method in LinearHistogram class, with the only difference being that we use
+    //   a mixture of von Mises distributions with relevant mean (μ), and spread parameter (κ) here instead.
+    density(value) {
+        const normalized = this.toRadians(value);
+        // For itemCount < maxBins, we treat this as a discrete (rather than continuous) distribution, returning the
+        // probability _mass_ function, rather than _density_ function.
+        if (this.itemCount <= this.maxBins) {
+            const nearest = this.nearestBin(normalized, false);
+            if ((nearest) && Math.abs(this.shortestDistance(nearest.center, normalized)) < 1e-5) {
+                return nearest.count / this.itemCount;
+            }
+            else {
+                return 0.0;
+            }
+        }
+        // TODO: Figure out why we need to take the sqrt of the maximum likelihood estimated kappa value?
+        return this.bins
+            .map((b) => {
+            return (b.count / this.itemCount) * utils_1.vonMisesDensity(normalized, b.center, Math.sqrt(b.spread));
+        })
+            .reduce((a, b) => a + b);
+    }
+    // Get the bin closest to a given input angle.
+    nearestBin(value, normalize = true) {
+        if (this.binCount < 1) {
+            return undefined;
+        }
+        const normalized = normalize ? this.toRadians(value) : value;
+        const bin = new Bin(normalized);
+        const index = this.bins.indexFor(bin);
+        const hiBin = this.bins.get(index);
+        const loBin = this.bins.get(index - 1);
+        if (Math.abs(this.shortestDistance(hiBin.center, normalized)) <
+            Math.abs(this.shortestDistance(loBin.center, normalized))) {
+            return hiBin;
+        }
+        else {
+            return loBin;
+        }
+    }
+    // Get the bin with the largest count.
+    largestBin() {
+        if (this.itemCount < 1) {
+            return undefined;
+        }
+        return this.bins.reduce((a, b) => (a.count > b.count) ? a : b, new Bin(0, -1));
+    }
+    // Get the bin with the smallest center.
+    maxBin() {
+        if (this.itemCount < 1) {
+            return undefined;
+        }
+        return this.bins.get(-1);
+    }
+    // Get the bin with the largest center.
+    minBin() {
+        if (this.itemCount < 1) {
+            return undefined;
+        }
+        return this.bins.get(0);
+    }
+    // Estimate the (fractional) number of items between two angular end-points.
+    countItems(start = 0, stop) {
+        if (this.itemCount < 1) {
+            return 0;
+        }
+        // (A variation on) Algorithm 3: Sum Procedure from Ben-Haim & Tom-Tov (2010) p 852
+        // Algorithm input requires a histogram h (self), and two points b_i and b_z such that p_1 < b_i < b_z < p_B, and
+        // returns the estimated number of points in the interval [b_i, b_z].
+        const end = stop !== undefined ? stop : this.modulo;
+        if (this.binCount < 2 || (end - start) === this.modulo) {
+            return this.itemCount;
+        }
+        const lo = this.toRadians(start);
+        const hi = this.toRadians(end);
+        if (lo === hi) {
+            return 0;
+        }
+        let count = this.bins
+            .filter((b) => this.isBetween(b.center, lo, hi, false))
+            .reduce((a, b) => a + b.count, 0);
+        if (this.itemCount <= this.maxBins) {
+            return count;
+        }
+        // Lower count is the same as in the paper, but with s subtracted from mi / 2
+        let bin = new Bin(lo); // Create 'fake' bin
+        // Line 1: Find i such that p_i < b_i < p_{i+1}
+        let index = this.bins.indexFor(bin);
+        let hiBin = this.bins.get(index);
+        let loBin = this.bins.get(index - 1);
+        // Line 2: Set s = ((m_i + m_bi) / 2) * ((b − p_i) / (p_{i+1} − p_i))
+        //         where m_bi = m_i + (m_{i+1} - m_i) / (p_{i+1} - p_i) * (b − p_i).
+        // Check for special case where hi and lo are the same. Here we just return a fraction of the count.
+        let pDiff = Math.abs(this.shortestDistance(hiBin.center, loBin.center));
+        let bDiff = Math.abs(this.shortestDistance(lo, loBin.center));
+        let mDiff = hiBin.count - loBin.count;
+        let mb = loBin.count + (mDiff / pDiff) * bDiff;
+        let s = (loBin.count + mb) / 2 * (bDiff / pDiff);
+        count += loBin.count / 2 - s;
+        bin = new Bin(hi, 1); // Create 'fake' bin
+        index = this.bins.indexFor(bin);
+        hiBin = this.bins.get(index);
+        loBin = this.bins.get(index - 1);
+        // Line 2: Set s = ((m_i + m_bi) / 2) * ((b − p_i) / (p_{i+1} − p_i))
+        //         where m_bi = m_i + (m_{i+1} - m_i) / (p_{i+1} - p_i) * (b − p_i).
+        // Check for special case where hi and lo are the same. Here we just return a fraction of the count.
+        pDiff = Math.abs(this.shortestDistance(hiBin.center, loBin.center));
+        bDiff = Math.abs(this.shortestDistance(hi, loBin.center));
+        mDiff = hiBin.count - loBin.count;
+        mb = loBin.count + (mDiff / pDiff) * bDiff;
+        s = (loBin.count + mb) / 2 * (bDiff / pDiff);
+        count += s - hiBin.count / 2;
+        return count;
+    }
+    // Convert and normalize angular values into radians in [0, 2π)
+    toRadians(angle) {
+        const result = (this.modulo === Unit.radians) ?
+            angle % this.modulo : (angle % this.modulo) / this.modulo * Unit.radians;
+        // If negative angles, shift back into [0, 2π)
+        return result < 0 ? result + Unit.radians : result;
+    }
+    // Convert radians into angular values in [0, modulo).
+    fromRadians(radian) {
+        const result = (this.modulo === Unit.radians) ?
+            radian % this.modulo : (radian % Unit.radians) / Unit.radians * this.modulo;
+        // If negative angles, shift back into [0, modulo)
+        return result < 0 ? result + this.modulo : result;
+    }
+    pushFrom(items) {
+        for (const item of items) {
+            this.push(item, 1);
+        }
+        return this;
+    }
+    // Insert a single data value into the histogram with the given count
+    //
+    // - Parameters:
+    //   - item: The input angle.
+    //   - count: The weight of the input item. This is 1 by default.
+    push(item, count = 1) {
+        // Algorithm 1: Update Procedure from Ben-Haim & Tom-Tov (2010) p 851.
+        // Algorithm input requires a histogram h (self), and a point p (item).
+        // Unlike in the paper, we allow for (positive) integer counts.
+        let normalized = item % this.modulo;
+        const min = this.limits.min;
+        const max = this.limits.max;
+        this.limits.min = min !== undefined ? Math.min(min, normalized) : normalized;
+        this.limits.max = max !== undefined ? Math.max(max, normalized) : normalized;
+        normalized = this.toRadians(item); // _Now_ we convert to radians
+        // Lines 1-3: If p = p_i for some i then m_i += 1
+        //            We ignore this step in favor of automatically merging any zero distance bin pairs in a later step
+        // Lines 4-5: Add the bin (p, 1) to the histogram, resulting in a histogram of B+1 bins h ∪ {(p, 1)}
+        //            Sort the sequence p_1, ..., p_{B+1}. In our case, bins is a sorted array, so sorting is implicit.
+        const bin = new Bin(normalized, count);
+        if (!this.isAdaptive || this.bins.includes(bin)) {
+            // Simply find the neatest bin and add this item's count/weight.
+            const nearBin = this.nearestBin(item);
+            if (nearBin !== undefined) {
+                nearBin.count += count;
+            }
+        }
+        else {
+            this.bins.push(bin);
+            // Lines 6-7: Find a point q_i that minimizes q_{i+1} - q_i. Replace the bins (q, ki), (qi+1, ki+1) with new bin.
+            this.compressBins();
+        }
+        this.itemCount += count;
+        return this;
+    }
+    // Merge/union histograms to produce a single output histogram.
+    merge(...others) {
+        // Algorithm 2: Merge Procedure from Ben-Haim & Tom-Tov (2010) p 852.
+        // Algorithm input requires two histograms (lhs and rhs) (h_1, h_2) with matching maxBins.
+        // Lines 1-2: Add all bins from h_2 to h_1 and sort the sequence
+        let max = this.limits.max;
+        let min = this.limits.min;
+        for (const other of others) {
+            const array = Array.from(this.bins).concat(Array.from(other.bins));
+            this.bins = new SortedArray_1.default(array, this.bins.compareFunction, true);
+            this.itemCount += other.itemCount;
+            if (other.limits.max !== undefined) {
+                max = max !== undefined ? Math.max(max, other.limits.max) : other.limits.max;
+            }
+            if (other.limits.min !== undefined) {
+                min = min !== undefined ? Math.min(min, other.limits.min) : other.limits.min;
+            }
+        }
+        // Lines 3-6: Find a point q_i that minimizes q_i+1 − q_i.
+        // Replace the bins (q_i, k_i), (q_i+1, k_i+1) by the bin:
+        // (q_i*k_i + q_{i+1}*k_{i+1} / k_i + K_{i+1)}, k_i + k_{i+1})
+        this.compressBins();
+        this.limits = { min, max };
+        // Return a histogram with B bins that represents the set S_1 ∪ S_2, where
+        // S_1 and S_2 are the sets represented by h_1 and h_2, respectively.
+        return this;
+    }
+    combineBins(index) {
+        // Algorithm 1: Update Procedure from Ben-Haim & Tom-Tov (2010) p 851
+        // Line 7: Replace bins...
+        const a = this.bins.get(index); // (q_{i+1}, k_{i+1})
+        const b = this.bins.get(index - 1); // (q_i, k_i)
+        // ... by the bin (q_i*k_i + q_{i+1}*k_{i+1} / k_i + K_{i+1)}, k_i + k_{i+1}).
+        const newBin = new Bin(0);
+        newBin.sum = { sin: a.sum.sin + b.sum.sin, cos: a.sum.cos + b.sum.cos };
+        newBin.count = a.count + b.count;
+        return newBin;
+    }
+    // Reduce number of bins to maxBins, merging nearby bins are necessary.
+    compressBins() {
+        // Algorithm 1: Update Procedure from Ben-Haim & Tom-Tov (2010) p 851
+        while (this.binCount > this.maxBins) {
+            // Since binCount is greater than maxBins, we know we have at least 1 valid bin
+            let maxDist = Infinity;
+            let maxIndex = 0;
+            // Line 6: Find a point q_i that minimizes q_{i+1} - q_i.
+            for (let upperIndex = 0; upperIndex < this.bins.length; upperIndex++) {
+                const currentDist = Math.abs(this.shortestDistance(this.bins.get(upperIndex).center, this.bins.get(upperIndex - 1).center));
+                if (currentDist < maxDist) {
+                    maxDist = currentDist;
+                    maxIndex = upperIndex;
+                }
+            }
+            // Line 7: Replace the bins (q_i, k_i), (q_{i+1}, k_{i+1}) by the bin:
+            //         (q_i*k_i + q_{i+1}*k_{i+1} / k_i + K_{i+1)}, k_i + k_{i+1}).
+            const newBin = this.combineBins(maxIndex);
+            this.bins.set(maxIndex - 1, newBin);
+            this.bins.remove(maxIndex);
+        }
+        return;
+    }
+    // Normalize an arbitrary angle to the interval [-modulo / 2, modulo / 2)
+    normalizeHalf(angle) {
+        const halfScale = this.modulo / 2;
+        const result = (angle + halfScale) % this.modulo - halfScale;
+        return result < 0 ? result + this.modulo : result;
+    }
+}
+exports.CircularHistogram = CircularHistogram;
+(function (CircularHistogram) {
+    class Bin {
+        // Main constructor.
+        constructor(center, count = 1) {
+            // Total count of items contains within the bin.
+            this.count = 0;
+            // Internal quantities needed to tracking center and kappa.
+            this.sum = { sin: 0, cos: 0 };
+            this.sum = { sin: Math.sin(center), cos: Math.cos(center) };
+            this.count = count;
+        }
+        // Mean center of the bin.
+        get center() {
+            const mean = Math.atan2(this.sum.sin, this.sum.cos);
+            return mean < 0 ? mean + Unit.radians : mean;
+        }
+        // Maximum likelihood estimate of the kappa concentration parameter of the bin.
+        get spread() {
+            const length = Math.sqrt(Math.pow(this.sum.sin, 2) + Math.pow(this.sum.cos, 2)) / this.count;
+            return utils_1.Bessel.inverseRatio(length) || 0;
+        }
+    }
+    CircularHistogram.Bin = Bin;
+    let Unit;
+    (function (Unit) {
+        Unit[Unit["radians"] = 2 * Math.PI] = "radians";
+        Unit[Unit["degrees"] = 360] = "degrees";
+        Unit[Unit["secondsOfDay"] = 86400] = "secondsOfDay";
+        Unit[Unit["minutesOfDay"] = 1440] = "minutesOfDay";
+        Unit[Unit["hoursOfDay"] = 24] = "hoursOfDay";
+        Unit[Unit["daysOfWeek"] = 7] = "daysOfWeek";
+        Unit[Unit["daysOfYear"] = 365] = "daysOfYear";
+        Unit[Unit["monthsOfYear"] = 12] = "monthsOfYear";
+    })(Unit = CircularHistogram.Unit || (CircularHistogram.Unit = {}));
+})(CircularHistogram = exports.CircularHistogram || (exports.CircularHistogram = {}));
+var Bin = CircularHistogram.Bin;
+var Unit = CircularHistogram.Unit;
+
+},{"./SortedArray":5,"./utils":6}],4:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const SortedArray_1 = require("./SortedArray");
+const utils_1 = require("./utils");
+class LinearHistogram {
+    // Main constructor
+    constructor(maxBins = 64, bins = []) {
+        // The maximum number of bins to use to approximate the data distribution
+        this.maxBins = 64;
+        // Whether this is a weighted histogram. TODO: Not currently used.
+        this.isWeighted = false;
+        // Whether or not the histogram bins are allowed to dynamically adjust to the data.
+        this.isAdaptive = true;
+        // The total count/number of inserts. h_c = ∑_{i=1}^B m_i) (using notation from paper)
+        this.itemCount = 0;
+        // The observed range of the underlying distribution [min, max]
+        this.limits = { min: undefined, max: undefined };
+        this.maxBins = maxBins;
+        this.bins = new SortedArray_1.default(bins, (a, b) => {
+            return a.center < b.center ? -1 : (a.center > b.center ? 1 : 0);
+        }, false);
+        // Initialize properties external to bins with bin values/info
+        this.bins.forEach((b) => {
+            this.itemCount += b.count;
+            this.limits.min = this.limits.min !== undefined ? Math.min(this.limits.min, b.center) : b.center;
+            this.limits.max = this.limits.max !== undefined ? Math.max(this.limits.max, b.center) : b.center;
+        });
+    }
+    // Compute the (possibly weighted) difference between two bin means.
+    // - Parameters:
+    //   - a A histogram bin.
+    //   - b A histogram bin.
+    //   - weighted Whether to use gap weighting when comparing means.
+    // - Returns: The (possibly weighted) difference between bin means.
+    static diffBins(a, b, useWeight = false) {
+        // Part of Step 6 in Algorithm 1 from Ben-Haim & Tom-Tov (2010) p. 851
+        let diff = Math.pow(b.center - a.center, 2);
+        if (useWeight) {
+            diff *= Math.log(Math.E + Math.min(a.count, b.count));
+        }
+        return diff;
+    }
+    static combineBins(a, b) {
+        // Algorithm 1: Update Procedure from Ben-Haim & Tom-Tov (2010) p 851
+        // Line 7: Replace bins...
+        const newBin = new Bin();
+        newBin.sum = a.sum + b.sum;
+        newBin.count = a.count + b.count;
+        // ... by the bin (q_i*k_i + q_{i+1}*k_{i+1} / k_i + K_{i+1)}, k_i + k_{i+1}).
+        const variance = Math.pow(a.center - b.center, 2) * a.count * b.count / (newBin.count);
+        newBin.spread = a.spread + b.spread + variance;
+        return newBin;
+    }
+    // Get the number of bins.
+    get binCount() {
+        return this.bins.length;
+    }
+    // Get whether the histogram has any bins.
+    get isEmpty() {
+        return this.bins.length < 1;
+    }
+    // Reset the histogram values and bins.
+    reset() {
+        this.itemCount = 0;
+        const compareFunction = this.bins.compareFunction;
+        this.bins = new SortedArray_1.default([], compareFunction, false);
+        this.limits = { min: undefined, max: undefined };
+    }
+    // Get the min observed value.
+    min() {
+        return this.limits.min;
+    }
+    // Get the max observed value.
+    max() {
+        return this.limits.max;
+    }
+    // Get the approximate mean.
+    mean() {
+        if (this.itemCount < 1) {
+            return undefined;
+        }
+        return this.bins.reduce((a, b) => a + b.sum, 0) / this.itemCount;
+    }
+    // Get approximate variance.
+    variance() {
+        if (this.itemCount < 2) {
+            return undefined;
+        }
+        // TODO: We _could_ do this in one pass... but this is easier
+        const mean = this.mean();
+        if (mean !== undefined) {
+            return this.bins.reduce((total, b) => Math.pow(b.center - mean, 2) * b.count + total, 0) / this.itemCount;
+        }
+        return undefined;
+    }
+    // Get approximate standard deviation.
+    standardDeviation() {
+        const variance = this.variance();
+        return variance !== undefined ? Math.sqrt(variance) : undefined;
+    }
+    // Compute an approximate (binned) sample skewness value.
+    sampleSkewness() {
+        if (this.itemCount < 3) {
+            return undefined;
+        }
+        const mean = this.mean();
+        if (mean !== undefined) {
+            const n = this.itemCount;
+            let cubed = 0;
+            let squared = 0;
+            this.bins.forEach((b) => {
+                const diff = b.center - mean;
+                cubed += Math.pow(diff, 3) * b.count;
+                squared += Math.pow(diff, 2) * b.count;
+            });
+            const std = Math.sqrt(squared / (n - 1));
+            const cubedStd = Math.pow(std, 3);
+            return n * cubed / ((n - 1) * (n - 2) * cubedStd);
+        }
+        return undefined;
+    }
+    // Compute an approximate (binned) sample kurtosis value.
+    // Note: This is quite unstable, but provides a decent approximation to excess kurtosis
+    sampleKurtosis() {
+        if (this.itemCount < 4) {
+            return undefined;
+        }
+        const mean = this.mean();
+        if (mean !== undefined) {
+            const n = this.itemCount;
+            let second = 0;
+            let fourth = 0;
+            this.bins.forEach((b) => {
+                const diff = b.center - mean;
+                second += Math.pow(diff, 2) * b.count;
+                fourth += Math.pow(diff, 4) * b.count;
+            });
+            return (n - 1) / ((n - 2) * (n - 3)) * (n * (n + 1) * fourth / Math.pow(second, 2) - 3 * (n - 1));
+        }
+        return undefined;
+    }
+    // Evaluate the approximated empirical probability density function at a given value.
+    // - Description:
+    //   We assume that our underlying density function can be approximated using a Gaussian mixture model. A Gaussian
+    //   mixture model is parameterized by two types of values, the mixture _component weights_ and the component _means_
+    //   and _variances/covariances_. For a Gaussian mixture model with K components, the kth component has a mean of
+    //   μ_k and variance of σ^2_k for the univariate case and a mean of Μ_k and covariance matrix of Σ_k for the
+    //   multivariate case. The mixture component weights are defined as Φ_k for component C_k, with the constraint that
+    //   Σ_{i=1}^K Φ_i = 1 so that the total probability distribution normalizes to 1. If the component weights aren't
+    //   learned, they can be viewed as an a-priori distribution over components such that P(x generated by C_k) = Φ_k.
+    //   If they are instead learned (as in our case), they are the a-posteriori estimates of the component probabilities
+    //   given the data. Our one dimensional model is of the form (in LaTeX notation):
+    //   \begin{align}
+    //                                   p(x) &= \sum_{i=1}^K\phi_i \mathcal{N}(x \;|\; \mu_i, \sigma_i)\\
+    //   \mathcal{N}(x \;|\; \mu_i, \sigma_i) &= \frac{1}{\sigma_i\sqrt{2\pi}} \exp(-\frac{(x-\mu_i)^2}{2\sigma_i^2})\\
+    //                     \sum_{i=1}^K\phi_i &= 1
+    //   \end{align}
+    //   Since we have learned the means, variances, and counts (weights) of multiple bins that approximate the
+    //   underlying distribution, we effectively have all we need to compute our mixture model. Then, for a given input
+    //   `value`, we simply take the sum of the Gaussian density estimates for that value at each bin mean (`center`),
+    //    using the bin's variance estimate (`spread`), weighted by the bin's `count`.
+    // - Reference: https://brilliant.org/wiki/gaussian-mixture-model/
+    density(value) {
+        // For itemCount < maxBins, we treat this as a discrete (rather than continuous) distribution, returning the
+        // probability _mass_ function, rather than _density_ function.
+        if (this.itemCount <= this.maxBins) {
+            const nearest = this.nearestBin(value);
+            if ((nearest) && Math.abs(LinearHistogram.diffBins(nearest, new Bin(value))) < 1e-5) {
+                return nearest.count / this.itemCount;
+            }
+            else {
+                return 0.0;
+            }
+        }
+        return this.bins
+            .filter((a) => a.count > 1 || a.center === value)
+            .map((b) => (b.count / this.itemCount) * utils_1.gaussianDensity(value, b.center, Math.sqrt(b.spread)))
+            .reduce((a, b) => a + b);
+    }
+    median() {
+        if (this.itemCount > this.maxBins) {
+            return this.quantile(0.5);
+        }
+        // Return the 'exact' median when possible
+        const index = Math.floor(this.binCount / 2);
+        const middle = this.bins.get(index);
+        if (this.binCount % 2 === 0) {
+            return LinearHistogram.combineBins(middle, this.bins.get(index - 1)).center;
+        }
+        else {
+            return middle.center;
+        }
+    }
+    quantile(p) {
+        // (A variation on) Algorithm 4: Uniform Procedure from Ben-Haim & Tom-Tov (2010) p 853
+        // Algorithm input requires a Histogram h, and a quantile/percentage p
+        // For percentage p {0, ..., 1}, return a number u with the property that the number of points <= u is:
+        // p * ∑_{i=1}^B m_i (total count of points in histogram)
+        if (this.itemCount < 1 || this.binCount === 0) {
+            return undefined;
+        }
+        if (p <= 0) {
+            return this.min();
+        }
+        else if (p >= 1) {
+            return this.max();
+        }
+        // Step 2: Set s = j/B ∑_{i=1}^B m_i (or in our case, p * ∑_{i=1}^B m_i)
+        const s = this.itemCount * p;
+        // Step 3: Find i such that sum([−∞, p_i ]) < s < sum([−∞, p_i+1 ]).
+        // In other words, find bins that bracket s and interpolate s's cumulative
+        // sum from their cumulative sums's.
+        let loBin = this.minBin();
+        if (!loBin) {
+            return undefined;
+        }
+        let cumn = 0;
+        let lowerCumn = 0;
+        let index = 0;
+        while (lowerCumn < s) {
+            loBin = this.bins.get(index++);
+            lowerCumn = cumn + loBin.count / 2;
+            cumn += loBin.count;
+        }
+        const hiBin = index === this.bins.length ? this.bins.get(index - 1) : this.bins.get(index);
+        const upperCumn = cumn + hiBin.count / 2;
+        // Step 4: Set d to be the difference between s and sum([−∞, p_i]).
+        const d = (lowerCumn - s);
+        // Step 5
+        // Search for u_j such that
+        // d = ((m_i + m_{uj}) / 2) * ((u_j − p_i) / p_{i+1} - p_i)
+        // where
+        // m_{uj} = m_i + ((m_{i+1} − m_i) / (p_{i+1} - p_i))* (u_j − p_i).
+        const a = hiBin.count - loBin.count; // a = m_{i+1} − m_i
+        let z = 0;
+        // NOTE: Unlike in the paper, we handle some edge cases where a == 0,
+        // and/or we can do a simpler interpolation...
+        if (a === 0) {
+            const b = upperCumn - lowerCumn;
+            if (b !== 0) {
+                z = (s - lowerCumn) / b;
+            } // Otherwise, stick with z = 0 (i.e., no interpolation)
+        }
+        else {
+            // substituting z = (u_j − p_i) / (p_{i+1} − p_i)
+            // we obtain a quadratic equation a * z^2 + b* z + c = 0, with...
+            // a as above, and...
+            const b = 2 * loBin.count; // b = 2_m
+            const c = 2 * d; // c = -2_d
+            // z = -b + √(b^2 - 4ac) / 2a
+            z = (-b + Math.sqrt(b * b - 4 * a * c)) / (2 * a);
+        }
+        // Hence set u_j = p_i + (p_{i+1} − p_i)* z, where z is above...
+        return loBin.center + (hiBin.center - loBin.center) * z;
+    }
+    // Get the bin closest to a given input angle.
+    nearestBin(value) {
+        if (this.binCount < 1) {
+            return undefined;
+        }
+        const bin = new Bin(value);
+        const index = this.bins.indexFor(bin);
+        const hiBin = this.bins.get(index);
+        if (index === 0) {
+            return hiBin;
+        }
+        const loBin = this.bins.get(index - 1);
+        if (index === this.bins.length) {
+            return loBin;
+        }
+        if (Math.abs(LinearHistogram.diffBins(hiBin, bin)) < Math.abs(LinearHistogram.diffBins(loBin, bin))) {
+            return hiBin;
+        }
+        else {
+            return loBin;
+        }
+    }
+    // Get the bin with the largest count.
+    largestBin() {
+        if (this.itemCount < 1) {
+            return undefined;
+        }
+        return this.bins.reduce((a, b) => (a.count > b.count) ? a : b, new Bin(0, -1));
+    }
+    // Get the bin with the smallest center.
+    maxBin() {
+        if (this.itemCount < 1) {
+            return undefined;
+        }
+        return this.bins.get(this.bins.length - 1);
+    }
+    // Get the bin with the largest center.
+    minBin() {
+        if (this.itemCount < 1) {
+            return undefined;
+        }
+        return this.bins.get(0);
+    }
+    // Estimate the (fractional) number of items between two angular end-points.
+    countItems(start, stop) {
+        if (this.itemCount < 1) {
+            return 0;
+        }
+        // (A variation on) Algorithm 3: Sum Procedure from Ben-Haim & Tom-Tov (2010) p 852
+        // Algorithm input requires a histogram h (self), and two points b_i and b_z such that p_1 < b_i < b_z < p_B, and
+        // returns the estimated number of points in the interval [b_i, b_z].
+        const max = this.max();
+        const end = stop !== undefined ? stop : (max !== undefined ? max : start);
+        const lower = start < end ? start : end;
+        const upper = end > lower ? end : start;
+        if (this.binCount < 2) {
+            return this.itemCount;
+        }
+        return this.cumulativeCount(upper) - this.cumulativeCount(lower);
+    }
+    cumulativeCount(stop) {
+        if (this.itemCount < 1) {
+            return 0;
+        }
+        // (A variation on) Algorithm 3: Sum Procedure from Ben-Haim & Tom-Tov (2010) p 852
+        // Algorithm input requires a histogram h (self), and a point b such that p < b < p_B, and
+        // returns the estimated number of points in the interval (-∞, b].
+        // Short-circuit for basic queries
+        const max = this.max();
+        const min = this.min();
+        if (stop >= (max !== undefined ? max : -Infinity)) {
+            return this.itemCount;
+        }
+        else if (stop <= (min !== undefined ? min : +Infinity)) {
+            return 0;
+        }
+        // Steps 3-6: s = ∑_{j=i-1}^0 m_j + m_i/2
+        const count = this.bins
+            .filter((b) => b.center <= stop)
+            .reduce((a, b) => a + b.count, 0);
+        if (this.itemCount <= this.maxBins) {
+            return count;
+        }
+        // Step 1: Find i such that p_i < b < p_{i+1}
+        const bin = new Bin(stop); // Create 'fake' bin
+        const index = this.bins.indexFor(bin);
+        const hiBin = index === this.bins.length ? this.bins.get(index - 1) : this.bins.get(index);
+        if (hiBin.center === stop) {
+            return count;
+        }
+        const loBin = index === 0 ? this.bins.get(index) : this.bins.get(index - 1);
+        // Step 2: Set s = ((m_i + m_b) / 2) * ((b − p_i) / (p_{i+1} − p_i))
+        // where m_b = m_i + (m_{i+1} - m_i) / (p_{i+1} - p_i) * (b − p_i).
+        const pDiff = hiBin.center - loBin.center;
+        const bDiff = stop - loBin.center;
+        // TODO: I don't think this is possible given how we compute the index
+        // if (bDiff === 0) {
+        //   return count - loBin.count / 2
+        // }
+        const mDiff = hiBin.count - loBin.count;
+        const mb = loBin.count + (mDiff / pDiff) * bDiff;
+        const s = (loBin === this.minBin()) ? loBin.count / 2 : (count - loBin.count);
+        return s + ((loBin.count + mb) / 2) * (bDiff / pDiff);
+    }
+    pushFrom(items) {
+        for (const item of items) {
+            this.push(item, 1);
+        }
+        return this;
+    }
+    // Insert a single data value into the histogram with the given count
+    //
+    // - Parameters:
+    //   - item: The input angle.
+    //   - count: The weight of the input item. This is 1 by default.
+    push(item, count = 1) {
+        // Algorithm 1: Update Procedure from Ben-Haim & Tom-Tov (2010) p 851.
+        // Algorithm input requires a histogram h (self), and a point p (item).
+        // Unlike in the paper, we allow for (positive) integer counts.
+        const min = this.limits.min;
+        const max = this.limits.max;
+        this.limits.min = min !== undefined ? Math.min(min, item) : item;
+        this.limits.max = max !== undefined ? Math.max(max, item) : item;
+        // Lines 1-3: If p = p_i for some i then m_i += 1
+        //            We ignore this step in favor of automatically merging any zero distance bin pairs in a later step
+        // Lines 4-5: Add the bin (p, 1) to the histogram, resulting in a histogram of B+1 bins h ∪ {(p, 1)}
+        //            Sort the sequence p_1, ..., p_{B+1}. In our case, bins is a sorted array, so sorting is implicit.
+        const bin = new Bin(item, count);
+        if (!this.isAdaptive || this.bins.includes(bin)) {
+            // Simply find the neatest bin and add this item's count/weight.
+            const nearBin = this.nearestBin(item);
+            if (nearBin !== undefined) {
+                nearBin.count += count;
+                nearBin.sum += item;
+            }
+        }
+        else {
+            this.bins.push(bin);
+            // Lines 6-7: Find a point q_i that minimizes q_{i+1} - q_i. Replace the bins (q, ki), (qi+1, ki+1) with new bin.
+            this.compressBins();
+        }
+        this.itemCount += count;
+        return this;
+    }
+    // Merge/union histograms to produce a single output histogram.
+    merge(...others) {
+        // Algorithm 2: Merge Procedure from Ben-Haim & Tom-Tov (2010) p 852.
+        // Algorithm input requires two histograms (lhs and rhs) (h_1, h_2) with matching maxBins.
+        // Lines 1-2: Add all bins from h_2 to h_1 and sort the sequence
+        let max = this.limits.max;
+        let min = this.limits.min;
+        for (const other of others) {
+            const array = Array.from(this.bins).concat(Array.from(other.bins));
+            this.bins = new SortedArray_1.default(array, this.bins.compareFunction, false);
+            this.itemCount += other.itemCount;
+            if (other.limits.max !== undefined) {
+                max = max !== undefined ? Math.max(max, other.limits.max) : other.limits.max;
+            }
+            if (other.limits.min !== undefined) {
+                min = min !== undefined ? Math.min(min, other.limits.min) : other.limits.min;
+            }
+        }
+        // Lines 3-6: Find a point q_i that minimizes q_i+1 − q_i.
+        // Replace the bins (q_i, k_i), (q_i+1, k_i+1) by the bin:
+        // (q_i*k_i + q_{i+1}*k_{i+1} / k_i + K_{i+1)}, k_i + k_{i+1})
+        this.compressBins();
+        this.limits = { min, max };
+        // Return a histogram with B bins that represents the set S_1 ∪ S_2, where
+        // S_1 and S_2 are the sets represented by h_1 and h_2, respectively.
+        return this;
+    }
+    // Reduce number of bins to maxBins, merging nearby bins are necessary.
+    compressBins() {
+        // Algorithm 1: Update Procedure from Ben-Haim & Tom-Tov (2010) p 851
+        while (this.binCount > this.maxBins) {
+            // Since binCount is greater than maxBins, we know we have at least 1 valid bin
+            let maxDist = Infinity;
+            let maxIndex = 0;
+            const iterator = this.bins.entries();
+            let lower = iterator.next().value;
+            // Line 6: Find a point q_i that minimizes q_{i+1} - q_i.
+            for (const upper of iterator) {
+                const currentDist = Math.abs(LinearHistogram.diffBins(upper[1], lower[1], this.isWeighted));
+                if (currentDist < maxDist) {
+                    maxDist = currentDist;
+                    maxIndex = upper[0];
+                }
+                lower = upper;
+            }
+            // Line 7: Replace the bins (q_i, k_i), (q_{i+1}, k_{i+1}) by the bin:
+            //         (q_i*k_i + q_{i+1}*k_{i+1} / k_i + K_{i+1)}, k_i + k_{i+1}).
+            const newBin = LinearHistogram.combineBins(this.bins.get(maxIndex), this.bins.get(maxIndex - 1));
+            // Careful with order of operations here, we _have_ to remove the higher bin first
+            this.bins.set(maxIndex - 1, newBin);
+            this.bins.remove(maxIndex);
+        }
+        return;
+    }
+}
+exports.LinearHistogram = LinearHistogram;
+(function (LinearHistogram) {
+    class Bin {
+        // Main constructor.
+        constructor(center = NaN, count = 1) {
+            // The total sum of squared deviations from the mean.
+            // This is essentially a recursive residual metric, and is not _really_ an approximation.
+            this.spread = 0;
+            // Total count of items contains within the bin.
+            this.count = 0;
+            // Internal sum needed for tracking center and sigma.
+            this.sum = 0;
+            this.sum = center * count;
+            this.count = count;
+        }
+        // Mean center of the bin.
+        get center() {
+            return this.sum / this.count;
+        }
+    }
+    LinearHistogram.Bin = Bin;
+})(LinearHistogram = exports.LinearHistogram || (exports.LinearHistogram = {}));
+var Bin = LinearHistogram.Bin;
+
+},{"./SortedArray":5,"./utils":6}],5:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+class SortedArray {
+    constructor(array = [], compareFunction = SortedArray.defaultCompare, wrap = true) {
+        this.compareFunction = SortedArray.defaultCompare;
+        this.data = array;
+        this.data.sort(compareFunction);
+        this.compareFunction = compareFunction;
+        this.isWrapping = wrap;
+    }
+    static defaultCompare(a, b) {
+        return a < b ? -1 : (a > b ? 1 : 0);
+    }
+    get length() {
+        return this.data.length;
+    }
+    get(index) {
+        return this.data[this.wrapIndex(index)];
+    }
+    set(index, value) {
+        this.data[this.wrapIndex(index)] = value;
+    }
+    // public slice(begin?: number, end?: number): SortedArray<T> {
+    //   return new SortedArray(this.data.slice(begin ? begin : 0, end ? end : this.data.length), this.compareFunction)
+    // }
+    [Symbol.iterator]() {
+        return this.data[Symbol.iterator]();
+    }
+    entries() {
+        return this.data.entries();
+    }
+    // public values(): IterableIterator<T> {
+    //   return this.data.values()
+    // }
+    //
+    // public keys(): IterableIterator<number> {
+    //   return this.data.keys()
+    // }
+    reduce(callback, initialValue) {
+        if (initialValue !== undefined) {
+            return this.data.reduce(callback, initialValue);
+        }
+        else {
+            return this.data.reduce(callback);
+        }
+    }
+    map(callback, thisArg) {
+        return this.data.map(callback, thisArg);
+    }
+    forEach(callback, thisArg) {
+        return this.data.forEach(callback, thisArg);
+    }
+    filter(callback, thisArg) {
+        return new SortedArray(this.data.filter(callback, thisArg), this.compareFunction, true);
+    }
+    remove(index) {
+        const result = this.data.splice(index, 1);
+        this.data.sort(this.compareFunction);
+        return result[0];
+    }
+    indexFor(item) {
+        if (this.length < 1) {
+            return this.length;
+        }
+        let left = 0;
+        let right = this.length - 1;
+        while (left <= right) {
+            const mid = left + Math.floor((right - left) / 2);
+            const candidate = this.data[mid];
+            const c = this.compareFunction(candidate, item);
+            if (c < 0) {
+                left = mid + 1;
+            }
+            else if (c > 0) {
+                right = mid - 1;
+            }
+            else {
+                return mid;
+            }
+        }
+        return left; // Not found, return insertion index
+    }
+    push(item) {
+        let top = this.data.push(item) - 1;
+        while (top) {
+            if (this.compareFunction(item, this.data[top - 1]) > 0) {
+                break;
+            }
+            this.data[top] = this.data[top - 1];
+            this.data[top - 1] = item;
+            top--;
+        }
+        return this.length;
+    }
+    includes(searchElement) {
+        return this.equalTo(searchElement) > -1;
+    }
+    equalTo(item) {
+        const i = this.indexFor(item);
+        if (this.data[i]) {
+            return this.compareFunction(this.data[i], item) === 0 ? i : -1;
+        }
+        return -1;
+    }
+    wrapIndex(index, wrap = true) {
+        if (wrap && this.isWrapping && this.length > 0) {
+            if (index < 0) {
+                return this.wrapIndex(this.length + index, true);
+            }
+            else if (index >= this.length && this.length !== 0) {
+                return this.wrapIndex(index - this.length, true);
+            }
+        }
+        return index;
+    }
+}
+exports.default = SortedArray;
+
+},{}],6:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+// A namespace with lower level functions for computing Bessel functions
+var Bessel;
+(function (Bessel) {
+    // Modified Bessel function (I_0(x)) of the first kind of order 0
+    function I0(x, exponential = true) {
+        // The Bessel methods here use an approximating polynomial and evaluate it using Horner's method
+        function horner(array, value) {
+            return array.reduce((a, b) => value * a + b);
+        }
+        const b0_a = [1.0, 3.5156229, 3.0899424, 1.2067492, 0.2659732, 0.360768e-1, 0.45813e-2].reverse();
+        const b0_b = [0.39894228, 0.1328592e-1, 0.225319e-2, -0.157565e-2, 0.916281e-2,
+            -0.2057706e-1, 0.2635537e-1, -0.1647633e-1, 0.392377e-2].reverse();
+        if (x <= 3.75) {
+            return (exponential ? Math.exp(-x) : 1.0) * horner(b0_a, x * x / (3.75 * 3.75));
+        }
+        else if (x >= 710) {
+            return 1.0 / Math.sqrt(2.0 * Math.PI * x);
+        }
+        else {
+            const value = Math.exp(Math.abs(x)) / Math.sqrt(Math.abs(x)) * horner(b0_b, 3.75 / Math.abs(x));
+            return (exponential ? Math.exp(-x) : 1.0) * value;
+        }
+    }
+    Bessel.I0 = I0;
+    // Inverse function of the ratio of the first and zeroth order Bessel functions of the first kind.
+    // Used to compute approximation to ML estimate of concentration parameter (kappa) of von Mises distribution.
+    // TODO: Replace with version with more liberal license?
+    function inverseRatio(x) {
+        if (x === undefined) {
+            return x;
+        }
+        if (x < 0 || x > 1) {
+            throw Error("x must be in the interval between 0 and 1.");
+        }
+        if (x < 0.53) {
+            return 2.0 * x + Math.pow(x, 3) + (5.0 * Math.pow(x, 5)) / 6.0;
+        }
+        else if (x < 0.85) {
+            return -0.4 + 1.39 * x + 0.43 / (1.0 - x);
+        }
+        else {
+            return 1.0 / (Math.pow(x, 3) - 4.0 * Math.pow(x, 2) + 3.0 * x);
+        }
+    }
+    Bessel.inverseRatio = inverseRatio;
+})(Bessel = exports.Bessel || (exports.Bessel = {}));
+function vonMisesDensity(x, mu, kappa, scale = 1.0) {
+    if (kappa === 0) {
+        return scale / (2 * Math.PI);
+    }
+    else if (kappa < 1e5) {
+        return scale / (2.0 * Math.PI * Bessel.I0(kappa, true)) * Math.pow(Math.exp(Math.cos(x - mu) - 1), kappa);
+    }
+    return ((x - mu) % (2.0 * Math.PI)) === 0 ? Infinity : 0;
+}
+exports.vonMisesDensity = vonMisesDensity;
+function gaussianDensity(x, mu, sigma) {
+    if (2 * sigma === 0) {
+        return Infinity;
+    }
+    const exponent = -Math.pow(x - mu, 2) / (2 * sigma);
+    const raised = Math.exp(exponent);
+    const reciprocal = 1 / Math.sqrt(2 * Math.PI * sigma);
+    return reciprocal * raised;
+}
+exports.gaussianDensity = gaussianDensity;
+// export function welchTest(a: HistogramBin, b: HistogramBin): {stat: number, prob: number} {
+//   const t = (a.center - b.center) / Math.sqrt((a.spread / a.count) + (b.spread / b.count))
+//   const lhs = Math.pow(a.spread, 2) / (Math.pow(a.count, 2) * (a.count - 1))
+//   const rhs = Math.pow(b.spread, 2) / (Math.pow(b.count, 2) * (b.count - 1))
+//   const nu = Math.pow((a.spread / a.count) + (b.spread / b.count), 2) / (lhs + rhs)
+//
+//   return {stat: t, prob: _subtprob(nu, Math.abs(t)) * 2}
+//
+// }
+//
+// function _subtprob($n: number, $x: number): number {
+//   let $a: number
+//   let $b: number
+//   const $w = Math.atan2($x / Math.sqrt($n), 1)
+//   const $z = Math.pow(Math.cos($w), 2)
+//   let $y = 1
+//   for (let $i = $n - 2; $i >= 2; $i -= 2) {
+//     $y = 1 + ($i - 1) / $i * $z * $y
+//   }
+//   if ($n % 2 === 0) {
+//     $a = Math.sin($w) / 2
+//     $b = 0.5
+//   } else {
+//     $a = ($n === 1) ? 0 : Math.sin($w) * Math.cos($w) / Math.PI
+//     $b = 0.5 + $w / Math.PI
+//   }
+//   return Math.max(0, 1 - $b - $a * $y)
+// }
+
+},{}],7:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+var Cycle_1 = require("./src/Cycle");
+exports.Cycle = Cycle_1.Cycle;
+var Cycles = require("./src/Cycles");
+exports.Cycles = Cycles;
+
+},{"./src/Cycle":8,"./src/Cycles":9}],8:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+var uuid = require("uuid");
+var luxon_1 = require("luxon");
+var CycleAdditionStatus;
+(function (CycleAdditionStatus) {
+    CycleAdditionStatus[CycleAdditionStatus["success"] = 0] = "success";
+    CycleAdditionStatus[CycleAdditionStatus["broken"] = 1] = "broken";
+    CycleAdditionStatus[CycleAdditionStatus["complete"] = 2] = "complete";
+})(CycleAdditionStatus = exports.CycleAdditionStatus || (exports.CycleAdditionStatus = {}));
+var Cycle = /** @class */ (function () {
+    function Cycle(state, timestamp, initialAssociation) {
+        this.initialAssociation = initialAssociation;
+        this.id = uuid();
+        this.observations = 1;
+        this.ends = [];
+        this.starts = [];
+        this.states = [state];
+        this.timestamp = timestamp;
+        this.hash = this.getHash();
+    }
+    Cycle.prototype.addState = function (from, to, fromEnd, toStart) {
+        if (this.finalState() === from) {
+            var endOffset = this.ends.length === 0 ? 0 : this.ends[this.ends.length - 1];
+            this.ends.push(this.getEpoch(fromEnd) - (this.getEpoch(this.timestamp) + endOffset));
+            var startOffset = this.starts.length === 0 ? 0 : this.starts[this.starts.length - 1];
+            this.starts.push(this.getEpoch(toStart) - (this.getEpoch(this.timestamp) + startOffset));
+            this.states.push(to);
+            if (this.complete()) {
+                this.hash = this.getHash();
+                return CycleAdditionStatus.complete;
+            }
+            else {
+                return CycleAdditionStatus.success;
+            }
+        }
+        else {
+            return CycleAdditionStatus.broken;
+        }
+    };
+    Cycle.prototype.contains = function (state) {
+        return this.states.indexOf(state) > -1 || this.initialAssociation === state;
+    };
+    Cycle.prototype.complete = function () {
+        return this.states.length > 0
+            && this.initialAssociation !== undefined
+            && this.states[this.states.length - 1] === this.initialAssociation;
+    };
+    Cycle.prototype.clone = function () {
+        var c = new Cycle(this.states[0], this.timestamp, this.initialAssociation);
+        c.id = this.id;
+        c.observations = this.observations;
+        c.ends = [];
+        for (var i = 0; i < this.ends.length; i++) {
+            c.ends[i] = this.ends[i];
+        }
+        c.starts = [];
+        for (var i = 0; i < this.starts.length; i++) {
+            c.starts[i] = this.starts[i];
+        }
+        c.states = [];
+        for (var i = 0; i < this.states.length; i++) {
+            c.states[i] = this.states[i];
+        }
+        c.timestamp = this.timestamp;
+        c.hash = this.hash;
+        return c;
+    };
+    Cycle.prototype.finalState = function () {
+        if (this.states.length > 0) {
+            return this.states[this.states.length - 1];
+        }
+    };
+    Cycle.prototype.merge = function (parent, child) {
+        var indicies = this.states.map(function (s, idx) {
+            if (s === child) {
+                return idx;
+            }
+            else {
+                return -1;
+            }
+        })
+            .filter(function (s) { return s > -1; }) // only child matches
+            .sort(function (a, b) { return b - a; }); // ascending order
+        for (var _i = 0, indicies_1 = indicies; _i < indicies_1.length; _i++) {
+            var i = indicies_1[_i];
+            this.states[i] = parent;
+        }
+        if (indicies.length > 0) {
+            this.deduplicate();
+        }
+        if (parent === this.initialAssociation || child === this.initialAssociation) {
+            this.initialAssociation = parent;
+            var returned = void 0;
+            for (var i = 1; i < this.states.length - 1; i++) {
+                if (this.states[i] === this.initialAssociation) {
+                    returned = i;
+                    break;
+                }
+            }
+            if (returned !== undefined) {
+                this.states.length = returned + 1;
+                this.ends.length = returned;
+                this.starts.length = returned;
+            }
+        }
+        this.hash = this.getHash();
+        if ((this.complete() === true && this.states.length <= 2) ||
+            (this.complete() === false && this.states.length <= 1)) {
+            return CycleAdditionStatus.broken;
+        }
+        if (this.complete()) {
+            return CycleAdditionStatus.complete;
+        }
+        return CycleAdditionStatus.success;
+    };
+    Cycle.prototype.remove = function (association) {
+        var indicies = this.states.map(function (s, idx) {
+            if (s === association) {
+                return idx;
+            }
+            else {
+                return -1;
+            }
+        })
+            .filter(function (s) { return s > -1; }) // only matches
+            .sort(function (a, b) { return b - a; }); // ascending order
+        if (indicies.length > 0) {
+            for (var _i = 0, indicies_2 = indicies; _i < indicies_2.length; _i++) {
+                var i = indicies_2[_i];
+                this.states.splice(i, 1);
+                this.ends.splice(i, 1);
+                this.starts.splice(i - 1, 1);
+            }
+            this.deduplicate();
+        }
+        this.hash = this.getHash();
+        if (association === this.initialAssociation ||
+            (this.complete() === true && this.states.length <= 2) ||
+            (this.complete() === false && this.states.length <= 1)) {
+            return CycleAdditionStatus.broken;
+        }
+        else if (this.complete()) {
+            return CycleAdditionStatus.complete;
+        }
+        return CycleAdditionStatus.success;
+    };
+    /**
+     * Returns the number of stops left from the from state to initialAssociation
+     * @param {string} from
+     * @returns {number[]}
+     */
+    Cycle.prototype.stopsLeft = function (from) {
+        if (!(this.contains(from))) {
+            return;
+        }
+        if (this.states[0] === from) {
+            return;
+        }
+        var positions = [];
+        for (var i = 0; i < this.states.length; i++) {
+            if (this.states[i] === from) {
+                positions.push(this.states.length - i - 1);
+            }
+        }
+        return positions;
+    };
+    /**
+     * Returns the amount of time in the cycle after starting the from state
+     * @param {string} from
+     * @returns {number[]}
+     */
+    Cycle.prototype.timeAfter = function (from) {
+        if (!(this.contains(from))) {
+            return;
+        }
+        if (this.states[0] === from) {
+            return;
+        }
+        var final = this.starts[this.starts.length - 1];
+        var remainders = [];
+        for (var i = 0; i < this.states.length; i++) {
+            if (this.states[i] === from) {
+                remainders.push(final - this.starts[i]);
+            }
+        }
+        return remainders;
+    };
+    Cycle.prototype.getEpoch = function (iso) {
+        return luxon_1.DateTime.fromISO(iso).valueOf();
+    };
+    Cycle.prototype.deduplicate = function () {
+        var last;
+        var indicies = this.states.map(function (s, idx) {
+            if (s === last) {
+                last = s;
+                return idx;
+            }
+            else {
+                last = s;
+                return -1;
+            }
+        })
+            .filter(function (s) { return s > -1; }) // only child matches
+            .sort(function (a, b) { return b - a; }); // ascending order
+        if (indicies.length > 0) {
+            for (var _i = 0, indicies_3 = indicies; _i < indicies_3.length; _i++) {
+                var i = indicies_3[_i];
+                this.states.splice(i, 1);
+                this.ends.splice(i, 1);
+                this.starts.splice(i - 1, 1);
+            }
+        }
+    };
+    Cycle.prototype.getHash = function () {
+        /* tslint:disable:no-bitwise*/
+        var str = this.states.join("");
+        var hash1 = (5381 << 16) + 5381;
+        var hash2 = hash1;
+        var hashPos = 0;
+        while (hashPos < str.length) {
+            hash1 = ((hash1 << 5) + hash1 + (hash1 >> 27)) ^ str.charCodeAt(hashPos);
+            if (hashPos === str.length - 1) {
+                break;
+            }
+            hash2 = ((hash2 << 5) + hash2 + (hash2 >> 27)) ^ str.charCodeAt(hashPos + 1);
+            hashPos += 2;
+        }
+        return hash1 + (hash2 * 1566083941);
+        /* tslint:enable:no-bitwise*/
+    };
+    return Cycle;
+}());
+exports.Cycle = Cycle;
+
+},{"luxon":51,"uuid":58}],9:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+var Cycle_1 = require("./Cycle");
+var luxon_1 = require("luxon");
+var Manager = /** @class */ (function () {
+    function Manager(cycles, working) {
+        this.cycles = cycles;
+        this.working = working;
+    }
+    Manager.prototype.add = function (from, to, fromEnd, toStart) {
+        if (this.working === undefined) {
+            this.newWorkingCycle(from, to, fromEnd, toStart);
+        }
+        else {
+            switch (this.working.addState(from, to, fromEnd, toStart)) {
+                case Cycle_1.CycleAdditionStatus.broken:
+                    this.working = undefined;
+                    this.newWorkingCycle(from, to, fromEnd, toStart);
+                    break;
+                case Cycle_1.CycleAdditionStatus.complete:
+                    // if we don't currently know the initialAssociation for Cycles, just keep the cycle as working
+                    if (this.initialAssociation === undefined) {
+                        break;
+                    }
+                    // If our working cycle doesn't start for some reason at the initialAssociation, drop it.
+                    if (this.working.initialAssociation !== this.initialAssociation) {
+                        this.working = undefined;
+                        break;
+                    }
+                    var existing = this.get(this.working.hash);
+                    if (existing !== undefined) {
+                        // TODO: emit new cycle increment event
+                        existing.observations += 1;
+                        existing.starts = this.working.starts.slice();
+                        existing.ends = this.working.ends.slice();
+                        existing.timestamp = this.working.timestamp;
+                    }
+                    else {
+                        this.cycles.push(this.working.clone());
+                    }
+                    this.working = undefined;
+                    break;
+                case Cycle_1.CycleAdditionStatus.success:
+                    break;
+            }
+        }
+    };
+    /**
+     * Filters out any old cycles that are linked to a home other than the current home
+     * @returns {Cycle[]}
+     */
+    Manager.prototype.getCurrentCycles = function () {
+        var _this = this;
+        return this.cycles.filter(function (c) { return c.initialAssociation === _this.initialAssociation; });
+    };
+    Manager.prototype.merge = function (parent, child) {
+        // Find all cases where a cycle contains the child state
+        var mergables = this.cycles.filter(function (c) { return c.contains(child); });
+        for (var _i = 0, mergables_1 = mergables; _i < mergables_1.length; _i++) {
+            var cycle = mergables_1[_i];
+            // Merge the state in this cycle
+            // If the Merge returns a broken cycle (e.g. a cycle with a single state), drop it
+            if (cycle.merge(parent, child) === Cycle_1.CycleAdditionStatus.broken) {
+                this.cycles.splice(this.cycles.indexOf(cycle), 1);
+            }
+        }
+        if (this.working !== undefined && this.working.contains(child)) {
+            // Merge the child state in our working cycle
+            switch (this.working.merge(parent, child)) {
+                // if the merge causes the cycle to be complete, store it of to .cycles
+                case Cycle_1.CycleAdditionStatus.complete:
+                    this.cycles.push(this.working.clone());
+                    this.working = undefined;
+                    break;
+                // if the merge causes it to be broken, (mostly single state cycle) drop it
+                case Cycle_1.CycleAdditionStatus.broken:
+                    this.working = undefined;
+                    break;
+            }
+        }
+        if (child === this.initialAssociation) {
+            // no need to use the setInitialAssociation method here, since merges are handled above
+            this.initialAssociation = parent;
+        }
+    };
+    /**
+     * Removes an association from any cycle that contains it.
+     * May trigger removals and merges of Cycles
+     * @param {string} association
+     */
+    Manager.prototype.remove = function (association) {
+        // check main cycles
+        var removable = this.cycles.filter(function (c) { return c.contains(association); });
+        for (var _i = 0, removable_1 = removable; _i < removable_1.length; _i++) {
+            var cycle = removable_1[_i];
+            if (cycle.remove(association) === Cycle_1.CycleAdditionStatus.broken) {
+                this.cycles.splice(this.cycles.indexOf(cycle), 1);
+            }
+        }
+        if (this.working !== undefined && this.working.contains(association)) {
+            // Merge the child state in our working cycle
+            switch (this.working.remove(association)) {
+                // if the merge causes the cycle to be complete, store it of to .cycles
+                case Cycle_1.CycleAdditionStatus.complete:
+                    this.cycles.push(this.working.clone());
+                    this.working = undefined;
+                    break;
+                // if the merge causes it to be broken, (mostly single state cycle) drop it
+                case Cycle_1.CycleAdditionStatus.broken:
+                    this.working = undefined;
+                    break;
+            }
+        }
+    };
+    Manager.prototype.setInitialAssociation = function (state) {
+        // update our global initial
+        this.initialAssociation = state;
+        // Update our working cycle
+        if (this.working !== undefined && this.working.initialAssociation !== state) {
+            // if we already have seen the initial state, let's shift the cycle up to that point
+            if (this.working.states.indexOf(this.initialAssociation) < 0) {
+                // just drop the old one
+                this.working = undefined;
+            }
+            else {
+                // copy the old object
+                var workingCopy = this.working.clone();
+                this.working = undefined;
+                // just start building new cycles from our stored sequence of events.
+                for (var i = 0; i < workingCopy.states.length - 1; i++) {
+                    // There is always one less start,end than there are states.
+                    var from = workingCopy.states[i];
+                    var to = workingCopy.states[i + 1];
+                    var newStart = workingCopy.getEpoch(workingCopy.timestamp) + workingCopy.starts[i];
+                    var start = luxon_1.DateTime.fromMillis(newStart).toISO();
+                    var newEnd = workingCopy.getEpoch(workingCopy.timestamp) + workingCopy.ends[i];
+                    var end = luxon_1.DateTime.fromMillis(newEnd).toISO();
+                    this.add(from, to, end, start);
+                }
+            }
+        }
+    };
+    Manager.prototype.get = function (byHash) {
+        return this.cycles.filter(function (c) { return c.hash === byHash; })[0];
+    };
+    Manager.prototype.newWorkingCycle = function (from, to, fromEnd, toStart) {
+        // only start a new working cycle if we are at our known initial state or we don't know any initial state yet.
+        if (this.initialAssociation === undefined || this.initialAssociation === from) {
+            var cycle = new Cycle_1.Cycle(from, fromEnd, this.initialAssociation);
+            cycle.addState(from, to, fromEnd, toStart);
+            this.working = cycle;
+        }
+    };
+    return Manager;
+}());
+exports.Manager = Manager;
+
+},{"./Cycle":8,"luxon":51}],10:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const GPS = require("./src/GPS");
+exports.GPS = GPS;
+const WiFi = require("./src/WiFi");
+exports.WiFi = WiFi;
+const Motion = require("./src/Motion");
+exports.Motion = Motion;
+const VisitAction_1 = require("./src/VisitAction");
+exports.VisitAction = VisitAction_1.VisitAction;
+const StateManager_1 = require("./src/StateManager");
+exports.State = StateManager_1.State;
+exports.StateType = StateManager_1.StateType;
+exports.PlaceState = StateManager_1.PlaceState;
+exports.TripState = StateManager_1.TripState;
+exports.UnknownState = StateManager_1.UnknownState;
+const DwellSummary_1 = require("./src/DwellSummary");
+exports.DwellSummary = DwellSummary_1.default;
+const TripSummary_1 = require("./src/TripSummary");
+exports.TripSummary = TripSummary_1.default;
+
+},{"./src/DwellSummary":11,"./src/GPS":12,"./src/Motion":13,"./src/StateManager":14,"./src/TripSummary":16,"./src/VisitAction":17,"./src/WiFi":18}],11:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const rug = require("@textile/rug");
+const Summary_1 = require("./Summary");
+class DwellSummary extends Summary_1.default {
+    static fromJSON(json) {
+        if (!json) {
+            return;
+        }
+        try {
+            return new DwellSummary(json.start, json.end, json.place);
+        }
+        catch (error) {
+            rug.log(error.toString(), "Error parsing DwellSummary");
+        }
+    }
+    constructor(start, end, place) {
+        super(start, end);
+        this.place = place;
+    }
+}
+exports.default = DwellSummary;
+
+},{"./Summary":15,"@textile/rug":21}],12:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const geo = require("geolib");
+const rug = require("@textile/rug");
+const DwellSummary_1 = require("./DwellSummary");
+const TripSummary_1 = require("./TripSummary");
+const VisitAction_1 = require("./VisitAction");
+const Motion_1 = require("./Motion");
+const StateManager_1 = require("./StateManager");
+const luxon_1 = require("luxon");
+class Manager extends StateManager_1.StateManager {
+    constructor() {
+        super(...arguments);
+        this.type = "gps";
+    }
+    static fromJSON(json) {
+        try {
+            return StateManager_1.StateManager._fromJSON(Manager, json);
+        }
+        catch (error) {
+            rug.log(error.toString(), "Error parsing GPS.Manager");
+            return new Manager();
+        }
+    }
+    add(event, place) {
+        switch (event.action.type) {
+            case VisitAction_1.VisitAction.Type.arrive:
+                // If we're already at a place and it's the same as the new arrival, ignore the new arrival
+                if (this.state instanceof StateManager_1.PlaceState && this.state.at === place) {
+                    return false;
+                }
+                if (!event.action.arrivalTime) {
+                    return false;
+                }
+                // If we were on a trip, create a trip summary
+                if (this.state instanceof StateManager_1.TripState) {
+                    // Add arrival point to route
+                    const arrival = {
+                        timestamp: event.action.arrivalTime,
+                        location: event.location,
+                    };
+                    this.updateTrip(arrival);
+                    const tripSummary = new TripSummary_1.default(this.state.started, event.action.arrivalTime, this.state.from, place, this.state.dwellSummary, this.state.distance, Motion_1.ActivityRecord.primaryMode(this.state.activityRecords || []));
+                    // Update current state to "place" w/ summary
+                    this.state = new StateManager_1.PlaceState(event.action.arrivalTime, place, tripSummary);
+                    // Publish trip summary
+                    this.publish("trips.gps.summary", tripSummary);
+                    break;
+                }
+                // Update current state to "place"
+                this.state = new StateManager_1.PlaceState(event.action.arrivalTime, place);
+                break;
+            case VisitAction_1.VisitAction.Type.depart:
+                // If we somehow get another departure for a trip we're already on, ignore the new departure
+                if (this.state instanceof StateManager_1.TripState && this.state.from === place) {
+                    return false;
+                }
+                if (!event.action.departureTime) {
+                    return false;
+                }
+                // Create an origin for the trip
+                const departure = {
+                    timestamp: event.action.departureTime,
+                    location: event.location,
+                };
+                // If we were dwelling and our departure is from the same place as we were dwelling, create a dwell summary
+                if (this.state instanceof StateManager_1.PlaceState && this.state.at === place) {
+                    const dwellSummary = new DwellSummary_1.default(this.state.started, event.action.departureTime, this.state.at);
+                    // Update current state to "trip" w/ summary
+                    this.state = new StateManager_1.TripState(event.action.departureTime, place, dwellSummary, [departure], 0, []);
+                    // Publish dwell summary
+                    this.publish("places.gps.summary", dwellSummary);
+                    break;
+                }
+                // Update current state to "trip"
+                this.state = new StateManager_1.TripState(event.action.departureTime, place, undefined, [departure], 0, []);
+                break;
+        }
+        this.publishChange();
+        return true;
+    }
+    updateTrip(point, activityRecords) {
+        // Only in trip state
+        if (this.state instanceof StateManager_1.TripState) {
+            if (!this.state.route) {
+                this.state.route = [];
+            }
+            if (this.state.route.length > 0) {
+                const origin = this.state.route[this.state.route.length - 1];
+                if (!this.state.distance) {
+                    this.state.distance = 0;
+                }
+                this.state.distance += geo.getDistance(origin.location, point.location);
+            }
+            this.state.route.push(point);
+            activityRecords = activityRecords || [];
+            if (!this.state.activityRecords) {
+                this.state.activityRecords = [];
+            }
+            for (const record of activityRecords) {
+                this.state.activityRecords.push(record);
+            }
+            this.publish("trips.gps.waypoint", {
+                route: this.state.route,
+                distance: this.state.started,
+                duration: this.duration(luxon_1.DateTime.local().toISO()),
+                mode: Motion_1.ActivityRecord.primaryMode(this.state.activityRecords),
+            });
+        }
+    }
+}
+exports.Manager = Manager;
+
+},{"./DwellSummary":11,"./Motion":13,"./StateManager":14,"./TripSummary":16,"./VisitAction":17,"@textile/rug":21,"geolib":50,"luxon":51}],13:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const rug = require("@textile/rug");
+var ActivityType;
+(function (ActivityType) {
+    ActivityType["unknown"] = "unknown";
+    ActivityType["stationary"] = "stationary";
+    ActivityType["walking"] = "walking";
+    ActivityType["running"] = "running";
+    ActivityType["automotive"] = "automotive";
+    ActivityType["cycling"] = "cycling";
+})(ActivityType = exports.ActivityType || (exports.ActivityType = {}));
+var ActivityConfidence;
+(function (ActivityConfidence) {
+    ActivityConfidence[ActivityConfidence["low"] = 0] = "low";
+    ActivityConfidence[ActivityConfidence["medium"] = 1] = "medium";
+    ActivityConfidence[ActivityConfidence["high"] = 2] = "high";
+})(ActivityConfidence = exports.ActivityConfidence || (exports.ActivityConfidence = {}));
+class ActivityRecord {
+    static fromJSON(json) {
+        if (!json) {
+            return;
+        }
+        try {
+            return new ActivityRecord(json.stationary, json.walking, json.running, json.automotive, json.cycling, json.unknown, json.timestamp, json.confidence);
+        }
+        catch (error) {
+            rug.log(error.toString(), "Error parsing ActivityRecord");
+        }
+    }
+    static fromCompactJSON(json) {
+        if (!json) {
+            return;
+        }
+        try {
+            return new ActivityRecord(json.value[0] === 1, json.value[1] === 1, json.value[2] === 1, json.value[3] === 1, json.value[4] === 1, json.value[5] === 1, json.timestamp, json.confidence);
+        }
+        catch (error) {
+            rug.log(error.toString(), "Error parsing compact ActivityRecord");
+        }
+    }
+    static primaryMode(records) {
+        const counts = [0, 0, 0, 0, 0];
+        for (const record of records) {
+            if (record.confidence !== ActivityConfidence.high) {
+                continue;
+            }
+            switch (record.activity) {
+                case ActivityType.stationary:
+                    counts[0] += 1;
+                    break;
+                case ActivityType.walking:
+                    counts[1] += 1;
+                    break;
+                case ActivityType.running:
+                    counts[2] += 1;
+                    break;
+                case ActivityType.automotive:
+                    counts[3] += 1;
+                    break;
+                case ActivityType.cycling:
+                    counts[4] += 1;
+                    break;
+                case ActivityType.unknown:
+                    break;
+            }
+        }
+        const sum = counts.reduce((total, count) => total + count);
+        if (sum === 0) {
+            return ActivityType.unknown;
+        }
+        const index = counts.reduce((max, x, i, arr) => x > arr[max] ? i : max, 0);
+        switch (index) {
+            case 0:
+                return ActivityType.stationary;
+            case 1:
+                return ActivityType.walking;
+            case 2:
+                return ActivityType.running;
+            case 3:
+                return ActivityType.automotive;
+            case 4:
+                return ActivityType.cycling;
+            default:
+                return ActivityType.unknown;
+        }
+    }
+    get activity() {
+        if (this.walking) {
+            return ActivityType.walking;
+        }
+        else if (this.running) {
+            return ActivityType.running;
+        }
+        else if (this.cycling) {
+            return ActivityType.cycling;
+        }
+        else if (this.automotive) {
+            return ActivityType.automotive; // Should be before stationary since both may be true
+        }
+        else if (this.stationary) {
+            return ActivityType.stationary;
+        }
+        else {
+            return ActivityType.unknown;
+        }
+    }
+    get hasKnownType() {
+        return !this.unknown && (this.stationary || this.walking || this.running || this.automotive || this.cycling);
+    }
+    constructor(stationary, walking, running, automotive, cycling, unknown, timestamp, confidence) {
+        this.stationary = stationary;
+        this.walking = walking;
+        this.running = running;
+        this.automotive = automotive;
+        this.cycling = cycling;
+        this.unknown = unknown;
+        this.timestamp = timestamp;
+        this.confidence = confidence;
+    }
+    compact() {
+        return {
+            timestamp: this.timestamp,
+            value: [
+                this.stationary ? 1 : 0,
+                this.walking ? 1 : 0,
+                this.running ? 1 : 0,
+                this.automotive ? 1 : 0,
+                this.cycling ? 1 : 0,
+                this.unknown ? 1 : 0,
+            ],
+            confidence: this.confidence,
+        };
+    }
+}
+exports.ActivityRecord = ActivityRecord;
+
+},{"@textile/rug":21}],14:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const rug = require("@textile/rug");
+const TripSummary_1 = require("./TripSummary");
+const DwellSummary_1 = require("./DwellSummary");
+const Motion_1 = require("./Motion");
+const luxon_1 = require("luxon");
+var StateType;
+(function (StateType) {
+    StateType["place"] = "place";
+    StateType["trip"] = "trip";
+    StateType["unknown"] = "unknown";
+})(StateType = exports.StateType || (exports.StateType = {}));
+class State {
+    constructor(type) {
+        this.type = type;
+    }
+}
+exports.State = State;
+class UnknownState extends State {
+    constructor() {
+        super(StateType.unknown);
+    }
+}
+exports.UnknownState = UnknownState;
+class PlaceState extends State {
+    constructor(started, at, tripSummary) {
+        super(StateType.place);
+        this.started = started;
+        this.at = at;
+        this.tripSummary = tripSummary;
+    }
+}
+exports.PlaceState = PlaceState;
+class TripState extends State {
+    constructor(started, from, dwellSummary, route, distance, activityRecords) {
+        super(StateType.trip);
+        this.started = started;
+        this.from = from;
+        this.dwellSummary = dwellSummary;
+        this.route = route;
+        this.distance = distance;
+        this.activityRecords = activityRecords;
+    }
+}
+exports.TripState = TripState;
+class StateManager {
+    constructor(state) {
+        this.type = "base";
+        this.state = state || new UnknownState();
+    }
+    static _fromJSON(type, json) {
+        if (!json || !json.state) {
+            return new type();
+        }
+        if (json.state.type === "place") {
+            const state = new PlaceState(json.state.started, json.state.at, TripSummary_1.default.fromJSON(json.state.tripSummary));
+            return new type(state);
+        }
+        if (json.state.type === "trip") {
+            const state = new TripState(json.state.started, json.state.from, DwellSummary_1.default.fromJSON(json.state.dwellSummary), (json.state.route || []).map((point) => {
+                return { timestamp: point.timestamp, location: point.location };
+            }), json.state.distance, (json.state.activityRecords || []).map((record) => {
+                return Motion_1.ActivityRecord.fromJSON(record);
+            }).filter((record) => !!record));
+            return new type(state);
+        }
+        return new type();
+    }
+    add(event, place) {
+        return false;
+    }
+    duration(since) {
+        if (this.state instanceof PlaceState || this.state instanceof TripState) {
+            return luxon_1.DateTime.fromISO(since).diff(luxon_1.DateTime.fromISO(this.state.started))
+                .as("milliseconds");
+        }
+    }
+    association() {
+        if (this.state instanceof PlaceState) {
+            return this.state.at;
+        }
+        else if (this.state instanceof TripState) {
+            return this.state.from;
+        }
+        return;
+    }
+    handleMerge(updated, removed) {
+        if (this.state instanceof PlaceState) {
+            // Handle trip summary
+            if (this.state.tripSummary) {
+                if (this.state.tripSummary.fromDwell
+                    && this.state.tripSummary.fromDwell.place === removed) {
+                    this.state.tripSummary.fromDwell.place = updated;
+                }
+                if (this.state.tripSummary.from === removed) {
+                    this.state.tripSummary.from = updated;
+                }
+                if (this.state.tripSummary.to === removed) {
+                    this.state.tripSummary.to = updated;
+                }
+            }
+            // Handle at
+            if (this.state.at === removed) {
+                this.state.at = updated;
+            }
+        }
+        if (this.state instanceof TripState) {
+            // Handle dwell summary
+            if (this.state.dwellSummary) {
+                if (this.state.dwellSummary.place === removed) {
+                    this.state.dwellSummary.place = updated;
+                }
+            }
+            // Handle from
+            if (this.state.from === removed) {
+                this.state.from = updated;
+            }
+        }
+    }
+    handleRemove(place) {
+        if (this.state instanceof PlaceState) {
+            // Handle trip summary
+            const tripSummary = this.state.tripSummary;
+            if (tripSummary) {
+                if (tripSummary.fromDwell && tripSummary.fromDwell.place === place) {
+                    tripSummary.fromDwell = undefined;
+                    this.state.tripSummary = tripSummary;
+                }
+                if (tripSummary.from === place) {
+                    this.state.tripSummary = undefined;
+                }
+                if (tripSummary.to === place) {
+                    this.state.tripSummary = undefined;
+                }
+            }
+            // Handle at
+            if (this.state.at === place) {
+                this.state = new UnknownState();
+            }
+        }
+        if (this.state instanceof TripState) {
+            // Handle dwell summary
+            if (this.state.dwellSummary) {
+                if (this.state.dwellSummary.place === place) {
+                    this.state.dwellSummary = undefined;
+                }
+            }
+            // Handle from
+            if (this.state.from === place) {
+                this.state = new UnknownState();
+            }
+        }
+    }
+    publishChange() {
+        // Handle place state
+        if (this.state instanceof PlaceState) {
+            if (this.state.tripSummary) {
+                this.publish("trips." + this.type + ".end", {
+                    association: [this.state.tripSummary.from, this.state.tripSummary.to].join("->"),
+                    timestamp: this.state.tripSummary.end,
+                    duration: this.state.tripSummary.duration,
+                });
+            }
+            this.publish("places." + this.type + ".start", {
+                association: this.state.at,
+                timestamp: this.state.started,
+            });
+        }
+        // Handle trip state
+        if (this.state instanceof TripState) {
+            if (this.state.dwellSummary) {
+                this.publish("places." + this.type + ".end", {
+                    association: this.state.dwellSummary.place,
+                    timestamp: this.state.dwellSummary.end,
+                    duration: this.state.dwellSummary.duration,
+                });
+            }
+            this.publish("trips." + this.type + ".start", {
+                association: this.state.from,
+                timestamp: this.state.started,
+            });
+        }
+    }
+    publishCurrent(timestamp) {
+        // Handle place state
+        if (this.state instanceof PlaceState) {
+            const data = {
+                association: this.state.at,
+                timestamp,
+                duration: this.duration(timestamp),
+            };
+            this.publish("places." + this.type + ".touch", data);
+        }
+        // Handle trip state
+        if (this.state instanceof TripState) {
+            const data = {
+                association: this.state.from,
+                timestamp,
+                duration: this.duration(timestamp),
+            };
+            this.publish("trips." + this.type + ".touch", data);
+        }
+    }
+    publish(name, data) {
+        rug.log(data, name);
+    }
+}
+exports.StateManager = StateManager;
+
+},{"./DwellSummary":11,"./Motion":13,"./TripSummary":16,"@textile/rug":21,"luxon":51}],15:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const luxon_1 = require("luxon");
+class Summary {
+    get duration() {
+        return luxon_1.DateTime.fromISO(this.end).diff(luxon_1.DateTime.fromISO(this.start)).as("milliseconds");
+    }
+    constructor(start, end) {
+        this.start = start;
+        this.end = end;
+    }
+}
+exports.default = Summary;
+
+},{"luxon":51}],16:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const rug = require("@textile/rug");
+const Summary_1 = require("./Summary");
+const DwellSummary_1 = require("./DwellSummary");
+class TripSummary extends Summary_1.default {
+    static fromJSON(json) {
+        if (!json) {
+            return;
+        }
+        try {
+            return new TripSummary(json.start, json.end, json.from, json.to, DwellSummary_1.default.fromJSON(json.fromDwell), json.distance, json.mode);
+        }
+        catch (error) {
+            rug.log(error.toString(), "Error parsing TripSummary");
+        }
+    }
+    constructor(start, end, from, to, fromDwell, distance, mode) {
+        super(start, end);
+        this.from = from;
+        this.to = to;
+        this.fromDwell = fromDwell;
+        this.distance = distance;
+        this.mode = mode;
+    }
+}
+exports.default = TripSummary;
+
+},{"./DwellSummary":11,"./Summary":15,"@textile/rug":21}],17:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+var VisitAction;
+(function (VisitAction) {
+    let Type;
+    (function (Type) {
+        Type["arrive"] = "arrive";
+        Type["depart"] = "depart";
+    })(Type = VisitAction.Type || (VisitAction.Type = {}));
+})(VisitAction = exports.VisitAction || (exports.VisitAction = {}));
+
+},{}],18:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const rug = require("@textile/rug");
+const DwellSummary_1 = require("./DwellSummary");
+const TripSummary_1 = require("./TripSummary");
+const VisitAction_1 = require("./VisitAction");
+const StateManager_1 = require("./StateManager");
+const luxon_1 = require("luxon");
+class Manager extends StateManager_1.StateManager {
+    constructor() {
+        super(...arguments);
+        this.type = "wifi";
+    }
+    static fromJSON(json) {
+        try {
+            return StateManager_1.StateManager._fromJSON(Manager, json);
+        }
+        catch (error) {
+            rug.log(error.toString(), "Error parsing WiFi.Manager");
+            return new Manager();
+        }
+    }
+    add(event, place) {
+        switch (event.action.type) {
+            case VisitAction_1.VisitAction.Type.arrive:
+                // If we're already at a place and it's the same as the new arrival, ignore the new arrival
+                if (this.state instanceof StateManager_1.PlaceState && this.state.at === place) {
+                    return false;
+                }
+                if (!event.action.arrivalTime) {
+                    return false;
+                }
+                // If we were on a trip, create a trip summary
+                if (this.state instanceof StateManager_1.TripState) {
+                    const tripSummary = new TripSummary_1.default(this.state.started, event.action.arrivalTime, this.state.from, place, this.state.dwellSummary);
+                    // Update current state to "place" w/ summary
+                    this.state = new StateManager_1.PlaceState(event.action.arrivalTime, place, tripSummary);
+                    // Publish trip summary
+                    this.publish("trips.wifi.summary", tripSummary);
+                    break;
+                }
+                // Update current state to "place"
+                this.state = new StateManager_1.PlaceState(event.action.arrivalTime, place);
+                break;
+            case VisitAction_1.VisitAction.Type.depart:
+                // If we somehow get another departure for a trip we're already on, ignore the new departure
+                if (this.state instanceof StateManager_1.TripState && this.state.from === place) {
+                    return false;
+                }
+                if (!event.action.departureTime) {
+                    return false;
+                }
+                // If we were dwelling and our departure is from the same place as we were dwelling, create a dwell summary
+                if (this.state instanceof StateManager_1.PlaceState && this.state.at === place) {
+                    const dwellSummary = new DwellSummary_1.default(this.state.started, event.action.departureTime, this.state.at);
+                    // Update current state to "trip" w/ summary
+                    this.state = new StateManager_1.TripState(event.action.departureTime, place, dwellSummary);
+                    // Publish dwell summary
+                    this.publish("places.wifi.summary", dwellSummary);
+                    break;
+                }
+                // Update current state to "trip"
+                this.state = new StateManager_1.TripState(event.action.departureTime, place);
+                break;
+        }
+        this.publishChange();
+        return true;
+    }
+}
+exports.Manager = Manager;
+class Visits {
+    constructor(records) {
+        this.records = records;
+    }
+    static fromJSON(json) {
+        if (!json) {
+            return new Visits();
+        }
+        try {
+            return new Visits(json.records);
+        }
+        catch (error) {
+            rug.log(error, "Error parsing WiFi.Visits");
+            return new Visits();
+        }
+    }
+    static areSimilarSSID(ssid1, ssid2) {
+        return Visits.sanitizeSSID(ssid1) === Visits.sanitizeSSID(ssid2);
+    }
+    static sanitizeSSID(ssid) {
+        return ssid.replace(/guest|public|private|2.4ghz|2.4g|5ghz|5g/ig, "").toLowerCase().trim();
+    }
+    update(record) {
+        this.detectedPair = undefined;
+        if (!record) {
+            // No record, depart
+            return this.depart();
+        }
+        if (!this.records) {
+            // First record, we can arrive
+            return this.arrive(record);
+        }
+        if (this.records.latest.bssid === record.bssid) {
+            // Nothing changed, update latest
+            this.records = { latest: record, arrival: this.records.arrival };
+            return;
+        }
+        // See if we are flipping between two access points of same wifi
+        if (Visits.areSimilarSSID(this.records.latest.ssid, record.ssid)
+            && luxon_1.DateTime.fromISO(record.timestamp).diff(luxon_1.DateTime.fromISO(this.records.latest.timestamp))
+                .as("seconds") < Visits.maxPairInterval) {
+            this.detectedPair = { first: this.records.latest, second: record };
+        }
+        // We're at a different place than last cycle
+        return this.arrive(record);
+    }
+    arrive(record) {
+        this.records = { latest: record, arrival: record };
+        return {
+            action: {
+                type: VisitAction_1.VisitAction.Type.arrive,
+                arrivalTime: record.timestamp,
+            },
+            bssid: record.bssid,
+            ssid: record.ssid,
+        };
+    }
+    depart() {
+        if (!this.records) {
+            return;
+        }
+        const event = {
+            action: {
+                type: VisitAction_1.VisitAction.Type.depart,
+                arrivalTime: this.records.arrival.timestamp,
+                departureTime: this.records.latest.timestamp,
+            },
+            bssid: this.records.arrival.bssid,
+            ssid: this.records.arrival.ssid,
+        };
+        this.records = undefined;
+        return event;
+    }
+}
+Visits.maxPairInterval = 1200;
+exports.Visits = Visits;
+
+},{"./DwellSummary":11,"./StateManager":14,"./TripSummary":16,"./VisitAction":17,"@textile/rug":21,"luxon":51}],19:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const Places = require("./src/Places");
+exports.Places = Places;
+
+},{"./src/Places":20}],20:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const uuid = require("uuid/v4");
+const pubsub = require("pubsub-js");
+const geo = require("geolib");
+const rug = require("@textile/rug");
+const needlepoint_1 = require("@textile/needlepoint");
+const luxon_1 = require("luxon");
+var SourceType;
+(function (SourceType) {
+    SourceType["arrival"] = "arrival";
+    SourceType["departure"] = "departure";
+    SourceType["learned"] = "learned";
+})(SourceType = exports.SourceType || (exports.SourceType = {}));
+class Manager {
+    constructor(places) {
+        this.places = places;
+    }
+    static fromJSON(json) {
+        if (!json || !json.places) {
+            return new Manager([]);
+        }
+        try {
+            return new Manager(json.places);
+        }
+        catch (error) {
+            rug.log(error.toString(), "Error parsing Places.Manager");
+            return new Manager([]);
+        }
+    }
+    /**
+     * Creates a new Place
+     * @param {VisitEvent} input
+     * @param {string} timestamp?
+     * @returns {Place | undefined}
+     */
+    static createPlace(input, timestamp) {
+        const id = uuid();
+        const count = 1;
+        const arrivalTime = input.action.arrivalTime || luxon_1.DateTime.local().toISO();
+        const departureTime = input.action.departureTime || luxon_1.DateTime.local().toISO();
+        switch (input.action.type) {
+            case needlepoint_1.VisitAction.Type.arrive:
+                return {
+                    id,
+                    created: arrivalTime,
+                    updated: timestamp || arrivalTime,
+                    lastSeen: arrivalTime,
+                    count,
+                    mass: Manager.createMass(arrivalTime, arrivalTime),
+                    location: input.location,
+                    source: SourceType.arrival,
+                };
+            case needlepoint_1.VisitAction.Type.depart:
+                return {
+                    id,
+                    created: arrivalTime,
+                    updated: timestamp || departureTime,
+                    lastSeen: departureTime,
+                    count,
+                    mass: Manager.createMass(arrivalTime, departureTime),
+                    location: input.location,
+                    source: SourceType.departure,
+                };
+            default:
+                return;
+        }
+    }
+    /**
+     * Calculates a standard mass for a duration dwelled at a place
+     * @param {string} start
+     * @param {string} end
+     * @returns {number}
+     */
+    static createMass(start, end) {
+        const duration = luxon_1.DateTime.fromISO(end).diff(luxon_1.DateTime.fromISO(start)).as("minutes");
+        if (duration <= 0) {
+            return 1;
+        }
+        return Math.ceil(duration * Manager.MASS_PER_MINUTE);
+    }
+    /**
+     * Calculates a weighted location from two Places
+     * @param {Place} parent
+     * @param {Place} child
+     * @returns {GPS.Location}
+     */
+    static weightedMean(parent, child) {
+        const mass = parent.mass + child.mass;
+        return {
+            timestamp: Manager.maxDate(parent.lastSeen, child.lastSeen),
+            latitude: (parent.location.latitude * parent.mass + child.location.latitude * child.mass) / mass,
+            longitude: (parent.location.longitude * parent.mass + child.location.longitude * child.mass) / mass,
+            horizontalAccuracy: (parent.location.horizontalAccuracy + child.location.horizontalAccuracy) / 2.0,
+            verticalAccuracy: parent.location.verticalAccuracy,
+        };
+    }
+    /**
+     * Determines if two Places are mergeable by some simple heuristics
+     * @param {Place} parent
+     * @param {Place} child
+     * @returns {boolean}
+     */
+    static mergeable(parent, child) {
+        const distance = geo.getDistance(parent.location, child.location);
+        // Check if they are two close arrivals
+        if (parent.source === SourceType.arrival && child.source === SourceType.arrival
+            && distance < Manager.MERGEABLE_THRESHOLD_TWO_ARRIVALS) {
+            return true;
+        }
+        // Check if at least one is an arrival
+        if ((parent.source === SourceType.arrival || child.source === SourceType.arrival)
+            && distance < Manager.MERGEABLE_THRESHOLD_ONE_ARRIVAL) {
+            return true;
+        }
+        // Neither is an arrival
+        return distance < Manager.MERGEABLE_THRESHOLD_ZERO_ARRIVAL;
+    }
+    /**
+     * Returns distance measures from a Place to a list of Places
+     * @param {Place} place
+     * @param {Place[]} toPlaces
+     * @param {Function} filter
+     * @param {number} radius
+     * @returns {DistanceMeasure[]}
+     */
+    static distancesFrom(place, toPlaces, filter = () => true, radius = Infinity) {
+        return toPlaces
+            .filter(filter)
+            .map((x) => {
+            return {
+                place: x,
+                distance: geo.getDistance(place.location, x.location),
+            };
+        })
+            .filter((measure) => {
+            return measure.distance < radius;
+        })
+            .sort((a, b) => {
+            return a.distance - b.distance;
+        });
+    }
+    /**
+     * Returns the latest of the two dates
+     * @param {string} first
+     * @param {string} second
+     * @returns {string}
+     */
+    static maxDate(first, second) {
+        const max = luxon_1.DateTime.max(luxon_1.DateTime.fromISO(first), luxon_1.DateTime.fromISO(second));
+        return max ? max.toISO() : first;
+    }
+    /**
+     * Update the Place Manager with a new Place. Returns the ID it should be referenced by.
+     * @param {VisitEvent} event
+     * @param {string} timestamp?
+     * @returns {string | undefined}
+     */
+    add(event, timestamp) {
+        const place = Manager.createPlace(event, timestamp);
+        if (!place) {
+            return;
+        }
+        // Step 1
+        this.mergeChildren(place.updated);
+        // Step 2
+        this.mergeNeighbors(place.updated);
+        // Step 3
+        this.removeSatellites(place.updated);
+        // Try to find a parent
+        const parentDistance = this.getParent(place);
+        let parentId;
+        if (parentDistance) {
+            // Get the parent id, or deep parent id if it exists
+            parentId = parentDistance.place.parent || parentDistance.place.id;
+            place.parent = parentId;
+            place.neighbor = parentId;
+            place.neighborDistance = parentDistance.distance;
+        }
+        // Add the new place
+        this.places.push(place);
+        // Update distances
+        this.recalculateNeighbors();
+        return parentId || place.id;
+    }
+    /**
+     * Public method to find a Place by its ID
+     * @param {string} byId
+     * @returns {Place}
+     */
+    find(byId) {
+        return this.places.find((p) => p.id === byId);
+    }
+    /**
+     * A computationally cheap method for getting a nearby set
+     * @param {Place} place
+     * @param {number} radius
+     * @returns {Place[]}
+     */
+    approximateNeighbors(place, radius) {
+        return this.places.filter((x) => {
+            const distance = geo.getDistanceSimple(place.location, x.location);
+            return distance < radius;
+        });
+    }
+    /**
+     * Returns the most likely, if any, parent of a given place
+     * @param {Place} place
+     * @returns {DistanceMeasure | undefined}
+     */
+    getParent(place) {
+        const nearbyPlaces = this.approximateNeighbors(place, Manager.NEARBY_THRESHOLD);
+        let distances = [];
+        switch (place.source) {
+            case SourceType.arrival:
+                // Look for a non-arrival within threshold
+                distances = Manager.distancesFrom(place, nearbyPlaces, (x) => x.source !== SourceType.arrival, Manager.ARRIVAL_PARENT_NONARRIVAL_THRESHOLD);
+                if (distances[0]) {
+                    return distances[0];
+                }
+                // Look for an arrival within threshold
+                distances = Manager.distancesFrom(place, nearbyPlaces, (x) => x.source === SourceType.arrival, Manager.ARRIVAL_PARENT_ARRIVAL_THRESHOLD);
+                if (distances[0]) {
+                    return distances[0];
+                }
+                break;
+            case SourceType.departure:
+            case SourceType.learned:
+                // Look for an arrival within threshold
+                distances = Manager.distancesFrom(place, nearbyPlaces, (x) => x.source === SourceType.arrival, Manager.NONARRIVAL_PARENT_ARRIVAL_THRESHOLD);
+                if (distances[0]) {
+                    return distances[0];
+                }
+                // Look for a non-arrival within threshold
+                // TODO: Scale this distance by the inverse of the two sizes
+                distances = Manager.distancesFrom(place, nearbyPlaces, (x) => x.source !== SourceType.arrival, Manager.NONARRIVAL_PARENT_NONARRIVAL_THRESHOLD);
+                if (distances[0]) {
+                    return distances[0];
+                }
+                break;
+        }
+    }
+    /**
+     * Merges two Places
+     * @param {Place} parent
+     * @param {Place} child
+     * @param {number} updated
+     */
+    merge(parent, child, updated) {
+        parent.updated = updated;
+        parent.lastSeen = Manager.maxDate(parent.lastSeen, child.lastSeen);
+        parent.location = parent.location === child.location ?
+            parent.location : Manager.weightedMean(parent, child);
+        parent.count += child.count;
+        parent.mass += child.mass;
+        parent.neighbor = undefined;
+        parent.neighborDistance = undefined;
+        parent.source = (parent.source !== SourceType.arrival || child.source !== SourceType.arrival) ? SourceType.learned : SourceType.arrival;
+        // Update child's children
+        const childsChildren = this.places.filter((x) => x.parent === child.id);
+        for (const childsChild of childsChildren) {
+            childsChild.updated = updated;
+            childsChild.parent = parent.id;
+            childsChild.neighbor = undefined;
+            childsChild.neighborDistance = undefined;
+        }
+        // Update child's neighbors
+        const childsNeighbors = this.places.filter((x) => x.neighbor === child.id);
+        for (const childsNeighbor of childsNeighbors) {
+            childsNeighbor.neighbor = undefined;
+            childsNeighbor.neighborDistance = undefined;
+        }
+        pubsub.publishSync("places.merge", { updated: parent.id, removed: child.id });
+        // Finally, remove the child
+        this.remove(child);
+        // TODO: Update any with parent as child to be new parent
+        // TODO: Store the parent?
+    }
+    /**
+     * Merges any available children Places into their parent Places
+     * @param {string} updated
+     */
+    mergeChildren(updated) {
+        const children = this.places.filter((p) => p.parent);
+        for (const child of children) {
+            if (child.parent) {
+                const parent = this.find(child.parent);
+                if (parent && Manager.mergeable(parent, child)) {
+                    this.merge(parent, child, updated);
+                }
+                else {
+                    child.parent = undefined;
+                    child.neighbor = undefined;
+                    child.neighborDistance = undefined;
+                }
+            }
+            else {
+                child.neighbor = undefined;
+                child.neighborDistance = undefined;
+            }
+        }
+    }
+    /**
+     * Merges any closely growing Places
+     * @param {string} updated
+     */
+    mergeNeighbors(updated) {
+        const places = this.places.filter((x) => {
+            return x.neighbor && x.neighborDistance && x.neighborDistance < Manager.NEARBY_THRESHOLD;
+        });
+        for (const outer of places) {
+            if (outer.neighbor) {
+                const inner = this.find(outer.neighbor);
+                if (inner && Manager.mergeable(inner, outer)) {
+                    if (inner.mass > outer.mass) {
+                        this.merge(inner, outer, updated);
+                    }
+                    else {
+                        this.merge(outer, inner, updated);
+                    }
+                }
+            }
+        }
+    }
+    /**
+     * Recalculates and updates any Places that lack a neighbor
+     */
+    recalculateNeighbors() {
+        const loners = this.places.filter((x) => !x.neighbor);
+        for (const place of loners) {
+            const distances = Manager.distancesFrom(place, this.places, (x) => x.id !== place.id);
+            if (distances.length > 0) {
+                place.neighbor = distances[0].place.id;
+                place.neighborDistance = distances[0].distance;
+            }
+        }
+    }
+    /**
+     * Removes a Place from Places
+     * @param {Place} child
+     */
+    remove(child) {
+        const childIndex = this.places.indexOf(child, 0);
+        if (childIndex > -1) {
+            this.places.splice(childIndex, 1);
+            pubsub.publishSync("places.remove", child.id);
+        }
+    }
+    /**
+     * Removes old satellites
+     * @param {string} updated
+     */
+    removeSatellites(updated) {
+        if (this.places.length <= 1) {
+            return;
+        }
+        const datetime = luxon_1.DateTime.fromISO(updated);
+        const satellites = this.places.filter((x) => {
+            const diff = datetime.diff(luxon_1.DateTime.fromISO(x.lastSeen)).as("seconds");
+            // Include week-old and small satellites
+            if (x.mass < Manager.STALE_SATELITTE_MASS_THRESHOLD && diff > Manager.STALE_SATELITTE_AGE_THRESHOLD) {
+                return true;
+            }
+            // Include two-day old arrivals that never learned
+            return x.source === SourceType.arrival && diff > Manager.UNPAIRED_ARRIVAL_AGE_THRESHOLD;
+        });
+        for (const satellite of satellites) {
+            // Clean up neighbors
+            const neighbors = this.places.filter((x) => x.neighbor === satellite.id);
+            for (const neighbor of neighbors) {
+                neighbor.updated = updated;
+                neighbor.parent = undefined;
+                neighbor.neighbor = undefined;
+                neighbor.neighborDistance = undefined;
+            }
+            // Try to merge with its parent
+            if (satellite.parent) {
+                const parent = this.find(satellite.parent);
+                if (parent) {
+                    this.merge(parent, satellite, updated);
+                    continue;
+                }
+                // Try to merge with its neighbor
+            }
+            else if (satellite.neighbor) {
+                const neighbor = this.find(satellite.neighbor);
+                if (neighbor && Manager.mergeable(neighbor, satellite)) {
+                    this.merge(neighbor, satellite, updated);
+                    continue;
+                }
+            }
+            // All else fails... remove it
+            this.remove(satellite);
+        }
+    }
+}
+Manager.MASS_PER_MINUTE = 0.2;
+Manager.NEARBY_THRESHOLD = 250; // (meters)
+Manager.ARRIVAL_PARENT_NONARRIVAL_THRESHOLD = 75; // (meters)
+Manager.ARRIVAL_PARENT_ARRIVAL_THRESHOLD = 50; // (meters)
+Manager.NONARRIVAL_PARENT_NONARRIVAL_THRESHOLD = 50; // (meters)
+Manager.NONARRIVAL_PARENT_ARRIVAL_THRESHOLD = 175; // (meters)
+Manager.MERGEABLE_THRESHOLD_ZERO_ARRIVAL = 50; // (meters)
+Manager.MERGEABLE_THRESHOLD_ONE_ARRIVAL = 100; // (meters)
+Manager.MERGEABLE_THRESHOLD_TWO_ARRIVALS = 50; // (meters)
+Manager.STALE_SATELITTE_AGE_THRESHOLD = 604800; // one week seconds
+Manager.STALE_SATELITTE_MASS_THRESHOLD = 7.5;
+Manager.UNPAIRED_ARRIVAL_AGE_THRESHOLD = 129600; // one and a half days seconds
+exports.Manager = Manager;
+
+},{"@textile/needlepoint":10,"@textile/rug":21,"geolib":50,"luxon":51,"pubsub-js":53,"uuid/v4":62}],21:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const log_1 = require("./src/log");
+exports.log = log_1.default;
+
+},{"./src/log":22}],22:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+function _log(input, message) {
+    message = message ? message + ": " : "";
+    const output = message + toString(input);
+    if (typeof log === "function") {
+        log(output);
+    }
+    else {
+        /* tslint:disable */
+        console.log(output);
+        /* tslint:enable */
+    }
+}
+exports.default = _log;
+function toString(input) {
+    if (typeof input === "object") {
+        return JSON.stringify(input, undefined, 2);
+    }
+    else {
+        return input.toString();
+    }
+}
+
+},{}],23:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+var Tags = require("./src/Tags");
+exports.Tags = Tags;
+
+},{"./src/Tags":24}],24:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+var Manager = /** @class */ (function () {
+    function Manager(tags) {
+        this.tags = tags;
+    }
+    Manager.prototype.add = function (association, created, unique, text, associatedValue, description, rank) {
+        var tag = {
+            association: association,
+            associatedValue: associatedValue ? associatedValue : text,
+            created: created,
+            description: description ? description : "",
+            rank: rank ? rank : 0,
+            unique: unique,
+            text: text,
+        };
+        if (unique === true) {
+            // Remove any tags with the same associatedValue
+            this.removeByIndex(this.tags.map(function (t, idx) {
+                if (t.associatedValue !== tag.associatedValue) {
+                    return -1;
+                }
+                return idx;
+            }).filter(function (i) { return i >= 0; }));
+        }
+        else {
+            // Remove any tags with the same associatedValue that thought they were unique
+            this.removeByIndex(this.tags.map(function (t, idx) {
+                if (t.associatedValue === tag.associatedValue && t.unique === true) {
+                    return idx;
+                }
+                return -1;
+            }).filter(function (i) { return i >= 0; }));
+        }
+        this.tags.push(tag);
+    };
+    Manager.prototype.exists = function (tagValue, byAssociation) {
+        var values = this.tags.filter(function (tag) { return tag.associatedValue === tagValue; });
+        if (byAssociation !== undefined) {
+            values = values.filter(function (tag) { return tag.association === byAssociation; });
+        }
+        return values.length > 0;
+    };
+    Manager.prototype.get = function (byAssociation) {
+        return this.tags.filter(function (t) { return t.association === byAssociation; });
+    };
+    Manager.prototype.merge = function (association, withAssociation) {
+        var merges = this.tags.filter(function (t) { return t.association === withAssociation; });
+        var existingValues = this.tags.filter(function (t) { return t.association === association; }).map(function (t) { return t.associatedValue; });
+        for (var _i = 0, merges_1 = merges; _i < merges_1.length; _i++) {
+            var tag = merges_1[_i];
+            if (existingValues.indexOf(tag.associatedValue) > -1) {
+                // Drop the tag since it's a duplicate
+                this.removeTag(tag);
+            }
+            else {
+                // Update the old tag's association
+                tag.association = association;
+            }
+        }
+    };
+    Manager.prototype.remove = function (byAssociation) {
+        for (var _i = 0, _a = this.tags.filter(function (t) { return t.association === byAssociation; }); _i < _a.length; _i++) {
+            var tag = _a[_i];
+            this.removeTag(tag);
+        }
+    };
+    Manager.prototype.removeByIndex = function (indices) {
+        for (var i = indices.sort(function (a, b) { return a - b; }).length - 1; i >= 0; i--) {
+            this.tags.splice(indices[i], 1);
+        }
+    };
+    Manager.prototype.removeTag = function (tag) {
+        var tagIndex = this.tags.indexOf(tag);
+        if (tagIndex > -1) {
+            this.tags.splice(tagIndex, 1);
+        }
+    };
+    return Manager;
+}());
+exports.Manager = Manager;
+
+},{}],25:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const Transitions = require("./src/Transitions");
+exports.Transitions = Transitions;
+
+},{"./src/Transitions":26}],26:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const pubsub = require("pubsub-js");
+const luxon_1 = require("luxon");
+const weave_1 = require("@textile/weave");
+class Manager {
+    static getId(from, to) {
+        return from + "->" + to;
+    }
+    static calculateMeanBetween(transition1, transition2) {
+        const totalCount = transition2.count + transition1.count;
+        return (transition1.between * transition1.count + transition2.between * transition2.count) / totalCount;
+    }
+    /**
+     * Returns the latest of the two dates
+     * @param {string} first
+     * @param {string} second
+     * @returns {string}
+     */
+    static maxDate(first, second) {
+        const max = luxon_1.DateTime.max(luxon_1.DateTime.fromISO(first), luxon_1.DateTime.fromISO(second));
+        return max ? max.toISO() : first;
+    }
+    constructor(transitions) {
+        this.transitions = transitions;
+    }
+    count() {
+        return this.transitions
+            .map((value) => value.count)
+            .reduce((previousValue, currentValue) => previousValue + currentValue, 0);
+    }
+    getTransition(from, to) {
+        const customId = Manager.getId(from, to);
+        return this.transitions.find((value) => value.id === customId);
+    }
+    visitationCountFrom(from) {
+        return this.queryFrom(from)
+            .map((value) => value.count)
+            .reduce((previousValue, currentValue) => previousValue + currentValue, 0);
+    }
+    visitationCountTo(to) {
+        return this.queryTo(to)
+            .map((value) => value.count)
+            .reduce((previousValue, currentValue) => previousValue + currentValue, 0);
+    }
+    queryFrom(from) {
+        return this.transitions.filter((x) => x.from === from);
+    }
+    queryTo(to) {
+        return this.transitions.filter((x) => x.to === to);
+    }
+    rankOutboundPercentileForPlaceId(id, limit) {
+        const counts = {};
+        for (const t of this.transitions) {
+            counts[t.from] = t.count + (counts[t.from] || 0);
+        }
+        if (!(id in counts)) {
+            return;
+        }
+        let greaters = 0;
+        let uniques = 0;
+        for (const key in counts) {
+            if (counts.hasOwnProperty(key)) {
+                uniques += 1;
+                if (key !== id && counts[key] > counts[id]) {
+                    greaters += 1;
+                }
+            }
+        }
+        if (limit) {
+            if (greaters >= limit) {
+                return 0.0;
+            }
+            return (limit - greaters) / limit;
+        }
+        return (uniques - greaters) / uniques;
+    }
+    rankInboundPercentileForPlaceId(id, limit) {
+        const counts = {};
+        for (const t of this.transitions) {
+            counts[t.to] = t.count + (counts[t.to] || 0);
+        }
+        if (!(id in counts)) {
+            return;
+        }
+        let greaters = 0;
+        let uniques = 0;
+        for (const key in counts) {
+            if (counts.hasOwnProperty(key)) {
+                uniques += 1;
+                if (key !== id && counts[key] > counts[id]) {
+                    greaters += 1;
+                }
+            }
+        }
+        if (limit) {
+            if (greaters >= limit) {
+                return 0.0;
+            }
+            return (limit - greaters) / limit;
+        }
+        return (uniques - greaters) / uniques;
+    }
+    add(from, to, value, between, created) {
+        const customId = Manager.getId(from, to);
+        const assoc = {
+            id: customId,
+            from,
+            to,
+            value,
+            between,
+            count: 1,
+            parentId: this.id,
+            created,
+            lastObserved: created,
+        };
+        const index = this.transitions.findIndex((x) => x.id === customId);
+        if (index > -1) {
+            this.transitions[index].between = Manager.calculateMeanBetween(this.transitions[index], assoc);
+            this.transitions[index].count += 1;
+            this.transitions[index].value = value;
+            this.transitions[index].lastObserved = created;
+        }
+        else {
+            this.transitions.push(assoc);
+        }
+    }
+    merge(stateA, stateB) {
+        const merges = [];
+        const removals = [];
+        // remove self-to-self matches
+        const selfSelf = this.transitions.filter((value) => {
+            return (value.from === stateA || value.to === stateA)
+                && (value.from === stateB || value.to === stateB);
+        });
+        selfSelf.forEach((value) => {
+            const index = this.transitions.findIndex((x) => value.id === x.id);
+            if (index > -1) {
+                removals.push(this.transitions[index].id);
+                this.transitions.splice(index, 1);
+            }
+        });
+        // update any left hand merges
+        const leftMatch = this.transitions.filter((transition) => transition.from === stateB);
+        leftMatch.forEach((transition) => {
+            const customId = Manager.getId(stateA, transition.to);
+            const check = {
+                id: customId,
+                from: stateA,
+                to: transition.to,
+                value: 0,
+                between: transition.between,
+                count: transition.count,
+                parentId: this.id,
+                created: transition.created,
+                lastObserved: transition.lastObserved,
+            };
+            const idx = this.transitions.findIndex((value) => value.id === customId);
+            if (idx > -1) {
+                this.transitions[idx].between = Manager.calculateMeanBetween(this.transitions[idx], check);
+                this.transitions[idx].count += check.count;
+                this.transitions[idx].created = Manager.maxDate(check.created, this.transitions[idx].created);
+                this.transitions[idx].lastObserved = Manager.maxDate(check.lastObserved, this.transitions[idx].lastObserved);
+            }
+            else {
+                this.transitions.push(check);
+            }
+            const index = this.transitions.findIndex((value) => transition.id === value.id);
+            if (index > -1) {
+                removals.push(this.transitions[index].id);
+                this.transitions.splice(index, 1);
+            }
+        });
+        // update any right hand merges
+        const rightMatch = this.transitions.filter((transition) => transition.to === stateB);
+        rightMatch.forEach((transition) => {
+            const customId = Manager.getId(transition.from, stateA);
+            // TODO: This Transition.value should be left nil, or we are duplicating samples.
+            // but couldn't make it work without doing this for now
+            const check = {
+                id: customId,
+                from: transition.from,
+                to: stateA,
+                value: transition.value,
+                between: transition.between,
+                count: transition.count,
+                parentId: this.id,
+                created: transition.created,
+                lastObserved: transition.lastObserved,
+            };
+            const idx = this.transitions.findIndex((value) => value.id === customId);
+            if (idx > -1) {
+                this.transitions[idx].between = Manager.calculateMeanBetween(this.transitions[idx], check);
+                this.transitions[idx].count += check.count;
+                this.transitions[idx].created = Manager.maxDate(check.created, this.transitions[idx].created);
+                this.transitions[idx].lastObserved = Manager.maxDate(check.lastObserved, this.transitions[idx].lastObserved);
+            }
+            else {
+                this.transitions.push(check);
+            }
+            const index = this.transitions.findIndex((value) => transition.id === value.id);
+            if (index > -1) {
+                merges.push({ updated: this.transitions[index].id, removed: check.id });
+                this.transitions.splice(index, 1);
+            }
+        });
+        // Publish changes
+        for (const merge of merges) {
+            pubsub.publishSync("transitions.merge", merge);
+        }
+        for (const removed of removals) {
+            pubsub.publishSync("transitions.remove", removed);
+        }
+    }
+    remove(state) {
+        const removals = [];
+        const toRemove = this.transitions.filter((value) => value.from === state || value.to === state);
+        toRemove.forEach((transition) => {
+            const index = this.transitions.findIndex((value) => transition.id === value.id);
+            if (index > -1) {
+                removals.push(this.transitions[index].id);
+                this.transitions.splice(index, 1);
+            }
+        });
+        // Publish changes
+        for (const removed of removals) {
+            pubsub.publishSync("transitions.remove", removed);
+        }
+    }
+    getLatest(depth = 1) {
+        return this.transitions.slice(0)
+            .map((transition) => {
+            transition.created = luxon_1.DateTime.fromISO(transition.created).valueOf();
+            return transition;
+        })
+            .sort((a, b) => b.created - a.created).slice(0, depth);
+    }
+    toGraph() {
+        const G = new weave_1.DiGraph(new Map([["id", this.id]]));
+        for (const t of this.transitions) {
+            const data = new Map(Object.getOwnPropertyNames(t)
+                .map((key) => [key, t[key]]));
+            G.addEdge(t.from, t.to, data);
+        }
+        return G;
+    }
+    centralityMetrics() {
+        const G = this.toGraph();
+        const degree = weave_1.Algorithms.degreeCentrality(G);
+        // We jack up maxIter here because we don't want to deal with undefined... but maybe too high?
+        const eigenvector = weave_1.Algorithms.eigenvectorCentrality(G, "count", 500);
+        const result = new Map();
+        for (const node of G) {
+            result.set(node, { degree: degree.get(node), eigenvector: eigenvector ? eigenvector.get(node) : undefined });
+        }
+        return result;
+    }
+}
+exports.Manager = Manager;
+
+},{"@textile/weave":27,"luxon":51,"pubsub-js":53}],27:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const Graph_1 = require("./src/Graph");
+exports.Graph = Graph_1.Graph;
+const DiGraph_1 = require("./src/DiGraph");
+exports.DiGraph = DiGraph_1.DiGraph;
+const Algorithms = require("./src/Algorithms");
+exports.Algorithms = Algorithms;
+
+},{"./src/Algorithms":28,"./src/DiGraph":29,"./src/Graph":30}],28:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const index_1 = require("../index");
+/**
+ * Compute the in-degree centrality for nodes.
+ * The in-degree centrality for a node v is the fraction of nodes its incoming edges are connected to.
+ * @description The degree centrality values are normalized by dividing by the maximum possible degree in a simple
+ * graph n-1 where n is the number of nodes in G. For multigraphs or graphs with self loops the maximum degree might
+ * be higher than n-1 and values of degree centrality greater than 1 are possible.
+ * @param graph A directed graph (DiGraph) instance.
+ * * @param direction The type of degree centrality to compute. Can be one of "both" (undirected), "in" or "out".
+ * @returns A key/value iterator of nodes with degree centrality as the value.
+ */
+function degreeCentrality(graph, direction = "both") {
+    const scale = 1 / (graph.nodeCount() - 1);
+    const x = new Map();
+    let degrees;
+    switch (direction) {
+        case "in":
+            if (graph instanceof index_1.DiGraph) {
+                degrees = graph.inDegreeIter();
+                break;
+            }
+        /* falls through */
+        case "out":
+            if (graph instanceof index_1.DiGraph) {
+                degrees = graph.outDegreeIter();
+                break;
+            }
+        /* falls through */
+        default:
+            degrees = graph.degreeIter();
+    }
+    for (const [node, degree] of degrees) {
+        x.set(node, (degree || 0) * scale);
+    }
+    return x;
+}
+exports.degreeCentrality = degreeCentrality;
+/**
+ * Compute the eigenvector centrality for the graph.
+ * @description Eigenvector centrality computes the centrality for a node based on the centrality of its neighbors.
+ * The eigenvector centrality for node i is:
+ * Ax = λ,
+ * where A is the adjacency matrix of the graph G with eigenvalue λ. By virtue of the Perron–Frobenius theorem, there
+ * is a unique and positive solution if λ is the largest eigenvalue associated with the eigenvector of the adjacency
+ * matrix A ([2]).
+ * @notes The measure was introduced by [1] and is discussed in [2]. The power iteration method is used to compute
+ * the eigenvector and convergence is **not** guaranteed. Our method stops after `maxIter` iterations or when the
+ * change in the computed vector between two iterations is smaller than an error tolerance of `G.nodeCount() * tol`.
+ * This implementation uses (A + I) rather than the adjacency matrix A because it shifts the spectrum to enable
+ * discerning the correct eigenvector even for networks with multiple dominant eigenvalues.
+ * For directed graphs this is "left" eigenvector centrality which corresponds to the in-edges in the graph. For
+ * out-edges eigenvector centralit first reverse the graph with `G.reversed()`.
+ * @references
+ * [1] Phillip Bonacich. Power and Centrality: A Family of Measures. _American Journal of Sociology_ 92(5):1170–1182,
+ * 1986 http://www.leonidzhukov.net/hse/2014/socialnetworks/papers/Bonacich-Centrality.pdf
+ * [2] Mark E. J. Newman. _Networks: An Introduction_. Oxford University Press, USA, 2010, pp. 169.
+ * @param graph Any graph type that implements the graph interface.
+ * @param maxIter (integer) Maximum number of iterations in power method.
+ * @param tolerance Error tolerance used to check convergence in power method iteration.
+ * @param attr If undefined, all edge weights are considered equal (1). Otherwise holds the name of the edge attribute
+ * used as weight.
+ * @returns A key/value iterator of nodes with eigenvector centrality as the value.
+ */
+function eigenvectorCentrality(graph, attr, maxIter = 100, tolerance = 1e-6) {
+    let x = new Map();
+    if (graph.length === 0) {
+        return x; // Cannot compute centrality for the null/empty graph
+    }
+    // Normalize the initial vector so that each entry is in [0, 1].
+    const start = 1 / graph.length;
+    for (const n of graph) {
+        x.set(n, start);
+    }
+    const nNodes = graph.length;
+    const tol = nNodes * tolerance;
+    // Make up to maxIter iterations
+    for (let i = 0; i < maxIter; i++) {
+        const xLast = x;
+        // Start with xlast times I to iterate with (A+I)
+        x = new Map(xLast);
+        // Do the multiplication y^T = x^T A (left eigenvector)
+        for (const n of x.keys()) {
+            const node = graph.getNode(n);
+            if (node !== undefined) {
+                for (const [nbr, data] of node) {
+                    const multiplier = (data || new Map()).get(attr) || 1;
+                    const neighbor = x.get(nbr);
+                    const last = xLast.get(n);
+                    if (neighbor !== undefined && last !== undefined) {
+                        x.set(nbr, neighbor + last * multiplier);
+                    }
+                }
+            }
+        }
+        // Normalize the vector. The normalization denominator `norm` should never be zero by the Perron-Frobenius
+        // theorem. However, in case it is due to numerical error, we assume the norm to be one instead.
+        const norm = Math.sqrt(Array.from(x.values()).reduce((s, v) => Math.pow(v, 2) + s, 0));
+        let error = 0;
+        for (const [n, v] of x) {
+            const adj = v / norm;
+            x.set(n, adj);
+            error += Math.abs(adj - (xLast.get(n) || adj));
+        }
+        // Check for convergence (in the L_1 norm).
+        if (error < tol) {
+            return x;
+        }
+    }
+    // TODO: Should we throw here? Return an empty Map? Returning a half-baked x is probably _not_ right!
+    return new Map(); // Power iteration failed to converge in `maxIter` iterations!
+}
+exports.eigenvectorCentrality = eigenvectorCentrality;
+const swap = (array, pos1, pos2) => {
+    const temp = array[pos1];
+    array[pos1] = array[pos2];
+    array[pos2] = temp;
+};
+function* permutations(array, n) {
+    // http://dsernst.com/2014/12/14/heaps-permutation-algorithm-in-javascript/
+    n = n || array.length; // Set n default to array.length
+    if (n === 1) {
+        for (const item of array) {
+            yield [item];
+        }
+    }
+    else {
+        for (let i = 1; i <= n; i += 1) {
+            permutations(array, n - 1);
+            const j = (n % 2) ? 1 : i;
+            swap(array, j - 1, n - 1); // -1 to account for javascript zero-indexing
+        }
+    }
+}
+function* combinations(array, k) {
+    const n = k || array.length;
+    if (n === array.length) {
+        yield array; // K-sized set has only one K-sized subset.
+    }
+    else if (n === 1) {
+        // There is N 1-sized subsets in a N-sized set.
+        for (const item of array) {
+            yield [item];
+        }
+    }
+    else {
+        for (let i = 0; i < array.length - n + 1; i++) {
+            // head is a list that includes only our current element.
+            const head = array.slice(i, i + 1);
+            // We take smaller combinations from the subsequent elements
+            const tailcombs = combinations(array.slice(i + 1), n - 1);
+            // For each (k-1)-combination we join it with the current and store it to the set of k-combinations.
+            for (const item of tailcombs) {
+                yield head.concat(item);
+            }
+        }
+    }
+}
+function completeGraph(n, graph) {
+    const G = graph !== undefined ? graph : new index_1.Graph();
+    G.clear();
+    if (n > 1) {
+        const edges = G.isDirected ?
+            Array.from(permutations([...Array(n).keys()], 2)) :
+            Array.from(combinations([...Array(n).keys()], 2));
+        for (const [u, v] of edges) {
+            G.addEdge(u, v);
+        }
+    }
+    return G;
+}
+exports.completeGraph = completeGraph;
+
+},{"../index":27}],29:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const Graph_1 = require("./Graph");
+class DiGraph extends Graph_1.Graph {
+    constructor(attrs) {
+        super(attrs);
+        /**
+         * True if graph is directed, False otherwise.
+         */
+        this.isDirected = true;
+        this.succ = this.edge;
+        this.pred = new Map();
+    }
+    static fromEdges(edgeList, attrs) {
+        const result = new DiGraph(attrs);
+        for (const [u, v, attr] of edgeList) {
+            result.addEdge(u, v, attr);
+        }
+        return result;
+    }
+    static fromNeighbors(neighborsMap, attrs) {
+        const result = new DiGraph(attrs);
+        neighborsMap.forEach((nbrs, node) => {
+            nbrs.forEach((nbr) => result.addEdge(node, nbr));
+        });
+        return result;
+    }
+    /**
+     * Add a single node and update node attributes.
+     * @param node A node in the graph.
+     * @param attrs Object of node attributes. Key/value pairs will update existing data associated with the node.
+     */
+    addNode(node, attrs) {
+        if (!this.edge.has(node)) {
+            this.edge.set(node, new Map());
+            this.pred.set(node, new Map());
+            this.node.set(node, attrs);
+        }
+        else {
+            // Update attr even if node already exists
+            if (attrs !== undefined) {
+                this.node.set(node, new Map([...(this.node.get(node) || new Map()), ...attrs]));
+            }
+        }
+    }
+    /**
+     * Remove a single node.
+     * Removes the node and all adjacent edges.
+     * @param node A node in the graph. Attempting to remove a non-existent node should silently fail.
+     */
+    removeNode(node) {
+        if (this.node.delete(node)) {
+            let nbrs = this.edge.get(node);
+            if (nbrs !== undefined) {
+                // Remove all edges n-u in digraph
+                nbrs.forEach((_, u) => {
+                    const conn = this.pred.get(u);
+                    if (conn !== undefined) {
+                        conn.delete(node);
+                    }
+                }, this);
+                // Remove node from succ
+                this.edge.delete(node);
+            }
+            nbrs = this.pred.get(node);
+            if (nbrs !== undefined) {
+                // Remove all edges n-u in digraph
+                nbrs.forEach((_, u) => {
+                    const conn = this.edge.get(u);
+                    if (conn !== undefined) {
+                        conn.delete(node);
+                    }
+                }, this);
+                // Remove node from pred
+                this.pred.delete(node);
+            }
+        }
+    }
+    /**
+     * Add an edge between u and v.
+     *
+     * The nodes u and v will be automatically added if they are not already in the graph.
+     * Edge attributes can be specified by providing a object with key/value pairs as the third argument.
+     * @param u A node in (or to be added to) the graph.
+     * @param v A node in (or to be added to) the graph.
+     * @param attrs Object of edge attributes. Key/value pairs will update existing data associated with the edge.
+     */
+    addEdge(u, v, attrs) {
+        // add nodes
+        if (!this.edge.has(u)) {
+            this.edge.set(u, new Map());
+            this.pred.set(u, new Map());
+            this.node.set(u, new Map());
+        }
+        if (!this.edge.has(v)) {
+            this.edge.set(v, new Map());
+            this.pred.set(v, new Map());
+            this.node.set(v, new Map());
+        }
+        // Add the edge
+        const source = this.edge.get(u);
+        if (source !== undefined) {
+            let data = source.get(v) || new Map();
+            if (attrs !== undefined) {
+                data = new Map([...data, ...attrs]);
+            }
+            source.set(v, data);
+            const target = this.pred.get(v);
+            if (target !== undefined) {
+                target.set(u, data);
+            }
+        }
+    }
+    /**
+     * Remove the edge between u and v.
+     * Missing edges are silently ignored.
+     * @param u A node in the graph.
+     * @param v A node in the graph.
+     */
+    removeEdge(u, v) {
+        const node = this.edge.get(u);
+        if (node !== undefined && node.delete(v)) {
+            const vnode = this.pred.get(v);
+            if (vnode !== undefined) {
+                vnode.delete(u);
+            }
+        }
+    }
+    /**
+     * Return True if node u has successor v.
+     * This is true if graph has the edge u->v.
+     * @param u A node in the graph.
+     * @param v A node in the graph.
+     * @return True if node u has successor v.
+     */
+    hasSuccessor(u, v) {
+        const edge = this.edge.get(u);
+        return this.edge.has(u) && (edge !== undefined && edge.has(v));
+    }
+    /**
+     * Return True if node u has predecessor v.
+     * This is true if graph has the edge u<-v.
+     * @param u A node in the graph.
+     * @param v A node in the graph.
+     * @return True if node u has predecessor v.
+     */
+    hasPredecessor(u, v) {
+        const edge = this.pred.get(u);
+        return this.pred.has(u) && (edge !== undefined && edge.has(v));
+    }
+    /**
+     * Return an iterator over successor nodes of a node.
+     * `neighbors()` and `successors()` are the same.
+     * @param node A node in the graph.
+     * @return Iterator over successor nodes of input node.
+     */
+    successors(node) {
+        const nbrs = this.edge.get(node);
+        if (nbrs !== undefined) {
+            return nbrs.keys();
+        }
+        return undefined;
+    }
+    /**
+     * Return an iterator over predecessor nodes of a node.
+     * @param node A node in the graph.
+     * @return Iterator over predecessor nodes of input node.
+     */
+    predecessors(node) {
+        const nbrs = this.pred.get(node);
+        if (nbrs !== undefined) {
+            return nbrs.keys();
+        }
+        return undefined;
+    }
+    /**
+     * Return an iterator over all neighbors of node.
+     * You could also iterate over the adjacency map instead:
+     * ```
+     * Array.from(G.get(0).keys())
+     * ```
+     * @alias successors
+     * @param node A node in the graph.
+     * @returns An iterator over all nodes that are adjacent to node.
+     */
+    neighbors(node) {
+        return this.successors(node);
+    }
+    /**
+     * Return an iterator over the edges in the graph.
+     * @returns An iterator over all edge tuples (node pairs and data object (u, v, d)) in the graph.
+     */
+    *edges(...nodes) {
+        for (const node of nodes.length > 0 ? nodes : this.edge.keys()) {
+            const nbrs = this.edge.get(node);
+            if (nbrs !== undefined) {
+                for (const [nbr, data] of nbrs) {
+                    yield [node, nbr, data];
+                }
+            }
+        }
+    }
+    /**
+     * Return an iterator over all outgoing edges in the graph.
+     * @alias edges
+     * @returns An iterator over all outgoing edge tuples (node pairs and data object (u, v, d)) in the graph.
+     */
+    *outEdges(...nodes) {
+        yield* this.edges(...nodes);
+    }
+    /**
+     * Return an iterator over the incoming edges.
+     * @returns An iterator over all incoming edge tuples (node pairs and data object (u, v, d)) in the graph.
+     */
+    *inEdges(...nodes) {
+        for (const node of nodes.length > 0 ? nodes : this.pred.keys()) {
+            const nbrs = this.pred.get(node);
+            if (nbrs !== undefined) {
+                for (const [nbr, data] of nbrs) {
+                    yield [node, nbr, data];
+                }
+            }
+        }
+    }
+    /**
+     * Return the degree of a single node.
+     * @param node A node in the graph.
+     * @param attr The edge attribute that holds the numerical value used as a weight. If not defined,
+     * then each edge has weight 1.
+     * @returns The node degree is the number of edges adjacent to that node.
+     */
+    degree(node, attr) {
+        const outDegree = this.outDegree(node, attr);
+        const inDegree = this.inDegree(node, attr);
+        if (outDegree !== undefined && inDegree !== undefined) {
+            return outDegree + inDegree;
+        }
+        return undefined;
+    }
+    /**
+     * Return an iterator of (node, degree) tuples.
+     * @param attr The edge attribute that holds the numerical value used as a weight. If not defined,
+     * then each edge has weight 1.
+     * @returns An iterator of (node, degree) tuples.
+     */
+    *degreeIter(attr) {
+        for (const node of this.succ.keys()) {
+            const outDegree = this.outDegree(node, attr);
+            const inDegree = this.inDegree(node, attr);
+            let sum;
+            if (outDegree !== undefined && inDegree !== undefined) {
+                sum = outDegree + inDegree;
+            }
+            yield [node, sum];
+        }
+    }
+    /**
+     * Return the in-degree of a single node.
+     * @param node A node in the graph.
+     * @param attr The edge attribute that holds the numerical value used as a weight. If not defined,
+     * then each edge has weight 1.
+     * @returns The node in-degree is the sum of edges incoming to that node.
+     */
+    inDegree(node, attr) {
+        const nbrs = this.pred.get(node);
+        if (nbrs !== undefined) {
+            if (attr === undefined) {
+                return nbrs.size;
+            }
+            else {
+                let sum = 0;
+                nbrs.forEach((data) => {
+                    const weight = data !== undefined ? data.get(attr) : undefined;
+                    sum += +(weight !== undefined ? weight : 1);
+                });
+                return sum;
+            }
+        }
+        return undefined;
+    }
+    /**
+     * Return the out-degree of a single node.
+     * @param node A node in the graph.
+     * @param attr The edge attribute that holds the numerical value used as a weight. If not defined,
+     * then each edge has weight 1.
+     * @returns The node out-degree is the sum of edges outgoing from that node.
+     */
+    outDegree(node, attr) {
+        const nbrs = this.succ.get(node);
+        if (nbrs !== undefined) {
+            if (attr === undefined) {
+                return nbrs.size;
+            }
+            else {
+                let sum = 0;
+                nbrs.forEach((data) => {
+                    const weight = data !== undefined ? data.get(attr) : undefined;
+                    sum += +(weight !== undefined ? weight : 1);
+                });
+                return sum;
+            }
+        }
+        return undefined;
+    }
+    /**
+     * Return an iterator of (node, in-degree) tuples.
+     * @param attr The edge attribute that holds the numerical value used as a weight. If not defined,
+     * then each edge has weight 1.
+     * @returns An iterator of (node, in-degree) tuples.
+     */
+    *inDegreeIter(attr) {
+        for (const [node] of this.nodes()) {
+            yield [node, this.inDegree(node, attr)];
+        }
+    }
+    /**
+     * Return an iterator of (node, in-degree) tuples.
+     * @param attr The edge attribute that holds the numerical value used as a weight. If not defined,
+     * then each edge has weight 1.
+     * @returns An iterator of (node, in-degree) tuples.
+     */
+    *outDegreeIter(attr) {
+        for (const [node] of this.nodes()) {
+            yield [node, this.outDegree(node, attr)];
+        }
+    }
+    /**
+     * Remove all nodes and edges from the graph.
+     * This also removes all graph, node, and edge attributes.
+     */
+    clear() {
+        super.clear();
+        this.pred.clear();
+    }
+    /**
+     * Return the reverse of the graph.
+     *
+     * The reverse is a graph with the same nodes and edges but with the directions of the edges reversed.
+     * @returns A copy of the graph with edges reversed.
+     */
+    reversed() {
+        const H = new DiGraph();
+        for (const [node, attr] of this.nodes()) {
+            H.addNode(node, attr);
+        }
+        for (const [u, v, attr] of this.edges()) {
+            H.addEdge(v, u, attr !== undefined ? new Map(attr) : undefined);
+        }
+        H.graph = this.graph !== undefined ? new Map(this.graph) : undefined;
+        H.node = new Map(this.node);
+        return H;
+    }
+}
+exports.DiGraph = DiGraph;
+
+},{"./Graph":30}],30:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const ts_deepcopy_1 = require("ts-deepcopy");
+class Graph {
+    constructor(attrs) {
+        /**
+         * True if graph is directed, False otherwise.
+         */
+        this.isDirected = false;
+        this.graph = attrs;
+        this.node = new Map();
+        this.edge = new Map();
+    }
+    static fromEdges(edgeList, attrs) {
+        const result = new Graph(attrs);
+        for (const [u, v, attr] of edgeList) {
+            result.addEdge(u, v, attr);
+        }
+        return result;
+    }
+    static fromAdjacency(adjacencyMap, attrs) {
+        const result = new Graph(attrs);
+        for (const [u, nbrs] of adjacencyMap) {
+            for (const [v, attr] of nbrs) {
+                result.addEdge(u, v, attr);
+            }
+        }
+        return result;
+    }
+    static fromNeighbors(neighborsMap, attrs) {
+        const result = new Graph(attrs);
+        neighborsMap.forEach((nbrs, node) => {
+            nbrs.forEach((nbr) => result.addEdge(node, nbr));
+        });
+        return result;
+    }
+    /**
+     * True if graph has zero nodes, False otherwise.
+     */
+    get isEmpty() {
+        return this.node.size > 0;
+    }
+    /**
+     * The number of nodes in the graph.
+     */
+    get length() {
+        return this.nodeCount();
+    }
+    /**
+     * Return a Map of neighbors of a node.
+     * @param node A node in the graph.
+     * @returns The adjacency dictionary for nodes connected to node or undefined if node is not in the graph.
+     */
+    getNode(node) {
+        return this.edge.get(node);
+    }
+    /**
+     * Add a single node and update node attributes.
+     * @param node A node in the graph.
+     * @param attrs Object of node attributes. Key/value pairs will update existing data associated with the node.
+     */
+    addNode(node, attrs) {
+        if (!this.node.has(node)) {
+            this.edge.set(node, new Map());
+            this.node.set(node, attrs);
+        }
+        else {
+            // Update attr even if node already exists
+            if (attrs !== undefined) {
+                this.node.set(node, new Map([...(this.node.get(node) || new Map()), ...attrs]));
+            }
+        }
+    }
+    /**
+     * Remove a single node.
+     * Removes the node and all adjacent edges.
+     * @param node A node in the graph. Attempting to remove a non-existent node should silently fail.
+     */
+    removeNode(node) {
+        if (this.node.delete(node)) {
+            // Remove all edges n<->u for all u in graph
+            const edges = this.edge.get(node);
+            if (edges !== undefined) {
+                for (const n of edges.keys()) {
+                    const edge = this.edge.get(n);
+                    if (edge !== undefined) {
+                        edge.delete(node);
+                    }
+                }
+            }
+            // Now remove node
+            this.edge.delete(node);
+        }
+    }
+    /**
+     * Remove multiple nodes.
+     * @param nodes An array of nodes in the graph. If a node is not in the graph it is silently ignored.
+     */
+    removeNodes(nodes) {
+        nodes.forEach(this.removeNode, this);
+    }
+    /**
+     * Return an iterator over the nodes.
+     * If node data is not required, it is simpler and equivalent to use the graph's default iterator:
+     * `Array.from(G)` or `for (const node of G)`.
+     * @returns An iterator over all nodes (and their data) in the graph.
+     */
+    nodes() {
+        return this.node.entries();
+    }
+    /**
+     * A graph is an iterable over its nodes (without data).
+     * @returns An iterator over the graph's nodes.
+     */
+    [Symbol.iterator]() {
+        return this.node.keys();
+    }
+    /**
+     * Return the number of nodes in the graph.
+     * @returns The number of nodes in the graph.
+     */
+    nodeCount() {
+        return this.node.size;
+    }
+    /**
+     * Return true if the graph contains the node.
+     * @param node A node in the graph.
+     * @returns True if node is in the graph, False otherwise.
+     */
+    hasNode(node) {
+        return this.node.has(node);
+    }
+    /**
+     * Return the attribute object associated with edge (u, v).
+     * @param u A node in the graph.
+     * @param v A node in the graph.
+     * @returns The edge attribute object. If the edge has no attributes, the result is undefined.
+     */
+    getEdge(u, v) {
+        const neighbors = this.edge.get(u);
+        if (neighbors !== undefined) {
+            const data = neighbors.get(v);
+            if (data !== undefined) {
+                return data;
+            }
+        }
+        return undefined;
+    }
+    /**
+     * Add an edge between u and v.
+     *
+     * The nodes u and v will be automatically added if they are not already in the graph.
+     * Edge attributes can be specified by providing a object with key/value pairs as the third argument.
+     * @param u A node in (or to be added to) the graph.
+     * @param v A node in (or to be added to) the graph.
+     * @param attrs Object of edge attributes. Key/value pairs will update existing data associated with the edge.
+     */
+    addEdge(u, v, attrs) {
+        // add nodes
+        if (!this.node.has(u)) {
+            this.edge.set(u, new Map());
+            this.node.set(u, new Map());
+        }
+        if (!this.node.has(v)) {
+            this.edge.set(v, new Map());
+            this.node.set(v, new Map());
+        }
+        // Add the edge
+        const source = this.edge.get(u);
+        if (source !== undefined) {
+            let data = source.get(v) || new Map();
+            if (attrs !== undefined) {
+                data = new Map([...data, ...attrs]);
+            }
+            source.set(v, data);
+            const target = this.edge.get(v);
+            if (target !== undefined) {
+                target.set(u, data);
+            }
+        }
+    }
+    /**
+     * Remove the edge between u and v.
+     * Missing edges are silently ignored.
+     * @param u A node in the graph.
+     * @param v A node in the graph.
+     */
+    removeEdge(u, v) {
+        const node = this.edge.get(u);
+        if (node !== undefined && node.has(v)) {
+            node.delete(v);
+            // Self-loop needs only one entry removed
+            const vnode = this.edge.get(v);
+            if (vnode !== undefined && vnode !== node) {
+                vnode.delete(u);
+            }
+        }
+    }
+    /**
+     * Remove multiple nodes.
+     * @param {[]} edges An array of edges (i.e., node (u, v) two-tuples) in the graph. Will fail silently if an edge is
+     * not in the graph.
+     */
+    removeEdges(edges) {
+        edges.forEach((pair) => this.removeEdge(pair[0], pair[1]), this);
+    }
+    /**
+     * Return an iterator over the edges.
+     * @returns An iterator over all edge tuples (node pairs and data object (u, v, d)) in the graph.
+     */
+    *edges(...nodes) {
+        // Helper dict to keep track of multiply stored edges
+        const seen = new Set();
+        for (const node of nodes.length > 0 ? nodes : this.edge.keys()) {
+            const nbrs = this.edge.get(node);
+            if (nbrs !== undefined) {
+                for (const [nbr, data] of nbrs) {
+                    if (!seen.has(nbr)) {
+                        yield [node, nbr, data];
+                    }
+                }
+                seen.add(node);
+            }
+        }
+    }
+    /**
+     * Return the number of edges in the graph.
+     * @param attr The edge attribute that holds the numerical value used as a weight. If not defined,
+     * then each edge has weight 1.
+     * @returns The number of edges or sum of edge weights in the graph.
+     */
+    edgeCount(attr) {
+        let s = 0;
+        for (const [, degree] of this.degreeIter(attr)) {
+            s += degree || 0;
+        }
+        s = s / 2;
+        if (attr === undefined) {
+            return Math.floor(s);
+        }
+        else {
+            return s;
+        }
+    }
+    /**
+     * Return True if the edge (u, v) is in the graph.
+     * @param u A node in the graph.
+     * @param v A node in the graph.
+     * @returns {boolean} True if edge is in the graph, False otherwise.
+     */
+    hasEdge(u, v) {
+        const node = this.edge.get(u);
+        return (node !== undefined) && node.has(v);
+    }
+    /**
+     * Return an iterator over all neighbors of node.
+     * You could also iterate over the adjacency map instead:
+     * ```
+     * Array.from(G.get(0).keys())
+     * ```
+     * @param node A node in the graph.
+     * @returns An iterator over all nodes that are adjacent to node.
+     */
+    neighbors(node) {
+        const n = this.edge.get(node);
+        if (n !== undefined) {
+            return n.keys();
+        }
+        return undefined;
+    }
+    /**
+     * Return an iterator of (node, adjacency map) tuples for all nodes.
+     * For directed graphs, only outgoing adjacencies should be included.
+     * ```
+     * Array.from(G.edgeacency());
+     * // [
+     * //   [0, Map {1: {}}],
+     * //   [1, Map {0: {}, 2: {}}],
+     * //   [2, Map {1: {}, 3: {}}],
+     * //   [3, Map {2: {}]]
+     * // ]
+     * ```
+     * @returns An iterator of (node, adjacency map) tuples for all nodes in the graph.
+     */
+    adjacency() {
+        return this.edge.entries();
+    }
+    /**
+     * Return the degree of a single node.
+     * @param node A node in the graph.
+     * @param attr The edge attribute that holds the numerical value used as a weight. If not defined,
+     * then each edge has weight 1.
+     * @returns The node degree is the number of edges adjacent to that node.
+     */
+    degree(node, attr) {
+        const nbrs = this.edge.get(node);
+        if (nbrs !== undefined) {
+            if (attr === undefined) {
+                return nbrs.size + (+nbrs.has(node));
+            }
+            else {
+                let sum = 0;
+                nbrs.forEach((data) => {
+                    const weight = data !== undefined ? data.get(attr) : undefined;
+                    sum += +(weight !== undefined ? weight : 1);
+                });
+                if (nbrs.has(node)) {
+                    const attribute = nbrs.get(node)[attr];
+                    const weight = typeof attribute === "number" ? attribute : 0;
+                    sum += +(weight !== undefined ? weight : 1);
+                }
+                return sum;
+            }
+        }
+        return undefined;
+    }
+    /**
+     * Return an iterator of (node, degree) tuples.
+     * @param attr The edge attribute that holds the numerical value used as a weight. If not defined,
+     * then each edge has weight 1.
+     * @returns An iterator of (node, degree) tuples.
+     */
+    *degreeIter(attr) {
+        for (const [node] of this.nodes()) {
+            yield [node, this.degree(node, attr)];
+        }
+    }
+    /**
+     * Return a Map of (node, degree) key/value pairs.
+     * @param attr The edge attribute that holds the numerical value used as a weight. If not defined,
+     * then each edge has weight 1.
+     * @returns A map with nodes as keys and degree as values.
+     */
+    degreeMap(attr) {
+        return new Map(this.degreeIter(attr));
+    }
+    /**
+     * Remove all nodes and edges from the graph.
+     * This also removes all graph, node, and edge attributes.
+     */
+    clear() {
+        this.edge.clear();
+        this.node.clear();
+        this.graph = new Map();
+    }
+    /**
+     * Return a (deep) copy of the graph.
+     * This makes a complete copy of the graph including all of the node or edge attributes.
+     * @returns A (deep) copy of this graph.
+     */
+    copy() {
+        return ts_deepcopy_1.default(this);
+    }
+    /**
+     * Add a path.
+     * A path is a series of connected nodes.
+     * @param nodes A path will be constructed from the nodes (in order) and added to the graph.
+     * @param attrs Attributes to add to every edge in cycle.
+     */
+    addPath(nodes, attrs) {
+        const nlist = Array.from(nodes);
+        for (let i = 0; i < nlist.length - 1; i++) {
+            this.addEdge(nlist[i], nlist[i + 1], attrs);
+        }
+    }
+    /**
+     * Add a cycle.
+     * A cycle is a series of connected nodes that start and end at the same node.
+     *
+     * @param nodes A cycle will be constructed from the nodes (in order) and added to the graph.
+     * @param attrs Attributes to add to every edge in cycle.
+     */
+    addCycle(nodes, attrs) {
+        this.addPath(nodes, attrs);
+        const nlist = Array.from(nodes);
+        // Add edge between last and first nodes
+        this.addEdge(nlist[nlist.length - 1], nlist[0], attrs);
+    }
+}
+exports.Graph = Graph;
+
+},{"ts-deepcopy":54}],31:[function(require,module,exports){
 'use strict';
 
 var nop = function() {};
@@ -161,7 +4147,7 @@ module.exports = d;
 
 
 
-},{}],3:[function(require,module,exports){
+},{}],32:[function(require,module,exports){
 'use strict';
 
 var assert = require('assert');
@@ -342,7 +4328,7 @@ module.exports = {
 
 
 
-},{"../tensor.js":18,"./graph.js":5,"assert":20}],4:[function(require,module,exports){
+},{"../tensor.js":47,"./graph.js":34,"assert":49}],33:[function(require,module,exports){
 'use strict';
 
 var Tensor = require('../tensor.js');
@@ -906,7 +4892,7 @@ module.exports = fns;
 
 
 
-},{"../tensor.js":18,"./derivatives.js":2,"./func.js":3,"./graph.js":5}],5:[function(require,module,exports){
+},{"../tensor.js":47,"./derivatives.js":31,"./func.js":32,"./graph.js":34}],34:[function(require,module,exports){
 'use strict';
 
 var Tensor = require('../tensor.js');
@@ -1046,7 +5032,7 @@ module.exports = {
 
 
 
-},{"../tensor.js":18}],6:[function(require,module,exports){
+},{"../tensor.js":47}],35:[function(require,module,exports){
 'use strict';
 
 var utils = require('../utils.js');
@@ -1084,7 +5070,7 @@ ad = utils.mergeObjects(ad, func, functions);
 
 
 module.exports = ad;
-},{"../tensor.js":18,"../utils.js":19,"./func.js":3,"./functions.js":4,"./graph.js":5}],7:[function(require,module,exports){
+},{"../tensor.js":47,"../utils.js":48,"./func.js":32,"./functions.js":33,"./graph.js":34}],36:[function(require,module,exports){
 'use strict';
 
 var assert = require('assert');
@@ -1363,7 +5349,7 @@ module.exports = {
 
 
 
-},{"../utils.js":19,"./network.js":10,"assert":20}],8:[function(require,module,exports){
+},{"../utils.js":48,"./network.js":39,"assert":49}],37:[function(require,module,exports){
 'use strict';
 
 var utils = require('../utils.js');
@@ -1390,7 +5376,7 @@ var misc = require('./networks/misc.js');
 module.exports = utils.mergeObjects(module.exports,
 	lifting, composition, lifted, linear, convolution, pooling, activation, perceptron, misc
 );
-},{"../utils.js":19,"./composition.js":7,"./lifting.js":9,"./network.js":10,"./networks/activation.js":11,"./networks/convolution.js":12,"./networks/lifted.js":13,"./networks/linear.js":14,"./networks/misc.js":15,"./networks/perceptron.js":16,"./networks/pooling.js":17}],9:[function(require,module,exports){
+},{"../utils.js":48,"./composition.js":36,"./lifting.js":38,"./network.js":39,"./networks/activation.js":40,"./networks/convolution.js":41,"./networks/lifted.js":42,"./networks/linear.js":43,"./networks/misc.js":44,"./networks/perceptron.js":45,"./networks/pooling.js":46}],38:[function(require,module,exports){
 'use strict';
 
 var Network = require('./network.js');
@@ -1470,7 +5456,7 @@ module.exports = {
 };
 
 
-},{"./network.js":10}],10:[function(require,module,exports){
+},{"./network.js":39}],39:[function(require,module,exports){
 'use strict';
 
 var assert = require('assert');
@@ -1535,7 +5521,7 @@ Network.deserializeJSON = function(json) {
 
 module.exports = Network;
 
-},{"assert":20}],11:[function(require,module,exports){
+},{"assert":49}],40:[function(require,module,exports){
 'use strict';
 
 var Tensor = require('../../tensor.js');
@@ -1579,7 +5565,7 @@ module.exports = {
 	relu: relu,
 	sigmoidCentered: sigmoidCentered
 };
-},{"../../ad":6,"../../tensor.js":18,"../lifting.js":9}],12:[function(require,module,exports){
+},{"../../ad":35,"../../tensor.js":47,"../lifting.js":38}],41:[function(require,module,exports){
 'use strict';
 
 var Tensor = require('../../tensor.js');
@@ -1810,7 +5796,7 @@ module.exports = {
 
 
 
-},{"../../ad":6,"../../tensor.js":18,"../network.js":10,"assert":20}],13:[function(require,module,exports){
+},{"../../ad":35,"../../tensor.js":47,"../network.js":39,"assert":49}],42:[function(require,module,exports){
 'use strict';
 
 var adfunctions = require('../../ad/functions.js');
@@ -1830,7 +5816,7 @@ module.exports.range = lifting.partialeval(adfunctions.tensor.range, 'range');
 module.exports.split = lifting.partialeval(adfunctions.tensor.split, 'split');
 module.exports.reshape = lifting.partialeval(adfunctions.tensor.reshape, 'reshape');
 
-},{"../../ad/functions.js":4,"../lifting.js":9}],14:[function(require,module,exports){
+},{"../../ad/functions.js":33,"../lifting.js":38}],43:[function(require,module,exports){
 'use strict';
 
 var Tensor = require('../../tensor.js');
@@ -2081,7 +6067,7 @@ module.exports = {
 
 
 
-},{"../../ad":6,"../../tensor.js":18,"../network.js":10,"assert":20}],15:[function(require,module,exports){
+},{"../../ad":35,"../../tensor.js":47,"../network.js":39,"assert":49}],44:[function(require,module,exports){
 'use strict';
 
 var ad = require('../../ad');
@@ -2128,7 +6114,7 @@ module.exports = {
 	constantparams: constantparams
 };
 
-},{"../../ad":6,"../network.js":10}],16:[function(require,module,exports){
+},{"../../ad":35,"../network.js":39}],45:[function(require,module,exports){
 'use strict';
 
 var sequence = require('../composition.js').sequence;
@@ -2154,7 +6140,7 @@ function mlp(nIn, layerdefs, optname, optDebug) {
 module.exports = {
 	mlp: mlp
 };
-},{"../composition.js":7,"./linear.js":14}],17:[function(require,module,exports){
+},{"../composition.js":36,"./linear.js":43}],46:[function(require,module,exports){
 'use strict';
 
 var Tensor = require('../../tensor.js');
@@ -2575,7 +6561,7 @@ module.exports = {
 
 
 
-},{"../../ad":6,"../../tensor.js":18,"../network.js":10}],18:[function(require,module,exports){
+},{"../../ad":35,"../../tensor.js":47,"../network.js":39}],47:[function(require,module,exports){
 'use strict';
 
 var assert = require('assert');
@@ -3110,7 +7096,7 @@ module.exports = Tensor;
 
 
 
-},{"./utils.js":19,"assert":20}],19:[function(require,module,exports){
+},{"./utils.js":48,"assert":49}],48:[function(require,module,exports){
 'use strict';
 
 function gaussianSample(mu, sigma) {
@@ -3167,7 +7153,7 @@ module.exports = {
 
 
 
-},{}],20:[function(require,module,exports){
+},{}],49:[function(require,module,exports){
 (function (global){
 'use strict';
 
@@ -3661,7 +7647,7 @@ var objectKeys = Object.keys || function (obj) {
 };
 
 }).call(this,typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
-},{"util/":57}],21:[function(require,module,exports){
+},{"util/":57}],50:[function(require,module,exports){
 /*! geolib 2.0.23 by Manuel Bieh
 * Library to provide geo functions like distance calculation,
 * conversion of decimal coordinates to sexagesimal and vice versa, etc.
@@ -5038,7 +9024,7 @@ var objectKeys = Object.keys || function (obj) {
 
 }(this));
 
-},{}],22:[function(require,module,exports){
+},{}],51:[function(require,module,exports){
 'use strict';
 
 Object.defineProperty(exports, '__esModule', { value: true });
@@ -5053,118 +9039,7 @@ var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol
 
 
 
-var asyncGenerator = function () {
-  function AwaitValue(value) {
-    this.value = value;
-  }
 
-  function AsyncGenerator(gen) {
-    var front, back;
-
-    function send(key, arg) {
-      return new Promise(function (resolve, reject) {
-        var request = {
-          key: key,
-          arg: arg,
-          resolve: resolve,
-          reject: reject,
-          next: null
-        };
-
-        if (back) {
-          back = back.next = request;
-        } else {
-          front = back = request;
-          resume(key, arg);
-        }
-      });
-    }
-
-    function resume(key, arg) {
-      try {
-        var result = gen[key](arg);
-        var value = result.value;
-
-        if (value instanceof AwaitValue) {
-          Promise.resolve(value.value).then(function (arg) {
-            resume("next", arg);
-          }, function (arg) {
-            resume("throw", arg);
-          });
-        } else {
-          settle(result.done ? "return" : "normal", result.value);
-        }
-      } catch (err) {
-        settle("throw", err);
-      }
-    }
-
-    function settle(type, value) {
-      switch (type) {
-        case "return":
-          front.resolve({
-            value: value,
-            done: true
-          });
-          break;
-
-        case "throw":
-          front.reject(value);
-          break;
-
-        default:
-          front.resolve({
-            value: value,
-            done: false
-          });
-          break;
-      }
-
-      front = front.next;
-
-      if (front) {
-        resume(front.key, front.arg);
-      } else {
-        back = null;
-      }
-    }
-
-    this._invoke = send;
-
-    if (typeof gen.return !== "function") {
-      this.return = undefined;
-    }
-  }
-
-  if (typeof Symbol === "function" && Symbol.asyncIterator) {
-    AsyncGenerator.prototype[Symbol.asyncIterator] = function () {
-      return this;
-    };
-  }
-
-  AsyncGenerator.prototype.next = function (arg) {
-    return this._invoke("next", arg);
-  };
-
-  AsyncGenerator.prototype.throw = function (arg) {
-    return this._invoke("throw", arg);
-  };
-
-  AsyncGenerator.prototype.return = function (arg) {
-    return this._invoke("return", arg);
-  };
-
-  return {
-    wrap: function (fn) {
-      return function () {
-        return new AsyncGenerator(fn.apply(this, arguments));
-      };
-    },
-    await: function (value) {
-      return new AwaitValue(value);
-    }
-  };
-}();
 
 
 
@@ -5198,20 +9073,7 @@ var createClass = function () {
 
 
 
-var defineProperty = function (obj, key, value) {
-  if (key in obj) {
-    Object.defineProperty(obj, key, {
-      value: value,
-      enumerable: true,
-      configurable: true,
-      writable: true
-    });
-  } else {
-    obj[key] = value;
-  }
 
-  return obj;
-};
 
 
 
@@ -5249,70 +9111,6 @@ var possibleConstructorReturn = function (self, call) {
   return call && (typeof call === "object" || typeof call === "function") ? call : self;
 };
 
-
-
-
-
-var slicedToArray = function () {
-  function sliceIterator(arr, i) {
-    var _arr = [];
-    var _n = true;
-    var _d = false;
-    var _e = undefined;
-
-    try {
-      for (var _i = arr[Symbol.iterator](), _s; !(_n = (_s = _i.next()).done); _n = true) {
-        _arr.push(_s.value);
-
-        if (i && _arr.length === i) break;
-      }
-    } catch (err) {
-      _d = true;
-      _e = err;
-    } finally {
-      try {
-        if (!_n && _i["return"]) _i["return"]();
-      } finally {
-        if (_d) throw _e;
-      }
-    }
-
-    return _arr;
-  }
-
-  return function (arr, i) {
-    if (Array.isArray(arr)) {
-      return arr;
-    } else if (Symbol.iterator in Object(arr)) {
-      return sliceIterator(arr, i);
-    } else {
-      throw new TypeError("Invalid attempt to destructure non-iterable instance");
-    }
-  };
-}();
-
-
-
-
-
-
-
-
-
-
-
-
-
-var toConsumableArray = function (arr) {
-  if (Array.isArray(arr)) {
-    for (var i = 0, arr2 = Array(arr.length); i < arr.length; i++) arr2[i] = arr[i];
-
-    return arr2;
-  } else {
-    return Array.from(arr);
-  }
-};
-
 // these aren't really private, but nor are they really useful to document
 
 /**
@@ -5323,7 +9121,7 @@ var LuxonError = function (_Error) {
 
   function LuxonError() {
     classCallCheck(this, LuxonError);
-    return possibleConstructorReturn(this, (LuxonError.__proto__ || Object.getPrototypeOf(LuxonError)).apply(this, arguments));
+    return possibleConstructorReturn(this, _Error.apply(this, arguments));
   }
 
   return LuxonError;
@@ -5339,7 +9137,7 @@ var InvalidDateTimeError = function (_LuxonError) {
 
   function InvalidDateTimeError(reason) {
     classCallCheck(this, InvalidDateTimeError);
-    return possibleConstructorReturn(this, (InvalidDateTimeError.__proto__ || Object.getPrototypeOf(InvalidDateTimeError)).call(this, 'Invalid DateTime: ' + reason));
+    return possibleConstructorReturn(this, _LuxonError.call(this, 'Invalid DateTime: ' + reason));
   }
 
   return InvalidDateTimeError;
@@ -5353,7 +9151,7 @@ var InvalidIntervalError = function (_LuxonError2) {
 
   function InvalidIntervalError(reason) {
     classCallCheck(this, InvalidIntervalError);
-    return possibleConstructorReturn(this, (InvalidIntervalError.__proto__ || Object.getPrototypeOf(InvalidIntervalError)).call(this, 'Invalid Interval: ' + reason));
+    return possibleConstructorReturn(this, _LuxonError2.call(this, 'Invalid Interval: ' + reason));
   }
 
   return InvalidIntervalError;
@@ -5367,7 +9165,7 @@ var InvalidDurationError = function (_LuxonError3) {
 
   function InvalidDurationError(reason) {
     classCallCheck(this, InvalidDurationError);
-    return possibleConstructorReturn(this, (InvalidDurationError.__proto__ || Object.getPrototypeOf(InvalidDurationError)).call(this, 'Invalid Duration: ' + reason));
+    return possibleConstructorReturn(this, _LuxonError3.call(this, 'Invalid Duration: ' + reason));
   }
 
   return InvalidDurationError;
@@ -5381,7 +9179,7 @@ var ConflictingSpecificationError = function (_LuxonError4) {
 
   function ConflictingSpecificationError() {
     classCallCheck(this, ConflictingSpecificationError);
-    return possibleConstructorReturn(this, (ConflictingSpecificationError.__proto__ || Object.getPrototypeOf(ConflictingSpecificationError)).apply(this, arguments));
+    return possibleConstructorReturn(this, _LuxonError4.apply(this, arguments));
   }
 
   return ConflictingSpecificationError;
@@ -5395,7 +9193,7 @@ var InvalidUnitError = function (_LuxonError5) {
 
   function InvalidUnitError(unit) {
     classCallCheck(this, InvalidUnitError);
-    return possibleConstructorReturn(this, (InvalidUnitError.__proto__ || Object.getPrototypeOf(InvalidUnitError)).call(this, 'Invalid unit ' + unit));
+    return possibleConstructorReturn(this, _LuxonError5.call(this, 'Invalid unit ' + unit));
   }
 
   return InvalidUnitError;
@@ -5409,7 +9207,7 @@ var InvalidArgumentError = function (_LuxonError6) {
 
   function InvalidArgumentError() {
     classCallCheck(this, InvalidArgumentError);
-    return possibleConstructorReturn(this, (InvalidArgumentError.__proto__ || Object.getPrototypeOf(InvalidArgumentError)).apply(this, arguments));
+    return possibleConstructorReturn(this, _LuxonError6.apply(this, arguments));
   }
 
   return InvalidArgumentError;
@@ -5423,7 +9221,7 @@ var ZoneIsAbstractError = function (_LuxonError7) {
 
   function ZoneIsAbstractError() {
     classCallCheck(this, ZoneIsAbstractError);
-    return possibleConstructorReturn(this, (ZoneIsAbstractError.__proto__ || Object.getPrototypeOf(ZoneIsAbstractError)).call(this, 'Zone is an abstract class'));
+    return possibleConstructorReturn(this, _LuxonError7.call(this, 'Zone is an abstract class'));
   }
 
   return ZoneIsAbstractError;
@@ -5438,40 +9236,51 @@ var Zone = function () {
     classCallCheck(this, Zone);
   }
 
+  /**
+   * Returns the offset's common name (such as EST) at the specified timestamp
+   * @abstract
+   * @param {number} ts - Epoch milliseconds for which to get the name
+   * @param {Object} opts - Options to affect the format
+   * @param {string} opts.format - What style of offset to return. Accepts 'long' or 'short'.
+   * @param {string} opts.localeCode - What locale to return the offset name in. Defaults to us-en
+   * @return {string}
+   */
+  Zone.offsetName = function offsetName(ts, opts) {
+    throw new ZoneIsAbstractError();
+  };
+
+  /**
+   * Return the offset in minutes for this zone at the specified timestamp.
+   * @abstract
+   * @param {number} ts - Epoch milliseconds for which to compute the offset
+   * @return {number}
+   */
+
+
+  Zone.prototype.offset = function offset(ts) {
+    throw new ZoneIsAbstractError();
+  };
+
+  /**
+   * Return whether this Zone is equal to another zoner
+   * @abstract
+   * @param {Zone} otherZone - the zone to compare
+   * @return {boolean}
+   */
+
+
+  Zone.prototype.equals = function equals(otherZone) {
+    throw new ZoneIsAbstractError();
+  };
+
+  /**
+   * Return whether this Zone is valid.
+   * @abstract
+   * @return {boolean}
+   */
+
+
   createClass(Zone, [{
-    key: 'offset',
-
-
-    /**
-     * Return the offset in minutes for this zone at the specified timestamp.
-     * @abstract
-     * @param {number} ts - Epoch milliseconds for which to compute the offset
-     * @return {number}
-     */
-    value: function offset(ts) {
-      throw new ZoneIsAbstractError();
-    }
-
-    /**
-     * Return whether this Zone is equal to another zoner
-     * @abstract
-     * @param {Zone} otherZone - the zone to compare
-     * @return {boolean}
-     */
-
-  }, {
-    key: 'equals',
-    value: function equals(otherZone) {
-      throw new ZoneIsAbstractError();
-    }
-
-    /**
-     * Return whether this Zone is valid.
-     * @abstract
-     * @return {boolean}
-     */
-
-  }, {
     key: 'type',
 
     /**
@@ -5506,25 +9315,9 @@ var Zone = function () {
     get: function get$$1() {
       throw new ZoneIsAbstractError();
     }
-
-    /**
-     * Returns the offset's common name (such as EST) at the specified timestamp
-     * @abstract
-     * @param {number} ts - Epoch milliseconds for which to get the name
-     * @param {Object} opts - Options to affect the format
-     * @param {string} opts.format - What style of offset to return. Accepts 'long' or 'short'.
-     * @param {string} opts.localeCode - What locale to return the offset name in. Defaults to us-en
-     * @return {string}
-     */
-
   }, {
     key: 'isValid',
     get: function get$$1() {
-      throw new ZoneIsAbstractError();
-    }
-  }], [{
-    key: 'offsetName',
-    value: function offsetName(ts, opts) {
       throw new ZoneIsAbstractError();
     }
   }]);
@@ -5542,28 +9335,25 @@ var LocalZone = function (_Zone) {
 
   function LocalZone() {
     classCallCheck(this, LocalZone);
-    return possibleConstructorReturn(this, (LocalZone.__proto__ || Object.getPrototypeOf(LocalZone)).apply(this, arguments));
+    return possibleConstructorReturn(this, _Zone.apply(this, arguments));
   }
 
-  createClass(LocalZone, [{
-    key: 'offsetName',
-    value: function offsetName(ts, _ref) {
-      var format = _ref.format,
-          locale = _ref.locale;
+  LocalZone.prototype.offsetName = function offsetName(ts, _ref) {
+    var format = _ref.format,
+        locale = _ref.locale;
 
-      return Util.parseZoneInfo(ts, format, locale);
-    }
-  }, {
-    key: 'offset',
-    value: function offset(ts) {
-      return -new Date(ts).getTimezoneOffset();
-    }
-  }, {
-    key: 'equals',
-    value: function equals(otherZone) {
-      return otherZone.type === 'local';
-    }
-  }, {
+    return Util.parseZoneInfo(ts, format, locale);
+  };
+
+  LocalZone.prototype.offset = function offset(ts) {
+    return -new Date(ts).getTimezoneOffset();
+  };
+
+  LocalZone.prototype.equals = function equals(otherZone) {
+    return otherZone.type === 'local';
+  };
+
+  createClass(LocalZone, [{
     key: 'type',
     get: function get$$1() {
       return 'local';
@@ -5597,6 +9387,23 @@ var LocalZone = function (_Zone) {
   return LocalZone;
 }(Zone);
 
+var dtfCache = {};
+function makeDTF(zone) {
+  if (!dtfCache[zone]) {
+    dtfCache[zone] = new Intl.DateTimeFormat('en-US', {
+      hour12: false,
+      timeZone: zone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit'
+    });
+  }
+  return dtfCache[zone];
+}
+
 var typeToPos = {
   year: 0,
   month: 1,
@@ -5609,13 +9416,12 @@ var typeToPos = {
 function hackyOffset(dtf, date) {
   var formatted = dtf.format(date).replace(/\u200E/g, ''),
       parsed = /(\d+)\/(\d+)\/(\d+),? (\d+):(\d+):(\d+)/.exec(formatted),
-      _parsed = slicedToArray(parsed, 7),
-      fMonth = _parsed[1],
-      fDay = _parsed[2],
-      fYear = _parsed[3],
-      fHour = _parsed[4],
-      fMinute = _parsed[5],
-      fSecond = _parsed[6];
+      fMonth = parsed[1],
+      fDay = parsed[2],
+      fYear = parsed[3],
+      fHour = parsed[4],
+      fMinute = parsed[5],
+      fSecond = parsed[6];
 
   return [fYear, fMonth, fDay, fHour, fMinute, fSecond];
 }
@@ -5637,80 +9443,78 @@ function partsOffset(dtf, date) {
   return filled;
 }
 
-function isValid(zone) {
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone: zone }).format();
-    return true;
-  } catch (e) {
-    return false;
-  }
-}
-
 /**
  * @private
  */
 
 var IANAZone = function (_Zone) {
   inherits(IANAZone, _Zone);
-  createClass(IANAZone, null, [{
-    key: 'isValidSpecier',
-    value: function isValidSpecier(s) {
-      return s && s.match(/[a-z_]{1,256}\/[a-z_]{1,256}/i);
+
+  IANAZone.isValidSpecifier = function isValidSpecifier(s) {
+    return s && s.match(/^[a-z_+-]{1,256}\/[a-z_+-]{1,256}$/i);
+  };
+
+  IANAZone.isValidZone = function isValidZone(zone) {
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: zone }).format();
+      return true;
+    } catch (e) {
+      return false;
     }
-  }]);
+  };
+
+  // Etc/GMT+8 -> 480
+
+
+  IANAZone.parseGMTOffset = function parseGMTOffset(specifier) {
+    if (specifier) {
+      var match = specifier.match(/^Etc\/GMT([+-]\d{1,2})$/i);
+      if (match) {
+        return 60 * parseInt(match[1]);
+      }
+    }
+    return null;
+  };
 
   function IANAZone(name) {
     classCallCheck(this, IANAZone);
 
-    var _this = possibleConstructorReturn(this, (IANAZone.__proto__ || Object.getPrototypeOf(IANAZone)).call(this));
+    var _this = possibleConstructorReturn(this, _Zone.call(this));
 
     _this.zoneName = name;
-    _this.valid = isValid(name);
+    _this.valid = IANAZone.isValidZone(name);
     return _this;
   }
 
+  IANAZone.prototype.offsetName = function offsetName(ts, _ref) {
+    var format = _ref.format,
+        locale = _ref.locale;
+
+    return Util.parseZoneInfo(ts, format, locale, this.zoneName);
+  };
+
+  IANAZone.prototype.offset = function offset(ts) {
+    var date = new Date(ts),
+        dtf = makeDTF(this.zoneName),
+        _ref2 = dtf.formatToParts ? partsOffset(dtf, date) : hackyOffset(dtf, date),
+        fYear = _ref2[0],
+        fMonth = _ref2[1],
+        fDay = _ref2[2],
+        fHour = _ref2[3],
+        fMinute = _ref2[4],
+        fSecond = _ref2[5],
+        asUTC = Date.UTC(fYear, fMonth - 1, fDay, fHour, fMinute, fSecond);
+
+    var asTS = date.valueOf();
+    asTS -= asTS % 1000;
+    return (asUTC - asTS) / (60 * 1000);
+  };
+
+  IANAZone.prototype.equals = function equals(otherZone) {
+    return otherZone.type === 'iana' && otherZone.zoneName === this.zoneName;
+  };
+
   createClass(IANAZone, [{
-    key: 'offsetName',
-    value: function offsetName(ts, _ref) {
-      var format = _ref.format,
-          locale = _ref.locale;
-
-      return Util.parseZoneInfo(ts, format, locale, this.zoneName);
-    }
-  }, {
-    key: 'offset',
-    value: function offset(ts) {
-      var date = new Date(ts),
-          dtf = new Intl.DateTimeFormat('en-US', {
-        hour12: false,
-        timeZone: this.zoneName,
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit'
-      }),
-          _ref2 = dtf.formatToParts ? partsOffset(dtf, date) : hackyOffset(dtf, date),
-          _ref3 = slicedToArray(_ref2, 6),
-          fYear = _ref3[0],
-          fMonth = _ref3[1],
-          fDay = _ref3[2],
-          fHour = _ref3[3],
-          fMinute = _ref3[4],
-          fSecond = _ref3[5],
-          asUTC = Date.UTC(fYear, fMonth - 1, fDay, fHour, fMinute, fSecond);
-
-      var asTS = date.valueOf();
-      asTS -= asTS % 1000;
-      return (asUTC - asTS) / (60 * 1000);
-    }
-  }, {
-    key: 'equals',
-    value: function equals(otherZone) {
-      return otherZone.type === 'iana' && otherZone.zoneName === this.zoneName;
-    }
-  }, {
     key: 'type',
     get: function get$$1() {
       return 'iana';
@@ -5750,23 +9554,22 @@ function hoursMinutesOffset(z) {
 
 var FixedOffsetZone = function (_Zone) {
   inherits(FixedOffsetZone, _Zone);
-  createClass(FixedOffsetZone, null, [{
-    key: 'instance',
-    value: function instance(offset) {
-      return offset === 0 ? FixedOffsetZone.utcInstance : new FixedOffsetZone(offset);
-    }
-  }, {
-    key: 'parseSpecifier',
-    value: function parseSpecifier(s) {
-      if (s) {
-        var r = s.match(/^utc(?:([+-]\d{1,2})(?::(\d{2}))?)?$/i);
-        if (r) {
-          return new FixedOffsetZone(Util.signedOffset(r[1], r[2]));
-        }
+
+  FixedOffsetZone.instance = function instance(offset) {
+    return offset === 0 ? FixedOffsetZone.utcInstance : new FixedOffsetZone(offset);
+  };
+
+  FixedOffsetZone.parseSpecifier = function parseSpecifier(s) {
+    if (s) {
+      var r = s.match(/^utc(?:([+-]\d{1,2})(?::(\d{2}))?)?$/i);
+      if (r) {
+        return new FixedOffsetZone(Util.signedOffset(r[1], r[2]));
       }
-      return null;
     }
-  }, {
+    return null;
+  };
+
+  createClass(FixedOffsetZone, null, [{
     key: 'utcInstance',
     get: function get$$1() {
       if (singleton$1 === null) {
@@ -5779,28 +9582,25 @@ var FixedOffsetZone = function (_Zone) {
   function FixedOffsetZone(offset) {
     classCallCheck(this, FixedOffsetZone);
 
-    var _this = possibleConstructorReturn(this, (FixedOffsetZone.__proto__ || Object.getPrototypeOf(FixedOffsetZone)).call(this));
+    var _this = possibleConstructorReturn(this, _Zone.call(this));
 
     _this.fixed = offset;
     return _this;
   }
 
+  FixedOffsetZone.prototype.offsetName = function offsetName() {
+    return this.name;
+  };
+
+  FixedOffsetZone.prototype.offset = function offset() {
+    return this.fixed;
+  };
+
+  FixedOffsetZone.prototype.equals = function equals(otherZone) {
+    return otherZone.type === 'fixed' && otherZone.fixed === this.fixed;
+  };
+
   createClass(FixedOffsetZone, [{
-    key: 'offsetName',
-    value: function offsetName() {
-      return this.name;
-    }
-  }, {
-    key: 'offset',
-    value: function offset() {
-      return this.fixed;
-    }
-  }, {
-    key: 'equals',
-    value: function equals(otherZone) {
-      return otherZone.type === 'fixed' && otherZone.fixed === this.fixed;
-    }
-  }, {
     key: 'type',
     get: function get$$1() {
       return 'fixed';
@@ -5822,6 +9622,60 @@ var FixedOffsetZone = function (_Zone) {
     }
   }]);
   return FixedOffsetZone;
+}(Zone);
+
+var singleton$2 = null;
+
+var InvalidZone = function (_Zone) {
+  inherits(InvalidZone, _Zone);
+
+  function InvalidZone() {
+    classCallCheck(this, InvalidZone);
+    return possibleConstructorReturn(this, _Zone.apply(this, arguments));
+  }
+
+  InvalidZone.prototype.offsetName = function offsetName() {
+    return null;
+  };
+
+  InvalidZone.prototype.offset = function offset() {
+    return NaN;
+  };
+
+  InvalidZone.prototype.equals = function equals() {
+    return false;
+  };
+
+  createClass(InvalidZone, [{
+    key: 'type',
+    get: function get$$1() {
+      return 'invalid';
+    }
+  }, {
+    key: 'name',
+    get: function get$$1() {
+      return null;
+    }
+  }, {
+    key: 'universal',
+    get: function get$$1() {
+      return false;
+    }
+  }, {
+    key: 'isValid',
+    get: function get$$1() {
+      return false;
+    }
+  }], [{
+    key: 'instance',
+    get: function get$$1() {
+      if (singleton$2 === null) {
+        singleton$2 = new InvalidZone();
+      }
+      return singleton$2;
+    }
+  }]);
+  return InvalidZone;
 }(Zone);
 
 /**
@@ -6013,128 +9867,120 @@ var English = function () {
     classCallCheck(this, English);
   }
 
+  English.months = function months(length) {
+    switch (length) {
+      case 'narrow':
+        return English.monthsNarrow;
+      case 'short':
+        return English.monthsShort;
+      case 'long':
+        return English.monthsLong;
+      case 'numeric':
+        return ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
+      case '2-digit':
+        return ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
+      default:
+        return null;
+    }
+  };
+
+  English.weekdays = function weekdays(length) {
+    switch (length) {
+      case 'narrow':
+        return English.weekdaysNarrow;
+      case 'short':
+        return English.weekdaysShort;
+      case 'long':
+        return English.weekdaysLong;
+      case 'numeric':
+        return ['1', '2', '3', '4', '5', '6', '7'];
+      default:
+        return null;
+    }
+  };
+
+  English.eras = function eras(length) {
+    switch (length) {
+      case 'narrow':
+        return English.erasNarrow;
+      case 'short':
+        return English.erasShort;
+      case 'long':
+        return English.erasLong;
+      default:
+        return null;
+    }
+  };
+
+  English.meridiemForDateTime = function meridiemForDateTime(dt) {
+    return English.meridiems[dt.hour < 12 ? 0 : 1];
+  };
+
+  English.weekdayForDateTime = function weekdayForDateTime(dt, length) {
+    return English.weekdays(length)[dt.weekday - 1];
+  };
+
+  English.monthForDateTime = function monthForDateTime(dt, length) {
+    return English.months(length)[dt.month - 1];
+  };
+
+  English.eraForDateTime = function eraForDateTime(dt, length) {
+    return English.eras(length)[dt.year < 0 ? 0 : 1];
+  };
+
+  English.formatString = function formatString(knownFormat) {
+    // these all have the offsets removed because we don't have access to them
+    // without all the intl stuff this is backfilling
+    var filtered = Util.pick(knownFormat, ['weekday', 'era', 'year', 'month', 'day', 'hour', 'minute', 'second', 'timeZoneName', 'hour12']),
+        key = stringify(filtered),
+        dateTimeHuge = 'EEEE, LLLL d, yyyy, h:mm a';
+    switch (key) {
+      case stringify(Formats.DATE_SHORT):
+        return 'M/d/yyyy';
+      case stringify(Formats.DATE_MED):
+        return 'LLL d, yyyy';
+      case stringify(Formats.DATE_FULL):
+        return 'LLLL d, yyyy';
+      case stringify(Formats.DATE_HUGE):
+        return 'EEEE, LLLL d, yyyy';
+      case stringify(Formats.TIME_SIMPLE):
+        return 'h:mm a';
+      case stringify(Formats.TIME_WITH_SECONDS):
+        return 'h:mm:ss a';
+      case stringify(Formats.TIME_WITH_SHORT_OFFSET):
+        return 'h:mm a';
+      case stringify(Formats.TIME_WITH_LONG_OFFSET):
+        return 'h:mm a';
+      case stringify(Formats.TIME_24_SIMPLE):
+        return 'HH:mm';
+      case stringify(Formats.TIME_24_WITH_SECONDS):
+        return 'HH:mm:ss';
+      case stringify(Formats.TIME_24_WITH_SHORT_OFFSET):
+        return 'HH:mm';
+      case stringify(Formats.TIME_24_WITH_LONG_OFFSET):
+        return 'HH:mm';
+      case stringify(Formats.DATETIME_SHORT):
+        return 'M/d/yyyy, h:mm a';
+      case stringify(Formats.DATETIME_MED):
+        return 'LLL d, yyyy, h:mm a';
+      case stringify(Formats.DATETIME_FULL):
+        return 'LLLL d, yyyy, h:mm a';
+      case stringify(Formats.DATETIME_HUGE):
+        return dateTimeHuge;
+      case stringify(Formats.DATETIME_SHORT_WITH_SECONDS):
+        return 'M/d/yyyy, h:mm:ss a';
+      case stringify(Formats.DATETIME_MED_WITH_SECONDS):
+        return 'LLL d, yyyy, h:mm:ss a';
+      case stringify(Formats.DATETIME_FULL_WITH_SECONDS):
+        return 'LLLL d, yyyy, h:mm:ss a';
+      case stringify(Formats.DATETIME_HUGE_WITH_SECONDS):
+        return 'EEEE, LLLL d, yyyy, h:mm:ss a';
+      default:
+        return dateTimeHuge;
+    }
+  };
+
   createClass(English, null, [{
-    key: 'months',
-    value: function months(length) {
-      switch (length) {
-        case 'narrow':
-          return English.monthsNarrow;
-        case 'short':
-          return English.monthsShort;
-        case 'long':
-          return English.monthsLong;
-        case 'numeric':
-          return ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
-        case '2-digit':
-          return ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
-        default:
-          return null;
-      }
-    }
-  }, {
-    key: 'weekdays',
-    value: function weekdays(length) {
-      switch (length) {
-        case 'narrow':
-          return English.weekdaysNarrow;
-        case 'short':
-          return English.weekdaysShort;
-        case 'long':
-          return English.weekdaysLong;
-        case 'numeric':
-          return ['1', '2', '3', '4', '5', '6', '7'];
-        default:
-          return null;
-      }
-    }
-  }, {
-    key: 'eras',
-    value: function eras(length) {
-      switch (length) {
-        case 'narrow':
-          return English.erasNarrow;
-        case 'short':
-          return English.erasShort;
-        case 'long':
-          return English.erasLong;
-        default:
-          return null;
-      }
-    }
-  }, {
-    key: 'meridiemForDateTime',
-    value: function meridiemForDateTime(dt) {
-      return English.meridiems[dt.hour < 12 ? 0 : 1];
-    }
-  }, {
-    key: 'weekdayForDateTime',
-    value: function weekdayForDateTime(dt, length) {
-      return English.weekdays(length)[dt.weekday - 1];
-    }
-  }, {
-    key: 'monthForDateTime',
-    value: function monthForDateTime(dt, length) {
-      return English.months(length)[dt.month - 1];
-    }
-  }, {
-    key: 'eraForDateTime',
-    value: function eraForDateTime(dt, length) {
-      return English.eras(length)[dt.year < 0 ? 0 : 1];
-    }
-  }, {
-    key: 'formatString',
-    value: function formatString(knownFormat) {
-      // these all have the offsets removed because we don't have access to them
-      // without all the intl stuff this is backfilling
-      var filtered = Util.pick(knownFormat, ['weekday', 'era', 'year', 'month', 'day', 'hour', 'minute', 'second', 'timeZoneName', 'hour12']),
-          key = stringify(filtered),
-          dateTimeHuge = 'EEEE, LLLL d, yyyy, h:mm a';
-      switch (key) {
-        case stringify(Formats.DATE_SHORT):
-          return 'M/d/yyyy';
-        case stringify(Formats.DATE_MED):
-          return 'LLL d, yyyy';
-        case stringify(Formats.DATE_FULL):
-          return 'LLLL d, yyyy';
-        case stringify(Formats.DATE_HUGE):
-          return 'EEEE, LLLL d, yyyy';
-        case stringify(Formats.TIME_SIMPLE):
-          return 'h:mm a';
-        case stringify(Formats.TIME_WITH_SECONDS):
-          return 'h:mm:ss a';
-        case stringify(Formats.TIME_WITH_SHORT_OFFSET):
-          return 'h:mm a';
-        case stringify(Formats.TIME_WITH_LONG_OFFSET):
-          return 'h:mm a';
-        case stringify(Formats.TIME_24_SIMPLE):
-          return 'HH:mm';
-        case stringify(Formats.TIME_24_WITH_SECONDS):
-          return 'HH:mm:ss';
-        case stringify(Formats.TIME_24_WITH_SHORT_OFFSET):
-          return 'HH:mm';
-        case stringify(Formats.TIME_24_WITH_LONG_OFFSET):
-          return 'HH:mm';
-        case stringify(Formats.DATETIME_SHORT):
-          return 'M/d/yyyy, h:mm a';
-        case stringify(Formats.DATETIME_MED):
-          return 'LLL d, yyyy, h:mm a';
-        case stringify(Formats.DATETIME_FULL):
-          return 'LLLL d, yyyy, h:mm a';
-        case stringify(Formats.DATETIME_HUGE):
-          return dateTimeHuge;
-        case stringify(Formats.DATETIME_SHORT_WITH_SECONDS):
-          return 'M/d/yyyy, h:mm:ss a';
-        case stringify(Formats.DATETIME_MED_WITH_SECONDS):
-          return 'LLL d, yyyy, h:mm:ss a';
-        case stringify(Formats.DATETIME_FULL_WITH_SECONDS):
-          return 'LLLL d, yyyy, h:mm:ss a';
-        case stringify(Formats.DATETIME_HUGE_WITH_SECONDS):
-          return 'EEEE, LLLL d, yyyy, h:mm:ss a';
-        default:
-          return dateTimeHuge;
-      }
-    }
-  }, {
     key: 'monthsLong',
     get: function get$$1() {
       return ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -6190,35 +10036,26 @@ var English = function () {
 
 function stringifyTokens(splits, tokenToString) {
   var s = '';
-  var _iteratorNormalCompletion = true;
-  var _didIteratorError = false;
-  var _iteratorError = undefined;
+  for (var _iterator = splits, _isArray = Array.isArray(_iterator), _i = 0, _iterator = _isArray ? _iterator : _iterator[Symbol.iterator]();;) {
+    var _ref;
 
-  try {
-    for (var _iterator = splits[Symbol.iterator](), _step; !(_iteratorNormalCompletion = (_step = _iterator.next()).done); _iteratorNormalCompletion = true) {
-      var token = _step.value;
-
-      if (token.literal) {
-        s += token.val;
-      } else {
-        s += tokenToString(token.val);
-      }
+    if (_isArray) {
+      if (_i >= _iterator.length) break;
+      _ref = _iterator[_i++];
+    } else {
+      _i = _iterator.next();
+      if (_i.done) break;
+      _ref = _i.value;
     }
-  } catch (err) {
-    _didIteratorError = true;
-    _iteratorError = err;
-  } finally {
-    try {
-      if (!_iteratorNormalCompletion && _iterator.return) {
-        _iterator.return();
-      }
-    } finally {
-      if (_didIteratorError) {
-        throw _iteratorError;
-      }
+
+    var token = _ref;
+
+    if (token.literal) {
+      s += token.val;
+    } else {
+      s += tokenToString(token.val);
     }
   }
-
   return s;
 }
 
@@ -6250,50 +10087,46 @@ var tokenToObject = {
  */
 
 var Formatter = function () {
-  createClass(Formatter, null, [{
-    key: 'create',
-    value: function create(locale) {
-      var opts = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
+  Formatter.create = function create(locale) {
+    var opts = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
 
-      var formatOpts = Object.assign({}, { round: true }, opts);
-      return new Formatter(locale, formatOpts);
-    }
-  }, {
-    key: 'parseFormat',
-    value: function parseFormat(fmt) {
-      var current = null,
-          currentFull = '',
-          bracketed = false;
-      var splits = [];
-      for (var i = 0; i < fmt.length; i++) {
-        var c = fmt.charAt(i);
-        if (c === "'") {
-          if (currentFull.length > 0) {
-            splits.push({ literal: bracketed, val: currentFull });
-          }
-          current = null;
-          currentFull = '';
-          bracketed = !bracketed;
-        } else if (bracketed) {
-          currentFull += c;
-        } else if (c === current) {
-          currentFull += c;
-        } else {
-          if (currentFull.length > 0) {
-            splits.push({ literal: false, val: currentFull });
-          }
-          currentFull = c;
-          current = c;
+    var formatOpts = Object.assign({}, { round: true }, opts);
+    return new Formatter(locale, formatOpts);
+  };
+
+  Formatter.parseFormat = function parseFormat(fmt) {
+    var current = null,
+        currentFull = '',
+        bracketed = false;
+    var splits = [];
+    for (var i = 0; i < fmt.length; i++) {
+      var c = fmt.charAt(i);
+      if (c === "'") {
+        if (currentFull.length > 0) {
+          splits.push({ literal: bracketed, val: currentFull });
         }
+        current = null;
+        currentFull = '';
+        bracketed = !bracketed;
+      } else if (bracketed) {
+        currentFull += c;
+      } else if (c === current) {
+        currentFull += c;
+      } else {
+        if (currentFull.length > 0) {
+          splits.push({ literal: false, val: currentFull });
+        }
+        currentFull = c;
+        current = c;
       }
-
-      if (currentFull.length > 0) {
-        splits.push({ literal: bracketed, val: currentFull });
-      }
-
-      return splits;
     }
-  }]);
+
+    if (currentFull.length > 0) {
+      splits.push({ literal: bracketed, val: currentFull });
+    }
+
+    return splits;
+  };
 
   function Formatter(locale, formatOpts) {
     classCallCheck(this, Formatter);
@@ -6303,307 +10136,299 @@ var Formatter = function () {
     this.systemLoc = null;
   }
 
-  createClass(Formatter, [{
-    key: 'formatWithSystemDefault',
-    value: function formatWithSystemDefault(dt, opts) {
-      if (this.systemLoc === null) {
-        this.systemLoc = this.loc.redefaultToSystem();
+  Formatter.prototype.formatWithSystemDefault = function formatWithSystemDefault(dt, opts) {
+    if (this.systemLoc === null) {
+      this.systemLoc = this.loc.redefaultToSystem();
+    }
+    var df = this.systemLoc.dtFormatter(dt, Object.assign({}, this.opts, opts));
+    return df.format();
+  };
+
+  Formatter.prototype.formatDateTime = function formatDateTime(dt) {
+    var opts = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
+
+    var df = this.loc.dtFormatter(dt, Object.assign({}, this.opts, opts));
+    return df.format();
+  };
+
+  Formatter.prototype.formatDateTimeParts = function formatDateTimeParts(dt) {
+    var opts = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
+
+    var df = this.loc.dtFormatter(dt, Object.assign({}, this.opts, opts));
+    return df.formatToParts();
+  };
+
+  Formatter.prototype.resolvedOptions = function resolvedOptions(dt) {
+    var opts = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
+
+    var df = this.loc.dtFormatter(dt, Object.assign({}, this.opts, opts));
+    return df.resolvedOptions();
+  };
+
+  Formatter.prototype.num = function num(n) {
+    var p = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : 0;
+
+    var opts = Object.assign({}, this.opts);
+
+    if (p > 0) {
+      opts.padTo = p;
+    }
+
+    return this.loc.numberFormatter(opts).format(n);
+  };
+
+  Formatter.prototype.formatDateTimeFromString = function formatDateTimeFromString(dt, fmt) {
+    var _this = this;
+
+    var knownEnglish = this.loc.listingMode() === 'en';
+    var string = function string(opts, extract) {
+      return _this.loc.extract(dt, opts, extract);
+    },
+        formatOffset = function formatOffset(opts) {
+      if (dt.isOffsetFixed && dt.offset === 0 && opts.allowZ) {
+        return 'Z';
       }
-      var df = this.systemLoc.dtFormatter(dt, Object.assign({}, this.opts, opts));
-      return df.format();
-    }
-  }, {
-    key: 'formatDateTime',
-    value: function formatDateTime(dt) {
-      var opts = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
 
-      var df = this.loc.dtFormatter(dt, Object.assign({}, this.opts, opts));
-      return df.format();
-    }
-  }, {
-    key: 'formatDateTimeParts',
-    value: function formatDateTimeParts(dt) {
-      var opts = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
+      var hours = Math.trunc(dt.offset / 60),
+          minutes = Math.abs(dt.offset % 60),
+          sign = hours >= 0 ? '+' : '-',
+          base = '' + sign + Math.abs(hours);
 
-      var df = this.loc.dtFormatter(dt, Object.assign({}, this.opts, opts));
-      return df.formatToParts();
-    }
-  }, {
-    key: 'resolvedOptions',
-    value: function resolvedOptions(dt) {
-      var opts = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
-
-      var df = this.loc.dtFormatter(dt, Object.assign({}, this.opts, opts));
-      return df.resolvedOptions();
-    }
-  }, {
-    key: 'num',
-    value: function num(n) {
-      var p = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : 0;
-
-      var opts = Object.assign({}, this.opts);
-
-      if (p > 0) {
-        opts.padTo = p;
+      switch (opts.format) {
+        case 'short':
+          return '' + sign + _this.num(Math.abs(hours), 2) + ':' + _this.num(minutes, 2);
+        case 'narrow':
+          return minutes > 0 ? base + ':' + minutes : base;
+        case 'techie':
+          return '' + sign + _this.num(Math.abs(hours), 2) + _this.num(minutes, 2);
+        default:
+          throw new RangeError('Value format ' + opts.format + ' is out of range for property format');
       }
+    },
+        meridiem = function meridiem() {
+      return knownEnglish ? English.meridiemForDateTime(dt) : string({ hour: 'numeric', hour12: true }, 'dayperiod');
+    },
+        month = function month(length, standalone) {
+      return knownEnglish ? English.monthForDateTime(dt, length) : string(standalone ? { month: length } : { month: length, day: 'numeric' }, 'month');
+    },
+        weekday = function weekday(length, standalone) {
+      return knownEnglish ? English.weekdayForDateTime(dt, length) : string(standalone ? { weekday: length } : { weekday: length, month: 'long', day: 'numeric' }, 'weekday');
+    },
+        maybeMacro = function maybeMacro(token) {
+      var macro = tokenToObject[token];
+      if (macro) {
+        return _this.formatWithSystemDefault(dt, macro);
+      } else {
+        return token;
+      }
+    },
+        era = function era(length) {
+      return knownEnglish ? English.eraForDateTime(dt, length) : string({ era: length }, 'era');
+    },
+        tokenToString = function tokenToString(token) {
+      var outputCal = _this.loc.outputCalendar;
 
-      return this.loc.numberFormatter(opts).format(n);
-    }
-  }, {
-    key: 'formatDateTimeFromString',
-    value: function formatDateTimeFromString(dt, fmt) {
-      var _this = this;
+      // Where possible: http://cldr.unicode.org/translation/date-time#TOC-Stand-Alone-vs.-Format-Styles
+      switch (token) {
+        // ms
+        case 'S':
+          return _this.num(dt.millisecond);
+        case 'u':
+        // falls through
+        case 'SSS':
+          return _this.num(dt.millisecond, 3);
+        // seconds
+        case 's':
+          return _this.num(dt.second);
+        case 'ss':
+          return _this.num(dt.second, 2);
+        // minutes
+        case 'm':
+          return _this.num(dt.minute);
+        case 'mm':
+          return _this.num(dt.minute, 2);
+        // hours
+        case 'h':
+          return _this.num(dt.hour % 12 === 0 ? 12 : dt.hour % 12);
+        case 'hh':
+          return _this.num(dt.hour % 12 === 0 ? 12 : dt.hour % 12, 2);
+        case 'H':
+          return _this.num(dt.hour);
+        case 'HH':
+          return _this.num(dt.hour, 2);
+        // offset
+        case 'Z':
+          // like +6
+          return formatOffset({ format: 'narrow', allowZ: true });
+        case 'ZZ':
+          // like +06:00
+          return formatOffset({ format: 'short', allowZ: true });
+        case 'ZZZ':
+          // like +0600
+          return formatOffset({ format: 'techie', allowZ: false });
+        case 'ZZZZ':
+          // like EST
+          return dt.offsetNameShort;
+        case 'ZZZZZ':
+          // like Eastern Standard Time
+          return dt.offsetNameLong;
+        // zone
+        case 'z':
+          // like America/New_York
+          return dt.zoneName;
+        // meridiems
+        case 'a':
+          return meridiem();
+        // dates
+        case 'd':
+          return outputCal ? string({ day: 'numeric' }, 'day') : _this.num(dt.day);
+        case 'dd':
+          return outputCal ? string({ day: '2-digit' }, 'day') : _this.num(dt.day, 2);
+        // weekdays - standalone
+        case 'c':
+          // like 1
+          return _this.num(dt.weekday);
+        case 'ccc':
+          // like 'Tues'
+          return weekday('short', true);
+        case 'cccc':
+          // like 'Tuesday'
+          return weekday('long', true);
+        case 'ccccc':
+          // like 'T'
+          return weekday('narrow', true);
+        // weekdays - format
+        case 'E':
+          // like 1
+          return _this.num(dt.weekday);
+        case 'EEE':
+          // like 'Tues'
+          return weekday('short', false);
+        case 'EEEE':
+          // like 'Tuesday'
+          return weekday('long', false);
+        case 'EEEEE':
+          // like 'T'
+          return weekday('narrow', false);
+        // months - standalone
+        case 'L':
+          // like 1
+          return outputCal ? string({ month: 'numeric', day: 'numeric' }, 'month') : _this.num(dt.month);
+        case 'LL':
+          // like 01, doesn't seem to work
+          return outputCal ? string({ month: '2-digit', day: 'numeric' }, 'month') : _this.num(dt.month, 2);
+        case 'LLL':
+          // like Jan
+          return month('short', true);
+        case 'LLLL':
+          // like January
+          return month('long', true);
+        case 'LLLLL':
+          // like J
+          return month('narrow', true);
+        // months - format
+        case 'M':
+          // like 1
+          return outputCal ? string({ month: 'numeric' }, 'month') : _this.num(dt.month);
+        case 'MM':
+          // like 01
+          return outputCal ? string({ month: '2-digit' }, 'month') : _this.num(dt.month, 2);
+        case 'MMM':
+          // like Jan
+          return month('short', false);
+        case 'MMMM':
+          // like January
+          return month('long', false);
+        case 'MMMMM':
+          // like J
+          return month('narrow', false);
+        // years
+        case 'y':
+          // like 2014
+          return outputCal ? string({ year: 'numeric' }, 'year') : _this.num(dt.year);
+        case 'yy':
+          // like 14
+          return outputCal ? string({ year: '2-digit' }, 'year') : _this.num(dt.year.toString().slice(-2), 2);
+        case 'yyyy':
+          // like 0012
+          return outputCal ? string({ year: 'numeric' }, 'year') : _this.num(dt.year, 4);
+        case 'yyyyyy':
+          // like 000012
+          return outputCal ? string({ year: 'numeric' }, 'year') : _this.num(dt.year, 6);
+        // eras
+        case 'G':
+          // like AD
+          return era('short');
+        case 'GG':
+          // like Anno Domini
+          return era('long');
+        case 'GGGGG':
+          return era('narrow');
+        case 'kk':
+          return _this.num(dt.weekYear.toString().slice(-2), 2);
+        case 'kkkk':
+          return _this.num(dt.weekYear, 4);
+        case 'W':
+          return _this.num(dt.weekNumber);
+        case 'WW':
+          return _this.num(dt.weekNumber, 2);
+        case 'o':
+          return _this.num(dt.ordinal);
+        case 'ooo':
+          return _this.num(dt.ordinal, 3);
+        default:
+          return maybeMacro(token);
+      }
+    };
 
-      var knownEnglish = this.loc.listingMode() === 'en';
-      var string = function string(opts, extract) {
-        return _this.loc.extract(dt, opts, extract);
-      },
-          formatOffset = function formatOffset(opts) {
-        if (dt.isOffsetFixed && dt.offset === 0 && opts.allowZ) {
-          return 'Z';
-        }
+    return stringifyTokens(Formatter.parseFormat(fmt), tokenToString);
+  };
 
-        var hours = Math.trunc(dt.offset / 60),
-            minutes = Math.abs(dt.offset % 60),
-            sign = hours >= 0 ? '+' : '-',
-            base = '' + sign + Math.abs(hours);
+  Formatter.prototype.formatDurationFromString = function formatDurationFromString(dur, fmt) {
+    var _this2 = this;
 
-        switch (opts.format) {
-          case 'short':
-            return '' + sign + _this.num(Math.abs(hours), 2) + ':' + _this.num(minutes, 2);
-          case 'narrow':
-            return minutes > 0 ? base + ':' + minutes : base;
-          case 'techie':
-            return '' + sign + _this.num(Math.abs(hours), 2) + _this.num(minutes, 2);
-          default:
-            throw new RangeError('Value format ' + opts.format + ' is out of range for property format');
-        }
-      },
-          meridiem = function meridiem() {
-        return knownEnglish ? English.meridiemForDateTime(dt) : string({ hour: 'numeric', hour12: true }, 'dayperiod');
-      },
-          month = function month(length, standalone) {
-        return knownEnglish ? English.monthForDateTime(dt, length) : string(standalone ? { month: length } : { month: length, day: 'numeric' }, 'month');
-      },
-          weekday = function weekday(length, standalone) {
-        return knownEnglish ? English.weekdayForDateTime(dt, length) : string(standalone ? { weekday: length } : { weekday: length, month: 'long', day: 'numeric' }, 'weekday');
-      },
-          maybeMacro = function maybeMacro(token) {
-        var macro = tokenToObject[token];
-        if (macro) {
-          return _this.formatWithSystemDefault(dt, macro);
+    var tokenToField = function tokenToField(token) {
+      switch (token[0]) {
+        case 'S':
+          return 'millisecond';
+        case 's':
+          return 'second';
+        case 'm':
+          return 'minute';
+        case 'h':
+          return 'hour';
+        case 'd':
+          return 'day';
+        case 'M':
+          return 'month';
+        case 'y':
+          return 'year';
+        default:
+          return null;
+      }
+    },
+        tokenToString = function tokenToString(lildur) {
+      return function (token) {
+        var mapped = tokenToField(token);
+        if (mapped) {
+          return _this2.num(lildur.get(mapped), token.length);
         } else {
           return token;
         }
-      },
-          era = function era(length) {
-        return knownEnglish ? English.eraForDateTime(dt, length) : string({ era: length }, 'era');
-      },
-          tokenToString = function tokenToString(token) {
-        var outputCal = _this.loc.outputCalendar;
-
-        // Where possible: http://cldr.unicode.org/translation/date-time#TOC-Stand-Alone-vs.-Format-Styles
-        switch (token) {
-          // ms
-          case 'S':
-            return _this.num(dt.millisecond);
-          case 'u':
-          // falls through
-          case 'SSS':
-            return _this.num(dt.millisecond, 3);
-          // seconds
-          case 's':
-            return _this.num(dt.second);
-          case 'ss':
-            return _this.num(dt.second, 2);
-          // minutes
-          case 'm':
-            return _this.num(dt.minute);
-          case 'mm':
-            return _this.num(dt.minute, 2);
-          // hours
-          case 'h':
-            return _this.num(dt.hour % 12 === 0 ? 12 : dt.hour % 12);
-          case 'hh':
-            return _this.num(dt.hour % 12 === 0 ? 12 : dt.hour % 12, 2);
-          case 'H':
-            return _this.num(dt.hour);
-          case 'HH':
-            return _this.num(dt.hour, 2);
-          // offset
-          case 'Z':
-            // like +6
-            return formatOffset({ format: 'narrow', allowZ: true });
-          case 'ZZ':
-            // like +06:00
-            return formatOffset({ format: 'short', allowZ: true });
-          case 'ZZZ':
-            // like +0600
-            return formatOffset({ format: 'techie', allowZ: false });
-          case 'ZZZZ':
-            // like EST
-            return dt.offsetNameShort;
-          case 'ZZZZZ':
-            // like Eastern Standard Time
-            return dt.offsetNameLong;
-          // zone
-          case 'z':
-            // like America/New_York
-            return dt.zoneName;
-          // meridiems
-          case 'a':
-            return meridiem();
-          // dates
-          case 'd':
-            return outputCal ? string({ day: 'numeric' }, 'day') : _this.num(dt.day);
-          case 'dd':
-            return outputCal ? string({ day: '2-digit' }, 'day') : _this.num(dt.day, 2);
-          // weekdays - standalone
-          case 'c':
-            // like 1
-            return _this.num(dt.weekday);
-          case 'ccc':
-            // like 'Tues'
-            return weekday('short', true);
-          case 'cccc':
-            // like 'Tuesday'
-            return weekday('long', true);
-          case 'ccccc':
-            // like 'T'
-            return weekday('narrow', true);
-          // weekdays - format
-          case 'E':
-            // like 1
-            return _this.num(dt.weekday);
-          case 'EEE':
-            // like 'Tues'
-            return weekday('short', false);
-          case 'EEEE':
-            // like 'Tuesday'
-            return weekday('long', false);
-          case 'EEEEE':
-            // like 'T'
-            return weekday('narrow', false);
-          // months - standalone
-          case 'L':
-            // like 1
-            return outputCal ? string({ month: 'numeric', day: 'numeric' }, 'month') : _this.num(dt.month);
-          case 'LL':
-            // like 01, doesn't seem to work
-            return outputCal ? string({ month: '2-digit', day: 'numeric' }, 'month') : _this.num(dt.month, 2);
-          case 'LLL':
-            // like Jan
-            return month('short', true);
-          case 'LLLL':
-            // like January
-            return month('long', true);
-          case 'LLLLL':
-            // like J
-            return month('narrow', true);
-          // months - format
-          case 'M':
-            // like 1
-            return outputCal ? string({ month: 'numeric' }, 'month') : _this.num(dt.month);
-          case 'MM':
-            // like 01
-            return outputCal ? string({ month: '2-digit' }, 'month') : _this.num(dt.month, 2);
-          case 'MMM':
-            // like Jan
-            return month('short', false);
-          case 'MMMM':
-            // like January
-            return month('long', false);
-          case 'MMMMM':
-            // like J
-            return month('narrow', false);
-          // years
-          case 'y':
-            // like 2014
-            return outputCal ? string({ year: 'numeric' }, 'year') : _this.num(dt.year);
-          case 'yy':
-            // like 14
-            return outputCal ? string({ year: '2-digit' }, 'year') : _this.num(dt.year.toString().slice(-2), 2);
-          case 'yyyy':
-            // like 0012
-            return outputCal ? string({ year: 'numeric' }, 'year') : _this.num(dt.year, 4);
-          case 'yyyyyy':
-            // like 000012
-            return outputCal ? string({ year: 'numeric' }, 'year') : _this.num(dt.year, 6);
-          // eras
-          case 'G':
-            // like AD
-            return era('short');
-          case 'GG':
-            // like Anno Domini
-            return era('long');
-          case 'GGGGG':
-            return era('narrow');
-          case 'kk':
-            return _this.num(dt.weekYear.toString().slice(-2), 2);
-          case 'kkkk':
-            return _this.num(dt.weekYear, 4);
-          case 'W':
-            return _this.num(dt.weekNumber);
-          case 'WW':
-            return _this.num(dt.weekNumber, 2);
-          case 'o':
-            return _this.num(dt.ordinal);
-          case 'ooo':
-            return _this.num(dt.ordinal, 3);
-          default:
-            return maybeMacro(token);
-        }
       };
+    },
+        tokens = Formatter.parseFormat(fmt),
+        realTokens = tokens.reduce(function (found, _ref2) {
+      var literal = _ref2.literal,
+          val = _ref2.val;
+      return literal ? found : found.concat(val);
+    }, []),
+        collapsed = dur.shiftTo.apply(dur, realTokens.map(tokenToField).filter(function (t) {
+      return t;
+    }));
+    return stringifyTokens(tokens, tokenToString(collapsed));
+  };
 
-      return stringifyTokens(Formatter.parseFormat(fmt), tokenToString);
-    }
-  }, {
-    key: 'formatDurationFromString',
-    value: function formatDurationFromString(dur, fmt) {
-      var _this2 = this;
-
-      var tokenToField = function tokenToField(token) {
-        switch (token[0]) {
-          case 'S':
-            return 'millisecond';
-          case 's':
-            return 'second';
-          case 'm':
-            return 'minute';
-          case 'h':
-            return 'hour';
-          case 'd':
-            return 'day';
-          case 'M':
-            return 'month';
-          case 'y':
-            return 'year';
-          default:
-            return null;
-        }
-      },
-          tokenToString = function tokenToString(lildur) {
-        return function (token) {
-          var mapped = tokenToField(token);
-          if (mapped) {
-            return _this2.num(lildur.get(mapped), token.length);
-          } else {
-            return token;
-          }
-        };
-      },
-          tokens = Formatter.parseFormat(fmt),
-          realTokens = tokens.reduce(function (found, _ref) {
-        var literal = _ref.literal,
-            val = _ref.val;
-        return literal ? found : found.concat(val);
-      }, []),
-          collapsed = dur.shiftTo.apply(dur, toConsumableArray(realTokens.map(tokenToField).filter(function (t) {
-        return t;
-      })));
-      return stringifyTokens(tokens, tokenToString(collapsed));
-    }
-  }]);
   return Formatter;
 }();
 
@@ -6686,13 +10511,11 @@ var PolyNumberFormatter = function () {
     this.round = opts.round || false;
   }
 
-  createClass(PolyNumberFormatter, [{
-    key: 'format',
-    value: function format(i) {
-      var maybeRounded = this.round ? Math.round(i) : i;
-      return Util.padStart(maybeRounded.toString(), this.padTo);
-    }
-  }]);
+  PolyNumberFormatter.prototype.format = function format(i) {
+    var maybeRounded = this.round ? Math.round(i) : i;
+    return Util.padStart(maybeRounded.toString(), this.padTo);
+  };
+
   return PolyNumberFormatter;
 }();
 
@@ -6704,7 +10527,7 @@ var PolyDateFormatter = function () {
     this.hasIntl = Util.hasIntl();
 
     var z = void 0;
-    if (dt.zone.universal) {
+    if (dt.zone.universal && this.hasIntl) {
       // if we have a fixed-offset zone that isn't actually UTC,
       // (like UTC+8), we need to make do with just displaying
       // the time in UTC; the formatter doesn't know how to handle UTC+8
@@ -6726,42 +10549,38 @@ var PolyDateFormatter = function () {
     }
   }
 
-  createClass(PolyDateFormatter, [{
-    key: 'format',
-    value: function format() {
-      if (this.hasIntl) {
-        return this.dtf.format(this.dt.toJSDate());
-      } else {
-        var tokenFormat = English.formatString(this.opts),
-            loc = Locale.create('en-US');
-        return Formatter.create(loc).formatDateTimeFromString(this.dt, tokenFormat);
-      }
+  PolyDateFormatter.prototype.format = function format() {
+    if (this.hasIntl) {
+      return this.dtf.format(this.dt.toJSDate());
+    } else {
+      var tokenFormat = English.formatString(this.opts),
+          loc = Locale.create('en-US');
+      return Formatter.create(loc).formatDateTimeFromString(this.dt, tokenFormat);
     }
-  }, {
-    key: 'formatToParts',
-    value: function formatToParts() {
-      if (this.hasIntl && Util.hasFormatToParts()) {
-        return this.dtf.formatToParts(this.dt.toJSDate());
-      } else {
-        // This is kind of a cop out. We actually could do this for English. However, we couldn't do it for intl strings
-        // and IMO it's too weird to have an uncanny valley like that
-        return [];
-      }
+  };
+
+  PolyDateFormatter.prototype.formatToParts = function formatToParts() {
+    if (this.hasIntl && Util.hasFormatToParts()) {
+      return this.dtf.formatToParts(this.dt.toJSDate());
+    } else {
+      // This is kind of a cop out. We actually could do this for English. However, we couldn't do it for intl strings
+      // and IMO it's too weird to have an uncanny valley like that
+      return [];
     }
-  }, {
-    key: 'resolvedOptions',
-    value: function resolvedOptions() {
-      if (this.hasIntl) {
-        return this.dtf.resolvedOptions();
-      } else {
-        return {
-          locale: 'en-US',
-          numberingSystem: 'latn',
-          outputCalendar: 'gregory'
-        };
-      }
+  };
+
+  PolyDateFormatter.prototype.resolvedOptions = function resolvedOptions() {
+    if (this.hasIntl) {
+      return this.dtf.resolvedOptions();
+    } else {
+      return {
+        locale: 'en-US',
+        numberingSystem: 'latn',
+        outputCalendar: 'gregory'
+      };
     }
-  }]);
+  };
+
   return PolyDateFormatter;
 }();
 
@@ -6770,40 +10589,34 @@ var PolyDateFormatter = function () {
  */
 
 var Locale = function () {
-  createClass(Locale, null, [{
-    key: 'fromOpts',
-    value: function fromOpts(opts) {
-      return Locale.create(opts.locale, opts.numberingSystem, opts.outputCalendar, opts.defaultToEN);
-    }
-  }, {
-    key: 'create',
-    value: function create(locale, numberingSystem, outputCalendar) {
-      var defaultToEN = arguments.length > 3 && arguments[3] !== undefined ? arguments[3] : false;
+  Locale.fromOpts = function fromOpts(opts) {
+    return Locale.create(opts.locale, opts.numberingSystem, opts.outputCalendar, opts.defaultToEN);
+  };
 
-      var specifiedLocale = locale || Settings.defaultLocale,
+  Locale.create = function create(locale, numberingSystem, outputCalendar) {
+    var defaultToEN = arguments.length > 3 && arguments[3] !== undefined ? arguments[3] : false;
 
-      // the system locale is useful for human readable strings but annoying for parsing/formatting known formats
-      localeR = specifiedLocale || (defaultToEN ? 'en-US' : systemLocale()),
-          numberingSystemR = numberingSystem || Settings.defaultNumberingSystem,
-          outputCalendarR = outputCalendar || Settings.defaultOutputCalendar;
-      return new Locale(localeR, numberingSystemR, outputCalendarR, specifiedLocale);
-    }
-  }, {
-    key: 'resetCache',
-    value: function resetCache() {
-      sysLocaleCache = null;
-    }
-  }, {
-    key: 'fromObject',
-    value: function fromObject() {
-      var _ref = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {},
-          locale = _ref.locale,
-          numberingSystem = _ref.numberingSystem,
-          outputCalendar = _ref.outputCalendar;
+    var specifiedLocale = locale || Settings.defaultLocale,
 
-      return Locale.create(locale, numberingSystem, outputCalendar);
-    }
-  }]);
+    // the system locale is useful for human readable strings but annoying for parsing/formatting known formats
+    localeR = specifiedLocale || (defaultToEN ? 'en-US' : systemLocale()),
+        numberingSystemR = numberingSystem || Settings.defaultNumberingSystem,
+        outputCalendarR = outputCalendar || Settings.defaultOutputCalendar;
+    return new Locale(localeR, numberingSystemR, outputCalendarR, specifiedLocale);
+  };
+
+  Locale.resetCache = function resetCache() {
+    sysLocaleCache = null;
+  };
+
+  Locale.fromObject = function fromObject() {
+    var _ref = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {},
+        locale = _ref.locale,
+        numberingSystem = _ref.numberingSystem,
+        outputCalendar = _ref.outputCalendar;
+
+    return Locale.create(locale, numberingSystem, outputCalendar);
+  };
 
   function Locale(locale, numbering, outputCalendar, specifiedLocale) {
     classCallCheck(this, Locale);
@@ -6824,174 +10637,161 @@ var Locale = function () {
   // todo: cache me
 
 
-  createClass(Locale, [{
-    key: 'listingMode',
-    value: function listingMode() {
-      var defaultOk = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : true;
+  Locale.prototype.listingMode = function listingMode() {
+    var defaultOk = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : true;
 
-      var hasIntl = Util.hasIntl(),
-          hasFTP = hasIntl && Util.hasFormatToParts(),
-          isActuallyEn = this.locale === 'en' || this.locale.toLowerCase() === 'en-us' || hasIntl && Intl.DateTimeFormat(this.intl).resolvedOptions().locale.startsWith('en-us'),
-          hasNoWeirdness = (this.numberingSystem === null || this.numberingSystem === 'latn') && (this.outputCalendar === null || this.outputCalendar === 'gregory');
+    var hasIntl = Util.hasIntl(),
+        hasFTP = hasIntl && Util.hasFormatToParts(),
+        isActuallyEn = this.locale === 'en' || this.locale.toLowerCase() === 'en-us' || hasIntl && Intl.DateTimeFormat(this.intl).resolvedOptions().locale.startsWith('en-us'),
+        hasNoWeirdness = (this.numberingSystem === null || this.numberingSystem === 'latn') && (this.outputCalendar === null || this.outputCalendar === 'gregory');
 
-      if (!hasFTP && !(isActuallyEn && hasNoWeirdness) && !defaultOk) {
-        return 'error';
-      } else if (!hasFTP || isActuallyEn && hasNoWeirdness) {
-        return 'en';
-      } else {
-        return 'intl';
+    if (!hasFTP && !(isActuallyEn && hasNoWeirdness) && !defaultOk) {
+      return 'error';
+    } else if (!hasFTP || isActuallyEn && hasNoWeirdness) {
+      return 'en';
+    } else {
+      return 'intl';
+    }
+  };
+
+  Locale.prototype.clone = function clone(alts) {
+    if (!alts || Object.getOwnPropertyNames(alts).length === 0) {
+      return this;
+    } else {
+      return Locale.create(alts.locale || this.specifiedLocale, alts.numberingSystem || this.numberingSystem, alts.outputCalendar || this.outputCalendar, alts.defaultToEN || false);
+    }
+  };
+
+  Locale.prototype.redefaultToEN = function redefaultToEN() {
+    var alts = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
+
+    return this.clone(Object.assign({}, alts, { defaultToEN: true }));
+  };
+
+  Locale.prototype.redefaultToSystem = function redefaultToSystem() {
+    var alts = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
+
+    return this.clone(Object.assign({}, alts, { defaultToEN: false }));
+  };
+
+  Locale.prototype.months = function months(length) {
+    var _this = this;
+
+    var format = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : false;
+    var defaultOK = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : true;
+
+    return listStuff(this, length, defaultOK, English.months, function () {
+      var intl = format ? { month: length, day: 'numeric' } : { month: length },
+          formatStr = format ? 'format' : 'standalone';
+      if (!_this.monthsCache[formatStr][length]) {
+        _this.monthsCache[formatStr][length] = mapMonths(function (dt) {
+          return _this.extract(dt, intl, 'month');
+        });
       }
-    }
-  }, {
-    key: 'clone',
-    value: function clone(alts) {
-      if (!alts || Object.getOwnPropertyNames(alts).length === 0) {
-        return this;
-      } else {
-        return Locale.create(alts.locale || this.specifiedLocale, alts.numberingSystem || this.numberingSystem, alts.outputCalendar || this.outputCalendar, alts.defaultToEN || false);
+      return _this.monthsCache[formatStr][length];
+    });
+  };
+
+  Locale.prototype.weekdays = function weekdays(length) {
+    var _this2 = this;
+
+    var format = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : false;
+    var defaultOK = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : true;
+
+    return listStuff(this, length, defaultOK, English.weekdays, function () {
+      var intl = format ? { weekday: length, year: 'numeric', month: 'long', day: 'numeric' } : { weekday: length },
+          formatStr = format ? 'format' : 'standalone';
+      if (!_this2.weekdaysCache[formatStr][length]) {
+        _this2.weekdaysCache[formatStr][length] = mapWeekdays(function (dt) {
+          return _this2.extract(dt, intl, 'weekday');
+        });
       }
-    }
-  }, {
-    key: 'redefaultToEN',
-    value: function redefaultToEN() {
-      var alts = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
+      return _this2.weekdaysCache[formatStr][length];
+    });
+  };
 
-      return this.clone(Object.assign({}, alts, { defaultToEN: true }));
-    }
-  }, {
-    key: 'redefaultToSystem',
-    value: function redefaultToSystem() {
-      var alts = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
+  Locale.prototype.meridiems = function meridiems() {
+    var _this3 = this;
 
-      return this.clone(Object.assign({}, alts, { defaultToEN: false }));
-    }
-  }, {
-    key: 'months',
-    value: function months(length) {
-      var _this = this;
+    var defaultOK = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : true;
 
-      var format = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : false;
-      var defaultOK = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : true;
-
-      return listStuff(this, length, defaultOK, English.months, function () {
-        var intl = format ? { month: length, day: 'numeric' } : { month: length },
-            formatStr = format ? 'format' : 'standalone';
-        if (!_this.monthsCache[formatStr][length]) {
-          _this.monthsCache[formatStr][length] = mapMonths(function (dt) {
-            return _this.extract(dt, intl, 'month');
-          });
-        }
-        return _this.monthsCache[formatStr][length];
-      });
-    }
-  }, {
-    key: 'weekdays',
-    value: function weekdays(length) {
-      var _this2 = this;
-
-      var format = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : false;
-      var defaultOK = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : true;
-
-      return listStuff(this, length, defaultOK, English.weekdays, function () {
-        var intl = format ? { weekday: length, year: 'numeric', month: 'long', day: 'numeric' } : { weekday: length },
-            formatStr = format ? 'format' : 'standalone';
-        if (!_this2.weekdaysCache[formatStr][length]) {
-          _this2.weekdaysCache[formatStr][length] = mapWeekdays(function (dt) {
-            return _this2.extract(dt, intl, 'weekday');
-          });
-        }
-        return _this2.weekdaysCache[formatStr][length];
-      });
-    }
-  }, {
-    key: 'meridiems',
-    value: function meridiems() {
-      var _this3 = this;
-
-      var defaultOK = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : true;
-
-      return listStuff(this, undefined, defaultOK, function () {
-        return English.meridiems;
-      }, function () {
-        // In theory there could be aribitrary day periods. We're gonna assume there are exactly two
-        // for AM and PM. This is probably wrong, but it's makes parsing way easier.
-        if (!_this3.meridiemCache) {
-          var intl = { hour: 'numeric', hour12: true };
-          _this3.meridiemCache = [DateTime.utc(2016, 11, 13, 9), DateTime.utc(2016, 11, 13, 19)].map(function (dt) {
-            return _this3.extract(dt, intl, 'dayperiod');
-          });
-        }
-
-        return _this3.meridiemCache;
-      });
-    }
-  }, {
-    key: 'eras',
-    value: function eras(length) {
-      var _this4 = this;
-
-      var defaultOK = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : true;
-
-      return listStuff(this, length, defaultOK, English.eras, function () {
-        var intl = { era: length };
-
-        // This is utter bullshit. Different calendars are going to define eras totally differently. What I need is the minimum set of dates
-        // to definitely enumerate them.
-        if (!_this4.eraCache[length]) {
-          _this4.eraCache[length] = [DateTime.utc(-40, 1, 1), DateTime.utc(2017, 1, 1)].map(function (dt) {
-            return _this4.extract(dt, intl, 'era');
-          });
-        }
-
-        return _this4.eraCache[length];
-      });
-    }
-  }, {
-    key: 'extract',
-    value: function extract(dt, intlOpts, field) {
-      var df = this.dtFormatter(dt, intlOpts),
-          results = df.formatToParts(),
-          matching = results.find(function (m) {
-        return m.type.toLowerCase() === field;
-      });
-
-      return matching ? matching.value : null;
-    }
-  }, {
-    key: 'numberFormatter',
-    value: function numberFormatter() {
-      var opts = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
-      var intlOpts = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
-
-      if (Util.hasIntl()) {
-        var realIntlOpts = Object.assign({ useGrouping: false }, intlOpts);
-
-        if (opts.padTo > 0) {
-          realIntlOpts.minimumIntegerDigits = opts.padTo;
-        }
-
-        if (opts.round) {
-          realIntlOpts.maximumFractionDigits = 0;
-        }
-
-        return new Intl.NumberFormat(this.intl, realIntlOpts);
-      } else {
-        return new PolyNumberFormatter(opts);
+    return listStuff(this, undefined, defaultOK, function () {
+      return English.meridiems;
+    }, function () {
+      // In theory there could be aribitrary day periods. We're gonna assume there are exactly two
+      // for AM and PM. This is probably wrong, but it's makes parsing way easier.
+      if (!_this3.meridiemCache) {
+        var intl = { hour: 'numeric', hour12: true };
+        _this3.meridiemCache = [DateTime.utc(2016, 11, 13, 9), DateTime.utc(2016, 11, 13, 19)].map(function (dt) {
+          return _this3.extract(dt, intl, 'dayperiod');
+        });
       }
-    }
-  }, {
-    key: 'dtFormatter',
-    value: function dtFormatter(dt) {
-      var intlOpts = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
 
-      return new PolyDateFormatter(dt, this.intl, intlOpts);
+      return _this3.meridiemCache;
+    });
+  };
+
+  Locale.prototype.eras = function eras(length) {
+    var _this4 = this;
+
+    var defaultOK = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : true;
+
+    return listStuff(this, length, defaultOK, English.eras, function () {
+      var intl = { era: length };
+
+      // This is utter bullshit. Different calendars are going to define eras totally differently. What I need is the minimum set of dates
+      // to definitely enumerate them.
+      if (!_this4.eraCache[length]) {
+        _this4.eraCache[length] = [DateTime.utc(-40, 1, 1), DateTime.utc(2017, 1, 1)].map(function (dt) {
+          return _this4.extract(dt, intl, 'era');
+        });
+      }
+
+      return _this4.eraCache[length];
+    });
+  };
+
+  Locale.prototype.extract = function extract(dt, intlOpts, field) {
+    var df = this.dtFormatter(dt, intlOpts),
+        results = df.formatToParts(),
+        matching = results.find(function (m) {
+      return m.type.toLowerCase() === field;
+    });
+
+    return matching ? matching.value : null;
+  };
+
+  Locale.prototype.numberFormatter = function numberFormatter() {
+    var opts = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
+    var intlOpts = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
+
+    if (Util.hasIntl()) {
+      var realIntlOpts = Object.assign({ useGrouping: false }, intlOpts);
+
+      if (opts.padTo > 0) {
+        realIntlOpts.minimumIntegerDigits = opts.padTo;
+      }
+
+      if (opts.round) {
+        realIntlOpts.maximumFractionDigits = 0;
+      }
+
+      return new Intl.NumberFormat(this.intl, realIntlOpts);
+    } else {
+      return new PolyNumberFormatter(opts);
     }
-  }, {
-    key: 'equals',
-    value: function equals(other) {
-      return this.locale === other.locale && this.numberingSystem === other.numberingSystem && this.outputCalendar === other.outputCalendar;
-    }
-  }]);
+  };
+
+  Locale.prototype.dtFormatter = function dtFormatter(dt) {
+    var intlOpts = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
+
+    return new PolyDateFormatter(dt, this.intl, intlOpts);
+  };
+
+  Locale.prototype.equals = function equals(other) {
+    return this.locale === other.locale && this.numberingSystem === other.numberingSystem && this.outputCalendar === other.outputCalendar;
+  };
+
   return Locale;
 }();
 
@@ -7012,18 +10812,15 @@ var Settings = function () {
     classCallCheck(this, Settings);
   }
 
+  /**
+   * Reset Luxon's global caches. Should only be necessary in testing scenarios.
+   * @return {void}
+   */
+  Settings.resetCaches = function resetCaches() {
+    Locale.resetCache();
+  };
+
   createClass(Settings, null, [{
-    key: 'resetCaches',
-
-
-    /**
-     * Reset Luxon's global caches. Should only be necessary in testing scenarios.
-     * @return {void}
-     */
-    value: function resetCaches() {
-      Locale.resetCache();
-    }
-  }, {
     key: 'now',
 
     /**
@@ -7172,255 +10969,228 @@ var Util = function () {
     classCallCheck(this, Util);
   }
 
-  createClass(Util, null, [{
-    key: 'isUndefined',
+  // TYPES
 
-    // TYPES
+  Util.isUndefined = function isUndefined(o) {
+    return typeof o === 'undefined';
+  };
 
-    value: function isUndefined(o) {
-      return typeof o === 'undefined';
-    }
-  }, {
-    key: 'isNumber',
-    value: function isNumber(o) {
-      return typeof o === 'number';
-    }
-  }, {
-    key: 'isString',
-    value: function isString(o) {
-      return typeof o === 'string';
-    }
-  }, {
-    key: 'isDate',
-    value: function isDate(o) {
-      return Object.prototype.toString.call(o) === '[object Date]';
-    }
+  Util.isNumber = function isNumber(o) {
+    return typeof o === 'number';
+  };
 
-    // OBJECTS AND ARRAYS
+  Util.isString = function isString(o) {
+    return typeof o === 'string';
+  };
 
-  }, {
-    key: 'maybeArray',
-    value: function maybeArray(thing) {
-      return Array.isArray(thing) ? thing : [thing];
-    }
-  }, {
-    key: 'bestBy',
-    value: function bestBy(arr, by, compare) {
-      if (arr.length === 0) {
-        return undefined;
-      }
-      return arr.reduce(function (best, next) {
-        var pair = [by(next), next];
-        if (!best) {
-          return pair;
-        } else if (compare.apply(null, [best[0], pair[0]]) === best[0]) {
-          return best;
-        } else {
-          return pair;
-        }
-      }, null)[1];
-    }
-  }, {
-    key: 'pick',
-    value: function pick(obj, keys) {
-      return keys.reduce(function (a, k) {
-        a[k] = obj[k];
-        return a;
-      }, {});
-    }
+  Util.isDate = function isDate(o) {
+    return Object.prototype.toString.call(o) === '[object Date]';
+  };
 
-    // NUMBERS AND STRINGS
+  // OBJECTS AND ARRAYS
 
-  }, {
-    key: 'numberBetween',
-    value: function numberBetween(thing, bottom, top) {
-      return Util.isNumber(thing) && thing >= bottom && thing <= top;
-    }
-  }, {
-    key: 'padStart',
-    value: function padStart(input) {
-      var n = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : 2;
+  Util.maybeArray = function maybeArray(thing) {
+    return Array.isArray(thing) ? thing : [thing];
+  };
 
-      return ('0'.repeat(n) + input).slice(-n);
+  Util.bestBy = function bestBy(arr, by, compare) {
+    if (arr.length === 0) {
+      return undefined;
     }
-  }, {
-    key: 'parseMillis',
-    value: function parseMillis(fraction) {
-      if (fraction) {
-        var f = parseFloat('0.' + fraction) * 1000;
-        return Math.round(f);
+    return arr.reduce(function (best, next) {
+      var pair = [by(next), next];
+      if (!best) {
+        return pair;
+      } else if (compare.apply(null, [best[0], pair[0]]) === best[0]) {
+        return best;
       } else {
-        return 0;
+        return pair;
       }
+    }, null)[1];
+  };
+
+  Util.pick = function pick(obj, keys) {
+    return keys.reduce(function (a, k) {
+      a[k] = obj[k];
+      return a;
+    }, {});
+  };
+
+  // NUMBERS AND STRINGS
+
+  Util.numberBetween = function numberBetween(thing, bottom, top) {
+    return Util.isNumber(thing) && thing >= bottom && thing <= top;
+  };
+
+  Util.padStart = function padStart(input) {
+    var n = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : 2;
+
+    return ('0'.repeat(n) + input).slice(-n);
+  };
+
+  Util.parseMillis = function parseMillis(fraction) {
+    if (fraction) {
+      var f = parseFloat('0.' + fraction) * 1000;
+      return Math.round(f);
+    } else {
+      return 0;
+    }
+  };
+
+  // DATE BASICS
+
+  Util.isLeapYear = function isLeapYear(year) {
+    return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  };
+
+  Util.daysInYear = function daysInYear(year) {
+    return Util.isLeapYear(year) ? 366 : 365;
+  };
+
+  Util.daysInMonth = function daysInMonth(year, month) {
+    if (month === 2) {
+      return Util.isLeapYear(year) ? 29 : 28;
+    } else {
+      return [31, null, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+    }
+  };
+
+  Util.untruncateYear = function untruncateYear(year) {
+    if (year > 99) {
+      return year;
+    } else return year > 60 ? 1900 + year : 2000 + year;
+  };
+
+  // PARSING
+
+  Util.parseZoneInfo = function parseZoneInfo(ts, offsetFormat, locale) {
+    var timeZone = arguments.length > 3 && arguments[3] !== undefined ? arguments[3] : null;
+
+    var date = new Date(ts),
+        intl = {
+      hour12: false,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit'
+    };
+
+    if (timeZone) {
+      intl.timeZone = timeZone;
     }
 
-    // DATE BASICS
+    var modified = Object.assign({ timeZoneName: offsetFormat }, intl),
+        hasIntl = Util.hasIntl();
 
-  }, {
-    key: 'isLeapYear',
-    value: function isLeapYear(year) {
-      return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+    if (hasIntl && Util.hasFormatToParts()) {
+      var parsed = new Intl.DateTimeFormat(locale, modified).formatToParts(date).find(function (m) {
+        return m.type.toLowerCase() === 'timezonename';
+      });
+      return parsed ? parsed.value : null;
+    } else if (hasIntl) {
+      // this probably doesn't work for all locales
+      var without = new Intl.DateTimeFormat(locale, intl).format(date),
+          included = new Intl.DateTimeFormat(locale, modified).format(date),
+          diffed = included.substring(without.length),
+          trimmed = diffed.replace(/^[, ]+/, '');
+      return trimmed;
+    } else {
+      return null;
     }
-  }, {
-    key: 'daysInYear',
-    value: function daysInYear(year) {
-      return Util.isLeapYear(year) ? 366 : 365;
+  };
+
+  // signedOffset('-5', '30') -> -330
+
+
+  Util.signedOffset = function signedOffset(offHourStr, offMinuteStr) {
+    var offHour = parseInt(offHourStr, 10) || 0,
+        offMin = parseInt(offMinuteStr, 10) || 0,
+        offMinSigned = offHour < 0 ? -offMin : offMin;
+    return offHour * 60 + offMinSigned;
+  };
+
+  // COERCION
+
+  Util.friendlyDuration = function friendlyDuration(duration) {
+    if (Util.isNumber(duration)) {
+      return Duration.fromMillis(duration);
+    } else if (duration instanceof Duration) {
+      return duration;
+    } else if (duration instanceof Object) {
+      return Duration.fromObject(duration);
+    } else {
+      throw new InvalidArgumentError('Unknown duration argument');
     }
-  }, {
-    key: 'daysInMonth',
-    value: function daysInMonth(year, month) {
-      if (month === 2) {
-        return Util.isLeapYear(year) ? 29 : 28;
-      } else {
-        return [31, null, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
-      }
+  };
+
+  Util.friendlyDateTime = function friendlyDateTime(dateTimeish) {
+    if (dateTimeish instanceof DateTime) {
+      return dateTimeish;
+    } else if (dateTimeish.valueOf && Util.isNumber(dateTimeish.valueOf())) {
+      return DateTime.fromJSDate(dateTimeish);
+    } else if (dateTimeish instanceof Object) {
+      return DateTime.fromObject(dateTimeish);
+    } else {
+      throw new InvalidArgumentError('Unknown datetime argument');
     }
-  }, {
-    key: 'untruncateYear',
-    value: function untruncateYear(year) {
-      if (year > 99) {
-        return year;
-      } else return year > 60 ? 1900 + year : 2000 + year;
+  };
+
+  Util.normalizeZone = function normalizeZone(input) {
+    var offset = void 0;
+    if (Util.isUndefined(input) || input === null) {
+      return Settings.defaultZone;
+    } else if (input instanceof Zone) {
+      return input;
+    } else if (Util.isString(input)) {
+      var lowered = input.toLowerCase();
+      if (lowered === 'local') return LocalZone.instance;else if (lowered === 'utc') return FixedOffsetZone.utcInstance;else if ((offset = IANAZone.parseGMTOffset(input)) != null) {
+        // handle Etc/GMT-4, which V8 chokes on
+        return FixedOffsetZone.instance(offset);
+      } else if (IANAZone.isValidSpecifier(lowered)) return new IANAZone(input);else return FixedOffsetZone.parseSpecifier(lowered) || InvalidZone.instance;
+    } else if (Util.isNumber(input)) {
+      return FixedOffsetZone.instance(input);
+    } else if ((typeof input === 'undefined' ? 'undefined' : _typeof(input)) === 'object' && input.offset) {
+      // This is dumb, but the instanceof check above doesn't seem to really work
+      // so we're duck checking it
+      return input;
+    } else {
+      return InvalidZone.instance;
     }
+  };
 
-    // PARSING
+  Util.normalizeObject = function normalizeObject(obj, normalizer) {
+    var ignoreUnknown = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : false;
 
-  }, {
-    key: 'parseZoneInfo',
-    value: function parseZoneInfo(ts, offsetFormat, locale) {
-      var timeZone = arguments.length > 3 && arguments[3] !== undefined ? arguments[3] : null;
-
-      var date = new Date(ts),
-          intl = {
-        hour12: false,
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit'
-      };
-
-      if (timeZone) {
-        intl.timeZone = timeZone;
-      }
-
-      var modified = Object.assign({ timeZoneName: offsetFormat }, intl),
-          hasIntl = Util.hasIntl();
-
-      if (hasIntl && Util.hasFormatToParts()) {
-        var parsed = new Intl.DateTimeFormat(locale, modified).formatToParts(date).find(function (m) {
-          return m.type.toLowerCase() === 'timezonename';
-        });
-        return parsed ? parsed.value : null;
-      } else if (hasIntl) {
-        // this probably doesn't work for all locales
-        var without = new Intl.DateTimeFormat(locale, intl).format(date),
-            included = new Intl.DateTimeFormat(locale, modified).format(date),
-            diffed = included.substring(without.length),
-            trimmed = diffed.replace(/^[, ]+/, '');
-        return trimmed;
-      } else {
-        return null;
-      }
-    }
-
-    // signedOffset('-5', '30') -> -330
-
-  }, {
-    key: 'signedOffset',
-    value: function signedOffset(offHourStr, offMinuteStr) {
-      var offHour = parseInt(offHourStr, 10) || 0,
-          offMin = parseInt(offMinuteStr, 10) || 0,
-          offMinSigned = offHour < 0 ? -offMin : offMin;
-      return offHour * 60 + offMinSigned;
-    }
-
-    // COERCION
-
-  }, {
-    key: 'friendlyDuration',
-    value: function friendlyDuration(duration) {
-      if (Util.isNumber(duration)) {
-        return Duration.fromMillis(duration);
-      } else if (duration instanceof Duration) {
-        return duration;
-      } else if (duration instanceof Object) {
-        return Duration.fromObject(duration);
-      } else {
-        throw new InvalidArgumentError('Unknown duration argument');
-      }
-    }
-  }, {
-    key: 'friendlyDateTime',
-    value: function friendlyDateTime(dateTimeish) {
-      if (dateTimeish instanceof DateTime) {
-        return dateTimeish;
-      } else if (dateTimeish.valueOf && Util.isNumber(dateTimeish.valueOf())) {
-        return DateTime.fromJSDate(dateTimeish);
-      } else if (dateTimeish instanceof Object) {
-        return DateTime.fromObject(dateTimeish);
-      } else {
-        throw new InvalidArgumentError('Unknown datetime argument');
-      }
-    }
-  }, {
-    key: 'normalizeZone',
-    value: function normalizeZone(input) {
-      if (Util.isUndefined(input) || input === null) {
-        return Settings.defaultZone;
-      } else if (input instanceof Zone) {
-        return input;
-      } else if (Util.isString(input)) {
-        var lowered = input.toLowerCase();
-        if (lowered === 'local') return LocalZone.instance;else if (lowered === 'utc') return FixedOffsetZone.utcInstance;else if (IANAZone.isValidSpecier(lowered)) return new IANAZone(input);else return FixedOffsetZone.parseSpecifier(lowered) || Settings.defaultZone;
-      } else if (Util.isNumber(input)) {
-        return FixedOffsetZone.instance(input);
-      } else if ((typeof input === 'undefined' ? 'undefined' : _typeof(input)) === 'object' && input.offset) {
-        // This is dumb, but the instanceof check above doesn't seem to really work
-        // so we're duck checking it
-        return input;
-      } else {
-        return Settings.defaultZone;
-      }
-    }
-  }, {
-    key: 'normalizeObject',
-    value: function normalizeObject(obj, normalizer) {
-      var ignoreUnknown = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : false;
-
-      var normalized = {};
-      for (var u in obj) {
-        if (obj.hasOwnProperty(u)) {
-          var v = obj[u];
-          if (v !== null && !Util.isUndefined(v) && !Number.isNaN(v)) {
-            var mapped = normalizer(u, ignoreUnknown);
-            if (mapped) {
-              normalized[mapped] = v;
-            }
+    var normalized = {};
+    for (var u in obj) {
+      if (obj.hasOwnProperty(u)) {
+        var v = obj[u];
+        if (v !== null && !Util.isUndefined(v) && !Number.isNaN(v)) {
+          var mapped = normalizer(u, ignoreUnknown);
+          if (mapped) {
+            normalized[mapped] = v;
           }
         }
       }
-      return normalized;
     }
-  }, {
-    key: 'timeObject',
-    value: function timeObject(obj) {
-      return Util.pick(obj, ['hour', 'minute', 'second', 'millisecond']);
-    }
+    return normalized;
+  };
 
-    // CAPABILITIES
+  Util.timeObject = function timeObject(obj) {
+    return Util.pick(obj, ['hour', 'minute', 'second', 'millisecond']);
+  };
 
-  }, {
-    key: 'hasIntl',
-    value: function hasIntl() {
-      return typeof Intl !== 'undefined' && Intl.DateTimeFormat;
-    }
-  }, {
-    key: 'hasFormatToParts',
-    value: function hasFormatToParts() {
-      return !Util.isUndefined(Intl.DateTimeFormat.prototype.formatToParts);
-    }
-  }]);
+  // CAPABILITIES
+
+  Util.hasIntl = function hasIntl() {
+    return typeof Intl !== 'undefined' && Intl.DateTimeFormat;
+  };
+
+  Util.hasFormatToParts = function hasFormatToParts() {
+    return !Util.isUndefined(Intl.DateTimeFormat.prototype.formatToParts);
+  };
+
   return Util;
 }();
 
@@ -7452,16 +11222,14 @@ function combineExtractors() {
 
   return function (m) {
     return extractors.reduce(function (_ref, ex) {
-      var _ref2 = slicedToArray(_ref, 3),
-          mergedVals = _ref2[0],
-          mergedZone = _ref2[1],
-          cursor = _ref2[2];
+      var mergedVals = _ref[0],
+          mergedZone = _ref[1],
+          cursor = _ref[2];
 
       var _ex = ex(m, cursor),
-          _ex2 = slicedToArray(_ex, 3),
-          val = _ex2[0],
-          zone = _ex2[1],
-          next = _ex2[2];
+          val = _ex[0],
+          zone = _ex[1],
+          next = _ex[2];
 
       return [Object.assign(mergedVals, val), mergedZone || zone, next];
     }, [{}, null, 1]).slice(0, 2);
@@ -7477,39 +11245,27 @@ function parse(s) {
     patterns[_key3 - 1] = arguments[_key3];
   }
 
-  var _iteratorNormalCompletion = true;
-  var _didIteratorError = false;
-  var _iteratorError = undefined;
+  for (var _iterator = patterns, _isArray = Array.isArray(_iterator), _i = 0, _iterator = _isArray ? _iterator : _iterator[Symbol.iterator]();;) {
+    var _ref3;
 
-  try {
-    for (var _iterator = patterns[Symbol.iterator](), _step; !(_iteratorNormalCompletion = (_step = _iterator.next()).done); _iteratorNormalCompletion = true) {
-      var _ref3 = _step.value;
-
-      var _ref4 = slicedToArray(_ref3, 2);
-
-      var regex = _ref4[0];
-      var extractor = _ref4[1];
-
-      var m = regex.exec(s);
-      if (m) {
-        return extractor(m);
-      }
+    if (_isArray) {
+      if (_i >= _iterator.length) break;
+      _ref3 = _iterator[_i++];
+    } else {
+      _i = _iterator.next();
+      if (_i.done) break;
+      _ref3 = _i.value;
     }
-  } catch (err) {
-    _didIteratorError = true;
-    _iteratorError = err;
-  } finally {
-    try {
-      if (!_iteratorNormalCompletion && _iterator.return) {
-        _iterator.return();
-      }
-    } finally {
-      if (_didIteratorError) {
-        throw _iteratorError;
-      }
+
+    var _ref2 = _ref3;
+    var regex = _ref2[0];
+    var extractor = _ref2[1];
+
+    var m = regex.exec(s);
+    if (m) {
+      return extractor(m);
     }
   }
-
   return [null, null];
 }
 
@@ -7581,14 +11337,14 @@ function extractIANAZone(match, cursor) {
 var isoDuration = /^P(?:(?:(\d{1,9})Y)?(?:(\d{1,9})M)?(?:(\d{1,9})D)?(?:T(?:(\d{1,9})H)?(?:(\d{1,9})M)?(?:(\d{1,9})S)?)?|(\d{1,9})W)$/;
 
 function extractISODuration(match) {
-  var _match = slicedToArray(match, 8),
-      yearStr = _match[1],
-      monthStr = _match[2],
-      dayStr = _match[3],
-      hourStr = _match[4],
-      minuteStr = _match[5],
-      secondStr = _match[6],
-      weekStr = _match[7];
+  var yearStr = match[1],
+      monthStr = match[2],
+      dayStr = match[3],
+      hourStr = match[4],
+      minuteStr = match[5],
+      secondStr = match[6],
+      weekStr = match[7];
+
 
   return {
     years: parseInt(yearStr),
@@ -7637,19 +11393,19 @@ function fromStrings(weekdayStr, yearStr, monthStr, dayStr, hourStr, minuteStr, 
 var rfc2822 = /^(?:(Mon|Tue|Wed|Thu|Fri|Sat|Sun),\s)?(\d{1,2})\s(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s(\d{2,4})\s(\d\d):(\d\d)(?::(\d\d))?\s(?:(UT|GMT|[ECMP][SD]T)|([Zz])|(?:([+-]\d\d)(\d\d)))$/;
 
 function extractRFC2822(match) {
-  var _match2 = slicedToArray(match, 12),
-      weekdayStr = _match2[1],
-      dayStr = _match2[2],
-      monthStr = _match2[3],
-      yearStr = _match2[4],
-      hourStr = _match2[5],
-      minuteStr = _match2[6],
-      secondStr = _match2[7],
-      obsOffset = _match2[8],
-      milOffset = _match2[9],
-      offHourStr = _match2[10],
-      offMinuteStr = _match2[11],
+  var weekdayStr = match[1],
+      dayStr = match[2],
+      monthStr = match[3],
+      yearStr = match[4],
+      hourStr = match[5],
+      minuteStr = match[6],
+      secondStr = match[7],
+      obsOffset = match[8],
+      milOffset = match[9],
+      offHourStr = match[10],
+      offMinuteStr = match[11],
       result = fromStrings(weekdayStr, yearStr, monthStr, dayStr, hourStr, minuteStr, secondStr);
+
 
   var offset = void 0;
   if (obsOffset) {
@@ -7675,28 +11431,26 @@ var rfc850 = /^(Monday|Tuesday|Wedsday|Thursday|Friday|Saturday|Sunday), (\d\d)-
 var ascii = /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) ( \d|\d\d) (\d\d):(\d\d):(\d\d) (\d{4})$/;
 
 function extractRFC1123Or850(match) {
-  var _match3 = slicedToArray(match, 8),
-      weekdayStr = _match3[1],
-      dayStr = _match3[2],
-      monthStr = _match3[3],
-      yearStr = _match3[4],
-      hourStr = _match3[5],
-      minuteStr = _match3[6],
-      secondStr = _match3[7],
+  var weekdayStr = match[1],
+      dayStr = match[2],
+      monthStr = match[3],
+      yearStr = match[4],
+      hourStr = match[5],
+      minuteStr = match[6],
+      secondStr = match[7],
       result = fromStrings(weekdayStr, yearStr, monthStr, dayStr, hourStr, minuteStr, secondStr);
 
   return [result, FixedOffsetZone.utcInstance];
 }
 
 function extractASCII(match) {
-  var _match4 = slicedToArray(match, 8),
-      weekdayStr = _match4[1],
-      monthStr = _match4[2],
-      dayStr = _match4[3],
-      hourStr = _match4[4],
-      minuteStr = _match4[5],
-      secondStr = _match4[6],
-      yearStr = _match4[7],
+  var weekdayStr = match[1],
+      monthStr = match[2],
+      dayStr = match[3],
+      hourStr = match[4],
+      minuteStr = match[5],
+      secondStr = match[6],
+      yearStr = match[7],
       result = fromStrings(weekdayStr, yearStr, monthStr, dayStr, hourStr, minuteStr, secondStr);
 
   return [result, FixedOffsetZone.utcInstance];
@@ -7711,32 +11465,26 @@ var RegexParser = function () {
     classCallCheck(this, RegexParser);
   }
 
-  createClass(RegexParser, null, [{
-    key: 'parseISODate',
-    value: function parseISODate(s) {
-      return parse(s, [combineRegexes(isoYmdRegex, isoTimeExtensionRegex), combineExtractors(extractISOYmd, extractISOTime, extractISOOffset)], [combineRegexes(isoWeekRegex, isoTimeExtensionRegex), combineExtractors(extractISOWeekData, extractISOTime, extractISOOffset)], [combineRegexes(isoOrdinalRegex, isoTimeExtensionRegex), combineExtractors(extractISOOrdinalData, extractISOTime)], [combineRegexes(isoTimeRegex), combineExtractors(extractISOTime, extractISOOffset)]);
-    }
-  }, {
-    key: 'parseRFC2822Date',
-    value: function parseRFC2822Date(s) {
-      return parse(preprocessRFC2822(s), [rfc2822, extractRFC2822]);
-    }
-  }, {
-    key: 'parseHTTPDate',
-    value: function parseHTTPDate(s) {
-      return parse(s, [rfc1123, extractRFC1123Or850], [rfc850, extractRFC1123Or850], [ascii, extractASCII]);
-    }
-  }, {
-    key: 'parseISODuration',
-    value: function parseISODuration(s) {
-      return parse(s, [isoDuration, extractISODuration]);
-    }
-  }, {
-    key: 'parseSQL',
-    value: function parseSQL(s) {
-      return parse(s, [combineRegexes(sqlYmdRegex, sqlTimeExtensionRegex), combineExtractors(extractISOYmd, extractISOTime, extractISOOffset, extractIANAZone)], [combineRegexes(sqlTimeRegex), combineExtractors(extractISOTime, extractISOOffset, extractIANAZone)]);
-    }
-  }]);
+  RegexParser.parseISODate = function parseISODate(s) {
+    return parse(s, [combineRegexes(isoYmdRegex, isoTimeExtensionRegex), combineExtractors(extractISOYmd, extractISOTime, extractISOOffset)], [combineRegexes(isoWeekRegex, isoTimeExtensionRegex), combineExtractors(extractISOWeekData, extractISOTime, extractISOOffset)], [combineRegexes(isoOrdinalRegex, isoTimeExtensionRegex), combineExtractors(extractISOOrdinalData, extractISOTime)], [combineRegexes(isoTimeRegex), combineExtractors(extractISOTime, extractISOOffset)]);
+  };
+
+  RegexParser.parseRFC2822Date = function parseRFC2822Date(s) {
+    return parse(preprocessRFC2822(s), [rfc2822, extractRFC2822]);
+  };
+
+  RegexParser.parseHTTPDate = function parseHTTPDate(s) {
+    return parse(s, [rfc1123, extractRFC1123Or850], [rfc850, extractRFC1123Or850], [ascii, extractASCII]);
+  };
+
+  RegexParser.parseISODuration = function parseISODuration(s) {
+    return parse(s, [isoDuration, extractISODuration]);
+  };
+
+  RegexParser.parseSQL = function parseSQL(s) {
+    return parse(s, [combineRegexes(sqlYmdRegex, sqlTimeExtensionRegex), combineExtractors(extractISOYmd, extractISOTime, extractISOOffset, extractIANAZone)], [combineRegexes(sqlTimeRegex), combineExtractors(extractISOTime, extractISOOffset, extractIANAZone)]);
+  };
+
   return RegexParser;
 }();
 
@@ -7822,31 +11570,22 @@ function clone$1(dur, alts) {
 // normalize() this tells us whether this duration is positive or negative
 function isHighOrderNegative(obj) {
   // only rule is that the highest-order part must be non-negative
-  var _iteratorNormalCompletion = true;
-  var _didIteratorError = false;
-  var _iteratorError = undefined;
+  for (var _iterator = orderedUnits$1, _isArray = Array.isArray(_iterator), _i = 0, _iterator = _isArray ? _iterator : _iterator[Symbol.iterator]();;) {
+    var _ref;
 
-  try {
-    for (var _iterator = orderedUnits$1[Symbol.iterator](), _step; !(_iteratorNormalCompletion = (_step = _iterator.next()).done); _iteratorNormalCompletion = true) {
-      var k = _step.value;
+    if (_isArray) {
+      if (_i >= _iterator.length) break;
+      _ref = _iterator[_i++];
+    } else {
+      _i = _iterator.next();
+      if (_i.done) break;
+      _ref = _i.value;
+    }
 
-      if (obj[k]) return obj[k] < 0;
-    }
-  } catch (err) {
-    _didIteratorError = true;
-    _iteratorError = err;
-  } finally {
-    try {
-      if (!_iteratorNormalCompletion && _iterator.return) {
-        _iterator.return();
-      }
-    } finally {
-      if (_didIteratorError) {
-        throw _iteratorError;
-      }
-    }
+    var k = _ref;
+
+    if (obj[k]) return obj[k] < 0;
   }
-
   return false;
 }
 
@@ -7904,465 +11643,510 @@ var Duration = function () {
    */
 
 
-  createClass(Duration, [{
-    key: 'toFormat',
+  Duration.fromMillis = function fromMillis(count, opts) {
+    return Duration.fromObject(Object.assign({ milliseconds: count }, opts));
+  };
+
+  /**
+   * Create an Duration from a Javascript object with keys like 'years' and 'hours'.
+   * @param {Object} obj - the object to create the DateTime from
+   * @param {number} obj.years
+   * @param {number} obj.months
+   * @param {number} obj.weeks
+   * @param {number} obj.days
+   * @param {number} obj.hours
+   * @param {number} obj.minutes
+   * @param {number} obj.seconds
+   * @param {number} obj.milliseconds
+   * @param {string} [obj.locale='en-US'] - the locale to use
+   * @param {string} obj.numberingSystem - the numbering system to use
+   * @param {string} [obj.conversionAccuracy='casual'] - the conversion system to use
+   * @return {Duration}
+   */
 
 
-    /**
-     * Returns a string representation of this Duration formatted according to the specified format string.
-     * @param {string} fmt - the format string
-     * @param {object} opts - options
-     * @param {boolean} opts.round - round numerical values
-     * @return {string}
-     */
-    value: function toFormat(fmt) {
-      var opts = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
+  Duration.fromObject = function fromObject(obj) {
+    return new Duration({
+      values: Util.normalizeObject(obj, Duration.normalizeUnit, true),
+      loc: Locale.fromObject(obj),
+      conversionAccuracy: obj.conversionAccuracy
+    });
+  };
 
-      return this.isValid ? Formatter.create(this.loc, opts).formatDurationFromString(this, fmt) : INVALID$1;
+  /**
+   * Create a Duration from an ISO 8601 duration string.
+   * @param {string} text - text to parse
+   * @param {Object} opts - options for parsing
+   * @param {string} [obj.locale='en-US'] - the locale to use
+   * @param {string} obj.numberingSystem - the numbering system to use
+   * @param {string} [obj.conversionAccuracy='casual'] - the conversion system to use
+   * @see https://en.wikipedia.org/wiki/ISO_8601#Durations
+   * @example Duration.fromISO('P3Y6M4DT12H30M5S').toObject() //=> { years: 3, months: 6, day: 4, hours: 12, minutes: 30, seconds: 5 }
+   * @example Duration.fromISO('PT23H').toObject() //=> { hours: 23 }
+   * @example Duration.fromISO('P5Y3M').toObject() //=> { years: 5, months: 3 }
+   * @return {Duration}
+   */
+
+
+  Duration.fromISO = function fromISO(text, opts) {
+    var obj = Object.assign(RegexParser.parseISODuration(text), opts);
+    return Duration.fromObject(obj);
+  };
+
+  /**
+   * Create an invalid Duration.
+   * @param {string} reason - reason this is invalid
+   * @return {Duration}
+   */
+
+
+  Duration.invalid = function invalid(reason) {
+    if (!reason) {
+      throw new InvalidArgumentError('need to specify a reason the Duration is invalid');
     }
-
-    /**
-     * Returns a Javascript object with this Duration's values.
-     * @param opts - options for generating the object
-     * @param {boolean} [opts.includeConfig=false] - include configuration attributes in the output
-     * @example Duration.fromObject({ years: 1, days: 6, seconds: 2 }).toObject() //=> { years: 1, days: 6, seconds: 2 }
-     * @return {object}
-     */
-
-  }, {
-    key: 'toObject',
-    value: function toObject() {
-      var opts = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
-
-      if (!this.isValid) return {};
-
-      var base = Object.assign({}, this.values);
-
-      if (opts.includeConfig) {
-        base.conversionAccuracy = this.conversionAccuracy;
-        base.numberingSystem = this.loc.numberingSystem;
-        base.locale = this.loc.locale;
-      }
-      return base;
+    if (Settings.throwOnInvalid) {
+      throw new InvalidDurationError(reason);
+    } else {
+      return new Duration({ invalidReason: reason });
     }
+  };
 
-    /**
-     * Returns an ISO 8601-compliant string representation of this Duration.
-     * @see https://en.wikipedia.org/wiki/ISO_8601#Durations
-     * @example Duration.fromObject({ years: 3, seconds: 45 }).toISO() //=> 'P3YT45S'
-     * @example Duration.fromObject({ months: 4, seconds: 45 }).toISO() //=> 'P4MT45S'
-     * @example Duration.fromObject({ months: 5 }).toISO() //=> 'P5M'
-     * @example Duration.fromObject({ minutes: 5 }).toISO() //=> 'PT5M'
-     * @return {string}
-     */
+  /**
+   * @private
+   */
 
-  }, {
-    key: 'toISO',
-    value: function toISO() {
-      // we could use the formatter, but this is an easier way to get the minimum string
-      if (!this.isValid) return null;
 
-      var s = 'P',
-          norm = this.normalize();
+  Duration.normalizeUnit = function normalizeUnit(unit) {
+    var ignoreUnknown = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : false;
 
-      // ISO durations are always positive, so take the absolute value
-      norm = isHighOrderNegative(norm.values) ? norm.negate() : norm;
+    var normalized = {
+      year: 'years',
+      years: 'years',
+      month: 'months',
+      months: 'months',
+      week: 'weeks',
+      weeks: 'weeks',
+      day: 'days',
+      days: 'days',
+      hour: 'hours',
+      hours: 'hours',
+      minute: 'minutes',
+      minutes: 'minutes',
+      second: 'seconds',
+      seconds: 'seconds',
+      millisecond: 'milliseconds',
+      milliseconds: 'milliseconds'
+    }[unit ? unit.toLowerCase() : unit];
 
-      if (norm.years > 0) s += norm.years + 'Y';
-      if (norm.months > 0) s += norm.months + 'M';
-      if (norm.days > 0 || norm.weeks > 0) s += norm.days + norm.weeks * 7 + 'D';
-      if (norm.hours > 0 || norm.minutes > 0 || norm.seconds > 0 || norm.milliseconds > 0) s += 'T';
-      if (norm.hours > 0) s += norm.hours + 'H';
-      if (norm.minutes > 0) s += norm.minutes + 'M';
-      if (norm.seconds > 0) s += norm.seconds + 'S';
-      return s;
+    if (!ignoreUnknown && !normalized) throw new InvalidUnitError(unit);
+
+    return normalized;
+  };
+
+  /**
+   * Get  the locale of a Duration, such 'en-GB'
+   * @return {string}
+   */
+
+
+  /**
+   * Returns a string representation of this Duration formatted according to the specified format string.
+   * @param {string} fmt - the format string
+   * @param {object} opts - options
+   * @param {boolean} opts.round - round numerical values
+   * @return {string}
+   */
+  Duration.prototype.toFormat = function toFormat(fmt) {
+    var opts = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
+
+    return this.isValid ? Formatter.create(this.loc, opts).formatDurationFromString(this, fmt) : INVALID$1;
+  };
+
+  /**
+   * Returns a Javascript object with this Duration's values.
+   * @param opts - options for generating the object
+   * @param {boolean} [opts.includeConfig=false] - include configuration attributes in the output
+   * @example Duration.fromObject({ years: 1, days: 6, seconds: 2 }).toObject() //=> { years: 1, days: 6, seconds: 2 }
+   * @return {object}
+   */
+
+
+  Duration.prototype.toObject = function toObject() {
+    var opts = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
+
+    if (!this.isValid) return {};
+
+    var base = Object.assign({}, this.values);
+
+    if (opts.includeConfig) {
+      base.conversionAccuracy = this.conversionAccuracy;
+      base.numberingSystem = this.loc.numberingSystem;
+      base.locale = this.loc.locale;
     }
+    return base;
+  };
 
-    /**
-     * Returns an ISO 8601 representation of this Duration appropriate for use in JSON.
-     * @return {string}
-     */
+  /**
+   * Returns an ISO 8601-compliant string representation of this Duration.
+   * @see https://en.wikipedia.org/wiki/ISO_8601#Durations
+   * @example Duration.fromObject({ years: 3, seconds: 45 }).toISO() //=> 'P3YT45S'
+   * @example Duration.fromObject({ months: 4, seconds: 45 }).toISO() //=> 'P4MT45S'
+   * @example Duration.fromObject({ months: 5 }).toISO() //=> 'P5M'
+   * @example Duration.fromObject({ minutes: 5 }).toISO() //=> 'PT5M'
+   * @return {string}
+   */
 
-  }, {
-    key: 'toJSON',
-    value: function toJSON() {
-      return this.toISO();
+
+  Duration.prototype.toISO = function toISO() {
+    // we could use the formatter, but this is an easier way to get the minimum string
+    if (!this.isValid) return null;
+
+    var s = 'P',
+        norm = this.normalize();
+
+    // ISO durations are always positive, so take the absolute value
+    norm = isHighOrderNegative(norm.values) ? norm.negate() : norm;
+
+    if (norm.years > 0) s += norm.years + 'Y';
+    if (norm.months > 0) s += norm.months + 'M';
+    if (norm.days > 0 || norm.weeks > 0) s += norm.days + norm.weeks * 7 + 'D';
+    if (norm.hours > 0 || norm.minutes > 0 || norm.seconds > 0 || norm.milliseconds > 0) s += 'T';
+    if (norm.hours > 0) s += norm.hours + 'H';
+    if (norm.minutes > 0) s += norm.minutes + 'M';
+    if (norm.seconds > 0) s += norm.seconds + 'S';
+    return s;
+  };
+
+  /**
+   * Returns an ISO 8601 representation of this Duration appropriate for use in JSON.
+   * @return {string}
+   */
+
+
+  Duration.prototype.toJSON = function toJSON() {
+    return this.toISO();
+  };
+
+  /**
+   * Returns an ISO 8601 representation of this Duration appropriate for use in debugging.
+   * @return {string}
+   */
+
+
+  Duration.prototype.toString = function toString() {
+    return this.toISO();
+  };
+
+  /**
+   * Returns a string representation of this Duration appropriate for the REPL.
+   * @return {string}
+   */
+
+
+  Duration.prototype.inspect = function inspect() {
+    if (this.isValid) {
+      return 'Duration {\n  values: ' + this.toISO() + ',\n  locale: ' + this.locale + ',\n  conversionAccuracy: ' + this.conversionAccuracy + ' }';
+    } else {
+      return 'Duration { Invalid, reason: ' + this.invalidReason + ' }';
     }
+  };
 
-    /**
-     * Returns an ISO 8601 representation of this Duration appropriate for use in debugging.
-     * @return {string}
-     */
+  /**
+   * Make this Duration longer by the specified amount. Return a newly-constructed Duration.
+   * @param {Duration|number|object} duration - The amount to add. Either a Luxon Duration, a number of milliseconds, the object argument to Duration.fromObject()
+   * @return {Duration}
+   */
 
-  }, {
-    key: 'toString',
-    value: function toString() {
-      return this.toISO();
-    }
 
-    /**
-     * Returns a string representation of this Duration appropriate for the REPL.
-     * @return {string}
-     */
+  Duration.prototype.plus = function plus(duration) {
+    if (!this.isValid) return this;
 
-  }, {
-    key: 'inspect',
-    value: function inspect() {
-      if (this.isValid) {
-        return 'Duration {\n  values: ' + this.toISO() + ',\n  locale: ' + this.locale + ',\n  conversionAccuracy: ' + this.conversionAccuracy + ' }';
+    var dur = Util.friendlyDuration(duration),
+        result = {};
+
+    for (var _iterator2 = orderedUnits$1, _isArray2 = Array.isArray(_iterator2), _i2 = 0, _iterator2 = _isArray2 ? _iterator2 : _iterator2[Symbol.iterator]();;) {
+      var _ref2;
+
+      if (_isArray2) {
+        if (_i2 >= _iterator2.length) break;
+        _ref2 = _iterator2[_i2++];
       } else {
-        return 'Duration { Invalid, reason: ' + this.invalidReason + ' }';
+        _i2 = _iterator2.next();
+        if (_i2.done) break;
+        _ref2 = _i2.value;
+      }
+
+      var k = _ref2;
+
+      var val = dur.get(k) + this.get(k);
+      if (val !== 0) {
+        result[k] = val;
       }
     }
 
-    /**
-     * Make this Duration longer by the specified amount. Return a newly-constructed Duration.
-     * @param {Duration|number|object} duration - The amount to add. Either a Luxon Duration, a number of milliseconds, the object argument to Duration.fromObject()
-     * @return {Duration}
-     */
+    return clone$1(this, { values: result }, true);
+  };
 
-  }, {
-    key: 'plus',
-    value: function plus(duration) {
-      if (!this.isValid) return this;
+  /**
+   * Make this Duration shorter by the specified amount. Return a newly-constructed Duration.
+   * @param {Duration|number|object} duration - The amount to subtract. Either a Luxon Duration, a number of milliseconds, the object argument to Duration.fromObject()
+   * @return {Duration}
+   */
 
-      var dur = Util.friendlyDuration(duration),
-          result = {};
 
-      var _iteratorNormalCompletion2 = true;
-      var _didIteratorError2 = false;
-      var _iteratorError2 = undefined;
+  Duration.prototype.minus = function minus(duration) {
+    if (!this.isValid) return this;
 
-      try {
-        for (var _iterator2 = orderedUnits$1[Symbol.iterator](), _step2; !(_iteratorNormalCompletion2 = (_step2 = _iterator2.next()).done); _iteratorNormalCompletion2 = true) {
-          var k = _step2.value;
+    var dur = Util.friendlyDuration(duration);
+    return this.plus(dur.negate());
+  };
 
-          var val = dur.get(k) + this.get(k);
-          if (val !== 0) {
-            result[k] = val;
-          }
-        }
-      } catch (err) {
-        _didIteratorError2 = true;
-        _iteratorError2 = err;
-      } finally {
-        try {
-          if (!_iteratorNormalCompletion2 && _iterator2.return) {
-            _iterator2.return();
-          }
-        } finally {
-          if (_didIteratorError2) {
-            throw _iteratorError2;
-          }
-        }
+  /**
+   * Get the value of unit.
+   * @param {string} unit - a unit such as 'minute' or 'day'
+   * @example Duration.fromObject({years: 2, days: 3}).years //=> 2
+   * @example Duration.fromObject({years: 2, days: 3}).months //=> 0
+   * @example Duration.fromObject({years: 2, days: 3}).days //=> 3
+   * @return {number}
+   */
+
+
+  Duration.prototype.get = function get$$1(unit) {
+    return this[Duration.normalizeUnit(unit)];
+  };
+
+  /**
+   * "Set" the values of specified units. Return a newly-constructed Duration.
+   * @param {object} values - a mapping of units to numbers
+   * @example dur.set({ years: 2017 })
+   * @example dur.set({ hours: 8, minutes: 30 })
+   * @return {Duration}
+   */
+
+
+  Duration.prototype.set = function set$$1(values) {
+    var mixed = Object.assign(this.values, Util.normalizeObject(values, Duration.normalizeUnit));
+    return clone$1(this, { values: mixed });
+  };
+
+  /**
+   * "Set" the locale and/or numberingSystem.  Returns a newly-constructed Duration.
+   * @example dur.reconfigure({ locale: 'en-GB' })
+   * @return {Duration}
+   */
+
+
+  Duration.prototype.reconfigure = function reconfigure() {
+    var _ref3 = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {},
+        locale = _ref3.locale,
+        numberingSystem = _ref3.numberingSystem,
+        conversionAccuracy = _ref3.conversionAccuracy;
+
+    var loc = this.loc.clone({ locale: locale, numberingSystem: numberingSystem }),
+        opts = { loc: loc };
+
+    if (conversionAccuracy) {
+      opts.conversionAccuracy = conversionAccuracy;
+    }
+
+    return clone$1(this, opts);
+  };
+
+  /**
+   * Return the length of the duration in the specified unit.
+   * @param {string} unit - a unit such as 'minutes' or 'days'
+   * @example Duration.fromObject({years: 1}).as('days') //=> 365
+   * @example Duration.fromObject({years: 1}).as('months') //=> 12
+   * @example Duration.fromObject({hours: 60}).as('days') //=> 2.5
+   * @return {number}
+   */
+
+
+  Duration.prototype.as = function as(unit) {
+    return this.isValid ? this.shiftTo(unit).get(unit) : NaN;
+  };
+
+  /**
+   * Reduce this Duration to its canonical representation in its current units.
+   * @example Duration.fromObject({ years: 2, days: 5000 }).normalize().toObject() //=> { years: 15, days: 255 }
+   * @example Duration.fromObject({ hours: 12, minutes: -45 }).normalize().toObject() //=> { hours: 11, minutes: 15 }
+   * @return {Duration}
+   */
+
+
+  Duration.prototype.normalize = function normalize() {
+    if (!this.isValid) return this;
+
+    var neg = isHighOrderNegative(this.values),
+        dur = neg ? this.negate() : this,
+        shifted = dur.shiftTo.apply(dur, Object.keys(this.values));
+    return neg ? shifted.negate() : shifted;
+  };
+
+  /**
+   * Convert this Duration into its representation in a different set of units.
+   * @example Duration.fromObject({ hours: 1, seconds: 30 }).shiftTo('minutes', 'milliseconds').toObject() //=> { minutes: 60, milliseconds: 30000 }
+   * @return {Duration}
+   */
+
+
+  Duration.prototype.shiftTo = function shiftTo() {
+    for (var _len = arguments.length, units = Array(_len), _key = 0; _key < _len; _key++) {
+      units[_key] = arguments[_key];
+    }
+
+    if (!this.isValid) return this;
+
+    if (units.length === 0) {
+      return this;
+    }
+
+    units = units.map(function (u) {
+      return Duration.normalizeUnit(u);
+    });
+
+    var built = {},
+        accumulated = {},
+        vals = this.toObject();
+    var lastUnit = void 0;
+
+    for (var _iterator3 = orderedUnits$1, _isArray3 = Array.isArray(_iterator3), _i3 = 0, _iterator3 = _isArray3 ? _iterator3 : _iterator3[Symbol.iterator]();;) {
+      var _ref4;
+
+      if (_isArray3) {
+        if (_i3 >= _iterator3.length) break;
+        _ref4 = _iterator3[_i3++];
+      } else {
+        _i3 = _iterator3.next();
+        if (_i3.done) break;
+        _ref4 = _i3.value;
       }
 
-      return clone$1(this, { values: result }, true);
-    }
+      var k = _ref4;
 
-    /**
-     * Make this Duration shorter by the specified amount. Return a newly-constructed Duration.
-     * @param {Duration|number|object} duration - The amount to subtract. Either a Luxon Duration, a number of milliseconds, the object argument to Duration.fromObject()
-     * @return {Duration}
-     */
+      if (units.indexOf(k) >= 0) {
+        lastUnit = k;
 
-  }, {
-    key: 'minus',
-    value: function minus(duration) {
-      if (!this.isValid) return this;
+        var own = 0;
 
-      var dur = Util.friendlyDuration(duration);
-      return this.plus(dur.negate());
-    }
-
-    /**
-     * Get the value of unit.
-     * @param {string} unit - a unit such as 'minute' or 'day'
-     * @example Duration.fromObject({years: 2, days: 3}).years //=> 2
-     * @example Duration.fromObject({years: 2, days: 3}).months //=> 0
-     * @example Duration.fromObject({years: 2, days: 3}).days //=> 3
-     * @return {number}
-     */
-
-  }, {
-    key: 'get',
-    value: function get$$1(unit) {
-      return this[Duration.normalizeUnit(unit)];
-    }
-
-    /**
-     * "Set" the values of specified units. Return a newly-constructed Duration.
-     * @param {object} values - a mapping of units to numbers
-     * @example dur.set({ years: 2017 })
-     * @example dur.set({ hours: 8, minutes: 30 })
-     * @return {Duration}
-     */
-
-  }, {
-    key: 'set',
-    value: function set$$1(values) {
-      var mixed = Object.assign(this.values, Util.normalizeObject(values, Duration.normalizeUnit));
-      return clone$1(this, { values: mixed });
-    }
-
-    /**
-     * "Set" the locale and/or numberingSystem.  Returns a newly-constructed Duration.
-     * @example dur.reconfigure({ locale: 'en-GB' })
-     * @return {Duration}
-     */
-
-  }, {
-    key: 'reconfigure',
-    value: function reconfigure() {
-      var _ref = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {},
-          locale = _ref.locale,
-          numberingSystem = _ref.numberingSystem,
-          conversionAccuracy = _ref.conversionAccuracy;
-
-      var loc = this.loc.clone({ locale: locale, numberingSystem: numberingSystem }),
-          opts = { loc: loc };
-
-      if (conversionAccuracy) {
-        opts.conversionAccuracy = conversionAccuracy;
-      }
-
-      return clone$1(this, opts);
-    }
-
-    /**
-     * Return the length of the duration in the specified unit.
-     * @param {string} unit - a unit such as 'minutes' or 'days'
-     * @example Duration.fromObject({years: 1}).as('days') //=> 365
-     * @example Duration.fromObject({years: 1}).as('months') //=> 12
-     * @example Duration.fromObject({hours: 60}).as('days') //=> 2.5
-     * @return {number}
-     */
-
-  }, {
-    key: 'as',
-    value: function as(unit) {
-      return this.isValid ? this.shiftTo(unit).get(unit) : NaN;
-    }
-
-    /**
-     * Reduce this Duration to its canonical representation in its current units.
-     * @example Duration.fromObject({ years: 2, days: 5000 }).normalize().toObject() //=> { years: 15, days: 255 }
-     * @example Duration.fromObject({ hours: 12, minutes: -45 }).normalize().toObject() //=> { hours: 11, minutes: 15 }
-     * @return {Duration}
-     */
-
-  }, {
-    key: 'normalize',
-    value: function normalize() {
-      if (!this.isValid) return this;
-
-      var neg = isHighOrderNegative(this.values),
-          dur = neg ? this.negate() : this,
-          shifted = dur.shiftTo.apply(dur, toConsumableArray(Object.keys(this.values)));
-      return neg ? shifted.negate() : shifted;
-    }
-
-    /**
-     * Convert this Duration into its representation in a different set of units.
-     * @example Duration.fromObject({ hours: 1, seconds: 30 }).shiftTo('minutes', 'milliseconds').toObject() //=> { minutes: 60, milliseconds: 30000 }
-     * @return {Duration}
-     */
-
-  }, {
-    key: 'shiftTo',
-    value: function shiftTo() {
-      for (var _len = arguments.length, units = Array(_len), _key = 0; _key < _len; _key++) {
-        units[_key] = arguments[_key];
-      }
-
-      if (!this.isValid) return this;
-
-      if (units.length === 0) {
-        return this;
-      }
-
-      units = units.map(function (u) {
-        return Duration.normalizeUnit(u);
-      });
-
-      var built = {},
-          accumulated = {},
-          vals = this.toObject();
-      var lastUnit = void 0;
-
-      var _iteratorNormalCompletion3 = true;
-      var _didIteratorError3 = false;
-      var _iteratorError3 = undefined;
-
-      try {
-        for (var _iterator3 = orderedUnits$1[Symbol.iterator](), _step3; !(_iteratorNormalCompletion3 = (_step3 = _iterator3.next()).done); _iteratorNormalCompletion3 = true) {
-          var k = _step3.value;
-
-          if (units.indexOf(k) >= 0) {
-            lastUnit = k;
-
-            var own = 0;
-
-            // anything we haven't boiled down yet should get boiled to this unit
-            for (var ak in accumulated) {
-              if (accumulated.hasOwnProperty(ak)) {
-                own += this.matrix[ak][k] * accumulated[ak];
-                accumulated[ak] = 0;
-              }
-            }
-
-            // plus anything that's already in this unit
-            if (Util.isNumber(vals[k])) {
-              own += vals[k];
-            }
-
-            var i = Math.trunc(own);
-            built[k] = i;
-            accumulated[k] = own - i;
-
-            // plus anything further down the chain that should be rolled up in to this
-            for (var down in vals) {
-              if (orderedUnits$1.indexOf(down) > orderedUnits$1.indexOf(k)) {
-                var conv = this.matrix[k][down],
-                    added = Math.floor(vals[down] / conv);
-                built[k] += added;
-                vals[down] -= added * conv;
-              }
-            }
-            // otherwise, keep it in the wings to boil it later
-          } else if (Util.isNumber(vals[k])) {
-            accumulated[k] = vals[k];
+        // anything we haven't boiled down yet should get boiled to this unit
+        for (var ak in accumulated) {
+          if (accumulated.hasOwnProperty(ak)) {
+            own += this.matrix[ak][k] * accumulated[ak];
+            accumulated[ak] = 0;
           }
         }
 
-        // anything leftover becomes the decimal for the last unit
-      } catch (err) {
-        _didIteratorError3 = true;
-        _iteratorError3 = err;
-      } finally {
-        try {
-          if (!_iteratorNormalCompletion3 && _iterator3.return) {
-            _iterator3.return();
-          }
-        } finally {
-          if (_didIteratorError3) {
-            throw _iteratorError3;
-          }
+        // plus anything that's already in this unit
+        if (Util.isNumber(vals[k])) {
+          own += vals[k];
         }
-      }
 
-      if (lastUnit) {
-        for (var key in accumulated) {
-          if (accumulated.hasOwnProperty(key)) {
-            if (accumulated[key] > 0) {
-              built[lastUnit] += key === lastUnit ? accumulated[key] : accumulated[key] / this.matrix[lastUnit][key];
-            }
+        var i = Math.trunc(own);
+        built[k] = i;
+        accumulated[k] = own - i;
+
+        // plus anything further down the chain that should be rolled up in to this
+        for (var down in vals) {
+          if (orderedUnits$1.indexOf(down) > orderedUnits$1.indexOf(k)) {
+            var conv = this.matrix[k][down],
+                added = Math.floor(vals[down] / conv);
+            built[k] += added;
+            vals[down] -= added * conv;
           }
         }
+        // otherwise, keep it in the wings to boil it later
+      } else if (Util.isNumber(vals[k])) {
+        accumulated[k] = vals[k];
       }
-      return clone$1(this, { values: built }, true);
     }
 
-    /**
-     * Return the negative of this Duration.
-     * @example Duration.fromObject({ hours: 1, seconds: 30 }).negate().toObject() //=> { hours: -1, seconds: -30 }
-     * @return {Duration}
-     */
-
-  }, {
-    key: 'negate',
-    value: function negate() {
-      if (!this.isValid) return this;
-      var negated = {};
-      var _iteratorNormalCompletion4 = true;
-      var _didIteratorError4 = false;
-      var _iteratorError4 = undefined;
-
-      try {
-        for (var _iterator4 = Object.keys(this.values)[Symbol.iterator](), _step4; !(_iteratorNormalCompletion4 = (_step4 = _iterator4.next()).done); _iteratorNormalCompletion4 = true) {
-          var k = _step4.value;
-
-          negated[k] = -this.values[k];
-        }
-      } catch (err) {
-        _didIteratorError4 = true;
-        _iteratorError4 = err;
-      } finally {
-        try {
-          if (!_iteratorNormalCompletion4 && _iterator4.return) {
-            _iterator4.return();
-          }
-        } finally {
-          if (_didIteratorError4) {
-            throw _iteratorError4;
+    // anything leftover becomes the decimal for the last unit
+    if (lastUnit) {
+      for (var key in accumulated) {
+        if (accumulated.hasOwnProperty(key)) {
+          if (accumulated[key] > 0) {
+            built[lastUnit] += key === lastUnit ? accumulated[key] : accumulated[key] / this.matrix[lastUnit][key];
           }
         }
       }
+    }
+    return clone$1(this, { values: built }, true);
+  };
 
-      return clone$1(this, { values: negated }, true);
+  /**
+   * Return the negative of this Duration.
+   * @example Duration.fromObject({ hours: 1, seconds: 30 }).negate().toObject() //=> { hours: -1, seconds: -30 }
+   * @return {Duration}
+   */
+
+
+  Duration.prototype.negate = function negate() {
+    if (!this.isValid) return this;
+    var negated = {};
+    for (var _iterator4 = Object.keys(this.values), _isArray4 = Array.isArray(_iterator4), _i4 = 0, _iterator4 = _isArray4 ? _iterator4 : _iterator4[Symbol.iterator]();;) {
+      var _ref5;
+
+      if (_isArray4) {
+        if (_i4 >= _iterator4.length) break;
+        _ref5 = _iterator4[_i4++];
+      } else {
+        _i4 = _iterator4.next();
+        if (_i4.done) break;
+        _ref5 = _i4.value;
+      }
+
+      var k = _ref5;
+
+      negated[k] = -this.values[k];
+    }
+    return clone$1(this, { values: negated }, true);
+  };
+
+  /**
+   * Get the years.
+   * @return {number}
+   */
+
+
+  /**
+   * Equality check
+   * Two Durations are equal iff they have the same units and the same values for each unit.
+   * @param {Duration} other
+   * @return {boolean}
+   */
+  Duration.prototype.equals = function equals(other) {
+    if (!this.isValid || !other.isValid) {
+      return false;
     }
 
-    /**
-     * Get the years.
-     * @return {number}
-     */
+    if (!this.loc.equals(other.loc)) {
+      return false;
+    }
 
-  }, {
-    key: 'equals',
+    for (var _iterator5 = orderedUnits$1, _isArray5 = Array.isArray(_iterator5), _i5 = 0, _iterator5 = _isArray5 ? _iterator5 : _iterator5[Symbol.iterator]();;) {
+      var _ref6;
 
+      if (_isArray5) {
+        if (_i5 >= _iterator5.length) break;
+        _ref6 = _iterator5[_i5++];
+      } else {
+        _i5 = _iterator5.next();
+        if (_i5.done) break;
+        _ref6 = _i5.value;
+      }
 
-    /**
-     * Equality check
-     * Two Durations are equal iff they have the same units and the same values for each unit.
-     * @param {Duration} other
-     * @return {boolean}
-     */
-    value: function equals(other) {
-      if (!this.isValid || !other.isValid) {
+      var u = _ref6;
+
+      if (this.values[u] !== other.values[u]) {
         return false;
       }
-
-      if (!this.loc.equals(other.loc)) {
-        return false;
-      }
-
-      var _iteratorNormalCompletion5 = true;
-      var _didIteratorError5 = false;
-      var _iteratorError5 = undefined;
-
-      try {
-        for (var _iterator5 = orderedUnits$1[Symbol.iterator](), _step5; !(_iteratorNormalCompletion5 = (_step5 = _iterator5.next()).done); _iteratorNormalCompletion5 = true) {
-          var u = _step5.value;
-
-          if (this.values[u] !== other.values[u]) {
-            return false;
-          }
-        }
-      } catch (err) {
-        _didIteratorError5 = true;
-        _iteratorError5 = err;
-      } finally {
-        try {
-          if (!_iteratorNormalCompletion5 && _iterator5.return) {
-            _iterator5.return();
-          }
-        } finally {
-          if (_didIteratorError5) {
-            throw _iteratorError5;
-          }
-        }
-      }
-
-      return true;
     }
-  }, {
+    return true;
+  };
+
+  createClass(Duration, [{
     key: 'locale',
-
-
-    /**
-     * Get  the locale of a Duration, such 'en-GB'
-     * @return {string}
-     */
     get: function get$$1() {
       return this.loc.locale;
     }
@@ -8483,111 +12267,6 @@ var Duration = function () {
     get: function get$$1() {
       return this.invalid;
     }
-  }], [{
-    key: 'fromMillis',
-    value: function fromMillis(count, opts) {
-      return Duration.fromObject(Object.assign({ milliseconds: count }, opts));
-    }
-
-    /**
-     * Create an Duration from a Javascript object with keys like 'years' and 'hours'.
-     * @param {Object} obj - the object to create the DateTime from
-     * @param {number} obj.years
-     * @param {number} obj.months
-     * @param {number} obj.weeks
-     * @param {number} obj.days
-     * @param {number} obj.hours
-     * @param {number} obj.minutes
-     * @param {number} obj.seconds
-     * @param {number} obj.milliseconds
-     * @param {string} [obj.locale='en-US'] - the locale to use
-     * @param {string} obj.numberingSystem - the numbering system to use
-     * @param {string} [obj.conversionAccuracy='casual'] - the conversion system to use
-     * @return {Duration}
-     */
-
-  }, {
-    key: 'fromObject',
-    value: function fromObject(obj) {
-      return new Duration({
-        values: Util.normalizeObject(obj, Duration.normalizeUnit, true),
-        loc: Locale.fromObject(obj),
-        conversionAccuracy: obj.conversionAccuracy
-      });
-    }
-
-    /**
-     * Create a Duration from an ISO 8601 duration string.
-     * @param {string} text - text to parse
-     * @param {Object} opts - options for parsing
-     * @param {string} [obj.locale='en-US'] - the locale to use
-     * @param {string} obj.numberingSystem - the numbering system to use
-     * @param {string} [obj.conversionAccuracy='casual'] - the conversion system to use
-     * @see https://en.wikipedia.org/wiki/ISO_8601#Durations
-     * @example Duration.fromISO('P3Y6M4DT12H30M5S').toObject() //=> { years: 3, months: 6, day: 4, hours: 12, minutes: 30, seconds: 5 }
-     * @example Duration.fromISO('PT23H').toObject() //=> { hours: 23 }
-     * @example Duration.fromISO('P5Y3M').toObject() //=> { years: 5, months: 3 }
-     * @return {Duration}
-     */
-
-  }, {
-    key: 'fromISO',
-    value: function fromISO(text, opts) {
-      var obj = Object.assign(RegexParser.parseISODuration(text), opts);
-      return Duration.fromObject(obj);
-    }
-
-    /**
-     * Create an invalid Duration.
-     * @param {string} reason - reason this is invalid
-     * @return {Duration}
-     */
-
-  }, {
-    key: 'invalid',
-    value: function invalid(reason) {
-      if (!reason) {
-        throw new InvalidArgumentError('need to specify a reason the Duration is invalid');
-      }
-      if (Settings.throwOnInvalid) {
-        throw new InvalidDurationError(reason);
-      } else {
-        return new Duration({ invalidReason: reason });
-      }
-    }
-
-    /**
-     * @private
-     */
-
-  }, {
-    key: 'normalizeUnit',
-    value: function normalizeUnit(unit) {
-      var ignoreUnknown = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : false;
-
-      var normalized = {
-        year: 'years',
-        years: 'years',
-        month: 'months',
-        months: 'months',
-        week: 'weeks',
-        weeks: 'weeks',
-        day: 'days',
-        days: 'days',
-        hour: 'hours',
-        hours: 'hours',
-        minute: 'minutes',
-        minutes: 'minutes',
-        second: 'seconds',
-        seconds: 'seconds',
-        millisecond: 'milliseconds',
-        milliseconds: 'milliseconds'
-      }[unit ? unit.toLowerCase() : unit];
-
-      if (!ignoreUnknown && !normalized) throw new InvalidUnitError(unit);
-
-      return normalized;
-    }
   }]);
   return Duration;
 }();
@@ -8638,413 +12317,542 @@ var Interval = function () {
    */
 
 
-  createClass(Interval, [{
-    key: 'length',
-
-
-    /**
-     * Returns the length of the Interval in the specified unit.
-     * @param {string} unit - the unit (such as 'hours' or 'days') to return the length in.
-     * @return {number}
-     */
-    value: function length() {
-      var unit = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : 'milliseconds';
-
-      return this.isValid ? this.toDuration.apply(this, [unit]).get(unit) : NaN;
+  Interval.invalid = function invalid(reason) {
+    if (!reason) {
+      throw new InvalidArgumentError('need to specify a reason the DateTime is invalid');
     }
-
-    /**
-     * Returns the count of minutes, hours, days, months, or years included in the Interval, even in part.
-     * Unlike {@link length} this counts sections of the calendar, not periods of time, e.g. specifying 'day'
-     * asks 'what dates are included in this interval?', not 'how many days long is this interval?'
-     * @param {string} [unit='milliseconds'] - the unit of time to count.
-     * @return {number}
-     */
-
-  }, {
-    key: 'count',
-    value: function count() {
-      var unit = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : 'milliseconds';
-
-      if (!this.isValid) return NaN;
-      var start = this.start.startOf(unit),
-          end = this.end.startOf(unit);
-      return Math.floor(end.diff(start, unit).get(unit)) + 1;
+    if (Settings.throwOnInvalid) {
+      throw new InvalidIntervalError(reason);
+    } else {
+      return new Interval({ invalidReason: reason });
     }
+  };
 
-    /**
-     * Returns whether this Interval's start and end are both in the same unit of time
-     * @param {string} unit - the unit of time to check sameness on
-     * @return {boolean}
-     */
-
-  }, {
-    key: 'hasSame',
-    value: function hasSame(unit) {
-      return this.isValid ? this.e.minus(1).hasSame(this.s, unit) : false;
-    }
-
-    /**
-     * Return whether this Interval has the same start and end DateTimes.
-     * @return {boolean}
-     */
-
-  }, {
-    key: 'isEmpty',
-    value: function isEmpty() {
-      return this.s.valueOf() === this.e.valueOf();
-    }
-
-    /**
-     * Return whether this Interval's start is after the specified DateTime.
-     * @param {DateTime} dateTime
-     * @return {boolean}
-     */
-
-  }, {
-    key: 'isAfter',
-    value: function isAfter(dateTime) {
-      if (!this.isValid) return false;
-      return this.s > dateTime;
-    }
-
-    /**
-     * Return whether this Interval's end is before the specified DateTime.
-     * @param {Datetime} dateTime
-     * @return {boolean}
-     */
-
-  }, {
-    key: 'isBefore',
-    value: function isBefore(dateTime) {
-      if (!this.isValid) return false;
-      return this.e.plus(1) < dateTime;
-    }
-
-    /**
-     * Return whether this Interval contains the specified DateTime.
-     * @param {DateTime} dateTime
-     * @return {boolean}
-     */
-
-  }, {
-    key: 'contains',
-    value: function contains(dateTime) {
-      if (!this.isValid) return false;
-      return this.s <= dateTime && this.e > dateTime;
-    }
-
-    /**
-     * "Sets" the start and/or end dates. Returns a newly-constructed Interval.
-     * @param {object} values - the values to set
-     * @param {DateTime} values.start - the starting DateTime
-     * @param {DateTime} values.end - the ending DateTime
-     * @return {Interval}
-     */
-
-  }, {
-    key: 'set',
-    value: function set$$1() {
-      var _ref = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {},
-          start = _ref.start,
-          end = _ref.end;
-
-      if (!this.isValid) return this;
-      return Interval.fromDateTimes(start || this.s, end || this.e);
-    }
-
-    /**
-     * Split this Interval at each of the specified DateTimes
-     * @param {...DateTimes} dateTimes - the unit of time to count.
-     * @return {[Interval]}
-     */
-
-  }, {
-    key: 'splitAt',
-    value: function splitAt() {
-      if (!this.isValid) return [];
-
-      for (var _len = arguments.length, dateTimes = Array(_len), _key = 0; _key < _len; _key++) {
-        dateTimes[_key] = arguments[_key];
-      }
-
-      var sorted = dateTimes.map(Util.friendlyDateTime).sort(),
-          results = [];
-      var s = this.s,
-          i = 0;
+  /**
+   * Create an Interval from a start DateTime and an end DateTime. Inclusive of the start but not the end.
+   * @param {DateTime|object|Date} start
+   * @param {DateTime|object|Date} end
+   * @return {Interval}
+   */
 
 
-      while (s < this.e) {
-        var added = sorted[i] || this.e,
-            next = +added > +this.e ? this.e : added;
-        results.push(Interval.fromDateTimes(s, next));
-        s = next;
-        i += 1;
-      }
+  Interval.fromDateTimes = function fromDateTimes(start, end) {
+    var builtStart = Util.friendlyDateTime(start),
+        builtEnd = Util.friendlyDateTime(end);
 
-      return results;
-    }
+    return new Interval({
+      start: builtStart,
+      end: builtEnd,
+      invalidReason: validateStartEnd(builtStart, builtEnd) ? null : 'invalid endpoints'
+    });
+  };
 
-    /**
-     * Split this Interval into smaller Intervals, each of the specified length.
-     * Left over time is grouped into a smaller interval
-     * @param {Duration|number|object} duration - The length of each resulting interval.
-     * @return {[Interval]}
-     */
-
-  }, {
-    key: 'splitBy',
-    value: function splitBy(duration) {
-      if (!this.isValid) return [];
-      var dur = Util.friendlyDuration(duration),
-          results = [];
-      var s = this.s,
-          added = void 0,
-          next = void 0;
+  /**
+   * Create an Interval from a start DateTime and a Duration to extend to.
+   * @param {DateTime|object|Date} start
+   * @param {Duration|number|object} duration - the length of the Interval.
+   * @return {Interval}
+   */
 
 
-      while (s < this.e) {
-        added = s.plus(dur);
-        next = +added > +this.e ? this.e : added;
-        results.push(Interval.fromDateTimes(s, next));
-        s = next;
-      }
+  Interval.after = function after(start, duration) {
+    var dur = Util.friendlyDuration(duration),
+        dt = Util.friendlyDateTime(start);
+    return Interval.fromDateTimes(dt, dt.plus(dur));
+  };
 
-      return results;
-    }
+  /**
+   * Create an Interval from an end DateTime and a Duration to extend backwards to.
+   * @param {DateTime|object|Date} end
+   * @param {Duration|number|object} duration - the length of the Interval.
+   * @return {Interval}
+   */
 
-    /**
-     * Split this Interval into the specified number of smaller intervals.
-     * @param {number} numberOfParts - The number of Intervals to divide the Interval into.
-     * @return {[Interval]}
-     */
 
-  }, {
-    key: 'divideEqually',
-    value: function divideEqually(numberOfParts) {
-      if (!this.isValid) return [];
-      return this.splitBy(this.length() / numberOfParts).slice(0, numberOfParts);
-    }
+  Interval.before = function before(end, duration) {
+    var dur = Util.friendlyDuration(duration),
+        dt = Util.friendlyDateTime(end);
+    return Interval.fromDateTimes(dt.minus(dur), dt);
+  };
 
-    /**
-     * Return whether this Interval overlaps with the specified Interval
-     * @param {Interval} other
-     * @return {boolean}
-     */
+  /**
+   * Create an Interval from an ISO 8601 string
+   * @param {string} string - the ISO string to parse
+   * @param {object} opts - options to pass {@see DateTime.fromISO}
+   * @return {Interval}
+   */
 
-  }, {
-    key: 'overlaps',
-    value: function overlaps(other) {
-      return this.e > other.s && this.s < other.e;
-    }
 
-    /**
-     * Return whether this Interval's end is adjacent to the specified Interval's start.
-     * @param {Interval} other
-     * @return {boolean}
-     */
+  Interval.fromISO = function fromISO(string, opts) {
+    if (string) {
+      var _string$split = string.split(/\//),
+          s = _string$split[0],
+          e = _string$split[1];
 
-  }, {
-    key: 'abutsStart',
-    value: function abutsStart(other) {
-      if (!this.isValid) return false;
-      return +this.e === +other.s;
-    }
-
-    /**
-     * Return whether this Interval's start is adjacent to the specified Interval's end.
-     * @param {Interval} other
-     * @return {boolean}
-     */
-
-  }, {
-    key: 'abutsEnd',
-    value: function abutsEnd(other) {
-      if (!this.isValid) return false;
-      return +other.e === +this.s;
-    }
-
-    /**
-     * Return whether this Interval engulfs the start and end of the specified Interval.
-     * @param {Interval} other
-     * @return {boolean}
-     */
-
-  }, {
-    key: 'engulfs',
-    value: function engulfs(other) {
-      if (!this.isValid) return false;
-      return this.s <= other.s && this.e >= other.e;
-    }
-
-    /**
-     * Return whether this Interval has the same start and end as the specified Interval.
-     * @param {Interval} other
-     * @return {boolean}
-     */
-
-  }, {
-    key: 'equals',
-    value: function equals(other) {
-      return this.s.equals(other.s) && this.e.equals(other.e);
-    }
-
-    /**
-     * Return an Interval representing the intersection of this Interval and the specified Interval.
-     * Specifically, the resulting Interval has the maximum start time and the minimum end time of the two Intervals.
-     * @param {Interval} other
-     * @return {Interval}
-     */
-
-  }, {
-    key: 'intersection',
-    value: function intersection(other) {
-      if (!this.isValid) return this;
-      var s = this.s > other.s ? this.s : other.s,
-          e = this.e < other.e ? this.e : other.e;
-
-      if (s > e) {
-        return null;
-      } else {
-        return Interval.fromDateTimes(s, e);
+      if (s && e) {
+        return Interval.fromDateTimes(DateTime.fromISO(s, opts), DateTime.fromISO(e, opts));
       }
     }
+    return Interval.invalid('invalid ISO format');
+  };
 
-    /**
-     * Return an Interval representing the union of this Interval and the specified Interval.
-     * Specifically, the resulting Interval has the minimum start time and the maximum end time of the two Intervals.
-     * @param {Interval} other
-     * @return {Interval}
-     */
+  /**
+   * Returns the start of the Interval
+   * @return {DateTime}
+   */
 
-  }, {
-    key: 'union',
-    value: function union(other) {
-      if (!this.isValid) return this;
-      var s = this.s < other.s ? this.s : other.s,
-          e = this.e > other.e ? this.e : other.e;
+
+  /**
+   * Returns the length of the Interval in the specified unit.
+   * @param {string} unit - the unit (such as 'hours' or 'days') to return the length in.
+   * @return {number}
+   */
+  Interval.prototype.length = function length() {
+    var unit = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : 'milliseconds';
+
+    return this.isValid ? this.toDuration.apply(this, [unit]).get(unit) : NaN;
+  };
+
+  /**
+   * Returns the count of minutes, hours, days, months, or years included in the Interval, even in part.
+   * Unlike {@link length} this counts sections of the calendar, not periods of time, e.g. specifying 'day'
+   * asks 'what dates are included in this interval?', not 'how many days long is this interval?'
+   * @param {string} [unit='milliseconds'] - the unit of time to count.
+   * @return {number}
+   */
+
+
+  Interval.prototype.count = function count() {
+    var unit = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : 'milliseconds';
+
+    if (!this.isValid) return NaN;
+    var start = this.start.startOf(unit),
+        end = this.end.startOf(unit);
+    return Math.floor(end.diff(start, unit).get(unit)) + 1;
+  };
+
+  /**
+   * Returns whether this Interval's start and end are both in the same unit of time
+   * @param {string} unit - the unit of time to check sameness on
+   * @return {boolean}
+   */
+
+
+  Interval.prototype.hasSame = function hasSame(unit) {
+    return this.isValid ? this.e.minus(1).hasSame(this.s, unit) : false;
+  };
+
+  /**
+   * Return whether this Interval has the same start and end DateTimes.
+   * @return {boolean}
+   */
+
+
+  Interval.prototype.isEmpty = function isEmpty() {
+    return this.s.valueOf() === this.e.valueOf();
+  };
+
+  /**
+   * Return whether this Interval's start is after the specified DateTime.
+   * @param {DateTime} dateTime
+   * @return {boolean}
+   */
+
+
+  Interval.prototype.isAfter = function isAfter(dateTime) {
+    if (!this.isValid) return false;
+    return this.s > dateTime;
+  };
+
+  /**
+   * Return whether this Interval's end is before the specified DateTime.
+   * @param {Datetime} dateTime
+   * @return {boolean}
+   */
+
+
+  Interval.prototype.isBefore = function isBefore(dateTime) {
+    if (!this.isValid) return false;
+    return this.e.plus(1) < dateTime;
+  };
+
+  /**
+   * Return whether this Interval contains the specified DateTime.
+   * @param {DateTime} dateTime
+   * @return {boolean}
+   */
+
+
+  Interval.prototype.contains = function contains(dateTime) {
+    if (!this.isValid) return false;
+    return this.s <= dateTime && this.e > dateTime;
+  };
+
+  /**
+   * "Sets" the start and/or end dates. Returns a newly-constructed Interval.
+   * @param {object} values - the values to set
+   * @param {DateTime} values.start - the starting DateTime
+   * @param {DateTime} values.end - the ending DateTime
+   * @return {Interval}
+   */
+
+
+  Interval.prototype.set = function set$$1() {
+    var _ref = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {},
+        start = _ref.start,
+        end = _ref.end;
+
+    if (!this.isValid) return this;
+    return Interval.fromDateTimes(start || this.s, end || this.e);
+  };
+
+  /**
+   * Split this Interval at each of the specified DateTimes
+   * @param {...DateTimes} dateTimes - the unit of time to count.
+   * @return {[Interval]}
+   */
+
+
+  Interval.prototype.splitAt = function splitAt() {
+    if (!this.isValid) return [];
+
+    for (var _len = arguments.length, dateTimes = Array(_len), _key = 0; _key < _len; _key++) {
+      dateTimes[_key] = arguments[_key];
+    }
+
+    var sorted = dateTimes.map(Util.friendlyDateTime).sort(),
+        results = [];
+    var s = this.s,
+        i = 0;
+
+
+    while (s < this.e) {
+      var added = sorted[i] || this.e,
+          next = +added > +this.e ? this.e : added;
+      results.push(Interval.fromDateTimes(s, next));
+      s = next;
+      i += 1;
+    }
+
+    return results;
+  };
+
+  /**
+   * Split this Interval into smaller Intervals, each of the specified length.
+   * Left over time is grouped into a smaller interval
+   * @param {Duration|number|object} duration - The length of each resulting interval.
+   * @return {[Interval]}
+   */
+
+
+  Interval.prototype.splitBy = function splitBy(duration) {
+    if (!this.isValid) return [];
+    var dur = Util.friendlyDuration(duration),
+        results = [];
+    var s = this.s,
+        added = void 0,
+        next = void 0;
+
+
+    while (s < this.e) {
+      added = s.plus(dur);
+      next = +added > +this.e ? this.e : added;
+      results.push(Interval.fromDateTimes(s, next));
+      s = next;
+    }
+
+    return results;
+  };
+
+  /**
+   * Split this Interval into the specified number of smaller intervals.
+   * @param {number} numberOfParts - The number of Intervals to divide the Interval into.
+   * @return {[Interval]}
+   */
+
+
+  Interval.prototype.divideEqually = function divideEqually(numberOfParts) {
+    if (!this.isValid) return [];
+    return this.splitBy(this.length() / numberOfParts).slice(0, numberOfParts);
+  };
+
+  /**
+   * Return whether this Interval overlaps with the specified Interval
+   * @param {Interval} other
+   * @return {boolean}
+   */
+
+
+  Interval.prototype.overlaps = function overlaps(other) {
+    return this.e > other.s && this.s < other.e;
+  };
+
+  /**
+   * Return whether this Interval's end is adjacent to the specified Interval's start.
+   * @param {Interval} other
+   * @return {boolean}
+   */
+
+
+  Interval.prototype.abutsStart = function abutsStart(other) {
+    if (!this.isValid) return false;
+    return +this.e === +other.s;
+  };
+
+  /**
+   * Return whether this Interval's start is adjacent to the specified Interval's end.
+   * @param {Interval} other
+   * @return {boolean}
+   */
+
+
+  Interval.prototype.abutsEnd = function abutsEnd(other) {
+    if (!this.isValid) return false;
+    return +other.e === +this.s;
+  };
+
+  /**
+   * Return whether this Interval engulfs the start and end of the specified Interval.
+   * @param {Interval} other
+   * @return {boolean}
+   */
+
+
+  Interval.prototype.engulfs = function engulfs(other) {
+    if (!this.isValid) return false;
+    return this.s <= other.s && this.e >= other.e;
+  };
+
+  /**
+   * Return whether this Interval has the same start and end as the specified Interval.
+   * @param {Interval} other
+   * @return {boolean}
+   */
+
+
+  Interval.prototype.equals = function equals(other) {
+    return this.s.equals(other.s) && this.e.equals(other.e);
+  };
+
+  /**
+   * Return an Interval representing the intersection of this Interval and the specified Interval.
+   * Specifically, the resulting Interval has the maximum start time and the minimum end time of the two Intervals.
+   * Returns null if the intersection is empty, i.e., the intervals don't intersect.
+   * @param {Interval} other
+   * @return {Interval}
+   */
+
+
+  Interval.prototype.intersection = function intersection(other) {
+    if (!this.isValid) return this;
+    var s = this.s > other.s ? this.s : other.s,
+        e = this.e < other.e ? this.e : other.e;
+
+    if (s > e) {
+      return null;
+    } else {
       return Interval.fromDateTimes(s, e);
     }
+  };
 
-    /**
-     * Merge an array of Intervals into a equivalent minimal set of Intervals.
-     * Combines overlapping and adjacent Intervals.
-     * @param {[Interval]} intervals
-     * @return {[Interval]}
-     */
-
-  }, {
-    key: 'difference',
+  /**
+   * Return an Interval representing the union of this Interval and the specified Interval.
+   * Specifically, the resulting Interval has the minimum start time and the maximum end time of the two Intervals.
+   * @param {Interval} other
+   * @return {Interval}
+   */
 
 
-    /**
-     * Return an Interval representing the span of time in this Interval that doesn't overlap with any of the specified Intervals.
-     * @param {...Interval} intervals
-     * @return {Interval}
-     */
-    value: function difference() {
-      var _this = this;
+  Interval.prototype.union = function union(other) {
+    if (!this.isValid) return this;
+    var s = this.s < other.s ? this.s : other.s,
+        e = this.e > other.e ? this.e : other.e;
+    return Interval.fromDateTimes(s, e);
+  };
 
-      for (var _len2 = arguments.length, intervals = Array(_len2), _key2 = 0; _key2 < _len2; _key2++) {
-        intervals[_key2] = arguments[_key2];
-      }
+  /**
+   * Merge an array of Intervals into a equivalent minimal set of Intervals.
+   * Combines overlapping and adjacent Intervals.
+   * @param {[Interval]} intervals
+   * @return {[Interval]}
+   */
 
-      return Interval.xor([this].concat(intervals)).map(function (i) {
-        return _this.intersection(i);
-      }).filter(function (i) {
-        return i && !i.isEmpty();
-      });
-    }
 
-    /**
-     * Returns a string representation of this Interval appropriate for debugging.
-     * @return {string}
-     */
+  Interval.merge = function merge(intervals) {
+    var _intervals$sort$reduc = intervals.sort(function (a, b) {
+      return a.s - b.s;
+    }).reduce(function (_ref2, item) {
+      var sofar = _ref2[0],
+          current = _ref2[1];
 
-  }, {
-    key: 'toString',
-    value: function toString() {
-      if (!this.isValid) return INVALID$2;
-      return '[' + this.s.toISO() + ' \u2013 ' + this.e.toISO() + ')';
-    }
-
-    /**
-     * Returns a string representation of this Interval appropriate for the REPL.
-     * @return {string}
-     */
-
-  }, {
-    key: 'inspect',
-    value: function inspect() {
-      if (this.isValid) {
-        return 'Interval {\n  start: ' + this.start.toISO() + ',\n  end: ' + this.end.toISO() + ',\n  zone:   ' + this.start.zone.name + ',\n  locale:   ' + this.start.locale + ' }';
+      if (!current) {
+        return [sofar, item];
+      } else if (current.overlaps(item) || current.abutsStart(item)) {
+        return [sofar, current.union(item)];
       } else {
-        return 'Interval { Invalid, reason: ' + this.invalidReason + ' }';
+        return [sofar.concat([current]), item];
+      }
+    }, [[], null]),
+        found = _intervals$sort$reduc[0],
+        final = _intervals$sort$reduc[1];
+
+    if (final) {
+      found.push(final);
+    }
+    return found;
+  };
+
+  /**
+   * Return an array of Intervals representing the spans of time that only appear in one of the specified Intervals.
+   * @param {[Interval]} intervals
+   * @return {[Interval]}
+   */
+
+
+  Interval.xor = function xor(intervals) {
+    var _Array$prototype;
+
+    var start = null,
+        currentCount = 0;
+    var results = [],
+        ends = intervals.map(function (i) {
+      return [{ time: i.s, type: 's' }, { time: i.e, type: 'e' }];
+    }),
+        flattened = (_Array$prototype = Array.prototype).concat.apply(_Array$prototype, ends),
+        arr = flattened.sort(function (a, b) {
+      return a.time - b.time;
+    });
+
+    for (var _iterator = arr, _isArray = Array.isArray(_iterator), _i = 0, _iterator = _isArray ? _iterator : _iterator[Symbol.iterator]();;) {
+      var _ref3;
+
+      if (_isArray) {
+        if (_i >= _iterator.length) break;
+        _ref3 = _iterator[_i++];
+      } else {
+        _i = _iterator.next();
+        if (_i.done) break;
+        _ref3 = _i.value;
+      }
+
+      var i = _ref3;
+
+      currentCount += i.type === 's' ? 1 : -1;
+
+      if (currentCount === 1) {
+        start = i.time;
+      } else {
+        if (start && +start !== +i.time) {
+          results.push(Interval.fromDateTimes(start, i.time));
+        }
+
+        start = null;
       }
     }
 
-    /**
-     * Returns an ISO 8601-compliant string representation of this Interval.
-     * @see https://en.wikipedia.org/wiki/ISO_8601#Time_intervals
-     * @param {object} opts - The same options as {@link DateTime.toISO}
-     * @return {string}
-     */
+    return Interval.merge(results);
+  };
 
-  }, {
-    key: 'toISO',
-    value: function toISO(opts) {
-      if (!this.isValid) return INVALID$2;
-      return this.s.toISO(opts) + '/' + this.e.toISO(opts);
+  /**
+   * Return an Interval representing the span of time in this Interval that doesn't overlap with any of the specified Intervals.
+   * @param {...Interval} intervals
+   * @return {Interval}
+   */
+
+
+  Interval.prototype.difference = function difference() {
+    var _this = this;
+
+    for (var _len2 = arguments.length, intervals = Array(_len2), _key2 = 0; _key2 < _len2; _key2++) {
+      intervals[_key2] = arguments[_key2];
     }
 
-    /**
-     * Returns a string representation of this Interval formatted according to the specified format string.
-     * @param {string} dateFormat - the format string. This string formats the start and end time. See {@link DateTime.toFormat} for details.
-     * @param {object} opts - options
-     * @param {string} [opts.separator =  ' – '] - a separator to place between the start and end representations
-     * @return {string}
-     */
+    return Interval.xor([this].concat(intervals)).map(function (i) {
+      return _this.intersection(i);
+    }).filter(function (i) {
+      return i && !i.isEmpty();
+    });
+  };
 
-  }, {
-    key: 'toFormat',
-    value: function toFormat(dateFormat) {
-      var _ref2 = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {},
-          _ref2$separator = _ref2.separator,
-          separator = _ref2$separator === undefined ? ' – ' : _ref2$separator;
+  /**
+   * Returns a string representation of this Interval appropriate for debugging.
+   * @return {string}
+   */
 
-      if (!this.isValid) return INVALID$2;
-      return '' + this.s.toFormat(dateFormat) + separator + this.e.toFormat(dateFormat);
+
+  Interval.prototype.toString = function toString() {
+    if (!this.isValid) return INVALID$2;
+    return '[' + this.s.toISO() + ' \u2013 ' + this.e.toISO() + ')';
+  };
+
+  /**
+   * Returns a string representation of this Interval appropriate for the REPL.
+   * @return {string}
+   */
+
+
+  Interval.prototype.inspect = function inspect() {
+    if (this.isValid) {
+      return 'Interval {\n  start: ' + this.start.toISO() + ',\n  end: ' + this.end.toISO() + ',\n  zone:   ' + this.start.zone.name + ',\n  locale:   ' + this.start.locale + ' }';
+    } else {
+      return 'Interval { Invalid, reason: ' + this.invalidReason + ' }';
     }
+  };
 
-    /**
-     * Return a Duration representing the time spanned by this interval.
-     * @param {string|string[]} [unit=['milliseconds']] - the unit or units (such as 'hours' or 'days') to include in the duration.
-     * @param {Object} opts - options that affect the creation of the Duration
-     * @param {string} [opts.conversionAccuracy='casual'] - the conversion system to use
-     * @example Interval.fromDateTimes(dt1, dt2).toDuration().toObject() //=> { milliseconds: 88489257 }
-     * @example Interval.fromDateTimes(dt1, dt2).toDuration('days').toObject() //=> { days: 1.0241812152777778 }
-     * @example Interval.fromDateTimes(dt1, dt2).toDuration(['hours', 'minutes']).toObject() //=> { hours: 24, minutes: 34.82095 }
-     * @example Interval.fromDateTimes(dt1, dt2).toDuration(['hours', 'minutes', 'seconds']).toObject() //=> { hours: 24, minutes: 34, seconds: 49.257 }
-     * @example Interval.fromDateTimes(dt1, dt2).toDuration('seconds').toObject() //=> { seconds: 88489.257 }
-     * @return {Duration}
-     */
+  /**
+   * Returns an ISO 8601-compliant string representation of this Interval.
+   * @see https://en.wikipedia.org/wiki/ISO_8601#Time_intervals
+   * @param {object} opts - The same options as {@link DateTime.toISO}
+   * @return {string}
+   */
 
-  }, {
-    key: 'toDuration',
-    value: function toDuration(unit, opts) {
-      if (!this.isValid) {
-        return Duration.invalid(this.invalidReason);
-      }
-      return this.e.diff(this.s, unit, opts);
+
+  Interval.prototype.toISO = function toISO(opts) {
+    if (!this.isValid) return INVALID$2;
+    return this.s.toISO(opts) + '/' + this.e.toISO(opts);
+  };
+
+  /**
+   * Returns a string representation of this Interval formatted according to the specified format string.
+   * @param {string} dateFormat - the format string. This string formats the start and end time. See {@link DateTime.toFormat} for details.
+   * @param {object} opts - options
+   * @param {string} [opts.separator =  ' – '] - a separator to place between the start and end representations
+   * @return {string}
+   */
+
+
+  Interval.prototype.toFormat = function toFormat(dateFormat) {
+    var _ref4 = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {},
+        _ref4$separator = _ref4.separator,
+        separator = _ref4$separator === undefined ? ' – ' : _ref4$separator;
+
+    if (!this.isValid) return INVALID$2;
+    return '' + this.s.toFormat(dateFormat) + separator + this.e.toFormat(dateFormat);
+  };
+
+  /**
+   * Return a Duration representing the time spanned by this interval.
+   * @param {string|string[]} [unit=['milliseconds']] - the unit or units (such as 'hours' or 'days') to include in the duration.
+   * @param {Object} opts - options that affect the creation of the Duration
+   * @param {string} [opts.conversionAccuracy='casual'] - the conversion system to use
+   * @example Interval.fromDateTimes(dt1, dt2).toDuration().toObject() //=> { milliseconds: 88489257 }
+   * @example Interval.fromDateTimes(dt1, dt2).toDuration('days').toObject() //=> { days: 1.0241812152777778 }
+   * @example Interval.fromDateTimes(dt1, dt2).toDuration(['hours', 'minutes']).toObject() //=> { hours: 24, minutes: 34.82095 }
+   * @example Interval.fromDateTimes(dt1, dt2).toDuration(['hours', 'minutes', 'seconds']).toObject() //=> { hours: 24, minutes: 34, seconds: 49.257 }
+   * @example Interval.fromDateTimes(dt1, dt2).toDuration('seconds').toObject() //=> { seconds: 88489.257 }
+   * @return {Duration}
+   */
+
+
+  Interval.prototype.toDuration = function toDuration(unit, opts) {
+    if (!this.isValid) {
+      return Duration.invalid(this.invalidReason);
     }
-  }, {
+    return this.e.diff(this.s, unit, opts);
+  };
+
+  createClass(Interval, [{
     key: 'start',
-
-
-    /**
-     * Returns the start of the Interval
-     * @return {DateTime}
-     */
     get: function get$$1() {
       return this.isValid ? this.s : null;
     }
@@ -9081,178 +12889,6 @@ var Interval = function () {
     get: function get$$1() {
       return this.invalid;
     }
-  }], [{
-    key: 'invalid',
-    value: function invalid(reason) {
-      if (!reason) {
-        throw new InvalidArgumentError('need to specify a reason the DateTime is invalid');
-      }
-      if (Settings.throwOnInvalid) {
-        throw new InvalidIntervalError(reason);
-      } else {
-        return new Interval({ invalidReason: reason });
-      }
-    }
-
-    /**
-     * Create an Interval from a start DateTime and an end DateTime. Inclusive of the start but not the end.
-     * @param {DateTime|object|Date} start
-     * @param {DateTime|object|Date} end
-     * @return {Interval}
-     */
-
-  }, {
-    key: 'fromDateTimes',
-    value: function fromDateTimes(start, end) {
-      var builtStart = Util.friendlyDateTime(start),
-          builtEnd = Util.friendlyDateTime(end);
-
-      return new Interval({
-        start: builtStart,
-        end: builtEnd,
-        invalidReason: validateStartEnd(builtStart, builtEnd) ? null : 'invalid endpoints'
-      });
-    }
-
-    /**
-     * Create an Interval from a start DateTime and a Duration to extend to.
-     * @param {DateTime|object|Date} start
-     * @param {Duration|number|object} duration - the length of the Interval.
-     * @return {Interval}
-     */
-
-  }, {
-    key: 'after',
-    value: function after(start, duration) {
-      var dur = Util.friendlyDuration(duration),
-          dt = Util.friendlyDateTime(start);
-      return Interval.fromDateTimes(dt, dt.plus(dur));
-    }
-
-    /**
-     * Create an Interval from an end DateTime and a Duration to extend backwards to.
-     * @param {DateTime|object|Date} end
-     * @param {Duration|number|object} duration - the length of the Interval.
-     * @return {Interval}
-     */
-
-  }, {
-    key: 'before',
-    value: function before(end, duration) {
-      var dur = Util.friendlyDuration(duration),
-          dt = Util.friendlyDateTime(end);
-      return Interval.fromDateTimes(dt.minus(dur), dt);
-    }
-
-    /**
-     * Create an Interval from an ISO 8601 string
-     * @param {string} string - the ISO string to parse
-     * @param {object} opts - options to pass {@see DateTime.fromISO}
-     * @return {Interval}
-     */
-
-  }, {
-    key: 'fromISO',
-    value: function fromISO(string, opts) {
-      if (string) {
-        var _string$split = string.split(/\//),
-            _string$split2 = slicedToArray(_string$split, 2),
-            s = _string$split2[0],
-            e = _string$split2[1];
-
-        if (s && e) {
-          return Interval.fromDateTimes(DateTime.fromISO(s, opts), DateTime.fromISO(e, opts));
-        }
-      }
-      return Interval.invalid('invalid ISO format');
-    }
-  }, {
-    key: 'merge',
-    value: function merge(intervals) {
-      var _intervals$sort$reduc = intervals.sort(function (a, b) {
-        return a.s - b.s;
-      }).reduce(function (_ref3, item) {
-        var _ref4 = slicedToArray(_ref3, 2),
-            sofar = _ref4[0],
-            current = _ref4[1];
-
-        if (!current) {
-          return [sofar, item];
-        } else if (current.overlaps(item) || current.abutsStart(item)) {
-          return [sofar, current.union(item)];
-        } else {
-          return [sofar.concat([current]), item];
-        }
-      }, [[], null]),
-          _intervals$sort$reduc2 = slicedToArray(_intervals$sort$reduc, 2),
-          found = _intervals$sort$reduc2[0],
-          final = _intervals$sort$reduc2[1];
-
-      if (final) {
-        found.push(final);
-      }
-      return found;
-    }
-
-    /**
-     * Return an array of Intervals representing the spans of time that only appear in one of the specified Intervals.
-     * @param {[Interval]} intervals
-     * @return {[Interval]}
-     */
-
-  }, {
-    key: 'xor',
-    value: function xor(intervals) {
-      var _Array$prototype;
-
-      var start = null,
-          currentCount = 0;
-      var results = [],
-          ends = intervals.map(function (i) {
-        return [{ time: i.s, type: 's' }, { time: i.e, type: 'e' }];
-      }),
-          flattened = (_Array$prototype = Array.prototype).concat.apply(_Array$prototype, toConsumableArray(ends)),
-          arr = flattened.sort(function (a, b) {
-        return a.time - b.time;
-      });
-
-      var _iteratorNormalCompletion = true;
-      var _didIteratorError = false;
-      var _iteratorError = undefined;
-
-      try {
-        for (var _iterator = arr[Symbol.iterator](), _step; !(_iteratorNormalCompletion = (_step = _iterator.next()).done); _iteratorNormalCompletion = true) {
-          var i = _step.value;
-
-          currentCount += i.type === 's' ? 1 : -1;
-
-          if (currentCount === 1) {
-            start = i.time;
-          } else {
-            if (start && +start !== +i.time) {
-              results.push(Interval.fromDateTimes(start, i.time));
-            }
-
-            start = null;
-          }
-        }
-      } catch (err) {
-        _didIteratorError = true;
-        _iteratorError = err;
-      } finally {
-        try {
-          if (!_iteratorNormalCompletion && _iterator.return) {
-            _iterator.return();
-          }
-        } finally {
-          if (_didIteratorError) {
-            throw _iteratorError;
-          }
-        }
-      }
-
-      return Interval.merge(results);
-    }
   }]);
   return Interval;
 }();
@@ -9265,214 +12901,215 @@ var Info = function () {
     classCallCheck(this, Info);
   }
 
-  createClass(Info, null, [{
-    key: 'hasDST',
+  /**
+   * Return whether the specified zone contains a DST.
+   * @param {string|Zone} [zone='local'] - Zone to check. Defaults to the environment's local zone.
+   * @return {boolean}
+   */
+  Info.hasDST = function hasDST() {
+    var zone = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : Settings.defaultZone;
 
-    /**
-     * Return whether the specified zone contains a DST.
-     * @param {string|Zone} [zone='local'] - Zone to check. Defaults to the environment's local zone.
-     * @return {boolean}
-     */
-    value: function hasDST() {
-      var zone = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : Settings.defaultZone;
+    var proto = DateTime.local().setZone(zone).set({ month: 12 });
 
-      var proto = DateTime.local().setZone(zone).set({ month: 12 });
+    return !zone.universal && proto.offset !== proto.set({ month: 6 }).offset;
+  };
 
-      return !zone.universal && proto.offset !== proto.set({ month: 6 }).offset;
-    }
+  /**
+   * Return whether the specified zone is a valid IANA specifier.
+   * @param {string} zone - Zone to check
+   * @return {boolean}
+   */
 
-    /**
-     * Return an array of standalone month names.
-     * @see https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat
-     * @param {string} [length='long'] - the length of the month representation, such as "numeric", "2-digit", "narrow", "short", "long"
-     * @param {object} opts - options
-     * @param {string} [opts.locale] - the locale code
-     * @param {string} [opts.numberingSystem=null] - the numbering system
-     * @param {string} [opts.outputCalendar='gregory'] - the calendar
-     * @example Info.months()[0] //=> 'January'
-     * @example Info.months('short')[0] //=> 'Jan'
-     * @example Info.months('numeric')[0] //=> '1'
-     * @example Info.months('short', { locale: 'fr-CA' } )[0] //=> 'janv.'
-     * @example Info.months('numeric', { locale: 'ar' })[0] //=> '١'
-     * @example Info.months('long', { outputCalendar: 'islamic' })[0] //=> 'Rabiʻ I'
-     * @return {[string]}
-     */
 
-  }, {
-    key: 'months',
-    value: function months() {
-      var length = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : 'long';
+  Info.isValidIANAZone = function isValidIANAZone(zone) {
+    return !!IANAZone.isValidSpecifier(zone) && IANAZone.isValidZone(zone);
+  };
 
-      var _ref = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {},
-          _ref$locale = _ref.locale,
-          locale = _ref$locale === undefined ? null : _ref$locale,
-          _ref$numberingSystem = _ref.numberingSystem,
-          numberingSystem = _ref$numberingSystem === undefined ? null : _ref$numberingSystem,
-          _ref$outputCalendar = _ref.outputCalendar,
-          outputCalendar = _ref$outputCalendar === undefined ? 'gregory' : _ref$outputCalendar;
+  /**
+   * Return an array of standalone month names.
+   * @see https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat
+   * @param {string} [length='long'] - the length of the month representation, such as "numeric", "2-digit", "narrow", "short", "long"
+   * @param {object} opts - options
+   * @param {string} [opts.locale] - the locale code
+   * @param {string} [opts.numberingSystem=null] - the numbering system
+   * @param {string} [opts.outputCalendar='gregory'] - the calendar
+   * @example Info.months()[0] //=> 'January'
+   * @example Info.months('short')[0] //=> 'Jan'
+   * @example Info.months('numeric')[0] //=> '1'
+   * @example Info.months('short', { locale: 'fr-CA' } )[0] //=> 'janv.'
+   * @example Info.months('numeric', { locale: 'ar' })[0] //=> '١'
+   * @example Info.months('long', { outputCalendar: 'islamic' })[0] //=> 'Rabiʻ I'
+   * @return {[string]}
+   */
 
-      return Locale.create(locale, numberingSystem, outputCalendar).months(length);
-    }
 
-    /**
-     * Return an array of format month names.
-     * Format months differ from standalone months in that they're meant to appear next to the day of the month. In some languages, that
-     * changes the string.
-     * See {@link months}
-     * @param {string} [length='long'] - the length of the month representation, such as "numeric", "2-digit", "narrow", "short", "long"
-     * @param {object} opts - options
-     * @param {string} [opts.locale] - the locale code
-     * @param {string} [opts.numbering=null] - the numbering system
-     * @param {string} [opts.outputCalendar='gregory'] - the calendar
-     * @return {[string]}
-     */
+  Info.months = function months() {
+    var length = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : 'long';
 
-  }, {
-    key: 'monthsFormat',
-    value: function monthsFormat() {
-      var length = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : 'long';
+    var _ref = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {},
+        _ref$locale = _ref.locale,
+        locale = _ref$locale === undefined ? null : _ref$locale,
+        _ref$numberingSystem = _ref.numberingSystem,
+        numberingSystem = _ref$numberingSystem === undefined ? null : _ref$numberingSystem,
+        _ref$outputCalendar = _ref.outputCalendar,
+        outputCalendar = _ref$outputCalendar === undefined ? 'gregory' : _ref$outputCalendar;
 
-      var _ref2 = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {},
-          _ref2$locale = _ref2.locale,
-          locale = _ref2$locale === undefined ? null : _ref2$locale,
-          _ref2$numberingSystem = _ref2.numberingSystem,
-          numberingSystem = _ref2$numberingSystem === undefined ? null : _ref2$numberingSystem,
-          _ref2$outputCalendar = _ref2.outputCalendar,
-          outputCalendar = _ref2$outputCalendar === undefined ? 'gregory' : _ref2$outputCalendar;
+    return Locale.create(locale, numberingSystem, outputCalendar).months(length);
+  };
 
-      return Locale.create(locale, numberingSystem, outputCalendar).months(length, true);
-    }
+  /**
+   * Return an array of format month names.
+   * Format months differ from standalone months in that they're meant to appear next to the day of the month. In some languages, that
+   * changes the string.
+   * See {@link months}
+   * @param {string} [length='long'] - the length of the month representation, such as "numeric", "2-digit", "narrow", "short", "long"
+   * @param {object} opts - options
+   * @param {string} [opts.locale] - the locale code
+   * @param {string} [opts.numbering=null] - the numbering system
+   * @param {string} [opts.outputCalendar='gregory'] - the calendar
+   * @return {[string]}
+   */
 
-    /**
-     * Return an array of standalone week names.
-     * @see https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat
-     * @param {string} [length='long'] - the length of the month representation, such as "narrow", "short", "long".
-     * @param {object} opts - options
-     * @param {string} [opts.locale] - the locale code
-     * @param {string} [opts.numbering=null] - the numbering system
-     * @param {string} [opts.outputCalendar='gregory'] - the calendar
-     * @example Info.weekdays()[0] //=> 'Monday'
-     * @example Info.weekdays('short')[0] //=> 'Mon'
-     * @example Info.weekdays('short', { locale: 'fr-CA' })[0] //=> 'lun.'
-     * @example Info.weekdays('short', { locale: 'ar' })[0] //=> 'الاثنين'
-     * @return {[string]}
-     */
 
-  }, {
-    key: 'weekdays',
-    value: function weekdays() {
-      var length = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : 'long';
+  Info.monthsFormat = function monthsFormat() {
+    var length = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : 'long';
 
-      var _ref3 = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {},
-          _ref3$locale = _ref3.locale,
-          locale = _ref3$locale === undefined ? null : _ref3$locale,
-          _ref3$numberingSystem = _ref3.numberingSystem,
-          numberingSystem = _ref3$numberingSystem === undefined ? null : _ref3$numberingSystem;
+    var _ref2 = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {},
+        _ref2$locale = _ref2.locale,
+        locale = _ref2$locale === undefined ? null : _ref2$locale,
+        _ref2$numberingSystem = _ref2.numberingSystem,
+        numberingSystem = _ref2$numberingSystem === undefined ? null : _ref2$numberingSystem,
+        _ref2$outputCalendar = _ref2.outputCalendar,
+        outputCalendar = _ref2$outputCalendar === undefined ? 'gregory' : _ref2$outputCalendar;
 
-      return Locale.create(locale, numberingSystem, null).weekdays(length);
-    }
+    return Locale.create(locale, numberingSystem, outputCalendar).months(length, true);
+  };
 
-    /**
-     * Return an array of format week names.
-     * Format weekdays differ from standalone weekdays in that they're meant to appear next to more date information. In some languages, that
-     * changes the string.
-     * See {@link weekdays}
-     * @param {string} [length='long'] - the length of the month representation, such as "narrow", "short", "long".
-     * @param {object} opts - options
-     * @param {string} [opts.locale=null] - the locale code
-     * @param {string} [opts.numbering=null] - the numbering system
-     * @param {string} [opts.outputCalendar='gregory'] - the calendar
-     * @return {[string]}
-     */
+  /**
+   * Return an array of standalone week names.
+   * @see https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat
+   * @param {string} [length='long'] - the length of the month representation, such as "narrow", "short", "long".
+   * @param {object} opts - options
+   * @param {string} [opts.locale] - the locale code
+   * @param {string} [opts.numbering=null] - the numbering system
+   * @param {string} [opts.outputCalendar='gregory'] - the calendar
+   * @example Info.weekdays()[0] //=> 'Monday'
+   * @example Info.weekdays('short')[0] //=> 'Mon'
+   * @example Info.weekdays('short', { locale: 'fr-CA' })[0] //=> 'lun.'
+   * @example Info.weekdays('short', { locale: 'ar' })[0] //=> 'الاثنين'
+   * @return {[string]}
+   */
 
-  }, {
-    key: 'weekdaysFormat',
-    value: function weekdaysFormat() {
-      var length = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : 'long';
 
-      var _ref4 = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {},
-          _ref4$locale = _ref4.locale,
-          locale = _ref4$locale === undefined ? null : _ref4$locale,
-          _ref4$numberingSystem = _ref4.numberingSystem,
-          numberingSystem = _ref4$numberingSystem === undefined ? null : _ref4$numberingSystem;
+  Info.weekdays = function weekdays() {
+    var length = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : 'long';
 
-      return Locale.create(locale, numberingSystem, null).weekdays(length, true);
-    }
+    var _ref3 = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {},
+        _ref3$locale = _ref3.locale,
+        locale = _ref3$locale === undefined ? null : _ref3$locale,
+        _ref3$numberingSystem = _ref3.numberingSystem,
+        numberingSystem = _ref3$numberingSystem === undefined ? null : _ref3$numberingSystem;
 
-    /**
-     * Return an array of meridiems.
-     * @param {object} opts - options
-     * @param {string} [opts.locale] - the locale code
-     * @example Info.meridiems() //=> [ 'AM', 'PM' ]
-     * @example Info.meridiems({ locale: 'de' }) //=> [ 'vorm.', 'nachm.' ]
-     * @return {[string]}
-     */
+    return Locale.create(locale, numberingSystem, null).weekdays(length);
+  };
 
-  }, {
-    key: 'meridiems',
-    value: function meridiems() {
-      var _ref5 = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {},
-          _ref5$locale = _ref5.locale,
-          locale = _ref5$locale === undefined ? null : _ref5$locale;
+  /**
+   * Return an array of format week names.
+   * Format weekdays differ from standalone weekdays in that they're meant to appear next to more date information. In some languages, that
+   * changes the string.
+   * See {@link weekdays}
+   * @param {string} [length='long'] - the length of the month representation, such as "narrow", "short", "long".
+   * @param {object} opts - options
+   * @param {string} [opts.locale=null] - the locale code
+   * @param {string} [opts.numbering=null] - the numbering system
+   * @param {string} [opts.outputCalendar='gregory'] - the calendar
+   * @return {[string]}
+   */
 
-      return Locale.create(locale).meridiems();
-    }
 
-    /**
-     * Return an array of eras, such as ['BC', 'AD']. The locale can be specified, but the calendar system is always Gregorian.
-     * @param {string} [length='short'] - the length of the era representation, such as "short" or "long".
-     * @param {object} opts - options
-     * @param {string} [opts.locale] - the locale code
-     * @example Info.eras() //=> [ 'BC', 'AD' ]
-     * @example Info.eras('long') //=> [ 'Before Christ', 'Anno Domini' ]
-     * @example Info.eras('long', { locale: 'fr' }) //=> [ 'avant Jésus-Christ', 'après Jésus-Christ' ]
-     * @return {[string]}
-     */
+  Info.weekdaysFormat = function weekdaysFormat() {
+    var length = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : 'long';
 
-  }, {
-    key: 'eras',
-    value: function eras() {
-      var length = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : 'short';
+    var _ref4 = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {},
+        _ref4$locale = _ref4.locale,
+        locale = _ref4$locale === undefined ? null : _ref4$locale,
+        _ref4$numberingSystem = _ref4.numberingSystem,
+        numberingSystem = _ref4$numberingSystem === undefined ? null : _ref4$numberingSystem;
 
-      var _ref6 = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {},
-          _ref6$locale = _ref6.locale,
-          locale = _ref6$locale === undefined ? null : _ref6$locale;
+    return Locale.create(locale, numberingSystem, null).weekdays(length, true);
+  };
 
-      return Locale.create(locale, null, 'gregory').eras(length);
-    }
+  /**
+   * Return an array of meridiems.
+   * @param {object} opts - options
+   * @param {string} [opts.locale] - the locale code
+   * @example Info.meridiems() //=> [ 'AM', 'PM' ]
+   * @example Info.meridiems({ locale: 'de' }) //=> [ 'vorm.', 'nachm.' ]
+   * @return {[string]}
+   */
 
-    /**
-     * Return the set of available features in this environment.
-     * Some features of Luxon are not available in all environments. For example, on older browsers, timezone support is not available. Use this function to figure out if that's the case.
-     * Keys:
-     * * `timezones`: whether this environment supports IANA timezones
-     * * `intlTokens`: whether this environment supports internationalized token-based formatting/parsing
-     * * `intl`: whether this environment supports general internationalization
-     * @example Info.feature() //=> { intl: true, intlTokens: false, timezones: true }
-     * @return {object}
-     */
 
-  }, {
-    key: 'features',
-    value: function features() {
-      var intl = false,
-          intlTokens = false,
-          zones = false;
+  Info.meridiems = function meridiems() {
+    var _ref5 = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {},
+        _ref5$locale = _ref5.locale,
+        locale = _ref5$locale === undefined ? null : _ref5$locale;
 
-      if (Util.hasIntl()) {
-        intl = true;
-        intlTokens = Util.hasFormatToParts();
+    return Locale.create(locale).meridiems();
+  };
 
-        try {
-          zones = new Intl.DateTimeFormat('en', { timeZone: 'America/New_York' }).resolvedOptions().timeZone === 'America/New_York';
-        } catch (e) {
-          zones = false;
-        }
+  /**
+   * Return an array of eras, such as ['BC', 'AD']. The locale can be specified, but the calendar system is always Gregorian.
+   * @param {string} [length='short'] - the length of the era representation, such as "short" or "long".
+   * @param {object} opts - options
+   * @param {string} [opts.locale] - the locale code
+   * @example Info.eras() //=> [ 'BC', 'AD' ]
+   * @example Info.eras('long') //=> [ 'Before Christ', 'Anno Domini' ]
+   * @example Info.eras('long', { locale: 'fr' }) //=> [ 'avant Jésus-Christ', 'après Jésus-Christ' ]
+   * @return {[string]}
+   */
+
+
+  Info.eras = function eras() {
+    var length = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : 'short';
+
+    var _ref6 = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {},
+        _ref6$locale = _ref6.locale,
+        locale = _ref6$locale === undefined ? null : _ref6$locale;
+
+    return Locale.create(locale, null, 'gregory').eras(length);
+  };
+
+  /**
+   * Return the set of available features in this environment.
+   * Some features of Luxon are not available in all environments. For example, on older browsers, timezone support is not available. Use this function to figure out if that's the case.
+   * Keys:
+   * * `zones`: whether this environment supports IANA timezones
+   * * `intlTokens`: whether this environment supports internationalized token-based formatting/parsing
+   * * `intl`: whether this environment supports general internationalization
+   * @example Info.features() //=> { intl: true, intlTokens: false, zones: true }
+   * @return {object}
+   */
+
+
+  Info.features = function features() {
+    var intl = false,
+        intlTokens = false,
+        zones = false;
+
+    if (Util.hasIntl()) {
+      intl = true;
+      intlTokens = Util.hasFormatToParts();
+
+      try {
+        zones = new Intl.DateTimeFormat('en', { timeZone: 'America/New_York' }).resolvedOptions().timeZone === 'America/New_York';
+      } catch (e) {
+        zones = false;
       }
-
-      return { intl: intl, intlTokens: intlTokens, zones: zones };
     }
-  }]);
+
+    return { intl: intl, intlTokens: intlTokens, zones: zones };
+  };
+
   return Info;
 }();
 
@@ -9484,9 +13121,7 @@ function intUnit(regex) {
   };
 
   return { regex: regex, deser: function deser(_ref) {
-      var _ref2 = slicedToArray(_ref, 1),
-          s = _ref2[0];
-
+      var s = _ref[0];
       return post(parseInt(s));
     } };
 }
@@ -9506,10 +13141,8 @@ function oneOf(strings, startIndex) {
   } else {
     return {
       regex: RegExp(strings.map(fixListRegex).join('|')),
-      deser: function deser(_ref3) {
-        var _ref4 = slicedToArray(_ref3, 1),
-            s = _ref4[0];
-
+      deser: function deser(_ref2) {
+        var s = _ref2[0];
         return strings.findIndex(function (i) {
           return stripInsensitivities(s) === stripInsensitivities(i);
         }) + startIndex;
@@ -9519,20 +13152,16 @@ function oneOf(strings, startIndex) {
 }
 
 function offset(regex, groups) {
-  return { regex: regex, deser: function deser(_ref5) {
-      var _ref6 = slicedToArray(_ref5, 3),
-          h = _ref6[1],
-          m = _ref6[2];
-
+  return { regex: regex, deser: function deser(_ref3) {
+      var h = _ref3[1],
+          m = _ref3[2];
       return Util.signedOffset(h, m);
     }, groups: groups };
 }
 
 function simple(regex) {
-  return { regex: regex, deser: function deser(_ref7) {
-      var _ref8 = slicedToArray(_ref7, 1),
-          s = _ref8[0];
-
+  return { regex: regex, deser: function deser(_ref4) {
+      var s = _ref4[0];
       return s;
     } };
 }
@@ -9546,10 +13175,8 @@ function unitForToken(token, loc) {
       oneToThree = /\d{1,3}/,
       twoToFour = /\d{2,4}/,
       literal = function literal(t) {
-    return { regex: RegExp(t.val), deser: function deser(_ref9) {
-        var _ref10 = slicedToArray(_ref9, 1),
-            s = _ref10[0];
-
+    return { regex: RegExp(t.val), deser: function deser(_ref5) {
+        var s = _ref5[0];
         return s;
       }, literal: true };
   },
@@ -9785,50 +13412,44 @@ var TokenParser = function () {
     this.loc = loc;
   }
 
-  createClass(TokenParser, [{
-    key: 'explainParse',
-    value: function explainParse(input, format) {
-      var _this = this;
+  TokenParser.prototype.explainParse = function explainParse(input, format) {
+    var _this = this;
 
-      var tokens = Formatter.parseFormat(format),
-          units = tokens.map(function (t) {
-        return unitForToken(t, _this.loc);
-      }),
-          disqualifyingUnit = units.find(function (t) {
-        return t.invalidReason;
-      });
+    var tokens = Formatter.parseFormat(format),
+        units = tokens.map(function (t) {
+      return unitForToken(t, _this.loc);
+    }),
+        disqualifyingUnit = units.find(function (t) {
+      return t.invalidReason;
+    });
 
-      if (disqualifyingUnit) {
-        return { input: input, tokens: tokens, invalidReason: disqualifyingUnit.invalidReason };
-      } else {
-        var _buildRegex = buildRegex(units),
-            _buildRegex2 = slicedToArray(_buildRegex, 2),
-            regexString = _buildRegex2[0],
-            handlers = _buildRegex2[1],
-            regex = RegExp(regexString, 'i'),
-            _match = match(input, regex, handlers),
-            _match2 = slicedToArray(_match, 2),
-            rawMatches = _match2[0],
-            matches = _match2[1],
-            _ref11 = matches ? dateTimeFromMatches(matches) : [null, null],
-            _ref12 = slicedToArray(_ref11, 2),
-            result = _ref12[0],
-            zone = _ref12[1];
+    if (disqualifyingUnit) {
+      return { input: input, tokens: tokens, invalidReason: disqualifyingUnit.invalidReason };
+    } else {
+      var _buildRegex = buildRegex(units),
+          regexString = _buildRegex[0],
+          handlers = _buildRegex[1],
+          regex = RegExp(regexString, 'i'),
+          _match = match(input, regex, handlers),
+          rawMatches = _match[0],
+          matches = _match[1],
+          _ref6 = matches ? dateTimeFromMatches(matches) : [null, null],
+          result = _ref6[0],
+          zone = _ref6[1];
 
-        return { input: input, tokens: tokens, regex: regex, rawMatches: rawMatches, matches: matches, result: result, zone: zone };
-      }
+      return { input: input, tokens: tokens, regex: regex, rawMatches: rawMatches, matches: matches, result: result, zone: zone };
     }
-  }, {
-    key: 'parseDateTime',
-    value: function parseDateTime(input, format) {
-      var _explainParse = this.explainParse(input, format),
-          result = _explainParse.result,
-          zone = _explainParse.zone,
-          invalidReason = _explainParse.invalidReason;
+  };
 
-      return [result, zone, invalidReason];
-    }
-  }]);
+  TokenParser.prototype.parseDateTime = function parseDateTime(input, format) {
+    var _explainParse = this.explainParse(input, format),
+        result = _explainParse.result,
+        zone = _explainParse.zone,
+        invalidReason = _explainParse.invalidReason;
+
+    return [result, zone, invalidReason];
+  };
+
   return TokenParser;
 }();
 
@@ -9869,142 +13490,133 @@ var Conversions = function () {
     classCallCheck(this, Conversions);
   }
 
-  createClass(Conversions, null, [{
-    key: 'gregorianToWeek',
-    value: function gregorianToWeek(gregObj) {
-      var year = gregObj.year,
-          month = gregObj.month,
-          day = gregObj.day,
-          ordinal = computeOrdinal(year, month, day),
-          weekday = dayOfWeek(year, month, day);
+  Conversions.gregorianToWeek = function gregorianToWeek(gregObj) {
+    var year = gregObj.year,
+        month = gregObj.month,
+        day = gregObj.day,
+        ordinal = computeOrdinal(year, month, day),
+        weekday = dayOfWeek(year, month, day);
 
 
-      var weekNumber = Math.floor((ordinal - weekday + 10) / 7),
-          weekYear = void 0;
+    var weekNumber = Math.floor((ordinal - weekday + 10) / 7),
+        weekYear = void 0;
 
-      if (weekNumber < 1) {
-        weekYear = year - 1;
-        weekNumber = lastWeekNumber(weekYear);
-      } else if (weekNumber > lastWeekNumber(year)) {
-        weekYear = year + 1;
-        weekNumber = 1;
-      } else {
-        weekYear = year;
-      }
-
-      return Object.assign({ weekYear: weekYear, weekNumber: weekNumber, weekday: weekday }, Util.timeObject(gregObj));
+    if (weekNumber < 1) {
+      weekYear = year - 1;
+      weekNumber = lastWeekNumber(weekYear);
+    } else if (weekNumber > lastWeekNumber(year)) {
+      weekYear = year + 1;
+      weekNumber = 1;
+    } else {
+      weekYear = year;
     }
-  }, {
-    key: 'weekToGregorian',
-    value: function weekToGregorian(weekData) {
-      var weekYear = weekData.weekYear,
-          weekNumber = weekData.weekNumber,
-          weekday = weekData.weekday,
-          weekdayOfJan4 = dayOfWeek(weekYear, 1, 4),
-          daysInYear = Util.daysInYear(weekYear);
 
-      var ordinal = weekNumber * 7 + weekday - weekdayOfJan4 - 3,
-          year = void 0;
+    return Object.assign({ weekYear: weekYear, weekNumber: weekNumber, weekday: weekday }, Util.timeObject(gregObj));
+  };
 
-      if (ordinal < 1) {
-        year = weekYear - 1;
-        ordinal += Util.daysInYear(year);
-      } else if (ordinal > daysInYear) {
-        year = weekYear + 1;
-        ordinal -= Util.daysInYear(year);
-      } else {
-        year = weekYear;
-      }
+  Conversions.weekToGregorian = function weekToGregorian(weekData) {
+    var weekYear = weekData.weekYear,
+        weekNumber = weekData.weekNumber,
+        weekday = weekData.weekday,
+        weekdayOfJan4 = dayOfWeek(weekYear, 1, 4),
+        daysInYear = Util.daysInYear(weekYear);
 
-      var _uncomputeOrdinal = uncomputeOrdinal(year, ordinal),
-          month = _uncomputeOrdinal.month,
-          day = _uncomputeOrdinal.day;
+    var ordinal = weekNumber * 7 + weekday - weekdayOfJan4 - 3,
+        year = void 0;
 
-      return Object.assign({ year: year, month: month, day: day }, Util.timeObject(weekData));
+    if (ordinal < 1) {
+      year = weekYear - 1;
+      ordinal += Util.daysInYear(year);
+    } else if (ordinal > daysInYear) {
+      year = weekYear + 1;
+      ordinal -= Util.daysInYear(year);
+    } else {
+      year = weekYear;
     }
-  }, {
-    key: 'gregorianToOrdinal',
-    value: function gregorianToOrdinal(gregData) {
-      var year = gregData.year,
-          month = gregData.month,
-          day = gregData.day,
-          ordinal = computeOrdinal(year, month, day);
+
+    var _uncomputeOrdinal = uncomputeOrdinal(year, ordinal),
+        month = _uncomputeOrdinal.month,
+        day = _uncomputeOrdinal.day;
+
+    return Object.assign({ year: year, month: month, day: day }, Util.timeObject(weekData));
+  };
+
+  Conversions.gregorianToOrdinal = function gregorianToOrdinal(gregData) {
+    var year = gregData.year,
+        month = gregData.month,
+        day = gregData.day,
+        ordinal = computeOrdinal(year, month, day);
 
 
-      return Object.assign({ year: year, ordinal: ordinal }, Util.timeObject(gregData));
-    }
-  }, {
-    key: 'ordinalToGregorian',
-    value: function ordinalToGregorian(ordinalData) {
-      var year = ordinalData.year,
-          ordinal = ordinalData.ordinal,
-          _uncomputeOrdinal2 = uncomputeOrdinal(year, ordinal),
-          month = _uncomputeOrdinal2.month,
-          day = _uncomputeOrdinal2.day;
+    return Object.assign({ year: year, ordinal: ordinal }, Util.timeObject(gregData));
+  };
 
-      return Object.assign({ year: year, month: month, day: day }, Util.timeObject(ordinalData));
-    }
-  }, {
-    key: 'hasInvalidWeekData',
-    value: function hasInvalidWeekData(obj) {
-      var validYear = Util.isNumber(obj.weekYear),
-          validWeek = Util.numberBetween(obj.weekNumber, 1, lastWeekNumber(obj.weekYear)),
-          validWeekday = Util.numberBetween(obj.weekday, 1, 7);
+  Conversions.ordinalToGregorian = function ordinalToGregorian(ordinalData) {
+    var year = ordinalData.year,
+        ordinal = ordinalData.ordinal,
+        _uncomputeOrdinal2 = uncomputeOrdinal(year, ordinal),
+        month = _uncomputeOrdinal2.month,
+        day = _uncomputeOrdinal2.day;
 
-      if (!validYear) {
-        return 'weekYear out of range';
-      } else if (!validWeek) {
-        return 'week out of range';
-      } else if (!validWeekday) {
-        return 'weekday out of range';
-      } else return false;
-    }
-  }, {
-    key: 'hasInvalidOrdinalData',
-    value: function hasInvalidOrdinalData(obj) {
-      var validYear = Util.isNumber(obj.year),
-          validOrdinal = Util.numberBetween(obj.ordinal, 1, Util.daysInYear(obj.year));
+    return Object.assign({ year: year, month: month, day: day }, Util.timeObject(ordinalData));
+  };
 
-      if (!validYear) {
-        return 'year out of range';
-      } else if (!validOrdinal) {
-        return 'ordinal out of range';
-      } else return false;
-    }
-  }, {
-    key: 'hasInvalidGregorianData',
-    value: function hasInvalidGregorianData(obj) {
-      var validYear = Util.isNumber(obj.year),
-          validMonth = Util.numberBetween(obj.month, 1, 12),
-          validDay = Util.numberBetween(obj.day, 1, Util.daysInMonth(obj.year, obj.month));
+  Conversions.hasInvalidWeekData = function hasInvalidWeekData(obj) {
+    var validYear = Util.isNumber(obj.weekYear),
+        validWeek = Util.numberBetween(obj.weekNumber, 1, lastWeekNumber(obj.weekYear)),
+        validWeekday = Util.numberBetween(obj.weekday, 1, 7);
 
-      if (!validYear) {
-        return 'year out of range';
-      } else if (!validMonth) {
-        return 'month out of range';
-      } else if (!validDay) {
-        return 'day out of range';
-      } else return false;
-    }
-  }, {
-    key: 'hasInvalidTimeData',
-    value: function hasInvalidTimeData(obj) {
-      var validHour = Util.numberBetween(obj.hour, 0, 23),
-          validMinute = Util.numberBetween(obj.minute, 0, 59),
-          validSecond = Util.numberBetween(obj.second, 0, 59),
-          validMillisecond = Util.numberBetween(obj.millisecond, 0, 999);
+    if (!validYear) {
+      return 'weekYear out of range';
+    } else if (!validWeek) {
+      return 'week out of range';
+    } else if (!validWeekday) {
+      return 'weekday out of range';
+    } else return false;
+  };
 
-      if (!validHour) {
-        return 'hour out of range';
-      } else if (!validMinute) {
-        return 'minute out of range';
-      } else if (!validSecond) {
-        return 'second out of range';
-      } else if (!validMillisecond) {
-        return 'millisecond out of range';
-      } else return false;
-    }
-  }]);
+  Conversions.hasInvalidOrdinalData = function hasInvalidOrdinalData(obj) {
+    var validYear = Util.isNumber(obj.year),
+        validOrdinal = Util.numberBetween(obj.ordinal, 1, Util.daysInYear(obj.year));
+
+    if (!validYear) {
+      return 'year out of range';
+    } else if (!validOrdinal) {
+      return 'ordinal out of range';
+    } else return false;
+  };
+
+  Conversions.hasInvalidGregorianData = function hasInvalidGregorianData(obj) {
+    var validYear = Util.isNumber(obj.year),
+        validMonth = Util.numberBetween(obj.month, 1, 12),
+        validDay = Util.numberBetween(obj.day, 1, Util.daysInMonth(obj.year, obj.month));
+
+    if (!validYear) {
+      return 'year out of range';
+    } else if (!validMonth) {
+      return 'month out of range';
+    } else if (!validDay) {
+      return 'day out of range';
+    } else return false;
+  };
+
+  Conversions.hasInvalidTimeData = function hasInvalidTimeData(obj) {
+    var validHour = Util.numberBetween(obj.hour, 0, 23),
+        validMinute = Util.numberBetween(obj.minute, 0, 59),
+        validSecond = Util.numberBetween(obj.second, 0, 59),
+        validMillisecond = Util.numberBetween(obj.millisecond, 0, 999);
+
+    if (!validHour) {
+      return 'hour out of range';
+    } else if (!validMinute) {
+      return 'minute out of range';
+    } else if (!validSecond) {
+      return 'second out of range';
+    } else if (!validMillisecond) {
+      return 'millisecond out of range';
+    } else return false;
+  };
+
   return Conversions;
 }();
 
@@ -10113,9 +13725,8 @@ function adjustTime(inst, dur) {
       localTS = objToLocalTS(c);
 
   var _fixOffset = fixOffset(localTS, oPre, inst.zone),
-      _fixOffset2 = slicedToArray(_fixOffset, 2),
-      ts = _fixOffset2[0],
-      o = _fixOffset2[1];
+      ts = _fixOffset[0],
+      o = _fixOffset[1];
 
   if (millisToAdd !== 0) {
     ts += millisToAdd;
@@ -10254,30 +13865,22 @@ function normalizeUnit(unit) {
 // are present, and so on.
 function quickDT(obj, zone) {
   // assume we have the higher-order units
-  var _iteratorNormalCompletion = true;
-  var _didIteratorError = false;
-  var _iteratorError = undefined;
+  for (var _iterator = orderedUnits, _isArray = Array.isArray(_iterator), _i = 0, _iterator = _isArray ? _iterator : _iterator[Symbol.iterator]();;) {
+    var _ref2;
 
-  try {
-    for (var _iterator = orderedUnits[Symbol.iterator](), _step; !(_iteratorNormalCompletion = (_step = _iterator.next()).done); _iteratorNormalCompletion = true) {
-      var u = _step.value;
-
-      if (Util.isUndefined(obj[u])) {
-        obj[u] = defaultUnitValues[u];
-      }
+    if (_isArray) {
+      if (_i >= _iterator.length) break;
+      _ref2 = _iterator[_i++];
+    } else {
+      _i = _iterator.next();
+      if (_i.done) break;
+      _ref2 = _i.value;
     }
-  } catch (err) {
-    _didIteratorError = true;
-    _iteratorError = err;
-  } finally {
-    try {
-      if (!_iteratorNormalCompletion && _iterator.return) {
-        _iterator.return();
-      }
-    } finally {
-      if (_didIteratorError) {
-        throw _iteratorError;
-      }
+
+    var u = _ref2;
+
+    if (Util.isUndefined(obj[u])) {
+      obj[u] = defaultUnitValues[u];
     }
   }
 
@@ -10289,9 +13892,8 @@ function quickDT(obj, zone) {
   var tsNow = Settings.now(),
       offsetProvis = zone.offset(tsNow),
       _objToTS = objToTS(obj, offsetProvis, zone),
-      _objToTS2 = slicedToArray(_objToTS, 2),
-      ts = _objToTS2[0],
-      o = _objToTS2[1];
+      ts = _objToTS[0],
+      o = _objToTS[1];
 
 
   return new DateTime({
@@ -10311,7 +13913,7 @@ function quickDT(obj, zone) {
  *
  * Here is a brief overview of the most commonly used functionality it provides:
  *
- * * **Creation**: To create a DateTime from its components, use one of its factory class methods: {@link local}, {@link utc}, and (most flexibly) {@link fromObject}. To create one from a standard string format, use {@link fromISO}, {@link fromHTTP}, and {@link fromRFC2822}. To create one from a custom string format, use {@link fromString}. To create one from a native JS date, use {@link fromJSDate}.
+ * * **Creation**: To create a DateTime from its components, use one of its factory class methods: {@link local}, {@link utc}, and (most flexibly) {@link fromObject}. To create one from a standard string format, use {@link fromISO}, {@link fromHTTP}, and {@link fromRFC2822}. To create one from a custom string format, use {@link fromFormat}. To create one from a native JS date, use {@link fromJSDate}.
  * * **Gregorian calendar and time**: To examine the Gregorian properties of a DateTime individually (i.e as opposed to collectively through {@link toObject}), use the {@link year}, {@link month},
  * {@link day}, {@link hour}, {@link minute}, {@link second}, {@link millisecond} accessors.
  * * **Week calendar**: For ISO week calendar attributes, see the {@link weekYear}, {@link weekNumber}, and {@link weekday} accessors.
@@ -10392,791 +13994,1227 @@ var DateTime = function () {
    */
 
 
+  DateTime.local = function local(year, month, day, hour, minute, second, millisecond) {
+    if (Util.isUndefined(year)) {
+      return new DateTime({ ts: Settings.now() });
+    } else {
+      return quickDT({
+        year: year,
+        month: month,
+        day: day,
+        hour: hour,
+        minute: minute,
+        second: second,
+        millisecond: millisecond
+      }, Settings.defaultZone);
+    }
+  };
+
+  /**
+   * Create a DateTime in UTC
+   * @param {number} year - The calendar year. If omitted (as in, call `utc()` with no arguments), the current time will be used
+   * @param {number} [month=1] - The month, 1-indexed
+   * @param {number} [day=1] - The day of the month
+   * @param {number} [hour=0] - The hour of the day, in 24-hour time
+   * @param {number} [minute=0] - The minute of the hour, i.e. a number between 0 and 59
+   * @param {number} [second=0] - The second of the minute, i.e. a number between 0 and 59
+   * @param {number} [millisecond=0] - The millisecond of the second, i.e. a number between 0 and 999
+   * @example DateTime.utc()                            //~> now
+   * @example DateTime.utc(2017)                        //~> 2017-01-01T00:00:00Z
+   * @example DateTime.utc(2017, 3)                     //~> 2017-03-01T00:00:00Z
+   * @example DateTime.utc(2017, 3, 12)                 //~> 2017-03-12T00:00:00Z
+   * @example DateTime.utc(2017, 3, 12, 5)              //~> 2017-03-12T05:00:00Z
+   * @example DateTime.utc(2017, 3, 12, 5, 45)          //~> 2017-03-12T05:45:00Z
+   * @example DateTime.utc(2017, 3, 12, 5, 45, 10)      //~> 2017-03-12T05:45:10Z
+   * @example DateTime.utc(2017, 3, 12, 5, 45, 10, 765) //~> 2017-03-12T05:45:10.675Z
+   * @return {DateTime}
+   */
+
+
+  DateTime.utc = function utc(year, month, day, hour, minute, second, millisecond) {
+    if (Util.isUndefined(year)) {
+      return new DateTime({
+        ts: Settings.now(),
+        zone: FixedOffsetZone.utcInstance
+      });
+    } else {
+      return quickDT({
+        year: year,
+        month: month,
+        day: day,
+        hour: hour,
+        minute: minute,
+        second: second,
+        millisecond: millisecond
+      }, FixedOffsetZone.utcInstance);
+    }
+  };
+
+  /**
+   * Create an DateTime from a Javascript Date object. Uses the default zone.
+   * @param {Date} date - a Javascript Date object
+   * @param {Object} options - configuration options for the DateTime
+   * @param {string|Zone} [options.zone='local'] - the zone to place the DateTime into
+   * @return {DateTime}
+   */
+
+
+  DateTime.fromJSDate = function fromJSDate(date) {
+    var options = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
+
+    return new DateTime({
+      ts: Util.isDate(date) ? date.valueOf() : NaN,
+      zone: Util.normalizeZone(options.zone),
+      loc: Locale.fromObject(options)
+    });
+  };
+
+  /**
+   * Create an DateTime from a count of epoch milliseconds. Uses the default zone.
+   * @param {number} milliseconds - a number of milliseconds since 1970 UTC
+   * @param {Object} options - configuration options for the DateTime
+   * @param {string|Zone} [options.zone='local'] - the zone to place the DateTime into
+   * @param {string} [options.locale] - a locale to set on the resulting DateTime instance
+   * @param {string} options.outputCalendar - the output calendar to set on the resulting DateTime instance
+   * @param {string} options.numberingSystem - the numbering system to set on the resulting DateTime instance
+   * @return {DateTime}
+   */
+
+
+  DateTime.fromMillis = function fromMillis(milliseconds) {
+    var options = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
+
+    return new DateTime({
+      ts: milliseconds,
+      zone: Util.normalizeZone(options.zone),
+      loc: Locale.fromObject(options)
+    });
+  };
+
+  /**
+   * Create an DateTime from a Javascript object with keys like 'year' and 'hour' with reasonable defaults.
+   * @param {Object} obj - the object to create the DateTime from
+   * @param {number} obj.year - a year, such as 1987
+   * @param {number} obj.month - a month, 1-12
+   * @param {number} obj.day - a day of the month, 1-31, depending on the month
+   * @param {number} obj.ordinal - day of the year, 1-365 or 366
+   * @param {number} obj.weekYear - an ISO week year
+   * @param {number} obj.weekNumber - an ISO week number, between 1 and 52 or 53, depending on the year
+   * @param {number} obj.weekday - an ISO weekday, 1-7, where 1 is Monday and 7 is Sunday
+   * @param {number} obj.hour - hour of the day, 0-23
+   * @param {number} obj.minute - minute of the hour, 0-59
+   * @param {number} obj.second - second of the minute, 0-59
+   * @param {number} obj.millisecond - millisecond of the second, 0-999
+   * @param {string|Zone} [obj.zone='local'] - interpret the numbers in the context of a particular zone. Can take any value taken as the first argument to setZone()
+   * @param {string} [obj.locale='en-US'] - a locale to set on the resulting DateTime instance
+   * @param {string} obj.outputCalendar - the output calendar to set on the resulting DateTime instance
+   * @param {string} obj.numberingSystem - the numbering system to set on the resulting DateTime instance
+   * @example DateTime.fromObject({ year: 1982, month: 5, day: 25}).toISODate() //=> '1982-05-25'
+   * @example DateTime.fromObject({ year: 1982 }).toISODate() //=> '1982-01-01T00'
+   * @example DateTime.fromObject({ hour: 10, minute: 26, second: 6 }) //~> today at 10:26:06
+   * @example DateTime.fromObject({ hour: 10, minute: 26, second: 6, zone: 'utc' }),
+   * @example DateTime.fromObject({ hour: 10, minute: 26, second: 6, zone: 'local' })
+   * @example DateTime.fromObject({ hour: 10, minute: 26, second: 6, zone: 'America/New_York' })
+   * @example DateTime.fromObject({ weekYear: 2016, weekNumber: 2, weekday: 3 }).toISODate() //=> '2016-01-13'
+   * @return {DateTime}
+   */
+
+
+  DateTime.fromObject = function fromObject(obj) {
+    var zoneToUse = Util.normalizeZone(obj.zone);
+    if (!zoneToUse.isValid) {
+      return DateTime.invalid(UNSUPPORTED_ZONE);
+    }
+
+    var tsNow = Settings.now(),
+        offsetProvis = zoneToUse.offset(tsNow),
+        normalized = Util.normalizeObject(obj, normalizeUnit, true),
+        containsOrdinal = !Util.isUndefined(normalized.ordinal),
+        containsGregorYear = !Util.isUndefined(normalized.year),
+        containsGregorMD = !Util.isUndefined(normalized.month) || !Util.isUndefined(normalized.day),
+        containsGregor = containsGregorYear || containsGregorMD,
+        definiteWeekDef = normalized.weekYear || normalized.weekNumber,
+        loc = Locale.fromObject(obj);
+
+    // cases:
+    // just a weekday -> this week's instance of that weekday, no worries
+    // (gregorian data or ordinal) + (weekYear or weekNumber) -> error
+    // (gregorian month or day) + ordinal -> error
+    // otherwise just use weeks or ordinals or gregorian, depending on what's specified
+
+    if ((containsGregor || containsOrdinal) && definiteWeekDef) {
+      throw new ConflictingSpecificationError("Can't mix weekYear/weekNumber units with year/month/day or ordinals");
+    }
+
+    if (containsGregorMD && containsOrdinal) {
+      throw new ConflictingSpecificationError("Can't mix ordinal dates with month/day");
+    }
+
+    var useWeekData = definiteWeekDef || normalized.weekday && !containsGregor;
+
+    // configure ourselves to deal with gregorian dates or week stuff
+    var units = void 0,
+        defaultValues = void 0,
+        objNow = tsToObj(tsNow, offsetProvis);
+    if (useWeekData) {
+      units = orderedWeekUnits;
+      defaultValues = defaultWeekUnitValues;
+      objNow = Conversions.gregorianToWeek(objNow);
+    } else if (containsOrdinal) {
+      units = orderedOrdinalUnits;
+      defaultValues = defaultOrdinalUnitValues;
+      objNow = Conversions.gregorianToOrdinal(objNow);
+    } else {
+      units = orderedUnits;
+      defaultValues = defaultUnitValues;
+    }
+
+    // set default values for missing stuff
+    var foundFirst = false;
+    for (var _iterator2 = units, _isArray2 = Array.isArray(_iterator2), _i2 = 0, _iterator2 = _isArray2 ? _iterator2 : _iterator2[Symbol.iterator]();;) {
+      var _ref3;
+
+      if (_isArray2) {
+        if (_i2 >= _iterator2.length) break;
+        _ref3 = _iterator2[_i2++];
+      } else {
+        _i2 = _iterator2.next();
+        if (_i2.done) break;
+        _ref3 = _i2.value;
+      }
+
+      var u = _ref3;
+
+      var v = normalized[u];
+      if (!Util.isUndefined(v)) {
+        foundFirst = true;
+      } else if (foundFirst) {
+        normalized[u] = defaultValues[u];
+      } else {
+        normalized[u] = objNow[u];
+      }
+    }
+
+    // make sure the values we have are in range
+    var higherOrderInvalid = useWeekData ? Conversions.hasInvalidWeekData(normalized) : containsOrdinal ? Conversions.hasInvalidOrdinalData(normalized) : Conversions.hasInvalidGregorianData(normalized),
+        invalidReason = higherOrderInvalid || Conversions.hasInvalidTimeData(normalized);
+
+    if (invalidReason) {
+      return DateTime.invalid(invalidReason);
+    }
+
+    // compute the actual time
+    var gregorian = useWeekData ? Conversions.weekToGregorian(normalized) : containsOrdinal ? Conversions.ordinalToGregorian(normalized) : normalized,
+        _objToTS2 = objToTS(gregorian, offsetProvis, zoneToUse),
+        tsFinal = _objToTS2[0],
+        offsetFinal = _objToTS2[1],
+        inst = new DateTime({
+      ts: tsFinal,
+      zone: zoneToUse,
+      o: offsetFinal,
+      loc: loc
+    });
+
+    // gregorian data + weekday serves only to validate
+    if (normalized.weekday && containsGregor && obj.weekday !== inst.weekday) {
+      return DateTime.invalid('mismatched weekday');
+    }
+
+    return inst;
+  };
+
+  /**
+   * Create a DateTime from an ISO 8601 string
+   * @param {string} text - the ISO string
+   * @param {Object} opts - options to affect the creation
+   * @param {string|Zone} [opts.zone='local'] - use this zone if no offset is specified in the input string itself. Will also convert the time to this zone
+   * @param {boolean} [opts.setZone=false] - override the zone with a fixed-offset zone specified in the string itself, if it specifies one
+   * @param {string} [opts.locale='en-US'] - a locale to set on the resulting DateTime instance
+   * @param {string} opts.outputCalendar - the output calendar to set on the resulting DateTime instance
+   * @param {string} opts.numberingSystem - the numbering system to set on the resulting DateTime instance
+   * @example DateTime.fromISO('2016-05-25T09:08:34.123')
+   * @example DateTime.fromISO('2016-05-25T09:08:34.123+06:00')
+   * @example DateTime.fromISO('2016-05-25T09:08:34.123+06:00', {setZone: true})
+   * @example DateTime.fromISO('2016-05-25T09:08:34.123', {zone: 'utc'})
+   * @example DateTime.fromISO('2016-W05-4')
+   * @return {DateTime}
+   */
+
+
+  DateTime.fromISO = function fromISO(text) {
+    var opts = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
+
+    var _RegexParser$parseISO = RegexParser.parseISODate(text),
+        vals = _RegexParser$parseISO[0],
+        parsedZone = _RegexParser$parseISO[1];
+
+    return parseDataToDateTime(vals, parsedZone, opts);
+  };
+
+  /**
+   * Create a DateTime from an RFC 2822 string
+   * @param {string} text - the RFC 2822 string
+   * @param {Object} opts - options to affect the creation
+   * @param {string|Zone} [opts.zone='local'] - convert the time to this zone. Since the offset is always specified in the string itself, this has no effect on the interpretation of string, merely the zone the resulting DateTime is expressed in.
+   * @param {boolean} [opts.setZone=false] - override the zone with a fixed-offset zone specified in the string itself, if it specifies one
+   * @param {string} [opts.locale='en-US'] - a locale to set on the resulting DateTime instance
+   * @param {string} opts.outputCalendar - the output calendar to set on the resulting DateTime instance
+   * @param {string} opts.numberingSystem - the numbering system to set on the resulting DateTime instance
+   * @example DateTime.fromRFC2822('25 Nov 2016 13:23:12 GMT')
+   * @example DateTime.fromRFC2822('Tue, 25 Nov 2016 13:23:12 +0600')
+   * @example DateTime.fromRFC2822('25 Nov 2016 13:23 Z')
+   * @return {DateTime}
+   */
+
+
+  DateTime.fromRFC2822 = function fromRFC2822(text) {
+    var opts = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
+
+    var _RegexParser$parseRFC = RegexParser.parseRFC2822Date(text),
+        vals = _RegexParser$parseRFC[0],
+        parsedZone = _RegexParser$parseRFC[1];
+
+    return parseDataToDateTime(vals, parsedZone, opts);
+  };
+
+  /**
+   * Create a DateTime from an HTTP header date
+   * @see https://www.w3.org/Protocols/rfc2616/rfc2616-sec3.html#sec3.3.1
+   * @param {string} text - the HTTP header date
+   * @param {object} options - options to affect the creation
+   * @param {string|Zone} [options.zone='local'] - convert the time to this zone. Since HTTP dates are always in UTC, this has no effect on the interpretation of string, merely the zone the resulting DateTime is expressed in.
+   * @param {boolean} [options.setZone=false] - override the zone with the fixed-offset zone specified in the string. For HTTP dates, this is always UTC, so this option is equivalent to setting the `zone` option to 'utc', but this option is included for consistency with similar methods.
+   * @param {string} [options.locale='en-US'] - a locale to set on the resulting DateTime instance
+   * @param {string} options.outputCalendar - the output calendar to set on the resulting DateTime instance
+   * @param {string} options.numberingSystem - the numbering system to set on the resulting DateTime instance
+   * @example DateTime.fromHTTP('Sun, 06 Nov 1994 08:49:37 GMT')
+   * @example DateTime.fromHTTP('Sunday, 06-Nov-94 08:49:37 GMT')
+   * @example DateTime.fromHTTP('Sun Nov  6 08:49:37 1994')
+   * @return {DateTime}
+   */
+
+
+  DateTime.fromHTTP = function fromHTTP(text) {
+    var options = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
+
+    var _RegexParser$parseHTT = RegexParser.parseHTTPDate(text),
+        vals = _RegexParser$parseHTT[0],
+        parsedZone = _RegexParser$parseHTT[1];
+
+    return parseDataToDateTime(vals, parsedZone, options);
+  };
+
+  /**
+   * Create a DateTime from an input string and format string
+   * Defaults to en-US if no locale has been specified, regardless of the system's locale
+   * @param {string} text - the string to parse
+   * @param {string} fmt - the format the string is expected to be in (see description)
+   * @param {Object} options - options to affect the creation
+   * @param {string|Zone} [options.zone='local'] - use this zone if no offset is specified in the input string itself. Will also convert the DateTime to this zone
+   * @param {boolean} [options.setZone=false] - override the zone with a zone specified in the string itself, if it specifies one
+   * @param {string} [options.locale='en-US'] - a locale string to use when parsing. Will also set the DateTime to this locale
+   * @param {string} options.numberingSystem - the numbering system to use when parsing. Will also set the resulting DateTime to this numbering system
+   * @param {string} options.outputCalendar - the output calendar to set on the resulting DateTime instance
+   * @return {DateTime}
+   */
+
+
+  DateTime.fromFormat = function fromFormat(text, fmt) {
+    var options = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : {};
+
+    if (Util.isUndefined(text) || Util.isUndefined(fmt)) {
+      throw new InvalidArgumentError('fromFormat requires an input string and a format');
+    }
+
+    var _options$locale = options.locale,
+        locale = _options$locale === undefined ? null : _options$locale,
+        _options$numberingSys = options.numberingSystem,
+        numberingSystem = _options$numberingSys === undefined ? null : _options$numberingSys,
+        parser = new TokenParser(Locale.fromOpts({ locale: locale, numberingSystem: numberingSystem, defaultToEN: true })),
+        _parser$parseDateTime = parser.parseDateTime(text, fmt),
+        vals = _parser$parseDateTime[0],
+        parsedZone = _parser$parseDateTime[1],
+        invalidReason = _parser$parseDateTime[2];
+
+    if (invalidReason) {
+      return DateTime.invalid(invalidReason);
+    } else {
+      return parseDataToDateTime(vals, parsedZone, options);
+    }
+  };
+
+  /**
+   * @deprecated use fromFormat instead
+   */
+
+
+  DateTime.fromString = function fromString(text, fmt) {
+    var opts = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : {};
+
+    return DateTime.fromFormat(text, fmt, opts);
+  };
+
+  /**
+   * Create a DateTime from a SQL date, time, or datetime
+   * Defaults to en-US if no locale has been specified, regardless of the system's locale
+   * @param {string} text - the string to parse
+   * @param {Object} options - options to affect the creation
+   * @param {string|Zone} [options.zone='local'] - use this zone if no offset is specified in the input string itself. Will also convert the DateTime to this zone
+   * @param {boolean} [options.setZone=false] - override the zone with a zone specified in the string itself, if it specifies one
+   * @param {string} [options.locale='en-US'] - a locale string to use when parsing. Will also set the DateTime to this locale
+   * @param {string} options.numberingSystem - the numbering system to use when parsing. Will also set the resulting DateTime to this numbering system
+   * @param {string} options.outputCalendar - the output calendar to set on the resulting DateTime instance
+   * @example DateTime.fromSQL('2017-05-15')
+   * @example DateTime.fromSQL('2017-05-15 09:12:34')
+   * @example DateTime.fromSQL('2017-05-15 09:12:34.342')
+   * @example DateTime.fromSQL('2017-05-15 09:12:34.342+06:00')
+   * @example DateTime.fromSQL('2017-05-15 09:12:34.342 America/Los_Angeles')
+   * @example DateTime.fromSQL('2017-05-15 09:12:34.342 America/Los_Angeles', { setZone: true })
+   * @example DateTime.fromSQL('2017-05-15 09:12:34.342', { zone: 'America/Los_Angeles' })
+   * @example DateTime.fromSQL('09:12:34.342')
+   * @return {DateTime}
+   */
+
+
+  DateTime.fromSQL = function fromSQL(text) {
+    var options = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
+
+    var _RegexParser$parseSQL = RegexParser.parseSQL(text),
+        vals = _RegexParser$parseSQL[0],
+        parsedZone = _RegexParser$parseSQL[1];
+
+    return parseDataToDateTime(vals, parsedZone, options);
+  };
+
+  /**
+   * Create an invalid DateTime.
+   * @return {DateTime}
+   */
+
+
+  DateTime.invalid = function invalid(reason) {
+    if (!reason) {
+      throw new InvalidArgumentError('need to specify a reason the DateTime is invalid');
+    }
+    if (Settings.throwOnInvalid) {
+      throw new InvalidDateTimeError(reason);
+    } else {
+      return new DateTime({ invalidReason: reason });
+    }
+  };
+
+  // INFO
+
+  /**
+   * Get the value of unit.
+   * @param {string} unit - a unit such as 'minute' or 'day'
+   * @example DateTime.local(2017, 7, 4).get('month'); //=> 7
+   * @example DateTime.local(2017, 7, 4).get('day'); //=> 4
+   * @return {number}
+   */
+
+
+  DateTime.prototype.get = function get$$1(unit) {
+    return this[unit];
+  };
+
+  /**
+   * Returns whether the DateTime is valid. Invalid DateTimes occur when:
+   * * The DateTime was created from invalid calendar information, such as the 13th month or February 30
+   * * The DateTime was created by an operation on another invalid date
+   * @return {boolean}
+   */
+
+
+  /**
+   * Returns the resolved Intl options for this DateTime.
+   * This is useful in understanding the behavior of formatting methods
+   * @param {object} opts - the same options as toLocaleString
+   * @return {object}
+   */
+  DateTime.prototype.resolvedLocaleOpts = function resolvedLocaleOpts() {
+    var opts = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
+
+    var _Formatter$create$res = Formatter.create(this.loc.clone(opts), opts).resolvedOptions(this),
+        locale = _Formatter$create$res.locale,
+        numberingSystem = _Formatter$create$res.numberingSystem,
+        calendar = _Formatter$create$res.calendar;
+
+    return { locale: locale, numberingSystem: numberingSystem, outputCalendar: calendar };
+  };
+
+  // TRANSFORM
+
+  /**
+   * "Set" the DateTime's zone to UTC. Returns a newly-constructed DateTime.
+   *
+   * Equivalent to {@link setZone}('utc')
+   * @param {number} [offset=0] - optionally, an offset from UTC in minutes
+   * @param {object} [opts={}] - options to pass to `setZone()`
+   * @return {DateTime}
+   */
+
+
+  DateTime.prototype.toUTC = function toUTC() {
+    var offset = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : 0;
+    var opts = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
+
+    return this.setZone(FixedOffsetZone.instance(offset), opts);
+  };
+
+  /**
+   * "Set" the DateTime's zone to the host's local zone. Returns a newly-constructed DateTime.
+   *
+   * Equivalent to `setZone('local')`
+   * @return {DateTime}
+   */
+
+
+  DateTime.prototype.toLocal = function toLocal() {
+    return this.setZone(new LocalZone());
+  };
+
+  /**
+   * "Set" the DateTime's zone to specified zone. Returns a newly-constructed DateTime.
+   *
+   * By default, the setter keeps the underlying time the same (as in, the same UTC timestamp), but the new instance will report different local times and consider DSTs when making computations, as with {@link plus}. You may wish to use {@link toLocal} and {@link toUTC} which provide simple convenience wrappers for commonly used zones.
+   * @param {string|Zone} [zone='local'] - a zone identifier. As a string, that can be any IANA zone supported by the host environment, or a fixed-offset name of the form 'utc+3', or the strings 'local' or 'utc'. You may also supply an instance of a {@link Zone} class.
+   * @param {object} opts - options
+   * @param {boolean} [opts.keepLocalTime=false] - If true, adjust the underlying time so that the local time stays the same, but in the target zone. You should rarely need this.
+   * @return {DateTime}
+   */
+
+
+  DateTime.prototype.setZone = function setZone(zone) {
+    var _ref4 = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {},
+        _ref4$keepLocalTime = _ref4.keepLocalTime,
+        keepLocalTime = _ref4$keepLocalTime === undefined ? false : _ref4$keepLocalTime,
+        _ref4$keepCalendarTim = _ref4.keepCalendarTime,
+        keepCalendarTime = _ref4$keepCalendarTim === undefined ? false : _ref4$keepCalendarTim;
+
+    zone = Util.normalizeZone(zone);
+    if (zone.equals(this.zone)) {
+      return this;
+    } else if (!zone.isValid) {
+      return DateTime.invalid(UNSUPPORTED_ZONE);
+    } else {
+      var newTS = keepLocalTime || keepCalendarTime // keepCalendarTime is the deprecated name for keepLocalTime
+      ? this.ts + (this.o - zone.offset(this.ts)) * 60 * 1000 : this.ts;
+      return clone(this, { ts: newTS, zone: zone });
+    }
+  };
+
+  /**
+   * "Set" the locale, numberingSystem, or outputCalendar. Returns a newly-constructed DateTime.
+   * @param {object} properties - the properties to set
+   * @example DateTime.local(2017, 5, 25).reconfigure({ locale: 'en-GB' })
+   * @return {DateTime}
+   */
+
+
+  DateTime.prototype.reconfigure = function reconfigure() {
+    var _ref5 = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {},
+        locale = _ref5.locale,
+        numberingSystem = _ref5.numberingSystem,
+        outputCalendar = _ref5.outputCalendar;
+
+    var loc = this.loc.clone({ locale: locale, numberingSystem: numberingSystem, outputCalendar: outputCalendar });
+    return clone(this, { loc: loc });
+  };
+
+  /**
+   * "Set" the locale. Returns a newly-constructed DateTime.
+   * Just a convenient alias for reconfigure({ locale })
+   * @example DateTime.local(2017, 5, 25).setLocale('en-GB')
+   * @return {DateTime}
+   */
+
+
+  DateTime.prototype.setLocale = function setLocale(locale) {
+    return this.reconfigure({ locale: locale });
+  };
+
+  /**
+   * "Set" the values of specified units. Returns a newly-constructed DateTime.
+   * You can only set units with this method; for "setting" metadata, see {@link reconfigure} and {@link setZone}.
+   * @param {object} values - a mapping of units to numbers
+   * @example dt.set({ year: 2017 })
+   * @example dt.set({ hour: 8, minute: 30 })
+   * @example dt.set({ weekday: 5 })
+   * @example dt.set({ year: 2005, ordinal: 234 })
+   * @return {DateTime}
+   */
+
+
+  DateTime.prototype.set = function set$$1(values) {
+    if (!this.isValid) return this;
+
+    var normalized = Util.normalizeObject(values, normalizeUnit),
+        settingWeekStuff = !Util.isUndefined(normalized.weekYear) || !Util.isUndefined(normalized.weekNumber) || !Util.isUndefined(normalized.weekday);
+
+    var mixed = void 0;
+    if (settingWeekStuff) {
+      mixed = Conversions.weekToGregorian(Object.assign(Conversions.gregorianToWeek(this.c), normalized));
+    } else if (!Util.isUndefined(normalized.ordinal)) {
+      mixed = Conversions.ordinalToGregorian(Object.assign(Conversions.gregorianToOrdinal(this.c), normalized));
+    } else {
+      mixed = Object.assign(this.toObject(), normalized);
+
+      // if we didn't set the day but we ended up on an overflow date,
+      // use the last day of the right month
+      if (Util.isUndefined(normalized.day)) {
+        mixed.day = Math.min(Util.daysInMonth(mixed.year, mixed.month), mixed.day);
+      }
+    }
+
+    var _objToTS3 = objToTS(mixed, this.o, this.zone),
+        ts = _objToTS3[0],
+        o = _objToTS3[1];
+
+    return clone(this, { ts: ts, o: o });
+  };
+
+  /**
+   * Add a period of time to this DateTime and return the resulting DateTime
+   *
+   * Adding hours, minutes, seconds, or milliseconds increases the timestamp by the right number of milliseconds. Adding days, months, or years shifts the calendar, accounting for DSTs and leap years along the way. Thus, `dt.plus({ hours: 24 })` may result in a different time than `dt.plus({ days: 1 })` if there's a DST shift in between.
+   * @param {Duration|number|object} duration - The amount to add. Either a Luxon Duration, a number of milliseconds, the object argument to Duration.fromObject()
+   * @example DateTime.local().plus(123) //~> in 123 milliseconds
+   * @example DateTime.local().plus({ minutes: 15 }) //~> in 15 minutes
+   * @example DateTime.local().plus({ days: 1 }) //~> this time tomorrow
+   * @example DateTime.local().plus({ days: -1 }) //~> this time yesterday
+   * @example DateTime.local().plus({ hours: 3, minutes: 13 }) //~> in 1 hr, 13 min
+   * @example DateTime.local().plus(Duration.fromObject({ hours: 3, minutes: 13 })) //~> in 1 hr, 13 min
+   * @return {DateTime}
+   */
+
+
+  DateTime.prototype.plus = function plus(duration) {
+    if (!this.isValid) return this;
+    var dur = Util.friendlyDuration(duration);
+    return clone(this, adjustTime(this, dur));
+  };
+
+  /**
+   * Subtract a period of time to this DateTime and return the resulting DateTime
+   * See {@link plus}
+   * @param {Duration|number|object} duration - The amount to subtract. Either a Luxon Duration, a number of milliseconds, the object argument to Duration.fromObject()
+   @return {DateTime}
+  */
+
+
+  DateTime.prototype.minus = function minus(duration) {
+    if (!this.isValid) return this;
+    var dur = Util.friendlyDuration(duration).negate();
+    return clone(this, adjustTime(this, dur));
+  };
+
+  /**
+   * "Set" this DateTime to the beginning of a unit of time.
+   * @param {string} unit - The unit to go to the beginning of. Can be 'year', 'month', 'day', 'hour', 'minute', 'second', or 'millisecond'.
+   * @example DateTime.local(2014, 3, 3).startOf('month').toISODate(); //=> '2014-03-01'
+   * @example DateTime.local(2014, 3, 3).startOf('year').toISODate(); //=> '2014-01-01'
+   * @example DateTime.local(2014, 3, 3, 5, 30).startOf('day').toISOTime(); //=> '00:00.000-05:00'
+   * @example DateTime.local(2014, 3, 3, 5, 30).startOf('hour').toISOTime(); //=> '05:00:00.000-05:00'
+   * @return {DateTime}
+   */
+
+
+  DateTime.prototype.startOf = function startOf(unit) {
+    if (!this.isValid) return this;
+    var o = {},
+        normalizedUnit = Duration.normalizeUnit(unit);
+    switch (normalizedUnit) {
+      case 'years':
+        o.month = 1;
+      // falls through
+      case 'months':
+        o.day = 1;
+      // falls through
+      case 'weeks':
+      case 'days':
+        o.hour = 0;
+      // falls through
+      case 'hours':
+        o.minute = 0;
+      // falls through
+      case 'minutes':
+        o.second = 0;
+      // falls through
+      case 'seconds':
+        o.millisecond = 0;
+        break;
+      case 'milliseconds':
+        break;
+      default:
+        throw new InvalidUnitError(unit);
+    }
+
+    if (normalizedUnit === 'weeks') {
+      o.weekday = 1;
+    }
+
+    return this.set(o);
+  };
+
+  /**
+   * "Set" this DateTime to the end (i.e. the last millisecond) of a unit of time
+   * @param {string} unit - The unit to go to the end of. Can be 'year', 'month', 'day', 'hour', 'minute', 'second', or 'millisecond'.
+   * @example DateTime.local(2014, 3, 3).endOf('month').toISO(); //=> '2014-03-03T00:00:00.000-05:00'
+   * @example DateTime.local(2014, 3, 3).endOf('year').toISO(); //=> '2014-12-31T23:59:59.999-05:00'
+   * @example DateTime.local(2014, 3, 3, 5, 30).endOf('day').toISO(); //=> '2014-03-03T23:59:59.999-05:00'
+   * @example DateTime.local(2014, 3, 3, 5, 30).endOf('hour').toISO(); //=> '2014-03-03T05:59:59.999-05:00'
+   * @return {DateTime}
+   */
+
+
+  DateTime.prototype.endOf = function endOf(unit) {
+    var _startOf$plus;
+
+    return this.isValid ? this.startOf(unit).plus((_startOf$plus = {}, _startOf$plus[unit] = 1, _startOf$plus)).minus(1) : this;
+  };
+
+  // OUTPUT
+
+  /**
+   * Returns a string representation of this DateTime formatted according to the specified format string.
+   * **You may not want this.** See {@link toLocaleString} for a more flexible formatting tool. See the documentation for the specific format tokens supported.
+   * Defaults to en-US if no locale has been specified, regardless of the system's locale
+   * @param {string} fmt - the format string
+   * @param {object} opts - options
+   * @param {boolean} opts.round - round numerical values
+   * @example DateTime.local().toFormat('yyyy LLL dd') //=> '2017 Apr 22'
+   * @example DateTime.local().setLocale('fr').toFormat('yyyy LLL dd') //=> '2017 avr. 22'
+   * @example DateTime.local().toFormat("HH 'hours and' mm 'minutes'") //=> '20 hours and 55 minutes'
+   * @return {string}
+   */
+
+
+  DateTime.prototype.toFormat = function toFormat(fmt) {
+    var opts = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
+
+    return this.isValid ? Formatter.create(this.loc.redefaultToEN(), opts).formatDateTimeFromString(this, fmt) : INVALID;
+  };
+
+  /**
+   * Returns a localized string representing this date. Accepts the same options as the Intl.DateTimeFormat constructor and any presets defined by Luxon, such as `DateTime.DATE_FULL` or `DateTime.TIME_SIMPLE`.
+   * The exact behavior of this method is browser-specific, but in general it will return an appropriate representation.
+   * of the DateTime in the assigned locale.
+   * Defaults to the system's locale if no locale has been specified
+   * @see https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat
+   * @param opts {object} - Intl.DateTimeFormat constructor options
+   * @example DateTime.local().toLocaleString(); //=> 4/20/2017
+   * @example DateTime.local().setLocale('en-gb').toLocaleString(); //=> '20/04/2017'
+   * @example DateTime.local().toLocaleString(DateTime.DATE_FULL); //=> 'April 20, 2017'
+   * @example DateTime.local().toLocaleString(DateTime.TIME_SIMPLE); //=> '11:32 AM'
+   * @example DateTime.local().toLocaleString(DateTime.DATETIME_SHORT); //=> '4/20/2017, 11:32 AM'
+   * @example DateTime.local().toLocaleString({weekday: 'long', month: 'long', day: '2-digit'}); //=> 'Thu, Apr 20'
+   * @example DateTime.local().toLocaleString({weekday: 'long', month: 'long', day: '2-digit', hour: '2-digit', minute: '2-digit'}); //=> 'Thu, Apr 20, 11:27'
+   * @example DateTime.local().toLocaleString({hour: '2-digit', minute: '2-digit'}); //=> '11:32'
+   * @return {string}
+   */
+
+
+  DateTime.prototype.toLocaleString = function toLocaleString() {
+    var opts = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : Formats.DATE_SHORT;
+
+    return this.isValid ? Formatter.create(this.loc.clone(opts), opts).formatDateTime(this) : INVALID;
+  };
+
+  /**
+   * Returns an array of format "parts", i.e. individual tokens along with metadata. This is allows callers to post-process individual sections of the formatted output.
+   * Defaults to the system's locale if no locale has been specified
+   * @see https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat/formatToParts
+   * @param opts {object} - Intl.DateTimeFormat constructor options, same as `toLocaleString`.
+   * @example DateTime.local().toLocaleString(); //=> [
+   *                                    //=>   { type: 'day', value: '25' },
+   *                                    //=>   { type: 'literal', value: '/' },
+   *                                    //=>   { type: 'month', value: '05' },
+   *                                    //=>   { type: 'literal', value: '/' },
+   *                                    //=>   { type: 'year', value: '1982' }
+   *                                    //=> ]
+   */
+
+
+  DateTime.prototype.toLocaleParts = function toLocaleParts() {
+    var opts = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
+
+    return this.isValid ? Formatter.create(this.loc.clone(opts), opts).formatDateTimeParts(this) : [];
+  };
+
+  /**
+   * Returns an ISO 8601-compliant string representation of this DateTime
+   * @param {object} opts - options
+   * @param {boolean} [opts.suppressMilliseconds=false] - exclude milliseconds from the format if they're 0
+   * @param {boolean} [opts.suppressSeconds=false] - exclude seconds from the format if they're 0
+   * @param {boolean} [opts.includeOffset=true] - include the offset, such as 'Z' or '-04:00'
+   * @example DateTime.utc(1982, 5, 25).toISO() //=> '1982-05-25T00:00:00.000Z'
+   * @example DateTime.local().toISO() //=> '2017-04-22T20:47:05.335-04:00'
+   * @example DateTime.local().toISO({ includeOffset: false }) //=> '2017-04-22T20:47:05.335'
+   * @return {string}
+   */
+
+
+  DateTime.prototype.toISO = function toISO() {
+    var opts = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
+
+    if (!this.isValid) {
+      return null;
+    }
+
+    return this.toISODate() + 'T' + this.toISOTime(opts);
+  };
+
+  /**
+   * Returns an ISO 8601-compliant string representation of this DateTime's date component
+   * @example DateTime.utc(1982, 5, 25).toISODate() //=> '1982-05-25'
+   * @return {string}
+   */
+
+
+  DateTime.prototype.toISODate = function toISODate() {
+    return toTechFormat(this, 'yyyy-MM-dd');
+  };
+
+  /**
+   * Returns an ISO 8601-compliant string representation of this DateTime's week date
+   * @example DateTime.utc(1982, 5, 25).toISOWeekDate() //=> '1982-W21-2'
+   * @return {string}
+   */
+
+
+  DateTime.prototype.toISOWeekDate = function toISOWeekDate() {
+    return toTechFormat(this, "kkkk-'W'WW-c");
+  };
+
+  /**
+   * Returns an ISO 8601-compliant string representation of this DateTime's time component
+   * @param {object} opts - options
+   * @param {boolean} [opts.suppressMilliseconds=false] - exclude milliseconds from the format if they're 0
+   * @param {boolean} [opts.suppressSeconds=false] - exclude seconds from the format if they're 0
+   * @param {boolean} [opts.includeOffset=true] - include the offset, such as 'Z' or '-04:00'
+   * @example DateTime.utc().hour(7).minute(34).toISOTime() //=> '07:34:19.361Z'
+   * @example DateTime.utc().hour(7).minute(34).toISOTime({ suppressSeconds: true }) //=> '07:34Z'
+   * @return {string}
+   */
+
+
+  DateTime.prototype.toISOTime = function toISOTime() {
+    var _ref6 = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {},
+        _ref6$suppressMillise = _ref6.suppressMilliseconds,
+        suppressMilliseconds = _ref6$suppressMillise === undefined ? false : _ref6$suppressMillise,
+        _ref6$suppressSeconds = _ref6.suppressSeconds,
+        suppressSeconds = _ref6$suppressSeconds === undefined ? false : _ref6$suppressSeconds,
+        _ref6$includeOffset = _ref6.includeOffset,
+        includeOffset = _ref6$includeOffset === undefined ? true : _ref6$includeOffset;
+
+    return toTechTimeFormat(this, { suppressSeconds: suppressSeconds, suppressMilliseconds: suppressMilliseconds, includeOffset: includeOffset });
+  };
+
+  /**
+   * Returns an RFC 2822-compatible string representation of this DateTime, always in UTC
+   * @example DateTime.utc(2014, 7, 13).toRFC2822() //=> 'Sun, 13 Jul 2014 00:00:00 +0000'
+   * @example DateTime.local(2014, 7, 13).toRFC2822() //=> 'Sun, 13 Jul 2014 00:00:00 -0400'
+   * @return {string}
+   */
+
+
+  DateTime.prototype.toRFC2822 = function toRFC2822() {
+    return toTechFormat(this, 'EEE, dd LLL yyyy hh:mm:ss ZZZ');
+  };
+
+  /**
+   * Returns a string representation of this DateTime appropriate for use in HTTP headers.
+   * Specifically, the string conforms to RFC 1123.
+   * @see https://www.w3.org/Protocols/rfc2616/rfc2616-sec3.html#sec3.3.1
+   * @example DateTime.utc(2014, 7, 13).toHTTP() //=> 'Sun, 13 Jul 2014 00:00:00 GMT'
+   * @example DateTime.utc(2014, 7, 13, 19).toHTTP() //=> 'Sun, 13 Jul 2014 19:00:00 GMT'
+   * @return {string}
+   */
+
+
+  DateTime.prototype.toHTTP = function toHTTP() {
+    return toTechFormat(this.toUTC(), "EEE, dd LLL yyyy HH:mm:ss 'GMT'");
+  };
+
+  /**
+   * Returns a string representation of this DateTime appropriate for use in SQL Date
+   * @example DateTime.utc(2014, 7, 13).toSQLDate() //=> '2014-07-13'
+   * @return {string}
+   */
+
+
+  DateTime.prototype.toSQLDate = function toSQLDate() {
+    return toTechFormat(this, 'yyyy-MM-dd');
+  };
+
+  /**
+   * Returns a string representation of this DateTime appropriate for use in SQL Time
+   * @param {object} opts - options
+   * @param {boolean} [opts.includeZone=false] - include the zone, such as 'America/New_York'. Overides includeOffset.
+   * @param {boolean} [opts.includeOffset=true] - include the offset, such as 'Z' or '-04:00'
+   * @example DateTime.utc().toSQL() //=> '05:15:16.345'
+   * @example DateTime.local().toSQL() //=> '05:15:16.345 -04:00'
+   * @example DateTime.local().toSQL({ includeOffset: false }) //=> '05:15:16.345'
+   * @example DateTime.local().toSQL({ includeZone: false }) //=> '05:15:16.345 America/New_York'
+   * @return {string}
+   */
+
+
+  DateTime.prototype.toSQLTime = function toSQLTime() {
+    var _ref7 = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {},
+        _ref7$includeOffset = _ref7.includeOffset,
+        includeOffset = _ref7$includeOffset === undefined ? true : _ref7$includeOffset,
+        _ref7$includeZone = _ref7.includeZone,
+        includeZone = _ref7$includeZone === undefined ? false : _ref7$includeZone;
+
+    return toTechTimeFormat(this, { includeOffset: includeOffset, includeZone: includeZone, spaceZone: true });
+  };
+
+  /**
+   * Returns a string representation of this DateTime appropriate for use in SQL DateTime
+   * @param {object} opts - options
+   * @param {boolean} [opts.includeZone=false] - include the zone, such as 'America/New_York'. Overrides includeOffset.
+   * @param {boolean} [opts.includeOffset=true] - include the offset, such as 'Z' or '-04:00'
+   * @example DateTime.utc(2014, 7, 13).toSQL() //=> '2014-07-13 00:00:00.000 Z'
+   * @example DateTime.local(2014, 7, 13).toSQL() //=> '2014-07-13 00:00:00.000 -04:00'
+   * @example DateTime.local(2014, 7, 13).toSQL({ includeOffset: false }) //=> '2014-07-13 00:00:00.000'
+   * @example DateTime.local(2014, 7, 13).toSQL({ includeZone: false }) //=> '2014-07-13 00:00:00.000 America/New_York'
+   * @return {string}
+   */
+
+
+  DateTime.prototype.toSQL = function toSQL() {
+    var opts = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
+
+    if (!this.isValid) {
+      return null;
+    }
+
+    return this.toSQLDate() + ' ' + this.toSQLTime(opts);
+  };
+
+  /**
+   * Returns a string representation of this DateTime appropriate for debugging
+   * @return {string}
+   */
+
+
+  DateTime.prototype.toString = function toString() {
+    return this.isValid ? this.toISO() : INVALID;
+  };
+
+  /**
+   * Returns a string representation of this DateTime appropriate for the REPL.
+   * @return {string}
+   */
+
+
+  DateTime.prototype.inspect = function inspect() {
+    if (this.isValid) {
+      return 'DateTime {\n  ts: ' + this.toISO() + ',\n  zone: ' + this.zone.name + ',\n  locale: ' + this.locale + ' }';
+    } else {
+      return 'DateTime { Invalid, reason: ' + this.invalidReason + ' }';
+    }
+  };
+
+  /**
+   * Returns the epoch milliseconds of this DateTime
+   * @return {number}
+   */
+
+
+  DateTime.prototype.valueOf = function valueOf() {
+    return this.isValid ? this.ts : NaN;
+  };
+
+  /**
+   * Returns an ISO 8601 representation of this DateTime appropriate for use in JSON.
+   * @return {string}
+   */
+
+
+  DateTime.prototype.toJSON = function toJSON() {
+    return this.toISO();
+  };
+
+  /**
+   * Returns a Javascript object with this DateTime's year, month, day, and so on.
+   * @param opts - options for generating the object
+   * @param {boolean} [opts.includeConfig=false] - include configuration attributes in the output
+   * @example DateTime.local().toObject() //=> { year: 2017, month: 4, day: 22, hour: 20, minute: 49, second: 42, millisecond: 268 }
+   * @return {object}
+   */
+
+
+  DateTime.prototype.toObject = function toObject() {
+    var opts = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
+
+    if (!this.isValid) return {};
+
+    var base = Object.assign({}, this.c);
+
+    if (opts.includeConfig) {
+      base.outputCalendar = this.outputCalendar;
+      base.numberingSystem = this.loc.numberingSystem;
+      base.locale = this.loc.locale;
+    }
+    return base;
+  };
+
+  /**
+   * Returns a Javascript Date equivalent to this DateTime.
+   * @return {Date}
+   */
+
+
+  DateTime.prototype.toJSDate = function toJSDate() {
+    return new Date(this.isValid ? this.ts : NaN);
+  };
+
+  // COMPARE
+
+  /**
+   * Return the difference between two DateTimes as a Duration.
+   * @param {DateTime} otherDateTime - the DateTime to compare this one to
+   * @param {string|string[]} [unit=['milliseconds']] - the unit or array of units (such as 'hours' or 'days') to include in the duration.
+   * @param {Object} opts - options that affect the creation of the Duration
+   * @param {string} [opts.conversionAccuracy='casual'] - the conversion system to use
+   * @example
+   * var i1 = DateTime.fromISO('1982-05-25T09:45'),
+   *     i2 = DateTime.fromISO('1983-10-14T10:30');
+   * i2.diff(i1).toObject() //=> { milliseconds: 43807500000 }
+   * i2.diff(i1, 'hours').toObject() //=> { hours: 12168.75 }
+   * i2.diff(i1, ['months', 'days']).toObject() //=> { months: 16, days: 19.03125 }
+   * i2.diff(i1, ['months', 'days', 'hours']).toObject() //=> { months: 16, days: 19, hours: 0.75 }
+   * @return {Duration}
+   */
+
+
+  DateTime.prototype.diff = function diff(otherDateTime) {
+    var unit = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : 'milliseconds';
+    var opts = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : {};
+
+    if (!this.isValid || !otherDateTime.isValid) return Duration.invalid(this.invalidReason || otherDateTime.invalidReason);
+
+    var units = Util.maybeArray(unit).map(Duration.normalizeUnit);
+
+    var flipped = otherDateTime.valueOf() > this.valueOf(),
+        post = flipped ? otherDateTime : this,
+        accum = {};
+
+    var cursor = flipped ? this : otherDateTime,
+        lowestOrder = null;
+
+    if (units.indexOf('years') >= 0) {
+      var dYear = post.year - cursor.year;
+
+      cursor = cursor.set({ year: post.year });
+
+      if (cursor > post) {
+        cursor = cursor.minus({ years: 1 });
+        dYear -= 1;
+      }
+
+      accum.years = dYear;
+      lowestOrder = 'years';
+    }
+
+    if (units.indexOf('months') >= 0) {
+      var _dYear = post.year - cursor.year;
+      var dMonth = post.month - cursor.month + _dYear * 12;
+
+      cursor = cursor.set({ year: post.year, month: post.month });
+
+      if (cursor > post) {
+        cursor = cursor.minus({ months: 1 });
+        dMonth -= 1;
+      }
+
+      accum.months = dMonth;
+      lowestOrder = 'months';
+    }
+
+    var computeDayDelta = function computeDayDelta() {
+      var utcDayStart = function utcDayStart(dt) {
+        return dt.toUTC(0, { keepLocalTime: true }).startOf('day').valueOf();
+      },
+          ms = utcDayStart(post) - utcDayStart(cursor);
+      return Math.floor(Duration.fromMillis(ms, opts).shiftTo('days').days);
+    };
+
+    if (units.indexOf('weeks') >= 0) {
+      var days = computeDayDelta();
+      var weeks = (days - days % 7) / 7;
+      cursor = cursor.plus({ weeks: weeks });
+
+      if (cursor > post) {
+        cursor = cursor.minus({ weeks: 1 });
+        weeks -= 1;
+      }
+
+      accum.weeks = weeks;
+      lowestOrder = 'weeks';
+    }
+
+    if (units.indexOf('days') >= 0) {
+      var _days = computeDayDelta();
+      cursor = cursor.set({
+        year: post.year,
+        month: post.month,
+        day: post.day
+      });
+
+      if (cursor > post) {
+        cursor = cursor.minus({ days: 1 });
+        _days -= 1;
+      }
+
+      accum.days = _days;
+      lowestOrder = 'days';
+    }
+
+    var remaining = Duration.fromMillis(post - cursor, opts),
+        moreUnits = units.filter(function (u) {
+      return ['hours', 'minutes', 'seconds', 'milliseconds'].indexOf(u) >= 0;
+    }),
+        shiftTo = moreUnits.length > 0 ? moreUnits : [lowestOrder],
+        shifted = remaining.shiftTo.apply(remaining, shiftTo),
+        merged = shifted.plus(Duration.fromObject(Object.assign(accum, opts)));
+
+    return flipped ? merged.negate() : merged;
+  };
+
+  /**
+   * Return the difference between this DateTime and right now.
+   * See {@link diff}
+   * @param {string|string[]} [unit=['milliseconds']] - the unit or units units (such as 'hours' or 'days') to include in the duration
+   * @param {Object} opts - options that affect the creation of the Duration
+   * @param {string} [opts.conversionAccuracy='casual'] - the conversion system to use
+   * @return {Duration}
+   */
+
+
+  DateTime.prototype.diffNow = function diffNow() {
+    var unit = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : 'milliseconds';
+    var opts = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
+
+    return this.diff(DateTime.local(), unit, opts);
+  };
+
+  /**
+   * Return an Interval spanning between this DateTime and another DateTime
+   * @param {DateTime} otherDateTime - the other end point of the Interval
+   * @return {Duration}
+   */
+
+
+  DateTime.prototype.until = function until(otherDateTime) {
+    return this.isValid ? Interval.fromDateTimes(this, otherDateTime) : this;
+  };
+
+  /**
+   * Return whether this DateTime is in the same unit of time as another DateTime
+   * @param {DateTime} otherDateTime - the other DateTime
+   * @param {string} unit - the unit of time to check sameness on
+   * @example DateTime.local().hasSame(otherDT, 'day'); //~> true if both the same calendar day
+   * @return {boolean}
+   */
+
+
+  DateTime.prototype.hasSame = function hasSame(otherDateTime, unit) {
+    if (!this.isValid) return false;
+    if (unit === 'millisecond') {
+      return this.valueOf() === otherDateTime.valueOf();
+    } else {
+      var inputMs = otherDateTime.valueOf();
+      return this.startOf(unit) <= inputMs && inputMs <= this.endOf(unit);
+    }
+  };
+
+  /**
+   * Equality check
+   * Two DateTimes are equal iff they represent the same millisecond
+   * @param {DateTime} other - the other DateTime
+   * @return {boolean}
+   */
+
+
+  DateTime.prototype.equals = function equals(other) {
+    return this.isValid && other.isValid ? this.valueOf() === other.valueOf() && this.zone.equals(other.zone) && this.loc.equals(other.loc) : false;
+  };
+
+  /**
+   * Return the min of several date times
+   * @param {...DateTime} dateTimes - the DateTimes from which to choose the minimum
+   * @return {DateTime} the min DateTime, or undefined if called with no argument
+   */
+
+
+  DateTime.min = function min() {
+    for (var _len = arguments.length, dateTimes = Array(_len), _key = 0; _key < _len; _key++) {
+      dateTimes[_key] = arguments[_key];
+    }
+
+    return Util.bestBy(dateTimes, function (i) {
+      return i.valueOf();
+    }, Math.min);
+  };
+
+  /**
+   * Return the max of several date times
+   * @param {...DateTime} dateTimes - the DateTimes from which to choose the maximum
+   * @return {DateTime} the max DateTime, or undefined if called with no argument
+   */
+
+
+  DateTime.max = function max() {
+    for (var _len2 = arguments.length, dateTimes = Array(_len2), _key2 = 0; _key2 < _len2; _key2++) {
+      dateTimes[_key2] = arguments[_key2];
+    }
+
+    return Util.bestBy(dateTimes, function (i) {
+      return i.valueOf();
+    }, Math.max);
+  };
+
+  // MISC
+
+  /**
+   * Explain how a string would be parsed by fromFormat()
+   * @param {string} text - the string to parse
+   * @param {string} fmt - the format the string is expected to be in (see description)
+   * @param {object} options - options taken by fromFormat()
+   * @return {object}
+   */
+
+
+  DateTime.fromFormatExplain = function fromFormatExplain(text, fmt) {
+    var options = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : {};
+
+    var parser = new TokenParser(Locale.fromOpts(options));
+    return parser.explainParse(text, fmt);
+  };
+
+  /**
+   * @deprecated use fromFormatExplain instead
+   */
+
+
+  DateTime.fromStringExplain = function fromStringExplain(text, fmt) {
+    var options = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : {};
+
+    return DateTime.fromFormatExplain(text, fmt, options);
+  };
+
+  // FORMAT PRESETS
+
+  /**
+   * {@link toLocaleString} format like 10/14/1983
+   */
+
+
   createClass(DateTime, [{
-    key: 'get',
-
-
-    // INFO
-
-    /**
-     * Get the value of unit.
-     * @param {string} unit - a unit such as 'minute' or 'day'
-     * @example DateTime.local(2017, 7, 4).get('month'); //=> 7
-     * @example DateTime.local(2017, 7, 4).get('day'); //=> 4
-     * @return {number}
-     */
-    value: function get$$1(unit) {
-      return this[unit];
-    }
-
-    /**
-     * Returns whether the DateTime is valid. Invalid DateTimes occur when:
-     * * The DateTime was created from invalid calendar information, such as the 13th month or February 30
-     * * The DateTime was created by an operation on another invalid date
-     * @return {boolean}
-     */
-
-  }, {
-    key: 'resolvedLocaleOpts',
-
-
-    /**
-     * Returns the resolved Intl options for this DateTime.
-     * This is useful in understanding the behavior of formatting methods
-     * @param {object} opts - the same options as toLocaleString
-     * @return {object}
-     */
-    value: function resolvedLocaleOpts() {
-      var opts = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
-
-      var _Formatter$create$res = Formatter.create(this.loc.clone(opts), opts).resolvedOptions(this),
-          locale = _Formatter$create$res.locale,
-          numberingSystem = _Formatter$create$res.numberingSystem,
-          calendar = _Formatter$create$res.calendar;
-
-      return { locale: locale, numberingSystem: numberingSystem, outputCalendar: calendar };
-    }
-
-    // TRANSFORM
-
-    /**
-     * "Set" the DateTime's zone to UTC. Returns a newly-constructed DateTime.
-     *
-     * Equivalent to {@link setZone}('utc')
-     * @param {number} [offset=0] - optionally, an offset from UTC in minutes
-     * @param {object} [opts={}] - options to pass to `setZone()`
-     * @return {DateTime}
-     */
-
-  }, {
-    key: 'toUTC',
-    value: function toUTC() {
-      var offset = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : 0;
-      var opts = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
-
-      return this.setZone(FixedOffsetZone.instance(offset), opts);
-    }
-
-    /**
-     * "Set" the DateTime's zone to the host's local zone. Returns a newly-constructed DateTime.
-     *
-     * Equivalent to `setZone('local')`
-     * @return {DateTime}
-     */
-
-  }, {
-    key: 'toLocal',
-    value: function toLocal() {
-      return this.setZone(new LocalZone());
-    }
-
-    /**
-     * "Set" the DateTime's zone to specified zone. Returns a newly-constructed DateTime.
-     *
-     * By default, the setter keeps the underlying time the same (as in, the same UTC timestamp), but the new instance will report different local times and consider DSTs when making computations, as with {@link plus}. You may wish to use {@link toLocal} and {@link toUTC} which provide simple convenience wrappers for commonly used zones.
-     * @param {string|Zone} [zone='local'] - a zone identifier. As a string, that can be any IANA zone supported by the host environment, or a fixed-offset name of the form 'utc+3', or the strings 'local' or 'utc'. You may also supply an instance of a {@link Zone} class.
-     * @param {object} opts - options
-     * @param {boolean} [opts.keepLocalTime=false] - If true, adjust the underlying time so that the local time stays the same, but in the target zone. You should rarely need this.
-     * @return {DateTime}
-     */
-
-  }, {
-    key: 'setZone',
-    value: function setZone(zone) {
-      var _ref2 = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {},
-          _ref2$keepLocalTime = _ref2.keepLocalTime,
-          keepLocalTime = _ref2$keepLocalTime === undefined ? false : _ref2$keepLocalTime,
-          _ref2$keepCalendarTim = _ref2.keepCalendarTime,
-          keepCalendarTime = _ref2$keepCalendarTim === undefined ? false : _ref2$keepCalendarTim;
-
-      zone = Util.normalizeZone(zone);
-      if (zone.equals(this.zone)) {
-        return this;
-      } else if (!zone.isValid) {
-        return DateTime.invalid(UNSUPPORTED_ZONE);
-      } else {
-        var newTS = keepLocalTime || keepCalendarTime // keepCalendarTime is the deprecated name for keepLocalTime
-        ? this.ts + (this.o - zone.offset(this.ts)) * 60 * 1000 : this.ts;
-        return clone(this, { ts: newTS, zone: zone });
-      }
-    }
-
-    /**
-     * "Set" the locale, numberingSystem, or outputCalendar. Returns a newly-constructed DateTime.
-     * @param {object} properties - the properties to set
-     * @example DateTime.local(2017, 5, 25).reconfigure({ locale: 'en-GB' })
-     * @return {DateTime}
-     */
-
-  }, {
-    key: 'reconfigure',
-    value: function reconfigure() {
-      var _ref3 = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {},
-          locale = _ref3.locale,
-          numberingSystem = _ref3.numberingSystem,
-          outputCalendar = _ref3.outputCalendar;
-
-      var loc = this.loc.clone({ locale: locale, numberingSystem: numberingSystem, outputCalendar: outputCalendar });
-      return clone(this, { loc: loc });
-    }
-
-    /**
-     * "Set" the locale. Returns a newly-constructed DateTime.
-     * Just a convenient alias for reconfigure({ locale })
-     * @example DateTime.local(2017, 5, 25).setLocale('en-GB')
-     * @return {DateTime}
-     */
-
-  }, {
-    key: 'setLocale',
-    value: function setLocale(locale) {
-      return this.reconfigure({ locale: locale });
-    }
-
-    /**
-     * "Set" the values of specified units. Returns a newly-constructed DateTime.
-     * You can only set units with this method; for "setting" metadata, see {@link reconfigure} and {@link setZone}.
-     * @param {object} values - a mapping of units to numbers
-     * @example dt.set({ year: 2017 })
-     * @example dt.set({ hour: 8, minute: 30 })
-     * @example dt.set({ weekday: 5 })
-     * @example dt.set({ year: 2005, ordinal: 234 })
-     * @return {DateTime}
-     */
-
-  }, {
-    key: 'set',
-    value: function set$$1(values) {
-      if (!this.isValid) return this;
-
-      var normalized = Util.normalizeObject(values, normalizeUnit),
-          settingWeekStuff = !Util.isUndefined(normalized.weekYear) || !Util.isUndefined(normalized.weekNumber) || !Util.isUndefined(normalized.weekday);
-
-      var mixed = void 0;
-      if (settingWeekStuff) {
-        mixed = Conversions.weekToGregorian(Object.assign(Conversions.gregorianToWeek(this.c), normalized));
-      } else if (!Util.isUndefined(normalized.ordinal)) {
-        mixed = Conversions.ordinalToGregorian(Object.assign(Conversions.gregorianToOrdinal(this.c), normalized));
-      } else {
-        mixed = Object.assign(this.toObject(), normalized);
-
-        // if we didn't set the day but we ended up on an overflow date,
-        // use the last day of the right month
-        if (Util.isUndefined(normalized.day)) {
-          mixed.day = Math.min(Util.daysInMonth(mixed.year, mixed.month), mixed.day);
-        }
-      }
-
-      var _objToTS3 = objToTS(mixed, this.o, this.zone),
-          _objToTS4 = slicedToArray(_objToTS3, 2),
-          ts = _objToTS4[0],
-          o = _objToTS4[1];
-
-      return clone(this, { ts: ts, o: o });
-    }
-
-    /**
-     * Add a period of time to this DateTime and return the resulting DateTime
-     *
-     * Adding hours, minutes, seconds, or milliseconds increases the timestamp by the right number of milliseconds. Adding days, months, or years shifts the calendar, accounting for DSTs and leap years along the way. Thus, `dt.plus({ hours: 24 })` may result in a different time than `dt.plus({ days: 1 })` if there's a DST shift in between.
-     * @param {Duration|number|object} duration - The amount to add. Either a Luxon Duration, a number of milliseconds, the object argument to Duration.fromObject()
-     * @example DateTime.local().plus(123) //~> in 123 milliseconds
-     * @example DateTime.local().plus({ minutes: 15 }) //~> in 15 minutes
-     * @example DateTime.local().plus({ days: 1 }) //~> this time tomorrow
-     * @example DateTime.local().plus({ days: -1 }) //~> this time yesterday
-     * @example DateTime.local().plus({ hours: 3, minutes: 13 }) //~> in 1 hr, 13 min
-     * @example DateTime.local().plus(Duration.fromObject({ hours: 3, minutes: 13 })) //~> in 1 hr, 13 min
-     * @return {DateTime}
-     */
-
-  }, {
-    key: 'plus',
-    value: function plus(duration) {
-      if (!this.isValid) return this;
-      var dur = Util.friendlyDuration(duration);
-      return clone(this, adjustTime(this, dur));
-    }
-
-    /**
-     * Subtract a period of time to this DateTime and return the resulting DateTime
-     * See {@link plus}
-     * @param {Duration|number|object} duration - The amount to subtract. Either a Luxon Duration, a number of milliseconds, the object argument to Duration.fromObject()
-     @return {DateTime}
-    */
-
-  }, {
-    key: 'minus',
-    value: function minus(duration) {
-      if (!this.isValid) return this;
-      var dur = Util.friendlyDuration(duration).negate();
-      return clone(this, adjustTime(this, dur));
-    }
-
-    /**
-     * "Set" this DateTime to the beginning of a unit of time.
-     * @param {string} unit - The unit to go to the beginning of. Can be 'year', 'month', 'day', 'hour', 'minute', 'second', or 'millisecond'.
-     * @example DateTime.local(2014, 3, 3).startOf('month').toISODate(); //=> '2014-03-01'
-     * @example DateTime.local(2014, 3, 3).startOf('year').toISODate(); //=> '2014-01-01'
-     * @example DateTime.local(2014, 3, 3, 5, 30).startOf('day').toISOTime(); //=> '00:00.000-05:00'
-     * @example DateTime.local(2014, 3, 3, 5, 30).startOf('hour').toISOTime(); //=> '05:00:00.000-05:00'
-     * @return {DateTime}
-     */
-
-  }, {
-    key: 'startOf',
-    value: function startOf(unit) {
-      if (!this.isValid) return this;
-      var o = {},
-          normalizedUnit = Duration.normalizeUnit(unit);
-      switch (normalizedUnit) {
-        case 'years':
-          o.month = 1;
-        // falls through
-        case 'months':
-          o.day = 1;
-        // falls through
-        case 'weeks':
-        case 'days':
-          o.hour = 0;
-        // falls through
-        case 'hours':
-          o.minute = 0;
-        // falls through
-        case 'minutes':
-          o.second = 0;
-        // falls through
-        case 'seconds':
-          o.millisecond = 0;
-          break;
-        case 'milliseconds':
-          break;
-        default:
-          throw new InvalidUnitError(unit);
-      }
-
-      if (normalizedUnit === 'weeks') {
-        o.weekday = 1;
-      }
-
-      return this.set(o);
-    }
-
-    /**
-     * "Set" this DateTime to the end (i.e. the last millisecond) of a unit of time
-     * @param {string} unit - The unit to go to the end of. Can be 'year', 'month', 'day', 'hour', 'minute', 'second', or 'millisecond'.
-     * @example DateTime.local(2014, 3, 3).endOf('month').toISO(); //=> '2014-03-03T00:00:00.000-05:00'
-     * @example DateTime.local(2014, 3, 3).endOf('year').toISO(); //=> '2014-12-31T23:59:59.999-05:00'
-     * @example DateTime.local(2014, 3, 3, 5, 30).endOf('day').toISO(); //=> '2014-03-03T23:59:59.999-05:00'
-     * @example DateTime.local(2014, 3, 3, 5, 30).endOf('hour').toISO(); //=> '2014-03-03T05:59:59.999-05:00'
-     * @return {DateTime}
-     */
-
-  }, {
-    key: 'endOf',
-    value: function endOf(unit) {
-      return this.isValid ? this.startOf(unit).plus(defineProperty({}, unit, 1)).minus(1) : this;
-    }
-
-    // OUTPUT
-
-    /**
-     * Returns a string representation of this DateTime formatted according to the specified format string.
-     * **You may not want this.** See {@link toLocaleString} for a more flexible formatting tool. See the documentation for the specific format tokens supported.
-     * Defaults to en-US if no locale has been specified, regardless of the system's locale
-     * @param {string} fmt - the format string
-     * @param {object} opts - options
-     * @param {boolean} opts.round - round numerical values
-     * @example DateTime.local().toFormat('yyyy LLL dd') //=> '2017 Apr 22'
-     * @example DateTime.local().setLocale('fr').toFormat('yyyy LLL dd') //=> '2017 avr. 22'
-     * @example DateTime.local().toFormat("HH 'hours and' mm 'minutes'") //=> '20 hours and 55 minutes'
-     * @return {string}
-     */
-
-  }, {
-    key: 'toFormat',
-    value: function toFormat(fmt) {
-      var opts = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
-
-      return this.isValid ? Formatter.create(this.loc.redefaultToEN(), opts).formatDateTimeFromString(this, fmt) : INVALID;
-    }
-
-    /**
-     * Returns a localized string representing this date. Accepts the same options as the Intl.DateTimeFormat constructor and any presets defined by Luxon, such as `DateTime.DATE_FULL` or `DateTime.TIME_SIMPLE`.
-     * The exact behavior of this method is browser-specific, but in general it will return an appropriate representation.
-     * of the DateTime in the assigned locale.
-     * Defaults to the system's locale if no locale has been specified
-     * @see https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat
-     * @param opts {object} - Intl.DateTimeFormat constructor options
-     * @example DateTime.local().toLocaleString(); //=> 4/20/2017
-     * @example DateTime.local().setLocale('en-gb').toLocaleString(); //=> '20/04/2017'
-     * @example DateTime.local().toLocaleString(DateTime.DATE_FULL); //=> 'April 20, 2017'
-     * @example DateTime.local().toLocaleString(DateTime.TIME_SIMPLE); //=> '11:32 AM'
-     * @example DateTime.local().toLocaleString(DateTime.DATETIME_SHORT); //=> '4/20/2017, 11:32 AM'
-     * @example DateTime.local().toLocaleString({weekday: 'long', month: 'long', day: '2-digit'}); //=> 'Thu, Apr 20'
-     * @example DateTime.local().toLocaleString({weekday: 'long', month: 'long', day: '2-digit', hour: '2-digit', minute: '2-digit'}); //=> 'Thu, Apr 20, 11:27'
-     * @example DateTime.local().toLocaleString({hour: '2-digit', minute: '2-digit'}); //=> '11:32'
-     * @return {string}
-     */
-
-  }, {
-    key: 'toLocaleString',
-    value: function toLocaleString() {
-      var opts = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : Formats.DATE_SHORT;
-
-      return this.isValid ? Formatter.create(this.loc.clone(opts), opts).formatDateTime(this) : INVALID;
-    }
-
-    /**
-     * Returns an array of format "parts", i.e. individual tokens along with metadata. This is allows callers to post-process individual sections of the formatted output.
-     * Defaults to the system's locale if no locale has been specified
-     * @see https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/DateTimeFormat/formatToParts
-     * @param opts {object} - Intl.DateTimeFormat constructor options, same as `toLocaleString`.
-     * @example DateTime.local().toLocaleString(); //=> [
-     *                                    //=>   { type: 'day', value: '25' },
-     *                                    //=>   { type: 'literal', value: '/' },
-     *                                    //=>   { type: 'month', value: '05' },
-     *                                    //=>   { type: 'literal', value: '/' },
-     *                                    //=>   { type: 'year', value: '1982' }
-     *                                    //=> ]
-     */
-
-  }, {
-    key: 'toLocaleParts',
-    value: function toLocaleParts() {
-      var opts = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
-
-      return this.isValid ? Formatter.create(this.loc.clone(opts), opts).formatDateTimeParts(this) : [];
-    }
-
-    /**
-     * Returns an ISO 8601-compliant string representation of this DateTime
-     * @param {object} opts - options
-     * @param {boolean} [opts.suppressMilliseconds=false] - exclude milliseconds from the format if they're 0
-     * @param {boolean} [opts.suppressSeconds=false] - exclude seconds from the format if they're 0
-     * @param {boolean} [opts.includeOffset=true] - include the offset, such as 'Z' or '-04:00'
-     * @example DateTime.utc(1982, 5, 25).toISO() //=> '1982-05-25T00:00:00.000Z'
-     * @example DateTime.local().toISO() //=> '2017-04-22T20:47:05.335-04:00'
-     * @example DateTime.local().toISO({ includeOffset: false }) //=> '2017-04-22T20:47:05.335'
-     * @return {string}
-     */
-
-  }, {
-    key: 'toISO',
-    value: function toISO() {
-      var opts = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
-
-      if (!this.isValid) {
-        return null;
-      }
-
-      return this.toISODate() + 'T' + this.toISOTime(opts);
-    }
-
-    /**
-     * Returns an ISO 8601-compliant string representation of this DateTime's date component
-     * @example DateTime.utc(1982, 5, 25).toISODate() //=> '1982-05-25'
-     * @return {string}
-     */
-
-  }, {
-    key: 'toISODate',
-    value: function toISODate() {
-      return toTechFormat(this, 'yyyy-MM-dd');
-    }
-
-    /**
-     * Returns an ISO 8601-compliant string representation of this DateTime's week date
-     * @example DateTime.utc(1982, 5, 25).toISOWeekDate() //=> '1982-W21-2'
-     * @return {string}
-     */
-
-  }, {
-    key: 'toISOWeekDate',
-    value: function toISOWeekDate() {
-      return toTechFormat(this, "kkkk-'W'WW-c");
-    }
-
-    /**
-     * Returns an ISO 8601-compliant string representation of this DateTime's time component
-     * @param {object} opts - options
-     * @param {boolean} [opts.suppressMilliseconds=false] - exclude milliseconds from the format if they're 0
-     * @param {boolean} [opts.suppressSeconds=false] - exclude seconds from the format if they're 0
-     * @param {boolean} [opts.includeOffset=true] - include the offset, such as 'Z' or '-04:00'
-     * @example DateTime.utc().hour(7).minute(34).toISOTime() //=> '07:34:19.361Z'
-     * @example DateTime.utc().hour(7).minute(34).toISOTime({ suppressSeconds: true }) //=> '07:34Z'
-     * @return {string}
-     */
-
-  }, {
-    key: 'toISOTime',
-    value: function toISOTime() {
-      var _ref4 = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {},
-          _ref4$suppressMillise = _ref4.suppressMilliseconds,
-          suppressMilliseconds = _ref4$suppressMillise === undefined ? false : _ref4$suppressMillise,
-          _ref4$suppressSeconds = _ref4.suppressSeconds,
-          suppressSeconds = _ref4$suppressSeconds === undefined ? false : _ref4$suppressSeconds,
-          _ref4$includeOffset = _ref4.includeOffset,
-          includeOffset = _ref4$includeOffset === undefined ? true : _ref4$includeOffset;
-
-      return toTechTimeFormat(this, { suppressSeconds: suppressSeconds, suppressMilliseconds: suppressMilliseconds, includeOffset: includeOffset });
-    }
-
-    /**
-     * Returns an RFC 2822-compatible string representation of this DateTime, always in UTC
-     * @example DateTime.utc(2014, 7, 13).toRFC2822() //=> 'Sun, 13 Jul 2014 00:00:00 +0000'
-     * @example DateTime.local(2014, 7, 13).toRFC2822() //=> 'Sun, 13 Jul 2014 00:00:00 -0400'
-     * @return {string}
-     */
-
-  }, {
-    key: 'toRFC2822',
-    value: function toRFC2822() {
-      return toTechFormat(this, 'EEE, dd LLL yyyy hh:mm:ss ZZZ');
-    }
-
-    /**
-     * Returns a string representation of this DateTime appropriate for use in HTTP headers.
-     * Specifically, the string conforms to RFC 1123.
-     * @see https://www.w3.org/Protocols/rfc2616/rfc2616-sec3.html#sec3.3.1
-     * @example DateTime.utc(2014, 7, 13).toHTTP() //=> 'Sun, 13 Jul 2014 00:00:00 GMT'
-     * @example DateTime.utc(2014, 7, 13, 19).toHTTP() //=> 'Sun, 13 Jul 2014 19:00:00 GMT'
-     * @return {string}
-     */
-
-  }, {
-    key: 'toHTTP',
-    value: function toHTTP() {
-      return toTechFormat(this.toUTC(), "EEE, dd LLL yyyy HH:mm:ss 'GMT'");
-    }
-
-    /**
-     * Returns a string representation of this DateTime appropriate for use in SQL Date
-     * @example DateTime.utc(2014, 7, 13).toSQLDate() //=> '2014-07-13'
-     * @return {string}
-     */
-
-  }, {
-    key: 'toSQLDate',
-    value: function toSQLDate() {
-      return toTechFormat(this, 'yyyy-MM-dd');
-    }
-
-    /**
-     * Returns a string representation of this DateTime appropriate for use in SQL Time
-     * @param {object} opts - options
-     * @param {boolean} [opts.includeZone=false] - include the zone, such as 'America/New_York'. Overides includeOffset.
-     * @param {boolean} [opts.includeOffset=true] - include the offset, such as 'Z' or '-04:00'
-     * @example DateTime.utc().toSQL() //=> '05:15:16.345'
-     * @example DateTime.local().toSQL() //=> '05:15:16.345 -04:00'
-     * @example DateTime.local().toSQL({ includeOffset: false }) //=> '05:15:16.345'
-     * @example DateTime.local().toSQL({ includeZone: false }) //=> '05:15:16.345 America/New_York'
-     * @return {string}
-     */
-
-  }, {
-    key: 'toSQLTime',
-    value: function toSQLTime() {
-      var _ref5 = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {},
-          _ref5$includeOffset = _ref5.includeOffset,
-          includeOffset = _ref5$includeOffset === undefined ? true : _ref5$includeOffset,
-          _ref5$includeZone = _ref5.includeZone,
-          includeZone = _ref5$includeZone === undefined ? false : _ref5$includeZone;
-
-      return toTechTimeFormat(this, { includeOffset: includeOffset, includeZone: includeZone, spaceZone: true });
-    }
-
-    /**
-     * Returns a string representation of this DateTime appropriate for use in SQL DateTime
-     * @param {object} opts - options
-     * @param {boolean} [opts.includeZone=false] - include the zone, such as 'America/New_York'. Overrides includeOffset.
-     * @param {boolean} [opts.includeOffset=true] - include the offset, such as 'Z' or '-04:00'
-     * @example DateTime.utc(2014, 7, 13).toSQL() //=> '2014-07-13 00:00:00.000 Z'
-     * @example DateTime.local(2014, 7, 13).toSQL() //=> '2014-07-13 00:00:00.000 -04:00'
-     * @example DateTime.local(2014, 7, 13).toSQL({ includeOffset: false }) //=> '2014-07-13 00:00:00.000'
-     * @example DateTime.local(2014, 7, 13).toSQL({ includeZone: false }) //=> '2014-07-13 00:00:00.000 America/New_York'
-     * @return {string}
-     */
-
-  }, {
-    key: 'toSQL',
-    value: function toSQL() {
-      var opts = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
-
-      if (!this.isValid) {
-        return null;
-      }
-
-      return this.toSQLDate() + ' ' + this.toSQLTime(opts);
-    }
-
-    /**
-     * Returns a string representation of this DateTime appropriate for debugging
-     * @return {string}
-     */
-
-  }, {
-    key: 'toString',
-    value: function toString() {
-      return this.isValid ? this.toISO() : INVALID;
-    }
-
-    /**
-     * Returns a string representation of this DateTime appropriate for the REPL.
-     * @return {string}
-     */
-
-  }, {
-    key: 'inspect',
-    value: function inspect() {
-      if (this.isValid) {
-        return 'DateTime {\n  ts: ' + this.toISO() + ',\n  zone: ' + this.zone.name + ',\n  locale: ' + this.locale + ' }';
-      } else {
-        return 'DateTime { Invalid, reason: ' + this.invalidReason + ' }';
-      }
-    }
-
-    /**
-     * Returns the epoch milliseconds of this DateTime
-     * @return {number}
-     */
-
-  }, {
-    key: 'valueOf',
-    value: function valueOf() {
-      return this.isValid ? this.ts : NaN;
-    }
-
-    /**
-     * Returns an ISO 8601 representation of this DateTime appropriate for use in JSON.
-     * @return {string}
-     */
-
-  }, {
-    key: 'toJSON',
-    value: function toJSON() {
-      return this.toISO();
-    }
-
-    /**
-     * Returns a Javascript object with this DateTime's year, month, day, and so on.
-     * @param opts - options for generating the object
-     * @param {boolean} [opts.includeConfig=false] - include configuration attributes in the output
-     * @example DateTime.local().toObject() //=> { year: 2017, month: 4, day: 22, hour: 20, minute: 49, second: 42, millisecond: 268 }
-     * @return {object}
-     */
-
-  }, {
-    key: 'toObject',
-    value: function toObject() {
-      var opts = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
-
-      if (!this.isValid) return {};
-
-      var base = Object.assign({}, this.c);
-
-      if (opts.includeConfig) {
-        base.outputCalendar = this.outputCalendar;
-        base.numberingSystem = this.loc.numberingSystem;
-        base.locale = this.loc.locale;
-      }
-      return base;
-    }
-
-    /**
-     * Returns a Javascript Date equivalent to this DateTime.
-     * @return {Date}
-     */
-
-  }, {
-    key: 'toJSDate',
-    value: function toJSDate() {
-      return new Date(this.isValid ? this.ts : NaN);
-    }
-
-    // COMPARE
-
-    /**
-     * Return the difference between two DateTimes as a Duration.
-     * @param {DateTime} otherDateTime - the DateTime to compare this one to
-     * @param {string|string[]} [unit=['milliseconds']] - the unit or array of units (such as 'hours' or 'days') to include in the duration.
-     * @param {Object} opts - options that affect the creation of the Duration
-     * @param {string} [opts.conversionAccuracy='casual'] - the conversion system to use
-     * @example
-     * var i1 = DateTime.fromISO('1982-05-25T09:45'),
-     *     i2 = DateTime.fromISO('1983-10-14T10:30');
-     * i2.diff(i1).toObject() //=> { milliseconds: 43807500000 }
-     * i2.diff(i1, 'hours').toObject() //=> { hours: 12168.75 }
-     * i2.diff(i1, ['months', 'days']).toObject() //=> { months: 16, days: 19.03125 }
-     * i2.diff(i1, ['months', 'days', 'hours']).toObject() //=> { months: 16, days: 19, hours: 0.75 }
-     * @return {Duration}
-     */
-
-  }, {
-    key: 'diff',
-    value: function diff(otherDateTime) {
-      var unit = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : 'milliseconds';
-      var opts = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : {};
-
-      if (!this.isValid || !otherDateTime.isValid) return Duration.invalid(this.invalidReason || otherDateTime.invalidReason);
-
-      var units = Util.maybeArray(unit).map(Duration.normalizeUnit);
-
-      var flipped = otherDateTime.valueOf() > this.valueOf(),
-          post = flipped ? otherDateTime : this,
-          accum = {};
-
-      var cursor = flipped ? this : otherDateTime,
-          lowestOrder = null;
-
-      if (units.indexOf('years') >= 0) {
-        var dYear = post.year - cursor.year;
-
-        cursor = cursor.set({ year: post.year });
-
-        if (cursor > post) {
-          cursor = cursor.minus({ years: 1 });
-          dYear -= 1;
-        }
-
-        accum.years = dYear;
-        lowestOrder = 'years';
-      }
-
-      if (units.indexOf('months') >= 0) {
-        var _dYear = post.year - cursor.year;
-        var dMonth = post.month - cursor.month + _dYear * 12;
-
-        cursor = cursor.set({ year: post.year, month: post.month });
-
-        if (cursor > post) {
-          cursor = cursor.minus({ months: 1 });
-          dMonth -= 1;
-        }
-
-        accum.months = dMonth;
-        lowestOrder = 'months';
-      }
-
-      var computeDayDelta = function computeDayDelta() {
-        var utcDayStart = function utcDayStart(dt) {
-          return dt.toUTC(0, { keepLocalTime: true }).startOf('day').valueOf();
-        },
-            ms = utcDayStart(post) - utcDayStart(cursor);
-        return Math.floor(Duration.fromMillis(ms, opts).shiftTo('days').days);
-      };
-
-      if (units.indexOf('weeks') >= 0) {
-        var days = computeDayDelta();
-        var weeks = (days - days % 7) / 7;
-        cursor = cursor.plus({ weeks: weeks });
-
-        if (cursor > post) {
-          cursor = cursor.minus({ weeks: 1 });
-          weeks -= 1;
-        }
-
-        accum.weeks = weeks;
-        lowestOrder = 'weeks';
-      }
-
-      if (units.indexOf('days') >= 0) {
-        var _days = computeDayDelta();
-        cursor = cursor.set({
-          year: post.year,
-          month: post.month,
-          day: post.day
-        });
-
-        if (cursor > post) {
-          cursor = cursor.minus({ days: 1 });
-          _days -= 1;
-        }
-
-        accum.days = _days;
-        lowestOrder = 'days';
-      }
-
-      var remaining = Duration.fromMillis(post - cursor, opts),
-          moreUnits = units.filter(function (u) {
-        return ['hours', 'minutes', 'seconds', 'milliseconds'].indexOf(u) >= 0;
-      }),
-          shiftTo = moreUnits.length > 0 ? moreUnits : [lowestOrder],
-          shifted = remaining.shiftTo.apply(remaining, toConsumableArray(shiftTo)),
-          merged = shifted.plus(Duration.fromObject(Object.assign(accum, opts)));
-
-      return flipped ? merged.negate() : merged;
-    }
-
-    /**
-     * Return the difference between this DateTime and right now.
-     * See {@link diff}
-     * @param {string|string[]} [unit=['milliseconds']] - the unit or units units (such as 'hours' or 'days') to include in the duration
-     * @param {Object} opts - options that affect the creation of the Duration
-     * @param {string} [opts.conversionAccuracy='casual'] - the conversion system to use
-     * @return {Duration}
-     */
-
-  }, {
-    key: 'diffNow',
-    value: function diffNow() {
-      var unit = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : 'milliseconds';
-      var opts = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
-
-      return this.diff(DateTime.local(), unit, opts);
-    }
-
-    /**
-     * Return an Interval spanning between this DateTime and another DateTime
-     * @param {DateTime} otherDateTime - the other end point of the Interval
-     * @return {Duration}
-     */
-
-  }, {
-    key: 'until',
-    value: function until(otherDateTime) {
-      return this.isValid ? Interval.fromDateTimes(this, otherDateTime) : this;
-    }
-
-    /**
-     * Return whether this DateTime is in the same unit of time as another DateTime
-     * @param {DateTime} otherDateTime - the other DateTime
-     * @param {string} unit - the unit of time to check sameness on
-     * @example DateTime.local().hasSame(otherDT, 'day'); //~> true if both the same calendar day
-     * @return {boolean}
-     */
-
-  }, {
-    key: 'hasSame',
-    value: function hasSame(otherDateTime, unit) {
-      if (!this.isValid) return false;
-      if (unit === 'millisecond') {
-        return this.valueOf() === otherDateTime.valueOf();
-      } else {
-        var inputMs = otherDateTime.valueOf();
-        return this.startOf(unit) <= inputMs && inputMs <= this.endOf(unit);
-      }
-    }
-
-    /**
-     * Equality check
-     * Two DateTimes are equal iff they represent the same millisecond
-     * @param {DateTime} other - the other DateTime
-     * @return {boolean}
-     */
-
-  }, {
-    key: 'equals',
-    value: function equals(other) {
-      return this.isValid && other.isValid ? this.valueOf() === other.valueOf() && this.zone.equals(other.zone) && this.loc.equals(other.loc) : false;
-    }
-
-    /**
-     * Return the min of several date times
-     * @param {...DateTime} dateTimes - the DateTimes from which to choose the minimum
-     * @return {DateTime} the min DateTime, or undefined if called with no argument
-     */
-
-  }, {
     key: 'isValid',
     get: function get$$1() {
       return this.invalidReason === null;
@@ -11544,485 +15582,6 @@ var DateTime = function () {
       return this.isValid ? Util.daysInYear(this.year) : NaN;
     }
   }], [{
-    key: 'local',
-    value: function local(year, month, day, hour, minute, second, millisecond) {
-      if (Util.isUndefined(year)) {
-        return new DateTime({ ts: Settings.now() });
-      } else {
-        return quickDT({
-          year: year,
-          month: month,
-          day: day,
-          hour: hour,
-          minute: minute,
-          second: second,
-          millisecond: millisecond
-        }, Settings.defaultZone);
-      }
-    }
-
-    /**
-     * Create a DateTime in UTC
-     * @param {number} year - The calendar year. If omitted (as in, call `utc()` with no arguments), the current time will be used
-     * @param {number} [month=1] - The month, 1-indexed
-     * @param {number} [day=1] - The day of the month
-     * @param {number} [hour=0] - The hour of the day, in 24-hour time
-     * @param {number} [minute=0] - The minute of the hour, i.e. a number between 0 and 59
-     * @param {number} [second=0] - The second of the minute, i.e. a number between 0 and 59
-     * @param {number} [millisecond=0] - The millisecond of the second, i.e. a number between 0 and 999
-     * @example DateTime.utc()                            //~> now
-     * @example DateTime.utc(2017)                        //~> 2017-01-01T00:00:00Z
-     * @example DateTime.utc(2017, 3)                     //~> 2017-03-01T00:00:00Z
-     * @example DateTime.utc(2017, 3, 12)                 //~> 2017-03-12T00:00:00Z
-     * @example DateTime.utc(2017, 3, 12, 5)              //~> 2017-03-12T05:00:00Z
-     * @example DateTime.utc(2017, 3, 12, 5, 45)          //~> 2017-03-12T05:45:00Z
-     * @example DateTime.utc(2017, 3, 12, 5, 45, 10)      //~> 2017-03-12T05:45:10Z
-     * @example DateTime.utc(2017, 3, 12, 5, 45, 10, 765) //~> 2017-03-12T05:45:10.675Z
-     * @return {DateTime}
-     */
-
-  }, {
-    key: 'utc',
-    value: function utc(year, month, day, hour, minute, second, millisecond) {
-      if (Util.isUndefined(year)) {
-        return new DateTime({
-          ts: Settings.now(),
-          zone: FixedOffsetZone.utcInstance
-        });
-      } else {
-        return quickDT({
-          year: year,
-          month: month,
-          day: day,
-          hour: hour,
-          minute: minute,
-          second: second,
-          millisecond: millisecond
-        }, FixedOffsetZone.utcInstance);
-      }
-    }
-
-    /**
-     * Create an DateTime from a Javascript Date object. Uses the default zone.
-     * @param {Date} date - a Javascript Date object
-     * @param {Object} options - configuration options for the DateTime
-     * @param {string|Zone} [options.zone='local'] - the zone to place the DateTime into
-     * @return {DateTime}
-     */
-
-  }, {
-    key: 'fromJSDate',
-    value: function fromJSDate(date) {
-      var options = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
-
-      return new DateTime({
-        ts: Util.isDate(date) ? date.valueOf() : NaN,
-        zone: Util.normalizeZone(options.zone),
-        loc: Locale.fromObject(options)
-      });
-    }
-
-    /**
-     * Create an DateTime from a count of epoch milliseconds. Uses the default zone.
-     * @param {number} milliseconds - a number of milliseconds since 1970 UTC
-     * @param {Object} options - configuration options for the DateTime
-     * @param {string|Zone} [options.zone='local'] - the zone to place the DateTime into
-     * @param {string} [options.locale] - a locale to set on the resulting DateTime instance
-     * @param {string} options.outputCalendar - the output calendar to set on the resulting DateTime instance
-     * @param {string} options.numberingSystem - the numbering system to set on the resulting DateTime instance
-     * @return {DateTime}
-     */
-
-  }, {
-    key: 'fromMillis',
-    value: function fromMillis(milliseconds) {
-      var options = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
-
-      return new DateTime({
-        ts: milliseconds,
-        zone: Util.normalizeZone(options.zone),
-        loc: Locale.fromObject(options)
-      });
-    }
-
-    /**
-     * Create an DateTime from a Javascript object with keys like 'year' and 'hour' with reasonable defaults.
-     * @param {Object} obj - the object to create the DateTime from
-     * @param {number} obj.year - a year, such as 1987
-     * @param {number} obj.month - a month, 1-12
-     * @param {number} obj.day - a day of the month, 1-31, depending on the month
-     * @param {number} obj.ordinal - day of the year, 1-365 or 366
-     * @param {number} obj.weekYear - an ISO week year
-     * @param {number} obj.weekNumber - an ISO week number, between 1 and 52 or 53, depending on the year
-     * @param {number} obj.weekday - an ISO weekday, 1-7, where 1 is Monday and 7 is Sunday
-     * @param {number} obj.hour - hour of the day, 0-23
-     * @param {number} obj.minute - minute of the hour, 0-59
-     * @param {number} obj.second - second of the minute, 0-59
-     * @param {number} obj.millisecond - millisecond of the second, 0-999
-     * @param {string|Zone} [obj.zone='local'] - interpret the numbers in the context of a particular zone. Can take any value taken as the first argument to setZone()
-     * @param {string} [obj.locale='en-US'] - a locale to set on the resulting DateTime instance
-     * @param {string} obj.outputCalendar - the output calendar to set on the resulting DateTime instance
-     * @param {string} obj.numberingSystem - the numbering system to set on the resulting DateTime instance
-     * @example DateTime.fromObject({ year: 1982, month: 5, day: 25}).toISODate() //=> '1982-05-25'
-     * @example DateTime.fromObject({ year: 1982 }).toISODate() //=> '1982-01-01T00'
-     * @example DateTime.fromObject({ hour: 10, minute: 26, second: 6 }) //~> today at 10:26:06
-     * @example DateTime.fromObject({ hour: 10, minute: 26, second: 6, zone: 'utc' }),
-     * @example DateTime.fromObject({ hour: 10, minute: 26, second: 6, zone: 'local' })
-     * @example DateTime.fromObject({ hour: 10, minute: 26, second: 6, zone: 'America/New_York' })
-     * @example DateTime.fromObject({ weekYear: 2016, weekNumber: 2, weekday: 3 }).toISODate() //=> '2016-01-13'
-     * @return {DateTime}
-     */
-
-  }, {
-    key: 'fromObject',
-    value: function fromObject(obj) {
-      var zoneToUse = Util.normalizeZone(obj.zone);
-      if (!zoneToUse.isValid) {
-        return DateTime.invalid(UNSUPPORTED_ZONE);
-      }
-
-      var tsNow = Settings.now(),
-          offsetProvis = zoneToUse.offset(tsNow),
-          normalized = Util.normalizeObject(obj, normalizeUnit, true),
-          containsOrdinal = !Util.isUndefined(normalized.ordinal),
-          containsGregorYear = !Util.isUndefined(normalized.year),
-          containsGregorMD = !Util.isUndefined(normalized.month) || !Util.isUndefined(normalized.day),
-          containsGregor = containsGregorYear || containsGregorMD,
-          definiteWeekDef = normalized.weekYear || normalized.weekNumber,
-          loc = Locale.fromObject(obj);
-
-      // cases:
-      // just a weekday -> this week's instance of that weekday, no worries
-      // (gregorian data or ordinal) + (weekYear or weekNumber) -> error
-      // (gregorian month or day) + ordinal -> error
-      // otherwise just use weeks or ordinals or gregorian, depending on what's specified
-
-      if ((containsGregor || containsOrdinal) && definiteWeekDef) {
-        throw new ConflictingSpecificationError("Can't mix weekYear/weekNumber units with year/month/day or ordinals");
-      }
-
-      if (containsGregorMD && containsOrdinal) {
-        throw new ConflictingSpecificationError("Can't mix ordinal dates with month/day");
-      }
-
-      var useWeekData = definiteWeekDef || normalized.weekday && !containsGregor;
-
-      // configure ourselves to deal with gregorian dates or week stuff
-      var units = void 0,
-          defaultValues = void 0,
-          objNow = tsToObj(tsNow, offsetProvis);
-      if (useWeekData) {
-        units = orderedWeekUnits;
-        defaultValues = defaultWeekUnitValues;
-        objNow = Conversions.gregorianToWeek(objNow);
-      } else if (containsOrdinal) {
-        units = orderedOrdinalUnits;
-        defaultValues = defaultOrdinalUnitValues;
-        objNow = Conversions.gregorianToOrdinal(objNow);
-      } else {
-        units = orderedUnits;
-        defaultValues = defaultUnitValues;
-      }
-
-      // set default values for missing stuff
-      var foundFirst = false;
-      var _iteratorNormalCompletion2 = true;
-      var _didIteratorError2 = false;
-      var _iteratorError2 = undefined;
-
-      try {
-        for (var _iterator2 = units[Symbol.iterator](), _step2; !(_iteratorNormalCompletion2 = (_step2 = _iterator2.next()).done); _iteratorNormalCompletion2 = true) {
-          var u = _step2.value;
-
-          var v = normalized[u];
-          if (!Util.isUndefined(v)) {
-            foundFirst = true;
-          } else if (foundFirst) {
-            normalized[u] = defaultValues[u];
-          } else {
-            normalized[u] = objNow[u];
-          }
-        }
-
-        // make sure the values we have are in range
-      } catch (err) {
-        _didIteratorError2 = true;
-        _iteratorError2 = err;
-      } finally {
-        try {
-          if (!_iteratorNormalCompletion2 && _iterator2.return) {
-            _iterator2.return();
-          }
-        } finally {
-          if (_didIteratorError2) {
-            throw _iteratorError2;
-          }
-        }
-      }
-
-      var higherOrderInvalid = useWeekData ? Conversions.hasInvalidWeekData(normalized) : containsOrdinal ? Conversions.hasInvalidOrdinalData(normalized) : Conversions.hasInvalidGregorianData(normalized),
-          invalidReason = higherOrderInvalid || Conversions.hasInvalidTimeData(normalized);
-
-      if (invalidReason) {
-        return DateTime.invalid(invalidReason);
-      }
-
-      // compute the actual time
-      var gregorian = useWeekData ? Conversions.weekToGregorian(normalized) : containsOrdinal ? Conversions.ordinalToGregorian(normalized) : normalized,
-          _objToTS5 = objToTS(gregorian, offsetProvis, zoneToUse),
-          _objToTS6 = slicedToArray(_objToTS5, 2),
-          tsFinal = _objToTS6[0],
-          offsetFinal = _objToTS6[1],
-          inst = new DateTime({
-        ts: tsFinal,
-        zone: zoneToUse,
-        o: offsetFinal,
-        loc: loc
-      });
-
-      // gregorian data + weekday serves only to validate
-      if (normalized.weekday && containsGregor && obj.weekday !== inst.weekday) {
-        return DateTime.invalid('mismatched weekday');
-      }
-
-      return inst;
-    }
-
-    /**
-     * Create a DateTime from an ISO 8601 string
-     * @param {string} text - the ISO string
-     * @param {Object} opts - options to affect the creation
-     * @param {string|Zone} [opts.zone='local'] - use this zone if no offset is specified in the input string itself. Will also convert the time to this zone
-     * @param {boolean} [opts.setZone=false] - override the zone with a fixed-offset zone specified in the string itself, if it specifies one
-     * @param {string} [opts.locale='en-US'] - a locale to set on the resulting DateTime instance
-     * @param {string} opts.outputCalendar - the output calendar to set on the resulting DateTime instance
-     * @param {string} opts.numberingSystem - the numbering system to set on the resulting DateTime instance
-     * @example DateTime.fromISO('2016-05-25T09:08:34.123')
-     * @example DateTime.fromISO('2016-05-25T09:08:34.123+06:00')
-     * @example DateTime.fromISO('2016-05-25T09:08:34.123+06:00', {setZone: true})
-     * @example DateTime.fromISO('2016-05-25T09:08:34.123', {zone: 'utc')
-     * @example DateTime.fromISO('2016-W05-4')
-     * @return {DateTime}
-     */
-
-  }, {
-    key: 'fromISO',
-    value: function fromISO(text) {
-      var opts = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
-
-      var _RegexParser$parseISO = RegexParser.parseISODate(text),
-          _RegexParser$parseISO2 = slicedToArray(_RegexParser$parseISO, 2),
-          vals = _RegexParser$parseISO2[0],
-          parsedZone = _RegexParser$parseISO2[1];
-
-      return parseDataToDateTime(vals, parsedZone, opts);
-    }
-
-    /**
-     * Create a DateTime from an RFC 2822 string
-     * @param {string} text - the RFC 2822 string
-     * @param {Object} opts - options to affect the creation
-     * @param {string|Zone} [opts.zone='local'] - convert the time to this zone. Since the offset is always specified in the string itself, this has no effect on the interpretation of string, merely the zone the resulting DateTime is expressed in.
-     * @param {boolean} [opts.setZone=false] - override the zone with a fixed-offset zone specified in the string itself, if it specifies one
-     * @param {string} [opts.locale='en-US'] - a locale to set on the resulting DateTime instance
-     * @param {string} opts.outputCalendar - the output calendar to set on the resulting DateTime instance
-     * @param {string} opts.numberingSystem - the numbering system to set on the resulting DateTime instance
-     * @example DateTime.fromRFC2822('25 Nov 2016 13:23:12 GMT')
-     * @example DateTime.fromRFC2822('Tue, 25 Nov 2016 13:23:12 +0600')
-     * @example DateTime.fromRFC2822('25 Nov 2016 13:23 Z')
-     * @return {DateTime}
-     */
-
-  }, {
-    key: 'fromRFC2822',
-    value: function fromRFC2822(text) {
-      var opts = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
-
-      var _RegexParser$parseRFC = RegexParser.parseRFC2822Date(text),
-          _RegexParser$parseRFC2 = slicedToArray(_RegexParser$parseRFC, 2),
-          vals = _RegexParser$parseRFC2[0],
-          parsedZone = _RegexParser$parseRFC2[1];
-
-      return parseDataToDateTime(vals, parsedZone, opts);
-    }
-
-    /**
-     * Create a DateTime from an HTTP header date
-     * @see https://www.w3.org/Protocols/rfc2616/rfc2616-sec3.html#sec3.3.1
-     * @param {string} text - the HTTP header date
-     * @param {object} options - options to affect the creation
-     * @param {string|Zone} [options.zone='local'] - convert the time to this zone. Since HTTP dates are always in UTC, this has no effect on the interpretation of string, merely the zone the resulting DateTime is expressed in.
-     * @param {boolean} [options.setZone=false] - override the zone with the fixed-offset zone specified in the string. For HTTP dates, this is always UTC, so this option is equivalent to setting the `zone` option to 'utc', but this option is included for consistency with similar methods.
-     * @param {string} [options.locale='en-US'] - a locale to set on the resulting DateTime instance
-     * @param {string} options.outputCalendar - the output calendar to set on the resulting DateTime instance
-     * @param {string} options.numberingSystem - the numbering system to set on the resulting DateTime instance
-     * @example DateTime.fromHTTP('Sun, 06 Nov 1994 08:49:37 GMT')
-     * @example DateTime.fromHTTP('Sunday, 06-Nov-94 08:49:37 GMT')
-     * @example DateTime.fromHTTP('Sun Nov  6 08:49:37 1994')
-     * @return {DateTime}
-     */
-
-  }, {
-    key: 'fromHTTP',
-    value: function fromHTTP(text) {
-      var options = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
-
-      var _RegexParser$parseHTT = RegexParser.parseHTTPDate(text),
-          _RegexParser$parseHTT2 = slicedToArray(_RegexParser$parseHTT, 2),
-          vals = _RegexParser$parseHTT2[0],
-          parsedZone = _RegexParser$parseHTT2[1];
-
-      return parseDataToDateTime(vals, parsedZone, options);
-    }
-
-    /**
-     * Create a DateTime from an input string and format string
-     * Defaults to en-US if no locale has been specified, regardless of the system's locale
-     * @param {string} text - the string to parse
-     * @param {string} fmt - the format the string is expected to be in (see description)
-     * @param {Object} options - options to affect the creation
-     * @param {string|Zone} [options.zone='local'] - use this zone if no offset is specified in the input string itself. Will also convert the DateTime to this zone
-     * @param {boolean} [options.setZone=false] - override the zone with a zone specified in the string itself, if it specifies one
-     * @param {string} [options.locale='en-US'] - a locale string to use when parsing. Will also set the DateTime to this locale
-     * @param {string} options.numberingSystem - the numbering system to use when parsing. Will also set the resulting DateTime to this numbering system
-     * @param {string} options.outputCalendar - the output calendar to set on the resulting DateTime instance
-     * @return {DateTime}
-     */
-
-  }, {
-    key: 'fromString',
-    value: function fromString(text, fmt) {
-      var options = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : {};
-
-      if (Util.isUndefined(text) || Util.isUndefined(fmt)) {
-        throw new InvalidArgumentError('fromString requires an input string and a format');
-      }
-
-      var _options$locale = options.locale,
-          locale = _options$locale === undefined ? null : _options$locale,
-          _options$numberingSys = options.numberingSystem,
-          numberingSystem = _options$numberingSys === undefined ? null : _options$numberingSys,
-          parser = new TokenParser(Locale.fromOpts({ locale: locale, numberingSystem: numberingSystem, defaultToEN: true })),
-          _parser$parseDateTime = parser.parseDateTime(text, fmt),
-          _parser$parseDateTime2 = slicedToArray(_parser$parseDateTime, 3),
-          vals = _parser$parseDateTime2[0],
-          parsedZone = _parser$parseDateTime2[1],
-          invalidReason = _parser$parseDateTime2[2];
-
-      if (invalidReason) {
-        return DateTime.invalid(invalidReason);
-      } else {
-        return parseDataToDateTime(vals, parsedZone, options);
-      }
-    }
-
-    /**
-     * Create a DateTime from a SQL date, time, or datetime
-     * Defaults to en-US if no locale has been specified, regardless of the system's locale
-     * @param {string} text - the string to parse
-     * @param {Object} options - options to affect the creation
-     * @param {string|Zone} [options.zone='local'] - use this zone if no offset is specified in the input string itself. Will also convert the DateTime to this zone
-     * @param {boolean} [options.setZone=false] - override the zone with a zone specified in the string itself, if it specifies one
-     * @param {string} [options.locale='en-US'] - a locale string to use when parsing. Will also set the DateTime to this locale
-     * @param {string} options.numberingSystem - the numbering system to use when parsing. Will also set the resulting DateTime to this numbering system
-     * @param {string} options.outputCalendar - the output calendar to set on the resulting DateTime instance
-     * @example DateTime.fromSQL('2017-05-15')
-     * @example DateTime.fromSQL('2017-05-15 09:12:34')
-     * @example DateTime.fromSQL('2017-05-15 09:12:34.342')
-     * @example DateTime.fromSQL('2017-05-15 09:12:34.342+06:00')
-     * @example DateTime.fromSQL('2017-05-15 09:12:34.342 America/Los_Angeles')
-     * @example DateTime.fromSQL('2017-05-15 09:12:34.342 America/Los_Angeles', { setZone: true })
-     * @example DateTime.fromSQL('2017-05-15 09:12:34.342', { zone: 'America/Los_Angeles' })
-     * @example DateTime.fromSQL('09:12:34.342')
-     * @return {DateTime}
-     */
-
-  }, {
-    key: 'fromSQL',
-    value: function fromSQL(text) {
-      var options = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
-
-      var _RegexParser$parseSQL = RegexParser.parseSQL(text),
-          _RegexParser$parseSQL2 = slicedToArray(_RegexParser$parseSQL, 2),
-          vals = _RegexParser$parseSQL2[0],
-          parsedZone = _RegexParser$parseSQL2[1];
-
-      return parseDataToDateTime(vals, parsedZone, options);
-    }
-
-    /**
-     * Create an invalid DateTime.
-     * @return {DateTime}
-     */
-
-  }, {
-    key: 'invalid',
-    value: function invalid(reason) {
-      if (!reason) {
-        throw new InvalidArgumentError('need to specify a reason the DateTime is invalid');
-      }
-      if (Settings.throwOnInvalid) {
-        throw new InvalidDateTimeError(reason);
-      } else {
-        return new DateTime({ invalidReason: reason });
-      }
-    }
-  }, {
-    key: 'min',
-    value: function min() {
-      for (var _len = arguments.length, dateTimes = Array(_len), _key = 0; _key < _len; _key++) {
-        dateTimes[_key] = arguments[_key];
-      }
-
-      return Util.bestBy(dateTimes, function (i) {
-        return i.valueOf();
-      }, Math.min);
-    }
-
-    /**
-     * Return the max of several date times
-     * @param {...DateTime} dateTimes - the DateTimes from which to choose the maximum
-     * @return {DateTime} the max DateTime, or undefined if called with no argument
-     */
-
-  }, {
-    key: 'max',
-    value: function max() {
-      for (var _len2 = arguments.length, dateTimes = Array(_len2), _key2 = 0; _key2 < _len2; _key2++) {
-        dateTimes[_key2] = arguments[_key2];
-      }
-
-      return Util.bestBy(dateTimes, function (i) {
-        return i.valueOf();
-      }, Math.max);
-    }
-
-    // MISC
-
-    /**
-     * Explain how a string would be parsed by fromString()
-     * @param {string} text - the string to parse
-     * @param {string} fmt - the format the string is expected to be in (see description)
-     * @param {object} options - options taken by fromString()
-     * @return {object}
-     */
-
-  }, {
-    key: 'fromStringExplain',
-    value: function fromStringExplain(text, fmt) {
-      var options = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : {};
-
-      var parser = new TokenParser(Locale.fromOpts(options));
-      return parser.explainParse(text, fmt);
-    }
-
-    // FORMAT PRESETS
-
-    /**
-     * {@link toLocaleString} format like 10/14/1983
-     */
-
-  }, {
     key: 'DATE_SHORT',
     get: function get$$1() {
       return Formats.DATE_SHORT;
@@ -12229,7 +15788,7 @@ exports.Zone = Zone;
 exports.Settings = Settings;
 
 
-},{}],23:[function(require,module,exports){
+},{}],52:[function(require,module,exports){
 // shim for using process in browser
 var process = module.exports = {};
 
@@ -12415,7 +15974,7 @@ process.chdir = function (dir) {
 };
 process.umask = function() { return 0; };
 
-},{}],24:[function(require,module,exports){
+},{}],53:[function(require,module,exports){
 /*
 Copyright (c) 2010,2011,2012,2013,2014 Morgan Roderick http://roderick.dk
 License: MIT - http://mrgnrdrck.mit-license.org
@@ -12593,6 +16152,21 @@ https://github.com/mroderick/PubSubJS
         return token;
     };
 
+    /**
+	 *	PubSub.subscribeOnce( message, func ) -> PubSub
+	 *	- message (String): The message to subscribe to
+	 *	- func (Function): The function to call when a new message is published
+	 *	Subscribes the passed function to the passed message once
+	**/
+    PubSub.subscribeOnce = function( message, func ){
+        var token = PubSub.subscribe( message, function(){
+            // before func apply, unsubscribe message
+            PubSub.unsubscribe( token );
+            func.apply( this, arguments );
+        });
+        return PubSub;
+    };
+
     /* Public: Clears all subscriptions
 	 */
     PubSub.clearAllSubscriptions = function clearAllSubscriptions(){
@@ -12678,4008 +16252,7 @@ https://github.com/mroderick/PubSubJS
     };
 }));
 
-},{}],25:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-const CircularHistogram_1 = require("./src/CircularHistogram");
-exports.CircularHistogram = CircularHistogram_1.CircularHistogram;
-const LinearHistogram_1 = require("./src/LinearHistogram");
-exports.LinearHistogram = LinearHistogram_1.LinearHistogram;
-
-},{"./src/CircularHistogram":26,"./src/LinearHistogram":27}],26:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-const SortedArray_1 = require("./SortedArray");
-const utils_1 = require("./utils");
-class CircularHistogram {
-    // Main constructor
-    constructor(maxBins = 64, modulo = Unit.radians, bins = []) {
-        // The maximum number of bins to use to approximate the data distribution
-        this.maxBins = 64;
-        // Whether this is a weighted histogram. TODO: Not currently used.
-        this.isWeighted = true;
-        // Whether or not the histogram bins are allowed to dynamically adjust to the data.
-        this.isAdaptive = true;
-        // The total count/number of inserts. h_c = ∑_{i=1}^B m_i) (using notation from paper)
-        this.itemCount = 0;
-        // The observed range of the underlying distribution [min, max]
-        this.limits = { min: undefined, max: undefined };
-        // The angle or value at which inputs are 'wrapped'
-        this.modulo = Unit.radians;
-        this.maxBins = maxBins;
-        this.modulo = modulo;
-        this.bins = new SortedArray_1.default(bins, (a, b) => {
-            return a.center < b.center ? -1 : (a.center > b.center ? 1 : 0);
-        });
-        // Initialize properties external to bins with bin values/info
-        this.bins.forEach((b) => {
-            this.itemCount += b.count;
-            const item = this.fromRadians(b.center);
-            this.limits.min = this.limits.min !== undefined ? Math.min(this.limits.min, item) : item;
-            this.limits.max = this.limits.max !== undefined ? Math.max(this.limits.max, item) : item;
-        });
-    }
-    // Get the number of bins.
-    get binCount() {
-        return this.bins.length;
-    }
-    // Get whether the histogram has any bins.
-    get isEmpty() {
-        return this.bins.length < 1;
-    }
-    // Reset the histogram values and bins.
-    reset() {
-        this.itemCount = 0;
-        const compareFunction = this.bins.compareFunction;
-        this.bins = new SortedArray_1.default();
-        this.bins.compareFunction = compareFunction;
-        this.limits = { min: undefined, max: undefined };
-    }
-    // Get the min observed value
-    min() {
-        return this.limits.min;
-    }
-    // Get the max observed values
-    max() {
-        return this.limits.max;
-    }
-    // Get the approximate circular mean
-    mean() {
-        if (this.itemCount < 1) {
-            return undefined;
-        }
-        // Computed sum of sin and cos of angular values
-        const sum = this.bins.reduce((a, b) => {
-            return { sum: { sin: a.sum.sin + b.sum.sin, cos: a.sum.cos + b.sum.cos } };
-        }, { sum: { sin: 0, cos: 0 } });
-        const meanAngle = Math.atan2(sum.sum.sin / this.itemCount, sum.sum.cos / this.itemCount);
-        return this.fromRadians(meanAngle);
-    }
-    // Get approximate circular variance.
-    // TODO: Check if it is possible to `convert` this (i.e., does it make sense)?
-    //
-    // - References:
-    //   - Zar, J H (2010). Biostatistical analysis. Prentice Hall. equ. 26.17/18
-    variance() {
-        if (this.itemCount < 2) {
-            return undefined;
-        }
-        const length = this.resultantLength();
-        return length !== undefined ? 1 - length : undefined;
-    }
-    // Get approximate angular variance.
-    // TODO: Check if it is possible to `convert` this (i.e., does it make sense)?
-    //
-    // - References:
-    //   - Zar, J H (2010). Biostatistical analysis. Prentice Hall. equ. 26.17/18
-    angularVariance() {
-        if (this.itemCount < 2) {
-            return undefined;
-        }
-        const variance = this.variance();
-        return variance !== undefined ? 2 * variance : undefined;
-    }
-    // Get approximate circular standard deviation.
-    //
-    // Computes the circular standard deviation as defined by Mardia (1972): sqrt(-2 * ln(r)) where r is the mean
-    // resultant length of the circular data.
-    //
-    // - References:
-    //   - Mardia, K.V. (1972) Statistics of Directional Data. Academic Press, London, sec. 26.5, p. 617
-    //   - Zar, J H (2010). Biostatistical analysis. Prentice Hall. sec. 26.5, p. 617
-    standardDeviation() {
-        if (this.itemCount < 2) {
-            return undefined;
-        }
-        const length = this.resultantLength() || 0;
-        return this.fromRadians(Math.sqrt(-2.0 * Math.log(length)));
-    }
-    // Get approximate angular standard deviation.
-    // TODO: Check if it is possible to `convert` this (i.e., does it make sense)?
-    angularStandardDeviation() {
-        if (this.itemCount < 2) {
-            return undefined;
-        }
-        const angularVariance = this.angularVariance();
-        return angularVariance !== undefined ? Math.sqrt(angularVariance) : undefined;
-    }
-    // Get approximate mean resultant length (aka vector strength).
-    //
-    // Each observation is treated as a unit vector, or point on the unit circle. The resultant vector of the
-    // observations is found, and the length of the resultant vector divided by the sample size is returned.
-    //
-    // - References:
-    //   - Fisher, Nicholas I. Statistical analysis of circular data. Cambridge University Press, 1995.
-    //   - Jammalamadaka, S. Rao and SenGupta, A. (2001). Topics in Circular Statistics, Section 1.3, World Scientific
-    //     Press, Singapore.
-    //   - Berens, P. (2009). CircStat: A MATLAB Toolbox for Circular Statistics. Journal of Statistical Software,
-    //     31(10), 1 - 21. doi:http://dx.doi.org/10.18637/jss.v031.i10
-    //   - Zar, J H (2010). Biostatistical analysis. Prentice Hall.
-    resultantLength() {
-        if (this.itemCount < 1) {
-            return undefined;
-        }
-        // We compute the resultant vector length R = ||\hat{r}\\, where \hat{r} = 1 / N * \sum_i^n r_i, and
-        // r_i = (cos \alpha_i, sin \alpha_i).
-        // According to Berens (2009), the estimation of R is biased when binned data is used. This bias can be corrected
-        // for by supplying the bin spacing d as a third optional argument and computing a correction factor (Zar 1999),
-        // c = d / 2 * sin(d/2), and then setting R_c = c * R. Since we're storing a running total of sines and cosines,
-        // we don't need to do this... but it might be useful for future reference.
-        // Computed sum of sin and cos of angular values
-        const sum = this.bins.reduce((a, b) => {
-            return { sum: { sin: a.sum.sin + b.sum.sin, cos: a.sum.cos + b.sum.cos } };
-        }, { sum: { sin: 0, cos: 0 } });
-        return Math.sqrt(Math.pow(sum.sum.sin, 2) + Math.pow(sum.sum.cos, 2)) / this.itemCount;
-    }
-    shortestDistance(from, to) {
-        const halfScale = this.modulo / 2;
-        const diff = this.normalizeHalf(from - to);
-        if (diff > halfScale) {
-            return diff - this.modulo;
-        }
-        return diff;
-    }
-    // Check if an input angle is between two other angles
-    isBetween(value, start, stop, normalize = true) {
-        const angle = normalize ? this.toRadians(value) : value;
-        const lower = normalize ? this.toRadians(start) : start;
-        const upper = normalize ? this.toRadians(stop) : stop;
-        if (lower < upper) {
-            return (lower <= angle) && (angle < upper);
-        }
-        return (lower <= angle) || (angle < upper);
-    }
-    // Evaluate the approximated empirical probability density function at a given value.
-    // - Description:
-    //   See description for `density` method in LinearHistogram class, with the only difference being that we use
-    //   a mixture of von Mises distributions with relevant mean (μ), and spread parameter (κ) here instead.
-    density(value) {
-        const normalized = this.toRadians(value);
-        // For itemCount < maxBins, we treat this as a discrete (rather than continuous) distribution, returning the
-        // probability _mass_ function, rather than _density_ function.
-        if (this.itemCount <= this.maxBins) {
-            const nearest = this.nearestBin(normalized, false);
-            if ((nearest) && Math.abs(this.shortestDistance(nearest.center, normalized)) < 1e-5) {
-                return nearest.count / this.itemCount;
-            }
-            else {
-                return 0.0;
-            }
-        }
-        // TODO: Figure out why we need to take the sqrt of the maximum likelihood estimated kappa value?
-        return this.bins
-            .map((b) => {
-            return (b.count / this.itemCount) * utils_1.vonMisesDensity(normalized, b.center, Math.sqrt(b.spread));
-        })
-            .reduce((a, b) => a + b);
-    }
-    // Get the bin closest to a given input angle.
-    nearestBin(value, normalize = true) {
-        if (this.binCount < 1) {
-            return undefined;
-        }
-        const normalized = normalize ? this.toRadians(value) : value;
-        const bin = new Bin(normalized);
-        const index = this.bins.indexFor(bin);
-        const hiBin = this.bins.get(index);
-        const loBin = this.bins.get(index - 1);
-        if (Math.abs(this.shortestDistance(hiBin.center, normalized)) <
-            Math.abs(this.shortestDistance(loBin.center, normalized))) {
-            return hiBin;
-        }
-        else {
-            return loBin;
-        }
-    }
-    // Get the bin with the largest count.
-    largestBin() {
-        if (this.itemCount < 1) {
-            return undefined;
-        }
-        return this.bins.reduce((a, b) => (a.count > b.count) ? a : b, new Bin(0, -1));
-    }
-    // Get the bin with the smallest center.
-    maxBin() {
-        if (this.itemCount < 1) {
-            return undefined;
-        }
-        return this.bins.get(-1);
-    }
-    // Get the bin with the largest center.
-    minBin() {
-        if (this.itemCount < 1) {
-            return undefined;
-        }
-        return this.bins.get(0);
-    }
-    // Estimate the (fractional) number of items between two angular end-points.
-    countItems(start = 0, stop) {
-        if (this.itemCount < 1) {
-            return 0;
-        }
-        // (A variation on) Algorithm 3: Sum Procedure from Ben-Haim & Tom-Tov (2010) p 852
-        // Algorithm input requires a histogram h (self), and two points b_i and b_z such that p_1 < b_i < b_z < p_B, and
-        // returns the estimated number of points in the interval [b_i, b_z].
-        const end = stop !== undefined ? stop : this.modulo;
-        if (this.binCount < 2 || (end - start) === this.modulo) {
-            return this.itemCount;
-        }
-        const lo = this.toRadians(start);
-        const hi = this.toRadians(end);
-        if (lo === hi) {
-            return 0;
-        }
-        let count = this.bins
-            .filter((b) => this.isBetween(b.center, lo, hi, false))
-            .reduce((a, b) => a + b.count, 0);
-        if (this.itemCount <= this.maxBins) {
-            return count;
-        }
-        // Lower count is the same as in the paper, but with s subtracted from mi / 2
-        let bin = new Bin(lo); // Create 'fake' bin
-        // Line 1: Find i such that p_i < b_i < p_{i+1}
-        let index = this.bins.indexFor(bin);
-        let hiBin = this.bins.get(index);
-        let loBin = this.bins.get(index - 1);
-        // Line 2: Set s = ((m_i + m_bi) / 2) * ((b − p_i) / (p_{i+1} − p_i))
-        //         where m_bi = m_i + (m_{i+1} - m_i) / (p_{i+1} - p_i) * (b − p_i).
-        // Check for special case where hi and lo are the same. Here we just return a fraction of the count.
-        let pDiff = Math.abs(this.shortestDistance(hiBin.center, loBin.center));
-        let bDiff = Math.abs(this.shortestDistance(lo, loBin.center));
-        let mDiff = hiBin.count - loBin.count;
-        let mb = loBin.count + (mDiff / pDiff) * bDiff;
-        let s = (loBin.count + mb) / 2 * (bDiff / pDiff);
-        count += loBin.count / 2 - s;
-        bin = new Bin(hi, 1); // Create 'fake' bin
-        index = this.bins.indexFor(bin);
-        hiBin = this.bins.get(index);
-        loBin = this.bins.get(index - 1);
-        // Line 2: Set s = ((m_i + m_bi) / 2) * ((b − p_i) / (p_{i+1} − p_i))
-        //         where m_bi = m_i + (m_{i+1} - m_i) / (p_{i+1} - p_i) * (b − p_i).
-        // Check for special case where hi and lo are the same. Here we just return a fraction of the count.
-        pDiff = Math.abs(this.shortestDistance(hiBin.center, loBin.center));
-        bDiff = Math.abs(this.shortestDistance(hi, loBin.center));
-        mDiff = hiBin.count - loBin.count;
-        mb = loBin.count + (mDiff / pDiff) * bDiff;
-        s = (loBin.count + mb) / 2 * (bDiff / pDiff);
-        count += s - hiBin.count / 2;
-        return count;
-    }
-    // Convert and normalize angular values into radians in [0, 2π)
-    toRadians(angle) {
-        const result = (this.modulo === Unit.radians) ?
-            angle % this.modulo : (angle % this.modulo) / this.modulo * Unit.radians;
-        // If negative angles, shift back into [0, 2π)
-        return result < 0 ? result + Unit.radians : result;
-    }
-    // Convert radians into angular values in [0, modulo).
-    fromRadians(radian) {
-        const result = (this.modulo === Unit.radians) ?
-            radian % this.modulo : (radian % Unit.radians) / Unit.radians * this.modulo;
-        // If negative angles, shift back into [0, modulo)
-        return result < 0 ? result + this.modulo : result;
-    }
-    pushFrom(items) {
-        for (const item of items) {
-            this.push(item, 1);
-        }
-        return this;
-    }
-    // Insert a single data value into the histogram with the given count
-    //
-    // - Parameters:
-    //   - item: The input angle.
-    //   - count: The weight of the input item. This is 1 by default.
-    push(item, count = 1) {
-        // Algorithm 1: Update Procedure from Ben-Haim & Tom-Tov (2010) p 851.
-        // Algorithm input requires a histogram h (self), and a point p (item).
-        // Unlike in the paper, we allow for (positive) integer counts.
-        let normalized = item % this.modulo;
-        const min = this.limits.min;
-        const max = this.limits.max;
-        this.limits.min = min !== undefined ? Math.min(min, normalized) : normalized;
-        this.limits.max = max !== undefined ? Math.max(max, normalized) : normalized;
-        normalized = this.toRadians(item); // _Now_ we convert to radians
-        // Lines 1-3: If p = p_i for some i then m_i += 1
-        //            We ignore this step in favor of automatically merging any zero distance bin pairs in a later step
-        // Lines 4-5: Add the bin (p, 1) to the histogram, resulting in a histogram of B+1 bins h ∪ {(p, 1)}
-        //            Sort the sequence p_1, ..., p_{B+1}. In our case, bins is a sorted array, so sorting is implicit.
-        const bin = new Bin(normalized, count);
-        if (!this.isAdaptive || this.bins.includes(bin)) {
-            // Simply find the neatest bin and add this item's count/weight.
-            const nearBin = this.nearestBin(item);
-            if (nearBin !== undefined) {
-                nearBin.count += count;
-            }
-        }
-        else {
-            this.bins.push(bin);
-            // Lines 6-7: Find a point q_i that minimizes q_{i+1} - q_i. Replace the bins (q, ki), (qi+1, ki+1) with new bin.
-            this.compressBins();
-        }
-        this.itemCount += count;
-        return this;
-    }
-    // Merge/union histograms to produce a single output histogram.
-    merge(...others) {
-        // Algorithm 2: Merge Procedure from Ben-Haim & Tom-Tov (2010) p 852.
-        // Algorithm input requires two histograms (lhs and rhs) (h_1, h_2) with matching maxBins.
-        // Lines 1-2: Add all bins from h_2 to h_1 and sort the sequence
-        let max = this.limits.max;
-        let min = this.limits.min;
-        for (const other of others) {
-            const array = Array.from(this.bins).concat(Array.from(other.bins));
-            this.bins = new SortedArray_1.default(array, this.bins.compareFunction);
-            this.itemCount += other.itemCount;
-            if (other.limits.max !== undefined) {
-                max = max !== undefined ? Math.max(max, other.limits.max) : other.limits.max;
-            }
-            if (other.limits.min !== undefined) {
-                min = min !== undefined ? Math.min(min, other.limits.min) : other.limits.min;
-            }
-        }
-        // Lines 3-6: Find a point q_i that minimizes q_i+1 − q_i.
-        // Replace the bins (q_i, k_i), (q_i+1, k_i+1) by the bin:
-        // (q_i*k_i + q_{i+1}*k_{i+1} / k_i + K_{i+1)}, k_i + k_{i+1})
-        this.compressBins();
-        this.limits = { min, max };
-        // Return a histogram with B bins that represents the set S_1 ∪ S_2, where
-        // S_1 and S_2 are the sets represented by h_1 and h_2, respectively.
-        return this;
-    }
-    combineBins(index) {
-        // Algorithm 1: Update Procedure from Ben-Haim & Tom-Tov (2010) p 851
-        // Line 7: Replace bins...
-        const a = this.bins.get(index); // (q_{i+1}, k_{i+1})
-        const b = this.bins.get(index - 1); // (q_i, k_i)
-        // ... by the bin (q_i*k_i + q_{i+1}*k_{i+1} / k_i + K_{i+1)}, k_i + k_{i+1}).
-        const newBin = new Bin(0);
-        newBin.sum = { sin: a.sum.sin + b.sum.sin, cos: a.sum.cos + b.sum.cos };
-        newBin.count = a.count + b.count;
-        return newBin;
-    }
-    // Reduce number of bins to maxBins, merging nearby bins are necessary.
-    compressBins() {
-        // Algorithm 1: Update Procedure from Ben-Haim & Tom-Tov (2010) p 851
-        while (this.binCount > this.maxBins) {
-            // Since binCount is greater than maxBins, we know we have at least 1 valid bin
-            let maxDist = Infinity;
-            let maxIndex = 0;
-            // Line 6: Find a point q_i that minimizes q_{i+1} - q_i.
-            for (let upperIndex = 0; upperIndex < this.bins.length; upperIndex++) {
-                const currentDist = Math.abs(this.shortestDistance(this.bins.get(upperIndex).center, this.bins.get(upperIndex - 1).center));
-                if (currentDist < maxDist) {
-                    maxDist = currentDist;
-                    maxIndex = upperIndex;
-                }
-            }
-            // Line 7: Replace the bins (q_i, k_i), (q_{i+1}, k_{i+1}) by the bin:
-            //         (q_i*k_i + q_{i+1}*k_{i+1} / k_i + K_{i+1)}, k_i + k_{i+1}).
-            const newBin = this.combineBins(maxIndex);
-            this.bins.set(maxIndex - 1, newBin);
-            this.bins.remove(maxIndex);
-        }
-        return;
-    }
-    // Normalize an arbitrary angle to the interval [-modulo / 2, modulo / 2)
-    normalizeHalf(angle) {
-        const halfScale = this.modulo / 2;
-        const result = (angle + halfScale) % this.modulo - halfScale;
-        return result < 0 ? result + this.modulo : result;
-    }
-}
-exports.CircularHistogram = CircularHistogram;
-(function (CircularHistogram) {
-    class Bin {
-        // Main constructor.
-        constructor(center, count = 1) {
-            // Total count of items contains within the bin.
-            this.count = 0;
-            // Internal quantities needed to tracking center and kappa.
-            this.sum = { sin: 0, cos: 0 };
-            this.sum = { sin: Math.sin(center), cos: Math.cos(center) };
-            this.count = count;
-        }
-        // Mean center of the bin.
-        get center() {
-            const mean = Math.atan2(this.sum.sin, this.sum.cos);
-            return mean < 0 ? mean + Unit.radians : mean;
-        }
-        // Maximum likelihood estimate of the kappa concentration parameter of the bin.
-        get spread() {
-            const length = Math.sqrt(Math.pow(this.sum.sin, 2) + Math.pow(this.sum.cos, 2)) / this.count;
-            return utils_1.Bessel.inverseRatio(length) || 0;
-        }
-    }
-    CircularHistogram.Bin = Bin;
-    let Unit;
-    (function (Unit) {
-        Unit[Unit["radians"] = 2 * Math.PI] = "radians";
-        Unit[Unit["degrees"] = 360] = "degrees";
-        Unit[Unit["secondsOfDay"] = 86400] = "secondsOfDay";
-        Unit[Unit["minutesOfDay"] = 1440] = "minutesOfDay";
-        Unit[Unit["hoursOfDay"] = 24] = "hoursOfDay";
-        Unit[Unit["daysOfWeek"] = 7] = "daysOfWeek";
-        Unit[Unit["daysOfYear"] = 365] = "daysOfYear";
-        Unit[Unit["monthsOfYear"] = 12] = "monthsOfYear";
-    })(Unit = CircularHistogram.Unit || (CircularHistogram.Unit = {}));
-})(CircularHistogram = exports.CircularHistogram || (exports.CircularHistogram = {}));
-var Bin = CircularHistogram.Bin;
-var Unit = CircularHistogram.Unit;
-
-},{"./SortedArray":28,"./utils":29}],27:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-const SortedArray_1 = require("./SortedArray");
-const utils_1 = require("./utils");
-class LinearHistogram {
-    // Main constructor
-    constructor(maxBins = 64, bins = []) {
-        // The maximum number of bins to use to approximate the data distribution
-        this.maxBins = 64;
-        // Whether this is a weighted histogram. TODO: Not currently used.
-        this.isWeighted = false;
-        // Whether or not the histogram bins are allowed to dynamically adjust to the data.
-        this.isAdaptive = true;
-        // The total count/number of inserts. h_c = ∑_{i=1}^B m_i) (using notation from paper)
-        this.itemCount = 0;
-        // The observed range of the underlying distribution [min, max]
-        this.limits = { min: undefined, max: undefined };
-        this.maxBins = maxBins;
-        this.bins = new SortedArray_1.default(bins, (a, b) => {
-            return a.center < b.center ? -1 : (a.center > b.center ? 1 : 0);
-        });
-        // Initialize properties external to bins with bin values/info
-        this.bins.forEach((b) => {
-            this.itemCount += b.count;
-            this.limits.min = this.limits.min !== undefined ? Math.min(this.limits.min, b.center) : b.center;
-            this.limits.max = this.limits.max !== undefined ? Math.max(this.limits.max, b.center) : b.center;
-        });
-    }
-    // Compute the (possibly weighted) difference between two bin means.
-    // - Parameters:
-    //   - a A histogram bin.
-    //   - b A histogram bin.
-    //   - weighted Whether to use gap weighting when comparing means.
-    // - Returns: The (possibly weighted) difference between bin means.
-    static diffBins(a, b, useWeight = false) {
-        // Part of Step 6 in Algorithm 1 from Ben-Haim & Tom-Tov (2010) p. 851
-        let diff = Math.pow(b.center - a.center, 2);
-        if (useWeight) {
-            diff *= Math.log(Math.E + Math.min(a.count, b.count));
-        }
-        return diff;
-    }
-    static combineBins(a, b) {
-        // Algorithm 1: Update Procedure from Ben-Haim & Tom-Tov (2010) p 851
-        // Line 7: Replace bins...
-        const newBin = new Bin();
-        newBin.sum = a.sum + b.sum;
-        newBin.count = a.count + b.count;
-        // ... by the bin (q_i*k_i + q_{i+1}*k_{i+1} / k_i + K_{i+1)}, k_i + k_{i+1}).
-        const variance = Math.pow(a.center - b.center, 2) * a.count * b.count / (newBin.count);
-        newBin.spread = a.spread + b.spread + variance;
-        return newBin;
-    }
-    // Get the number of bins.
-    get binCount() {
-        return this.bins.length;
-    }
-    // Get whether the histogram has any bins.
-    get isEmpty() {
-        return this.bins.length < 1;
-    }
-    // Reset the histogram values and bins.
-    reset() {
-        this.itemCount = 0;
-        const compareFunction = this.bins.compareFunction;
-        this.bins = new SortedArray_1.default();
-        this.bins.compareFunction = compareFunction;
-        this.limits = { min: undefined, max: undefined };
-    }
-    // Get the min observed value.
-    min() {
-        return this.limits.min;
-    }
-    // Get the max observed value.
-    max() {
-        return this.limits.max;
-    }
-    // Get the approximate mean.
-    mean() {
-        if (this.itemCount < 1) {
-            return undefined;
-        }
-        return this.bins.reduce((a, b) => a + b.sum, 0) / this.itemCount;
-    }
-    // Get approximate variance.
-    variance() {
-        if (this.itemCount < 2) {
-            return undefined;
-        }
-        // TODO: We _could_ do this in one pass... but this is easier
-        const mean = this.mean();
-        if (mean !== undefined) {
-            return this.bins.reduce((total, b) => Math.pow(b.center - mean, 2) * b.count + total, 0) / this.itemCount;
-        }
-        return undefined;
-    }
-    // Get approximate standard deviation.
-    standardDeviation() {
-        const variance = this.variance();
-        return variance !== undefined ? Math.sqrt(variance) : undefined;
-    }
-    // Compute an approximate (binned) sample skewness value.
-    sampleSkewness() {
-        if (this.itemCount < 3) {
-            return undefined;
-        }
-        const mean = this.mean();
-        if (mean !== undefined) {
-            const n = this.itemCount;
-            let cubed = 0;
-            let squared = 0;
-            this.bins.forEach((b) => {
-                const diff = b.center - mean;
-                cubed += Math.pow(diff, 3) * b.count;
-                squared += Math.pow(diff, 2) * b.count;
-            });
-            const std = Math.sqrt(squared / (n - 1));
-            const cubedStd = Math.pow(std, 3);
-            return n * cubed / ((n - 1) * (n - 2) * cubedStd);
-        }
-        return undefined;
-    }
-    // Compute an approximate (binned) sample kurtosis value.
-    // Note: This is quite unstable, but provides a decent approximation to excess kurtosis
-    sampleKurtosis() {
-        if (this.itemCount < 4) {
-            return undefined;
-        }
-        const mean = this.mean();
-        if (mean !== undefined) {
-            const n = this.itemCount;
-            let second = 0;
-            let fourth = 0;
-            this.bins.forEach((b) => {
-                const diff = b.center - mean;
-                second += Math.pow(diff, 2) * b.count;
-                fourth += Math.pow(diff, 4) * b.count;
-            });
-            return (n - 1) / ((n - 2) * (n - 3)) * (n * (n + 1) * fourth / Math.pow(second, 2) - 3 * (n - 1));
-        }
-        return undefined;
-    }
-    // Evaluate the approximated empirical probability density function at a given value.
-    // - Description:
-    //   We assume that our underlying density function can be approximated using a Gaussian mixture model. A Gaussian
-    //   mixture model is parameterized by two types of values, the mixture _component weights_ and the component _means_
-    //   and _variances/covariances_. For a Gaussian mixture model with K components, the kth component has a mean of
-    //   μ_k and variance of σ^2_k for the univariate case and a mean of Μ_k and covariance matrix of Σ_k for the
-    //   multivariate case. The mixture component weights are defined as Φ_k for component C_k, with the constraint that
-    //   Σ_{i=1}^K Φ_i = 1 so that the total probability distribution normalizes to 1. If the component weights aren't
-    //   learned, they can be viewed as an a-priori distribution over components such that P(x generated by C_k) = Φ_k.
-    //   If they are instead learned (as in our case), they are the a-posteriori estimates of the component probabilities
-    //   given the data. Our one dimensional model is of the form (in LaTeX notation):
-    //   \begin{align}
-    //                                   p(x) &= \sum_{i=1}^K\phi_i \mathcal{N}(x \;|\; \mu_i, \sigma_i)\\
-    //   \mathcal{N}(x \;|\; \mu_i, \sigma_i) &= \frac{1}{\sigma_i\sqrt{2\pi}} \exp(-\frac{(x-\mu_i)^2}{2\sigma_i^2})\\
-    //                     \sum_{i=1}^K\phi_i &= 1
-    //   \end{align}
-    //   Since we have learned the means, variances, and counts (weights) of multiple bins that approximate the
-    //   underlying distribution, we effectively have all we need to compute our mixture model. Then, for a given input
-    //   `value`, we simply take the sum of the Gaussian density estimates for that value at each bin mean (`center`),
-    //    using the bin's variance estimate (`spread`), weighted by the bin's `count`.
-    // - Reference: https://brilliant.org/wiki/gaussian-mixture-model/
-    density(value) {
-        // For itemCount < maxBins, we treat this as a discrete (rather than continuous) distribution, returning the
-        // probability _mass_ function, rather than _density_ function.
-        if (this.itemCount <= this.maxBins) {
-            const nearest = this.nearestBin(value);
-            if ((nearest) && Math.abs(LinearHistogram.diffBins(nearest, new Bin(value))) < 1e-5) {
-                return nearest.count / this.itemCount;
-            }
-            else {
-                return 0.0;
-            }
-        }
-        return this.bins
-            .filter((a) => a.count > 1 || a.center === value)
-            .map((b) => (b.count / this.itemCount) * utils_1.gaussianDensity(value, b.center, Math.sqrt(b.spread)))
-            .reduce((a, b) => a + b);
-    }
-    median() {
-        if (this.itemCount > this.maxBins) {
-            return this.quantile(0.5);
-        }
-        // Return the 'exact' median when possible
-        const index = Math.floor(this.binCount / 2);
-        const middle = this.bins.get(index);
-        if (this.binCount % 2 === 0) {
-            return LinearHistogram.combineBins(middle, this.bins.get(index - 1)).center;
-        }
-        else {
-            return middle.center;
-        }
-    }
-    quantile(p) {
-        // (A variation on) Algorithm 4: Uniform Procedure from Ben-Haim & Tom-Tov (2010) p 853
-        // Algorithm input requires a Histogram h, and a quantile/percentage p
-        // For percentage p {0, ..., 1}, return a number u with the property that the number of points <= u is:
-        // p * ∑_{i=1}^B m_i (total count of points in histogram)
-        if (this.itemCount < 1 || this.binCount === 0) {
-            return undefined;
-        }
-        if (p <= 0) {
-            return this.min();
-        }
-        else if (p >= 1) {
-            return this.max();
-        }
-        // Step 2: Set s = j/B ∑_{i=1}^B m_i (or in our case, p * ∑_{i=1}^B m_i)
-        const s = this.itemCount * p;
-        // Step 3: Find i such that sum([−∞, p_i ]) < s < sum([−∞, p_i+1 ]).
-        // In other words, find bins that bracket s and interpolate s's cumulative
-        // sum from their cumulative sums's.
-        let loBin = this.minBin();
-        if (!loBin) {
-            return undefined;
-        }
-        let cumn = 0;
-        let lowerCumn = 0;
-        let index = -1;
-        while (lowerCumn <= s) {
-            loBin = this.bins.get(index++);
-            lowerCumn = cumn + loBin.count / 2;
-            cumn += loBin.count;
-        }
-        const hiBin = index === this.bins.length ? this.bins.get(index - 1) : this.bins.get(index);
-        const upperCumn = cumn + hiBin.count / 2;
-        // Step 4: Set d to be the difference between s and sum([−∞, p_i]).
-        const d = (lowerCumn - s);
-        // Step 5
-        // Search for u_j such that
-        // d = ((m_i + m_{uj}) / 2) * ((u_j − p_i) / p_{i+1} - p_i)
-        // where
-        // m_{uj} = m_i + ((m_{i+1} − m_i) / (p_{i+1} - p_i))* (u_j − p_i).
-        const a = hiBin.count - loBin.count; // a = m_{i+1} − m_i
-        let z = 0;
-        // NOTE: Unlike in the paper, we handle some edge cases where a == 0,
-        // and/or we can do a simpler interpolation...
-        if (a === 0) {
-            const b = upperCumn - lowerCumn;
-            if (b !== 0) {
-                z = (s - lowerCumn) / b;
-            } // Otherwise, stick with z = 0 (i.e., no interpolation)
-        }
-        else {
-            // substituting z = (u_j − p_i) / (p_{i+1} − p_i)
-            // we obtain a quadratic equation a * z^2 + b* z + c = 0, with...
-            // a as above, and...
-            const b = 2 * loBin.count; // b = 2_m
-            const c = 2 * d; // c = -2_d
-            // z = -b + √(b^2 - 4ac) / 2a
-            z = (-b + Math.sqrt(b * b - 4 * a * c)) / (2 * a);
-        }
-        // Hence set u_j = p_i + (p_{i+1} − p_i)* z, where z is above...
-        return loBin.center + (hiBin.center - loBin.center) * z;
-    }
-    // Get the bin closest to a given input angle.
-    nearestBin(value) {
-        if (this.binCount < 1) {
-            return undefined;
-        }
-        const bin = new Bin(value);
-        const index = this.bins.indexFor(bin);
-        const hiBin = this.bins.get(index);
-        if (index === 0) {
-            return hiBin;
-        }
-        const loBin = this.bins.get(index - 1);
-        if (index === this.bins.length) {
-            return loBin;
-        }
-        if (Math.abs(LinearHistogram.diffBins(hiBin, bin)) < Math.abs(LinearHistogram.diffBins(loBin, bin))) {
-            return hiBin;
-        }
-        else {
-            return loBin;
-        }
-    }
-    // Get the bin with the largest count.
-    largestBin() {
-        if (this.itemCount < 1) {
-            return undefined;
-        }
-        return this.bins.reduce((a, b) => (a.count > b.count) ? a : b, new Bin(0, -1));
-    }
-    // Get the bin with the smallest center.
-    maxBin() {
-        if (this.itemCount < 1) {
-            return undefined;
-        }
-        return this.bins.get(-1);
-    }
-    // Get the bin with the largest center.
-    minBin() {
-        if (this.itemCount < 1) {
-            return undefined;
-        }
-        return this.bins.get(0);
-    }
-    // Estimate the (fractional) number of items between two angular end-points.
-    countItems(start, stop) {
-        if (this.itemCount < 1) {
-            return 0;
-        }
-        // (A variation on) Algorithm 3: Sum Procedure from Ben-Haim & Tom-Tov (2010) p 852
-        // Algorithm input requires a histogram h (self), and two points b_i and b_z such that p_1 < b_i < b_z < p_B, and
-        // returns the estimated number of points in the interval [b_i, b_z].
-        const max = this.max();
-        const end = stop !== undefined ? stop : (max !== undefined ? max : start);
-        const lower = start < end ? start : end;
-        const upper = end > lower ? end : start;
-        if (this.binCount < 2) {
-            return this.itemCount;
-        }
-        return this.cumulativeCount(upper) - this.cumulativeCount(lower);
-    }
-    cumulativeCount(stop) {
-        if (this.itemCount < 1) {
-            return 0;
-        }
-        // (A variation on) Algorithm 3: Sum Procedure from Ben-Haim & Tom-Tov (2010) p 852
-        // Algorithm input requires a histogram h (self), and a point b such that p < b < p_B, and
-        // returns the estimated number of points in the interval (-∞, b].
-        // Short-circuit for basic queries
-        const max = this.max();
-        const min = this.min();
-        if (stop >= (max !== undefined ? max : -Infinity)) {
-            return this.itemCount;
-        }
-        else if (stop <= (min !== undefined ? min : +Infinity)) {
-            return 0;
-        }
-        // Steps 3-6: s = ∑_{j=i-1}^0 m_j + m_i/2
-        const count = this.bins
-            .filter((b) => b.center <= stop)
-            .reduce((a, b) => a + b.count, 0);
-        if (this.itemCount <= this.maxBins) {
-            return count;
-        }
-        // Step 1: Find i such that p_i < b < p_{i+1}
-        const bin = new Bin(stop); // Create 'fake' bin
-        const index = this.bins.indexFor(bin);
-        const hiBin = index === this.bins.length ? this.bins.get(index - 1) : this.bins.get(index);
-        if (hiBin.center === stop) {
-            return count;
-        }
-        const loBin = index === 0 ? this.bins.get(index) : this.bins.get(index - 1);
-        // Step 2: Set s = ((m_i + m_b) / 2) * ((b − p_i) / (p_{i+1} − p_i))
-        // where m_b = m_i + (m_{i+1} - m_i) / (p_{i+1} - p_i) * (b − p_i).
-        const pDiff = hiBin.center - loBin.center;
-        const bDiff = stop - loBin.center;
-        // TODO: I don't think this is possible given how we compute the index
-        // if (bDiff === 0) {
-        //   return count - loBin.count / 2
-        // }
-        const mDiff = hiBin.count - loBin.count;
-        const mb = loBin.count + (mDiff / pDiff) * bDiff;
-        const s = (loBin === this.minBin()) ? loBin.count / 2 : (count - loBin.count);
-        return s + ((loBin.count + mb) / 2) * (bDiff / pDiff);
-    }
-    pushFrom(items) {
-        for (const item of items) {
-            this.push(item, 1);
-        }
-        return this;
-    }
-    // Insert a single data value into the histogram with the given count
-    //
-    // - Parameters:
-    //   - item: The input angle.
-    //   - count: The weight of the input item. This is 1 by default.
-    push(item, count = 1) {
-        // Algorithm 1: Update Procedure from Ben-Haim & Tom-Tov (2010) p 851.
-        // Algorithm input requires a histogram h (self), and a point p (item).
-        // Unlike in the paper, we allow for (positive) integer counts.
-        const min = this.limits.min;
-        const max = this.limits.max;
-        this.limits.min = min !== undefined ? Math.min(min, item) : item;
-        this.limits.max = max !== undefined ? Math.max(max, item) : item;
-        // Lines 1-3: If p = p_i for some i then m_i += 1
-        //            We ignore this step in favor of automatically merging any zero distance bin pairs in a later step
-        // Lines 4-5: Add the bin (p, 1) to the histogram, resulting in a histogram of B+1 bins h ∪ {(p, 1)}
-        //            Sort the sequence p_1, ..., p_{B+1}. In our case, bins is a sorted array, so sorting is implicit.
-        const bin = new Bin(item, count);
-        if (!this.isAdaptive || this.bins.includes(bin)) {
-            // Simply find the neatest bin and add this item's count/weight.
-            const nearBin = this.nearestBin(item);
-            if (nearBin !== undefined) {
-                nearBin.count += count;
-                nearBin.sum += item;
-            }
-        }
-        else {
-            this.bins.push(bin);
-            // Lines 6-7: Find a point q_i that minimizes q_{i+1} - q_i. Replace the bins (q, ki), (qi+1, ki+1) with new bin.
-            this.compressBins();
-        }
-        this.itemCount += count;
-        return this;
-    }
-    // Merge/union histograms to produce a single output histogram.
-    merge(...others) {
-        // Algorithm 2: Merge Procedure from Ben-Haim & Tom-Tov (2010) p 852.
-        // Algorithm input requires two histograms (lhs and rhs) (h_1, h_2) with matching maxBins.
-        // Lines 1-2: Add all bins from h_2 to h_1 and sort the sequence
-        let max = this.limits.max;
-        let min = this.limits.min;
-        for (const other of others) {
-            const array = Array.from(this.bins).concat(Array.from(other.bins));
-            this.bins = new SortedArray_1.default(array, this.bins.compareFunction);
-            this.itemCount += other.itemCount;
-            if (other.limits.max !== undefined) {
-                max = max !== undefined ? Math.max(max, other.limits.max) : other.limits.max;
-            }
-            if (other.limits.min !== undefined) {
-                min = min !== undefined ? Math.min(min, other.limits.min) : other.limits.min;
-            }
-        }
-        // Lines 3-6: Find a point q_i that minimizes q_i+1 − q_i.
-        // Replace the bins (q_i, k_i), (q_i+1, k_i+1) by the bin:
-        // (q_i*k_i + q_{i+1}*k_{i+1} / k_i + K_{i+1)}, k_i + k_{i+1})
-        this.compressBins();
-        this.limits = { min, max };
-        // Return a histogram with B bins that represents the set S_1 ∪ S_2, where
-        // S_1 and S_2 are the sets represented by h_1 and h_2, respectively.
-        return this;
-    }
-    // Reduce number of bins to maxBins, merging nearby bins are necessary.
-    compressBins() {
-        // Algorithm 1: Update Procedure from Ben-Haim & Tom-Tov (2010) p 851
-        while (this.binCount > this.maxBins) {
-            // Since binCount is greater than maxBins, we know we have at least 1 valid bin
-            let maxDist = Infinity;
-            let maxIndex = 0;
-            const iterator = this.bins.entries();
-            let lower = iterator.next().value;
-            // Line 6: Find a point q_i that minimizes q_{i+1} - q_i.
-            for (const upper of iterator) {
-                const currentDist = Math.abs(LinearHistogram.diffBins(upper[1], lower[1], this.isWeighted));
-                if (currentDist < maxDist) {
-                    maxDist = currentDist;
-                    maxIndex = upper[0];
-                }
-                lower = upper;
-            }
-            // Line 7: Replace the bins (q_i, k_i), (q_{i+1}, k_{i+1}) by the bin:
-            //         (q_i*k_i + q_{i+1}*k_{i+1} / k_i + K_{i+1)}, k_i + k_{i+1}).
-            const newBin = LinearHistogram.combineBins(this.bins.get(maxIndex), this.bins.get(maxIndex - 1));
-            // Careful with order of operations here, we _have_ to remove the higher bin first
-            this.bins.set(maxIndex - 1, newBin);
-            this.bins.remove(maxIndex);
-        }
-        return;
-    }
-}
-exports.LinearHistogram = LinearHistogram;
-(function (LinearHistogram) {
-    class Bin {
-        // Main constructor.
-        constructor(center = NaN, count = 1) {
-            // The total sum of squared deviations from the mean.
-            // This is essentially a recursive residual metric, and is not _really_ an approximation.
-            this.spread = 0;
-            // Total count of items contains within the bin.
-            this.count = 0;
-            // Internal sum needed for tracking center and sigma.
-            this.sum = 0;
-            this.sum = center * count;
-            this.count = count;
-        }
-        // Mean center of the bin.
-        get center() {
-            return this.sum / this.count;
-        }
-    }
-    LinearHistogram.Bin = Bin;
-})(LinearHistogram = exports.LinearHistogram || (exports.LinearHistogram = {}));
-var Bin = LinearHistogram.Bin;
-
-},{"./SortedArray":28,"./utils":29}],28:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-class SortedArray {
-    constructor(array = [], compareFunction = SortedArray.defaultCompare, sorted = false) {
-        this.compareFunction = SortedArray.defaultCompare;
-        this.data = array;
-        if (!sorted) {
-            this.data.sort(compareFunction);
-        }
-        this.compareFunction = compareFunction;
-    }
-    static defaultCompare(a, b) {
-        return a < b ? -1 : (a > b ? 1 : 0);
-    }
-    get length() {
-        return this.data.length;
-    }
-    get(index) {
-        return this.data[this.wrapIndex(index)];
-    }
-    set(index, value) {
-        this.data[this.wrapIndex(index)] = value;
-    }
-    // public slice(begin?: number, end?: number): SortedArray<T> {
-    //   return new SortedArray(this.data.slice(begin ? begin : 0, end ? end : this.data.length), this.compareFunction)
-    // }
-    [Symbol.iterator]() {
-        return this.data[Symbol.iterator]();
-    }
-    entries() {
-        return this.data.entries();
-    }
-    // public values(): IterableIterator<T> {
-    //   return this.data.values()
-    // }
-    //
-    // public keys(): IterableIterator<number> {
-    //   return this.data.keys()
-    // }
-    reduce(callback, initialValue) {
-        if (initialValue !== undefined) {
-            return this.data.reduce(callback, initialValue);
-        }
-        else {
-            return this.data.reduce(callback);
-        }
-    }
-    map(callback, thisArg) {
-        return this.data.map(callback, thisArg);
-    }
-    forEach(callback, thisArg) {
-        return this.data.forEach(callback, thisArg);
-    }
-    filter(callback, thisArg) {
-        return new SortedArray(this.data.filter(callback, thisArg), this.compareFunction, true);
-    }
-    remove(index) {
-        const result = this.data.splice(index, 1);
-        this.data.sort(this.compareFunction);
-        return result[0];
-    }
-    indexFor(item) {
-        if (this.length < 1) {
-            return this.length;
-        }
-        let left = 0;
-        let right = this.length - 1;
-        while (left <= right) {
-            const mid = left + Math.floor((right - left) / 2);
-            const candidate = this.data[mid];
-            const c = this.compareFunction(candidate, item);
-            if (c < 0) {
-                left = mid + 1;
-            }
-            else if (c > 0) {
-                right = mid - 1;
-            }
-            else {
-                return mid;
-            }
-        }
-        return left; // Not found, return insertion index
-    }
-    push(item) {
-        let top = this.data.push(item) - 1;
-        while (top) {
-            if (this.compareFunction(item, this.data[top - 1]) > 0) {
-                break;
-            }
-            this.data[top] = this.data[top - 1];
-            this.data[top - 1] = item;
-            top--;
-        }
-        return this.length;
-    }
-    includes(searchElement) {
-        return this.equalTo(searchElement) > -1;
-    }
-    equalTo(item) {
-        const i = this.indexFor(item);
-        if (this.data[i]) {
-            return this.compareFunction(this.data[i], item) === 0 ? i : -1;
-        }
-        return -1;
-    }
-    wrapIndex(index, wrap = true) {
-        if (wrap) {
-            if (index < 0) {
-                return this.wrapIndex(this.length + index, true);
-            }
-            else if (index >= this.length && this.length !== 0) {
-                return this.wrapIndex(index - this.length, true);
-            }
-        }
-        return index;
-    }
-}
-exports.default = SortedArray;
-
-},{}],29:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-// A namespace with lower level functions for computing Bessel functions
-var Bessel;
-(function (Bessel) {
-    // Modified Bessel function (I_0(x)) of the first kind of order 0
-    function I0(x, exponential = true) {
-        // The Bessel methods here use an approximating polynomial and evaluate it using Horner's method
-        function horner(array, value) {
-            return array.reduce((a, b) => value * a + b);
-        }
-        const b0_a = [1.0, 3.5156229, 3.0899424, 1.2067492, 0.2659732, 0.360768e-1, 0.45813e-2].reverse();
-        const b0_b = [0.39894228, 0.1328592e-1, 0.225319e-2, -0.157565e-2, 0.916281e-2,
-            -0.2057706e-1, 0.2635537e-1, -0.1647633e-1, 0.392377e-2].reverse();
-        if (x <= 3.75) {
-            return (exponential ? Math.exp(-x) : 1.0) * horner(b0_a, x * x / (3.75 * 3.75));
-        }
-        else if (x >= 710) {
-            return 1.0 / Math.sqrt(2.0 * Math.PI * x);
-        }
-        else {
-            const value = Math.exp(Math.abs(x)) / Math.sqrt(Math.abs(x)) * horner(b0_b, 3.75 / Math.abs(x));
-            return (exponential ? Math.exp(-x) : 1.0) * value;
-        }
-    }
-    Bessel.I0 = I0;
-    // Inverse function of the ratio of the first and zeroth order Bessel functions of the first kind.
-    // Used to compute approximation to ML estimate of concentration parameter (kappa) of von Mises distribution.
-    // TODO: Replace with version with more liberal license?
-    function inverseRatio(x) {
-        if (x === undefined) {
-            return x;
-        }
-        if (x < 0 || x > 1) {
-            throw Error("x must be in the interval between 0 and 1.");
-        }
-        if (x < 0.53) {
-            return 2.0 * x + Math.pow(x, 3) + (5.0 * Math.pow(x, 5)) / 6.0;
-        }
-        else if (x < 0.85) {
-            return -0.4 + 1.39 * x + 0.43 / (1.0 - x);
-        }
-        else {
-            return 1.0 / (Math.pow(x, 3) - 4.0 * Math.pow(x, 2) + 3.0 * x);
-        }
-    }
-    Bessel.inverseRatio = inverseRatio;
-})(Bessel = exports.Bessel || (exports.Bessel = {}));
-function vonMisesDensity(x, mu, kappa, scale = 1.0) {
-    if (kappa === 0) {
-        return scale / (2 * Math.PI);
-    }
-    else if (kappa < 1e5) {
-        return scale / (2.0 * Math.PI * Bessel.I0(kappa, true)) * Math.pow(Math.exp(Math.cos(x - mu) - 1), kappa);
-    }
-    return ((x - mu) % (2.0 * Math.PI)) === 0 ? Infinity : 0;
-}
-exports.vonMisesDensity = vonMisesDensity;
-function gaussianDensity(x, mu, sigma) {
-    if (2 * sigma === 0) {
-        return Infinity;
-    }
-    const exponent = -Math.pow(x - mu, 2) / (2 * sigma);
-    const raised = Math.exp(exponent);
-    const reciprocal = 1 / Math.sqrt(2 * Math.PI * sigma);
-    return reciprocal * raised;
-}
-exports.gaussianDensity = gaussianDensity;
-// export function welchTest(a: HistogramBin, b: HistogramBin): {stat: number, prob: number} {
-//   const t = (a.center - b.center) / Math.sqrt((a.spread / a.count) + (b.spread / b.count))
-//   const lhs = Math.pow(a.spread, 2) / (Math.pow(a.count, 2) * (a.count - 1))
-//   const rhs = Math.pow(b.spread, 2) / (Math.pow(b.count, 2) * (b.count - 1))
-//   const nu = Math.pow((a.spread / a.count) + (b.spread / b.count), 2) / (lhs + rhs)
-//
-//   return {stat: t, prob: _subtprob(nu, Math.abs(t)) * 2}
-//
-// }
-//
-// function _subtprob($n: number, $x: number): number {
-//   let $a: number
-//   let $b: number
-//   const $w = Math.atan2($x / Math.sqrt($n), 1)
-//   const $z = Math.pow(Math.cos($w), 2)
-//   let $y = 1
-//   for (let $i = $n - 2; $i >= 2; $i -= 2) {
-//     $y = 1 + ($i - 1) / $i * $z * $y
-//   }
-//   if ($n % 2 === 0) {
-//     $a = Math.sin($w) / 2
-//     $b = 0.5
-//   } else {
-//     $a = ($n === 1) ? 0 : Math.sin($w) * Math.cos($w) / Math.PI
-//     $b = 0.5 + $w / Math.PI
-//   }
-//   return Math.max(0, 1 - $b - $a * $y)
-// }
-
-},{}],30:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-var Cycle_1 = require("./src/Cycle");
-exports.Cycle = Cycle_1.Cycle;
-var Cycles = require("./src/Cycles");
-exports.Cycles = Cycles;
-
-},{"./src/Cycle":31,"./src/Cycles":32}],31:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-var uuid = require("uuid");
-var luxon_1 = require("luxon");
-var CycleAdditionStatus;
-(function (CycleAdditionStatus) {
-    CycleAdditionStatus[CycleAdditionStatus["success"] = 0] = "success";
-    CycleAdditionStatus[CycleAdditionStatus["broken"] = 1] = "broken";
-    CycleAdditionStatus[CycleAdditionStatus["complete"] = 2] = "complete";
-})(CycleAdditionStatus = exports.CycleAdditionStatus || (exports.CycleAdditionStatus = {}));
-var Cycle = /** @class */ (function () {
-    function Cycle(state, timestamp, initialAssociation) {
-        this.initialAssociation = initialAssociation;
-        this.id = uuid();
-        this.observations = 1;
-        this.ends = [];
-        this.starts = [];
-        this.states = [state];
-        this.timestamp = timestamp;
-        this.hash = this.getHash();
-    }
-    Cycle.prototype.addState = function (from, to, fromEnd, toStart) {
-        if (this.finalState() === from) {
-            var endOffset = this.ends.length === 0 ? 0 : this.ends[this.ends.length - 1];
-            this.ends.push(this.getEpoch(fromEnd) - (this.getEpoch(this.timestamp) + endOffset));
-            var startOffset = this.starts.length === 0 ? 0 : this.starts[this.starts.length - 1];
-            this.starts.push(this.getEpoch(toStart) - (this.getEpoch(this.timestamp) + startOffset));
-            this.states.push(to);
-            if (this.complete()) {
-                this.hash = this.getHash();
-                return CycleAdditionStatus.complete;
-            }
-            else {
-                return CycleAdditionStatus.success;
-            }
-        }
-        else {
-            return CycleAdditionStatus.broken;
-        }
-    };
-    Cycle.prototype.contains = function (state) {
-        return this.states.indexOf(state) > -1 || this.initialAssociation === state;
-    };
-    Cycle.prototype.complete = function () {
-        return this.states.length > 0
-            && this.initialAssociation !== undefined
-            && this.states[this.states.length - 1] === this.initialAssociation;
-    };
-    Cycle.prototype.clone = function () {
-        var c = new Cycle(this.states[0], this.timestamp, this.initialAssociation);
-        c.id = this.id;
-        c.observations = this.observations;
-        c.ends = [];
-        for (var i = 0; i < this.ends.length; i++) {
-            c.ends[i] = this.ends[i];
-        }
-        c.starts = [];
-        for (var i = 0; i < this.starts.length; i++) {
-            c.starts[i] = this.starts[i];
-        }
-        c.states = [];
-        for (var i = 0; i < this.states.length; i++) {
-            c.states[i] = this.states[i];
-        }
-        c.timestamp = this.timestamp;
-        c.hash = this.hash;
-        return c;
-    };
-    Cycle.prototype.finalState = function () {
-        if (this.states.length > 0) {
-            return this.states[this.states.length - 1];
-        }
-    };
-    Cycle.prototype.merge = function (parent, child) {
-        var indicies = this.states.map(function (s, idx) {
-            if (s === child) {
-                return idx;
-            }
-            else {
-                return -1;
-            }
-        })
-            .filter(function (s) { return s > -1; }) // only child matches
-            .sort(function (a, b) { return b - a; }); // ascending order
-        for (var _i = 0, indicies_1 = indicies; _i < indicies_1.length; _i++) {
-            var i = indicies_1[_i];
-            this.states[i] = parent;
-        }
-        if (indicies.length > 0) {
-            this.deduplicate();
-        }
-        if (parent === this.initialAssociation || child === this.initialAssociation) {
-            this.initialAssociation = parent;
-            var returned = void 0;
-            for (var i = 1; i < this.states.length - 1; i++) {
-                if (this.states[i] === this.initialAssociation) {
-                    returned = i;
-                    break;
-                }
-            }
-            if (returned !== undefined) {
-                this.states.length = returned + 1;
-                this.ends.length = returned;
-                this.starts.length = returned;
-            }
-        }
-        this.hash = this.getHash();
-        if ((this.complete() === true && this.states.length <= 2) ||
-            (this.complete() === false && this.states.length <= 1)) {
-            return CycleAdditionStatus.broken;
-        }
-        if (this.complete()) {
-            return CycleAdditionStatus.complete;
-        }
-        return CycleAdditionStatus.success;
-    };
-    Cycle.prototype.remove = function (association) {
-        var indicies = this.states.map(function (s, idx) {
-            if (s === association) {
-                return idx;
-            }
-            else {
-                return -1;
-            }
-        })
-            .filter(function (s) { return s > -1; }) // only matches
-            .sort(function (a, b) { return b - a; }); // ascending order
-        if (indicies.length > 0) {
-            for (var _i = 0, indicies_2 = indicies; _i < indicies_2.length; _i++) {
-                var i = indicies_2[_i];
-                this.states.splice(i, 1);
-                this.ends.splice(i, 1);
-                this.starts.splice(i - 1, 1);
-            }
-            this.deduplicate();
-        }
-        this.hash = this.getHash();
-        if (association === this.initialAssociation ||
-            (this.complete() === true && this.states.length <= 2) ||
-            (this.complete() === false && this.states.length <= 1)) {
-            return CycleAdditionStatus.broken;
-        }
-        else if (this.complete()) {
-            return CycleAdditionStatus.complete;
-        }
-        return CycleAdditionStatus.success;
-    };
-    /**
-     * Returns the number of stops left from the from state to initialAssociation
-     * @param {string} from
-     * @returns {number[]}
-     */
-    Cycle.prototype.stopsLeft = function (from) {
-        if (!(this.contains(from))) {
-            return;
-        }
-        if (this.states[0] === from) {
-            return;
-        }
-        var positions = [];
-        for (var i = 0; i < this.states.length; i++) {
-            if (this.states[i] === from) {
-                positions.push(this.states.length - i - 1);
-            }
-        }
-        return positions;
-    };
-    /**
-     * Returns the amount of time in the cycle after starting the from state
-     * @param {string} from
-     * @returns {number[]}
-     */
-    Cycle.prototype.timeAfter = function (from) {
-        if (!(this.contains(from))) {
-            return;
-        }
-        if (this.states[0] === from) {
-            return;
-        }
-        var final = this.starts[this.starts.length - 1];
-        var remainders = [];
-        for (var i = 0; i < this.states.length; i++) {
-            if (this.states[i] === from) {
-                remainders.push(final - this.starts[i]);
-            }
-        }
-        return remainders;
-    };
-    Cycle.prototype.getEpoch = function (iso) {
-        return luxon_1.DateTime.fromISO(iso).valueOf();
-    };
-    Cycle.prototype.deduplicate = function () {
-        var last;
-        var indicies = this.states.map(function (s, idx) {
-            if (s === last) {
-                last = s;
-                return idx;
-            }
-            else {
-                last = s;
-                return -1;
-            }
-        })
-            .filter(function (s) { return s > -1; }) // only child matches
-            .sort(function (a, b) { return b - a; }); // ascending order
-        if (indicies.length > 0) {
-            for (var _i = 0, indicies_3 = indicies; _i < indicies_3.length; _i++) {
-                var i = indicies_3[_i];
-                this.states.splice(i, 1);
-                this.ends.splice(i, 1);
-                this.starts.splice(i - 1, 1);
-            }
-        }
-    };
-    Cycle.prototype.getHash = function () {
-        /* tslint:disable:no-bitwise*/
-        var str = this.states.join("");
-        var hash1 = (5381 << 16) + 5381;
-        var hash2 = hash1;
-        var hashPos = 0;
-        while (hashPos < str.length) {
-            hash1 = ((hash1 << 5) + hash1 + (hash1 >> 27)) ^ str.charCodeAt(hashPos);
-            if (hashPos === str.length - 1) {
-                break;
-            }
-            hash2 = ((hash2 << 5) + hash2 + (hash2 >> 27)) ^ str.charCodeAt(hashPos + 1);
-            hashPos += 2;
-        }
-        return hash1 + (hash2 * 1566083941);
-        /* tslint:enable:no-bitwise*/
-    };
-    return Cycle;
-}());
-exports.Cycle = Cycle;
-
-},{"luxon":22,"uuid":58}],32:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-var Cycle_1 = require("./Cycle");
-var luxon_1 = require("luxon");
-var Manager = /** @class */ (function () {
-    function Manager(cycles, working) {
-        this.cycles = cycles;
-        this.working = working;
-    }
-    Manager.prototype.add = function (from, to, fromEnd, toStart) {
-        if (this.working === undefined) {
-            this.newWorkingCycle(from, to, fromEnd, toStart);
-        }
-        else {
-            switch (this.working.addState(from, to, fromEnd, toStart)) {
-                case Cycle_1.CycleAdditionStatus.broken:
-                    this.working = undefined;
-                    this.newWorkingCycle(from, to, fromEnd, toStart);
-                    break;
-                case Cycle_1.CycleAdditionStatus.complete:
-                    // if we don't currently know the initialAssociation for Cycles, just keep the cycle as working
-                    if (this.initialAssociation === undefined) {
-                        break;
-                    }
-                    // If our working cycle doesn't start for some reason at the initialAssociation, drop it.
-                    if (this.working.initialAssociation !== this.initialAssociation) {
-                        this.working = undefined;
-                        break;
-                    }
-                    var existing = this.get(this.working.hash);
-                    if (existing !== undefined) {
-                        // TODO: emit new cycle increment event
-                        existing.observations += 1;
-                        existing.starts = this.working.starts.slice();
-                        existing.ends = this.working.ends.slice();
-                        existing.timestamp = this.working.timestamp;
-                    }
-                    else {
-                        this.cycles.push(this.working.clone());
-                    }
-                    this.working = undefined;
-                    break;
-                case Cycle_1.CycleAdditionStatus.success:
-                    break;
-            }
-        }
-    };
-    /**
-     * Filters out any old cycles that are linked to a home other than the current home
-     * @returns {Cycle[]}
-     */
-    Manager.prototype.getCurrentCycles = function () {
-        var _this = this;
-        return this.cycles.filter(function (c) { return c.initialAssociation === _this.initialAssociation; });
-    };
-    Manager.prototype.merge = function (parent, child) {
-        // Find all cases where a cycle contains the child state
-        var mergables = this.cycles.filter(function (c) { return c.contains(child); });
-        for (var _i = 0, mergables_1 = mergables; _i < mergables_1.length; _i++) {
-            var cycle = mergables_1[_i];
-            // Merge the state in this cycle
-            // If the Merge returns a broken cycle (e.g. a cycle with a single state), drop it
-            if (cycle.merge(parent, child) === Cycle_1.CycleAdditionStatus.broken) {
-                this.cycles.splice(this.cycles.indexOf(cycle), 1);
-            }
-        }
-        if (this.working !== undefined && this.working.contains(child)) {
-            // Merge the child state in our working cycle
-            switch (this.working.merge(parent, child)) {
-                // if the merge causes the cycle to be complete, store it of to .cycles
-                case Cycle_1.CycleAdditionStatus.complete:
-                    this.cycles.push(this.working.clone());
-                    this.working = undefined;
-                    break;
-                // if the merge causes it to be broken, (mostly single state cycle) drop it
-                case Cycle_1.CycleAdditionStatus.broken:
-                    this.working = undefined;
-                    break;
-            }
-        }
-        if (child === this.initialAssociation) {
-            // no need to use the setInitialAssociation method here, since merges are handled above
-            this.initialAssociation = parent;
-        }
-    };
-    /**
-     * Removes an association from any cycle that contains it.
-     * May trigger removals and merges of Cycles
-     * @param {string} association
-     */
-    Manager.prototype.remove = function (association) {
-        // check main cycles
-        var removable = this.cycles.filter(function (c) { return c.contains(association); });
-        for (var _i = 0, removable_1 = removable; _i < removable_1.length; _i++) {
-            var cycle = removable_1[_i];
-            if (cycle.remove(association) === Cycle_1.CycleAdditionStatus.broken) {
-                this.cycles.splice(this.cycles.indexOf(cycle), 1);
-            }
-        }
-        if (this.working !== undefined && this.working.contains(association)) {
-            // Merge the child state in our working cycle
-            switch (this.working.remove(association)) {
-                // if the merge causes the cycle to be complete, store it of to .cycles
-                case Cycle_1.CycleAdditionStatus.complete:
-                    this.cycles.push(this.working.clone());
-                    this.working = undefined;
-                    break;
-                // if the merge causes it to be broken, (mostly single state cycle) drop it
-                case Cycle_1.CycleAdditionStatus.broken:
-                    this.working = undefined;
-                    break;
-            }
-        }
-    };
-    Manager.prototype.setInitialAssociation = function (state) {
-        // update our global initial
-        this.initialAssociation = state;
-        // Update our working cycle
-        if (this.working !== undefined && this.working.initialAssociation !== state) {
-            // if we already have seen the initial state, let's shift the cycle up to that point
-            if (this.working.states.indexOf(this.initialAssociation) < 0) {
-                // just drop the old one
-                this.working = undefined;
-            }
-            else {
-                // copy the old object
-                var workingCopy = this.working.clone();
-                this.working = undefined;
-                // just start building new cycles from our stored sequence of events.
-                for (var i = 0; i < workingCopy.states.length - 1; i++) {
-                    // There is always one less start,end than there are states.
-                    var from = workingCopy.states[i];
-                    var to = workingCopy.states[i + 1];
-                    var newStart = workingCopy.getEpoch(workingCopy.timestamp) + workingCopy.starts[i];
-                    var start = luxon_1.DateTime.fromMillis(newStart).toISO();
-                    var newEnd = workingCopy.getEpoch(workingCopy.timestamp) + workingCopy.ends[i];
-                    var end = luxon_1.DateTime.fromMillis(newEnd).toISO();
-                    this.add(from, to, end, start);
-                }
-            }
-        }
-    };
-    Manager.prototype.get = function (byHash) {
-        return this.cycles.filter(function (c) { return c.hash === byHash; })[0];
-    };
-    Manager.prototype.newWorkingCycle = function (from, to, fromEnd, toStart) {
-        // only start a new working cycle if we are at our known initial state or we don't know any initial state yet.
-        if (this.initialAssociation === undefined || this.initialAssociation === from) {
-            var cycle = new Cycle_1.Cycle(from, fromEnd, this.initialAssociation);
-            cycle.addState(from, to, fromEnd, toStart);
-            this.working = cycle;
-        }
-    };
-    return Manager;
-}());
-exports.Manager = Manager;
-
-},{"./Cycle":31,"luxon":22}],33:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-const GPS = require("./src/GPS");
-exports.GPS = GPS;
-const WiFi = require("./src/WiFi");
-exports.WiFi = WiFi;
-const Motion = require("./src/Motion");
-exports.Motion = Motion;
-const VisitAction_1 = require("./src/VisitAction");
-exports.VisitAction = VisitAction_1.VisitAction;
-const StateManager_1 = require("./src/StateManager");
-exports.State = StateManager_1.State;
-exports.StateType = StateManager_1.StateType;
-exports.PlaceState = StateManager_1.PlaceState;
-exports.TripState = StateManager_1.TripState;
-exports.UnknownState = StateManager_1.UnknownState;
-const DwellSummary_1 = require("./src/DwellSummary");
-exports.DwellSummary = DwellSummary_1.default;
-const TripSummary_1 = require("./src/TripSummary");
-exports.TripSummary = TripSummary_1.default;
-
-},{"./src/DwellSummary":34,"./src/GPS":35,"./src/Motion":36,"./src/StateManager":37,"./src/TripSummary":39,"./src/VisitAction":40,"./src/WiFi":41}],34:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-const rug = require("textile-rug");
-const Summary_1 = require("./Summary");
-class DwellSummary extends Summary_1.default {
-    static fromJSON(json) {
-        if (!json) {
-            return;
-        }
-        try {
-            return new DwellSummary(json.start, json.end, json.place);
-        }
-        catch (error) {
-            rug.log(error.toString(), "Error parsing DwellSummary");
-        }
-    }
-    constructor(start, end, place) {
-        super(start, end);
-        this.place = place;
-    }
-}
-exports.default = DwellSummary;
-
-},{"./Summary":38,"textile-rug":44}],35:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-const geo = require("geolib");
-const rug = require("textile-rug");
-const DwellSummary_1 = require("./DwellSummary");
-const TripSummary_1 = require("./TripSummary");
-const VisitAction_1 = require("./VisitAction");
-const Motion_1 = require("./Motion");
-const StateManager_1 = require("./StateManager");
-const luxon_1 = require("luxon");
-class Manager extends StateManager_1.StateManager {
-    constructor() {
-        super(...arguments);
-        this.type = "gps";
-    }
-    static fromJSON(json) {
-        try {
-            return StateManager_1.StateManager._fromJSON(Manager, json);
-        }
-        catch (error) {
-            rug.log(error.toString(), "Error parsing GPS.Manager");
-            return new Manager();
-        }
-    }
-    add(event, place) {
-        switch (event.action.type) {
-            case VisitAction_1.VisitAction.Type.arrive:
-                // If we're already at a place and it's the same as the new arrival, ignore the new arrival
-                if (this.state instanceof StateManager_1.PlaceState && this.state.at === place) {
-                    return false;
-                }
-                if (!event.action.arrivalTime) {
-                    return false;
-                }
-                // If we were on a trip, create a trip summary
-                if (this.state instanceof StateManager_1.TripState) {
-                    // Add arrival point to route
-                    const arrival = {
-                        timestamp: event.action.arrivalTime,
-                        location: event.location,
-                    };
-                    this.updateTrip(arrival);
-                    const tripSummary = new TripSummary_1.default(this.state.started, event.action.arrivalTime, this.state.from, place, this.state.dwellSummary, this.state.distance, Motion_1.ActivityRecord.primaryMode(this.state.activityRecords || []));
-                    // Update current state to "place" w/ summary
-                    this.state = new StateManager_1.PlaceState(event.action.arrivalTime, place, tripSummary);
-                    // Publish trip summary
-                    this.publish("trips.gps.summary", tripSummary);
-                    break;
-                }
-                // Update current state to "place"
-                this.state = new StateManager_1.PlaceState(event.action.arrivalTime, place);
-                break;
-            case VisitAction_1.VisitAction.Type.depart:
-                // If we somehow get another departure for a trip we're already on, ignore the new departure
-                if (this.state instanceof StateManager_1.TripState && this.state.from === place) {
-                    return false;
-                }
-                if (!event.action.departureTime) {
-                    return false;
-                }
-                // Create an origin for the trip
-                const departure = {
-                    timestamp: event.action.departureTime,
-                    location: event.location,
-                };
-                // If we were dwelling and our departure is from the same place as we were dwelling, create a dwell summary
-                if (this.state instanceof StateManager_1.PlaceState && this.state.at === place) {
-                    const dwellSummary = new DwellSummary_1.default(this.state.started, event.action.departureTime, this.state.at);
-                    // Update current state to "trip" w/ summary
-                    this.state = new StateManager_1.TripState(event.action.departureTime, place, dwellSummary, [departure], 0, []);
-                    // Publish dwell summary
-                    this.publish("places.gps.summary", dwellSummary);
-                    break;
-                }
-                // Update current state to "trip"
-                this.state = new StateManager_1.TripState(event.action.departureTime, place, undefined, [departure], 0, []);
-                break;
-        }
-        this.publishChange();
-        return true;
-    }
-    updateTrip(point, activityRecords) {
-        // Only in trip state
-        if (this.state instanceof StateManager_1.TripState) {
-            if (!this.state.route) {
-                this.state.route = [];
-            }
-            if (this.state.route.length > 0) {
-                const origin = this.state.route[this.state.route.length - 1];
-                if (!this.state.distance) {
-                    this.state.distance = 0;
-                }
-                this.state.distance += geo.getDistance(origin.location, point.location);
-            }
-            this.state.route.push(point);
-            activityRecords = activityRecords || [];
-            if (!this.state.activityRecords) {
-                this.state.activityRecords = [];
-            }
-            for (const record of activityRecords) {
-                this.state.activityRecords.push(record);
-            }
-            this.publish("trips.gps.waypoint", {
-                route: this.state.route,
-                distance: this.state.started,
-                duration: this.duration(luxon_1.DateTime.local().toISO()),
-                mode: Motion_1.ActivityRecord.primaryMode(this.state.activityRecords),
-            });
-        }
-    }
-}
-exports.Manager = Manager;
-
-},{"./DwellSummary":34,"./Motion":36,"./StateManager":37,"./TripSummary":39,"./VisitAction":40,"geolib":21,"luxon":22,"textile-rug":44}],36:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-const rug = require("textile-rug");
-var ActivityType;
-(function (ActivityType) {
-    ActivityType["unknown"] = "unknown";
-    ActivityType["stationary"] = "stationary";
-    ActivityType["walking"] = "walking";
-    ActivityType["running"] = "running";
-    ActivityType["automotive"] = "automotive";
-    ActivityType["cycling"] = "cycling";
-})(ActivityType = exports.ActivityType || (exports.ActivityType = {}));
-var ActivityConfidence;
-(function (ActivityConfidence) {
-    ActivityConfidence[ActivityConfidence["low"] = 0] = "low";
-    ActivityConfidence[ActivityConfidence["medium"] = 1] = "medium";
-    ActivityConfidence[ActivityConfidence["high"] = 2] = "high";
-})(ActivityConfidence = exports.ActivityConfidence || (exports.ActivityConfidence = {}));
-class ActivityRecord {
-    static fromJSON(json) {
-        if (!json) {
-            return;
-        }
-        try {
-            return new ActivityRecord(json.stationary, json.walking, json.running, json.automotive, json.cycling, json.unknown, json.timestamp, json.confidence);
-        }
-        catch (error) {
-            rug.log(error.toString(), "Error parsing ActivityRecord");
-        }
-    }
-    static fromCompactJSON(json) {
-        if (!json) {
-            return;
-        }
-        try {
-            return new ActivityRecord(json.value[0] === 1, json.value[1] === 1, json.value[2] === 1, json.value[3] === 1, json.value[4] === 1, json.value[5] === 1, json.timestamp, json.confidence);
-        }
-        catch (error) {
-            rug.log(error.toString(), "Error parsing compact ActivityRecord");
-        }
-    }
-    static primaryMode(records) {
-        const counts = [0, 0, 0, 0, 0];
-        for (const record of records) {
-            if (record.confidence !== ActivityConfidence.high) {
-                continue;
-            }
-            switch (record.activity) {
-                case ActivityType.stationary:
-                    counts[0] += 1;
-                    break;
-                case ActivityType.walking:
-                    counts[1] += 1;
-                    break;
-                case ActivityType.running:
-                    counts[2] += 1;
-                    break;
-                case ActivityType.automotive:
-                    counts[3] += 1;
-                    break;
-                case ActivityType.cycling:
-                    counts[4] += 1;
-                    break;
-                case ActivityType.unknown:
-                    break;
-            }
-        }
-        const sum = counts.reduce((total, count) => total + count);
-        if (sum === 0) {
-            return ActivityType.unknown;
-        }
-        const index = counts.reduce((max, x, i, arr) => x > arr[max] ? i : max, 0);
-        switch (index) {
-            case 0:
-                return ActivityType.stationary;
-            case 1:
-                return ActivityType.walking;
-            case 2:
-                return ActivityType.running;
-            case 3:
-                return ActivityType.automotive;
-            case 4:
-                return ActivityType.cycling;
-            default:
-                return ActivityType.unknown;
-        }
-    }
-    get activity() {
-        if (this.walking) {
-            return ActivityType.walking;
-        }
-        else if (this.running) {
-            return ActivityType.running;
-        }
-        else if (this.cycling) {
-            return ActivityType.cycling;
-        }
-        else if (this.automotive) {
-            return ActivityType.automotive; // Should be before stationary since both may be true
-        }
-        else if (this.stationary) {
-            return ActivityType.stationary;
-        }
-        else {
-            return ActivityType.unknown;
-        }
-    }
-    get hasKnownType() {
-        return !this.unknown && (this.stationary || this.walking || this.running || this.automotive || this.cycling);
-    }
-    constructor(stationary, walking, running, automotive, cycling, unknown, timestamp, confidence) {
-        this.stationary = stationary;
-        this.walking = walking;
-        this.running = running;
-        this.automotive = automotive;
-        this.cycling = cycling;
-        this.unknown = unknown;
-        this.timestamp = timestamp;
-        this.confidence = confidence;
-    }
-    compact() {
-        return {
-            timestamp: this.timestamp,
-            value: [
-                this.stationary ? 1 : 0,
-                this.walking ? 1 : 0,
-                this.running ? 1 : 0,
-                this.automotive ? 1 : 0,
-                this.cycling ? 1 : 0,
-                this.unknown ? 1 : 0,
-            ],
-            confidence: this.confidence,
-        };
-    }
-}
-exports.ActivityRecord = ActivityRecord;
-
-},{"textile-rug":44}],37:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-const rug = require("textile-rug");
-const TripSummary_1 = require("./TripSummary");
-const DwellSummary_1 = require("./DwellSummary");
-const Motion_1 = require("./Motion");
-const luxon_1 = require("luxon");
-var StateType;
-(function (StateType) {
-    StateType["place"] = "place";
-    StateType["trip"] = "trip";
-    StateType["unknown"] = "unknown";
-})(StateType = exports.StateType || (exports.StateType = {}));
-class State {
-    constructor(type) {
-        this.type = type;
-    }
-}
-exports.State = State;
-class UnknownState extends State {
-    constructor() {
-        super(StateType.unknown);
-    }
-}
-exports.UnknownState = UnknownState;
-class PlaceState extends State {
-    constructor(started, at, tripSummary) {
-        super(StateType.place);
-        this.started = started;
-        this.at = at;
-        this.tripSummary = tripSummary;
-    }
-}
-exports.PlaceState = PlaceState;
-class TripState extends State {
-    constructor(started, from, dwellSummary, route, distance, activityRecords) {
-        super(StateType.trip);
-        this.started = started;
-        this.from = from;
-        this.dwellSummary = dwellSummary;
-        this.route = route;
-        this.distance = distance;
-        this.activityRecords = activityRecords;
-    }
-}
-exports.TripState = TripState;
-class StateManager {
-    constructor(state) {
-        this.type = "base";
-        this.state = state || new UnknownState();
-    }
-    static _fromJSON(type, json) {
-        if (!json || !json.state) {
-            return new type();
-        }
-        if (json.state.type === "place") {
-            const state = new PlaceState(json.state.started, json.state.at, TripSummary_1.default.fromJSON(json.state.tripSummary));
-            return new type(state);
-        }
-        if (json.state.type === "trip") {
-            const state = new TripState(json.state.started, json.state.from, DwellSummary_1.default.fromJSON(json.state.dwellSummary), (json.state.route || []).map((point) => {
-                return { timestamp: point.timestamp, location: point.location };
-            }), json.state.distance, (json.state.activityRecords || []).map((record) => {
-                return Motion_1.ActivityRecord.fromJSON(record);
-            }).filter((record) => !!record));
-            return new type(state);
-        }
-        return new type();
-    }
-    add(event, place) {
-        return false;
-    }
-    duration(since) {
-        if (this.state instanceof PlaceState || this.state instanceof TripState) {
-            return luxon_1.DateTime.fromISO(since).diff(luxon_1.DateTime.fromISO(this.state.started))
-                .as("milliseconds");
-        }
-    }
-    association() {
-        if (this.state instanceof PlaceState) {
-            return this.state.at;
-        }
-        else if (this.state instanceof TripState) {
-            return this.state.from;
-        }
-        return;
-    }
-    handleMerge(updated, removed) {
-        if (this.state instanceof PlaceState) {
-            // Handle trip summary
-            if (this.state.tripSummary) {
-                if (this.state.tripSummary.fromDwell
-                    && this.state.tripSummary.fromDwell.place === removed) {
-                    this.state.tripSummary.fromDwell.place = updated;
-                }
-                if (this.state.tripSummary.from === removed) {
-                    this.state.tripSummary.from = updated;
-                }
-                if (this.state.tripSummary.to === removed) {
-                    this.state.tripSummary.to = updated;
-                }
-            }
-            // Handle at
-            if (this.state.at === removed) {
-                this.state.at = updated;
-            }
-        }
-        if (this.state instanceof TripState) {
-            // Handle dwell summary
-            if (this.state.dwellSummary) {
-                if (this.state.dwellSummary.place === removed) {
-                    this.state.dwellSummary.place = updated;
-                }
-            }
-            // Handle from
-            if (this.state.from === removed) {
-                this.state.from = updated;
-            }
-        }
-    }
-    handleRemove(place) {
-        if (this.state instanceof PlaceState) {
-            // Handle trip summary
-            const tripSummary = this.state.tripSummary;
-            if (tripSummary) {
-                if (tripSummary.fromDwell && tripSummary.fromDwell.place === place) {
-                    tripSummary.fromDwell = undefined;
-                    this.state.tripSummary = tripSummary;
-                }
-                if (tripSummary.from === place) {
-                    this.state.tripSummary = undefined;
-                }
-                if (tripSummary.to === place) {
-                    this.state.tripSummary = undefined;
-                }
-            }
-            // Handle at
-            if (this.state.at === place) {
-                this.state = new UnknownState();
-            }
-        }
-        if (this.state instanceof TripState) {
-            // Handle dwell summary
-            if (this.state.dwellSummary) {
-                if (this.state.dwellSummary.place === place) {
-                    this.state.dwellSummary = undefined;
-                }
-            }
-            // Handle from
-            if (this.state.from === place) {
-                this.state = new UnknownState();
-            }
-        }
-    }
-    publishChange() {
-        // Handle place state
-        if (this.state instanceof PlaceState) {
-            if (this.state.tripSummary) {
-                this.publish("trips." + this.type + ".end", {
-                    association: [this.state.tripSummary.from, this.state.tripSummary.to].join("->"),
-                    timestamp: this.state.tripSummary.end,
-                    duration: this.state.tripSummary.duration,
-                });
-            }
-            this.publish("places." + this.type + ".start", {
-                association: this.state.at,
-                timestamp: this.state.started,
-            });
-        }
-        // Handle trip state
-        if (this.state instanceof TripState) {
-            if (this.state.dwellSummary) {
-                this.publish("places." + this.type + ".end", {
-                    association: this.state.dwellSummary.place,
-                    timestamp: this.state.dwellSummary.end,
-                    duration: this.state.dwellSummary.duration,
-                });
-            }
-            this.publish("trips." + this.type + ".start", {
-                association: this.state.from,
-                timestamp: this.state.started,
-            });
-        }
-    }
-    publishCurrent(timestamp) {
-        // Handle place state
-        if (this.state instanceof PlaceState) {
-            const data = {
-                association: this.state.at,
-                timestamp,
-                duration: this.duration(timestamp),
-            };
-            this.publish("places." + this.type + ".touch", data);
-        }
-        // Handle trip state
-        if (this.state instanceof TripState) {
-            const data = {
-                association: this.state.from,
-                timestamp,
-                duration: this.duration(timestamp),
-            };
-            this.publish("trips." + this.type + ".touch", data);
-        }
-    }
-    publish(name, data) {
-        rug.log(data, name);
-    }
-}
-exports.StateManager = StateManager;
-
-},{"./DwellSummary":34,"./Motion":36,"./TripSummary":39,"luxon":22,"textile-rug":44}],38:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-const luxon_1 = require("luxon");
-class Summary {
-    get duration() {
-        return luxon_1.DateTime.fromISO(this.end).diff(luxon_1.DateTime.fromISO(this.start)).as("milliseconds");
-    }
-    constructor(start, end) {
-        this.start = start;
-        this.end = end;
-    }
-}
-exports.default = Summary;
-
-},{"luxon":22}],39:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-const rug = require("textile-rug");
-const Summary_1 = require("./Summary");
-const DwellSummary_1 = require("./DwellSummary");
-class TripSummary extends Summary_1.default {
-    static fromJSON(json) {
-        if (!json) {
-            return;
-        }
-        try {
-            return new TripSummary(json.start, json.end, json.from, json.to, DwellSummary_1.default.fromJSON(json.fromDwell), json.distance, json.mode);
-        }
-        catch (error) {
-            rug.log(error.toString(), "Error parsing TripSummary");
-        }
-    }
-    constructor(start, end, from, to, fromDwell, distance, mode) {
-        super(start, end);
-        this.from = from;
-        this.to = to;
-        this.fromDwell = fromDwell;
-        this.distance = distance;
-        this.mode = mode;
-    }
-}
-exports.default = TripSummary;
-
-},{"./DwellSummary":34,"./Summary":38,"textile-rug":44}],40:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-var VisitAction;
-(function (VisitAction) {
-    let Type;
-    (function (Type) {
-        Type["arrive"] = "arrive";
-        Type["depart"] = "depart";
-    })(Type = VisitAction.Type || (VisitAction.Type = {}));
-})(VisitAction = exports.VisitAction || (exports.VisitAction = {}));
-
-},{}],41:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-const DwellSummary_1 = require("./DwellSummary");
-const TripSummary_1 = require("./TripSummary");
-const VisitAction_1 = require("./VisitAction");
-const StateManager_1 = require("./StateManager");
-const luxon_1 = require("luxon");
-const rug = require("textile-rug");
-class Manager extends StateManager_1.StateManager {
-    constructor() {
-        super(...arguments);
-        this.type = "wifi";
-    }
-    static fromJSON(json) {
-        try {
-            return StateManager_1.StateManager._fromJSON(Manager, json);
-        }
-        catch (error) {
-            rug.log(error.toString(), "Error parsing WiFi.Manager");
-            return new Manager();
-        }
-    }
-    add(event, place) {
-        switch (event.action.type) {
-            case VisitAction_1.VisitAction.Type.arrive:
-                // If we're already at a place and it's the same as the new arrival, ignore the new arrival
-                if (this.state instanceof StateManager_1.PlaceState && this.state.at === place) {
-                    return false;
-                }
-                if (!event.action.arrivalTime) {
-                    return false;
-                }
-                // If we were on a trip, create a trip summary
-                if (this.state instanceof StateManager_1.TripState) {
-                    const tripSummary = new TripSummary_1.default(this.state.started, event.action.arrivalTime, this.state.from, place, this.state.dwellSummary);
-                    // Update current state to "place" w/ summary
-                    this.state = new StateManager_1.PlaceState(event.action.arrivalTime, place, tripSummary);
-                    // Publish trip summary
-                    this.publish("trips.wifi.summary", tripSummary);
-                    break;
-                }
-                // Update current state to "place"
-                this.state = new StateManager_1.PlaceState(event.action.arrivalTime, place);
-                break;
-            case VisitAction_1.VisitAction.Type.depart:
-                // If we somehow get another departure for a trip we're already on, ignore the new departure
-                if (this.state instanceof StateManager_1.TripState && this.state.from === place) {
-                    return false;
-                }
-                if (!event.action.departureTime) {
-                    return false;
-                }
-                // If we were dwelling and our departure is from the same place as we were dwelling, create a dwell summary
-                if (this.state instanceof StateManager_1.PlaceState && this.state.at === place) {
-                    const dwellSummary = new DwellSummary_1.default(this.state.started, event.action.departureTime, this.state.at);
-                    // Update current state to "trip" w/ summary
-                    this.state = new StateManager_1.TripState(event.action.departureTime, place, dwellSummary);
-                    // Publish dwell summary
-                    this.publish("places.wifi.summary", dwellSummary);
-                    break;
-                }
-                // Update current state to "trip"
-                this.state = new StateManager_1.TripState(event.action.departureTime, place);
-                break;
-        }
-        this.publishChange();
-        return true;
-    }
-}
-exports.Manager = Manager;
-class Visits {
-    constructor(records) {
-        this.records = records;
-    }
-    static fromJSON(json) {
-        if (!json) {
-            return new Visits();
-        }
-        try {
-            return new Visits(json.records);
-        }
-        catch (error) {
-            rug.log(error, "Error parsing WiFi.Visits");
-            return new Visits();
-        }
-    }
-    static areSimilarSSID(ssid1, ssid2) {
-        return Visits.sanitizeSSID(ssid1) === Visits.sanitizeSSID(ssid2);
-    }
-    static sanitizeSSID(ssid) {
-        return ssid.replace(/guest|public|private|2.4ghz|2.4g|5ghz|5g/ig, "").toLowerCase().trim();
-    }
-    update(record) {
-        this.detectedPair = undefined;
-        if (!record) {
-            // No record, depart
-            return this.depart();
-        }
-        if (!this.records) {
-            // First record, we can arrive
-            return this.arrive(record);
-        }
-        if (this.records.latest.bssid === record.bssid) {
-            // Nothing changed, update latest
-            this.records = { latest: record, arrival: this.records.arrival };
-            return;
-        }
-        // See if we are flipping between two access points of same wifi
-        if (Visits.areSimilarSSID(this.records.latest.ssid, record.ssid)
-            && luxon_1.DateTime.fromISO(record.timestamp).diff(luxon_1.DateTime.fromISO(this.records.latest.timestamp))
-                .as("seconds") < Visits.maxPairInterval) {
-            this.detectedPair = { first: this.records.latest, second: record };
-        }
-        // We're at a different place than last cycle
-        return this.arrive(record);
-    }
-    arrive(record) {
-        this.records = { latest: record, arrival: record };
-        return {
-            action: {
-                type: VisitAction_1.VisitAction.Type.arrive,
-                arrivalTime: record.timestamp,
-            },
-            bssid: record.bssid,
-            ssid: record.ssid,
-        };
-    }
-    depart() {
-        if (!this.records) {
-            return;
-        }
-        const event = {
-            action: {
-                type: VisitAction_1.VisitAction.Type.depart,
-                arrivalTime: this.records.arrival.timestamp,
-                departureTime: this.records.latest.timestamp,
-            },
-            bssid: this.records.arrival.bssid,
-            ssid: this.records.arrival.ssid,
-        };
-        this.records = undefined;
-        return event;
-    }
-}
-Visits.maxPairInterval = 1200;
-exports.Visits = Visits;
-
-},{"./DwellSummary":34,"./StateManager":37,"./TripSummary":39,"./VisitAction":40,"luxon":22,"textile-rug":44}],42:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-const Places = require("./src/Places");
-exports.Places = Places;
-
-},{"./src/Places":43}],43:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-const uuid = require("uuid/v4");
-const pubsub = require("pubsub-js");
-const geo = require("geolib");
-const rug = require("textile-rug");
-const textile_needlepoint_1 = require("textile-needlepoint");
-const luxon_1 = require("luxon");
-var SourceType;
-(function (SourceType) {
-    SourceType["arrival"] = "arrival";
-    SourceType["departure"] = "departure";
-    SourceType["learned"] = "learned";
-})(SourceType = exports.SourceType || (exports.SourceType = {}));
-class Manager {
-    constructor(places) {
-        this.places = places;
-    }
-    static fromJSON(json) {
-        if (!json || !json.places) {
-            return new Manager([]);
-        }
-        try {
-            return new Manager(json.places);
-        }
-        catch (error) {
-            rug.log(error.toString(), "Error parsing Places.Manager");
-            return new Manager([]);
-        }
-    }
-    /**
-     * Creates a new Place
-     * @param {VisitEvent} input
-     * @param {string} timestamp?
-     * @returns {Place | undefined}
-     */
-    static createPlace(input, timestamp) {
-        const id = uuid();
-        const count = 1;
-        const arrivalTime = input.action.arrivalTime || luxon_1.DateTime.local().toISO();
-        const departureTime = input.action.departureTime || luxon_1.DateTime.local().toISO();
-        switch (input.action.type) {
-            case textile_needlepoint_1.VisitAction.Type.arrive:
-                return {
-                    id,
-                    created: arrivalTime,
-                    updated: timestamp || arrivalTime,
-                    lastSeen: arrivalTime,
-                    count,
-                    mass: Manager.createMass(arrivalTime, arrivalTime),
-                    location: input.location,
-                    source: SourceType.arrival,
-                };
-            case textile_needlepoint_1.VisitAction.Type.depart:
-                return {
-                    id,
-                    created: arrivalTime,
-                    updated: timestamp || departureTime,
-                    lastSeen: departureTime,
-                    count,
-                    mass: Manager.createMass(arrivalTime, departureTime),
-                    location: input.location,
-                    source: SourceType.departure,
-                };
-            default:
-                return;
-        }
-    }
-    /**
-     * Calculates a standard mass for a duration dwelled at a place
-     * @param {string} start
-     * @param {string} end
-     * @returns {number}
-     */
-    static createMass(start, end) {
-        const duration = luxon_1.DateTime.fromISO(end).diff(luxon_1.DateTime.fromISO(start)).as("minutes");
-        if (duration <= 0) {
-            return 1;
-        }
-        return Math.ceil(duration * Manager.MASS_PER_MINUTE);
-    }
-    /**
-     * Calculates a weighted location from two Places
-     * @param {Place} parent
-     * @param {Place} child
-     * @returns {GPS.Location}
-     */
-    static weightedMean(parent, child) {
-        const mass = parent.mass + child.mass;
-        return {
-            timestamp: Manager.maxDate(parent.lastSeen, child.lastSeen),
-            latitude: (parent.location.latitude * parent.mass + child.location.latitude * child.mass) / mass,
-            longitude: (parent.location.longitude * parent.mass + child.location.longitude * child.mass) / mass,
-            horizontalAccuracy: (parent.location.horizontalAccuracy + child.location.horizontalAccuracy) / 2.0,
-            verticalAccuracy: parent.location.verticalAccuracy,
-        };
-    }
-    /**
-     * Determines if two Places are mergeable by some simple heuristics
-     * @param {Place} parent
-     * @param {Place} child
-     * @returns {boolean}
-     */
-    static mergeable(parent, child) {
-        const distance = geo.getDistance(parent.location, child.location);
-        // Check if they are two close arrivals
-        if (parent.source === SourceType.arrival && child.source === SourceType.arrival
-            && distance < Manager.MERGEABLE_THRESHOLD_TWO_ARRIVALS) {
-            return true;
-        }
-        // Check if at least one is an arrival
-        if ((parent.source === SourceType.arrival || child.source === SourceType.arrival)
-            && distance < Manager.MERGEABLE_THRESHOLD_ONE_ARRIVAL) {
-            return true;
-        }
-        // Neither is an arrival
-        return distance < Manager.MERGEABLE_THRESHOLD_ZERO_ARRIVAL;
-    }
-    /**
-     * Returns distance measures from a Place to a list of Places
-     * @param {Place} place
-     * @param {Place[]} toPlaces
-     * @param {Function} filter
-     * @param {number} radius
-     * @returns {DistanceMeasure[]}
-     */
-    static distancesFrom(place, toPlaces, filter = () => true, radius = Infinity) {
-        return toPlaces
-            .filter(filter)
-            .map((x) => {
-            return {
-                place: x,
-                distance: geo.getDistance(place.location, x.location),
-            };
-        })
-            .filter((measure) => {
-            return measure.distance < radius;
-        })
-            .sort((a, b) => {
-            return a.distance - b.distance;
-        });
-    }
-    /**
-     * Returns the latest of the two dates
-     * @param {string} first
-     * @param {string} second
-     * @returns {string}
-     */
-    static maxDate(first, second) {
-        const max = luxon_1.DateTime.max(luxon_1.DateTime.fromISO(first), luxon_1.DateTime.fromISO(second));
-        return max ? max.toISO() : first;
-    }
-    /**
-     * Update the Place Manager with a new Place. Returns the ID it should be referenced by.
-     * @param {VisitEvent} event
-     * @param {string} timestamp?
-     * @returns {string | undefined}
-     */
-    add(event, timestamp) {
-        const place = Manager.createPlace(event, timestamp);
-        if (!place) {
-            return;
-        }
-        // Step 1
-        this.mergeChildren(place.updated);
-        // Step 2
-        this.mergeNeighbors(place.updated);
-        // Step 3
-        this.removeSatellites(place.updated);
-        // Try to find a parent
-        const parentDistance = this.getParent(place);
-        let parentId;
-        if (parentDistance) {
-            // Get the parent id, or deep parent id if it exists
-            parentId = parentDistance.place.parent || parentDistance.place.id;
-            place.parent = parentId;
-            place.neighbor = parentId;
-            place.neighborDistance = parentDistance.distance;
-        }
-        // Add the new place
-        this.places.push(place);
-        // Update distances
-        this.recalculateNeighbors();
-        return parentId || place.id;
-    }
-    /**
-     * Public method to find a Place by its ID
-     * @param {string} byId
-     * @returns {Place}
-     */
-    find(byId) {
-        return this.places.find((p) => p.id === byId);
-    }
-    /**
-     * A computationally cheap method for getting a nearby set
-     * @param {Place} place
-     * @param {number} radius
-     * @returns {Place[]}
-     */
-    approximateNeighbors(place, radius) {
-        return this.places.filter((x) => {
-            const distance = geo.getDistanceSimple(place.location, x.location);
-            return distance < radius;
-        });
-    }
-    /**
-     * Returns the most likely, if any, parent of a given place
-     * @param {Place} place
-     * @returns {DistanceMeasure | undefined}
-     */
-    getParent(place) {
-        const nearbyPlaces = this.approximateNeighbors(place, Manager.NEARBY_THRESHOLD);
-        let distances = [];
-        switch (place.source) {
-            case SourceType.arrival:
-                // Look for a non-arrival within threshold
-                distances = Manager.distancesFrom(place, nearbyPlaces, (x) => x.source !== SourceType.arrival, Manager.ARRIVAL_PARENT_NONARRIVAL_THRESHOLD);
-                if (distances[0]) {
-                    return distances[0];
-                }
-                // Look for an arrival within threshold
-                distances = Manager.distancesFrom(place, nearbyPlaces, (x) => x.source === SourceType.arrival, Manager.ARRIVAL_PARENT_ARRIVAL_THRESHOLD);
-                if (distances[0]) {
-                    return distances[0];
-                }
-                break;
-            case SourceType.departure:
-            case SourceType.learned:
-                // Look for an arrival within threshold
-                distances = Manager.distancesFrom(place, nearbyPlaces, (x) => x.source === SourceType.arrival, Manager.NONARRIVAL_PARENT_ARRIVAL_THRESHOLD);
-                if (distances[0]) {
-                    return distances[0];
-                }
-                // Look for a non-arrival within threshold
-                // TODO: Scale this distance by the inverse of the two sizes
-                distances = Manager.distancesFrom(place, nearbyPlaces, (x) => x.source !== SourceType.arrival, Manager.NONARRIVAL_PARENT_NONARRIVAL_THRESHOLD);
-                if (distances[0]) {
-                    return distances[0];
-                }
-                break;
-        }
-    }
-    /**
-     * Merges two Places
-     * @param {Place} parent
-     * @param {Place} child
-     * @param {number} updated
-     */
-    merge(parent, child, updated) {
-        parent.updated = updated;
-        parent.lastSeen = Manager.maxDate(parent.lastSeen, child.lastSeen);
-        parent.location = parent.location === child.location ?
-            parent.location : Manager.weightedMean(parent, child);
-        parent.count += child.count;
-        parent.mass += child.mass;
-        parent.neighbor = undefined;
-        parent.neighborDistance = undefined;
-        parent.source = (parent.source !== SourceType.arrival || child.source !== SourceType.arrival) ? SourceType.learned : SourceType.arrival;
-        // Update child's children
-        const childsChildren = this.places.filter((x) => x.parent === child.id);
-        for (const childsChild of childsChildren) {
-            childsChild.updated = updated;
-            childsChild.parent = parent.id;
-            childsChild.neighbor = undefined;
-            childsChild.neighborDistance = undefined;
-        }
-        // Update child's neighbors
-        const childsNeighbors = this.places.filter((x) => x.neighbor === child.id);
-        for (const childsNeighbor of childsNeighbors) {
-            childsNeighbor.neighbor = undefined;
-            childsNeighbor.neighborDistance = undefined;
-        }
-        pubsub.publishSync("places.merge", { updated: parent.id, removed: child.id });
-        // Finally, remove the child
-        this.remove(child);
-        // TODO: Update any with parent as child to be new parent
-        // TODO: Store the parent?
-    }
-    /**
-     * Merges any available children Places into their parent Places
-     * @param {string} updated
-     */
-    mergeChildren(updated) {
-        const children = this.places.filter((p) => p.parent);
-        for (const child of children) {
-            if (child.parent) {
-                const parent = this.find(child.parent);
-                if (parent && Manager.mergeable(parent, child)) {
-                    this.merge(parent, child, updated);
-                }
-                else {
-                    child.parent = undefined;
-                    child.neighbor = undefined;
-                    child.neighborDistance = undefined;
-                }
-            }
-            else {
-                child.neighbor = undefined;
-                child.neighborDistance = undefined;
-            }
-        }
-    }
-    /**
-     * Merges any closely growing Places
-     * @param {string} updated
-     */
-    mergeNeighbors(updated) {
-        const places = this.places.filter((x) => {
-            return x.neighbor && x.neighborDistance && x.neighborDistance < Manager.NEARBY_THRESHOLD;
-        });
-        for (const outer of places) {
-            if (outer.neighbor) {
-                const inner = this.find(outer.neighbor);
-                if (inner && Manager.mergeable(inner, outer)) {
-                    if (inner.mass > outer.mass) {
-                        this.merge(inner, outer, updated);
-                    }
-                    else {
-                        this.merge(outer, inner, updated);
-                    }
-                }
-            }
-        }
-    }
-    /**
-     * Recalculates and updates any Places that lack a neighbor
-     */
-    recalculateNeighbors() {
-        const loners = this.places.filter((x) => !x.neighbor);
-        for (const place of loners) {
-            const distances = Manager.distancesFrom(place, this.places, (x) => x.id !== place.id);
-            if (distances.length > 0) {
-                place.neighbor = distances[0].place.id;
-                place.neighborDistance = distances[0].distance;
-            }
-        }
-    }
-    /**
-     * Removes a Place from Places
-     * @param {Place} child
-     */
-    remove(child) {
-        const childIndex = this.places.indexOf(child, 0);
-        if (childIndex > -1) {
-            this.places.splice(childIndex, 1);
-            pubsub.publishSync("places.remove", child.id);
-        }
-    }
-    /**
-     * Removes old satellites
-     * @param {string} updated
-     */
-    removeSatellites(updated) {
-        if (this.places.length <= 1) {
-            return;
-        }
-        const datetime = luxon_1.DateTime.fromISO(updated);
-        const satellites = this.places.filter((x) => {
-            const diff = datetime.diff(luxon_1.DateTime.fromISO(x.lastSeen)).as("seconds");
-            // Include week-old and small satellites
-            if (x.mass < Manager.STALE_SATELITTE_MASS_THRESHOLD && diff > Manager.STALE_SATELITTE_AGE_THRESHOLD) {
-                return true;
-            }
-            // Include two-day old arrivals that never learned
-            return x.source === SourceType.arrival && diff > Manager.UNPAIRED_ARRIVAL_AGE_THRESHOLD;
-        });
-        for (const satellite of satellites) {
-            // Clean up neighbors
-            const neighbors = this.places.filter((x) => x.neighbor === satellite.id);
-            for (const neighbor of neighbors) {
-                neighbor.updated = updated;
-                neighbor.parent = undefined;
-                neighbor.neighbor = undefined;
-                neighbor.neighborDistance = undefined;
-            }
-            // Try to merge with its parent
-            if (satellite.parent) {
-                const parent = this.find(satellite.parent);
-                if (parent) {
-                    this.merge(parent, satellite, updated);
-                    continue;
-                }
-                // Try to merge with its neighbor
-            }
-            else if (satellite.neighbor) {
-                const neighbor = this.find(satellite.neighbor);
-                if (neighbor && Manager.mergeable(neighbor, satellite)) {
-                    this.merge(neighbor, satellite, updated);
-                    continue;
-                }
-            }
-            // All else fails... remove it
-            this.remove(satellite);
-        }
-    }
-}
-Manager.MASS_PER_MINUTE = 0.2;
-Manager.NEARBY_THRESHOLD = 250; // (meters)
-Manager.ARRIVAL_PARENT_NONARRIVAL_THRESHOLD = 75; // (meters)
-Manager.ARRIVAL_PARENT_ARRIVAL_THRESHOLD = 50; // (meters)
-Manager.NONARRIVAL_PARENT_NONARRIVAL_THRESHOLD = 50; // (meters)
-Manager.NONARRIVAL_PARENT_ARRIVAL_THRESHOLD = 175; // (meters)
-Manager.MERGEABLE_THRESHOLD_ZERO_ARRIVAL = 50; // (meters)
-Manager.MERGEABLE_THRESHOLD_ONE_ARRIVAL = 100; // (meters)
-Manager.MERGEABLE_THRESHOLD_TWO_ARRIVALS = 50; // (meters)
-Manager.STALE_SATELITTE_AGE_THRESHOLD = 604800; // one week seconds
-Manager.STALE_SATELITTE_MASS_THRESHOLD = 7.5;
-Manager.UNPAIRED_ARRIVAL_AGE_THRESHOLD = 129600; // one and a half days seconds
-exports.Manager = Manager;
-
-},{"geolib":21,"luxon":22,"pubsub-js":24,"textile-needlepoint":33,"textile-rug":44,"uuid/v4":62}],44:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-const log_1 = require("./src/log");
-exports.log = log_1.default;
-
-},{"./src/log":45}],45:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-function _log(input, message) {
-    message = message ? message + ": " : "";
-    const output = message + toString(input);
-    if (typeof log === "function") {
-        log(output);
-    }
-    else {
-        /* tslint:disable */
-        console.log(output);
-        /* tslint:enable */
-    }
-}
-exports.default = _log;
-function toString(input) {
-    if (typeof input === "object") {
-        return JSON.stringify(input, null, 2);
-    }
-    else {
-        return input.toString();
-    }
-}
-
-},{}],46:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-var Tags = require("./src/Tags");
-exports.Tags = Tags;
-
-},{"./src/Tags":47}],47:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-var Manager = /** @class */ (function () {
-    function Manager(tags) {
-        this.tags = tags;
-    }
-    Manager.prototype.add = function (association, created, unique, text, associatedValue, description, rank) {
-        var tag = {
-            association: association,
-            associatedValue: associatedValue ? associatedValue : text,
-            created: created,
-            description: description ? description : "",
-            rank: rank ? rank : 0,
-            unique: unique,
-            text: text,
-        };
-        if (unique === true) {
-            // Remove any tags with the same associatedValue
-            this.removeByIndex(this.tags.map(function (t, idx) {
-                if (t.associatedValue !== tag.associatedValue) {
-                    return -1;
-                }
-                return idx;
-            }).filter(function (i) { return i >= 0; }));
-        }
-        else {
-            // Remove any tags with the same associatedValue that thought they were unique
-            this.removeByIndex(this.tags.map(function (t, idx) {
-                if (t.associatedValue === tag.associatedValue && t.unique === true) {
-                    return idx;
-                }
-                return -1;
-            }).filter(function (i) { return i >= 0; }));
-        }
-        this.tags.push(tag);
-    };
-    Manager.prototype.exists = function (tagValue, byAssociation) {
-        var values = this.tags.filter(function (tag) { return tag.associatedValue === tagValue; });
-        if (byAssociation !== undefined) {
-            values = values.filter(function (tag) { return tag.association === byAssociation; });
-        }
-        return values.length > 0;
-    };
-    Manager.prototype.get = function (byAssociation) {
-        return this.tags.filter(function (t) { return t.association === byAssociation; });
-    };
-    Manager.prototype.merge = function (association, withAssociation) {
-        var merges = this.tags.filter(function (t) { return t.association === withAssociation; });
-        var existingValues = this.tags.filter(function (t) { return t.association === association; }).map(function (t) { return t.associatedValue; });
-        for (var _i = 0, merges_1 = merges; _i < merges_1.length; _i++) {
-            var tag = merges_1[_i];
-            if (existingValues.indexOf(tag.associatedValue) > -1) {
-                // Drop the tag since it's a duplicate
-                this.removeTag(tag);
-            }
-            else {
-                // Update the old tag's association
-                tag.association = association;
-            }
-        }
-    };
-    Manager.prototype.remove = function (byAssociation) {
-        for (var _i = 0, _a = this.tags.filter(function (t) { return t.association === byAssociation; }); _i < _a.length; _i++) {
-            var tag = _a[_i];
-            this.removeTag(tag);
-        }
-    };
-    Manager.prototype.removeByIndex = function (indices) {
-        for (var i = indices.sort(function (a, b) { return a - b; }).length - 1; i >= 0; i--) {
-            this.tags.splice(indices[i], 1);
-        }
-    };
-    Manager.prototype.removeTag = function (tag) {
-        var tagIndex = this.tags.indexOf(tag);
-        if (tagIndex > -1) {
-            this.tags.splice(tagIndex, 1);
-        }
-    };
-    return Manager;
-}());
-exports.Manager = Manager;
-
-},{}],48:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-const Transitions = require("./src/Transitions");
-exports.Transitions = Transitions;
-
-},{"./src/Transitions":49}],49:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-const pubsub = require("pubsub-js");
-const luxon_1 = require("luxon");
-const textile_weave_1 = require("textile-weave");
-class Manager {
-    static getId(from, to) {
-        return from + "->" + to;
-    }
-    static calculateMeanBetween(transition1, transition2) {
-        const totalCount = transition2.count + transition1.count;
-        return (transition1.between * transition1.count + transition2.between * transition2.count) / totalCount;
-    }
-    /**
-     * Returns the latest of the two dates
-     * @param {string} first
-     * @param {string} second
-     * @returns {string}
-     */
-    static maxDate(first, second) {
-        const max = luxon_1.DateTime.max(luxon_1.DateTime.fromISO(first), luxon_1.DateTime.fromISO(second));
-        return max ? max.toISO() : first;
-    }
-    constructor(transitions) {
-        this.transitions = transitions;
-    }
-    count() {
-        return this.transitions
-            .map((value) => value.count)
-            .reduce((previousValue, currentValue) => previousValue + currentValue, 0);
-    }
-    getTransition(from, to) {
-        const customId = Manager.getId(from, to);
-        return this.transitions.find((value) => value.id === customId);
-    }
-    visitationCountFrom(from) {
-        return this.queryFrom(from)
-            .map((value) => value.count)
-            .reduce((previousValue, currentValue) => previousValue + currentValue, 0);
-    }
-    visitationCountTo(to) {
-        return this.queryTo(to)
-            .map((value) => value.count)
-            .reduce((previousValue, currentValue) => previousValue + currentValue, 0);
-    }
-    queryFrom(from) {
-        return this.transitions.filter((x) => x.from === from);
-    }
-    queryTo(to) {
-        return this.transitions.filter((x) => x.to === to);
-    }
-    rankOutboundPercentileForPlaceId(id, limit) {
-        const counts = {};
-        for (const t of this.transitions) {
-            counts[t.from] = t.count + (counts[t.from] || 0);
-        }
-        if (!(id in counts)) {
-            return;
-        }
-        let greaters = 0;
-        let uniques = 0;
-        for (const key in counts) {
-            if (counts.hasOwnProperty(key)) {
-                uniques += 1;
-                if (key !== id && counts[key] > counts[id]) {
-                    greaters += 1;
-                }
-            }
-        }
-        if (limit) {
-            if (greaters >= limit) {
-                return 0.0;
-            }
-            return (limit - greaters) / limit;
-        }
-        return (uniques - greaters) / uniques;
-    }
-    rankInboundPercentileForPlaceId(id, limit) {
-        const counts = {};
-        for (const t of this.transitions) {
-            counts[t.to] = t.count + (counts[t.to] || 0);
-        }
-        if (!(id in counts)) {
-            return;
-        }
-        let greaters = 0;
-        let uniques = 0;
-        for (const key in counts) {
-            if (counts.hasOwnProperty(key)) {
-                uniques += 1;
-                if (key !== id && counts[key] > counts[id]) {
-                    greaters += 1;
-                }
-            }
-        }
-        if (limit) {
-            if (greaters >= limit) {
-                return 0.0;
-            }
-            return (limit - greaters) / limit;
-        }
-        return (uniques - greaters) / uniques;
-    }
-    add(from, to, value, between, created) {
-        const customId = Manager.getId(from, to);
-        const assoc = {
-            id: customId,
-            from,
-            to,
-            value,
-            between,
-            count: 1,
-            parentId: this.id,
-            created,
-            lastObserved: created,
-        };
-        const index = this.transitions.findIndex((x) => x.id === customId);
-        if (index > -1) {
-            this.transitions[index].between = Manager.calculateMeanBetween(this.transitions[index], assoc);
-            this.transitions[index].count += 1;
-            this.transitions[index].value = value;
-            this.transitions[index].lastObserved = created;
-        }
-        else {
-            this.transitions.push(assoc);
-        }
-    }
-    merge(stateA, stateB) {
-        const merges = [];
-        const removals = [];
-        // remove self-to-self matches
-        const selfSelf = this.transitions.filter((value) => {
-            return (value.from === stateA || value.to === stateA)
-                && (value.from === stateB || value.to === stateB);
-        });
-        selfSelf.forEach((value) => {
-            const index = this.transitions.findIndex((x) => value.id === x.id);
-            if (index > -1) {
-                removals.push(this.transitions[index].id);
-                this.transitions.splice(index, 1);
-            }
-        });
-        // update any left hand merges
-        const leftMatch = this.transitions.filter((transition) => transition.from === stateB);
-        leftMatch.forEach((transition) => {
-            const customId = Manager.getId(stateA, transition.to);
-            const check = {
-                id: customId,
-                from: stateA,
-                to: transition.to,
-                value: 0,
-                between: transition.between,
-                count: transition.count,
-                parentId: this.id,
-                created: transition.created,
-                lastObserved: transition.lastObserved,
-            };
-            const idx = this.transitions.findIndex((value) => value.id === customId);
-            if (idx > -1) {
-                this.transitions[idx].between = Manager.calculateMeanBetween(this.transitions[idx], check);
-                this.transitions[idx].count += check.count;
-                this.transitions[idx].created = Manager.maxDate(check.created, this.transitions[idx].created);
-                this.transitions[idx].lastObserved = Manager.maxDate(check.lastObserved, this.transitions[idx].lastObserved);
-            }
-            else {
-                this.transitions.push(check);
-            }
-            const index = this.transitions.findIndex((value) => transition.id === value.id);
-            if (index > -1) {
-                removals.push(this.transitions[index].id);
-                this.transitions.splice(index, 1);
-            }
-        });
-        // update any right hand merges
-        const rightMatch = this.transitions.filter((transition) => transition.to === stateB);
-        rightMatch.forEach((transition) => {
-            const customId = Manager.getId(transition.from, stateA);
-            // TODO: This Transition.value should be left nil, or we are duplicating samples.
-            // but couldn't make it work without doing this for now
-            const check = {
-                id: customId,
-                from: transition.from,
-                to: stateA,
-                value: transition.value,
-                between: transition.between,
-                count: transition.count,
-                parentId: this.id,
-                created: transition.created,
-                lastObserved: transition.lastObserved,
-            };
-            const idx = this.transitions.findIndex((value) => value.id === customId);
-            if (idx > -1) {
-                this.transitions[idx].between = Manager.calculateMeanBetween(this.transitions[idx], check);
-                this.transitions[idx].count += check.count;
-                this.transitions[idx].created = Manager.maxDate(check.created, this.transitions[idx].created);
-                this.transitions[idx].lastObserved = Manager.maxDate(check.lastObserved, this.transitions[idx].lastObserved);
-            }
-            else {
-                this.transitions.push(check);
-            }
-            const index = this.transitions.findIndex((value) => transition.id === value.id);
-            if (index > -1) {
-                merges.push({ updated: this.transitions[index].id, removed: check.id });
-                this.transitions.splice(index, 1);
-            }
-        });
-        // Publish changes
-        for (const merge of merges) {
-            pubsub.publishSync("transitions.merge", merge);
-        }
-        for (const removed of removals) {
-            pubsub.publishSync("transitions.remove", removed);
-        }
-    }
-    remove(state) {
-        const removals = [];
-        const toRemove = this.transitions.filter((value) => value.from === state || value.to === state);
-        toRemove.forEach((transition) => {
-            const index = this.transitions.findIndex((value) => transition.id === value.id);
-            if (index > -1) {
-                removals.push(this.transitions[index].id);
-                this.transitions.splice(index, 1);
-            }
-        });
-        // Publish changes
-        for (const removed of removals) {
-            pubsub.publishSync("transitions.remove", removed);
-        }
-    }
-    getLatest(depth = 1) {
-        return this.transitions.slice(0)
-            .map((transition) => {
-            transition.created = luxon_1.DateTime.fromISO(transition.created).valueOf();
-            return transition;
-        })
-            .sort((a, b) => b.created - a.created).slice(0, depth);
-    }
-    toGraph() {
-        const G = new textile_weave_1.DiGraph(new Map([["id", this.id]]));
-        for (const t of this.transitions) {
-            const data = new Map(Object.getOwnPropertyNames(t)
-                .map((key) => [key, t[key]]));
-            G.addEdge(t.from, t.to, data);
-        }
-        return G;
-    }
-    centralityMetrics() {
-        const G = this.toGraph();
-        const degree = textile_weave_1.Algorithms.degreeCentrality(G);
-        // We jack up maxIter here because we don't want to deal with undefined... but maybe too high?
-        const eigenvector = textile_weave_1.Algorithms.eigenvectorCentrality(G, "count", 500);
-        const result = new Map();
-        for (const node of G) {
-            result.set(node, { degree: degree.get(node), eigenvector: eigenvector ? eigenvector.get(node) : undefined });
-        }
-        return result;
-    }
-}
-exports.Manager = Manager;
-
-},{"luxon":22,"pubsub-js":24,"textile-weave":50}],50:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-const Graph_1 = require("./src/Graph");
-exports.Graph = Graph_1.Graph;
-const DiGraph_1 = require("./src/DiGraph");
-exports.DiGraph = DiGraph_1.DiGraph;
-const Algorithms = require("./src/Algorithms");
-exports.Algorithms = Algorithms;
-
-},{"./src/Algorithms":51,"./src/DiGraph":52,"./src/Graph":53}],51:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-const index_1 = require("../index");
-/**
- * Compute the in-degree centrality for nodes.
- * The in-degree centrality for a node v is the fraction of nodes its incoming edges are connected to.
- * @description The degree centrality values are normalized by dividing by the maximum possible degree in a simple
- * graph n-1 where n is the number of nodes in G. For multigraphs or graphs with self loops the maximum degree might
- * be higher than n-1 and values of degree centrality greater than 1 are possible.
- * @param graph A directed graph (DiGraph) instance.
- * * @param direction The type of degree centrality to compute. Can be one of "both" (undirected), "in" or "out".
- * @returns A key/value iterator of nodes with degree centrality as the value.
- */
-function degreeCentrality(graph, direction = "both") {
-    const scale = 1 / (graph.nodeCount() - 1);
-    const x = new Map();
-    let degrees;
-    switch (direction) {
-        case "in":
-            if (graph instanceof index_1.DiGraph) {
-                degrees = graph.inDegreeIter();
-                break;
-            }
-        /* falls through */
-        case "out":
-            if (graph instanceof index_1.DiGraph) {
-                degrees = graph.outDegreeIter();
-                break;
-            }
-        /* falls through */
-        default:
-            degrees = graph.degreeIter();
-    }
-    for (const [node, degree] of degrees) {
-        x.set(node, (degree || 0) * scale);
-    }
-    return x;
-}
-exports.degreeCentrality = degreeCentrality;
-/**
- * Compute the eigenvector centrality for the graph.
- * @description Eigenvector centrality computes the centrality for a node based on the centrality of its neighbors.
- * The eigenvector centrality for node i is:
- * Ax = λ,
- * where A is the adjacency matrix of the graph G with eigenvalue λ. By virtue of the Perron–Frobenius theorem, there
- * is a unique and positive solution if λ is the largest eigenvalue associated with the eigenvector of the adjacency
- * matrix A ([2]).
- * @notes The measure was introduced by [1] and is discussed in [2]. The power iteration method is used to compute
- * the eigenvector and convergence is **not** guaranteed. Our method stops after `maxIter` iterations or when the
- * change in the computed vector between two iterations is smaller than an error tolerance of `G.nodeCount() * tol`.
- * This implementation uses (A + I) rather than the adjacency matrix A because it shifts the spectrum to enable
- * discerning the correct eigenvector even for networks with multiple dominant eigenvalues.
- * For directed graphs this is "left" eigenvector centrality which corresponds to the in-edges in the graph. For
- * out-edges eigenvector centralit first reverse the graph with `G.reversed()`.
- * @references
- * [1] Phillip Bonacich. Power and Centrality: A Family of Measures. _American Journal of Sociology_ 92(5):1170–1182,
- * 1986 http://www.leonidzhukov.net/hse/2014/socialnetworks/papers/Bonacich-Centrality.pdf
- * [2] Mark E. J. Newman. _Networks: An Introduction_. Oxford University Press, USA, 2010, pp. 169.
- * @param graph Any graph type that implements the graph interface.
- * @param maxIter (integer) Maximum number of iterations in power method.
- * @param tolerance Error tolerance used to check convergence in power method iteration.
- * @param attr If undefined, all edge weights are considered equal (1). Otherwise holds the name of the edge attribute
- * used as weight.
- * @returns A key/value iterator of nodes with eigenvector centrality as the value.
- */
-function eigenvectorCentrality(graph, attr, maxIter = 100, tolerance = 1e-6) {
-    let x = new Map();
-    if (graph.length === 0) {
-        return x; // Cannot compute centrality for the null/empty graph
-    }
-    // Normalize the initial vector so that each entry is in [0, 1].
-    const start = 1 / graph.length;
-    for (const n of graph) {
-        x.set(n, start);
-    }
-    const nNodes = graph.length;
-    const tol = nNodes * tolerance;
-    // Make up to maxIter iterations
-    for (let i = 0; i < maxIter; i++) {
-        const xLast = x;
-        // Start with xlast times I to iterate with (A+I)
-        x = new Map(xLast);
-        // Do the multiplication y^T = x^T A (left eigenvector)
-        for (const n of x.keys()) {
-            const node = graph.getNode(n);
-            if (node !== undefined) {
-                for (const [nbr, data] of node) {
-                    const multiplier = (data || new Map()).get(attr) || 1;
-                    const neighbor = x.get(nbr);
-                    const last = xLast.get(n);
-                    if (neighbor !== undefined && last !== undefined) {
-                        x.set(nbr, neighbor + last * multiplier);
-                    }
-                }
-            }
-        }
-        // Normalize the vector. The normalization denominator `norm` should never be zero by the Perron-Frobenius
-        // theorem. However, in case it is due to numerical error, we assume the norm to be one instead.
-        const norm = Math.sqrt(Array.from(x.values()).reduce((s, v) => Math.pow(v, 2) + s, 0));
-        let error = 0;
-        for (const [n, v] of x) {
-            const adj = v / norm;
-            x.set(n, adj);
-            error += Math.abs(adj - (xLast.get(n) || adj));
-        }
-        // Check for convergence (in the L_1 norm).
-        if (error < tol) {
-            return x;
-        }
-    }
-    // TODO: Should we throw here? Return an empty Map? Returning a half-baked x is probably _not_ right!
-    return undefined; // Power iteration failed to converge in `maxIter` iterations!
-}
-exports.eigenvectorCentrality = eigenvectorCentrality;
-const swap = (array, pos1, pos2) => {
-    const temp = array[pos1];
-    array[pos1] = array[pos2];
-    array[pos2] = temp;
-};
-function* permutations(array, n) {
-    // http://dsernst.com/2014/12/14/heaps-permutation-algorithm-in-javascript/
-    n = n || array.length; // Set n default to array.length
-    if (n === 1) {
-        for (const item of array) {
-            yield [item];
-        }
-    }
-    else {
-        for (let i = 1; i <= n; i += 1) {
-            permutations(array, n - 1);
-            const j = (n % 2) ? 1 : i;
-            swap(array, j - 1, n - 1); // -1 to account for javascript zero-indexing
-        }
-    }
-}
-function* combinations(array, k) {
-    const n = k || array.length;
-    if (n === array.length) {
-        yield array; // K-sized set has only one K-sized subset.
-    }
-    else if (n === 1) {
-        // There is N 1-sized subsets in a N-sized set.
-        for (const item of array) {
-            yield [item];
-        }
-    }
-    else {
-        for (let i = 0; i < array.length - n + 1; i++) {
-            // head is a list that includes only our current element.
-            const head = array.slice(i, i + 1);
-            // We take smaller combinations from the subsequent elements
-            const tailcombs = combinations(array.slice(i + 1), n - 1);
-            // For each (k-1)-combination we join it with the current and store it to the set of k-combinations.
-            for (const item of tailcombs) {
-                yield head.concat(item);
-            }
-        }
-    }
-}
-function completeGraph(n, graph) {
-    const G = graph !== undefined ? graph : new index_1.Graph();
-    G.clear();
-    if (n > 1) {
-        const edges = G.isDirected ?
-            Array.from(permutations([...Array(n).keys()], 2)) :
-            Array.from(combinations([...Array(n).keys()], 2));
-        for (const [u, v] of edges) {
-            G.addEdge(u, v);
-        }
-    }
-    return G;
-}
-exports.completeGraph = completeGraph;
-
-},{"../index":50}],52:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-const Graph_1 = require("./Graph");
-class DiGraph extends Graph_1.Graph {
-    constructor(attrs) {
-        super(attrs);
-        /**
-         * True if graph is directed, False otherwise.
-         */
-        this.isDirected = true;
-        this.succ = this.edge;
-        this.pred = new Map();
-    }
-    static fromEdges(edgeList, attrs) {
-        const result = new DiGraph(attrs);
-        for (const [u, v, attr] of edgeList) {
-            result.addEdge(u, v, attr);
-        }
-        return result;
-    }
-    static fromNeighbors(neighborsMap, attrs) {
-        const result = new DiGraph(attrs);
-        neighborsMap.forEach((nbrs, node) => {
-            nbrs.forEach((nbr) => result.addEdge(node, nbr));
-        });
-        return result;
-    }
-    /**
-     * Add a single node and update node attributes.
-     * @param node A node in the graph.
-     * @param attrs Object of node attributes. Key/value pairs will update existing data associated with the node.
-     */
-    addNode(node, attrs) {
-        if (!this.edge.has(node)) {
-            this.edge.set(node, new Map());
-            this.pred.set(node, new Map());
-            this.node.set(node, attrs);
-        }
-        else {
-            // Update attr even if node already exists
-            if (attrs !== undefined) {
-                this.node.set(node, new Map([...(this.node.get(node) || new Map()), ...attrs]));
-            }
-        }
-    }
-    /**
-     * Remove a single node.
-     * Removes the node and all adjacent edges.
-     * @param node A node in the graph. Attempting to remove a non-existent node should silently fail.
-     */
-    removeNode(node) {
-        if (this.node.delete(node)) {
-            let nbrs = this.edge.get(node);
-            if (nbrs !== undefined) {
-                // Remove all edges n-u in digraph
-                nbrs.forEach((_, u) => {
-                    const conn = this.pred.get(u);
-                    if (conn !== undefined) {
-                        conn.delete(node);
-                    }
-                }, this);
-                // Remove node from succ
-                this.edge.delete(node);
-            }
-            nbrs = this.pred.get(node);
-            if (nbrs !== undefined) {
-                // Remove all edges n-u in digraph
-                nbrs.forEach((_, u) => {
-                    const conn = this.edge.get(u);
-                    if (conn !== undefined) {
-                        conn.delete(node);
-                    }
-                }, this);
-                // Remove node from pred
-                this.pred.delete(node);
-            }
-        }
-    }
-    /**
-     * Add an edge between u and v.
-     *
-     * The nodes u and v will be automatically added if they are not already in the graph.
-     * Edge attributes can be specified by providing a object with key/value pairs as the third argument.
-     * @param u A node in (or to be added to) the graph.
-     * @param v A node in (or to be added to) the graph.
-     * @param attrs Object of edge attributes. Key/value pairs will update existing data associated with the edge.
-     */
-    addEdge(u, v, attrs) {
-        // add nodes
-        if (!this.edge.has(u)) {
-            this.edge.set(u, new Map());
-            this.pred.set(u, new Map());
-            this.node.set(u, new Map());
-        }
-        if (!this.edge.has(v)) {
-            this.edge.set(v, new Map());
-            this.pred.set(v, new Map());
-            this.node.set(v, new Map());
-        }
-        // Add the edge
-        const source = this.edge.get(u);
-        if (source !== undefined) {
-            let data = source.get(v) || new Map();
-            if (attrs !== undefined) {
-                data = new Map([...data, ...attrs]);
-            }
-            source.set(v, data);
-            const target = this.pred.get(v);
-            if (target !== undefined) {
-                target.set(u, data);
-            }
-        }
-    }
-    /**
-     * Remove the edge between u and v.
-     * Missing edges are silently ignored.
-     * @param u A node in the graph.
-     * @param v A node in the graph.
-     */
-    removeEdge(u, v) {
-        const node = this.edge.get(u);
-        if (node !== undefined && node.delete(v)) {
-            const vnode = this.pred.get(v);
-            if (vnode !== undefined) {
-                vnode.delete(u);
-            }
-        }
-    }
-    /**
-     * Return True if node u has successor v.
-     * This is true if graph has the edge u->v.
-     * @param u A node in the graph.
-     * @param v A node in the graph.
-     * @return True if node u has successor v.
-     */
-    hasSuccessor(u, v) {
-        const edge = this.edge.get(u);
-        return this.edge.has(u) && (edge !== undefined && edge.has(v));
-    }
-    /**
-     * Return True if node u has predecessor v.
-     * This is true if graph has the edge u<-v.
-     * @param u A node in the graph.
-     * @param v A node in the graph.
-     * @return True if node u has predecessor v.
-     */
-    hasPredecessor(u, v) {
-        const edge = this.pred.get(u);
-        return this.pred.has(u) && (edge !== undefined && edge.has(v));
-    }
-    /**
-     * Return an iterator over successor nodes of a node.
-     * `neighbors()` and `successors()` are the same.
-     * @param node A node in the graph.
-     * @return Iterator over successor nodes of input node.
-     */
-    successors(node) {
-        const nbrs = this.edge.get(node);
-        if (nbrs !== undefined) {
-            return nbrs.keys();
-        }
-        return undefined;
-    }
-    /**
-     * Return an iterator over predecessor nodes of a node.
-     * @param node A node in the graph.
-     * @return Iterator over predecessor nodes of input node.
-     */
-    predecessors(node) {
-        const nbrs = this.pred.get(node);
-        if (nbrs !== undefined) {
-            return nbrs.keys();
-        }
-        return undefined;
-    }
-    /**
-     * Return an iterator over all neighbors of node.
-     * You could also iterate over the adjacency map instead:
-     * ```
-     * Array.from(G.get(0).keys())
-     * ```
-     * @alias successors
-     * @param node A node in the graph.
-     * @returns An iterator over all nodes that are adjacent to node.
-     */
-    neighbors(node) {
-        return this.successors(node);
-    }
-    /**
-     * Return an iterator over the edges in the graph.
-     * @returns An iterator over all edge tuples (node pairs and data object (u, v, d)) in the graph.
-     */
-    *edges(...nodes) {
-        for (const node of nodes.length > 0 ? nodes : this.edge.keys()) {
-            const nbrs = this.edge.get(node);
-            if (nbrs !== undefined) {
-                for (const [nbr, data] of nbrs) {
-                    yield [node, nbr, data];
-                }
-            }
-        }
-    }
-    /**
-     * Return an iterator over all outgoing edges in the graph.
-     * @alias edges
-     * @returns An iterator over all outgoing edge tuples (node pairs and data object (u, v, d)) in the graph.
-     */
-    *outEdges(...nodes) {
-        yield* this.edges(...nodes);
-    }
-    /**
-     * Return an iterator over the incoming edges.
-     * @returns An iterator over all incoming edge tuples (node pairs and data object (u, v, d)) in the graph.
-     */
-    *inEdges(...nodes) {
-        for (const node of nodes.length > 0 ? nodes : this.pred.keys()) {
-            const nbrs = this.pred.get(node);
-            if (nbrs !== undefined) {
-                for (const [nbr, data] of nbrs) {
-                    yield [node, nbr, data];
-                }
-            }
-        }
-    }
-    /**
-     * Return the degree of a single node.
-     * @param node A node in the graph.
-     * @param attr The edge attribute that holds the numerical value used as a weight. If not defined,
-     * then each edge has weight 1.
-     * @returns The node degree is the number of edges adjacent to that node.
-     */
-    degree(node, attr) {
-        const outDegree = this.outDegree(node, attr);
-        const inDegree = this.inDegree(node, attr);
-        if (outDegree !== undefined && inDegree !== undefined) {
-            return outDegree + inDegree;
-        }
-        return undefined;
-    }
-    /**
-     * Return an iterator of (node, degree) tuples.
-     * @param attr The edge attribute that holds the numerical value used as a weight. If not defined,
-     * then each edge has weight 1.
-     * @returns An iterator of (node, degree) tuples.
-     */
-    *degreeIter(attr) {
-        for (const [node] of this.nodes()) {
-            const outDegree = this.outDegree(node, attr);
-            const inDegree = this.inDegree(node, attr);
-            let sum;
-            if (outDegree !== undefined && inDegree !== undefined) {
-                sum = outDegree + inDegree;
-            }
-            yield [node, sum];
-        }
-    }
-    /**
-     * Return the in-degree of a single node.
-     * @param node A node in the graph.
-     * @param attr The edge attribute that holds the numerical value used as a weight. If not defined,
-     * then each edge has weight 1.
-     * @returns The node in-degree is the sum of edges incoming to that node.
-     */
-    inDegree(node, attr) {
-        const nbrs = this.pred.get(node);
-        if (nbrs !== undefined) {
-            if (attr === undefined) {
-                return nbrs.size;
-            }
-            else {
-                let sum = 0;
-                nbrs.forEach((data) => {
-                    const weight = data !== undefined ? data.get(attr) : undefined;
-                    sum += +(weight !== undefined ? weight : 1);
-                });
-                return sum;
-            }
-        }
-        return undefined;
-    }
-    /**
-     * Return the out-degree of a single node.
-     * @param node A node in the graph.
-     * @param attr The edge attribute that holds the numerical value used as a weight. If not defined,
-     * then each edge has weight 1.
-     * @returns The node out-degree is the sum of edges outgoing from that node.
-     */
-    outDegree(node, attr) {
-        const nbrs = this.edge.get(node);
-        if (nbrs !== undefined) {
-            if (attr === undefined) {
-                return nbrs.size;
-            }
-            else {
-                let sum = 0;
-                nbrs.forEach((data) => {
-                    const weight = data !== undefined ? data.get(attr) : undefined;
-                    sum += +(weight !== undefined ? weight : 1);
-                });
-                return sum;
-            }
-        }
-        return undefined;
-    }
-    /**
-     * Return an iterator of (node, in-degree) tuples.
-     * @param attr The edge attribute that holds the numerical value used as a weight. If not defined,
-     * then each edge has weight 1.
-     * @returns An iterator of (node, in-degree) tuples.
-     */
-    *inDegreeIter(attr) {
-        for (const [node] of this.nodes()) {
-            yield [node, this.inDegree(node, attr)];
-        }
-    }
-    /**
-     * Return an iterator of (node, in-degree) tuples.
-     * @param attr The edge attribute that holds the numerical value used as a weight. If not defined,
-     * then each edge has weight 1.
-     * @returns An iterator of (node, in-degree) tuples.
-     */
-    *outDegreeIter(attr) {
-        for (const [node] of this.nodes()) {
-            yield [node, this.outDegree(node, attr)];
-        }
-    }
-    /**
-     * Remove all nodes and edges from the graph.
-     * This also removes all graph, node, and edge attributes.
-     */
-    clear() {
-        super.clear();
-        this.pred.clear();
-    }
-    /**
-     * Return the reverse of the graph.
-     *
-     * The reverse is a graph with the same nodes and edges but with the directions of the edges reversed.
-     * @returns A copy of the graph with edges reversed.
-     */
-    reversed() {
-        const H = new DiGraph();
-        for (const [node, attr] of this.nodes()) {
-            H.addNode(node, attr);
-        }
-        for (const [u, v, attr] of this.edges()) {
-            H.addEdge(v, u, attr !== undefined ? new Map(attr) : undefined);
-        }
-        H.graph = this.graph !== undefined ? new Map(this.graph) : undefined;
-        H.node = new Map(this.node);
-        return H;
-    }
-}
-exports.DiGraph = DiGraph;
-
-},{"./Graph":53}],53:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-const ts_deepcopy_1 = require("ts-deepcopy");
-class Graph {
-    constructor(attrs) {
-        /**
-         * True if graph is directed, False otherwise.
-         */
-        this.isDirected = false;
-        this.graph = attrs;
-        this.node = new Map();
-        this.edge = new Map();
-    }
-    static fromEdges(edgeList, attrs) {
-        const result = new Graph(attrs);
-        for (const [u, v, attr] of edgeList) {
-            result.addEdge(u, v, attr);
-        }
-        return result;
-    }
-    static fromAdjacency(adjacencyMap, attrs) {
-        const result = new Graph(attrs);
-        for (const [u, nbrs] of adjacencyMap) {
-            for (const [v, attr] of nbrs) {
-                result.addEdge(u, v, attr);
-            }
-        }
-        return result;
-    }
-    static fromNeighbors(neighborsMap, attrs) {
-        const result = new Graph(attrs);
-        neighborsMap.forEach((nbrs, node) => {
-            nbrs.forEach((nbr) => result.addEdge(node, nbr));
-        });
-        return result;
-    }
-    /**
-     * True if graph has zero nodes, False otherwise.
-     */
-    get isEmpty() {
-        return this.node.size > 0;
-    }
-    /**
-     * The number of nodes in the graph.
-     */
-    get length() {
-        return this.nodeCount();
-    }
-    /**
-     * Return a Map of neighbors of a node.
-     * @param node A node in the graph.
-     * @returns The adjacency dictionary for nodes connected to node or undefined if node is not in the graph.
-     */
-    getNode(node) {
-        return this.edge.get(node);
-    }
-    /**
-     * Add a single node and update node attributes.
-     * @param node A node in the graph.
-     * @param attrs Object of node attributes. Key/value pairs will update existing data associated with the node.
-     */
-    addNode(node, attrs) {
-        if (!this.node.has(node)) {
-            this.edge.set(node, new Map());
-            this.node.set(node, attrs);
-        }
-        else {
-            // Update attr even if node already exists
-            if (attrs !== undefined) {
-                this.node.set(node, new Map([...(this.node.get(node) || new Map()), ...attrs]));
-            }
-        }
-    }
-    /**
-     * Remove a single node.
-     * Removes the node and all adjacent edges.
-     * @param node A node in the graph. Attempting to remove a non-existent node should silently fail.
-     */
-    removeNode(node) {
-        if (this.node.delete(node)) {
-            // Remove all edges n<->u for all u in graph
-            const edges = this.edge.get(node);
-            if (edges !== undefined) {
-                for (const n of edges.keys()) {
-                    const edge = this.edge.get(n);
-                    if (edge !== undefined) {
-                        edge.delete(node);
-                    }
-                }
-            }
-            // Now remove node
-            this.edge.delete(node);
-        }
-    }
-    /**
-     * Remove multiple nodes.
-     * @param nodes An array of nodes in the graph. If a node is not in the graph it is silently ignored.
-     */
-    removeNodes(nodes) {
-        nodes.forEach(this.removeNode, this);
-    }
-    /**
-     * Return an iterator over the nodes.
-     * If node data is not required, it is simpler and equivalent to use the graph's default iterator:
-     * `Array.from(G)` or `for (const node of G)`.
-     * @returns An iterator over all nodes (and their data) in the graph.
-     */
-    nodes() {
-        return this.node.entries();
-    }
-    /**
-     * A graph is an iterable over its nodes (without data).
-     * @returns An iterator over the graph's nodes.
-     */
-    [Symbol.iterator]() {
-        return this.node.keys();
-    }
-    /**
-     * Return the number of nodes in the graph.
-     * @returns The number of nodes in the graph.
-     */
-    nodeCount() {
-        return this.node.size;
-    }
-    /**
-     * Return true if the graph contains the node.
-     * @param node A node in the graph.
-     * @returns True if node is in the graph, False otherwise.
-     */
-    hasNode(node) {
-        return this.node.has(node);
-    }
-    /**
-     * Return the attribute object associated with edge (u, v).
-     * @param u A node in the graph.
-     * @param v A node in the graph.
-     * @returns The edge attribute object. If the edge has no attributes, the result is undefined.
-     */
-    getEdge(u, v) {
-        const neighbors = this.edge.get(u);
-        if (neighbors !== undefined) {
-            const data = neighbors.get(v);
-            if (data !== undefined) {
-                return data;
-            }
-        }
-        return undefined;
-    }
-    /**
-     * Add an edge between u and v.
-     *
-     * The nodes u and v will be automatically added if they are not already in the graph.
-     * Edge attributes can be specified by providing a object with key/value pairs as the third argument.
-     * @param u A node in (or to be added to) the graph.
-     * @param v A node in (or to be added to) the graph.
-     * @param attrs Object of edge attributes. Key/value pairs will update existing data associated with the edge.
-     */
-    addEdge(u, v, attrs) {
-        // add nodes
-        if (!this.node.has(u)) {
-            this.edge.set(u, new Map());
-            this.node.set(u, new Map());
-        }
-        if (!this.node.has(v)) {
-            this.edge.set(v, new Map());
-            this.node.set(v, new Map());
-        }
-        // Add the edge
-        const source = this.edge.get(u);
-        if (source !== undefined) {
-            let data = source.get(v) || new Map();
-            if (attrs !== undefined) {
-                data = new Map([...data, ...attrs]);
-            }
-            source.set(v, data);
-            const target = this.edge.get(v);
-            if (target !== undefined) {
-                target.set(u, data);
-            }
-        }
-    }
-    /**
-     * Remove the edge between u and v.
-     * Missing edges are silently ignored.
-     * @param u A node in the graph.
-     * @param v A node in the graph.
-     */
-    removeEdge(u, v) {
-        const node = this.edge.get(u);
-        if (node !== undefined && node.has(v)) {
-            node.delete(v);
-            // Self-loop needs only one entry removed
-            const vnode = this.edge.get(v);
-            if (vnode !== undefined && vnode !== node) {
-                vnode.delete(u);
-            }
-        }
-    }
-    /**
-     * Remove multiple nodes.
-     * @param {[]} edges An array of edges (i.e., node (u, v) two-tuples) in the graph. Will fail silently if an edge is
-     * not in the graph.
-     */
-    removeEdges(edges) {
-        edges.forEach((pair) => this.removeEdge(pair[0], pair[1]), this);
-    }
-    /**
-     * Return an iterator over the edges.
-     * @returns An iterator over all edge tuples (node pairs and data object (u, v, d)) in the graph.
-     */
-    *edges(...nodes) {
-        // Helper dict to keep track of multiply stored edges
-        const seen = new Set();
-        for (const node of nodes.length > 0 ? nodes : this.edge.keys()) {
-            const nbrs = this.edge.get(node);
-            if (nbrs !== undefined) {
-                for (const [nbr, data] of nbrs) {
-                    if (!seen.has(nbr)) {
-                        yield [node, nbr, data];
-                    }
-                }
-                seen.add(node);
-            }
-        }
-    }
-    /**
-     * Return the number of edges in the graph.
-     * @param {string} attr The edge attribute that holds the numerical value used as a weight. If not defined,
-     * then each edge has weight 1.
-     * @returns {number} The number of edges or sum of edge weights in the graph.
-     */
-    edgeCount(attr) {
-        let s = 0;
-        /* tslint:disable: no-unused-variable */
-        for (const [, degree] of this.degreeIter(attr)) {
-            s += degree || 0;
-        }
-        /* tslint:enable: no-unused-variable */
-        s = s / 2;
-        if (attr === undefined) {
-            return Math.floor(s); // int(s)
-        }
-        else {
-            return s;
-        }
-    }
-    /**
-     * Return True if the edge (u, v) is in the graph.
-     * @param u A node in the graph.
-     * @param v A node in the graph.
-     * @returns {boolean} True if edge is in the graph, False otherwise.
-     */
-    hasEdge(u, v) {
-        const node = this.edge.get(u);
-        return (node !== undefined) && node.has(v);
-    }
-    /**
-     * Return an iterator over all neighbors of node.
-     * You could also iterate over the adjacency map instead:
-     * ```
-     * Array.from(G.get(0).keys())
-     * ```
-     * @param node A node in the graph.
-     * @returns An iterator over all nodes that are adjacent to node.
-     */
-    neighbors(node) {
-        const n = this.edge.get(node);
-        if (n !== undefined) {
-            return n.keys();
-        }
-        return undefined;
-    }
-    /**
-     * Return an iterator of (node, adjacency map) tuples for all nodes.
-     * For directed graphs, only outgoing adjacencies should be included.
-     * ```
-     * Array.from(G.edgeacency());
-     * // [
-     * //   [0, Map {1: {}}],
-     * //   [1, Map {0: {}, 2: {}}],
-     * //   [2, Map {1: {}, 3: {}}],
-     * //   [3, Map {2: {}]]
-     * // ]
-     * ```
-     * @returns An iterator of (node, adjacency map) tuples for all nodes in the graph.
-     */
-    adjacency() {
-        return this.edge.entries();
-    }
-    /**
-     * Return the degree of a single node.
-     * @param node A node in the graph.
-     * @param attr The edge attribute that holds the numerical value used as a weight. If not defined,
-     * then each edge has weight 1.
-     * @returns The node degree is the number of edges adjacent to that node.
-     */
-    degree(node, attr) {
-        const nbrs = this.edge.get(node);
-        if (nbrs !== undefined) {
-            if (attr === undefined) {
-                return nbrs.size + (+nbrs.has(node));
-            }
-            else {
-                let sum = 0;
-                nbrs.forEach((data) => {
-                    const weight = data !== undefined ? data.get(attr) : undefined;
-                    sum += +(weight !== undefined ? weight : 1);
-                });
-                if (nbrs.has(node)) {
-                    const attribute = nbrs.get(node)[attr];
-                    const weight = typeof attribute === "number" ? attribute : 0;
-                    sum += +(weight !== undefined ? weight : 1);
-                }
-                return sum;
-            }
-        }
-        return undefined;
-    }
-    /**
-     * Return an iterator of (node, degree) tuples.
-     * @param attr The edge attribute that holds the numerical value used as a weight. If not defined,
-     * then each edge has weight 1.
-     * @returns An iterator of (node, degree) tuples.
-     */
-    *degreeIter(attr) {
-        for (const [node] of this.nodes()) {
-            yield [node, this.degree(node, attr)];
-        }
-    }
-    /**
-     * Return a Map of (node, degree) key/value pairs.
-     * @param attr The edge attribute that holds the numerical value used as a weight. If not defined,
-     * then each edge has weight 1.
-     * @returns A map with nodes as keys and degree as values.
-     */
-    degreeMap(attr) {
-        return new Map(this.degreeIter(attr));
-    }
-    /**
-     * Remove all nodes and edges from the graph.
-     * This also removes all graph, node, and edge attributes.
-     */
-    clear() {
-        this.edge.clear();
-        this.node.clear();
-        this.graph = new Map();
-    }
-    /**
-     * Return a (deep) copy of the graph.
-     * This makes a complete copy of the graph including all of the node or edge attributes.
-     * @returns A (deep) copy of this graph.
-     */
-    copy() {
-        return ts_deepcopy_1.default(this);
-    }
-    /**
-     * Add a path.
-     * A path is a series of connected nodes.
-     * @param nodes A path will be constructed from the nodes (in order) and added to the graph.
-     * @param attrs Attributes to add to every edge in cycle.
-     */
-    addPath(nodes, attrs) {
-        const nlist = Array.from(nodes);
-        for (let i = 0; i < nlist.length - 1; i++) {
-            this.addEdge(nlist[i], nlist[i + 1], attrs);
-        }
-    }
-    /**
-     * Add a cycle.
-     * A cycle is a series of connected nodes that start and end at the same node.
-     *
-     * @param nodes A cycle will be constructed from the nodes (in order) and added to the graph.
-     * @param attrs Attributes to add to every edge in cycle.
-     */
-    addCycle(nodes, attrs) {
-        this.addPath(nodes, attrs);
-        const nlist = Array.from(nodes);
-        // Add edge between last and first nodes
-        this.addEdge(nlist[nlist.length - 1], nlist[0], attrs);
-    }
-    toNeighborsMap() {
-        const map = new Map();
-        for (const node of this) {
-            const nbrs = this.neighbors(node);
-            if (nbrs !== undefined) {
-                map.set(node, Array.from(nbrs));
-            }
-        }
-        return map;
-    }
-}
-exports.Graph = Graph;
-
-},{"ts-deepcopy":54}],54:[function(require,module,exports){
+},{}],54:[function(require,module,exports){
 !function(e,t){if("object"==typeof exports&&"object"==typeof module)module.exports=t();else if("function"==typeof define&&define.amd)define([],t);else{var r=t();for(var n in r)("object"==typeof exports?exports:e)[n]=r[n]}}(this,function(){return function(e){function t(n){if(r[n])return r[n].exports;var o=r[n]={i:n,l:!1,exports:{}};return e[n].call(o.exports,o,o.exports,t),o.l=!0,o.exports}var r={};return t.m=e,t.c=r,t.i=function(e){return e},t.d=function(e,r,n){t.o(e,r)||Object.defineProperty(e,r,{configurable:!1,enumerable:!0,get:n})},t.n=function(e){var r=e&&e.__esModule?function(){return e.default}:function(){return e};return t.d(r,"a",r),r},t.o=function(e,t){return Object.prototype.hasOwnProperty.call(e,t)},t.p="",t(t.s=1)}([function(e,t,r){"use strict";var n=this&&this.__assign||Object.assign||function(e){for(var t,r=1,n=arguments.length;r<n;r++){t=arguments[r];for(var o in t)Object.prototype.hasOwnProperty.call(t,o)&&(e[o]=t[o])}return e};Object.defineProperty(t,"__esModule",{value:!0}),t.default=function(e){return o.execute(e)};var o;!function(e){e.execute=function(t){var r;return null===t?r=t:Array.isArray(t)?(r=[],t.forEach(function(e,t,n){r.push(e)}),r.forEach(function(t){("object"==typeof t&&t!=={}||Array.isArray(t))&&(t=e.execute(t))})):"object"==typeof t?(r=n({},t),Object.keys(r).forEach(function(t){"object"==typeof r[t]&&(r[t]=e.execute(r[t]))})):r=t,r}}(o||(o={}))},function(e,t,r){e.exports=r(0)}])});
 },{}],55:[function(require,module,exports){
 if (typeof Object.create === 'function') {
@@ -17303,7 +16876,7 @@ function hasOwnProperty(obj, prop) {
 }
 
 }).call(this,require('_process'),typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
-},{"./support/isBuffer":56,"_process":23,"inherits":55}],58:[function(require,module,exports){
+},{"./support/isBuffer":56,"_process":52,"inherits":55}],58:[function(require,module,exports){
 var v1 = require('./v1');
 var v4 = require('./v4');
 
@@ -17339,30 +16912,30 @@ function bytesToUuid(buf, offset) {
 module.exports = bytesToUuid;
 
 },{}],60:[function(require,module,exports){
-(function (global){
 // Unique ID creation requires a high quality random # generator.  In the
 // browser this is a little complicated due to unknown quality of Math.random()
 // and inconsistent support for the `crypto` API.  We do the best we can via
 // feature-detection
-var rng;
 
-var crypto = global.crypto || global.msCrypto; // for IE 11
-if (crypto && crypto.getRandomValues) {
+// getRandomValues needs to be invoked in a context where "this" is a Crypto implementation.
+var getRandomValues = (typeof(crypto) != 'undefined' && crypto.getRandomValues.bind(crypto)) ||
+                      (typeof(msCrypto) != 'undefined' && msCrypto.getRandomValues.bind(msCrypto));
+if (getRandomValues) {
   // WHATWG crypto RNG - http://wiki.whatwg.org/wiki/Crypto
   var rnds8 = new Uint8Array(16); // eslint-disable-line no-undef
-  rng = function whatwgRNG() {
-    crypto.getRandomValues(rnds8);
+
+  module.exports = function whatwgRNG() {
+    getRandomValues(rnds8);
     return rnds8;
   };
-}
-
-if (!rng) {
+} else {
   // Math.random()-based (RNG)
   //
   // If all else fails, use Math.random().  It's fast, but is of unspecified
   // quality.
   var rnds = new Array(16);
-  rng = function() {
+
+  module.exports = function mathRNG() {
     for (var i = 0, r; i < 16; i++) {
       if ((i & 0x03) === 0) r = Math.random() * 0x100000000;
       rnds[i] = r >>> ((i & 0x03) << 3) & 0xff;
@@ -17372,9 +16945,6 @@ if (!rng) {
   };
 }
 
-module.exports = rng;
-
-}).call(this,typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
 },{}],61:[function(require,module,exports){
 var rng = require('./lib/rng');
 var bytesToUuid = require('./lib/bytesToUuid');
@@ -17384,20 +16954,12 @@ var bytesToUuid = require('./lib/bytesToUuid');
 // Inspired by https://github.com/LiosK/UUID.js
 // and http://docs.python.org/library/uuid.html
 
-// random #'s we need to init node and clockseq
-var _seedBytes = rng();
-
-// Per 4.5, create and 48-bit node id, (47 random bits + multicast bit = 1)
-var _nodeId = [
-  _seedBytes[0] | 0x01,
-  _seedBytes[1], _seedBytes[2], _seedBytes[3], _seedBytes[4], _seedBytes[5]
-];
-
-// Per 4.2.2, randomize (14 bit) clockseq
-var _clockseq = (_seedBytes[6] << 8 | _seedBytes[7]) & 0x3fff;
+var _nodeId;
+var _clockseq;
 
 // Previous uuid creation time
-var _lastMSecs = 0, _lastNSecs = 0;
+var _lastMSecs = 0;
+var _lastNSecs = 0;
 
 // See https://github.com/broofa/node-uuid for API details
 function v1(options, buf, offset) {
@@ -17405,8 +16967,26 @@ function v1(options, buf, offset) {
   var b = buf || [];
 
   options = options || {};
-
+  var node = options.node || _nodeId;
   var clockseq = options.clockseq !== undefined ? options.clockseq : _clockseq;
+
+  // node and clockseq need to be initialized to random values if they're not
+  // specified.  We do this lazily to minimize issues related to insufficient
+  // system entropy.  See #189
+  if (node == null || clockseq == null) {
+    var seedBytes = rng();
+    if (node == null) {
+      // Per 4.5, create and 48-bit node id, (47 random bits + multicast bit = 1)
+      node = _nodeId = [
+        seedBytes[0] | 0x01,
+        seedBytes[1], seedBytes[2], seedBytes[3], seedBytes[4], seedBytes[5]
+      ];
+    }
+    if (clockseq == null) {
+      // Per 4.2.2, randomize (14 bit) clockseq
+      clockseq = _clockseq = (seedBytes[6] << 8 | seedBytes[7]) & 0x3fff;
+    }
+  }
 
   // UUID timestamps are 100 nano-second units since the Gregorian epoch,
   // (1582-10-15 00:00).  JSNumbers aren't precise enough for this, so
@@ -17467,7 +17047,6 @@ function v1(options, buf, offset) {
   b[i++] = clockseq & 0xff;
 
   // `node`
-  var node = options.node || _nodeId;
   for (var n = 0; n < 6; ++n) {
     b[i + n] = node[n];
   }
@@ -17485,7 +17064,7 @@ function v4(options, buf, offset) {
   var i = buf && offset || 0;
 
   if (typeof(options) == 'string') {
-    buf = options == 'binary' ? new Array(16) : null;
+    buf = options === 'binary' ? new Array(16) : null;
     options = null;
   }
   options = options || {};
@@ -17509,6 +17088,90 @@ function v4(options, buf, offset) {
 module.exports = v4;
 
 },{"./lib/bytesToUuid":59,"./lib/rng":60}],63:[function(require,module,exports){
+module.exports={
+  "private": true,
+  "name": "@textile/loom-core",
+  "description": "Textile's Core JS Engine",
+  "version": "1.0.1",
+  "author": "textile.io",
+  "license": "ISC",
+  "repository": {
+    "type": "git",
+    "url": "https://gitlab.com/textileio/loom-core"
+  },
+  "homepage": "https://www.textile.io/",
+  "scripts": {
+    "setup": "yarn install",
+    "build": "tsc -p ./",
+    "bundle": ". ./scripts/bundle.sh",
+    "clean": ". ./scripts/clean.sh",
+    "clean_js": ". ./scripts/clean_js.sh",
+    "lint": "tslint --project tsconfig.json",
+    "test": "nyc mocha --recursive --reporter spec",
+    "coverage": "nyc check-coverage --lines 83",
+    "precommit": "npm run lint && npm run build && npm test && npm run coverage",
+    "preversion": "npm run precommit",
+    "postversion": "git push --follow-tags",
+    "release": "npm version patch",
+    "cli": "node cli/loom.js",
+    "start_dash": "cd ./cli/dash && ../../node_modules/.bin/react-scripts start"
+  },
+  "dependencies": {
+    "@mozaik/themes": "^1.0.0-alpha.16",
+    "@mozaik/ui": "^2.0.0-alpha.15",
+    "@textile/crochet": "^1.0.6",
+    "@textile/cycles": "^1.0.6",
+    "@textile/mill-js": "^1.0.3",
+    "@textile/mozaik-ext-time": "^2.0.0-alpha.20",
+    "@textile/mozaik-server": "^2.0.0-alpha.5",
+    "@textile/needlepoint": "^1.0.6",
+    "@textile/places": "^1.0.3",
+    "@textile/rug": "^1.0.10",
+    "@textile/tags": "^1.0.4",
+    "@textile/transitions": "^1.0.2",
+    "@types/cli-table2": "^0.2.1",
+    "@types/luxon": "^0.2.3",
+    "@types/node": "^9.3.0",
+    "@types/pubsub-js": "^1.5.18",
+    "@types/uuid": "^3.4.3",
+    "adnn": "^2.0.10",
+    "ascii-progress": "^1.0.5",
+    "babel-cli": "^6.26.0",
+    "babel-preset-env": "^1.6.1",
+    "browserify": "^15.2.0",
+    "cli-table2": "^0.2.0",
+    "jsonfile": "^4.0.0",
+    "luxon": "^0.3.1",
+    "mapbox-gl": "^0.43.0",
+    "nivo": "^0.31.0",
+    "prop-types": "^15.6.0",
+    "pubsub-js": "^1.6.0",
+    "react": "^15.5.0-rc.2",
+    "react-dom": "^15.5.0-rc.2",
+    "react-icons": "^2.2.5",
+    "react-mapbox-gl": "^3.4.1",
+    "react-scripts": "^1.1.0",
+    "s3-cli": "^0.13.0",
+    "ts-node": "^4.1.0",
+    "tslint": "^5.9.1",
+    "typescript": "^2.6.2",
+    "uuid": "^3.2.1",
+    "vorpal": "^1.12.0",
+    "vorpal-log": "^1.1.0"
+  },
+  "devDependencies": {
+    "@textile/tslint-rules": "^1.0.2",
+    "@types/chai": "^4.1.1",
+    "@types/mocha": "^2.2.46",
+    "chai": "^4.1.2",
+    "husky": "^0.14.3",
+    "mocha": "^5.0.0",
+    "nyc": "^11.4.1",
+    "uglifyify": "^4.0.5"
+  }
+}
+
+},{}],64:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
@@ -17537,7 +17200,7 @@ EventManager.internalEvents = new Map([
 ]);
 exports.EventManager = EventManager;
 
-},{"./Sketches/Managers/HistogramManager":76,"pubsub-js":24}],64:[function(require,module,exports){
+},{"./Sketches/Managers/HistogramManager":77,"pubsub-js":53}],65:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
@@ -17593,13 +17256,13 @@ exports.Feature = Feature;
     Feature.Publisher = Publisher;
 })(Feature = exports.Feature || (exports.Feature = {}));
 
-},{"luxon":22,"pubsub-js":24}],65:[function(require,module,exports){
+},{"luxon":51,"pubsub-js":53}],66:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
-const rug = require("textile-rug");
-const textile_needlepoint_1 = require("textile-needlepoint");
-class GPSManager extends textile_needlepoint_1.GPS.Manager {
+const rug = require("@textile/rug");
+const needlepoint_1 = require("@textile/needlepoint");
+class GPSManager extends needlepoint_1.GPS.Manager {
     static fromJSON(json) {
         try {
             return super._fromJSON(GPSManager, json);
@@ -17624,13 +17287,13 @@ class GPSManager extends textile_needlepoint_1.GPS.Manager {
 }
 exports.GPSManager = GPSManager;
 
-},{"pubsub-js":24,"textile-needlepoint":33,"textile-rug":44}],66:[function(require,module,exports){
+},{"@textile/needlepoint":10,"@textile/rug":21,"pubsub-js":53}],67:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
-const rug = require("textile-rug");
-const textile_needlepoint_1 = require("textile-needlepoint");
-class WiFiManager extends textile_needlepoint_1.WiFi.Manager {
+const rug = require("@textile/rug");
+const needlepoint_1 = require("@textile/needlepoint");
+class WiFiManager extends needlepoint_1.WiFi.Manager {
     static fromJSON(json) {
         try {
             return super._fromJSON(WiFiManager, json);
@@ -17646,16 +17309,16 @@ class WiFiManager extends textile_needlepoint_1.WiFi.Manager {
 }
 exports.WiFiManager = WiFiManager;
 
-},{"pubsub-js":24,"textile-needlepoint":33,"textile-rug":44}],67:[function(require,module,exports){
+},{"@textile/needlepoint":10,"@textile/rug":21,"pubsub-js":53}],68:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
 const save_1 = require("./save");
 const stream_1 = require("./stream");
-const textile_needlepoint_1 = require("textile-needlepoint");
+const needlepoint_1 = require("@textile/needlepoint");
 const GPSManager_1 = require("./Locations/GPSManager");
 const WiFiManager_1 = require("./Locations/WiFiManager");
-const textile_places_1 = require("textile-places");
+const places_1 = require("@textile/places");
 const TagsManager_1 = require("./Sketches/Managers/TagsManager");
 const CyclesManager_1 = require("./Sketches/Managers/CyclesManager");
 const TransitionsManager_1 = require("./Sketches/Managers/TransitionsManager");
@@ -17666,15 +17329,16 @@ const StateManager_1 = require("./StateManager");
 const EventManager_1 = require("./EventManager");
 const ModelManager_1 = require("./Models/Managers/ModelManager");
 const SystemPublisher_1 = require("./SystemPublisher");
+const pack = require("../package.json");
 class Loom {
     constructor(json) {
         this.features = new Map();
         this.gpsManager = json.gpsManager ? GPSManager_1.GPSManager.fromJSON(json.gpsManager) : new GPSManager_1.GPSManager();
         this.wifiManager = json.wifiManager ? WiFiManager_1.WiFiManager.fromJSON(json.wifiManager) : new WiFiManager_1.WiFiManager();
-        this.wifiVisits = json.wifiVisits ? textile_needlepoint_1.WiFi.Visits.fromJSON(json.wifiVisits) : new textile_needlepoint_1.WiFi.Visits();
+        this.wifiVisits = json.wifiVisits ? needlepoint_1.WiFi.Visits.fromJSON(json.wifiVisits) : new needlepoint_1.WiFi.Visits();
         this.stateManager = json.stateManager ? StateManager_1.StateManager.fromJSON(json.stateManager) : new StateManager_1.StateManager();
         this.systemPublisher = json.systemPublisher ? SystemPublisher_1.SystemPublisher.fromJSON(json.systemPublisher) : new SystemPublisher_1.SystemPublisher();
-        this.places = json.places ? textile_places_1.Places.Manager.fromJSON(json.places) : new textile_places_1.Places.Manager([]);
+        this.places = json.places ? places_1.Places.Manager.fromJSON(json.places) : new places_1.Places.Manager([]);
         this.transitions = json.transitions ? TransitionsManager_1.TransitionsManager.fromJSON(json.transitions) : new TransitionsManager_1.TransitionsManager([]);
         this.tags = json.tags ? TagsManager_1.TagsManager.fromJSON(json.tags) : new TagsManager_1.TagsManager([]);
         this.cycles = json.cycles ? CyclesManager_1.CyclesManager.fromJSON(json.cycles) : new CyclesManager_1.CyclesManager([]);
@@ -17687,6 +17351,9 @@ class Loom {
             const name = topic.split(".").slice(1).join(".");
             this.features.set(name, data);
         });
+    }
+    version() {
+        return pack.version;
     }
     updateWith(json) {
         const tick = Tick_1.getTickFrom(json);
@@ -17760,7 +17427,7 @@ class Loom {
 }
 exports.default = Loom;
 
-},{"./EventManager":63,"./Locations/GPSManager":65,"./Locations/WiFiManager":66,"./Models/Managers/ModelManager":70,"./Sketches/Managers/CircularHistograms":74,"./Sketches/Managers/CyclesManager":75,"./Sketches/Managers/LinearHistograms":77,"./Sketches/Managers/TagsManager":78,"./Sketches/Managers/TransitionsManager":79,"./StateManager":80,"./SystemPublisher":81,"./Tick":82,"./save":84,"./stream":85,"pubsub-js":24,"textile-needlepoint":33,"textile-places":42}],68:[function(require,module,exports){
+},{"../package.json":63,"./EventManager":64,"./Locations/GPSManager":66,"./Locations/WiFiManager":67,"./Models/Managers/ModelManager":71,"./Sketches/Managers/CircularHistograms":75,"./Sketches/Managers/CyclesManager":76,"./Sketches/Managers/LinearHistograms":78,"./Sketches/Managers/TagsManager":79,"./Sketches/Managers/TransitionsManager":80,"./StateManager":81,"./SystemPublisher":82,"./Tick":83,"./save":85,"./stream":86,"@textile/needlepoint":10,"@textile/places":19,"pubsub-js":53}],69:[function(require,module,exports){
 module.exports={
   "type": "sequence",
   "name": "textile_home_work",
@@ -17808,7 +17475,7 @@ module.exports={
   ]
 }
 
-},{}],69:[function(require,module,exports){
+},{}],70:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const Model_1 = require("./Model");
@@ -17834,7 +17501,7 @@ class HomeWorkModel extends Model_1.Model {
 }
 exports.HomeWorkModel = HomeWorkModel;
 
-},{"../Feature":64,"./HomeWorkModel.json":68,"./Model":71}],70:[function(require,module,exports){
+},{"../Feature":65,"./HomeWorkModel.json":69,"./Model":72}],71:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const HomeWorkModel_1 = require("../HomeWorkModel");
@@ -17864,7 +17531,7 @@ class ModelManager {
 }
 exports.ModelManager = ModelManager;
 
-},{"../HomeWorkModel":69}],71:[function(require,module,exports){
+},{"../HomeWorkModel":70}],72:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const Feature_1 = require("../Feature");
@@ -17898,15 +17565,15 @@ class Model {
 exports.Model = Model;
 mixins_1.applyMixins(Model, [Feature_1.Feature.Publisher]);
 
-},{"../Feature":64,"../mixins":83,"adnn/nn":8,"adnn/tensor":18}],72:[function(require,module,exports){
+},{"../Feature":65,"../mixins":84,"adnn/nn":37,"adnn/tensor":47}],73:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-const textile_crochet_1 = require("textile-crochet");
+const crochet_1 = require("@textile/crochet");
 const HistogramManager_1 = require("./Managers/HistogramManager");
 const Feature_1 = require("../Feature");
 const mixins_1 = require("../mixins");
 const luxon_1 = require("luxon");
-class CircularHistogram extends textile_crochet_1.CircularHistogram {
+class CircularHistogram extends crochet_1.CircularHistogram {
     constructor(maxBins, modulo, bins = []) {
         super(maxBins, modulo, bins);
     }
@@ -17925,11 +17592,11 @@ class CircularHistogram extends textile_crochet_1.CircularHistogram {
                     const nearest = this.nearestBin(input);
                     const proportion = nearest ? nearest.count / value : 0.0;
                     return new Map([
-                        ["value", new Feature_1.Feature(Feature_1.Feature.Type.double, value)],
-                        ["proportional", new Feature_1.Feature(Feature_1.Feature.Type.double, proportion)],
-                        ["new", new Feature_1.Feature(Feature_1.Feature.Type.boolean, value < 2)],
-                        ["familiar", new Feature_1.Feature(Feature_1.Feature.Type.boolean, value >= 2 && value <= 10)],
-                        ["known", new Feature_1.Feature(Feature_1.Feature.Type.boolean, value > 10)],
+                        ["value", new Feature_1.Feature(Feature_1.Feature.Type.double, value, association)],
+                        ["proportional", new Feature_1.Feature(Feature_1.Feature.Type.double, proportion, association)],
+                        ["new", new Feature_1.Feature(Feature_1.Feature.Type.boolean, value < 2, association)],
+                        ["familiar", new Feature_1.Feature(Feature_1.Feature.Type.boolean, value >= 2 && value <= 10, association)],
+                        ["known", new Feature_1.Feature(Feature_1.Feature.Type.boolean, value > 10, association)],
                     ]);
                 }],
             /**
@@ -17943,14 +17610,15 @@ class CircularHistogram extends textile_crochet_1.CircularHistogram {
                         return;
                     }
                     // NOTE: We use negative distance here
-                    const distance = -this.shortestDistance(input, value);
-                    const scaled = distance / this.modulo;
+                    const distance = -this.shortestDistance(this.toRadians(input), this.toRadians(value));
+                    const scaled = distance / crochet_1.CircularHistogram.Unit.radians;
                     return new Map([
-                        ["value", new Feature_1.Feature(Feature_1.Feature.Type.double, value)],
-                        ["distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, distance)],
-                        ["scaled_distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, scaled)],
-                        ["earlier_than", new Feature_1.Feature(Feature_1.Feature.Type.boolean, scaled > 0)],
-                        ["later_than", new Feature_1.Feature(Feature_1.Feature.Type.boolean, scaled < 0)],
+                        ["value", new Feature_1.Feature(Feature_1.Feature.Type.double, Math.round(value), association)],
+                        // We have to convert back from radians to input units (seconds, days, hours, etc)
+                        ["distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, this.fromRadians(distance), association)],
+                        ["scaled_distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, scaled, association)],
+                        ["earlier_than", new Feature_1.Feature(Feature_1.Feature.Type.boolean, scaled > 0, association)],
+                        ["later_than", new Feature_1.Feature(Feature_1.Feature.Type.boolean, scaled < 0, association)],
                     ]);
                 }],
             /**
@@ -17966,15 +17634,15 @@ class CircularHistogram extends textile_crochet_1.CircularHistogram {
                         return;
                     }
                     const value = largest.center;
-                    // NOTE: We use negative distance here
-                    const distance = -this.shortestDistance(input, value);
-                    const scaled = distance / this.modulo; // TODO: Should this actually use modulo or the current limits?
+                    const distance = -this.shortestDistance(this.toRadians(input), value); // Negative distance here
+                    const scaled = distance / crochet_1.CircularHistogram.Unit.radians;
                     return new Map([
-                        ["value", new Feature_1.Feature(Feature_1.Feature.Type.double, value)],
-                        ["distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, distance)],
-                        ["scaled_distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, scaled)],
-                        ["is_earlier", new Feature_1.Feature(Feature_1.Feature.Type.boolean, scaled > 0)],
-                        ["is_later", new Feature_1.Feature(Feature_1.Feature.Type.boolean, scaled < 0)],
+                        // We have to convert back from radians to input units (seconds, days, hours, etc)
+                        ["value", new Feature_1.Feature(Feature_1.Feature.Type.double, Math.round(this.fromRadians(value)), association)],
+                        ["distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, this.fromRadians(distance), association)],
+                        ["scaled_distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, scaled, association)],
+                        ["is_earlier", new Feature_1.Feature(Feature_1.Feature.Type.boolean, scaled > 0, association)],
+                        ["is_later", new Feature_1.Feature(Feature_1.Feature.Type.boolean, scaled < 0, association)],
                     ]);
                 }],
             /**
@@ -17988,9 +17656,9 @@ class CircularHistogram extends textile_crochet_1.CircularHistogram {
                         return;
                     }
                     return new Map([
-                        ["value", new Feature_1.Feature(Feature_1.Feature.Type.double, nearest.center)],
-                        ["count", new Feature_1.Feature(Feature_1.Feature.Type.int, nearest.count)],
-                        ["proportion", new Feature_1.Feature(Feature_1.Feature.Type.double, nearest.count / this.itemCount)],
+                        ["value", new Feature_1.Feature(Feature_1.Feature.Type.double, Math.round(this.fromRadians(nearest.center)), association)],
+                        ["count", new Feature_1.Feature(Feature_1.Feature.Type.int, nearest.count, association)],
+                        ["proportion", new Feature_1.Feature(Feature_1.Feature.Type.double, nearest.count / this.itemCount, association)],
                     ]);
                 }],
             /**
@@ -18011,10 +17679,10 @@ class CircularHistogram extends textile_crochet_1.CircularHistogram {
                         return;
                     }
                     return new Map([
-                        ["score", new Feature_1.Feature(Feature_1.Feature.Type.double, value)],
-                        ["is_singular", new Feature_1.Feature(Feature_1.Feature.Type.boolean, value > (1 - 1e-6))],
-                        ["is_consistent", new Feature_1.Feature(Feature_1.Feature.Type.boolean, value >= 0.8)],
-                        ["is_variable", new Feature_1.Feature(Feature_1.Feature.Type.boolean, value < 0.8)],
+                        ["score", new Feature_1.Feature(Feature_1.Feature.Type.double, value, association)],
+                        ["is_singular", new Feature_1.Feature(Feature_1.Feature.Type.boolean, value > (1 - 1e-6), association)],
+                        ["is_consistent", new Feature_1.Feature(Feature_1.Feature.Type.boolean, value >= 0.8, association)],
+                        ["is_variable", new Feature_1.Feature(Feature_1.Feature.Type.boolean, value < 0.8, association)],
                     ]);
                 }],
             /**
@@ -18034,9 +17702,9 @@ class CircularHistogram extends textile_crochet_1.CircularHistogram {
                     const distance = this.shortestDistance(input, largest.center);
                     const value = this.density(input) * (distance < 0 ? -1 : +1);
                     return new Map([
-                        ["score", new Feature_1.Feature(Feature_1.Feature.Type.double, value)],
-                        ["is_earlier", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (distance < 0) && (value < 0.2))],
-                        ["is_later", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (distance > 0) && (value < 0.2))],
+                        ["score", new Feature_1.Feature(Feature_1.Feature.Type.double, value, association)],
+                        ["is_earlier", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (distance < 0) && (value < 0.2), association)],
+                        ["is_later", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (distance > 0) && (value < 0.2), association)],
                     ]);
                 }],
             /**
@@ -18062,8 +17730,8 @@ class CircularHistogram extends textile_crochet_1.CircularHistogram {
                         return;
                     }
                     return new Map([
-                        ["current", new Feature_1.Feature(Feature_1.Feature.Type.double, value)],
-                        ["proportions", new Feature_1.Feature(Feature_1.Feature.Type.double, counts)],
+                        ["current", new Feature_1.Feature(Feature_1.Feature.Type.double, value, association)],
+                        ["proportions", new Feature_1.Feature(Feature_1.Feature.Type.double, counts, association)],
                     ]);
                 }],
             /**
@@ -18090,8 +17758,8 @@ class CircularHistogram extends textile_crochet_1.CircularHistogram {
                         return;
                     }
                     return new Map([
-                        ["current", new Feature_1.Feature(Feature_1.Feature.Type.double, value)],
-                        ["proportions", new Feature_1.Feature(Feature_1.Feature.Type.double, counts)],
+                        ["current", new Feature_1.Feature(Feature_1.Feature.Type.double, value, association)],
+                        ["proportions", new Feature_1.Feature(Feature_1.Feature.Type.double, counts, association)],
                     ]);
                 }],
         ]);
@@ -18118,11 +17786,11 @@ mixins_1.applyMixins(CircularHistogram, [HistogramManager_1.HistogramMixins, Fea
             let start;
             let unit;
             switch (this.modulo) {
-                case textile_crochet_1.CircularHistogram.Unit.secondsOfDay:
+                case crochet_1.CircularHistogram.Unit.secondsOfDay:
                     start = "day";
                     unit = "seconds";
                     break;
-                case textile_crochet_1.CircularHistogram.Unit.daysOfWeek:
+                case crochet_1.CircularHistogram.Unit.daysOfWeek:
                     start = "week";
                     unit = "days";
                     break;
@@ -18139,10 +17807,10 @@ mixins_1.applyMixins(CircularHistogram, [HistogramManager_1.HistogramMixins, Fea
     CircularHistogram.Config = Config;
 })(CircularHistogram = exports.CircularHistogram || (exports.CircularHistogram = {}));
 
-},{"../Feature":64,"../mixins":83,"./Managers/HistogramManager":76,"luxon":22,"textile-crochet":25}],73:[function(require,module,exports){
+},{"../Feature":65,"../mixins":84,"./Managers/HistogramManager":77,"@textile/crochet":2,"luxon":51}],74:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-const textile_crochet_1 = require("textile-crochet");
+const crochet_1 = require("@textile/crochet");
 const HistogramManager_1 = require("./Managers/HistogramManager");
 const Feature_1 = require("../Feature");
 const mixins_1 = require("../mixins");
@@ -18150,7 +17818,7 @@ const luxon_1 = require("luxon");
 // const linspace = (a: number = 0, b: number = 1, num: number = 10, endpoint: boolean = true) => {
 //   return [...Array(num).keys()].map((i) => ((i * b + (num - i) * a) / (num - (endpoint ? 1 : 0))))
 // }
-class LinearHistogram extends textile_crochet_1.LinearHistogram {
+class LinearHistogram extends crochet_1.LinearHistogram {
     constructor(maxBins, bins = []) {
         super(maxBins, bins);
     }
@@ -18173,9 +17841,9 @@ class LinearHistogram extends textile_crochet_1.LinearHistogram {
                         return;
                     }
                     return new Map([
-                        ["total", new Feature_1.Feature(Feature_1.Feature.Type.double, value)],
-                        ["above_mean", new Feature_1.Feature(Feature_1.Feature.Type.double, value - belowMean)],
-                        ["below_mean", new Feature_1.Feature(Feature_1.Feature.Type.double, belowMean)],
+                        ["total", new Feature_1.Feature(Feature_1.Feature.Type.double, value, association)],
+                        ["above_mean", new Feature_1.Feature(Feature_1.Feature.Type.double, value - belowMean, association)],
+                        ["below_mean", new Feature_1.Feature(Feature_1.Feature.Type.double, belowMean, association)],
                     ]);
                 }],
             /**
@@ -18198,13 +17866,13 @@ class LinearHistogram extends textile_crochet_1.LinearHistogram {
                     }
                     const sum = mean * this.itemCount;
                     return new Map([
-                        ["mean", new Feature_1.Feature(Feature_1.Feature.Type.double, mean)],
-                        ["median", new Feature_1.Feature(Feature_1.Feature.Type.double, median)],
-                        ["standard_deviation", new Feature_1.Feature(Feature_1.Feature.Type.double, std)],
-                        ["variance", new Feature_1.Feature(Feature_1.Feature.Type.double, vari)],
-                        ["minimum", new Feature_1.Feature(Feature_1.Feature.Type.double, min)],
-                        ["maximum", new Feature_1.Feature(Feature_1.Feature.Type.double, max)],
-                        ["total_sum", new Feature_1.Feature(Feature_1.Feature.Type.double, sum)],
+                        ["mean", new Feature_1.Feature(Feature_1.Feature.Type.double, mean, association)],
+                        ["median", new Feature_1.Feature(Feature_1.Feature.Type.double, median, association)],
+                        ["standard_deviation", new Feature_1.Feature(Feature_1.Feature.Type.double, std, association)],
+                        ["variance", new Feature_1.Feature(Feature_1.Feature.Type.double, vari, association)],
+                        ["minimum", new Feature_1.Feature(Feature_1.Feature.Type.double, min, association)],
+                        ["maximum", new Feature_1.Feature(Feature_1.Feature.Type.double, max, association)],
+                        ["total_sum", new Feature_1.Feature(Feature_1.Feature.Type.double, sum, association)],
                     ]);
                 }],
             /**
@@ -18219,7 +17887,7 @@ class LinearHistogram extends textile_crochet_1.LinearHistogram {
                         // Boolean variable denoting if the std is higher than `r` times the range (i.e., diff between max and min).
                         // std(x) > r * (max(X)-min(X))
                         // According to a rule of the thumb, the standard deviation should be a forth of the range of the values.
-                        shapeMap.set("large_sigma", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (this.standardDeviation() || 0) > (range / 4)));
+                        shapeMap.set("large_sigma", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (this.standardDeviation() || 0) > (range / 4), association));
                     }
                     const mean = this.mean();
                     const sigma = this.standardDeviation();
@@ -18228,9 +17896,9 @@ class LinearHistogram extends textile_crochet_1.LinearHistogram {
                         const lower = this.cumulativeCount(mean - 2 * sigma);
                         const higher = this.itemCount - this.cumulativeCount(mean + 2 * sigma);
                         // Ratio (proportion) of values that are more than 2*std(x) (so 2sigma) away from the mean.
-                        shapeMap.set("two_sigma_proportion", new Feature_1.Feature(Feature_1.Feature.Type.double, (lower + higher) / this.itemCount));
+                        shapeMap.set("two_sigma_proportion", new Feature_1.Feature(Feature_1.Feature.Type.double, (lower + higher) / this.itemCount, association));
                         // Boolean variable denoting if the variance of x is greater than its standard deviation.
-                        shapeMap.set("variance_greater_than_sigma", new Feature_1.Feature(Feature_1.Feature.Type.boolean, variance > sigma));
+                        shapeMap.set("variance_greater_than_sigma", new Feature_1.Feature(Feature_1.Feature.Type.boolean, variance > sigma, association));
                     }
                     // Boolean variable denoting if the distribution looks symmetric. This is the case if:
                     // |mean(x) - median(x)| < r * (max(x) - min(x)) where (in this case) r is 0.05, or 5%.
@@ -18240,7 +17908,7 @@ class LinearHistogram extends textile_crochet_1.LinearHistogram {
                     if (median !== undefined && mean !== undefined && min !== undefined && max !== undefined) {
                         const diff = Math.abs(mean - median);
                         const maxDiff = max - min;
-                        shapeMap.set("is_symmetric_looking", new Feature_1.Feature(Feature_1.Feature.Type.boolean, diff < (0.05 * maxDiff)));
+                        shapeMap.set("is_symmetric_looking", new Feature_1.Feature(Feature_1.Feature.Type.boolean, diff < (0.05 * maxDiff), association));
                     }
                     return shapeMap;
                 }],
@@ -18262,14 +17930,14 @@ class LinearHistogram extends textile_crochet_1.LinearHistogram {
                     const dailyFrequency = Math.abs(value - 86400) < Math.abs(value - 86400 * 7);
                     const weeklyFrequency = Math.abs(value - 86400 * 7) < Math.abs(value - 86400 * 30);
                     return new Map([
-                        ["value", new Feature_1.Feature(Feature_1.Feature.Type.double, value)],
-                        ["distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, distance)],
-                        ["scaled_distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, scaled)],
-                        ["less_than", new Feature_1.Feature(Feature_1.Feature.Type.int, scaled > 0 ? 1 : 0)],
-                        ["more_than", new Feature_1.Feature(Feature_1.Feature.Type.int, scaled < 0 ? 1 : 0)],
-                        ["is_daily_frequency", new Feature_1.Feature(Feature_1.Feature.Type.int, dailyFrequency ? 1 : 0)],
-                        ["is_weekly_frequency", new Feature_1.Feature(Feature_1.Feature.Type.int, weeklyFrequency ? 1 : 0)],
-                        ["is_monthly_frequency", new Feature_1.Feature(Feature_1.Feature.Type.int, (dailyFrequency === false && weeklyFrequency === false) ? 1 : 0)],
+                        ["value", new Feature_1.Feature(Feature_1.Feature.Type.double, value, association)],
+                        ["distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, distance, association)],
+                        ["scaled_distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, scaled, association)],
+                        ["less_than", new Feature_1.Feature(Feature_1.Feature.Type.boolean, scaled > 0, association)],
+                        ["more_than", new Feature_1.Feature(Feature_1.Feature.Type.boolean, scaled < 0, association)],
+                        ["is_daily_frequency", new Feature_1.Feature(Feature_1.Feature.Type.boolean, dailyFrequency, association)],
+                        ["is_weekly_frequency", new Feature_1.Feature(Feature_1.Feature.Type.boolean, weeklyFrequency, association)],
+                        ["is_monthly_frequency", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (dailyFrequency === false && weeklyFrequency === false), association)],
                     ]);
                 }],
             /**
@@ -18296,14 +17964,14 @@ class LinearHistogram extends textile_crochet_1.LinearHistogram {
                     const dailyFrequency = Math.abs(value - 86400) < Math.abs(value - 86400 * 7);
                     const weeklyFrequency = Math.abs(value - 86400 * 7) < Math.abs(value - 86400 * 30);
                     return new Map([
-                        ["value", new Feature_1.Feature(Feature_1.Feature.Type.double, value)],
-                        ["distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, distance)],
-                        ["scaled_distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, scaled)],
-                        ["less_than", new Feature_1.Feature(Feature_1.Feature.Type.int, scaled > 0 ? 1 : 0)],
-                        ["more_than", new Feature_1.Feature(Feature_1.Feature.Type.int, scaled < 0 ? 1 : 0)],
-                        ["is_daily_frequency", new Feature_1.Feature(Feature_1.Feature.Type.int, dailyFrequency ? 1 : 0)],
-                        ["is_weekly_frequency", new Feature_1.Feature(Feature_1.Feature.Type.int, weeklyFrequency ? 1 : 0)],
-                        ["is_monthly_frequency", new Feature_1.Feature(Feature_1.Feature.Type.int, (dailyFrequency === false && weeklyFrequency === false) ? 1 : 0)],
+                        ["value", new Feature_1.Feature(Feature_1.Feature.Type.double, value, association)],
+                        ["distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, distance, association)],
+                        ["scaled_distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, scaled, association)],
+                        ["less_than", new Feature_1.Feature(Feature_1.Feature.Type.boolean, scaled > 0, association)],
+                        ["more_than", new Feature_1.Feature(Feature_1.Feature.Type.boolean, scaled < 0, association)],
+                        ["is_daily_frequency", new Feature_1.Feature(Feature_1.Feature.Type.boolean, dailyFrequency, association)],
+                        ["is_weekly_frequency", new Feature_1.Feature(Feature_1.Feature.Type.boolean, weeklyFrequency, association)],
+                        ["is_monthly_frequency", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (dailyFrequency === false && weeklyFrequency === false), association)],
                     ]);
                 }],
             /**
@@ -18317,9 +17985,9 @@ class LinearHistogram extends textile_crochet_1.LinearHistogram {
                         return;
                     }
                     return new Map([
-                        ["value", new Feature_1.Feature(Feature_1.Feature.Type.double, nearest.center)],
-                        ["count", new Feature_1.Feature(Feature_1.Feature.Type.int, nearest.count)],
-                        ["proportion", new Feature_1.Feature(Feature_1.Feature.Type.double, nearest.count / this.itemCount)],
+                        ["value", new Feature_1.Feature(Feature_1.Feature.Type.double, nearest.center, association)],
+                        ["count", new Feature_1.Feature(Feature_1.Feature.Type.int, nearest.count, association)],
+                        ["proportion", new Feature_1.Feature(Feature_1.Feature.Type.double, nearest.count / this.itemCount, association)],
                     ]);
                 }],
             /**
@@ -18334,9 +18002,9 @@ class LinearHistogram extends textile_crochet_1.LinearHistogram {
                     const distance = largest.center - input;
                     const value = this.density(input) * (distance < 0 ? -1 : +1);
                     return new Map([
-                        ["score", new Feature_1.Feature(Feature_1.Feature.Type.double, value)],
-                        ["is_shorter", new Feature_1.Feature(Feature_1.Feature.Type.int, (distance > 0) && (value < 0.2) ? 1 : 0)],
-                        ["is_longer", new Feature_1.Feature(Feature_1.Feature.Type.int, (distance < 0) && (value < 0.2) ? 1 : 0)],
+                        ["score", new Feature_1.Feature(Feature_1.Feature.Type.double, value, association)],
+                        ["is_shorter", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (distance > 0) && (value < 0.2), association)],
+                        ["is_longer", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (distance < 0) && (value < 0.2), association)],
                     ]);
                 }],
             /**
@@ -18354,7 +18022,7 @@ class LinearHistogram extends textile_crochet_1.LinearHistogram {
                     })
                         .reduce((a, b) => a + b, 0);
                     return new Map([
-                        ["score", new Feature_1.Feature(Feature_1.Feature.Type.double, -value)],
+                        ["score", new Feature_1.Feature(Feature_1.Feature.Type.double, -value, association)],
                     ]);
                 }],
         ]);
@@ -18402,11 +18070,11 @@ mixins_1.applyMixins(LinearHistogram, [HistogramManager_1.HistogramMixins, Featu
     LinearHistogram.FrequencyConfig = FrequencyConfig;
 })(LinearHistogram = exports.LinearHistogram || (exports.LinearHistogram = {}));
 
-},{"../Feature":64,"../mixins":83,"./Managers/HistogramManager":76,"luxon":22,"textile-crochet":25}],74:[function(require,module,exports){
+},{"../Feature":65,"../mixins":84,"./Managers/HistogramManager":77,"@textile/crochet":2,"luxon":51}],75:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const HistogramManager_1 = require("./HistogramManager");
-const textile_crochet_1 = require("textile-crochet");
+const crochet_1 = require("@textile/crochet");
 const CircularHistogram_1 = require("../CircularHistogram");
 var Config = CircularHistogram_1.CircularHistogram.Config;
 class CircularHistograms extends HistogramManager_1.HistogramManager {
@@ -18453,15 +18121,15 @@ class CircularHistograms extends HistogramManager_1.HistogramManager {
     }
     constructor(histograms) {
         const configs = new Map([
-            ["arrivals_sod", new Config(100, textile_crochet_1.CircularHistogram.Unit.secondsOfDay, HistogramManager_1.Topic.placesStart, [HistogramManager_1.Topic.placesTouch])],
-            ["arrivals_dow", new Config(100, textile_crochet_1.CircularHistogram.Unit.daysOfWeek, HistogramManager_1.Topic.placesStart, [HistogramManager_1.Topic.placesTouch])],
-            ["places_sod", new Config(100, textile_crochet_1.CircularHistogram.Unit.secondsOfDay, HistogramManager_1.Topic.placesTouch, [])],
-            ["places_dow", new Config(100, textile_crochet_1.CircularHistogram.Unit.daysOfWeek, HistogramManager_1.Topic.placesTouch, [])],
-            ["departures_sod", new Config(100, textile_crochet_1.CircularHistogram.Unit.secondsOfDay, HistogramManager_1.Topic.placesEnd, [HistogramManager_1.Topic.tripsTouch])],
-            ["departures_dow", new Config(100, textile_crochet_1.CircularHistogram.Unit.daysOfWeek, HistogramManager_1.Topic.placesEnd, [HistogramManager_1.Topic.tripsTouch])],
-            ["events_sod", new Config(100, textile_crochet_1.CircularHistogram.Unit.secondsOfDay, HistogramManager_1.Topic.eventsStart, [])],
-            ["events_dow", new Config(100, textile_crochet_1.CircularHistogram.Unit.daysOfWeek, HistogramManager_1.Topic.eventsStart, [])],
-            ["states_charging_sod", new Config(100, textile_crochet_1.CircularHistogram.Unit.secondsOfDay, HistogramManager_1.Topic.chargingTouch, [])],
+            ["arrivals_sod", new Config(100, crochet_1.CircularHistogram.Unit.secondsOfDay, HistogramManager_1.Topic.placesStart, [HistogramManager_1.Topic.placesTouch])],
+            ["arrivals_dow", new Config(100, crochet_1.CircularHistogram.Unit.daysOfWeek, HistogramManager_1.Topic.placesStart, [HistogramManager_1.Topic.placesTouch])],
+            ["places_sod", new Config(100, crochet_1.CircularHistogram.Unit.secondsOfDay, HistogramManager_1.Topic.placesTouch, [])],
+            ["places_dow", new Config(100, crochet_1.CircularHistogram.Unit.daysOfWeek, HistogramManager_1.Topic.placesTouch, [])],
+            ["departures_sod", new Config(100, crochet_1.CircularHistogram.Unit.secondsOfDay, HistogramManager_1.Topic.placesEnd, [HistogramManager_1.Topic.tripsTouch])],
+            ["departures_dow", new Config(100, crochet_1.CircularHistogram.Unit.daysOfWeek, HistogramManager_1.Topic.placesEnd, [HistogramManager_1.Topic.tripsTouch])],
+            ["events_sod", new Config(100, crochet_1.CircularHistogram.Unit.secondsOfDay, HistogramManager_1.Topic.eventsStart, [])],
+            ["events_dow", new Config(100, crochet_1.CircularHistogram.Unit.daysOfWeek, HistogramManager_1.Topic.eventsStart, [])],
+            ["states_charging_sod", new Config(100, crochet_1.CircularHistogram.Unit.secondsOfDay, HistogramManager_1.Topic.chargingTouch, [])],
         ]);
         super(histograms, configs);
     }
@@ -18472,16 +18140,16 @@ class CircularHistograms extends HistogramManager_1.HistogramManager {
 }
 exports.CircularHistograms = CircularHistograms;
 
-},{"../CircularHistogram":72,"./HistogramManager":76,"textile-crochet":25}],75:[function(require,module,exports){
+},{"../CircularHistogram":73,"./HistogramManager":77,"@textile/crochet":2}],76:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
-const rug = require("textile-rug");
-const textile_cycles_1 = require("textile-cycles");
+const rug = require("@textile/rug");
+const cycles_1 = require("@textile/cycles");
 const Feature_1 = require("../../Feature");
 const mixins_1 = require("../../mixins");
 const HistogramManager_1 = require("./HistogramManager");
-class CyclesManager extends textile_cycles_1.Cycles.Manager {
+class CyclesManager extends cycles_1.Cycles.Manager {
     static fromJSON(json) {
         if (!json || !json.cycles) {
             return new CyclesManager([], json.working);
@@ -18542,7 +18210,7 @@ class CyclesManager extends textile_cycles_1.Cycles.Manager {
                     }
                     const sum = connects.length > 0 ? connects.reduce((a, b) => a + b) : 0;
                     const value = Math.round(sum / connects.length);
-                    return new Map([["mean", new Feature_1.Feature(Feature_1.Feature.Type.double, value)]]);
+                    return new Map([["mean", new Feature_1.Feature(Feature_1.Feature.Type.double, value, association)]]);
                 }],
             ["time_left", () => {
                     const connects = [].concat.apply([], super.getCurrentCycles().map((cycle) => cycle.timeAfter(association)))
@@ -18554,7 +18222,7 @@ class CyclesManager extends textile_cycles_1.Cycles.Manager {
                     const avg = sum / connects.length;
                     const remaining = input ? avg - input : avg;
                     const value = remaining > 0 ? remaining : 0.0;
-                    return new Map([["mean", new Feature_1.Feature(Feature_1.Feature.Type.double, value)]]);
+                    return new Map([["mean", new Feature_1.Feature(Feature_1.Feature.Type.double, value, association)]]);
                 }],
         ]);
     }
@@ -18562,7 +18230,7 @@ class CyclesManager extends textile_cycles_1.Cycles.Manager {
 exports.CyclesManager = CyclesManager;
 mixins_1.applyMixins(CyclesManager, [Feature_1.Feature.Publisher]);
 
-},{"../../Feature":64,"../../mixins":83,"./HistogramManager":76,"pubsub-js":24,"textile-cycles":30,"textile-rug":44}],76:[function(require,module,exports){
+},{"../../Feature":65,"../../mixins":84,"./HistogramManager":77,"@textile/cycles":7,"@textile/rug":21,"pubsub-js":53}],77:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
@@ -18745,7 +18413,7 @@ class HistogramMixins {
 }
 exports.HistogramMixins = HistogramMixins;
 
-},{"../../Feature":64,"../../mixins":83,"luxon":22,"pubsub-js":24}],77:[function(require,module,exports){
+},{"../../Feature":65,"../../mixins":84,"luxon":51,"pubsub-js":53}],78:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const HistogramManager_1 = require("./HistogramManager");
@@ -18840,10 +18508,10 @@ class LinearHistograms extends HistogramManager_1.HistogramManager {
                     });
                     const normalizedDecay = (nd < 20 ? 20 - nd : 0) / 20.0;
                     return new Map([
-                        ["index", new Feature_1.Feature(Feature_1.Feature.Type.double, value)],
-                        ["normalized", new Feature_1.Feature(Feature_1.Feature.Type.double, normalized)],
-                        ["decayed", new Feature_1.Feature(Feature_1.Feature.Type.double, decayedValue)],
-                        ["normalizedDecay", new Feature_1.Feature(Feature_1.Feature.Type.double, normalizedDecay)],
+                        ["index", new Feature_1.Feature(Feature_1.Feature.Type.double, value, association)],
+                        ["normalized", new Feature_1.Feature(Feature_1.Feature.Type.double, normalized, association)],
+                        ["decayed", new Feature_1.Feature(Feature_1.Feature.Type.double, decayedValue, association)],
+                        ["normalizedDecay", new Feature_1.Feature(Feature_1.Feature.Type.double, normalizedDecay, association)],
                     ]);
                 }],
         ]);
@@ -18851,16 +18519,16 @@ class LinearHistograms extends HistogramManager_1.HistogramManager {
 }
 exports.LinearHistograms = LinearHistograms;
 
-},{"../../Feature":64,"../LinearHistogram":73,"./HistogramManager":76}],78:[function(require,module,exports){
+},{"../../Feature":65,"../LinearHistogram":74,"./HistogramManager":77}],79:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
-const rug = require("textile-rug");
-const textile_tags_1 = require("textile-tags");
+const rug = require("@textile/rug");
+const tags_1 = require("@textile/tags");
 const Feature_1 = require("../../Feature");
 const mixins_1 = require("../../mixins");
 const HistogramManager_1 = require("./HistogramManager");
-class TagsManager extends textile_tags_1.Tags.Manager {
+class TagsManager extends tags_1.Tags.Manager {
     static fromJSON(json) {
         if (!json || !json.tags) {
             return new TagsManager([]);
@@ -18936,16 +18604,16 @@ class TagsManager extends textile_tags_1.Tags.Manager {
 exports.TagsManager = TagsManager;
 mixins_1.applyMixins(TagsManager, [Feature_1.Feature.Publisher]);
 
-},{"../../Feature":64,"../../mixins":83,"./HistogramManager":76,"pubsub-js":24,"textile-rug":44,"textile-tags":46}],79:[function(require,module,exports){
+},{"../../Feature":65,"../../mixins":84,"./HistogramManager":77,"@textile/rug":21,"@textile/tags":23,"pubsub-js":53}],80:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
-const rug = require("textile-rug");
-const textile_transitions_1 = require("textile-transitions");
+const rug = require("@textile/rug");
+const transitions_1 = require("@textile/transitions");
 const Feature_1 = require("../../Feature");
 const mixins_1 = require("../../mixins");
 const HistogramManager_1 = require("./HistogramManager");
-class TransitionsManager extends textile_transitions_1.Transitions.Manager {
+class TransitionsManager extends transitions_1.Transitions.Manager {
     static fromJSON(json) {
         if (!json || !json.transitions) {
             return new TransitionsManager([]);
@@ -19004,8 +18672,8 @@ class TransitionsManager extends textile_transitions_1.Transitions.Manager {
                         return;
                     }
                     return new Map([
-                        ["rank", new Feature_1.Feature(Feature_1.Feature.Type.double, value)],
-                        ["normalized", new Feature_1.Feature(Feature_1.Feature.Type.double, normalized)],
+                        ["rank", new Feature_1.Feature(Feature_1.Feature.Type.double, value, association)],
+                        ["normalized", new Feature_1.Feature(Feature_1.Feature.Type.double, normalized, association)],
                     ]);
                 }],
             ["outbound", () => {
@@ -19015,8 +18683,8 @@ class TransitionsManager extends textile_transitions_1.Transitions.Manager {
                         return;
                     }
                     return new Map([
-                        ["rank", new Feature_1.Feature(Feature_1.Feature.Type.double, value)],
-                        ["normalized", new Feature_1.Feature(Feature_1.Feature.Type.double, normalized)],
+                        ["rank", new Feature_1.Feature(Feature_1.Feature.Type.double, value, association)],
+                        ["normalized", new Feature_1.Feature(Feature_1.Feature.Type.double, normalized, association)],
                     ]);
                 }],
             ["centrality", () => {
@@ -19025,8 +18693,8 @@ class TransitionsManager extends textile_transitions_1.Transitions.Manager {
                         return;
                     }
                     return new Map([
-                        ["degree", new Feature_1.Feature(Feature_1.Feature.Type.double, value.degree || 0)],
-                        ["eigenvector", new Feature_1.Feature(Feature_1.Feature.Type.double, value.eigenvector || 0)],
+                        ["degree", new Feature_1.Feature(Feature_1.Feature.Type.double, value.degree || 0, association)],
+                        ["eigenvector", new Feature_1.Feature(Feature_1.Feature.Type.double, value.eigenvector || 0, association)],
                     ]);
                 }],
         ]);
@@ -19035,11 +18703,11 @@ class TransitionsManager extends textile_transitions_1.Transitions.Manager {
 exports.TransitionsManager = TransitionsManager;
 mixins_1.applyMixins(TransitionsManager, [Feature_1.Feature.Publisher]);
 
-},{"../../Feature":64,"../../mixins":83,"./HistogramManager":76,"pubsub-js":24,"textile-rug":44,"textile-transitions":48}],80:[function(require,module,exports){
+},{"../../Feature":65,"../../mixins":84,"./HistogramManager":77,"@textile/rug":21,"@textile/transitions":25,"pubsub-js":53}],81:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
-const rug = require("textile-rug");
+const rug = require("@textile/rug");
 const Feature_1 = require("./Feature");
 const mixins_1 = require("./mixins");
 const luxon_1 = require("luxon");
@@ -19146,13 +18814,13 @@ class StateManager {
 exports.StateManager = StateManager;
 mixins_1.applyMixins(StateManager, [Feature_1.Feature.Publisher]);
 
-},{"./Feature":64,"./mixins":83,"luxon":22,"pubsub-js":24,"textile-rug":44}],81:[function(require,module,exports){
+},{"./Feature":65,"./mixins":84,"@textile/rug":21,"luxon":51,"pubsub-js":53}],82:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const Feature_1 = require("./Feature");
 const mixins_1 = require("./mixins");
 const Tick_1 = require("./Tick");
-const rug = require("textile-rug");
+const rug = require("@textile/rug");
 const luxon_1 = require("luxon");
 class SystemPublisher {
     static fromJSON(json) {
@@ -19261,13 +18929,13 @@ class SystemPublisher {
             if (permissionsState) {
                 baseMap.set("permissions", () => {
                     return new Map([
-                        ["motion.authorized", new Feature_1.Feature(Feature_1.Feature.Type.boolean, permissionsState.motionPermissions)],
-                        ["location.enabled", new Feature_1.Feature(Feature_1.Feature.Type.boolean, permissionsState.locationServicesEnabled)],
-                        ["location.not_determined", new Feature_1.Feature(Feature_1.Feature.Type.boolean, permissionsState.locationPermissions === "notDetermined")],
-                        ["location.restricted", new Feature_1.Feature(Feature_1.Feature.Type.boolean, permissionsState.locationPermissions === "restricted")],
-                        ["location.denied", new Feature_1.Feature(Feature_1.Feature.Type.boolean, permissionsState.locationPermissions === "denied")],
-                        ["location.authorized_always", new Feature_1.Feature(Feature_1.Feature.Type.boolean, permissionsState.locationPermissions === "authorizedAlways")],
-                        ["location.authorized_when_in_use", new Feature_1.Feature(Feature_1.Feature.Type.boolean, permissionsState.locationPermissions === "authorizedWhenInUse")],
+                        ["motion_authorized", new Feature_1.Feature(Feature_1.Feature.Type.boolean, permissionsState.motionPermissions)],
+                        ["location_enabled", new Feature_1.Feature(Feature_1.Feature.Type.boolean, permissionsState.locationServicesEnabled)],
+                        ["location_not_determined", new Feature_1.Feature(Feature_1.Feature.Type.boolean, permissionsState.locationPermissions === "notDetermined")],
+                        ["location_restricted", new Feature_1.Feature(Feature_1.Feature.Type.boolean, permissionsState.locationPermissions === "restricted")],
+                        ["location_denied", new Feature_1.Feature(Feature_1.Feature.Type.boolean, permissionsState.locationPermissions === "denied")],
+                        ["location_authorized_always", new Feature_1.Feature(Feature_1.Feature.Type.boolean, permissionsState.locationPermissions === "authorizedAlways")],
+                        ["location_authorized_when_in_use", new Feature_1.Feature(Feature_1.Feature.Type.boolean, permissionsState.locationPermissions === "authorizedWhenInUse")],
                     ]);
                 });
             }
@@ -19290,7 +18958,7 @@ class SystemPublisher {
                     //  Day of the month (1-30ish)
                     ["monthday", new Feature_1.Feature(Feature_1.Feature.Type.int, datetime.day)],
                     // 1 is Monday and 7 is Sunday
-                    ["weekday", new Feature_1.Feature(Feature_1.Feature.Type.int, parseInt(datetime.weekday, 10))],
+                    ["weekday", new Feature_1.Feature(Feature_1.Feature.Type.int, datetime.weekday)],
                     // Hour of the day (0-23)
                     ["hour", new Feature_1.Feature(Feature_1.Feature.Type.int, datetime.hour)],
                     // Minute of the hour (0-59)
@@ -19300,7 +18968,7 @@ class SystemPublisher {
                     // AM versus PM
                     ["is_pm", new Feature_1.Feature(Feature_1.Feature.Type.boolean, datetime.hour > 11)],
                     // AM versus PM
-                    ["is_weekend", new Feature_1.Feature(Feature_1.Feature.Type.boolean, parseInt(datetime.weekday, 10) > 5)],
+                    ["is_weekend", new Feature_1.Feature(Feature_1.Feature.Type.boolean, datetime.weekday > 5)],
                     // Part of day is night (9pm - 5am))
                     ["is_night", new Feature_1.Feature(Feature_1.Feature.Type.boolean, is_night)],
                     // Part of day is morning (5am - 12pm)
@@ -19322,10 +18990,10 @@ class SystemPublisher {
 exports.SystemPublisher = SystemPublisher;
 mixins_1.applyMixins(SystemPublisher, [Feature_1.Feature.Publisher]);
 
-},{"./Feature":64,"./Tick":82,"./mixins":83,"luxon":22,"textile-rug":44}],82:[function(require,module,exports){
+},{"./Feature":65,"./Tick":83,"./mixins":84,"@textile/rug":21,"luxon":51}],83:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-const textile_needlepoint_1 = require("textile-needlepoint");
+const needlepoint_1 = require("@textile/needlepoint");
 const luxon_1 = require("luxon");
 // // The current authorization state of the native application.
 var CLAuthorizationStatus;
@@ -19475,8 +19143,8 @@ function getTickFrom(json) {
             }
             record.timestamp = recordTs;
             const entry = record.value && record.value.length !== undefined ?
-                textile_needlepoint_1.Motion.ActivityRecord.fromCompactJSON(record) :
-                textile_needlepoint_1.Motion.ActivityRecord.fromJSON(record);
+                needlepoint_1.Motion.ActivityRecord.fromCompactJSON(record) :
+                needlepoint_1.Motion.ActivityRecord.fromJSON(record);
             if (entry) {
                 tick.activityRecords.push(entry);
             }
@@ -19537,7 +19205,7 @@ function getTickFrom(json) {
             switch (type) {
                 case "arrive":
                     action = {
-                        type: textile_needlepoint_1.VisitAction.Type.arrive,
+                        type: needlepoint_1.VisitAction.Type.arrive,
                         arrivalTime: primaryTs,
                     };
                     break;
@@ -19546,7 +19214,7 @@ function getTickFrom(json) {
                         return;
                     }
                     action = {
-                        type: textile_needlepoint_1.VisitAction.Type.depart,
+                        type: needlepoint_1.VisitAction.Type.depart,
                         arrivalTime: secondaryTs,
                         departureTime: primaryTs,
                     };
@@ -19612,7 +19280,7 @@ function getTickFrom(json) {
 }
 exports.getTickFrom = getTickFrom;
 
-},{"luxon":22,"textile-needlepoint":33}],83:[function(require,module,exports){
+},{"@textile/needlepoint":10,"luxon":51}],84:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 function applyMixins(derivedCtor, baseCtors) {
@@ -19624,10 +19292,10 @@ function applyMixins(derivedCtor, baseCtors) {
 }
 exports.applyMixins = applyMixins;
 
-},{}],84:[function(require,module,exports){
+},{}],85:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-const rug = require("textile-rug");
+const rug = require("@textile/rug");
 function _save(loom, pretty = false) {
     let state;
     try {
@@ -19656,10 +19324,10 @@ function _save(loom, pretty = false) {
 }
 exports.default = _save;
 
-},{"textile-rug":44}],85:[function(require,module,exports){
+},{"@textile/rug":21}],86:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-const rug = require("textile-rug");
+const rug = require("@textile/rug");
 function _stream(features, timestamp, callback) {
     const set = {};
     for (const [name, feature] of features) {
@@ -19698,5 +19366,5 @@ function _stream(features, timestamp, callback) {
 }
 exports.default = _stream;
 
-},{"textile-rug":44}]},{},[1])(1)
+},{"@textile/rug":21}]},{},[1])(1)
 });
