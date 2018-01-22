@@ -46,7 +46,7 @@ internal final class HistoricalTickGenerator: TickGenerator {
         id: tick.streamId,
         type: tick.streamType.rawValue,
         timestamp: tick.streamTimestamp,
-        sdkVersion: Loom.instance.version,
+        sdkVersion: Loom.instance.loomIOSVersion,
         data: tick.encodeStreamData()
       )
       self.instance.tickQueue.enqueue(item: streamDataTick)

@@ -2,6 +2,10 @@ import JavaScriptCore
 
 internal extension Loom {
 
+  internal var loomCoreVersion: String {
+    return runtime?.invokeMethod("version", withArguments: []).toString() ?? "unknown"
+  }
+
   func loadLoom() -> JSContext? {
     let bundle = Bundle(identifier: "io.textile.loom")
       ?? Bundle(identifier: "com.set.app")
@@ -25,8 +29,20 @@ internal extension Loom {
     let context = JSContext()
 
     // Setup an exception handler
-    context?.exceptionHandler = { context, exception in
+    context?.exceptionHandler = { [weak self] context, exception in
       NSLog("JS Error: \(exception?.description ?? "unknown error")")
+      let message = exception?.description ?? "unknown error"
+      let dict: [String: Any] = [
+        "timestamp": now.iso8601,
+        "message": message,
+        "loom-core-version": self?.loomCoreVersion ?? "unknown",
+        "loom-ios-version": self?.loomIOSVersion ?? "unknown",
+        "client-id": self?.credentials?.clientId ?? "unknown",
+        "user-id": self?.configuration.userId
+      ]
+      if let data = try? JSONSerialization.data(withJSONObject: dict, options: []) {
+        self?.jsContextErrorsQueue?.enqueue(item: data)
+      }
     }
 
     // Setup a JS -> Swift logger

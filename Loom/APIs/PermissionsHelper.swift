@@ -21,7 +21,7 @@ public final class PermissionsHelper {
 
 public extension CMMotionActivityManager {
 
-  static let motionActivityPermissionKey = "SetSDK.motionActivityEnabled"
+  private static let motionActivityPermissionKey = "SetSDK.motionActivityEnabled"
 
   static var permissionGranted: Bool {
     if #available(iOS 11.0, *) {

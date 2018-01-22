@@ -21,13 +21,13 @@ public class Loom {
 
   internal static let instance: Loom = Loom(configuration: Configuration())
 
-  internal lazy var version: String = {
-    for bundle in Bundle.allBundles {
-      if let v = bundle.object(forInfoDictionaryKey: "version") as? String {
-        return v
-      }
-    }
-    return "unknown"
+  internal lazy var loomIOSVersion: String = {
+    let bundle = Bundle(identifier: "io.textile.loom")
+      ?? Bundle(identifier: "com.set.app")
+      ?? Bundle(identifier: "com.set.app-staging")
+      ?? Bundle(identifier: "com.set.app-development")
+      ?? Bundle(for: Loom.self)
+    return (bundle.object(forInfoDictionaryKey: "LoomIOSVersion") as? String) ?? "unknown"
   }()
 
   internal var configuration: Configuration {
@@ -37,12 +37,20 @@ public class Loom {
   }
   internal var credentials: Credentials?
   internal var apiClient: LoomAPIClient?
+  internal lazy private(set) var loggly: Loggly = {
+    let loggly = Loggly()
+    let loomIOSVersionTag = "loom-ios-version_\(Loom.instance.loomIOSVersion)"
+    let loomCoreVersionTag = "loom-core-version_\(Loom.instance.loomCoreVersion)"
+    loggly.tags = [loomIOSVersionTag, loomCoreVersionTag]
+    return loggly
+  }()
 
   internal lazy var gpsVisits: GPSVisits = GPSVisits(trigger: self.trigger)
   internal lazy var gpsRouteManager: GPSRouteManager = GPSRouteManager(trigger: self.trigger)
   internal var storage = Storage()
   internal var streamPersister: StreamPersister?
   internal var featureSetsQueue: PersistentQueue<Data>?
+  internal var jsContextErrorsQueue: PersistentQueue<Data>?
   internal let tickQueue = PersistentQueue<StreamData>(name: "ticks")
   internal var userInfo = UserInfo()
   internal let notifier = Notifier()
@@ -165,7 +173,7 @@ public class Loom {
         id: tick.streamId,
         type: tick.streamType.rawValue,
         timestamp: tick.streamTimestamp,
-        sdkVersion: Loom.instance.version,
+        sdkVersion: Loom.instance.loomIOSVersion,
         data: tick.encodeStreamData()
       )
 
@@ -197,7 +205,9 @@ public class Loom {
 
     // Send any pending stream data and feature sets to server
     self.uploadStreamData {
-      self.uploadFeatureSets(completion: completion)
+      self.uploadFeatureSets {
+        self.uploadJsContextErrors(completion: completion)
+      }
     }
   }
 
@@ -242,9 +252,11 @@ public class Loom {
     if configuration.syncToServer {
       streamPersister = StreamPersister(queue: PersistentQueue<StreamData>(scope: configuration.storageScope, name: "streamData"))
       featureSetsQueue = PersistentQueue<Data>(name: "featureSets")
+      jsContextErrorsQueue = PersistentQueue<Data>(name: "jsContextErrors")
     } else {
       streamPersister = nil
       featureSetsQueue = nil
+      jsContextErrorsQueue = nil
     }
     if configuration.resetPersistence {
       deleteStorageData()

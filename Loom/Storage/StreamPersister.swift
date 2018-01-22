@@ -189,7 +189,7 @@ internal final class StreamPersister {
       id: streamable.streamId,
       type: streamable.streamType.rawValue,
       timestamp: streamable.streamTimestamp,
-      sdkVersion: Loom.instance.version,
+      sdkVersion: Loom.instance.loomIOSVersion,
       data: streamable.encodeStreamData()
     )
     queue.enqueue(item: streamData)
