@@ -21,13 +21,13 @@ public class Loom {
 
   internal static let instance: Loom = Loom(configuration: Configuration())
 
-  internal lazy var version: String = {
-    for bundle in Bundle.allBundles {
-      if let v = bundle.object(forInfoDictionaryKey: "version") as? String {
-        return v
-      }
-    }
-    return "unknown"
+  internal lazy var loomIOSVersion: String = {
+    let bundle = Bundle(identifier: "io.textile.loom")
+      ?? Bundle(identifier: "com.set.app")
+      ?? Bundle(identifier: "com.set.app-staging")
+      ?? Bundle(identifier: "com.set.app-development")
+      ?? Bundle(for: Loom.self)
+    return (bundle.object(forInfoDictionaryKey: "LoomIOSVersion") as? String) ?? "unknown"
   }()
 
   internal var configuration: Configuration {
@@ -171,7 +171,7 @@ public class Loom {
         id: tick.streamId,
         type: tick.streamType.rawValue,
         timestamp: tick.streamTimestamp,
-        sdkVersion: Loom.instance.version,
+        sdkVersion: Loom.instance.loomIOSVersion,
         data: tick.encodeStreamData()
       )
 

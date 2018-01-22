@@ -2,7 +2,7 @@ import JavaScriptCore
 
 internal extension Loom {
 
-  internal var loomVersion: String {
+  internal var loomCoreVersion: String {
     return runtime?.invokeMethod("version", withArguments: []).toString() ?? "unknown"
   }
 
