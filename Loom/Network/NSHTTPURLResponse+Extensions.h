@@ -2,6 +2,6 @@
 
 @interface NSHTTPURLResponse (Extensions)
 
-- (BOOL)successfulResponseCode;
+@property (nonatomic, readonly) BOOL successfulResponseCode;
 
 @end

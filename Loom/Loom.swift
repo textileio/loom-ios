@@ -125,7 +125,7 @@ public class Loom {
           self.authorizationState = .unauthorized
           return
         }
-        if let response = response, !response.successfulResponseCode() {
+        if let response = response, !response.successfulResponseCode {
           completion(.invalidAppToken)
           self.authorizationState = .unauthorized
           return
@@ -137,7 +137,7 @@ public class Loom {
               self.authorizationState = .unauthorized
               return
             }
-            if let response = response, !response.successfulResponseCode() {
+            if let response = response, !response.successfulResponseCode {
               completion(.invalidAppToken)
               self.authorizationState = .unauthorized
               return

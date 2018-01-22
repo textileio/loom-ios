@@ -16,7 +16,7 @@ internal extension Loom {
         completion()
         return
       }
-      if let response = response, !response.successfulResponseCode() {
+      if let response = response, !response.successfulResponseCode {
         result?.1(.reEnqueue)
         completion()
         return
@@ -48,7 +48,7 @@ internal extension Loom {
         completion()
         return
       }
-      if let response = response, !response.successfulResponseCode() {
+      if let response = response, !response.successfulResponseCode {
         result?.1(.reEnqueue)
         completion()
         return
