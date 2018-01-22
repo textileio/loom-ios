@@ -2,6 +2,10 @@ import JavaScriptCore
 
 internal extension Loom {
 
+  internal var loomVersion: String {
+    return runtime?.invokeMethod("version", withArguments: []).toString() ?? "unknown"
+  }
+
   func loadLoom() -> JSContext? {
     let bundle = Bundle(identifier: "io.textile.loom")
       ?? Bundle(identifier: "com.set.app")
