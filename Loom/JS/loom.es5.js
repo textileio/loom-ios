@@ -49,8 +49,10 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
       "use strict";
       Object.defineProperty(exports, "__esModule", { value: !0 });var rug = require("@textile/rug"),
           Loom_1 = require("./src/Loom");function start(e) {
-        rug.log("Loom started");var t = {};return e && (t = JSON.parse(e)), new Loom_1.default(t);
-      }exports.start = start;
+        rug.log("Loom started");var r = {};return e && (r = JSON.parse(e)), new Loom_1.default(r);
+      }function version() {
+        return Loom_1.default.version();
+      }exports.start = start, exports.version = version;
     }, { "./src/Loom": 68, "@textile/rug": 21 }], 2: [function (require, module, exports) {
       "use strict";
       Object.defineProperty(exports, "__esModule", { value: !0 });var CircularHistogram_1 = require("./src/CircularHistogram");exports.CircularHistogram = CircularHistogram_1.CircularHistogram;var LinearHistogram_1 = require("./src/LinearHistogram");exports.LinearHistogram = LinearHistogram_1.LinearHistogram;
@@ -442,7 +444,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
         }, {
           key: "median",
           value: function median() {
-            if (this.itemCount > this.maxBins) return this.quantile(.5);var t = Math.floor(this.binCount / 2),
+            if (this.itemCount < 1 || 0 === this.binCount) return;if (this.itemCount > this.maxBins) return this.quantile(.5);var t = Math.floor(this.binCount / 2),
                 i = this.bins.get(t);return this.binCount % 2 == 0 ? LinearHistogram.combineBins(i, this.bins.get(t - 1)).center : i.center;
           }
         }, {
@@ -7411,7 +7413,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
         "dependencies": {
           "@mozaik/themes": "^1.0.0-alpha.16",
           "@mozaik/ui": "^2.0.0-alpha.15",
-          "@textile/crochet": "^1.0.6",
+          "@textile/crochet": "^1.0.7",
           "@textile/cycles": "^1.0.6",
           "@textile/mill-js": "^1.0.3",
           "@textile/mozaik-ext-time": "^2.0.0-alpha.20",
@@ -7488,29 +7490,14 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
       "use strict";
       Object.defineProperty(exports, "__esModule", { value: !0 });var pubsub = require("pubsub-js"),
           luxon_1 = require("luxon");
-      var Feature = function () {
-        function Feature(e, t, s) {
-          _classCallCheck(this, Feature);
+      var Feature = function Feature(e) {
+        _classCallCheck(this, Feature);
 
-          this.created = luxon_1.DateTime.local().toISO(), this.type = e, this.value = t, this.association = s;
-        }
-
-        _createClass(Feature, [{
-          key: "getVector",
-          value: function getVector() {
-            switch (this.type) {case Feature.Type.double:case Feature.Type.int:case Feature.Type.boolean:
-                var e = this.value;if (void 0 !== e) return e instanceof Array ? e.map(function (e) {
-                  return e;
-                }) : [e];break;case Feature.Type.string:
-                return;}
-          }
-        }]);
-
-        return Feature;
-      }();
+        this.created = luxon_1.DateTime.local().toISO(), this.value = e;
+      };
 
       exports.Feature = Feature, function (e) {
-        var t = void 0;var s;(s = t = e.Type || (e.Type = {})).int = "int", s.double = "double", s.string = "string", s.boolean = "boolean";e.Publisher = function () {
+        e.Publisher = function () {
           function _class3() {
             _classCallCheck(this, _class3);
           }
@@ -7528,9 +7515,9 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
                   var _ref36 = _slicedToArray(_ref35, 2);
 
-                  var _s8 = _ref36[0];
-                  var r = _ref36[1];
-                  var _t26 = r();if (_t26) {
+                  var s = _ref36[0];
+                  var u = _ref36[1];
+                  var _t26 = u();if (_t26) {
                     var _iteratorNormalCompletion50 = true;
                     var _didIteratorError50 = false;
                     var _iteratorError50 = undefined;
@@ -7541,9 +7528,9 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
                         var _ref38 = _slicedToArray(_ref37, 2);
 
-                        var _r3 = _ref38[0];
+                        var _u = _ref38[0];
                         var o = _ref38[1];
-                        var _t27 = ["features", e, _s8, _r3].join(".");pubsub.publishSync(_t27, o);
+                        var _t27 = ["features", e, s, _u].join(".");pubsub.publishSync(_t27, o);
                       }
                     } catch (err) {
                       _didIteratorError50 = true;
@@ -7689,11 +7676,6 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
         }
 
         _createClass(Loom, [{
-          key: "version",
-          value: function version() {
-            return pack.version;
-          }
-        }, {
           key: "updateWith",
           value: function updateWith(e) {
             var a = Tick_1.getTickFrom(e);a && this.update(a);
@@ -7715,6 +7697,11 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
               _this23.streamListener && _this23.streamListener(e);
             }), this.features.clear(), save_1.default(this);
           }
+        }], [{
+          key: "version",
+          value: function version() {
+            return pack.version;
+          }
         }]);
 
         return Loom;
@@ -7725,7 +7712,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
       module.exports = {
         "type": "sequence",
         "name": "textile_home_work",
-        "features": ["places_durations.ordered_sum.normalizedDecay", "trips.outbound.normalized", "trips.inbound.normalized", "arrivals_dow.seven_windows.proportions", "places_sod.eight_windows.proportions"],
+        "features": ["places_durations.ordered_sum.normalized_decay", "trips.outbound.normalized", "trips.inbound.normalized", "arrivals_dow.seven_windows.proportions", "places_sod.eight_windows.proportions"],
         "networks": [{
           "type": "linear",
           "name": "layer1",
@@ -7772,8 +7759,10 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
         _createClass(HomeWorkModel, [{
           key: "generators",
           value: function generators(e, r, o) {
-            return new Map([["is", function () {
-              if (r) return new Map([["home", new Feature_1.Feature(Feature_1.Feature.Type.string, o[0], r)], ["work", new Feature_1.Feature(Feature_1.Feature.Type.string, o[1], r)]]);
+            return new Map([["home", function () {
+              var e = new Map([["probability", new Feature_1.Feature(o[0])]]);return o[0] > .95 && r && e.set("association", new Feature_1.Feature(r)), e;
+            }], ["work", function () {
+              var e = new Map([["probability", new Feature_1.Feature(o[1])]]);return o[1] > .95 && r && e.set("association", new Feature_1.Feature(r)), e;
             }]]);
           }
         }]);
@@ -7801,16 +7790,16 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
             try {
               for (var _iterator51 = this.models[Symbol.iterator](), _step51; !(_iteratorNormalCompletion51 = (_step51 = _iterator51.next()).done); _iteratorNormalCompletion51 = true) {
-                var t = _step51.value;
-                var s = [];var _iteratorNormalCompletion52 = true;
+                var r = _step51.value;
+                var t = [];var _iteratorNormalCompletion52 = true;
                 var _didIteratorError52 = false;
                 var _iteratorError52 = undefined;
 
                 try {
-                  for (var _iterator52 = t.config.features[Symbol.iterator](), _step52; !(_iteratorNormalCompletion52 = (_step52 = _iterator52.next()).done); _iteratorNormalCompletion52 = true) {
+                  for (var _iterator52 = r.config.features[Symbol.iterator](), _step52; !(_iteratorNormalCompletion52 = (_step52 = _iterator52.next()).done); _iteratorNormalCompletion52 = true) {
                     var _o2 = _step52.value;
-                    var _t28 = e.get(_o2);if (_t28) {
-                      var _e22 = _t28.getVector();_e22 && s.push(_e22);
+                    var _r3 = e.get(_o2);if (_r3) {
+                      var _e22 = Array.isArray(_r3.value) ? _r3.value : [_r3.value];isNumericType(_e22) && t.push(_e22);
                     }
                   }
                 } catch (err) {
@@ -7828,8 +7817,8 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                   }
                 }
 
-                if (s.length === t.config.features.length) {
-                  var _e21 = [].concat.apply([], s);t.execute(_e21, o);
+                if (t.length === r.config.features.length) {
+                  var _e21 = [].concat.apply([], t);r.execute(_e21, o);
                 }
               }
             } catch (err) {
@@ -7852,7 +7841,11 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
         return ModelManager;
       }();
 
-      exports.ModelManager = ModelManager;
+      function isNumericType(e) {
+        return e instanceof Array && e.every(function (e) {
+          return "number" == typeof e;
+        });
+      }exports.ModelManager = ModelManager;
     }, { "../HomeWorkModel": 70 }], 72: [function (require, module, exports) {
       "use strict";
       Object.defineProperty(exports, "__esModule", { value: !0 });var Feature_1 = require("../Feature"),
@@ -7916,37 +7909,37 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
           value: function generators(e, t, r) {
             var _this26 = this;
 
-            return new Map([["count", function () {
+            return new Map([["association", function () {
+              return new Map([["id", new Feature_1.Feature(t)]]);
+            }], ["count", function () {
               var e = _this26.itemCount,
-                  a = _this26.nearestBin(r),
-                  u = a ? a.count / e : 0;return new Map([["value", new Feature_1.Feature(Feature_1.Feature.Type.double, e, t)], ["proportional", new Feature_1.Feature(Feature_1.Feature.Type.double, u, t)], ["new", new Feature_1.Feature(Feature_1.Feature.Type.boolean, e < 2, t)], ["familiar", new Feature_1.Feature(Feature_1.Feature.Type.boolean, e >= 2 && e <= 10, t)], ["known", new Feature_1.Feature(Feature_1.Feature.Type.boolean, e > 10, t)]]);
+                  t = _this26.nearestBin(r),
+                  a = t ? t.count / e : 0;return new Map([["value", new Feature_1.Feature(e)], ["proportional", new Feature_1.Feature(a)], ["new", new Feature_1.Feature(e < 2)], ["familiar", new Feature_1.Feature(e >= 2 && e <= 10)], ["known", new Feature_1.Feature(e > 10)]]);
             }], ["mean", function () {
-              var e = _this26.mean();if (void 0 === e) return;var a = -_this26.shortestDistance(_this26.toRadians(r), _this26.toRadians(e)),
-                  u = a / crochet_1.CircularHistogram.Unit.radians;return new Map([["value", new Feature_1.Feature(Feature_1.Feature.Type.double, Math.round(e), t)], ["distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, _this26.fromRadians(a), t)], ["scaled_distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, u, t)], ["earlier_than", new Feature_1.Feature(Feature_1.Feature.Type.boolean, u > 0, t)], ["later_than", new Feature_1.Feature(Feature_1.Feature.Type.boolean, u < 0, t)]]);
+              var e = _this26.mean();if (void 0 === e) return;var t = -_this26.shortestDistance(_this26.toRadians(r), _this26.toRadians(e)),
+                  a = t / crochet_1.CircularHistogram.Unit.radians;return new Map([["value", new Feature_1.Feature(Math.round(e))], ["distance_to", new Feature_1.Feature(_this26.fromRadians(t))], ["scaled_distance_to", new Feature_1.Feature(a)], ["earlier_than", new Feature_1.Feature(a > 0)], ["later_than", new Feature_1.Feature(a < 0)]]);
             }], ["mode", function () {
-              var e = _this26.largestBin();if (void 0 === e) return;var a = e.center,
-                  u = -_this26.shortestDistance(_this26.toRadians(r), a),
-                  n = u / crochet_1.CircularHistogram.Unit.radians;return new Map([["value", new Feature_1.Feature(Feature_1.Feature.Type.double, Math.round(_this26.fromRadians(a)), t)], ["distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, _this26.fromRadians(u), t)], ["scaled_distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, n, t)], ["is_earlier", new Feature_1.Feature(Feature_1.Feature.Type.boolean, n > 0, t)], ["is_later", new Feature_1.Feature(Feature_1.Feature.Type.boolean, n < 0, t)]]);
-            }], ["nearest", function () {
-              var e = _this26.nearestBin(r);if (void 0 !== e) return new Map([["value", new Feature_1.Feature(Feature_1.Feature.Type.double, Math.round(_this26.fromRadians(e.center)), t)], ["count", new Feature_1.Feature(Feature_1.Feature.Type.int, e.count, t)], ["proportion", new Feature_1.Feature(Feature_1.Feature.Type.double, e.count / _this26.itemCount, t)]]);
+              var e = _this26.largestBin();if (void 0 === e) return;var t = e.center,
+                  a = -_this26.shortestDistance(_this26.toRadians(r), t),
+                  s = a / crochet_1.CircularHistogram.Unit.radians;return new Map([["value", new Feature_1.Feature(Math.round(_this26.fromRadians(t)))], ["distance_to", new Feature_1.Feature(_this26.fromRadians(a))], ["scaled_distance_to", new Feature_1.Feature(s)], ["is_earlier", new Feature_1.Feature(s > 0)], ["is_later", new Feature_1.Feature(s < 0)]]);
             }], ["consistency", function () {
-              var e = _this26.resultantLength();if (void 0 !== e) return new Map([["score", new Feature_1.Feature(Feature_1.Feature.Type.double, e, t)], ["is_singular", new Feature_1.Feature(Feature_1.Feature.Type.boolean, e > 1 - 1e-6, t)], ["is_consistent", new Feature_1.Feature(Feature_1.Feature.Type.boolean, e >= .8, t)], ["is_variable", new Feature_1.Feature(Feature_1.Feature.Type.boolean, e < .8, t)]]);
+              var e = _this26.resultantLength();if (void 0 !== e) return new Map([["score", new Feature_1.Feature(e)], ["is_singular", new Feature_1.Feature(e > 1 - 1e-6)], ["is_consistent", new Feature_1.Feature(e >= .8)], ["is_variable", new Feature_1.Feature(e < .8)]]);
             }], ["normality", function () {
-              var e = _this26.largestBin();if (void 0 === e) return;var a = _this26.shortestDistance(r, e.center),
-                  u = _this26.density(r) * (a < 0 ? -1 : 1);return new Map([["score", new Feature_1.Feature(Feature_1.Feature.Type.double, u, t)], ["is_earlier", new Feature_1.Feature(Feature_1.Feature.Type.boolean, a < 0 && u < .2, t)], ["is_later", new Feature_1.Feature(Feature_1.Feature.Type.boolean, a > 0 && u < .2, t)]]);
+              var e = _this26.largestBin();if (void 0 === e) return;var t = _this26.shortestDistance(r, e.center),
+                  a = _this26.density(r) * (t < 0 ? -1 : 1);return new Map([["score", new Feature_1.Feature(a)], ["is_earlier", new Feature_1.Feature(t < 0 && a < .2)], ["is_later", new Feature_1.Feature(t > 0 && a < .2)]]);
             }], ["seven_windows", function () {
               var e = _this26.modulo / 7,
-                  a = [].concat(_toConsumableArray(Array(7))).map(function (t, r) {
+                  t = [].concat(_toConsumableArray(Array(7))).map(function (t, r) {
                 return r * e + e;
-              });var u = void 0,
-                  n = 0;var o = [];var _iteratorNormalCompletion53 = true;
+              });var a = void 0,
+                  s = 0;var n = [];var _iteratorNormalCompletion53 = true;
               var _didIteratorError53 = false;
               var _iteratorError53 = undefined;
 
               try {
-                for (var _iterator53 = a[Symbol.iterator](), _step53; !(_iteratorNormalCompletion53 = (_step53 = _iterator53.next()).done); _iteratorNormalCompletion53 = true) {
+                for (var _iterator53 = t[Symbol.iterator](), _step53; !(_iteratorNormalCompletion53 = (_step53 = _iterator53.next()).done); _iteratorNormalCompletion53 = true) {
                   var _e23 = _step53.value;
-                  var _t29 = _this26.countItems(n, _e23) / _this26.itemCount;r > n && r <= _e23 && (u = _t29), o.push(_t29), n = _e23;
+                  var _t28 = _this26.countItems(s, _e23) / _this26.itemCount;r > s && r <= _e23 && (a = _t28), n.push(_t28), s = _e23;
                 }
               } catch (err) {
                 _didIteratorError53 = true;
@@ -7963,20 +7956,20 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                 }
               }
 
-              if (void 0 !== u) return new Map([["current", new Feature_1.Feature(Feature_1.Feature.Type.double, u, t)], ["proportions", new Feature_1.Feature(Feature_1.Feature.Type.double, o, t)]]);
+              if (void 0 !== a) return new Map([["current", new Feature_1.Feature(a)], ["proportions", new Feature_1.Feature(n)]]);
             }], ["eight_windows", function () {
               var e = _this26.modulo / 8,
-                  a = [].concat(_toConsumableArray(Array(8))).map(function (t, r) {
+                  t = [].concat(_toConsumableArray(Array(8))).map(function (t, r) {
                 return r * e + e;
-              });var u = void 0,
-                  n = 0;var o = [];var _iteratorNormalCompletion54 = true;
+              });var a = void 0,
+                  s = 0;var n = [];var _iteratorNormalCompletion54 = true;
               var _didIteratorError54 = false;
               var _iteratorError54 = undefined;
 
               try {
-                for (var _iterator54 = a[Symbol.iterator](), _step54; !(_iteratorNormalCompletion54 = (_step54 = _iterator54.next()).done); _iteratorNormalCompletion54 = true) {
+                for (var _iterator54 = t[Symbol.iterator](), _step54; !(_iteratorNormalCompletion54 = (_step54 = _iterator54.next()).done); _iteratorNormalCompletion54 = true) {
                   var _e24 = _step54.value;
-                  var _t30 = _this26.countItems(n, _e24) / _this26.itemCount;r > n && r <= _e24 && (u = _t30), o.push(_t30), n = _e24;
+                  var _t29 = _this26.countItems(s, _e24) / _this26.itemCount;r > s && r <= _e24 && (a = _t29), n.push(_t29), s = _e24;
                 }
               } catch (err) {
                 _didIteratorError54 = true;
@@ -7993,7 +7986,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                 }
               }
 
-              if (void 0 !== u) return new Map([["current", new Feature_1.Feature(Feature_1.Feature.Type.double, u, t)], ["proportions", new Feature_1.Feature(Feature_1.Feature.Type.double, o, t)]]);
+              if (void 0 !== a) return new Map([["current", new Feature_1.Feature(a)], ["proportions", new Feature_1.Feature(n)]]);
             }]]);
           }
         }]);
@@ -8055,47 +8048,47 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
           value: function generators(e, t, a) {
             var _this28 = this;
 
-            return new Map([["count", function () {
+            return new Map([["association", function () {
+              return new Map([["id", new Feature_1.Feature(t)]]);
+            }], ["count", function () {
               var e = _this28.itemCount,
-                  a = _this28.mean();if (void 0 === a) return;var r = _this28.cumulativeCount(a);return e < 1 ? void 0 : new Map([["total", new Feature_1.Feature(Feature_1.Feature.Type.double, e, t)], ["above_mean", new Feature_1.Feature(Feature_1.Feature.Type.double, e - r, t)], ["below_mean", new Feature_1.Feature(Feature_1.Feature.Type.double, r, t)]]);
+                  t = _this28.mean();if (void 0 === t) return;var a = _this28.cumulativeCount(t);return e < 1 ? void 0 : new Map([["total", new Feature_1.Feature(e)], ["above_mean", new Feature_1.Feature(e - a)], ["below_mean", new Feature_1.Feature(a)]]);
             }], ["summary", function () {
               var e = _this28.mean(),
-                  a = _this28.median(),
-                  r = _this28.standardDeviation(),
-                  u = _this28.variance(),
+                  t = _this28.median(),
+                  a = _this28.standardDeviation(),
+                  r = _this28.variance(),
                   n = _this28.max(),
-                  i = _this28.min();if (void 0 === e || void 0 === a || void 0 === r || void 0 === u || void 0 === n || void 0 === i) return;var o = e * _this28.itemCount;return new Map([["mean", new Feature_1.Feature(Feature_1.Feature.Type.double, e, t)], ["median", new Feature_1.Feature(Feature_1.Feature.Type.double, a, t)], ["standard_deviation", new Feature_1.Feature(Feature_1.Feature.Type.double, r, t)], ["variance", new Feature_1.Feature(Feature_1.Feature.Type.double, u, t)], ["minimum", new Feature_1.Feature(Feature_1.Feature.Type.double, i, t)], ["maximum", new Feature_1.Feature(Feature_1.Feature.Type.double, n, t)], ["total_sum", new Feature_1.Feature(Feature_1.Feature.Type.double, o, t)]]);
+                  i = _this28.min();if (void 0 === e || void 0 === t || void 0 === a || void 0 === r || void 0 === n || void 0 === i) return;var s = e * _this28.itemCount;return new Map([["mean", new Feature_1.Feature(e)], ["median", new Feature_1.Feature(t)], ["standard_deviation", new Feature_1.Feature(a)], ["variance", new Feature_1.Feature(r)], ["minimum", new Feature_1.Feature(i)], ["maximum", new Feature_1.Feature(n)], ["total_sum", new Feature_1.Feature(s)]]);
             }], ["shape", function () {
               var e = new Map(),
-                  a = _this28.limits;var r = 0;void 0 !== a.max && void 0 !== a.min && (r = a.max - a.min, e.set("large_sigma", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (_this28.standardDeviation() || 0) > r / 4, t)));var u = _this28.mean(),
-                  n = _this28.standardDeviation();if (void 0 !== u && void 0 !== n) {
-                var _a8 = Math.pow(n, 2),
-                    _r4 = _this28.cumulativeCount(u - 2 * n),
-                    _i6 = _this28.itemCount - _this28.cumulativeCount(u + 2 * n);e.set("two_sigma_proportion", new Feature_1.Feature(Feature_1.Feature.Type.double, (_r4 + _i6) / _this28.itemCount, t)), e.set("variance_greater_than_sigma", new Feature_1.Feature(Feature_1.Feature.Type.boolean, _a8 > n, t));
+                  t = _this28.limits;var a = 0;void 0 !== t.max && void 0 !== t.min && (a = t.max - t.min, e.set("large_sigma", new Feature_1.Feature((_this28.standardDeviation() || 0) > a / 4)));var r = _this28.mean(),
+                  n = _this28.standardDeviation();if (void 0 !== r && void 0 !== n) {
+                var _t30 = Math.pow(n, 2),
+                    _a8 = _this28.cumulativeCount(r - 2 * n),
+                    _i6 = _this28.itemCount - _this28.cumulativeCount(r + 2 * n);e.set("two_sigma_proportion", new Feature_1.Feature((_a8 + _i6) / _this28.itemCount)), e.set("variance_greater_than_sigma", new Feature_1.Feature(_t30 > n));
               }var i = _this28.median(),
-                  o = _this28.min(),
-                  s = _this28.max();if (void 0 !== i && void 0 !== u && void 0 !== o && void 0 !== s) {
-                var _a9 = Math.abs(u - i),
-                    _r5 = s - o;e.set("is_symmetric_looking", new Feature_1.Feature(Feature_1.Feature.Type.boolean, _a9 < .05 * _r5, t));
+                  s = _this28.min(),
+                  u = _this28.max();if (void 0 !== i && void 0 !== r && void 0 !== s && void 0 !== u) {
+                var _t31 = Math.abs(r - i),
+                    _a9 = u - s;e.set("is_symmetric_looking", new Feature_1.Feature(_t31 < .05 * _a9));
               }return e;
             }], ["mean", function () {
-              var e = _this28.mean();if (void 0 === e) return;var r = e - a,
-                  u = _this28.max(),
-                  n = _this28.min();if (void 0 === u || void 0 === n) return;var i = r / (u - n),
-                  o = Math.abs(e - 86400) < Math.abs(e - 604800),
-                  s = Math.abs(e - 604800) < Math.abs(e - 2592e3);return new Map([["value", new Feature_1.Feature(Feature_1.Feature.Type.double, e, t)], ["distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, r, t)], ["scaled_distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, i, t)], ["less_than", new Feature_1.Feature(Feature_1.Feature.Type.boolean, i > 0, t)], ["more_than", new Feature_1.Feature(Feature_1.Feature.Type.boolean, i < 0, t)], ["is_daily_frequency", new Feature_1.Feature(Feature_1.Feature.Type.boolean, o, t)], ["is_weekly_frequency", new Feature_1.Feature(Feature_1.Feature.Type.boolean, s, t)], ["is_monthly_frequency", new Feature_1.Feature(Feature_1.Feature.Type.boolean, !1 === o && !1 === s, t)]]);
+              var e = _this28.mean();if (void 0 === e) return;var t = e - a,
+                  r = _this28.max(),
+                  n = _this28.min();if (void 0 === r || void 0 === n) return;var i = t / (r - n),
+                  s = Math.abs(e - 86400) < Math.abs(e - 604800),
+                  u = Math.abs(e - 604800) < Math.abs(e - 2592e3);return new Map([["value", new Feature_1.Feature(e)], ["distance_to", new Feature_1.Feature(t)], ["scaled_distance_to", new Feature_1.Feature(i)], ["less_than", new Feature_1.Feature(i > 0)], ["more_than", new Feature_1.Feature(i < 0)], ["is_daily_frequency", new Feature_1.Feature(s)], ["is_weekly_frequency", new Feature_1.Feature(u)], ["is_monthly_frequency", new Feature_1.Feature(!1 === s && !1 === u)]]);
             }], ["mode", function () {
-              var e = _this28.largestBin();if (void 0 === e) return;var r = e.center,
-                  u = r - a,
+              var e = _this28.largestBin();if (void 0 === e) return;var t = e.center,
+                  r = t - a,
                   n = _this28.max(),
-                  i = _this28.min();if (void 0 === n || void 0 === i) return;var o = u / (n - i),
-                  s = Math.abs(r - 86400) < Math.abs(r - 604800),
-                  F = Math.abs(r - 604800) < Math.abs(r - 2592e3);return new Map([["value", new Feature_1.Feature(Feature_1.Feature.Type.double, r, t)], ["distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, u, t)], ["scaled_distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, o, t)], ["less_than", new Feature_1.Feature(Feature_1.Feature.Type.boolean, o > 0, t)], ["more_than", new Feature_1.Feature(Feature_1.Feature.Type.boolean, o < 0, t)], ["is_daily_frequency", new Feature_1.Feature(Feature_1.Feature.Type.boolean, s, t)], ["is_weekly_frequency", new Feature_1.Feature(Feature_1.Feature.Type.boolean, F, t)], ["is_monthly_frequency", new Feature_1.Feature(Feature_1.Feature.Type.boolean, !1 === s && !1 === F, t)]]);
-            }], ["nearest", function () {
-              var e = _this28.nearestBin(a);if (void 0 !== e) return new Map([["value", new Feature_1.Feature(Feature_1.Feature.Type.double, e.center, t)], ["count", new Feature_1.Feature(Feature_1.Feature.Type.int, e.count, t)], ["proportion", new Feature_1.Feature(Feature_1.Feature.Type.double, e.count / _this28.itemCount, t)]]);
+                  i = _this28.min();if (void 0 === n || void 0 === i) return;var s = r / (n - i),
+                  u = Math.abs(t - 86400) < Math.abs(t - 604800),
+                  o = Math.abs(t - 604800) < Math.abs(t - 2592e3);return new Map([["value", new Feature_1.Feature(t)], ["distance_to", new Feature_1.Feature(r)], ["scaled_distance_to", new Feature_1.Feature(s)], ["less_than", new Feature_1.Feature(s > 0)], ["more_than", new Feature_1.Feature(s < 0)], ["is_daily_frequency", new Feature_1.Feature(u)], ["is_weekly_frequency", new Feature_1.Feature(o)], ["is_monthly_frequency", new Feature_1.Feature(!1 === u && !1 === o)]]);
             }], ["normality", function () {
-              var e = _this28.largestBin();if (void 0 === e) return;var r = e.center - a,
-                  u = _this28.density(a) * (r < 0 ? -1 : 1);return new Map([["score", new Feature_1.Feature(Feature_1.Feature.Type.double, u, t)], ["is_shorter", new Feature_1.Feature(Feature_1.Feature.Type.boolean, r > 0 && u < .2, t)], ["is_longer", new Feature_1.Feature(Feature_1.Feature.Type.boolean, r < 0 && u < .2, t)]]);
+              var e = _this28.largestBin();if (void 0 === e) return;var t = e.center - a,
+                  r = _this28.density(a) * (t < 0 ? -1 : 1);return new Map([["score", new Feature_1.Feature(r)], ["is_shorter", new Feature_1.Feature(t > 0 && r < .2)], ["is_longer", new Feature_1.Feature(t < 0 && r < .2)]]);
             }], ["binned_entropy", function () {
               var e = _this28.bins.filter(function (e) {
                 return 0 !== e.center;
@@ -8103,7 +8096,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                 var t = e.count / _this28.itemCount;return t * Math.log(t);
               }).reduce(function (e, t) {
                 return e + t;
-              }, 0);return new Map([["score", new Feature_1.Feature(Feature_1.Feature.Type.double, -e, t)]]);
+              }, 0);return new Map([["score", new Feature_1.Feature(-e)]]);
             }]]);
           }
         }]);
@@ -8113,10 +8106,10 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
       exports.LinearHistogram = LinearHistogram, mixins_1.applyMixins(LinearHistogram, [HistogramManager_1.HistogramMixins, Feature_1.Feature.Publisher]), function (e) {
         var t = function () {
-          function t(e, _t31, a) {
+          function t(e, _t32, a) {
             _classCallCheck(this, t);
 
-            this.maxBins = e, this.addOrCreateOn = _t31, this.generateOn = a;
+            this.maxBins = e, this.addOrCreateOn = _t32, this.generateOn = a;
           }
 
           _createClass(t, [{
@@ -8134,8 +8127,8 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
           return t;
         }();
 
-        e.Config = t;e.FrequencyConfig = function (_t32) {
-          _inherits(_class5, _t32);
+        e.Config = t;e.FrequencyConfig = function (_t33) {
+          _inherits(_class5, _t33);
 
           function _class5() {
             _classCallCheck(this, _class5);
@@ -8173,29 +8166,29 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
             try {
               for (var _iterator55 = Object.keys(r)[Symbol.iterator](), _step55; !(_iteratorNormalCompletion55 = (_step55 = _iterator55.next()).done); _iteratorNormalCompletion55 = true) {
-                var e = _step55.value;
-                var t = r[e],
+                var t = _step55.value;
+                var e = r[t],
                     i = new Map();var _iteratorNormalCompletion56 = true;
                 var _didIteratorError56 = false;
                 var _iteratorError56 = undefined;
 
                 try {
-                  for (var _iterator56 = Object.keys(t)[Symbol.iterator](), _step56; !(_iteratorNormalCompletion56 = (_step56 = _iterator56.next()).done); _iteratorNormalCompletion56 = true) {
-                    var _r6 = _step56.value;
-                    var _a10 = t[_r6],
-                        _e25 = _a10.instance;if (void 0 !== _e25) {
-                      var _t33 = _e25.bins.data.map(function (r) {
+                  for (var _iterator56 = Object.keys(e)[Symbol.iterator](), _step56; !(_iteratorNormalCompletion56 = (_step56 = _iterator56.next()).done); _iteratorNormalCompletion56 = true) {
+                    var _r4 = _step56.value;
+                    var _a10 = e[_r4],
+                        _t34 = _a10.instance;if (void 0 !== _t34) {
+                      var _e25 = _t34.bins.data.map(function (r) {
                         var a = new CircularHistogram_1.CircularHistogram.Bin(r.center, r.count);return a.sum = r.sum, a;
                       }),
-                          s = new CircularHistogram_1.CircularHistogram(_e25.maxBins, _e25.modulo, _t33);s.isWeighted = _e25.isWeighted, s.isAdaptive = _e25.isAdaptive, s.itemCount = _e25.itemCount, s.limits = _e25.limits, s.updated = _e25.updated;var o = _a10.metadata,
+                          s = new CircularHistogram_1.CircularHistogram(_t34.maxBins, _t34.modulo, _e25);s.isWeighted = _t34.isWeighted, s.isAdaptive = _t34.isAdaptive, s.itemCount = _t34.itemCount, s.limits = _t34.limits, s.updated = _t34.updated;var o = _a10.metadata,
                           c = new Map();var _iteratorNormalCompletion57 = true;
                       var _didIteratorError57 = false;
                       var _iteratorError57 = undefined;
 
                       try {
                         for (var _iterator57 = Object.keys(o)[Symbol.iterator](), _step57; !(_iteratorNormalCompletion57 = (_step57 = _iterator57.next()).done); _iteratorNormalCompletion57 = true) {
-                          var _r7 = _step57.value;
-                          c.set(_r7, o[_r7]);
+                          var _r5 = _step57.value;
+                          c.set(_r5, o[_r5]);
                         }
                       } catch (err) {
                         _didIteratorError57 = true;
@@ -8212,7 +8205,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                         }
                       }
 
-                      var n = { instance: s, metadata: c };i.set(_r6, n);
+                      var n = { instance: s, metadata: c };i.set(_r4, n);
                     }
                   }
                 } catch (err) {
@@ -8230,7 +8223,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                   }
                 }
 
-                i.size > 0 && a.set(e, i);
+                i.size > 0 && a.set(t, i);
               }
             } catch (err) {
               _didIteratorError55 = true;
@@ -8254,12 +8247,12 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
         function CircularHistograms(r) {
           _classCallCheck(this, CircularHistograms);
 
-          return _possibleConstructorReturn(this, (CircularHistograms.__proto__ || Object.getPrototypeOf(CircularHistograms)).call(this, r, new Map([["arrivals_sod", new Config(100, crochet_1.CircularHistogram.Unit.secondsOfDay, HistogramManager_1.Topic.placesStart, [HistogramManager_1.Topic.placesTouch])], ["arrivals_dow", new Config(100, crochet_1.CircularHistogram.Unit.daysOfWeek, HistogramManager_1.Topic.placesStart, [HistogramManager_1.Topic.placesTouch])], ["places_sod", new Config(100, crochet_1.CircularHistogram.Unit.secondsOfDay, HistogramManager_1.Topic.placesTouch, [])], ["places_dow", new Config(100, crochet_1.CircularHistogram.Unit.daysOfWeek, HistogramManager_1.Topic.placesTouch, [])], ["departures_sod", new Config(100, crochet_1.CircularHistogram.Unit.secondsOfDay, HistogramManager_1.Topic.placesEnd, [HistogramManager_1.Topic.tripsTouch])], ["departures_dow", new Config(100, crochet_1.CircularHistogram.Unit.daysOfWeek, HistogramManager_1.Topic.placesEnd, [HistogramManager_1.Topic.tripsTouch])], ["events_sod", new Config(100, crochet_1.CircularHistogram.Unit.secondsOfDay, HistogramManager_1.Topic.eventsStart, [])], ["events_dow", new Config(100, crochet_1.CircularHistogram.Unit.daysOfWeek, HistogramManager_1.Topic.eventsStart, [])], ["states_charging_sod", new Config(100, crochet_1.CircularHistogram.Unit.secondsOfDay, HistogramManager_1.Topic.chargingTouch, [])]])));
+          return _possibleConstructorReturn(this, (CircularHistograms.__proto__ || Object.getPrototypeOf(CircularHistograms)).call(this, r, new Map([["arrivals_sod", new Config(100, crochet_1.CircularHistogram.Unit.secondsOfDay, HistogramManager_1.Topic.placesStart, [HistogramManager_1.Topic.placesTouch])], ["arrivals_dow", new Config(100, crochet_1.CircularHistogram.Unit.daysOfWeek, HistogramManager_1.Topic.placesStart, [HistogramManager_1.Topic.placesTouch])], ["departures_sod", new Config(100, crochet_1.CircularHistogram.Unit.secondsOfDay, HistogramManager_1.Topic.placesEnd, [HistogramManager_1.Topic.tripsTouch])], ["departures_dow", new Config(100, crochet_1.CircularHistogram.Unit.daysOfWeek, HistogramManager_1.Topic.placesEnd, [HistogramManager_1.Topic.tripsTouch])], ["events_sod", new Config(100, crochet_1.CircularHistogram.Unit.secondsOfDay, HistogramManager_1.Topic.eventsStart, [])], ["events_dow", new Config(100, crochet_1.CircularHistogram.Unit.daysOfWeek, HistogramManager_1.Topic.eventsStart, [])], ["states_charging_sod", new Config(100, crochet_1.CircularHistogram.Unit.secondsOfDay, HistogramManager_1.Topic.chargingTouch, [])]])));
         }
 
         _createClass(CircularHistograms, [{
           key: "generators",
-          value: function generators(r, a, e) {
+          value: function generators(r, a, t) {
             return new Map();
           }
         }]);
@@ -8305,8 +8298,8 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
             _this31.generate("cycles", r.association, r.duration);
           }), pubsub.subscribe(HistogramManager_1.Topic.tripsTouch, function (e, r) {
             _this31.generate("cycles", r.association, -1);
-          }), pubsub.subscribe("features.models.is.home", function (e, r) {
-            r.type === Feature_1.Feature.Type.double && r.value > .95 && r.association && _this31.setInitialAssociation(r.association);
+          }), pubsub.subscribe("features.models.home.association", function (e, r) {
+            _this31.setInitialAssociation(r.value.toString());
           });return _this31;
         }
 
@@ -8325,7 +8318,9 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
           value: function generators(e, r, s) {
             var _this32 = this;
 
-            return new Map([["stops_left", function () {
+            return new Map([["association", function () {
+              return new Map([["id", new Feature_1.Feature(r)]]);
+            }], ["stops_left", function () {
               var e = [].concat.apply([], _get(CyclesManager.prototype.__proto__ || Object.getPrototypeOf(CyclesManager.prototype), "getCurrentCycles", _this32).call(_this32).map(function (e) {
                 return e.stopsLeft(r);
               })).filter(function (e) {
@@ -8333,7 +8328,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
               });if (0 === e.length) return;var s = e.length > 0 ? e.reduce(function (e, r) {
                 return e + r;
               }) : 0,
-                  t = Math.round(s / e.length);return new Map([["mean", new Feature_1.Feature(Feature_1.Feature.Type.double, t, r)]]);
+                  t = Math.round(s / e.length);return new Map([["mean", new Feature_1.Feature(t)]]);
             }], ["time_left", function () {
               var e = [].concat.apply([], _get(CyclesManager.prototype.__proto__ || Object.getPrototypeOf(CyclesManager.prototype), "getCurrentCycles", _this32).call(_this32).map(function (e) {
                 return e.timeAfter(r);
@@ -8343,7 +8338,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                 return e + r;
               }) : 0) / e.length,
                   a = s ? t - s : t,
-                  u = a > 0 ? a : 0;return new Map([["mean", new Feature_1.Feature(Feature_1.Feature.Type.double, u, r)]]);
+                  n = a > 0 ? a : 0;return new Map([["mean", new Feature_1.Feature(n)]]);
             }]]);
           }
         }]);
@@ -8367,9 +8362,9 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
           _classCallCheck(this, HistogramManager);
 
           this.histograms = s, this.configs = e;
-          var _loop4 = function _loop4(_s9, _e26) {
+          var _loop4 = function _loop4(_s8, _e26) {
             pubsub.subscribe(_e26.addOrCreateOn, function (t, a) {
-              _this33.add(_s9, a, _e26);
+              _this33.add(_s8, a, _e26);
             });var _iteratorNormalCompletion63 = true;
             var _didIteratorError63 = false;
             var _iteratorError63 = undefined;
@@ -8378,7 +8373,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
               for (var _iterator63 = _e26.generateOn[Symbol.iterator](), _step63; !(_iteratorNormalCompletion63 = (_step63 = _iterator63.next()).done); _iteratorNormalCompletion63 = true) {
                 var t = _step63.value;
                 pubsub.subscribe(t, function (t, a) {
-                  var i = _e26.getValue(a);if (!i) return;var r = _this33.histograms.get(_s9);if (!r) return;var n = r.get(a.association);n && (n.instance.generate(_s9, a.association, i.value), _this33.generate(_s9, a.association, i.value));
+                  var i = _e26.getValue(a);if (!i) return;var r = _this33.histograms.get(_s8);if (!r) return;var n = r.get(a.association);n && (n.instance.generate(_s8, a.association, i.value), _this33.generate(_s8, a.association, i.value));
                 });
               }
             } catch (err) {
@@ -8407,10 +8402,10 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
               var _ref40 = _slicedToArray(_ref39, 2);
 
-              var _s9 = _ref40[0];
+              var _s8 = _ref40[0];
               var _e26 = _ref40[1];
 
-              _loop4(_s9, _e26);
+              _loop4(_s8, _e26);
             }
           } catch (err) {
             _didIteratorError58 = true;
@@ -8434,8 +8429,8 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
             try {
               for (var _iterator59 = _this33.histograms.keys()[Symbol.iterator](), _step59; !(_iteratorNormalCompletion59 = (_step59 = _iterator59.next()).done); _iteratorNormalCompletion59 = true) {
-                var _s10 = _step59.value;
-                _this33.merge(_s10, e.updated, e.removed);
+                var _s9 = _step59.value;
+                _this33.merge(_s9, e.updated, e.removed);
               }
             } catch (err) {
               _didIteratorError59 = true;
@@ -8458,8 +8453,8 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
             try {
               for (var _iterator60 = _this33.histograms.keys()[Symbol.iterator](), _step60; !(_iteratorNormalCompletion60 = (_step60 = _iterator60.next()).done); _iteratorNormalCompletion60 = true) {
-                var _s11 = _step60.value;
-                _this33.remove(_s11, e);
+                var _s10 = _step60.value;
+                _this33.remove(_s10, e);
               }
             } catch (err) {
               _didIteratorError60 = true;
@@ -8482,8 +8477,8 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
             try {
               for (var _iterator61 = _this33.histograms.keys()[Symbol.iterator](), _step61; !(_iteratorNormalCompletion61 = (_step61 = _iterator61.next()).done); _iteratorNormalCompletion61 = true) {
-                var _s12 = _step61.value;
-                _this33.merge(_s12, e.updated, e.removed);
+                var _s11 = _step61.value;
+                _this33.merge(_s11, e.updated, e.removed);
               }
             } catch (err) {
               _didIteratorError61 = true;
@@ -8506,8 +8501,8 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
             try {
               for (var _iterator62 = _this33.histograms.keys()[Symbol.iterator](), _step62; !(_iteratorNormalCompletion62 = (_step62 = _iterator62.next()).done); _iteratorNormalCompletion62 = true) {
-                var _s13 = _step62.value;
-                _this33.remove(_s13, e);
+                var _s12 = _step62.value;
+                _this33.remove(_s12, e);
               }
             } catch (err) {
               _didIteratorError62 = true;
@@ -8551,9 +8546,9 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
                     var _ref42 = _slicedToArray(_ref41, 2);
 
-                    var _s14 = _ref42[0];
+                    var _s13 = _ref42[0];
                     var _e27 = _ref42[1];
-                    i.metadata.set(_s14, _e27);
+                    i.metadata.set(_s13, _e27);
                   }
                 } catch (err) {
                   _didIteratorError64 = true;
@@ -8619,7 +8614,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
                     var a = _ref46[0];
                     var i = _ref46[1];
-                    var _t34 = {};var _iteratorNormalCompletion67 = true;
+                    var _t35 = {};var _iteratorNormalCompletion67 = true;
                     var _didIteratorError67 = false;
                     var _iteratorError67 = undefined;
 
@@ -8629,9 +8624,9 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
                         var _ref48 = _slicedToArray(_ref47, 2);
 
-                        var _s15 = _ref48[0];
+                        var _s14 = _ref48[0];
                         var _e29 = _ref48[1];
-                        _t34[_s15] = _e29;
+                        _t35[_s14] = _e29;
                       }
                     } catch (err) {
                       _didIteratorError67 = true;
@@ -8648,7 +8643,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                       }
                     }
 
-                    s[e][a] = { instance: i.instance, metadata: _t34 };
+                    s[e][a] = { instance: i.instance, metadata: _t35 };
                   }
                 } catch (err) {
                   _didIteratorError66 = true;
@@ -8727,20 +8722,20 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
             try {
               for (var _iterator68 = Object.keys(e)[Symbol.iterator](), _step68; !(_iteratorNormalCompletion68 = (_step68 = _iterator68.next()).done); _iteratorNormalCompletion68 = true) {
                 var r = _step68.value;
-                var t = e[r],
-                    n = new Map();var _iteratorNormalCompletion69 = true;
+                var n = e[r],
+                    t = new Map();var _iteratorNormalCompletion69 = true;
                 var _didIteratorError69 = false;
                 var _iteratorError69 = undefined;
 
                 try {
-                  for (var _iterator69 = Object.keys(t)[Symbol.iterator](), _step69; !(_iteratorNormalCompletion69 = (_step69 = _iterator69.next()).done); _iteratorNormalCompletion69 = true) {
+                  for (var _iterator69 = Object.keys(n)[Symbol.iterator](), _step69; !(_iteratorNormalCompletion69 = (_step69 = _iterator69.next()).done); _iteratorNormalCompletion69 = true) {
                     var _e30 = _step69.value;
-                    var _a12 = t[_e30],
-                        _r8 = _a12.instance;if (void 0 !== _r8) {
-                      var _t35 = _r8.bins.data.map(function (e) {
+                    var _a12 = n[_e30],
+                        _r6 = _a12.instance;if (void 0 !== _r6) {
+                      var _n7 = _r6.bins.data.map(function (e) {
                         var a = new LinearHistogram_1.LinearHistogram.Bin(e.center, e.count);return a.sum = e.sum, a.spread = e.spread, a;
                       }),
-                          i = new LinearHistogram_1.LinearHistogram(_r8.maxBins, _t35);i.isWeighted = _r8.isWeighted, i.isAdaptive = _r8.isAdaptive, i.itemCount = _r8.itemCount, i.limits = _r8.limits, i.updated = _r8.updated;var s = _a12.metadata,
+                          i = new LinearHistogram_1.LinearHistogram(_r6.maxBins, _n7);i.isWeighted = _r6.isWeighted, i.isAdaptive = _r6.isAdaptive, i.itemCount = _r6.itemCount, i.limits = _r6.limits, i.updated = _r6.updated;var s = _a12.metadata,
                           o = new Map();var _iteratorNormalCompletion70 = true;
                       var _didIteratorError70 = false;
                       var _iteratorError70 = undefined;
@@ -8765,7 +8760,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                         }
                       }
 
-                      var c = { instance: i, metadata: o };n.set(_e30, c);
+                      var c = { instance: i, metadata: o };t.set(_e30, c);
                     }
                   }
                 } catch (err) {
@@ -8783,7 +8778,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                   }
                 }
 
-                n.size > 0 && a.set(r, n);
+                t.size > 0 && a.set(r, t);
               }
             } catch (err) {
               _didIteratorError68 = true;
@@ -8815,8 +8810,10 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
           value: function generators(e, a, r) {
             var _this35 = this;
 
-            return new Map([["ordered_sum", function () {
-              var r = _this35.histograms.get(e);if (!r) return;var t = [];var _iteratorNormalCompletion71 = true;
+            return new Map([["association", function () {
+              return new Map([["id", new Feature_1.Feature(a)]]);
+            }], ["ordered_sum", function () {
+              var r = _this35.histograms.get(e);if (!r) return;var n = [];var _iteratorNormalCompletion71 = true;
               var _didIteratorError71 = false;
               var _iteratorError71 = undefined;
 
@@ -8828,10 +8825,10 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
                   var _e32 = _ref50[0];
                   var _a13 = _ref50[1];
-                  var _r9 = _a13.instance.bins.reduce(function (e, a) {
+                  var _r7 = _a13.instance.bins.reduce(function (e, a) {
                     return e + a.sum;
                   }, 0),
-                      _n7 = _r9 * _a13.instance.decay(180);t.push([_e32, _r9, _n7]);
+                      _t36 = _r7 * _a13.instance.decay(180);n.push([_e32, _r7, _t36]);
                 }
               } catch (err) {
                 _didIteratorError71 = true;
@@ -8848,23 +8845,23 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                 }
               }
 
-              var n = t.findIndex(function (e) {
+              var t = n.findIndex(function (e) {
                 return e[0] === a;
               }),
-                  i = t[n][1],
-                  s = t[n][2],
-                  o = t.slice().sort(function (e, a) {
+                  i = n[t][1],
+                  s = n[t][2],
+                  o = n.slice().sort(function (e, a) {
                 return a[1] - e[1];
               }).findIndex(function (e) {
                 return e[0] === a;
               }),
                   c = (o < 20 ? 20 - o : 0) / 20,
-                  g = t.slice().sort(function (e, a) {
+                  g = n.slice().sort(function (e, a) {
                 return a[2] - e[2];
               }).findIndex(function (e) {
                 return e[0] === a;
               }),
-                  u = (g < 20 ? 20 - g : 0) / 20;return new Map([["index", new Feature_1.Feature(Feature_1.Feature.Type.double, i, a)], ["normalized", new Feature_1.Feature(Feature_1.Feature.Type.double, c, a)], ["decayed", new Feature_1.Feature(Feature_1.Feature.Type.double, s, a)], ["normalizedDecay", new Feature_1.Feature(Feature_1.Feature.Type.double, u, a)]]);
+                  u = (g < 20 ? 20 - g : 0) / 20;return new Map([["index", new Feature_1.Feature(i)], ["normalized", new Feature_1.Feature(c)], ["decayed", new Feature_1.Feature(s)], ["normalized_decay", new Feature_1.Feature(u)]]);
             }]]);
           }
         }]);
@@ -8904,8 +8901,8 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
             _this36.merge(a.updated, a.removed);
           }), pubsub.subscribe(HistogramManager_1.Topic.placesRemove, function (e, a) {
             _this36.remove(a);
-          }), pubsub.subscribe("features.models.is.home", function (e, a) {
-            a.type === Feature_1.Feature.Type.double && a.association && (a.value > .95 && _this36.add(a.association, a.created, !0, "home"), _this36.generate("tags", a.association, "place"));
+          }), pubsub.subscribe("features.models.home.association", function (e, a) {
+            _this36.add(a.value, a.created, !0, "home"), _this36.generate("tags", a.value, "place");
           }), pubsub.subscribe(HistogramManager_1.Topic.placesTouch, function (e, a) {
             _this36.generate("tags", a.association, "place");
           }), pubsub.subscribe(HistogramManager_1.Topic.tripsTouch, function (e, a) {
@@ -8928,13 +8925,15 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
           value: function generators(e, a, r) {
             var _this37 = this;
 
-            return new Map([["at", function () {
+            return new Map([["association", function () {
+              return new Map([["id", new Feature_1.Feature(a)]]);
+            }], ["at", function () {
               if ("place" === r && _get(TagsManager.prototype.__proto__ || Object.getPrototypeOf(TagsManager.prototype), "exists", _this37).call(_this37, "home")) {
-                var _e33 = _get(TagsManager.prototype.__proto__ || Object.getPrototypeOf(TagsManager.prototype), "exists", _this37).call(_this37, "home", a) ? 1 : 0;return new Map([["home", new Feature_1.Feature(Feature_1.Feature.Type.int, _e33)]]);
+                var _e33 = _get(TagsManager.prototype.__proto__ || Object.getPrototypeOf(TagsManager.prototype), "exists", _this37).call(_this37, "home", a);return new Map([["home", new Feature_1.Feature(_e33)]]);
               }
             }], ["departed", function () {
               if ("trip" === r && _get(TagsManager.prototype.__proto__ || Object.getPrototypeOf(TagsManager.prototype), "exists", _this37).call(_this37, "home")) {
-                var _e34 = _get(TagsManager.prototype.__proto__ || Object.getPrototypeOf(TagsManager.prototype), "exists", _this37).call(_this37, "home", a) ? 1 : 0;return new Map([["home", new Feature_1.Feature(Feature_1.Feature.Type.int, _e34)]]);
+                var _e34 = _get(TagsManager.prototype.__proto__ || Object.getPrototypeOf(TagsManager.prototype), "exists", _this37).call(_this37, "home", a);return new Map([["home", new Feature_1.Feature(_e34)]]);
               }
             }]]);
           }
@@ -8977,8 +8976,8 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
             _this38.remove(r);
           }), pubsub.subscribe(HistogramManager_1.Topic.tripsSummary, function (e, r) {
             var a = r,
-                t = a.fromDwell ? a.fromDwell.duration / 1e3 : 0,
-                n = a.duration / 1e3;_this38.add(a.from, a.to, t, n, a.end);
+                n = a.fromDwell ? a.fromDwell.duration / 1e3 : 0,
+                t = a.duration / 1e3;_this38.add(a.from, a.to, n, t, a.end);
           }), pubsub.subscribe(HistogramManager_1.Topic.placesTouch, function (e, r) {
             _this38.generate("trips", r.association, r.duration);
           }), pubsub.subscribe(HistogramManager_1.Topic.tripsTouch, function (e, r) {
@@ -8993,22 +8992,24 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
           }
         }, {
           key: "add",
-          value: function add(e, r, a, t, n) {
-            _get(TransitionsManager.prototype.__proto__ || Object.getPrototypeOf(TransitionsManager.prototype), "add", this).call(this, e, r, a, t, n), this.generate("trips", r, a);
+          value: function add(e, r, a, n, t) {
+            _get(TransitionsManager.prototype.__proto__ || Object.getPrototypeOf(TransitionsManager.prototype), "add", this).call(this, e, r, a, n, t), this.generate("trips", r, a);
           }
         }, {
           key: "generators",
           value: function generators(e, r, a) {
             var _this39 = this;
 
-            return new Map([["inbound", function () {
+            return new Map([["association", function () {
+              return new Map([["id", new Feature_1.Feature(r)]]);
+            }], ["inbound", function () {
               var e = _get(TransitionsManager.prototype.__proto__ || Object.getPrototypeOf(TransitionsManager.prototype), "rankInboundPercentileForPlaceId", _this39).call(_this39, r),
-                  a = _get(TransitionsManager.prototype.__proto__ || Object.getPrototypeOf(TransitionsManager.prototype), "rankInboundPercentileForPlaceId", _this39).call(_this39, r, 20);if (void 0 !== e && void 0 !== a) return new Map([["rank", new Feature_1.Feature(Feature_1.Feature.Type.double, e, r)], ["normalized", new Feature_1.Feature(Feature_1.Feature.Type.double, a, r)]]);
+                  a = _get(TransitionsManager.prototype.__proto__ || Object.getPrototypeOf(TransitionsManager.prototype), "rankInboundPercentileForPlaceId", _this39).call(_this39, r, 20);if (void 0 !== e && void 0 !== a) return new Map([["rank", new Feature_1.Feature(e)], ["normalized", new Feature_1.Feature(a)]]);
             }], ["outbound", function () {
               var e = _get(TransitionsManager.prototype.__proto__ || Object.getPrototypeOf(TransitionsManager.prototype), "rankOutboundPercentileForPlaceId", _this39).call(_this39, r),
-                  a = _get(TransitionsManager.prototype.__proto__ || Object.getPrototypeOf(TransitionsManager.prototype), "rankOutboundPercentileForPlaceId", _this39).call(_this39, r, 20);if (void 0 !== e && void 0 !== a) return new Map([["rank", new Feature_1.Feature(Feature_1.Feature.Type.double, e, r)], ["normalized", new Feature_1.Feature(Feature_1.Feature.Type.double, a, r)]]);
+                  a = _get(TransitionsManager.prototype.__proto__ || Object.getPrototypeOf(TransitionsManager.prototype), "rankOutboundPercentileForPlaceId", _this39).call(_this39, r, 20);if (void 0 !== e && void 0 !== a) return new Map([["rank", new Feature_1.Feature(e)], ["normalized", new Feature_1.Feature(a)]]);
             }], ["centrality", function () {
-              var e = _get(TransitionsManager.prototype.__proto__ || Object.getPrototypeOf(TransitionsManager.prototype), "centralityMetrics", _this39).call(_this39).get(r);if (void 0 !== e) return new Map([["degree", new Feature_1.Feature(Feature_1.Feature.Type.double, e.degree || 0, r)], ["eigenvector", new Feature_1.Feature(Feature_1.Feature.Type.double, e.eigenvector || 0, r)]]);
+              var e = _get(TransitionsManager.prototype.__proto__ || Object.getPrototypeOf(TransitionsManager.prototype), "centralityMetrics", _this39).call(_this39).get(r);if (void 0 !== e) return new Map([["degree", new Feature_1.Feature(e.degree || 0)], ["eigenvector", new Feature_1.Feature(e.eigenvector || 0)]]);
             }]]);
           }
         }]);
@@ -9035,8 +9036,8 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
               try {
                 for (var _iterator72 = Object.keys(t.states)[Symbol.iterator](), _step72; !(_iteratorNormalCompletion72 = (_step72 = _iterator72.next()).done); _iteratorNormalCompletion72 = true) {
-                  var a = _step72.value;
-                  var s = t.states[a];s.started && void 0 !== s.duration && void 0 !== s.active && e.set(a, s);
+                  var s = _step72.value;
+                  var a = t.states[s];a.started && void 0 !== a.duration && void 0 !== a.active && e.set(s, a);
                 }
               } catch (err) {
                 _didIteratorError72 = true;
@@ -9068,16 +9069,16 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
         _createClass(StateManager, [{
           key: "update",
-          value: function update(t, e, a) {
-            var s = this.states.get(t);if (s || (s = { started: a, duration: 0, active: !1 }, this.states.set(t, s)), e) {
-              if (!s.active) {
-                s.started = a;var _e36 = { association: t, timestamp: s.started },
-                    _r10 = ["states", t, "start"].join(".");pubsub.publishSync(_r10, _e36);
-              }s.active = !0, s.duration = luxon_1.DateTime.fromISO(a).diff(luxon_1.DateTime.fromISO(s.started)).as("seconds");var _e35 = { association: t, timestamp: a, duration: s.duration },
+          value: function update(t, e, s) {
+            var a = this.states.get(t);if (a || (a = { started: s, duration: 0, active: !1 }, this.states.set(t, a)), e) {
+              if (!a.active) {
+                a.started = s;var _e36 = { association: t, timestamp: a.started },
+                    _r8 = ["states", t, "start"].join(".");pubsub.publishSync(_r8, _e36);
+              }a.active = !0, a.duration = luxon_1.DateTime.fromISO(s).diff(luxon_1.DateTime.fromISO(a.started)).as("seconds");var _e35 = { association: t, timestamp: s, duration: a.duration },
                   r = ["states", t, "touch"].join(".");pubsub.publishSync(r, _e35);
-            } else if (s.active) {
-              s.active = !1;var _e37 = { association: t, timestamp: a, duration: s.duration },
-                  _r11 = ["states", t, "end"].join(".");pubsub.publishSync(_r11, _e37);
+            } else if (a.active) {
+              a.active = !1;var _e37 = { association: t, timestamp: s, duration: a.duration },
+                  _r9 = ["states", t, "end"].join(".");pubsub.publishSync(_r9, _e37);
             }
           }
         }, {
@@ -9089,9 +9090,9 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
           key: "generators",
           value: function generators(t) {
             var e = new Map();
-            var _loop5 = function _loop5(a, _t36) {
-              e.set(_t36, function () {
-                var t = new Map([["is_active", new Feature_1.Feature(Feature_1.Feature.Type.boolean, a.active)]]);return a.active && t.set("duration", new Feature_1.Feature(Feature_1.Feature.Type.double, a.duration)), t;
+            var _loop5 = function _loop5(s, _t37) {
+              e.set(_t37, function () {
+                var t = new Map([["is_active", new Feature_1.Feature(s.active)]]);return s.active && t.set("duration", new Feature_1.Feature(s.duration)), t;
               });
             };
 
@@ -9105,10 +9106,10 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
                 var _ref52 = _slicedToArray(_ref51, 2);
 
-                var _t36 = _ref52[0];
-                var a = _ref52[1];
+                var _t37 = _ref52[0];
+                var s = _ref52[1];
 
-                _loop5(a, _t36);
+                _loop5(s, _t37);
               }
             } catch (err) {
               _didIteratorError73 = true;
@@ -9141,8 +9142,8 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                 var _ref54 = _slicedToArray(_ref53, 2);
 
                 var e = _ref54[0];
-                var a = _ref54[1];
-                t.states[e] = a;
+                var s = _ref54[1];
+                t.states[e] = s;
               }
             } catch (err) {
               _didIteratorError74 = true;
@@ -9173,7 +9174,8 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
           mixins_1 = require("./mixins"),
           Tick_1 = require("./Tick"),
           rug = require("@textile/rug"),
-          luxon_1 = require("luxon");
+          luxon_1 = require("luxon"),
+          Loom_1 = require("../src/Loom");
       var SystemPublisher = function () {
         _createClass(SystemPublisher, null, [{
           key: "fromJSON",
@@ -9215,41 +9217,41 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
             var e = new Map(),
                 t = this.tick;if (t) {
               e.set("sdk", function () {
-                var e = new Map([["version", new Feature_1.Feature(Feature_1.Feature.Type.string, t.sdkVersion || "unknown")]]),
+                var e = new Map([["loom_ios_version", new Feature_1.Feature(t.sdkVersion || "unknown")], ["loom_core_version", new Feature_1.Feature(Loom_1.default.version())]]),
                     a = _this40.initDate;if (a) {
-                  var _r12 = luxon_1.DateTime.fromISO(t.timestamp).diff(luxon_1.DateTime.fromISO(a)).as("seconds");e.set("timestamp", new Feature_1.Feature(Feature_1.Feature.Type.string, a || "unknown")), e.set("interval", new Feature_1.Feature(Feature_1.Feature.Type.string, _r12 || "unknown"));
+                  var _r10 = luxon_1.DateTime.fromISO(t.timestamp).diff(luxon_1.DateTime.fromISO(a)).as("seconds");e.set("timestamp", new Feature_1.Feature(a || "unknown")), e.set("interval", new Feature_1.Feature(_r10 || "unknown"));
                 }return e;
               });var a = this.lastUpdate;if (a) {
-                var _r13 = luxon_1.DateTime.fromISO(t.timestamp).diff(luxon_1.DateTime.fromISO(a)).as("seconds");e.set("last_update", function () {
-                  return new Map([["timestamp", new Feature_1.Feature(Feature_1.Feature.Type.string, a)], ["interval", new Feature_1.Feature(Feature_1.Feature.Type.int, _r13)]]);
+                var _r11 = luxon_1.DateTime.fromISO(t.timestamp).diff(luxon_1.DateTime.fromISO(a)).as("seconds");e.set("last_update", function () {
+                  return new Map([["timestamp", new Feature_1.Feature(a)], ["interval", new Feature_1.Feature(_r11)]]);
                 });
               }e.set("battery", function () {
-                return new Map([["level", new Feature_1.Feature(Feature_1.Feature.Type.double, t.batteryState.value)], ["is_charging", new Feature_1.Feature(Feature_1.Feature.Type.boolean, t.batteryState.state === Tick_1.UIBatteryState.charging)], ["is_full", new Feature_1.Feature(Feature_1.Feature.Type.boolean, t.batteryState.state === Tick_1.UIBatteryState.full)], ["is_unplugged", new Feature_1.Feature(Feature_1.Feature.Type.boolean, t.batteryState.state === Tick_1.UIBatteryState.unplugged)], ["is_unknown", new Feature_1.Feature(Feature_1.Feature.Type.boolean, t.batteryState.state === Tick_1.UIBatteryState.unknown)]]);
+                return new Map([["level", new Feature_1.Feature(t.batteryState.value)], ["is_charging", new Feature_1.Feature(t.batteryState.state === Tick_1.UIBatteryState.charging)], ["is_full", new Feature_1.Feature(t.batteryState.state === Tick_1.UIBatteryState.full)], ["is_unplugged", new Feature_1.Feature(t.batteryState.state === Tick_1.UIBatteryState.unplugged)], ["is_unknown", new Feature_1.Feature(t.batteryState.state === Tick_1.UIBatteryState.unknown)]]);
               }), e.set("activity", function () {
-                return new Map([["is_stationary", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (t.activityRecords || []).some(function (e) {
+                return new Map([["is_stationary", new Feature_1.Feature((t.activityRecords || []).some(function (e) {
                   return e.stationary;
-                }))], ["is_walking", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (t.activityRecords || []).some(function (e) {
+                }))], ["is_walking", new Feature_1.Feature((t.activityRecords || []).some(function (e) {
                   return e.walking;
-                }))], ["is_running", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (t.activityRecords || []).some(function (e) {
+                }))], ["is_running", new Feature_1.Feature((t.activityRecords || []).some(function (e) {
                   return e.running;
-                }))], ["is_cycling", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (t.activityRecords || []).some(function (e) {
+                }))], ["is_cycling", new Feature_1.Feature((t.activityRecords || []).some(function (e) {
                   return e.cycling;
-                }))], ["is_automotive", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (t.activityRecords || []).some(function (e) {
+                }))], ["is_automotive", new Feature_1.Feature((t.activityRecords || []).some(function (e) {
                   return e.automotive;
-                }))], ["is_unknown", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (t.activityRecords || []).some(function (e) {
+                }))], ["is_unknown", new Feature_1.Feature((t.activityRecords || []).some(function (e) {
                   return e.unknown;
                 }))]]);
               }), e.set("state", function () {
-                return new Map([["is_active", new Feature_1.Feature(Feature_1.Feature.Type.boolean, t.applicationState.state === Tick_1.UIApplicationState.active)], ["is_inactive", new Feature_1.Feature(Feature_1.Feature.Type.boolean, t.applicationState.state === Tick_1.UIApplicationState.inactive)], ["is_backgrounded", new Feature_1.Feature(Feature_1.Feature.Type.boolean, t.applicationState.state === Tick_1.UIApplicationState.background)]]);
+                return new Map([["is_active", new Feature_1.Feature(t.applicationState.state === Tick_1.UIApplicationState.active)], ["is_inactive", new Feature_1.Feature(t.applicationState.state === Tick_1.UIApplicationState.inactive)], ["is_backgrounded", new Feature_1.Feature(t.applicationState.state === Tick_1.UIApplicationState.background)]]);
               });var r = t.systemInformation;r && (e.set("device", function () {
-                return new Map([["hostname", new Feature_1.Feature(Feature_1.Feature.Type.string, r.hostname || "unknown")], ["model", new Feature_1.Feature(Feature_1.Feature.Type.string, r.model || "unknown")], ["manufacturer", new Feature_1.Feature(Feature_1.Feature.Type.string, r.manufacturer || "unknown")], ["version", new Feature_1.Feature(Feature_1.Feature.Type.string, r.version)]]);
+                return new Map([["hostname", new Feature_1.Feature(r.hostname || "unknown")], ["model", new Feature_1.Feature(r.model || "unknown")], ["manufacturer", new Feature_1.Feature(r.manufacturer || "unknown")], ["version", new Feature_1.Feature(r.version)]]);
               }), e.set("os", function () {
-                return new Map([["name", new Feature_1.Feature(Feature_1.Feature.Type.string, r.osInformation.name || "unknown")], ["release", new Feature_1.Feature(Feature_1.Feature.Type.string, r.osInformation.release || "unknown")], ["type", new Feature_1.Feature(Feature_1.Feature.Type.string, r.osInformation.type || "unknown")], ["version", new Feature_1.Feature(Feature_1.Feature.Type.string, r.osInformation.version)]]);
+                return new Map([["name", new Feature_1.Feature(r.osInformation.name || "unknown")], ["release", new Feature_1.Feature(r.osInformation.release || "unknown")], ["type", new Feature_1.Feature(r.osInformation.type || "unknown")], ["version", new Feature_1.Feature(r.osInformation.version)]]);
               }));var n = t.permissionsState;n && e.set("permissions", function () {
-                return new Map([["motion_authorized", new Feature_1.Feature(Feature_1.Feature.Type.boolean, n.motionPermissions)], ["location_enabled", new Feature_1.Feature(Feature_1.Feature.Type.boolean, n.locationServicesEnabled)], ["location_not_determined", new Feature_1.Feature(Feature_1.Feature.Type.boolean, "notDetermined" === n.locationPermissions)], ["location_restricted", new Feature_1.Feature(Feature_1.Feature.Type.boolean, "restricted" === n.locationPermissions)], ["location_denied", new Feature_1.Feature(Feature_1.Feature.Type.boolean, "denied" === n.locationPermissions)], ["location_authorized_always", new Feature_1.Feature(Feature_1.Feature.Type.boolean, "authorizedAlways" === n.locationPermissions)], ["location_authorized_when_in_use", new Feature_1.Feature(Feature_1.Feature.Type.boolean, "authorizedWhenInUse" === n.locationPermissions)]]);
-              });var u = luxon_1.DateTime.fromISO(t.timestamp),
-                  i = u.hour < 5 || 21 <= u.hour;e.set("timestamp", function () {
-                return new Map([["epoch", new Feature_1.Feature(Feature_1.Feature.Type.int, u.valueOf())], ["iso_code", new Feature_1.Feature(Feature_1.Feature.Type.string, u.toISO())], ["year", new Feature_1.Feature(Feature_1.Feature.Type.int, u.year)], ["month", new Feature_1.Feature(Feature_1.Feature.Type.int, u.month)], ["week", new Feature_1.Feature(Feature_1.Feature.Type.int, u.weekNumber)], ["ordinal", new Feature_1.Feature(Feature_1.Feature.Type.int, u.ordinal)], ["monthday", new Feature_1.Feature(Feature_1.Feature.Type.int, u.day)], ["weekday", new Feature_1.Feature(Feature_1.Feature.Type.int, u.weekday)], ["hour", new Feature_1.Feature(Feature_1.Feature.Type.int, u.hour)], ["minute", new Feature_1.Feature(Feature_1.Feature.Type.int, u.minute)], ["second", new Feature_1.Feature(Feature_1.Feature.Type.int, u.second)], ["is_pm", new Feature_1.Feature(Feature_1.Feature.Type.boolean, u.hour > 11)], ["is_weekend", new Feature_1.Feature(Feature_1.Feature.Type.boolean, u.weekday > 5)], ["is_night", new Feature_1.Feature(Feature_1.Feature.Type.boolean, i)], ["is_morning", new Feature_1.Feature(Feature_1.Feature.Type.boolean, !i && u.hour < 12)], ["is_afternoon", new Feature_1.Feature(Feature_1.Feature.Type.boolean, !i && u.hour >= 12 && u.hour < 17)], ["is_evening", new Feature_1.Feature(Feature_1.Feature.Type.boolean, !i && u.hour >= 17)], ["utc_offset", new Feature_1.Feature(Feature_1.Feature.Type.int, u.offset)], ["zone_name", new Feature_1.Feature(Feature_1.Feature.Type.string, u.zoneName)]]);
+                return new Map([["motion_authorized", new Feature_1.Feature(n.motionPermissions)], ["location_enabled", new Feature_1.Feature(n.locationServicesEnabled)], ["location_not_determined", new Feature_1.Feature("notDetermined" === n.locationPermissions)], ["location_restricted", new Feature_1.Feature("restricted" === n.locationPermissions)], ["location_denied", new Feature_1.Feature("denied" === n.locationPermissions)], ["location_authorized_always", new Feature_1.Feature("authorizedAlways" === n.locationPermissions)], ["location_authorized_when_in_use", new Feature_1.Feature("authorizedWhenInUse" === n.locationPermissions)]]);
+              });var i = luxon_1.DateTime.fromISO(t.timestamp),
+                  u = i.hour < 5 || 21 <= i.hour;e.set("timestamp", function () {
+                return new Map([["epoch", new Feature_1.Feature(i.valueOf())], ["iso_code", new Feature_1.Feature(i.toISO())], ["year", new Feature_1.Feature(i.year)], ["month", new Feature_1.Feature(i.month)], ["week", new Feature_1.Feature(i.weekNumber)], ["ordinal", new Feature_1.Feature(i.ordinal)], ["monthday", new Feature_1.Feature(i.day)], ["weekday", new Feature_1.Feature(i.weekday)], ["hour", new Feature_1.Feature(i.hour)], ["minute", new Feature_1.Feature(i.minute)], ["second", new Feature_1.Feature(i.second)], ["is_pm", new Feature_1.Feature(i.hour > 11)], ["is_weekend", new Feature_1.Feature(i.weekday > 5)], ["is_night", new Feature_1.Feature(u)], ["is_morning", new Feature_1.Feature(!u && i.hour < 12)], ["is_afternoon", new Feature_1.Feature(!u && i.hour >= 12 && i.hour < 17)], ["is_evening", new Feature_1.Feature(!u && i.hour >= 17)], ["utc_offset", new Feature_1.Feature(i.offset)], ["zone_name", new Feature_1.Feature(i.zoneName)]]);
               });
             }return e;
           }
@@ -9259,7 +9261,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
       }();
 
       exports.SystemPublisher = SystemPublisher, mixins_1.applyMixins(SystemPublisher, [Feature_1.Feature.Publisher]);
-    }, { "./Feature": 65, "./Tick": 83, "./mixins": 84, "@textile/rug": 21, "luxon": 51 }], 83: [function (require, module, exports) {
+    }, { "../src/Loom": 68, "./Feature": 65, "./Tick": 83, "./mixins": 84, "@textile/rug": 21, "luxon": 51 }], 83: [function (require, module, exports) {
       "use strict";
       Object.defineProperty(exports, "__esModule", { value: !0 });var needlepoint_1 = require("@textile/needlepoint"),
           luxon_1 = require("luxon");var CLAuthorizationStatus, UIApplicationState, UIBatteryState, TickType;function getISODate(t) {
@@ -9291,7 +9293,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
           try {
             for (var _iterator75 = t.data.activity_records[Symbol.iterator](), _step75; !(_iteratorNormalCompletion75 = (_step75 = _iterator75.next()).done); _iteratorNormalCompletion75 = true) {
               var _e39 = _step75.value;
-              var _t37 = getISODate(_e39.timestamp);if (!_t37) continue;_e39.timestamp = _t37;var _a14 = _e39.value && void 0 !== _e39.value.length ? needlepoint_1.Motion.ActivityRecord.fromCompactJSON(_e39) : needlepoint_1.Motion.ActivityRecord.fromJSON(_e39);_a14 && m.activityRecords.push(_a14);
+              var _t38 = getISODate(_e39.timestamp);if (!_t38) continue;_e39.timestamp = _t38;var _a14 = _e39.value && void 0 !== _e39.value.length ? needlepoint_1.Motion.ActivityRecord.fromCompactJSON(_e39) : needlepoint_1.Motion.ActivityRecord.fromJSON(_e39);_a14 && m.activityRecords.push(_a14);
             }
           } catch (err) {
             _didIteratorError75 = true;
@@ -9315,14 +9317,14 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
               _e40 = CLAuthorizationStatus.authorizedWhenInUse;break;default:
               _e40 = CLAuthorizationStatus.notDetermined;}m.permissionsState = { timestamp: t.data.permissions_state.timestamp, motionPermissions: t.data.permissions_state.motion_permissions, locationServicesEnabled: t.data.permissions_state.location_services_enabled, locationPermissions: _e40 };
         }var u = t.data.data;switch (m.type) {case TickType.gpsVisit:
-            if (!(u && u.action && u.coordinate && u.horizontal_accuracy)) return;var _t38 = void 0;var _e41 = u.action.type,
+            if (!(u && u.action && u.coordinate && u.horizontal_accuracy)) return;var _t39 = void 0;var _e41 = u.action.type,
                 _a15 = getISODate(u.action.primary_timestamp),
                 _i7 = getISODate(u.action.secondary_timestamp);if (!_a15) return;switch (_e41) {case "arrive":
-                _t38 = { type: needlepoint_1.VisitAction.Type.arrive, arrivalTime: _a15 };break;case "depart":
-                if (!_i7) return;_t38 = { type: needlepoint_1.VisitAction.Type.depart, arrivalTime: _i7, departureTime: _a15 };break;default:
-                return;}m.gpsVisit = { action: _t38, location: { timestamp: _a15, latitude: u.coordinate[1], longitude: u.coordinate[0], horizontalAccuracy: u.horizontal_accuracy } };break;case TickType.gpsRoute:
+                _t39 = { type: needlepoint_1.VisitAction.Type.arrive, arrivalTime: _a15 };break;case "depart":
+                if (!_i7) return;_t39 = { type: needlepoint_1.VisitAction.Type.depart, arrivalTime: _i7, departureTime: _a15 };break;default:
+                return;}m.gpsVisit = { action: _t39, location: { timestamp: _a15, latitude: u.coordinate[1], longitude: u.coordinate[0], horizontalAccuracy: u.horizontal_accuracy } };break;case TickType.gpsRoute:
             if (!u || !u.location || !u.timestamp) return;if (!getISODate(u.location.timestamp)) return;var _o3 = { timestamp: u.location.timestamp, latitude: u.location.coordinate[1], longitude: u.location.coordinate[0], horizontalAccuracy: u.location.horizontal_accuracy, verticalAccuracy: u.location.vertical_accuracy, altitude: u.location.altitude, course: u.location.course, speed: u.location.speed, floor: u.location.floor },
-                _s16 = getISODate(u.timestamp);if (!_s16) return;m.gpsRoute = { timestamp: _s16, location: _o3 };break;case TickType.customEvent:
+                _s15 = getISODate(u.timestamp);if (!_s15) return;m.gpsRoute = { timestamp: _s15, location: _o3 };break;case TickType.customEvent:
             if (!u || !u.name || !u.timestamp) return;var _n8 = getISODate(u.timestamp);if (!_n8) return;m.customEvent = { timestamp: _n8, name: u.name };}return m;
       }!function (t) {
         t.notDetermined = "notDetermined", t.restricted = "restricted", t.denied = "denied", t.authorizedAlways = "authorizedAlways", t.authorizedWhenInUse = "authorizedWhenInUse";
@@ -9366,15 +9368,15 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
             var _ref56 = _slicedToArray(_ref55, 2);
 
             var _e42 = _ref56[0];
-            var _s17 = _ref56[1];
-            var _t39 = _e42.split(".");if (0 === _t39.length) continue;var _c = [].concat(_t39[0].split("_"), _t39.slice(1));var _i8 = o;var _iteratorNormalCompletion77 = true;
+            var _s16 = _ref56[1];
+            var _t40 = _e42.split(".");if (0 === _t40.length) continue;var _r12 = [].concat(_t40[0].split("_"), _t40.slice(1));var _c = o;var _iteratorNormalCompletion77 = true;
             var _didIteratorError77 = false;
             var _iteratorError77 = undefined;
 
             try {
-              for (var _iterator77 = _c[Symbol.iterator](), _step77; !(_iteratorNormalCompletion77 = (_step77 = _iterator77.next()).done); _iteratorNormalCompletion77 = true) {
-                var _t40 = _step77.value;
-                _i8[_t40] || (_i8[_t40] = {}), _i8 = _i8[_t40];
+              for (var _iterator77 = _r12[Symbol.iterator](), _step77; !(_iteratorNormalCompletion77 = (_step77 = _iterator77.next()).done); _iteratorNormalCompletion77 = true) {
+                var _t41 = _step77.value;
+                _c[_t41] || (_c[_t41] = {}), _c = _c[_t41];
               }
             } catch (err) {
               _didIteratorError77 = true;
@@ -9391,7 +9393,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
               }
             }
 
-            _i8.value = _s17.value, _s17.association && (_i8.association = _s17.association);
+            _c.value = _s16.value;
           }
         } catch (err) {
           _didIteratorError76 = true;
@@ -9408,11 +9410,11 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
           }
         }
 
-        var c = { timestamp: e, features: o };var i = void 0;try {
-          i = JSON.stringify(c);
+        var r = { timestamp: e, features: o };var c = void 0;try {
+          c = JSON.stringify(r);
         } catch (t) {
           rug.log(t);
-        }i && ("function" == typeof __stream && __stream(i), s(c));
+        }c && ("function" == typeof __stream && __stream(c), s(r));
       }exports.default = _stream;
     }, { "@textile/rug": 21 }] }, {}, [1])(1);
 });

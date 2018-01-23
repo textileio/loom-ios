@@ -12,6 +12,10 @@ function start(jsonString) {
     return new Loom_1.default(json);
 }
 exports.start = start;
+function version() {
+    return Loom_1.default.version();
+}
+exports.version = version;
 
 },{"./src/Loom":68,"@textile/rug":21}],2:[function(require,module,exports){
 "use strict";
@@ -642,6 +646,9 @@ class LinearHistogram {
             .reduce((a, b) => a + b);
     }
     median() {
+        if (this.itemCount < 1 || this.binCount === 0) {
+            return undefined;
+        }
         if (this.itemCount > this.maxBins) {
             return this.quantile(0.5);
         }
@@ -17119,7 +17126,7 @@ module.exports={
   "dependencies": {
     "@mozaik/themes": "^1.0.0-alpha.16",
     "@mozaik/ui": "^2.0.0-alpha.15",
-    "@textile/crochet": "^1.0.6",
+    "@textile/crochet": "^1.0.7",
     "@textile/cycles": "^1.0.6",
     "@textile/mill-js": "^1.0.3",
     "@textile/mozaik-ext-time": "^2.0.0-alpha.20",
@@ -17206,40 +17213,13 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const pubsub = require("pubsub-js");
 const luxon_1 = require("luxon");
 class Feature {
-    constructor(type, value, association) {
+    constructor(value) {
         this.created = luxon_1.DateTime.local().toISO();
-        this.type = type;
         this.value = value;
-        this.association = association;
-    }
-    getVector() {
-        switch (this.type) {
-            case Feature.Type.double:
-            case Feature.Type.int:
-            case Feature.Type.boolean:
-                const value = this.value;
-                if (value !== undefined) {
-                    if (value instanceof Array) {
-                        return value.map((n) => n);
-                    }
-                    return [value];
-                }
-                break;
-            case Feature.Type.string:
-                return;
-        }
-        return;
     }
 }
 exports.Feature = Feature;
 (function (Feature) {
-    let Type;
-    (function (Type) {
-        Type["int"] = "int";
-        Type["double"] = "double";
-        Type["string"] = "string";
-        Type["boolean"] = "boolean";
-    })(Type = Feature.Type || (Feature.Type = {}));
     class Publisher {
         publish(key, generated) {
             for (const [theme, generator] of generated) {
@@ -17352,7 +17332,7 @@ class Loom {
             this.features.set(name, data);
         });
     }
-    version() {
+    static version() {
         return pack.version;
     }
     updateWith(json) {
@@ -17432,7 +17412,7 @@ module.exports={
   "type": "sequence",
   "name": "textile_home_work",
   "features": [
-    "places_durations.ordered_sum.normalizedDecay",
+    "places_durations.ordered_sum.normalized_decay",
     "trips.outbound.normalized",
     "trips.inbound.normalized",
     "arrivals_dow.seven_windows.proportions",
@@ -17487,14 +17467,19 @@ class HomeWorkModel extends Model_1.Model {
     }
     generators(key, association, input) {
         return new Map([
-            ["is", () => {
-                    if (association) {
-                        return new Map([
-                            ["home", new Feature_1.Feature(Feature_1.Feature.Type.string, input[0], association)],
-                            ["work", new Feature_1.Feature(Feature_1.Feature.Type.string, input[1], association)],
-                        ]);
+            ["home", () => {
+                    const baseMap = new Map([["probability", new Feature_1.Feature(input[0])]]);
+                    if (input[0] > 0.95 && association) {
+                        baseMap.set("association", new Feature_1.Feature(association));
                     }
-                    return;
+                    return baseMap;
+                }],
+            ["work", () => {
+                    const baseMap = new Map([["probability", new Feature_1.Feature(input[1])]]);
+                    if (input[1] > 0.95 && association) {
+                        baseMap.set("association", new Feature_1.Feature(association));
+                    }
+                    return baseMap;
                 }],
         ]);
     }
@@ -17516,9 +17501,9 @@ class ModelManager {
             for (const name of model.config.features) {
                 const feature = features.get(name);
                 if (feature) {
-                    const vector = feature.getVector();
-                    if (vector) {
-                        inputs.push(vector);
+                    const value = Array.isArray(feature.value) ? feature.value : [feature.value];
+                    if (isNumericType(value)) {
+                        inputs.push(value);
                     }
                 }
             }
@@ -17530,6 +17515,12 @@ class ModelManager {
     }
 }
 exports.ModelManager = ModelManager;
+function isNumericType(value) {
+    if (value instanceof Array) {
+        return value.every((item) => typeof item === "number");
+    }
+    return false;
+}
 
 },{"../HomeWorkModel":70}],72:[function(require,module,exports){
 "use strict";
@@ -17582,6 +17573,9 @@ class CircularHistogram extends crochet_1.CircularHistogram {
     }
     generators(key, association, input) {
         return new Map([
+            ["association", () => {
+                    return new Map([["id", new Feature_1.Feature(association)]]);
+                }],
             /**
              * Raw counts.
              * - Description: Nothing fancy here, just a simple pass-through feature that returns raw counts.
@@ -17592,11 +17586,11 @@ class CircularHistogram extends crochet_1.CircularHistogram {
                     const nearest = this.nearestBin(input);
                     const proportion = nearest ? nearest.count / value : 0.0;
                     return new Map([
-                        ["value", new Feature_1.Feature(Feature_1.Feature.Type.double, value, association)],
-                        ["proportional", new Feature_1.Feature(Feature_1.Feature.Type.double, proportion, association)],
-                        ["new", new Feature_1.Feature(Feature_1.Feature.Type.boolean, value < 2, association)],
-                        ["familiar", new Feature_1.Feature(Feature_1.Feature.Type.boolean, value >= 2 && value <= 10, association)],
-                        ["known", new Feature_1.Feature(Feature_1.Feature.Type.boolean, value > 10, association)],
+                        ["value", new Feature_1.Feature(value)],
+                        ["proportional", new Feature_1.Feature(proportion)],
+                        ["new", new Feature_1.Feature(value < 2)],
+                        ["familiar", new Feature_1.Feature(value >= 2 && value <= 10)],
+                        ["known", new Feature_1.Feature(value > 10)],
                     ]);
                 }],
             /**
@@ -17613,12 +17607,12 @@ class CircularHistogram extends crochet_1.CircularHistogram {
                     const distance = -this.shortestDistance(this.toRadians(input), this.toRadians(value));
                     const scaled = distance / crochet_1.CircularHistogram.Unit.radians;
                     return new Map([
-                        ["value", new Feature_1.Feature(Feature_1.Feature.Type.double, Math.round(value), association)],
+                        ["value", new Feature_1.Feature(Math.round(value))],
                         // We have to convert back from radians to input units (seconds, days, hours, etc)
-                        ["distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, this.fromRadians(distance), association)],
-                        ["scaled_distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, scaled, association)],
-                        ["earlier_than", new Feature_1.Feature(Feature_1.Feature.Type.boolean, scaled > 0, association)],
-                        ["later_than", new Feature_1.Feature(Feature_1.Feature.Type.boolean, scaled < 0, association)],
+                        ["distance_to", new Feature_1.Feature(this.fromRadians(distance))],
+                        ["scaled_distance_to", new Feature_1.Feature(scaled)],
+                        ["earlier_than", new Feature_1.Feature(scaled > 0)],
+                        ["later_than", new Feature_1.Feature(scaled < 0)],
                     ]);
                 }],
             /**
@@ -17638,27 +17632,11 @@ class CircularHistogram extends crochet_1.CircularHistogram {
                     const scaled = distance / crochet_1.CircularHistogram.Unit.radians;
                     return new Map([
                         // We have to convert back from radians to input units (seconds, days, hours, etc)
-                        ["value", new Feature_1.Feature(Feature_1.Feature.Type.double, Math.round(this.fromRadians(value)), association)],
-                        ["distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, this.fromRadians(distance), association)],
-                        ["scaled_distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, scaled, association)],
-                        ["is_earlier", new Feature_1.Feature(Feature_1.Feature.Type.boolean, scaled > 0, association)],
-                        ["is_later", new Feature_1.Feature(Feature_1.Feature.Type.boolean, scaled < 0, association)],
-                    ]);
-                }],
-            /**
-             * Nearest histogram bin to input.
-             * - Description: Center of the nearest bin to the input value.
-             * - Derived: Count of the nearest bin to the input value.
-             */
-            ["nearest", () => {
-                    const nearest = this.nearestBin(input);
-                    if (nearest === undefined) {
-                        return;
-                    }
-                    return new Map([
-                        ["value", new Feature_1.Feature(Feature_1.Feature.Type.double, Math.round(this.fromRadians(nearest.center)), association)],
-                        ["count", new Feature_1.Feature(Feature_1.Feature.Type.int, nearest.count, association)],
-                        ["proportion", new Feature_1.Feature(Feature_1.Feature.Type.double, nearest.count / this.itemCount, association)],
+                        ["value", new Feature_1.Feature(Math.round(this.fromRadians(value)))],
+                        ["distance_to", new Feature_1.Feature(this.fromRadians(distance))],
+                        ["scaled_distance_to", new Feature_1.Feature(scaled)],
+                        ["is_earlier", new Feature_1.Feature(scaled > 0)],
+                        ["is_later", new Feature_1.Feature(scaled < 0)],
                     ]);
                 }],
             /**
@@ -17679,10 +17657,10 @@ class CircularHistogram extends crochet_1.CircularHistogram {
                         return;
                     }
                     return new Map([
-                        ["score", new Feature_1.Feature(Feature_1.Feature.Type.double, value, association)],
-                        ["is_singular", new Feature_1.Feature(Feature_1.Feature.Type.boolean, value > (1 - 1e-6), association)],
-                        ["is_consistent", new Feature_1.Feature(Feature_1.Feature.Type.boolean, value >= 0.8, association)],
-                        ["is_variable", new Feature_1.Feature(Feature_1.Feature.Type.boolean, value < 0.8, association)],
+                        ["score", new Feature_1.Feature(value)],
+                        ["is_singular", new Feature_1.Feature(value > (1 - 1e-6))],
+                        ["is_consistent", new Feature_1.Feature(value >= 0.8)],
+                        ["is_variable", new Feature_1.Feature(value < 0.8)],
                     ]);
                 }],
             /**
@@ -17702,9 +17680,9 @@ class CircularHistogram extends crochet_1.CircularHistogram {
                     const distance = this.shortestDistance(input, largest.center);
                     const value = this.density(input) * (distance < 0 ? -1 : +1);
                     return new Map([
-                        ["score", new Feature_1.Feature(Feature_1.Feature.Type.double, value, association)],
-                        ["is_earlier", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (distance < 0) && (value < 0.2), association)],
-                        ["is_later", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (distance > 0) && (value < 0.2), association)],
+                        ["score", new Feature_1.Feature(value)],
+                        ["is_earlier", new Feature_1.Feature((distance < 0) && (value < 0.2))],
+                        ["is_later", new Feature_1.Feature((distance > 0) && (value < 0.2))],
                     ]);
                 }],
             /**
@@ -17730,8 +17708,8 @@ class CircularHistogram extends crochet_1.CircularHistogram {
                         return;
                     }
                     return new Map([
-                        ["current", new Feature_1.Feature(Feature_1.Feature.Type.double, value, association)],
-                        ["proportions", new Feature_1.Feature(Feature_1.Feature.Type.double, counts, association)],
+                        ["current", new Feature_1.Feature(value)],
+                        ["proportions", new Feature_1.Feature(counts)],
                     ]);
                 }],
             /**
@@ -17758,8 +17736,8 @@ class CircularHistogram extends crochet_1.CircularHistogram {
                         return;
                     }
                     return new Map([
-                        ["current", new Feature_1.Feature(Feature_1.Feature.Type.double, value, association)],
-                        ["proportions", new Feature_1.Feature(Feature_1.Feature.Type.double, counts, association)],
+                        ["current", new Feature_1.Feature(value)],
+                        ["proportions", new Feature_1.Feature(counts)],
                     ]);
                 }],
         ]);
@@ -17827,6 +17805,9 @@ class LinearHistogram extends crochet_1.LinearHistogram {
     }
     generators(key, association, input) {
         return new Map([
+            ["association", () => {
+                    return new Map([["id", new Feature_1.Feature(association)]]);
+                }],
             /**
              * Raw total count, as well as counts above and below mean.
              */
@@ -17841,9 +17822,9 @@ class LinearHistogram extends crochet_1.LinearHistogram {
                         return;
                     }
                     return new Map([
-                        ["total", new Feature_1.Feature(Feature_1.Feature.Type.double, value, association)],
-                        ["above_mean", new Feature_1.Feature(Feature_1.Feature.Type.double, value - belowMean, association)],
-                        ["below_mean", new Feature_1.Feature(Feature_1.Feature.Type.double, belowMean, association)],
+                        ["total", new Feature_1.Feature(value)],
+                        ["above_mean", new Feature_1.Feature(value - belowMean)],
+                        ["below_mean", new Feature_1.Feature(belowMean)],
                     ]);
                 }],
             /**
@@ -17866,13 +17847,13 @@ class LinearHistogram extends crochet_1.LinearHistogram {
                     }
                     const sum = mean * this.itemCount;
                     return new Map([
-                        ["mean", new Feature_1.Feature(Feature_1.Feature.Type.double, mean, association)],
-                        ["median", new Feature_1.Feature(Feature_1.Feature.Type.double, median, association)],
-                        ["standard_deviation", new Feature_1.Feature(Feature_1.Feature.Type.double, std, association)],
-                        ["variance", new Feature_1.Feature(Feature_1.Feature.Type.double, vari, association)],
-                        ["minimum", new Feature_1.Feature(Feature_1.Feature.Type.double, min, association)],
-                        ["maximum", new Feature_1.Feature(Feature_1.Feature.Type.double, max, association)],
-                        ["total_sum", new Feature_1.Feature(Feature_1.Feature.Type.double, sum, association)],
+                        ["mean", new Feature_1.Feature(mean)],
+                        ["median", new Feature_1.Feature(median)],
+                        ["standard_deviation", new Feature_1.Feature(std)],
+                        ["variance", new Feature_1.Feature(vari)],
+                        ["minimum", new Feature_1.Feature(min)],
+                        ["maximum", new Feature_1.Feature(max)],
+                        ["total_sum", new Feature_1.Feature(sum)],
                     ]);
                 }],
             /**
@@ -17887,7 +17868,7 @@ class LinearHistogram extends crochet_1.LinearHistogram {
                         // Boolean variable denoting if the std is higher than `r` times the range (i.e., diff between max and min).
                         // std(x) > r * (max(X)-min(X))
                         // According to a rule of the thumb, the standard deviation should be a forth of the range of the values.
-                        shapeMap.set("large_sigma", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (this.standardDeviation() || 0) > (range / 4), association));
+                        shapeMap.set("large_sigma", new Feature_1.Feature((this.standardDeviation() || 0) > (range / 4)));
                     }
                     const mean = this.mean();
                     const sigma = this.standardDeviation();
@@ -17896,9 +17877,9 @@ class LinearHistogram extends crochet_1.LinearHistogram {
                         const lower = this.cumulativeCount(mean - 2 * sigma);
                         const higher = this.itemCount - this.cumulativeCount(mean + 2 * sigma);
                         // Ratio (proportion) of values that are more than 2*std(x) (so 2sigma) away from the mean.
-                        shapeMap.set("two_sigma_proportion", new Feature_1.Feature(Feature_1.Feature.Type.double, (lower + higher) / this.itemCount, association));
+                        shapeMap.set("two_sigma_proportion", new Feature_1.Feature((lower + higher) / this.itemCount));
                         // Boolean variable denoting if the variance of x is greater than its standard deviation.
-                        shapeMap.set("variance_greater_than_sigma", new Feature_1.Feature(Feature_1.Feature.Type.boolean, variance > sigma, association));
+                        shapeMap.set("variance_greater_than_sigma", new Feature_1.Feature(variance > sigma));
                     }
                     // Boolean variable denoting if the distribution looks symmetric. This is the case if:
                     // |mean(x) - median(x)| < r * (max(x) - min(x)) where (in this case) r is 0.05, or 5%.
@@ -17908,7 +17889,7 @@ class LinearHistogram extends crochet_1.LinearHistogram {
                     if (median !== undefined && mean !== undefined && min !== undefined && max !== undefined) {
                         const diff = Math.abs(mean - median);
                         const maxDiff = max - min;
-                        shapeMap.set("is_symmetric_looking", new Feature_1.Feature(Feature_1.Feature.Type.boolean, diff < (0.05 * maxDiff), association));
+                        shapeMap.set("is_symmetric_looking", new Feature_1.Feature(diff < (0.05 * maxDiff)));
                     }
                     return shapeMap;
                 }],
@@ -17930,14 +17911,14 @@ class LinearHistogram extends crochet_1.LinearHistogram {
                     const dailyFrequency = Math.abs(value - 86400) < Math.abs(value - 86400 * 7);
                     const weeklyFrequency = Math.abs(value - 86400 * 7) < Math.abs(value - 86400 * 30);
                     return new Map([
-                        ["value", new Feature_1.Feature(Feature_1.Feature.Type.double, value, association)],
-                        ["distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, distance, association)],
-                        ["scaled_distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, scaled, association)],
-                        ["less_than", new Feature_1.Feature(Feature_1.Feature.Type.boolean, scaled > 0, association)],
-                        ["more_than", new Feature_1.Feature(Feature_1.Feature.Type.boolean, scaled < 0, association)],
-                        ["is_daily_frequency", new Feature_1.Feature(Feature_1.Feature.Type.boolean, dailyFrequency, association)],
-                        ["is_weekly_frequency", new Feature_1.Feature(Feature_1.Feature.Type.boolean, weeklyFrequency, association)],
-                        ["is_monthly_frequency", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (dailyFrequency === false && weeklyFrequency === false), association)],
+                        ["value", new Feature_1.Feature(value)],
+                        ["distance_to", new Feature_1.Feature(distance)],
+                        ["scaled_distance_to", new Feature_1.Feature(scaled)],
+                        ["less_than", new Feature_1.Feature(scaled > 0)],
+                        ["more_than", new Feature_1.Feature(scaled < 0)],
+                        ["is_daily_frequency", new Feature_1.Feature(dailyFrequency)],
+                        ["is_weekly_frequency", new Feature_1.Feature(weeklyFrequency)],
+                        ["is_monthly_frequency", new Feature_1.Feature((dailyFrequency === false && weeklyFrequency === false))],
                     ]);
                 }],
             /**
@@ -17964,30 +17945,14 @@ class LinearHistogram extends crochet_1.LinearHistogram {
                     const dailyFrequency = Math.abs(value - 86400) < Math.abs(value - 86400 * 7);
                     const weeklyFrequency = Math.abs(value - 86400 * 7) < Math.abs(value - 86400 * 30);
                     return new Map([
-                        ["value", new Feature_1.Feature(Feature_1.Feature.Type.double, value, association)],
-                        ["distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, distance, association)],
-                        ["scaled_distance_to", new Feature_1.Feature(Feature_1.Feature.Type.double, scaled, association)],
-                        ["less_than", new Feature_1.Feature(Feature_1.Feature.Type.boolean, scaled > 0, association)],
-                        ["more_than", new Feature_1.Feature(Feature_1.Feature.Type.boolean, scaled < 0, association)],
-                        ["is_daily_frequency", new Feature_1.Feature(Feature_1.Feature.Type.boolean, dailyFrequency, association)],
-                        ["is_weekly_frequency", new Feature_1.Feature(Feature_1.Feature.Type.boolean, weeklyFrequency, association)],
-                        ["is_monthly_frequency", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (dailyFrequency === false && weeklyFrequency === false), association)],
-                    ]);
-                }],
-            /**
-             * Nearest histogram bin to input.
-             * - Description: Center of the nearest bin to the input value.
-             * - Derived: Count of the nearest bin to the input value.
-             */
-            ["nearest", () => {
-                    const nearest = this.nearestBin(input);
-                    if (nearest === undefined) {
-                        return;
-                    }
-                    return new Map([
-                        ["value", new Feature_1.Feature(Feature_1.Feature.Type.double, nearest.center, association)],
-                        ["count", new Feature_1.Feature(Feature_1.Feature.Type.int, nearest.count, association)],
-                        ["proportion", new Feature_1.Feature(Feature_1.Feature.Type.double, nearest.count / this.itemCount, association)],
+                        ["value", new Feature_1.Feature(value)],
+                        ["distance_to", new Feature_1.Feature(distance)],
+                        ["scaled_distance_to", new Feature_1.Feature(scaled)],
+                        ["less_than", new Feature_1.Feature(scaled > 0)],
+                        ["more_than", new Feature_1.Feature(scaled < 0)],
+                        ["is_daily_frequency", new Feature_1.Feature(dailyFrequency)],
+                        ["is_weekly_frequency", new Feature_1.Feature(weeklyFrequency)],
+                        ["is_monthly_frequency", new Feature_1.Feature((dailyFrequency === false && weeklyFrequency === false))],
                     ]);
                 }],
             /**
@@ -18002,9 +17967,9 @@ class LinearHistogram extends crochet_1.LinearHistogram {
                     const distance = largest.center - input;
                     const value = this.density(input) * (distance < 0 ? -1 : +1);
                     return new Map([
-                        ["score", new Feature_1.Feature(Feature_1.Feature.Type.double, value, association)],
-                        ["is_shorter", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (distance > 0) && (value < 0.2), association)],
-                        ["is_longer", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (distance < 0) && (value < 0.2), association)],
+                        ["score", new Feature_1.Feature(value)],
+                        ["is_shorter", new Feature_1.Feature((distance > 0) && (value < 0.2))],
+                        ["is_longer", new Feature_1.Feature((distance < 0) && (value < 0.2))],
                     ]);
                 }],
             /**
@@ -18022,7 +17987,7 @@ class LinearHistogram extends crochet_1.LinearHistogram {
                     })
                         .reduce((a, b) => a + b, 0);
                     return new Map([
-                        ["score", new Feature_1.Feature(Feature_1.Feature.Type.double, -value, association)],
+                        ["score", new Feature_1.Feature(-value)],
                     ]);
                 }],
         ]);
@@ -18123,8 +18088,6 @@ class CircularHistograms extends HistogramManager_1.HistogramManager {
         const configs = new Map([
             ["arrivals_sod", new Config(100, crochet_1.CircularHistogram.Unit.secondsOfDay, HistogramManager_1.Topic.placesStart, [HistogramManager_1.Topic.placesTouch])],
             ["arrivals_dow", new Config(100, crochet_1.CircularHistogram.Unit.daysOfWeek, HistogramManager_1.Topic.placesStart, [HistogramManager_1.Topic.placesTouch])],
-            ["places_sod", new Config(100, crochet_1.CircularHistogram.Unit.secondsOfDay, HistogramManager_1.Topic.placesTouch, [])],
-            ["places_dow", new Config(100, crochet_1.CircularHistogram.Unit.daysOfWeek, HistogramManager_1.Topic.placesTouch, [])],
             ["departures_sod", new Config(100, crochet_1.CircularHistogram.Unit.secondsOfDay, HistogramManager_1.Topic.placesEnd, [HistogramManager_1.Topic.tripsTouch])],
             ["departures_dow", new Config(100, crochet_1.CircularHistogram.Unit.daysOfWeek, HistogramManager_1.Topic.placesEnd, [HistogramManager_1.Topic.tripsTouch])],
             ["events_sod", new Config(100, crochet_1.CircularHistogram.Unit.secondsOfDay, HistogramManager_1.Topic.eventsStart, [])],
@@ -18188,10 +18151,8 @@ class CyclesManager extends cycles_1.Cycles.Manager {
             this.generate("cycles", data.association, -1);
         });
         // Subscribe to home model output
-        pubsub.subscribe("features.models.is.home", (topic, data) => {
-            if (data.type === Feature_1.Feature.Type.double && data.value > 0.95 && data.association) {
-                this.setInitialAssociation(data.association);
-            }
+        pubsub.subscribe("features.models.home.association", (topic, data) => {
+            this.setInitialAssociation(data.value.toString());
         });
     }
     generate(key, association, input) {
@@ -18202,6 +18163,9 @@ class CyclesManager extends cycles_1.Cycles.Manager {
     }
     generators(key, association, input) {
         return new Map([
+            ["association", () => {
+                    return new Map([["id", new Feature_1.Feature(association)]]);
+                }],
             ["stops_left", () => {
                     const connects = [].concat.apply([], super.getCurrentCycles().map((cycle) => cycle.stopsLeft(association)))
                         .filter((c) => c !== undefined);
@@ -18210,7 +18174,7 @@ class CyclesManager extends cycles_1.Cycles.Manager {
                     }
                     const sum = connects.length > 0 ? connects.reduce((a, b) => a + b) : 0;
                     const value = Math.round(sum / connects.length);
-                    return new Map([["mean", new Feature_1.Feature(Feature_1.Feature.Type.double, value, association)]]);
+                    return new Map([["mean", new Feature_1.Feature(value)]]);
                 }],
             ["time_left", () => {
                     const connects = [].concat.apply([], super.getCurrentCycles().map((cycle) => cycle.timeAfter(association)))
@@ -18222,7 +18186,7 @@ class CyclesManager extends cycles_1.Cycles.Manager {
                     const avg = sum / connects.length;
                     const remaining = input ? avg - input : avg;
                     const value = remaining > 0 ? remaining : 0.0;
-                    return new Map([["mean", new Feature_1.Feature(Feature_1.Feature.Type.double, value, association)]]);
+                    return new Map([["mean", new Feature_1.Feature(value)]]);
                 }],
         ]);
     }
@@ -18478,6 +18442,9 @@ class LinearHistograms extends HistogramManager_1.HistogramManager {
         // Here you have access to all the linear hists, so could return something like rank dwell_durations
         // by looking at the key for dwell_durations
         return new Map([
+            ["association", () => {
+                    return new Map([["id", new Feature_1.Feature(association)]]);
+                }],
             /**
              * Calculates the index of the current ordered sum (x axis) relative to all other ordered sums
              */
@@ -18508,10 +18475,10 @@ class LinearHistograms extends HistogramManager_1.HistogramManager {
                     });
                     const normalizedDecay = (nd < 20 ? 20 - nd : 0) / 20.0;
                     return new Map([
-                        ["index", new Feature_1.Feature(Feature_1.Feature.Type.double, value, association)],
-                        ["normalized", new Feature_1.Feature(Feature_1.Feature.Type.double, normalized, association)],
-                        ["decayed", new Feature_1.Feature(Feature_1.Feature.Type.double, decayedValue, association)],
-                        ["normalizedDecay", new Feature_1.Feature(Feature_1.Feature.Type.double, normalizedDecay, association)],
+                        ["index", new Feature_1.Feature(value)],
+                        ["normalized", new Feature_1.Feature(normalized)],
+                        ["decayed", new Feature_1.Feature(decayedValue)],
+                        ["normalized_decay", new Feature_1.Feature(normalizedDecay)],
                     ]);
                 }],
         ]);
@@ -18551,13 +18518,9 @@ class TagsManager extends tags_1.Tags.Manager {
             this.remove(data);
         });
         // Subscribe to home model output
-        pubsub.subscribe("features.models.is.home", (topic, data) => {
-            if (data.type === Feature_1.Feature.Type.double && data.association) {
-                if (data.value > 0.95) {
-                    this.add(data.association, data.created, true, "home");
-                }
-                this.generate("tags", data.association, "place");
-            }
+        pubsub.subscribe("features.models.home.association", (topic, data) => {
+            this.add(data.value, data.created, true, "home");
+            this.generate("tags", data.value, "place");
         });
         // Subscribe to place touches
         pubsub.subscribe(HistogramManager_1.Topic.placesTouch, (topic, data) => {
@@ -18578,12 +18541,15 @@ class TagsManager extends tags_1.Tags.Manager {
     }
     generators(key, association, input) {
         return new Map([
+            ["association", () => {
+                    return new Map([["id", new Feature_1.Feature(association)]]);
+                }],
             ["at", () => {
                     if (input === "place") {
                         const homeTag = super.exists("home");
                         if (homeTag) {
-                            const value = super.exists("home", association) ? 1 : 0;
-                            return new Map([["home", new Feature_1.Feature(Feature_1.Feature.Type.int, value)]]);
+                            const value = super.exists("home", association);
+                            return new Map([["home", new Feature_1.Feature(value)]]);
                         }
                     }
                     return;
@@ -18592,8 +18558,8 @@ class TagsManager extends tags_1.Tags.Manager {
                     if (input === "trip") {
                         const homeTag = super.exists("home");
                         if (homeTag) {
-                            const value = super.exists("home", association) ? 1 : 0;
-                            return new Map([["home", new Feature_1.Feature(Feature_1.Feature.Type.int, value)]]);
+                            const value = super.exists("home", association);
+                            return new Map([["home", new Feature_1.Feature(value)]]);
                         }
                     }
                     return;
@@ -18665,6 +18631,9 @@ class TransitionsManager extends transitions_1.Transitions.Manager {
         // - if association is a full transition id, then a new transition was added
         // - otherwise, id will be the place we're at OR the origin place of a current trip
         return new Map([
+            ["association", () => {
+                    return new Map([["id", new Feature_1.Feature(association)]]);
+                }],
             ["inbound", () => {
                     const value = super.rankInboundPercentileForPlaceId(association);
                     const normalized = super.rankInboundPercentileForPlaceId(association, 20);
@@ -18672,8 +18641,8 @@ class TransitionsManager extends transitions_1.Transitions.Manager {
                         return;
                     }
                     return new Map([
-                        ["rank", new Feature_1.Feature(Feature_1.Feature.Type.double, value, association)],
-                        ["normalized", new Feature_1.Feature(Feature_1.Feature.Type.double, normalized, association)],
+                        ["rank", new Feature_1.Feature(value)],
+                        ["normalized", new Feature_1.Feature(normalized)],
                     ]);
                 }],
             ["outbound", () => {
@@ -18683,8 +18652,8 @@ class TransitionsManager extends transitions_1.Transitions.Manager {
                         return;
                     }
                     return new Map([
-                        ["rank", new Feature_1.Feature(Feature_1.Feature.Type.double, value, association)],
-                        ["normalized", new Feature_1.Feature(Feature_1.Feature.Type.double, normalized, association)],
+                        ["rank", new Feature_1.Feature(value)],
+                        ["normalized", new Feature_1.Feature(normalized)],
                     ]);
                 }],
             ["centrality", () => {
@@ -18693,8 +18662,8 @@ class TransitionsManager extends transitions_1.Transitions.Manager {
                         return;
                     }
                     return new Map([
-                        ["degree", new Feature_1.Feature(Feature_1.Feature.Type.double, value.degree || 0, association)],
-                        ["eigenvector", new Feature_1.Feature(Feature_1.Feature.Type.double, value.eigenvector || 0, association)],
+                        ["degree", new Feature_1.Feature(value.degree || 0)],
+                        ["eigenvector", new Feature_1.Feature(value.eigenvector || 0)],
                     ]);
                 }],
         ]);
@@ -18794,9 +18763,9 @@ class StateManager {
              * Reports whether or not the state is active and the current duration (of active states)
              */
             entries.set(name, () => {
-                const baseMap = new Map([["is_active", new Feature_1.Feature(Feature_1.Feature.Type.boolean, state.active)]]);
+                const baseMap = new Map([["is_active", new Feature_1.Feature(state.active)]]);
                 if (state.active) {
-                    baseMap.set("duration", new Feature_1.Feature(Feature_1.Feature.Type.double, state.duration));
+                    baseMap.set("duration", new Feature_1.Feature(state.duration));
                 }
                 return baseMap;
             });
@@ -18822,6 +18791,7 @@ const mixins_1 = require("./mixins");
 const Tick_1 = require("./Tick");
 const rug = require("@textile/rug");
 const luxon_1 = require("luxon");
+const Loom_1 = require("../src/Loom");
 class SystemPublisher {
     static fromJSON(json) {
         if (!json || (!json.lastUpdate && !json.initDate)) {
@@ -18860,13 +18830,14 @@ class SystemPublisher {
         if (tick) {
             baseMap.set("sdk", () => {
                 const sdkMap = new Map([
-                    ["version", new Feature_1.Feature(Feature_1.Feature.Type.string, tick.sdkVersion || "unknown")],
+                    ["loom_ios_version", new Feature_1.Feature(tick.sdkVersion || "unknown")],
+                    ["loom_core_version", new Feature_1.Feature(Loom_1.default.version())],
                 ]);
                 const initDate = this.initDate;
                 if (initDate) {
                     const interval = luxon_1.DateTime.fromISO(tick.timestamp).diff(luxon_1.DateTime.fromISO(initDate)).as("seconds");
-                    sdkMap.set("timestamp", new Feature_1.Feature(Feature_1.Feature.Type.string, initDate || "unknown"));
-                    sdkMap.set("interval", new Feature_1.Feature(Feature_1.Feature.Type.string, interval || "unknown"));
+                    sdkMap.set("timestamp", new Feature_1.Feature(initDate || "unknown"));
+                    sdkMap.set("interval", new Feature_1.Feature(interval || "unknown"));
                 }
                 return sdkMap;
             });
@@ -18875,53 +18846,53 @@ class SystemPublisher {
                 const interval = luxon_1.DateTime.fromISO(tick.timestamp).diff(luxon_1.DateTime.fromISO(lastUpdate)).as("seconds");
                 baseMap.set("last_update", () => {
                     return new Map([
-                        ["timestamp", new Feature_1.Feature(Feature_1.Feature.Type.string, lastUpdate)],
-                        ["interval", new Feature_1.Feature(Feature_1.Feature.Type.int, interval)],
+                        ["timestamp", new Feature_1.Feature(lastUpdate)],
+                        ["interval", new Feature_1.Feature(interval)],
                     ]);
                 });
             }
             baseMap.set("battery", () => {
                 return new Map([
-                    ["level", new Feature_1.Feature(Feature_1.Feature.Type.double, tick.batteryState.value)],
-                    ["is_charging", new Feature_1.Feature(Feature_1.Feature.Type.boolean, tick.batteryState.state === Tick_1.UIBatteryState.charging)],
-                    ["is_full", new Feature_1.Feature(Feature_1.Feature.Type.boolean, tick.batteryState.state === Tick_1.UIBatteryState.full)],
-                    ["is_unplugged", new Feature_1.Feature(Feature_1.Feature.Type.boolean, tick.batteryState.state === Tick_1.UIBatteryState.unplugged)],
-                    ["is_unknown", new Feature_1.Feature(Feature_1.Feature.Type.boolean, tick.batteryState.state === Tick_1.UIBatteryState.unknown)],
+                    ["level", new Feature_1.Feature(tick.batteryState.value)],
+                    ["is_charging", new Feature_1.Feature(tick.batteryState.state === Tick_1.UIBatteryState.charging)],
+                    ["is_full", new Feature_1.Feature(tick.batteryState.state === Tick_1.UIBatteryState.full)],
+                    ["is_unplugged", new Feature_1.Feature(tick.batteryState.state === Tick_1.UIBatteryState.unplugged)],
+                    ["is_unknown", new Feature_1.Feature(tick.batteryState.state === Tick_1.UIBatteryState.unknown)],
                 ]);
             });
             baseMap.set("activity", () => {
                 return new Map([
-                    ["is_stationary", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (tick.activityRecords || []).some((r) => r.stationary))],
-                    ["is_walking", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (tick.activityRecords || []).some((r) => r.walking))],
-                    ["is_running", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (tick.activityRecords || []).some((r) => r.running))],
-                    ["is_cycling", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (tick.activityRecords || []).some((r) => r.cycling))],
-                    ["is_automotive", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (tick.activityRecords || []).some((r) => r.automotive))],
-                    ["is_unknown", new Feature_1.Feature(Feature_1.Feature.Type.boolean, (tick.activityRecords || []).some((r) => r.unknown))],
+                    ["is_stationary", new Feature_1.Feature((tick.activityRecords || []).some((r) => r.stationary))],
+                    ["is_walking", new Feature_1.Feature((tick.activityRecords || []).some((r) => r.walking))],
+                    ["is_running", new Feature_1.Feature((tick.activityRecords || []).some((r) => r.running))],
+                    ["is_cycling", new Feature_1.Feature((tick.activityRecords || []).some((r) => r.cycling))],
+                    ["is_automotive", new Feature_1.Feature((tick.activityRecords || []).some((r) => r.automotive))],
+                    ["is_unknown", new Feature_1.Feature((tick.activityRecords || []).some((r) => r.unknown))],
                 ]);
             });
             baseMap.set("state", () => {
                 return new Map([
-                    ["is_active", new Feature_1.Feature(Feature_1.Feature.Type.boolean, tick.applicationState.state === Tick_1.UIApplicationState.active)],
-                    ["is_inactive", new Feature_1.Feature(Feature_1.Feature.Type.boolean, tick.applicationState.state === Tick_1.UIApplicationState.inactive)],
-                    ["is_backgrounded", new Feature_1.Feature(Feature_1.Feature.Type.boolean, tick.applicationState.state === Tick_1.UIApplicationState.background)],
+                    ["is_active", new Feature_1.Feature(tick.applicationState.state === Tick_1.UIApplicationState.active)],
+                    ["is_inactive", new Feature_1.Feature(tick.applicationState.state === Tick_1.UIApplicationState.inactive)],
+                    ["is_backgrounded", new Feature_1.Feature(tick.applicationState.state === Tick_1.UIApplicationState.background)],
                 ]);
             });
             const systemInformation = tick.systemInformation;
             if (systemInformation) {
                 baseMap.set("device", () => {
                     return new Map([
-                        ["hostname", new Feature_1.Feature(Feature_1.Feature.Type.string, systemInformation.hostname || "unknown")],
-                        ["model", new Feature_1.Feature(Feature_1.Feature.Type.string, systemInformation.model || "unknown")],
-                        ["manufacturer", new Feature_1.Feature(Feature_1.Feature.Type.string, systemInformation.manufacturer || "unknown")],
-                        ["version", new Feature_1.Feature(Feature_1.Feature.Type.string, systemInformation.version)],
+                        ["hostname", new Feature_1.Feature(systemInformation.hostname || "unknown")],
+                        ["model", new Feature_1.Feature(systemInformation.model || "unknown")],
+                        ["manufacturer", new Feature_1.Feature(systemInformation.manufacturer || "unknown")],
+                        ["version", new Feature_1.Feature(systemInformation.version)],
                     ]);
                 });
                 baseMap.set("os", () => {
                     return new Map([
-                        ["name", new Feature_1.Feature(Feature_1.Feature.Type.string, systemInformation.osInformation.name || "unknown")],
-                        ["release", new Feature_1.Feature(Feature_1.Feature.Type.string, systemInformation.osInformation.release || "unknown")],
-                        ["type", new Feature_1.Feature(Feature_1.Feature.Type.string, systemInformation.osInformation.type || "unknown")],
-                        ["version", new Feature_1.Feature(Feature_1.Feature.Type.string, systemInformation.osInformation.version)],
+                        ["name", new Feature_1.Feature(systemInformation.osInformation.name || "unknown")],
+                        ["release", new Feature_1.Feature(systemInformation.osInformation.release || "unknown")],
+                        ["type", new Feature_1.Feature(systemInformation.osInformation.type || "unknown")],
+                        ["version", new Feature_1.Feature(systemInformation.osInformation.version)],
                     ]);
                 });
             }
@@ -18929,13 +18900,13 @@ class SystemPublisher {
             if (permissionsState) {
                 baseMap.set("permissions", () => {
                     return new Map([
-                        ["motion_authorized", new Feature_1.Feature(Feature_1.Feature.Type.boolean, permissionsState.motionPermissions)],
-                        ["location_enabled", new Feature_1.Feature(Feature_1.Feature.Type.boolean, permissionsState.locationServicesEnabled)],
-                        ["location_not_determined", new Feature_1.Feature(Feature_1.Feature.Type.boolean, permissionsState.locationPermissions === "notDetermined")],
-                        ["location_restricted", new Feature_1.Feature(Feature_1.Feature.Type.boolean, permissionsState.locationPermissions === "restricted")],
-                        ["location_denied", new Feature_1.Feature(Feature_1.Feature.Type.boolean, permissionsState.locationPermissions === "denied")],
-                        ["location_authorized_always", new Feature_1.Feature(Feature_1.Feature.Type.boolean, permissionsState.locationPermissions === "authorizedAlways")],
-                        ["location_authorized_when_in_use", new Feature_1.Feature(Feature_1.Feature.Type.boolean, permissionsState.locationPermissions === "authorizedWhenInUse")],
+                        ["motion_authorized", new Feature_1.Feature(permissionsState.motionPermissions)],
+                        ["location_enabled", new Feature_1.Feature(permissionsState.locationServicesEnabled)],
+                        ["location_not_determined", new Feature_1.Feature(permissionsState.locationPermissions === "notDetermined")],
+                        ["location_restricted", new Feature_1.Feature(permissionsState.locationPermissions === "restricted")],
+                        ["location_denied", new Feature_1.Feature(permissionsState.locationPermissions === "denied")],
+                        ["location_authorized_always", new Feature_1.Feature(permissionsState.locationPermissions === "authorizedAlways")],
+                        ["location_authorized_when_in_use", new Feature_1.Feature(permissionsState.locationPermissions === "authorizedWhenInUse")],
                     ]);
                 });
             }
@@ -18944,43 +18915,43 @@ class SystemPublisher {
             baseMap.set("timestamp", () => {
                 return new Map([
                     // Epoch milliseconds
-                    ["epoch", new Feature_1.Feature(Feature_1.Feature.Type.int, datetime.valueOf())],
+                    ["epoch", new Feature_1.Feature(datetime.valueOf())],
                     // ISO 8601-compliant string representation
-                    ["iso_code", new Feature_1.Feature(Feature_1.Feature.Type.string, datetime.toISO())],
+                    ["iso_code", new Feature_1.Feature(datetime.toISO())],
                     // Year (like 2017)
-                    ["year", new Feature_1.Feature(Feature_1.Feature.Type.int, datetime.year)],
+                    ["year", new Feature_1.Feature(datetime.year)],
                     // Month (1-12)
-                    ["month", new Feature_1.Feature(Feature_1.Feature.Type.int, datetime.month)],
+                    ["month", new Feature_1.Feature(datetime.month)],
                     // Week number of the week year (1-52ish)
-                    ["week", new Feature_1.Feature(Feature_1.Feature.Type.int, datetime.weekNumber)],
+                    ["week", new Feature_1.Feature(datetime.weekNumber)],
                     // Day of the year (1-365ish)
-                    ["ordinal", new Feature_1.Feature(Feature_1.Feature.Type.int, datetime.ordinal)],
+                    ["ordinal", new Feature_1.Feature(datetime.ordinal)],
                     //  Day of the month (1-30ish)
-                    ["monthday", new Feature_1.Feature(Feature_1.Feature.Type.int, datetime.day)],
+                    ["monthday", new Feature_1.Feature(datetime.day)],
                     // 1 is Monday and 7 is Sunday
-                    ["weekday", new Feature_1.Feature(Feature_1.Feature.Type.int, datetime.weekday)],
+                    ["weekday", new Feature_1.Feature(datetime.weekday)],
                     // Hour of the day (0-23)
-                    ["hour", new Feature_1.Feature(Feature_1.Feature.Type.int, datetime.hour)],
+                    ["hour", new Feature_1.Feature(datetime.hour)],
                     // Minute of the hour (0-59)
-                    ["minute", new Feature_1.Feature(Feature_1.Feature.Type.int, datetime.minute)],
+                    ["minute", new Feature_1.Feature(datetime.minute)],
                     // Second of the minute (0-59)
-                    ["second", new Feature_1.Feature(Feature_1.Feature.Type.int, datetime.second)],
+                    ["second", new Feature_1.Feature(datetime.second)],
                     // AM versus PM
-                    ["is_pm", new Feature_1.Feature(Feature_1.Feature.Type.boolean, datetime.hour > 11)],
+                    ["is_pm", new Feature_1.Feature(datetime.hour > 11)],
                     // AM versus PM
-                    ["is_weekend", new Feature_1.Feature(Feature_1.Feature.Type.boolean, datetime.weekday > 5)],
+                    ["is_weekend", new Feature_1.Feature(datetime.weekday > 5)],
                     // Part of day is night (9pm - 5am))
-                    ["is_night", new Feature_1.Feature(Feature_1.Feature.Type.boolean, is_night)],
+                    ["is_night", new Feature_1.Feature(is_night)],
                     // Part of day is morning (5am - 12pm)
-                    ["is_morning", new Feature_1.Feature(Feature_1.Feature.Type.boolean, !is_night && datetime.hour < 12)],
+                    ["is_morning", new Feature_1.Feature(!is_night && datetime.hour < 12)],
                     // Part of day is afternoon (12pm - 5pm)
-                    ["is_afternoon", new Feature_1.Feature(Feature_1.Feature.Type.boolean, !is_night && datetime.hour >= 12 && datetime.hour < 17)],
+                    ["is_afternoon", new Feature_1.Feature(!is_night && datetime.hour >= 12 && datetime.hour < 17)],
                     // Part of day is evening (5pm - 9pm)
-                    ["is_evening", new Feature_1.Feature(Feature_1.Feature.Type.boolean, !is_night && datetime.hour >= 17)],
+                    ["is_evening", new Feature_1.Feature(!is_night && datetime.hour >= 17)],
                     // UTC offset (in minutes)
-                    ["utc_offset", new Feature_1.Feature(Feature_1.Feature.Type.int, datetime.offset)],
+                    ["utc_offset", new Feature_1.Feature(datetime.offset)],
                     // Name of the time zone
-                    ["zone_name", new Feature_1.Feature(Feature_1.Feature.Type.string, datetime.zoneName)],
+                    ["zone_name", new Feature_1.Feature(datetime.zoneName)],
                 ]);
             });
         }
@@ -18990,7 +18961,7 @@ class SystemPublisher {
 exports.SystemPublisher = SystemPublisher;
 mixins_1.applyMixins(SystemPublisher, [Feature_1.Feature.Publisher]);
 
-},{"./Feature":65,"./Tick":83,"./mixins":84,"@textile/rug":21,"luxon":51}],83:[function(require,module,exports){
+},{"../src/Loom":68,"./Feature":65,"./Tick":83,"./mixins":84,"@textile/rug":21,"luxon":51}],83:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const needlepoint_1 = require("@textile/needlepoint");
@@ -19344,9 +19315,6 @@ function _stream(features, timestamp, callback) {
             level = level[n];
         }
         level.value = feature.value;
-        if (feature.association) {
-            level.association = feature.association;
-        }
     }
     const result = { timestamp, features: set };
     let payload;
