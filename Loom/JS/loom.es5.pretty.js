@@ -19025,7 +19025,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                 "private": true,
                 "name": "@textile/loom-core",
                 "description": "Textile's Core JS Engine",
-                "version": "1.0.1",
+                "version": "1.0.2",
                 "author": "textile.io",
                 "license": "ISC",
                 "repository": {
@@ -19456,7 +19456,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
             module.exports = {
                 "type": "sequence",
                 "name": "textile_home_work",
-                "features": ["places_durations.ordered_sum.normalized_decay", "trips.outbound.normalized", "trips.inbound.normalized", "arrivals_dow.seven_windows.proportions", "places_sod.eight_windows.proportions"],
+                "features": ["places_durations.ordered_sum.normalized_decay", "trips.outbound.normalized", "trips.inbound.normalized", "arrivals_dow.seven_windows.one", "arrivals_dow.seven_windows.two", "arrivals_dow.seven_windows.three", "arrivals_dow.seven_windows.four", "arrivals_dow.seven_windows.five", "arrivals_dow.seven_windows.six", "arrivals_dow.seven_windows.seven", "places_sod.eight_windows.one", "places_sod.eight_windows.two", "places_sod.eight_windows.three", "places_sod.eight_windows.four", "places_sod.eight_windows.five", "places_sod.eight_windows.six", "places_sod.eight_windows.seven", "places_sod.eight_windows.eight"],
                 "networks": [{
                     "type": "linear",
                     "name": "layer1",
@@ -19506,18 +19506,15 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                 _createClass(HomeWorkModel, [{
                     key: "generators",
                     value: function generators(key, association, input) {
-                        return new Map([["home", function () {
-                            var baseMap = new Map([["probability", new Feature_1.Feature(input[0])]]);
-                            if (input[0] > 0.95 && association) {
-                                baseMap.set("association", new Feature_1.Feature(association));
+                        return new Map([["association", function () {
+                            if (!association) {
+                                return undefined;
                             }
-                            return baseMap;
+                            return new Map([["id", new Feature_1.Feature(association)]]);
+                        }], ["home", function () {
+                            return new Map([["probability", new Feature_1.Feature(input[0])], ["candidate", new Feature_1.Feature(input[0] > 0.95)]]);
                         }], ["work", function () {
-                            var baseMap = new Map([["probability", new Feature_1.Feature(input[1])]]);
-                            if (input[1] > 0.95 && association) {
-                                baseMap.set("association", new Feature_1.Feature(association));
-                            }
-                            return baseMap;
+                            return new Map([["probability", new Feature_1.Feature(input[1])], ["candidate", new Feature_1.Feature(input[1] > 0.95)]]);
                         }]]);
                     }
                 }]);
@@ -19562,9 +19559,8 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
                                         var feature = features.get(name);
                                         if (feature) {
-                                            var value = Array.isArray(feature.value) ? feature.value : [feature.value];
-                                            if (isNumericType(value)) {
-                                                inputs.push(value);
+                                            if (typeof feature.value === "number") {
+                                                inputs.push(feature.value);
                                             }
                                         }
                                     }
@@ -19584,8 +19580,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                                 }
 
                                 if (inputs.length === model.config.features.length) {
-                                    var input = [].concat.apply([], inputs);
-                                    model.execute(input, association);
+                                    model.execute(inputs, association);
                                 }
                             }
                         } catch (err) {
@@ -19609,14 +19604,6 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
             }();
 
             exports.ModelManager = ModelManager;
-            function isNumericType(value) {
-                if (value instanceof Array) {
-                    return value.every(function (item) {
-                        return typeof item === "number";
-                    });
-                }
-                return false;
-            }
         }, { "../HomeWorkModel": 70 }], 72: [function (require, module, exports) {
             "use strict";
 
@@ -19829,7 +19816,12 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                             if (value === undefined) {
                                 return;
                             }
-                            return new Map([["current", new Feature_1.Feature(value)], ["proportions", new Feature_1.Feature(counts)]]);
+                            var names = ["one", "two", "three", "four", "five", "six", "seven"];
+                            var baseMap = new Map([["current", new Feature_1.Feature(value)]]);
+                            counts.forEach(function (count, i) {
+                                baseMap.set(names[i], new Feature_1.Feature(count));
+                            });
+                            return baseMap;
                         }],
                         /**
                          * Current window
@@ -19878,7 +19870,12 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                             if (value === undefined) {
                                 return;
                             }
-                            return new Map([["current", new Feature_1.Feature(value)], ["proportions", new Feature_1.Feature(counts)]]);
+                            var names = ["one", "two", "three", "four", "five", "six", "seven", "eight"];
+                            var baseMap = new Map([["current", new Feature_1.Feature(value)]]);
+                            counts.forEach(function (count, i) {
+                                baseMap.set(names[i], new Feature_1.Feature(count));
+                            });
+                            return baseMap;
                         }]]);
                     }
                 }]);

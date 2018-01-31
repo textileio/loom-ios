@@ -7386,7 +7386,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
         "private": true,
         "name": "@textile/loom-core",
         "description": "Textile's Core JS Engine",
-        "version": "1.0.1",
+        "version": "1.0.2",
         "author": "textile.io",
         "license": "ISC",
         "repository": {
@@ -7712,7 +7712,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
       module.exports = {
         "type": "sequence",
         "name": "textile_home_work",
-        "features": ["places_durations.ordered_sum.normalized_decay", "trips.outbound.normalized", "trips.inbound.normalized", "arrivals_dow.seven_windows.proportions", "places_sod.eight_windows.proportions"],
+        "features": ["places_durations.ordered_sum.normalized_decay", "trips.outbound.normalized", "trips.inbound.normalized", "arrivals_dow.seven_windows.one", "arrivals_dow.seven_windows.two", "arrivals_dow.seven_windows.three", "arrivals_dow.seven_windows.four", "arrivals_dow.seven_windows.five", "arrivals_dow.seven_windows.six", "arrivals_dow.seven_windows.seven", "places_sod.eight_windows.one", "places_sod.eight_windows.two", "places_sod.eight_windows.three", "places_sod.eight_windows.four", "places_sod.eight_windows.five", "places_sod.eight_windows.six", "places_sod.eight_windows.seven", "places_sod.eight_windows.eight"],
         "networks": [{
           "type": "linear",
           "name": "layer1",
@@ -7759,10 +7759,12 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
         _createClass(HomeWorkModel, [{
           key: "generators",
           value: function generators(e, r, o) {
-            return new Map([["home", function () {
-              var e = new Map([["probability", new Feature_1.Feature(o[0])]]);return o[0] > .95 && r && e.set("association", new Feature_1.Feature(r)), e;
+            return new Map([["association", function () {
+              if (r) return new Map([["id", new Feature_1.Feature(r)]]);
+            }], ["home", function () {
+              return new Map([["probability", new Feature_1.Feature(o[0])], ["candidate", new Feature_1.Feature(o[0] > .95)]]);
             }], ["work", function () {
-              var e = new Map([["probability", new Feature_1.Feature(o[1])]]);return o[1] > .95 && r && e.set("association", new Feature_1.Feature(r)), e;
+              return new Map([["probability", new Feature_1.Feature(o[1])], ["candidate", new Feature_1.Feature(o[1] > .95)]]);
             }]]);
           }
         }]);
@@ -7790,17 +7792,15 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
             try {
               for (var _iterator51 = this.models[Symbol.iterator](), _step51; !(_iteratorNormalCompletion51 = (_step51 = _iterator51.next()).done); _iteratorNormalCompletion51 = true) {
-                var r = _step51.value;
-                var t = [];var _iteratorNormalCompletion52 = true;
+                var t = _step51.value;
+                var s = [];var _iteratorNormalCompletion52 = true;
                 var _didIteratorError52 = false;
                 var _iteratorError52 = undefined;
 
                 try {
-                  for (var _iterator52 = r.config.features[Symbol.iterator](), _step52; !(_iteratorNormalCompletion52 = (_step52 = _iterator52.next()).done); _iteratorNormalCompletion52 = true) {
+                  for (var _iterator52 = t.config.features[Symbol.iterator](), _step52; !(_iteratorNormalCompletion52 = (_step52 = _iterator52.next()).done); _iteratorNormalCompletion52 = true) {
                     var _o2 = _step52.value;
-                    var _r3 = e.get(_o2);if (_r3) {
-                      var _e22 = Array.isArray(_r3.value) ? _r3.value : [_r3.value];isNumericType(_e22) && t.push(_e22);
-                    }
+                    var _t28 = e.get(_o2);_t28 && "number" == typeof _t28.value && s.push(_t28.value);
                   }
                 } catch (err) {
                   _didIteratorError52 = true;
@@ -7817,9 +7817,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                   }
                 }
 
-                if (t.length === r.config.features.length) {
-                  var _e21 = [].concat.apply([], t);r.execute(_e21, o);
-                }
+                s.length === t.config.features.length && t.execute(s, o);
               }
             } catch (err) {
               _didIteratorError51 = true;
@@ -7841,11 +7839,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
         return ModelManager;
       }();
 
-      function isNumericType(e) {
-        return e instanceof Array && e.every(function (e) {
-          return "number" == typeof e;
-        });
-      }exports.ModelManager = ModelManager;
+      exports.ModelManager = ModelManager;
     }, { "../HomeWorkModel": 70 }], 72: [function (require, module, exports) {
       "use strict";
       Object.defineProperty(exports, "__esModule", { value: !0 });var Feature_1 = require("../Feature"),
@@ -7938,8 +7932,8 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
               try {
                 for (var _iterator53 = t[Symbol.iterator](), _step53; !(_iteratorNormalCompletion53 = (_step53 = _iterator53.next()).done); _iteratorNormalCompletion53 = true) {
-                  var _e23 = _step53.value;
-                  var _t28 = _this26.countItems(s, _e23) / _this26.itemCount;r > s && r <= _e23 && (a = _t28), n.push(_t28), s = _e23;
+                  var _e21 = _step53.value;
+                  var _t29 = _this26.countItems(s, _e21) / _this26.itemCount;r > s && r <= _e21 && (a = _t29), n.push(_t29), s = _e21;
                 }
               } catch (err) {
                 _didIteratorError53 = true;
@@ -7956,7 +7950,10 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                 }
               }
 
-              if (void 0 !== a) return new Map([["current", new Feature_1.Feature(a)], ["proportions", new Feature_1.Feature(n)]]);
+              if (void 0 === a) return;var i = ["one", "two", "three", "four", "five", "six", "seven"],
+                  o = new Map([["current", new Feature_1.Feature(a)]]);return n.forEach(function (e, t) {
+                o.set(i[t], new Feature_1.Feature(e));
+              }), o;
             }], ["eight_windows", function () {
               var e = _this26.modulo / 8,
                   t = [].concat(_toConsumableArray(Array(8))).map(function (t, r) {
@@ -7968,8 +7965,8 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
               try {
                 for (var _iterator54 = t[Symbol.iterator](), _step54; !(_iteratorNormalCompletion54 = (_step54 = _iterator54.next()).done); _iteratorNormalCompletion54 = true) {
-                  var _e24 = _step54.value;
-                  var _t29 = _this26.countItems(s, _e24) / _this26.itemCount;r > s && r <= _e24 && (a = _t29), n.push(_t29), s = _e24;
+                  var _e22 = _step54.value;
+                  var _t30 = _this26.countItems(s, _e22) / _this26.itemCount;r > s && r <= _e22 && (a = _t30), n.push(_t30), s = _e22;
                 }
               } catch (err) {
                 _didIteratorError54 = true;
@@ -7986,7 +7983,10 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                 }
               }
 
-              if (void 0 !== a) return new Map([["current", new Feature_1.Feature(a)], ["proportions", new Feature_1.Feature(n)]]);
+              if (void 0 === a) return;var i = ["one", "two", "three", "four", "five", "six", "seven", "eight"],
+                  o = new Map([["current", new Feature_1.Feature(a)]]);return n.forEach(function (e, t) {
+                o.set(i[t], new Feature_1.Feature(e));
+              }), o;
             }]]);
           }
         }]);
@@ -8064,14 +8064,14 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
               var e = new Map(),
                   t = _this28.limits;var a = 0;void 0 !== t.max && void 0 !== t.min && (a = t.max - t.min, e.set("large_sigma", new Feature_1.Feature((_this28.standardDeviation() || 0) > a / 4)));var r = _this28.mean(),
                   n = _this28.standardDeviation();if (void 0 !== r && void 0 !== n) {
-                var _t30 = Math.pow(n, 2),
+                var _t31 = Math.pow(n, 2),
                     _a8 = _this28.cumulativeCount(r - 2 * n),
-                    _i6 = _this28.itemCount - _this28.cumulativeCount(r + 2 * n);e.set("two_sigma_proportion", new Feature_1.Feature((_a8 + _i6) / _this28.itemCount)), e.set("variance_greater_than_sigma", new Feature_1.Feature(_t30 > n));
+                    _i6 = _this28.itemCount - _this28.cumulativeCount(r + 2 * n);e.set("two_sigma_proportion", new Feature_1.Feature((_a8 + _i6) / _this28.itemCount)), e.set("variance_greater_than_sigma", new Feature_1.Feature(_t31 > n));
               }var i = _this28.median(),
                   s = _this28.min(),
                   u = _this28.max();if (void 0 !== i && void 0 !== r && void 0 !== s && void 0 !== u) {
-                var _t31 = Math.abs(r - i),
-                    _a9 = u - s;e.set("is_symmetric_looking", new Feature_1.Feature(_t31 < .05 * _a9));
+                var _t32 = Math.abs(r - i),
+                    _a9 = u - s;e.set("is_symmetric_looking", new Feature_1.Feature(_t32 < .05 * _a9));
               }return e;
             }], ["mean", function () {
               var e = _this28.mean();if (void 0 === e) return;var t = e - a,
@@ -8106,10 +8106,10 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
       exports.LinearHistogram = LinearHistogram, mixins_1.applyMixins(LinearHistogram, [HistogramManager_1.HistogramMixins, Feature_1.Feature.Publisher]), function (e) {
         var t = function () {
-          function t(e, _t32, a) {
+          function t(e, _t33, a) {
             _classCallCheck(this, t);
 
-            this.maxBins = e, this.addOrCreateOn = _t32, this.generateOn = a;
+            this.maxBins = e, this.addOrCreateOn = _t33, this.generateOn = a;
           }
 
           _createClass(t, [{
@@ -8127,8 +8127,8 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
           return t;
         }();
 
-        e.Config = t;e.FrequencyConfig = function (_t33) {
-          _inherits(_class5, _t33);
+        e.Config = t;e.FrequencyConfig = function (_t34) {
+          _inherits(_class5, _t34);
 
           function _class5() {
             _classCallCheck(this, _class5);
@@ -8174,21 +8174,21 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
                 try {
                   for (var _iterator56 = Object.keys(e)[Symbol.iterator](), _step56; !(_iteratorNormalCompletion56 = (_step56 = _iterator56.next()).done); _iteratorNormalCompletion56 = true) {
-                    var _r4 = _step56.value;
-                    var _a10 = e[_r4],
-                        _t34 = _a10.instance;if (void 0 !== _t34) {
-                      var _e25 = _t34.bins.data.map(function (r) {
+                    var _r3 = _step56.value;
+                    var _a10 = e[_r3],
+                        _t35 = _a10.instance;if (void 0 !== _t35) {
+                      var _e23 = _t35.bins.data.map(function (r) {
                         var a = new CircularHistogram_1.CircularHistogram.Bin(r.center, r.count);return a.sum = r.sum, a;
                       }),
-                          s = new CircularHistogram_1.CircularHistogram(_t34.maxBins, _t34.modulo, _e25);s.isWeighted = _t34.isWeighted, s.isAdaptive = _t34.isAdaptive, s.itemCount = _t34.itemCount, s.limits = _t34.limits, s.updated = _t34.updated;var o = _a10.metadata,
+                          s = new CircularHistogram_1.CircularHistogram(_t35.maxBins, _t35.modulo, _e23);s.isWeighted = _t35.isWeighted, s.isAdaptive = _t35.isAdaptive, s.itemCount = _t35.itemCount, s.limits = _t35.limits, s.updated = _t35.updated;var o = _a10.metadata,
                           c = new Map();var _iteratorNormalCompletion57 = true;
                       var _didIteratorError57 = false;
                       var _iteratorError57 = undefined;
 
                       try {
                         for (var _iterator57 = Object.keys(o)[Symbol.iterator](), _step57; !(_iteratorNormalCompletion57 = (_step57 = _iterator57.next()).done); _iteratorNormalCompletion57 = true) {
-                          var _r5 = _step57.value;
-                          c.set(_r5, o[_r5]);
+                          var _r4 = _step57.value;
+                          c.set(_r4, o[_r4]);
                         }
                       } catch (err) {
                         _didIteratorError57 = true;
@@ -8205,7 +8205,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                         }
                       }
 
-                      var n = { instance: s, metadata: c };i.set(_r4, n);
+                      var n = { instance: s, metadata: c };i.set(_r3, n);
                     }
                   }
                 } catch (err) {
@@ -8362,18 +8362,18 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
           _classCallCheck(this, HistogramManager);
 
           this.histograms = s, this.configs = e;
-          var _loop4 = function _loop4(_s8, _e26) {
-            pubsub.subscribe(_e26.addOrCreateOn, function (t, a) {
-              _this33.add(_s8, a, _e26);
+          var _loop4 = function _loop4(_s8, _e24) {
+            pubsub.subscribe(_e24.addOrCreateOn, function (t, a) {
+              _this33.add(_s8, a, _e24);
             });var _iteratorNormalCompletion63 = true;
             var _didIteratorError63 = false;
             var _iteratorError63 = undefined;
 
             try {
-              for (var _iterator63 = _e26.generateOn[Symbol.iterator](), _step63; !(_iteratorNormalCompletion63 = (_step63 = _iterator63.next()).done); _iteratorNormalCompletion63 = true) {
+              for (var _iterator63 = _e24.generateOn[Symbol.iterator](), _step63; !(_iteratorNormalCompletion63 = (_step63 = _iterator63.next()).done); _iteratorNormalCompletion63 = true) {
                 var t = _step63.value;
                 pubsub.subscribe(t, function (t, a) {
-                  var i = _e26.getValue(a);if (!i) return;var r = _this33.histograms.get(_s8);if (!r) return;var n = r.get(a.association);n && (n.instance.generate(_s8, a.association, i.value), _this33.generate(_s8, a.association, i.value));
+                  var i = _e24.getValue(a);if (!i) return;var r = _this33.histograms.get(_s8);if (!r) return;var n = r.get(a.association);n && (n.instance.generate(_s8, a.association, i.value), _this33.generate(_s8, a.association, i.value));
                 });
               }
             } catch (err) {
@@ -8403,9 +8403,9 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
               var _ref40 = _slicedToArray(_ref39, 2);
 
               var _s8 = _ref40[0];
-              var _e26 = _ref40[1];
+              var _e24 = _ref40[1];
 
-              _loop4(_s8, _e26);
+              _loop4(_s8, _e24);
             }
           } catch (err) {
             _didIteratorError58 = true;
@@ -8547,8 +8547,8 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                     var _ref42 = _slicedToArray(_ref41, 2);
 
                     var _s13 = _ref42[0];
-                    var _e27 = _ref42[1];
-                    i.metadata.set(_s13, _e27);
+                    var _e25 = _ref42[1];
+                    i.metadata.set(_s13, _e25);
                   }
                 } catch (err) {
                   _didIteratorError64 = true;
@@ -8572,9 +8572,9 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
           value: function merge(s, e, t) {
             var a = this.histograms.get(s);if (!a) return;var i = a.get(t),
                 r = a.get(e);if (i) if (r) {
-              var _e28 = r.instance.updated,
-                  _a11 = i.instance.updated ? i.instance.updated : _e28,
-                  n = _a11 ? _e28 ? _a11 > _e28 ? _a11 : _e28 : _a11 : void 0;r.instance = r.instance.merge(i.instance), r.instance.updated = n, this.remove(s, t);
+              var _e26 = r.instance.updated,
+                  _a11 = i.instance.updated ? i.instance.updated : _e26,
+                  n = _a11 ? _e26 ? _a11 > _e26 ? _a11 : _e26 : _a11 : void 0;r.instance = r.instance.merge(i.instance), r.instance.updated = n, this.remove(s, t);
             } else this.rename(s, e, t);
           }
         }, {
@@ -8614,7 +8614,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
                     var a = _ref46[0];
                     var i = _ref46[1];
-                    var _t35 = {};var _iteratorNormalCompletion67 = true;
+                    var _t36 = {};var _iteratorNormalCompletion67 = true;
                     var _didIteratorError67 = false;
                     var _iteratorError67 = undefined;
 
@@ -8625,8 +8625,8 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                         var _ref48 = _slicedToArray(_ref47, 2);
 
                         var _s14 = _ref48[0];
-                        var _e29 = _ref48[1];
-                        _t35[_s14] = _e29;
+                        var _e27 = _ref48[1];
+                        _t36[_s14] = _e27;
                       }
                     } catch (err) {
                       _didIteratorError67 = true;
@@ -8643,7 +8643,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                       }
                     }
 
-                    s[e][a] = { instance: i.instance, metadata: _t35 };
+                    s[e][a] = { instance: i.instance, metadata: _t36 };
                   }
                 } catch (err) {
                   _didIteratorError66 = true;
@@ -8729,21 +8729,21 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
                 try {
                   for (var _iterator69 = Object.keys(n)[Symbol.iterator](), _step69; !(_iteratorNormalCompletion69 = (_step69 = _iterator69.next()).done); _iteratorNormalCompletion69 = true) {
-                    var _e30 = _step69.value;
-                    var _a12 = n[_e30],
-                        _r6 = _a12.instance;if (void 0 !== _r6) {
-                      var _n7 = _r6.bins.data.map(function (e) {
+                    var _e28 = _step69.value;
+                    var _a12 = n[_e28],
+                        _r5 = _a12.instance;if (void 0 !== _r5) {
+                      var _n7 = _r5.bins.data.map(function (e) {
                         var a = new LinearHistogram_1.LinearHistogram.Bin(e.center, e.count);return a.sum = e.sum, a.spread = e.spread, a;
                       }),
-                          i = new LinearHistogram_1.LinearHistogram(_r6.maxBins, _n7);i.isWeighted = _r6.isWeighted, i.isAdaptive = _r6.isAdaptive, i.itemCount = _r6.itemCount, i.limits = _r6.limits, i.updated = _r6.updated;var s = _a12.metadata,
+                          i = new LinearHistogram_1.LinearHistogram(_r5.maxBins, _n7);i.isWeighted = _r5.isWeighted, i.isAdaptive = _r5.isAdaptive, i.itemCount = _r5.itemCount, i.limits = _r5.limits, i.updated = _r5.updated;var s = _a12.metadata,
                           o = new Map();var _iteratorNormalCompletion70 = true;
                       var _didIteratorError70 = false;
                       var _iteratorError70 = undefined;
 
                       try {
                         for (var _iterator70 = Object.keys(s)[Symbol.iterator](), _step70; !(_iteratorNormalCompletion70 = (_step70 = _iterator70.next()).done); _iteratorNormalCompletion70 = true) {
-                          var _e31 = _step70.value;
-                          o.set(_e31, s[_e31]);
+                          var _e29 = _step70.value;
+                          o.set(_e29, s[_e29]);
                         }
                       } catch (err) {
                         _didIteratorError70 = true;
@@ -8760,7 +8760,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                         }
                       }
 
-                      var c = { instance: i, metadata: o };t.set(_e30, c);
+                      var c = { instance: i, metadata: o };t.set(_e28, c);
                     }
                   }
                 } catch (err) {
@@ -8823,12 +8823,12 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
                   var _ref50 = _slicedToArray(_ref49, 2);
 
-                  var _e32 = _ref50[0];
+                  var _e30 = _ref50[0];
                   var _a13 = _ref50[1];
-                  var _r7 = _a13.instance.bins.reduce(function (e, a) {
+                  var _r6 = _a13.instance.bins.reduce(function (e, a) {
                     return e + a.sum;
                   }, 0),
-                      _t36 = _r7 * _a13.instance.decay(180);n.push([_e32, _r7, _t36]);
+                      _t37 = _r6 * _a13.instance.decay(180);n.push([_e30, _r6, _t37]);
                 }
               } catch (err) {
                 _didIteratorError71 = true;
@@ -8929,11 +8929,11 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
               return new Map([["id", new Feature_1.Feature(a)]]);
             }], ["at", function () {
               if ("place" === r && _get(TagsManager.prototype.__proto__ || Object.getPrototypeOf(TagsManager.prototype), "exists", _this37).call(_this37, "home")) {
-                var _e33 = _get(TagsManager.prototype.__proto__ || Object.getPrototypeOf(TagsManager.prototype), "exists", _this37).call(_this37, "home", a);return new Map([["home", new Feature_1.Feature(_e33)]]);
+                var _e31 = _get(TagsManager.prototype.__proto__ || Object.getPrototypeOf(TagsManager.prototype), "exists", _this37).call(_this37, "home", a);return new Map([["home", new Feature_1.Feature(_e31)]]);
               }
             }], ["departed", function () {
               if ("trip" === r && _get(TagsManager.prototype.__proto__ || Object.getPrototypeOf(TagsManager.prototype), "exists", _this37).call(_this37, "home")) {
-                var _e34 = _get(TagsManager.prototype.__proto__ || Object.getPrototypeOf(TagsManager.prototype), "exists", _this37).call(_this37, "home", a);return new Map([["home", new Feature_1.Feature(_e34)]]);
+                var _e32 = _get(TagsManager.prototype.__proto__ || Object.getPrototypeOf(TagsManager.prototype), "exists", _this37).call(_this37, "home", a);return new Map([["home", new Feature_1.Feature(_e32)]]);
               }
             }]]);
           }
@@ -9072,13 +9072,13 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
           value: function update(t, e, s) {
             var a = this.states.get(t);if (a || (a = { started: s, duration: 0, active: !1 }, this.states.set(t, a)), e) {
               if (!a.active) {
-                a.started = s;var _e36 = { association: t, timestamp: a.started },
-                    _r8 = ["states", t, "start"].join(".");pubsub.publishSync(_r8, _e36);
-              }a.active = !0, a.duration = luxon_1.DateTime.fromISO(s).diff(luxon_1.DateTime.fromISO(a.started)).as("seconds");var _e35 = { association: t, timestamp: s, duration: a.duration },
-                  r = ["states", t, "touch"].join(".");pubsub.publishSync(r, _e35);
+                a.started = s;var _e34 = { association: t, timestamp: a.started },
+                    _r7 = ["states", t, "start"].join(".");pubsub.publishSync(_r7, _e34);
+              }a.active = !0, a.duration = luxon_1.DateTime.fromISO(s).diff(luxon_1.DateTime.fromISO(a.started)).as("seconds");var _e33 = { association: t, timestamp: s, duration: a.duration },
+                  r = ["states", t, "touch"].join(".");pubsub.publishSync(r, _e33);
             } else if (a.active) {
-              a.active = !1;var _e37 = { association: t, timestamp: s, duration: a.duration },
-                  _r9 = ["states", t, "end"].join(".");pubsub.publishSync(_r9, _e37);
+              a.active = !1;var _e35 = { association: t, timestamp: s, duration: a.duration },
+                  _r8 = ["states", t, "end"].join(".");pubsub.publishSync(_r8, _e35);
             }
           }
         }, {
@@ -9090,8 +9090,8 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
           key: "generators",
           value: function generators(t) {
             var e = new Map();
-            var _loop5 = function _loop5(s, _t37) {
-              e.set(_t37, function () {
+            var _loop5 = function _loop5(s, _t38) {
+              e.set(_t38, function () {
                 var t = new Map([["is_active", new Feature_1.Feature(s.active)]]);return s.active && t.set("duration", new Feature_1.Feature(s.duration)), t;
               });
             };
@@ -9106,10 +9106,10 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
                 var _ref52 = _slicedToArray(_ref51, 2);
 
-                var _t37 = _ref52[0];
+                var _t38 = _ref52[0];
                 var s = _ref52[1];
 
-                _loop5(s, _t37);
+                _loop5(s, _t38);
               }
             } catch (err) {
               _didIteratorError73 = true;
@@ -9219,11 +9219,11 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
               e.set("sdk", function () {
                 var e = new Map([["loom_ios_version", new Feature_1.Feature(t.sdkVersion || "unknown")], ["loom_core_version", new Feature_1.Feature(Loom_1.default.version())]]),
                     a = _this40.initDate;if (a) {
-                  var _r10 = luxon_1.DateTime.fromISO(t.timestamp).diff(luxon_1.DateTime.fromISO(a)).as("seconds");e.set("timestamp", new Feature_1.Feature(a || "unknown")), e.set("interval", new Feature_1.Feature(_r10 || "unknown"));
+                  var _r9 = luxon_1.DateTime.fromISO(t.timestamp).diff(luxon_1.DateTime.fromISO(a)).as("seconds");e.set("timestamp", new Feature_1.Feature(a || "unknown")), e.set("interval", new Feature_1.Feature(_r9 || "unknown"));
                 }return e;
               });var a = this.lastUpdate;if (a) {
-                var _r11 = luxon_1.DateTime.fromISO(t.timestamp).diff(luxon_1.DateTime.fromISO(a)).as("seconds");e.set("last_update", function () {
-                  return new Map([["timestamp", new Feature_1.Feature(a)], ["interval", new Feature_1.Feature(_r11)]]);
+                var _r10 = luxon_1.DateTime.fromISO(t.timestamp).diff(luxon_1.DateTime.fromISO(a)).as("seconds");e.set("last_update", function () {
+                  return new Map([["timestamp", new Feature_1.Feature(a)], ["interval", new Feature_1.Feature(_r10)]]);
                 });
               }e.set("battery", function () {
                 return new Map([["level", new Feature_1.Feature(t.batteryState.value)], ["is_charging", new Feature_1.Feature(t.batteryState.state === Tick_1.UIBatteryState.charging)], ["is_full", new Feature_1.Feature(t.batteryState.state === Tick_1.UIBatteryState.full)], ["is_unplugged", new Feature_1.Feature(t.batteryState.state === Tick_1.UIBatteryState.unplugged)], ["is_unknown", new Feature_1.Feature(t.batteryState.state === Tick_1.UIBatteryState.unknown)]]);
@@ -9284,7 +9284,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
             s = UIBatteryState.full;break;default:
             return;}var n = getISODate(t.data.battery_state.timestamp);if (!n) return;var r = { timestamp: n, state: s, value: t.data.battery_state.value2 },
             c = getISODate(t.timestamp_iso) || getISODate(t.timestamp);if (!c) return;var m = { id: t.id, timestamp: c, sdkVersion: t.sdk_version, type: e, applicationState: o, batteryState: r };if (t.data.wifi_record) {
-          var _e38 = getISODate(t.data.wifi_record.timestamp);if (!_e38) return;m.wifiRecord = { timestamp: _e38, bssid: t.data.wifi_record.bssid, ssid: t.data.wifi_record.ssid };
+          var _e36 = getISODate(t.data.wifi_record.timestamp);if (!_e36) return;m.wifiRecord = { timestamp: _e36, bssid: t.data.wifi_record.bssid, ssid: t.data.wifi_record.ssid };
         }if (t.data.activity_records) {
           m.activityRecords = [];var _iteratorNormalCompletion75 = true;
           var _didIteratorError75 = false;
@@ -9292,8 +9292,8 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
           try {
             for (var _iterator75 = t.data.activity_records[Symbol.iterator](), _step75; !(_iteratorNormalCompletion75 = (_step75 = _iterator75.next()).done); _iteratorNormalCompletion75 = true) {
-              var _e39 = _step75.value;
-              var _t38 = getISODate(_e39.timestamp);if (!_t38) continue;_e39.timestamp = _t38;var _a14 = _e39.value && void 0 !== _e39.value.length ? needlepoint_1.Motion.ActivityRecord.fromCompactJSON(_e39) : needlepoint_1.Motion.ActivityRecord.fromJSON(_e39);_a14 && m.activityRecords.push(_a14);
+              var _e37 = _step75.value;
+              var _t39 = getISODate(_e37.timestamp);if (!_t39) continue;_e37.timestamp = _t39;var _a14 = _e37.value && void 0 !== _e37.value.length ? needlepoint_1.Motion.ActivityRecord.fromCompactJSON(_e37) : needlepoint_1.Motion.ActivityRecord.fromJSON(_e37);_a14 && m.activityRecords.push(_a14);
             }
           } catch (err) {
             _didIteratorError75 = true;
@@ -9310,19 +9310,19 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
             }
           }
         }if (t.data.system_information && (m.systemInformation = { hostname: t.data.system_information.hostname, model: t.data.system_information.model, manufacturer: t.data.system_information.manufacturer, version: t.data.system_information.version, osInformation: { name: t.data.system_information.os_information.name, release: t.data.system_information.os_information.release, type: t.data.system_information.os_information.type, version: t.data.system_information.os_information.version } }), t.data.permissions_state) {
-          var _e40 = void 0;switch (t.data.permissions_state.location_permissions) {case 1:
-              _e40 = CLAuthorizationStatus.restricted;break;case 2:
-              _e40 = CLAuthorizationStatus.denied;break;case 3:
-              _e40 = CLAuthorizationStatus.authorizedAlways;break;case 4:
-              _e40 = CLAuthorizationStatus.authorizedWhenInUse;break;default:
-              _e40 = CLAuthorizationStatus.notDetermined;}m.permissionsState = { timestamp: t.data.permissions_state.timestamp, motionPermissions: t.data.permissions_state.motion_permissions, locationServicesEnabled: t.data.permissions_state.location_services_enabled, locationPermissions: _e40 };
+          var _e38 = void 0;switch (t.data.permissions_state.location_permissions) {case 1:
+              _e38 = CLAuthorizationStatus.restricted;break;case 2:
+              _e38 = CLAuthorizationStatus.denied;break;case 3:
+              _e38 = CLAuthorizationStatus.authorizedAlways;break;case 4:
+              _e38 = CLAuthorizationStatus.authorizedWhenInUse;break;default:
+              _e38 = CLAuthorizationStatus.notDetermined;}m.permissionsState = { timestamp: t.data.permissions_state.timestamp, motionPermissions: t.data.permissions_state.motion_permissions, locationServicesEnabled: t.data.permissions_state.location_services_enabled, locationPermissions: _e38 };
         }var u = t.data.data;switch (m.type) {case TickType.gpsVisit:
-            if (!(u && u.action && u.coordinate && u.horizontal_accuracy)) return;var _t39 = void 0;var _e41 = u.action.type,
+            if (!(u && u.action && u.coordinate && u.horizontal_accuracy)) return;var _t40 = void 0;var _e39 = u.action.type,
                 _a15 = getISODate(u.action.primary_timestamp),
-                _i7 = getISODate(u.action.secondary_timestamp);if (!_a15) return;switch (_e41) {case "arrive":
-                _t39 = { type: needlepoint_1.VisitAction.Type.arrive, arrivalTime: _a15 };break;case "depart":
-                if (!_i7) return;_t39 = { type: needlepoint_1.VisitAction.Type.depart, arrivalTime: _i7, departureTime: _a15 };break;default:
-                return;}m.gpsVisit = { action: _t39, location: { timestamp: _a15, latitude: u.coordinate[1], longitude: u.coordinate[0], horizontalAccuracy: u.horizontal_accuracy } };break;case TickType.gpsRoute:
+                _i7 = getISODate(u.action.secondary_timestamp);if (!_a15) return;switch (_e39) {case "arrive":
+                _t40 = { type: needlepoint_1.VisitAction.Type.arrive, arrivalTime: _a15 };break;case "depart":
+                if (!_i7) return;_t40 = { type: needlepoint_1.VisitAction.Type.depart, arrivalTime: _i7, departureTime: _a15 };break;default:
+                return;}m.gpsVisit = { action: _t40, location: { timestamp: _a15, latitude: u.coordinate[1], longitude: u.coordinate[0], horizontalAccuracy: u.horizontal_accuracy } };break;case TickType.gpsRoute:
             if (!u || !u.location || !u.timestamp) return;if (!getISODate(u.location.timestamp)) return;var _o3 = { timestamp: u.location.timestamp, latitude: u.location.coordinate[1], longitude: u.location.coordinate[0], horizontalAccuracy: u.location.horizontal_accuracy, verticalAccuracy: u.location.vertical_accuracy, altitude: u.location.altitude, course: u.location.course, speed: u.location.speed, floor: u.location.floor },
                 _s15 = getISODate(u.timestamp);if (!_s15) return;m.gpsRoute = { timestamp: _s15, location: _o3 };break;case TickType.customEvent:
             if (!u || !u.name || !u.timestamp) return;var _n8 = getISODate(u.timestamp);if (!_n8) return;m.customEvent = { timestamp: _n8, name: u.name };}return m;
@@ -9367,16 +9367,16 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
             var _ref56 = _slicedToArray(_ref55, 2);
 
-            var _e42 = _ref56[0];
+            var _e40 = _ref56[0];
             var _s16 = _ref56[1];
-            var _t40 = _e42.split(".");if (0 === _t40.length) continue;var _r12 = [].concat(_t40[0].split("_"), _t40.slice(1));var _c = o;var _iteratorNormalCompletion77 = true;
+            var _t41 = _e40.split(".");if (0 === _t41.length) continue;var _r11 = [].concat(_t41[0].split("_"), _t41.slice(1));var _c = o;var _iteratorNormalCompletion77 = true;
             var _didIteratorError77 = false;
             var _iteratorError77 = undefined;
 
             try {
-              for (var _iterator77 = _r12[Symbol.iterator](), _step77; !(_iteratorNormalCompletion77 = (_step77 = _iterator77.next()).done); _iteratorNormalCompletion77 = true) {
-                var _t41 = _step77.value;
-                _c[_t41] || (_c[_t41] = {}), _c = _c[_t41];
+              for (var _iterator77 = _r11[Symbol.iterator](), _step77; !(_iteratorNormalCompletion77 = (_step77 = _iterator77.next()).done); _iteratorNormalCompletion77 = true) {
+                var _t42 = _step77.value;
+                _c[_t42] || (_c[_t42] = {}), _c = _c[_t42];
               }
             } catch (err) {
               _didIteratorError77 = true;
