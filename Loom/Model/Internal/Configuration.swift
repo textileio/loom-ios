@@ -15,7 +15,7 @@ internal struct Configuration {
   }
 
   var syncToServer: Bool {
-    return countryCode == "US" && tickGenerator is ProductionTickGenerator
+    return tickGenerator is ProductionTickGenerator
   }
 
   init(
