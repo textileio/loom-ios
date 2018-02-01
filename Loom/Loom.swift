@@ -55,8 +55,9 @@ public class Loom {
   internal var userInfo = UserInfo()
   internal let notifier = Notifier()
 
-  internal var jsLoom: JSValue?
-  internal var jsRuntime: JSValue?
+  internal var jsContext: JSContext?
+  internal var jsLoom: JSManagedValue?
+  internal var jsRuntime: JSManagedValue?
 
   internal var state = State.stopped
   internal var authorizationState = AuthorizationState.unauthorized
@@ -192,7 +193,7 @@ public class Loom {
     ticks
       .map { $0.toJSON() }
       .forEach {
-        _ = jsLoom?.invokeMethod("updateWith", withArguments: [$0])
+        _ = jsLoom?.value.invokeMethod("updateWith", withArguments: [$0])
       }
 
     complete(.clear)
@@ -213,12 +214,14 @@ public class Loom {
   }
 
   private func buildJSComponents() {
-    let context = loadLoom()
+    jsContext = loadLoom()
     let persistedData: Data? = self.storage.retrieveObject(forKey: Storage.Keys.loomState)
     let stateString = persistedData != nil ? String(data: persistedData!, encoding: .utf8) : "{}"
     let args = [stateString as Any]
-    jsRuntime = context?.objectForKeyedSubscript("global").objectForKeyedSubscript("runtime")
-    jsLoom = jsRuntime?.invokeMethod("start", withArguments: args)
+    let jsRuntime = jsContext?.objectForKeyedSubscript("global").objectForKeyedSubscript("runtime")
+    let jsLoom = jsRuntime?.invokeMethod("start", withArguments: args)
+    self.jsRuntime = JSManagedValue(value: jsRuntime)
+    self.jsLoom = JSManagedValue(value: jsLoom)
     NotificationCenter.default.post(name: .jsStateAvailable, object: stateString)
   }
 

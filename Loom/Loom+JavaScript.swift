@@ -3,7 +3,7 @@ import JavaScriptCore
 internal extension Loom {
 
   internal var loomCoreVersion: String {
-    return jsRuntime?.invokeMethod("version", withArguments: []).toString() ?? "unknown"
+    return jsRuntime?.value.invokeMethod("version", withArguments: []).toString() ?? "unknown"
   }
 
   func loadLoom() -> JSContext? {
