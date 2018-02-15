@@ -19348,6 +19348,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                     _classCallCheck(this, Loom);
 
                     this.features = new Map();
+                    pubsub.clearAllSubscriptions();
                     this.gpsManager = json.gpsManager ? GPSManager_1.GPSManager.fromJSON(json.gpsManager) : new GPSManager_1.GPSManager();
                     this.wifiManager = json.wifiManager ? WiFiManager_1.WiFiManager.fromJSON(json.wifiManager) : new WiFiManager_1.WiFiManager();
                     this.wifiVisits = json.wifiVisits ? needlepoint_1.WiFi.Visits.fromJSON(json.wifiVisits) : new needlepoint_1.WiFi.Visits();
@@ -19370,15 +19371,11 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                     key: "updateWith",
                     value: function updateWith(json) {
                         var tick = Tick_1.getTickFrom(json);
-                        if (tick) {
-                            this.update(tick);
-                        }
+                        return tick ? this.update(tick) : undefined;
                     }
                 }, {
                     key: "update",
                     value: function update(tick) {
-                        var _this27 = this;
-
                         switch (tick.type) {
                             case Tick_1.TickType.silentPush:
                                 // Nothing to do
@@ -19431,15 +19428,27 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                         // Run models
                         this.models.update(this.features, this.gpsManager.association());
                         // Stream features
-                        stream_1.default(this.features, tick.timestamp, function (set) {
-                            if (_this27.streamListener) {
-                                _this27.streamListener(set);
-                            }
-                        });
+                        var featureSet = stream_1._stream(this.features, tick.timestamp);
                         // Clear features
                         this.features.clear();
                         // Save state
                         save_1.default(this);
+                        return featureSet;
+                    }
+                }, {
+                    key: "serialize",
+                    value: function serialize() {
+                        return {
+                            gpsManager: this.gpsManager,
+                            wifiManager: this.wifiManager,
+                            wifiVisits: this.wifiVisits,
+                            stateManager: this.stateManager.serialize(),
+                            systemPublisher: this.systemPublisher.serialize(),
+                            places: this.places,
+                            transitions: this.transitions,
+                            circularHistograms: this.circularHistograms.serialize(),
+                            linearHistograms: this.linearHistograms.serialize()
+                        };
                     }
                 }], [{
                     key: "version",
@@ -19681,7 +19690,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                 }, {
                     key: "generators",
                     value: function generators(key, association, input) {
-                        var _this30 = this;
+                        var _this29 = this;
 
                         return new Map([["association", function () {
                             return new Map([["id", new Feature_1.Feature(association)]]);
@@ -19692,8 +19701,8 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                          * - Derived: Proportion of counts that have occurred in the current bin
                          */
                         ["count", function () {
-                            var value = _this30.itemCount;
-                            var nearest = _this30.nearestBin(input);
+                            var value = _this29.itemCount;
+                            var nearest = _this29.nearestBin(input);
                             var proportion = nearest ? nearest.count / value : 0.0;
                             return new Map([["value", new Feature_1.Feature(value)], ["proportional", new Feature_1.Feature(proportion)], ["new", new Feature_1.Feature(value < 2)], ["familiar", new Feature_1.Feature(value >= 2 && value <= 10)], ["known", new Feature_1.Feature(value > 10)]]);
                         }],
@@ -19703,16 +19712,16 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                          * - Derived: Distance between current bin and mean bin (in units of histogram)
                          */
                         ["mean", function () {
-                            var value = _this30.mean();
+                            var value = _this29.mean();
                             if (value === undefined) {
                                 return;
                             }
                             // NOTE: We use negative distance here
-                            var distance = -_this30.shortestDistance(_this30.toRadians(input), _this30.toRadians(value));
+                            var distance = -_this29.shortestDistance(_this29.toRadians(input), _this29.toRadians(value));
                             var scaled = distance / crochet_1.CircularHistogram.Unit.radians;
                             return new Map([["value", new Feature_1.Feature(Math.round(value))],
                             // We have to convert back from radians to input units (seconds, days, hours, etc)
-                            ["distance_to", new Feature_1.Feature(_this30.fromRadians(distance))], ["scaled_distance_to", new Feature_1.Feature(scaled)], ["earlier_than", new Feature_1.Feature(scaled > 0)], ["later_than", new Feature_1.Feature(scaled < 0)]]);
+                            ["distance_to", new Feature_1.Feature(_this29.fromRadians(distance))], ["scaled_distance_to", new Feature_1.Feature(scaled)], ["earlier_than", new Feature_1.Feature(scaled > 0)], ["later_than", new Feature_1.Feature(scaled < 0)]]);
                         }],
                         /**
                          * Histogram mode.
@@ -19722,16 +19731,16 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                          *   distance divided by total spread of histogram.
                          */
                         ["mode", function () {
-                            var largest = _this30.largestBin();
+                            var largest = _this29.largestBin();
                             if (largest === undefined) {
                                 return;
                             }
                             var value = largest.center;
-                            var distance = -_this30.shortestDistance(_this30.toRadians(input), value); // Negative distance here
+                            var distance = -_this29.shortestDistance(_this29.toRadians(input), value); // Negative distance here
                             var scaled = distance / crochet_1.CircularHistogram.Unit.radians;
                             return new Map([
                             // We have to convert back from radians to input units (seconds, days, hours, etc)
-                            ["value", new Feature_1.Feature(Math.round(_this30.fromRadians(value)))], ["distance_to", new Feature_1.Feature(_this30.fromRadians(distance))], ["scaled_distance_to", new Feature_1.Feature(scaled)], ["is_earlier", new Feature_1.Feature(scaled > 0)], ["is_later", new Feature_1.Feature(scaled < 0)]]);
+                            ["value", new Feature_1.Feature(Math.round(_this29.fromRadians(value)))], ["distance_to", new Feature_1.Feature(_this29.fromRadians(distance))], ["scaled_distance_to", new Feature_1.Feature(scaled)], ["is_earlier", new Feature_1.Feature(scaled > 0)], ["is_later", new Feature_1.Feature(scaled < 0)]]);
                         }],
                         /**
                          * Input consistency score (aka resultant vector length of distribution).
@@ -19746,7 +19755,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                          */
                         ["consistency", function () {
                             // TODO: Some tests to find out if a mean resultant length of less than 0.8 warrants being 'variable'?
-                            var value = _this30.resultantLength();
+                            var value = _this29.resultantLength();
                             if (value === undefined) {
                                 return;
                             }
@@ -19762,12 +19771,12 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                          */
                         ["normality", function () {
                             // TODO: Some tests to find out if a density less than 0.2 is small enough to warrant being 'abnormal'?
-                            var largest = _this30.largestBin();
+                            var largest = _this29.largestBin();
                             if (largest === undefined) {
                                 return;
                             }
-                            var distance = _this30.shortestDistance(input, largest.center);
-                            var value = _this30.density(input) * (distance < 0 ? -1 : +1);
+                            var distance = _this29.shortestDistance(input, largest.center);
+                            var value = _this29.density(input) * (distance < 0 ? -1 : +1);
                             return new Map([["score", new Feature_1.Feature(value)], ["is_earlier", new Feature_1.Feature(distance < 0 && value < 0.2)], ["is_later", new Feature_1.Feature(distance > 0 && value < 0.2)]]);
                         }],
                         /**
@@ -19776,7 +19785,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                          * - Derived: Categorical representation of the consistency score.
                          */
                         ["seven_windows", function () {
-                            var width = _this30.modulo / 7;
+                            var width = _this29.modulo / 7;
                             var bins = [].concat(_toConsumableArray(Array(7))).map(function (a, i) {
                                 return i * width + width;
                             });
@@ -19791,7 +19800,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                                 for (var _iterator58 = bins[Symbol.iterator](), _step53; !(_iteratorNormalCompletion53 = (_step53 = _iterator58.next()).done); _iteratorNormalCompletion53 = true) {
                                     var end = _step53.value;
 
-                                    var proportion = _this30.countItems(start, end) / _this30.itemCount;
+                                    var proportion = _this29.countItems(start, end) / _this29.itemCount;
                                     if (input > start && input <= end) {
                                         value = proportion;
                                     }
@@ -19830,7 +19839,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                          * TODO: Having two of these features doesn't seem ideal. Better way to capture conditional features?
                          */
                         ["eight_windows", function () {
-                            var width = _this30.modulo / 8;
+                            var width = _this29.modulo / 8;
                             var bins = [].concat(_toConsumableArray(Array(8))).map(function (a, i) {
                                 return i * width + width;
                             });
@@ -19845,7 +19854,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                                 for (var _iterator59 = bins[Symbol.iterator](), _step54; !(_iteratorNormalCompletion54 = (_step54 = _iterator59.next()).done); _iteratorNormalCompletion54 = true) {
                                     var end = _step54.value;
 
-                                    var proportion = _this30.countItems(start, end) / _this30.itemCount;
+                                    var proportion = _this29.countItems(start, end) / _this29.itemCount;
                                     if (input > start && input <= end) {
                                         value = proportion;
                                     }
@@ -19967,7 +19976,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                 }, {
                     key: "generators",
                     value: function generators(key, association, input) {
-                        var _this32 = this;
+                        var _this31 = this;
 
                         return new Map([["association", function () {
                             return new Map([["id", new Feature_1.Feature(association)]]);
@@ -19976,12 +19985,12 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                          * Raw total count, as well as counts above and below mean.
                          */
                         ["count", function () {
-                            var value = _this32.itemCount;
-                            var mean = _this32.mean();
+                            var value = _this31.itemCount;
+                            var mean = _this31.mean();
                             if (mean === undefined) {
                                 return;
                             }
-                            var belowMean = _this32.cumulativeCount(mean);
+                            var belowMean = _this31.cumulativeCount(mean);
                             if (value < 1) {
                                 return;
                             }
@@ -19991,16 +20000,16 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                          * Statistical summmary statistics
                          */
                         ["summary", function () {
-                            var mean = _this32.mean();
-                            var median = _this32.median();
-                            var std = _this32.standardDeviation();
-                            var vari = _this32.variance();
-                            var max = _this32.max();
-                            var min = _this32.min();
+                            var mean = _this31.mean();
+                            var median = _this31.median();
+                            var std = _this31.standardDeviation();
+                            var vari = _this31.variance();
+                            var max = _this31.max();
+                            var min = _this31.min();
                             if (mean === undefined || median === undefined || std === undefined || vari === undefined || max === undefined || min === undefined) {
                                 return;
                             }
-                            var sum = mean * _this32.itemCount;
+                            var sum = mean * _this31.itemCount;
                             return new Map([["mean", new Feature_1.Feature(mean)], ["median", new Feature_1.Feature(median)], ["standard_deviation", new Feature_1.Feature(std)], ["variance", new Feature_1.Feature(vari)], ["minimum", new Feature_1.Feature(min)], ["maximum", new Feature_1.Feature(max)], ["total_sum", new Feature_1.Feature(sum)]]);
                         }],
                         /**
@@ -20008,31 +20017,31 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                          */
                         ["shape", function () {
                             var shapeMap = new Map();
-                            var limits = _this32.limits;
+                            var limits = _this31.limits;
                             var range = 0;
                             if (limits.max !== undefined && limits.min !== undefined) {
                                 range = limits.max - limits.min;
                                 // Boolean variable denoting if the std is higher than `r` times the range (i.e., diff between max and min).
                                 // std(x) > r * (max(X)-min(X))
                                 // According to a rule of the thumb, the standard deviation should be a forth of the range of the values.
-                                shapeMap.set("large_sigma", new Feature_1.Feature((_this32.standardDeviation() || 0) > range / 4));
+                                shapeMap.set("large_sigma", new Feature_1.Feature((_this31.standardDeviation() || 0) > range / 4));
                             }
-                            var mean = _this32.mean();
-                            var sigma = _this32.standardDeviation();
+                            var mean = _this31.mean();
+                            var sigma = _this31.standardDeviation();
                             if (mean !== undefined && sigma !== undefined) {
                                 var variance = Math.pow(sigma, 2);
-                                var lower = _this32.cumulativeCount(mean - 2 * sigma);
-                                var higher = _this32.itemCount - _this32.cumulativeCount(mean + 2 * sigma);
+                                var lower = _this31.cumulativeCount(mean - 2 * sigma);
+                                var higher = _this31.itemCount - _this31.cumulativeCount(mean + 2 * sigma);
                                 // Ratio (proportion) of values that are more than 2*std(x) (so 2sigma) away from the mean.
-                                shapeMap.set("two_sigma_proportion", new Feature_1.Feature((lower + higher) / _this32.itemCount));
+                                shapeMap.set("two_sigma_proportion", new Feature_1.Feature((lower + higher) / _this31.itemCount));
                                 // Boolean variable denoting if the variance of x is greater than its standard deviation.
                                 shapeMap.set("variance_greater_than_sigma", new Feature_1.Feature(variance > sigma));
                             }
                             // Boolean variable denoting if the distribution looks symmetric. This is the case if:
                             // |mean(x) - median(x)| < r * (max(x) - min(x)) where (in this case) r is 0.05, or 5%.
-                            var median = _this32.median();
-                            var min = _this32.min();
-                            var max = _this32.max();
+                            var median = _this31.median();
+                            var min = _this31.min();
+                            var max = _this31.max();
                             if (median !== undefined && mean !== undefined && min !== undefined && max !== undefined) {
                                 var diff = Math.abs(mean - median);
                                 var maxDiff = max - min;
@@ -20044,13 +20053,13 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                          * Raw distance to mean.
                          */
                         ["mean", function () {
-                            var value = _this32.mean();
+                            var value = _this31.mean();
                             if (value === undefined) {
                                 return;
                             }
                             var distance = value - input;
-                            var max = _this32.max();
-                            var min = _this32.min();
+                            var max = _this31.max();
+                            var min = _this31.min();
                             if (max === undefined || min === undefined) {
                                 return;
                             }
@@ -20068,14 +20077,14 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                          * ScaledDistance is the distance divided by the total spread of the histogram
                          */
                         ["mode", function () {
-                            var largest = _this32.largestBin();
+                            var largest = _this31.largestBin();
                             if (largest === undefined) {
                                 return;
                             }
                             var value = largest.center;
                             var distance = value - input;
-                            var max = _this32.max();
-                            var min = _this32.min();
+                            var max = _this31.max();
+                            var min = _this31.min();
                             if (max === undefined || min === undefined) {
                                 return;
                             }
@@ -20089,12 +20098,12 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                          */
                         ["normality", function () {
                             // TODO: Some tests to find out if a density less than 0.2 is small enough to warrant being 'abnormal'?
-                            var largest = _this32.largestBin();
+                            var largest = _this31.largestBin();
                             if (largest === undefined) {
                                 return;
                             }
                             var distance = largest.center - input;
-                            var value = _this32.density(input) * (distance < 0 ? -1 : +1);
+                            var value = _this31.density(input) * (distance < 0 ? -1 : +1);
                             return new Map([["score", new Feature_1.Feature(value)], ["is_shorter", new Feature_1.Feature(distance > 0 && value < 0.2)], ["is_longer", new Feature_1.Feature(distance < 0 && value < 0.2)]]);
                         }],
                         /**
@@ -20104,10 +20113,10 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                          * where `p_k` is the percentage of samples in bin `k`.
                          */
                         ["binned_entropy", function () {
-                            var value = _this32.bins.filter(function (b) {
+                            var value = _this31.bins.filter(function (b) {
                                 return b.center !== 0;
                             }).map(function (b) {
-                                var p = b.count / _this32.itemCount;
+                                var p = b.count / _this31.itemCount;
                                 return p * Math.log(p);
                             }).reduce(function (a, b) {
                                 return a + b;
@@ -20362,35 +20371,35 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                     _classCallCheck(this, CyclesManager);
 
                     // Subscribe to external merges and removals
-                    var _this35 = _possibleConstructorReturn(this, (CyclesManager.__proto__ || Object.getPrototypeOf(CyclesManager)).call(this, cycles, working));
+                    var _this34 = _possibleConstructorReturn(this, (CyclesManager.__proto__ || Object.getPrototypeOf(CyclesManager)).call(this, cycles, working));
 
                     pubsub.subscribe(HistogramManager_1.Topic.placesMerge, function (topic, data) {
-                        _this35.merge(data.updated, data.removed);
+                        _this34.merge(data.updated, data.removed);
                     });
                     pubsub.subscribe(HistogramManager_1.Topic.placesRemove, function (topic, data) {
-                        _this35.remove(data);
+                        _this34.remove(data);
                     });
                     // Subscribe to gps trip summaries
                     // TODO: Are we concerned with wifi trips?
                     pubsub.subscribe(HistogramManager_1.Topic.tripsSummary, function (topic, data) {
                         var summary = data;
-                        _this35.add(summary.from, summary.to, summary.start, summary.end);
+                        _this34.add(summary.from, summary.to, summary.start, summary.end);
                         // Generate features
-                        _this35.generate("cycles", summary.to, 0);
+                        _this34.generate("cycles", summary.to, 0);
                     });
                     // Subscribe to place touches
                     pubsub.subscribe(HistogramManager_1.Topic.placesTouch, function (topic, data) {
-                        _this35.generate("cycles", data.association, data.duration);
+                        _this34.generate("cycles", data.association, data.duration);
                     });
                     // Subscribe to trip touches
                     pubsub.subscribe(HistogramManager_1.Topic.tripsTouch, function (topic, data) {
-                        _this35.generate("cycles", data.association, -1);
+                        _this34.generate("cycles", data.association, -1);
                     });
                     // Subscribe to home model output
                     pubsub.subscribe("features.models.home.association", function (topic, data) {
-                        _this35.setInitialAssociation(data.value.toString());
+                        _this34.setInitialAssociation(data.value.toString());
                     });
-                    return _this35;
+                    return _this34;
                 }
 
                 _createClass(CyclesManager, [{
@@ -20406,12 +20415,12 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                 }, {
                     key: "generators",
                     value: function generators(key, association, input) {
-                        var _this36 = this;
+                        var _this35 = this;
 
                         return new Map([["association", function () {
                             return new Map([["id", new Feature_1.Feature(association)]]);
                         }], ["stops_left", function () {
-                            var connects = [].concat.apply([], _get(CyclesManager.prototype.__proto__ || Object.getPrototypeOf(CyclesManager.prototype), "getCurrentCycles", _this36).call(_this36).map(function (cycle) {
+                            var connects = [].concat.apply([], _get(CyclesManager.prototype.__proto__ || Object.getPrototypeOf(CyclesManager.prototype), "getCurrentCycles", _this35).call(_this35).map(function (cycle) {
                                 return cycle.stopsLeft(association);
                             })).filter(function (c) {
                                 return c !== undefined;
@@ -20425,7 +20434,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                             var value = Math.round(sum / connects.length);
                             return new Map([["mean", new Feature_1.Feature(value)]]);
                         }], ["time_left", function () {
-                            var connects = [].concat.apply([], _get(CyclesManager.prototype.__proto__ || Object.getPrototypeOf(CyclesManager.prototype), "getCurrentCycles", _this36).call(_this36).map(function (cycle) {
+                            var connects = [].concat.apply([], _get(CyclesManager.prototype.__proto__ || Object.getPrototypeOf(CyclesManager.prototype), "getCurrentCycles", _this35).call(_this35).map(function (cycle) {
                                 return cycle.timeAfter(association);
                             })).filter(function (c) {
                                 return c !== undefined;
@@ -20480,7 +20489,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
             var HistogramManager = function () {
                 function HistogramManager(histograms, configs) {
-                    var _this37 = this;
+                    var _this36 = this;
 
                     _classCallCheck(this, HistogramManager);
 
@@ -20490,7 +20499,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
                     var _loop4 = function _loop4(key, config) {
                         pubsub.subscribe(config.addOrCreateOn, function (topic, data) {
-                            _this37.add(key, data, config);
+                            _this36.add(key, data, config);
                         });
                         var _iteratorNormalCompletion63 = true;
                         var _didIteratorError63 = false;
@@ -20505,7 +20514,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                                     if (!value) {
                                         return;
                                     }
-                                    var keySet = _this37.histograms.get(key);
+                                    var keySet = _this36.histograms.get(key);
                                     if (!keySet) {
                                         return;
                                     }
@@ -20514,7 +20523,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                                         return;
                                     }
                                     histogram.instance.generate(key, data.association, value.value);
-                                    _this37.generate(key, data.association, value.value);
+                                    _this36.generate(key, data.association, value.value);
                                 });
                             }
                         } catch (err) {
@@ -20570,10 +20579,10 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                         var _iteratorError59 = undefined;
 
                         try {
-                            for (var _iterator64 = _this37.histograms.keys()[Symbol.iterator](), _step59; !(_iteratorNormalCompletion59 = (_step59 = _iterator64.next()).done); _iteratorNormalCompletion59 = true) {
+                            for (var _iterator64 = _this36.histograms.keys()[Symbol.iterator](), _step59; !(_iteratorNormalCompletion59 = (_step59 = _iterator64.next()).done); _iteratorNormalCompletion59 = true) {
                                 var key = _step59.value;
 
-                                _this37.merge(key, data.updated, data.removed);
+                                _this36.merge(key, data.updated, data.removed);
                             }
                         } catch (err) {
                             _didIteratorError59 = true;
@@ -20596,10 +20605,10 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                         var _iteratorError60 = undefined;
 
                         try {
-                            for (var _iterator65 = _this37.histograms.keys()[Symbol.iterator](), _step60; !(_iteratorNormalCompletion60 = (_step60 = _iterator65.next()).done); _iteratorNormalCompletion60 = true) {
+                            for (var _iterator65 = _this36.histograms.keys()[Symbol.iterator](), _step60; !(_iteratorNormalCompletion60 = (_step60 = _iterator65.next()).done); _iteratorNormalCompletion60 = true) {
                                 var key = _step60.value;
 
-                                _this37.remove(key, data);
+                                _this36.remove(key, data);
                             }
                         } catch (err) {
                             _didIteratorError60 = true;
@@ -20622,10 +20631,10 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                         var _iteratorError61 = undefined;
 
                         try {
-                            for (var _iterator66 = _this37.histograms.keys()[Symbol.iterator](), _step61; !(_iteratorNormalCompletion61 = (_step61 = _iterator66.next()).done); _iteratorNormalCompletion61 = true) {
+                            for (var _iterator66 = _this36.histograms.keys()[Symbol.iterator](), _step61; !(_iteratorNormalCompletion61 = (_step61 = _iterator66.next()).done); _iteratorNormalCompletion61 = true) {
                                 var key = _step61.value;
 
-                                _this37.merge(key, data.updated, data.removed);
+                                _this36.merge(key, data.updated, data.removed);
                             }
                         } catch (err) {
                             _didIteratorError61 = true;
@@ -20648,10 +20657,10 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                         var _iteratorError62 = undefined;
 
                         try {
-                            for (var _iterator67 = _this37.histograms.keys()[Symbol.iterator](), _step62; !(_iteratorNormalCompletion62 = (_step62 = _iterator67.next()).done); _iteratorNormalCompletion62 = true) {
+                            for (var _iterator67 = _this36.histograms.keys()[Symbol.iterator](), _step62; !(_iteratorNormalCompletion62 = (_step62 = _iterator67.next()).done); _iteratorNormalCompletion62 = true) {
                                 var key = _step62.value;
 
-                                _this37.remove(key, data);
+                                _this36.remove(key, data);
                             }
                         } catch (err) {
                             _didIteratorError62 = true;
@@ -21045,7 +21054,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                 _createClass(LinearHistograms, [{
                     key: "generators",
                     value: function generators(key, association, input) {
-                        var _this39 = this;
+                        var _this38 = this;
 
                         // Here you have access to all the linear hists, so could return something like rank dwell_durations
                         // by looking at the key for dwell_durations
@@ -21056,7 +21065,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                          * Calculates the index of the current ordered sum (x axis) relative to all other ordered sums
                          */
                         ["ordered_sum", function () {
-                            var keySet = _this39.histograms.get(key);
+                            var keySet = _this38.histograms.get(key);
                             if (!keySet) {
                                 return;
                             }
@@ -21156,28 +21165,28 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                     _classCallCheck(this, TagsManager);
 
                     // Subscribe to external merges and removals
-                    var _this40 = _possibleConstructorReturn(this, (TagsManager.__proto__ || Object.getPrototypeOf(TagsManager)).call(this, tags));
+                    var _this39 = _possibleConstructorReturn(this, (TagsManager.__proto__ || Object.getPrototypeOf(TagsManager)).call(this, tags));
 
                     pubsub.subscribe(HistogramManager_1.Topic.placesMerge, function (topic, data) {
-                        _this40.merge(data.updated, data.removed);
+                        _this39.merge(data.updated, data.removed);
                     });
                     pubsub.subscribe(HistogramManager_1.Topic.placesRemove, function (topic, data) {
-                        _this40.remove(data);
+                        _this39.remove(data);
                     });
                     // Subscribe to home model output
                     pubsub.subscribe("features.models.home.association", function (topic, data) {
-                        _this40.add(data.value, data.created, true, "home");
-                        _this40.generate("tags", data.value, "place");
+                        _this39.add(data.value, data.created, true, "home");
+                        _this39.generate("tags", data.value, "place");
                     });
                     // Subscribe to place touches
                     pubsub.subscribe(HistogramManager_1.Topic.placesTouch, function (topic, data) {
-                        _this40.generate("tags", data.association, "place");
+                        _this39.generate("tags", data.association, "place");
                     });
                     // Subscribe to trip touches
                     pubsub.subscribe(HistogramManager_1.Topic.tripsTouch, function (topic, data) {
-                        _this40.generate("tags", data.association, "trip");
+                        _this39.generate("tags", data.association, "trip");
                     });
-                    return _this40;
+                    return _this39;
                 }
 
                 _createClass(TagsManager, [{
@@ -21195,24 +21204,24 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                 }, {
                     key: "generators",
                     value: function generators(key, association, input) {
-                        var _this41 = this;
+                        var _this40 = this;
 
                         return new Map([["association", function () {
                             return new Map([["id", new Feature_1.Feature(association)]]);
                         }], ["at", function () {
                             if (input === "place") {
-                                var homeTag = _get(TagsManager.prototype.__proto__ || Object.getPrototypeOf(TagsManager.prototype), "exists", _this41).call(_this41, "home");
+                                var homeTag = _get(TagsManager.prototype.__proto__ || Object.getPrototypeOf(TagsManager.prototype), "exists", _this40).call(_this40, "home");
                                 if (homeTag) {
-                                    var value = _get(TagsManager.prototype.__proto__ || Object.getPrototypeOf(TagsManager.prototype), "exists", _this41).call(_this41, "home", association);
+                                    var value = _get(TagsManager.prototype.__proto__ || Object.getPrototypeOf(TagsManager.prototype), "exists", _this40).call(_this40, "home", association);
                                     return new Map([["home", new Feature_1.Feature(value)]]);
                                 }
                             }
                             return;
                         }], ["departed", function () {
                             if (input === "trip") {
-                                var homeTag = _get(TagsManager.prototype.__proto__ || Object.getPrototypeOf(TagsManager.prototype), "exists", _this41).call(_this41, "home");
+                                var homeTag = _get(TagsManager.prototype.__proto__ || Object.getPrototypeOf(TagsManager.prototype), "exists", _this40).call(_this40, "home");
                                 if (homeTag) {
-                                    var value = _get(TagsManager.prototype.__proto__ || Object.getPrototypeOf(TagsManager.prototype), "exists", _this41).call(_this41, "home", association);
+                                    var value = _get(TagsManager.prototype.__proto__ || Object.getPrototypeOf(TagsManager.prototype), "exists", _this40).call(_this40, "home", association);
                                     return new Map([["home", new Feature_1.Feature(value)]]);
                                 }
                             }
@@ -21259,13 +21268,13 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                     _classCallCheck(this, TransitionsManager);
 
                     // Subscribe to external merges and removals
-                    var _this42 = _possibleConstructorReturn(this, (TransitionsManager.__proto__ || Object.getPrototypeOf(TransitionsManager)).call(this, transitions));
+                    var _this41 = _possibleConstructorReturn(this, (TransitionsManager.__proto__ || Object.getPrototypeOf(TransitionsManager)).call(this, transitions));
 
                     pubsub.subscribe(HistogramManager_1.Topic.placesMerge, function (topic, data) {
-                        _this42.merge(data.updated, data.removed);
+                        _this41.merge(data.updated, data.removed);
                     });
                     pubsub.subscribe(HistogramManager_1.Topic.placesRemove, function (topic, data) {
-                        _this42.remove(data);
+                        _this41.remove(data);
                     });
                     // Subscribe to gps trip summaries
                     // TODO: Are we concered with wifi trips?
@@ -21273,17 +21282,17 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                         var summary = data;
                         var value = summary.fromDwell ? summary.fromDwell.duration / 1000 : 0;
                         var between = summary.duration / 1000;
-                        _this42.add(summary.from, summary.to, value, between, summary.end);
+                        _this41.add(summary.from, summary.to, value, between, summary.end);
                     });
                     // Subscribe to place touches
                     pubsub.subscribe(HistogramManager_1.Topic.placesTouch, function (topic, data) {
-                        _this42.generate("trips", data.association, data.duration);
+                        _this41.generate("trips", data.association, data.duration);
                     });
                     // Subscribe to trip touches
                     pubsub.subscribe(HistogramManager_1.Topic.tripsTouch, function (topic, data) {
-                        _this42.generate("trips", data.association, data.duration);
+                        _this41.generate("trips", data.association, data.duration);
                     });
-                    return _this42;
+                    return _this41;
                 }
 
                 _createClass(TransitionsManager, [{
@@ -21301,7 +21310,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                 }, {
                     key: "generators",
                     value: function generators(key, association, input) {
-                        var _this43 = this;
+                        var _this42 = this;
 
                         // We may want to tweak this, but for now:
                         // - if association is a full transition id, then a new transition was added
@@ -21309,21 +21318,21 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                         return new Map([["association", function () {
                             return new Map([["id", new Feature_1.Feature(association)]]);
                         }], ["inbound", function () {
-                            var value = _get(TransitionsManager.prototype.__proto__ || Object.getPrototypeOf(TransitionsManager.prototype), "rankInboundPercentileForPlaceId", _this43).call(_this43, association);
-                            var normalized = _get(TransitionsManager.prototype.__proto__ || Object.getPrototypeOf(TransitionsManager.prototype), "rankInboundPercentileForPlaceId", _this43).call(_this43, association, 20);
+                            var value = _get(TransitionsManager.prototype.__proto__ || Object.getPrototypeOf(TransitionsManager.prototype), "rankInboundPercentileForPlaceId", _this42).call(_this42, association);
+                            var normalized = _get(TransitionsManager.prototype.__proto__ || Object.getPrototypeOf(TransitionsManager.prototype), "rankInboundPercentileForPlaceId", _this42).call(_this42, association, 20);
                             if (value === undefined || normalized === undefined) {
                                 return;
                             }
                             return new Map([["rank", new Feature_1.Feature(value)], ["normalized", new Feature_1.Feature(normalized)]]);
                         }], ["outbound", function () {
-                            var value = _get(TransitionsManager.prototype.__proto__ || Object.getPrototypeOf(TransitionsManager.prototype), "rankOutboundPercentileForPlaceId", _this43).call(_this43, association);
-                            var normalized = _get(TransitionsManager.prototype.__proto__ || Object.getPrototypeOf(TransitionsManager.prototype), "rankOutboundPercentileForPlaceId", _this43).call(_this43, association, 20);
+                            var value = _get(TransitionsManager.prototype.__proto__ || Object.getPrototypeOf(TransitionsManager.prototype), "rankOutboundPercentileForPlaceId", _this42).call(_this42, association);
+                            var normalized = _get(TransitionsManager.prototype.__proto__ || Object.getPrototypeOf(TransitionsManager.prototype), "rankOutboundPercentileForPlaceId", _this42).call(_this42, association, 20);
                             if (value === undefined || normalized === undefined) {
                                 return;
                             }
                             return new Map([["rank", new Feature_1.Feature(value)], ["normalized", new Feature_1.Feature(normalized)]]);
                         }], ["centrality", function () {
-                            var value = _get(TransitionsManager.prototype.__proto__ || Object.getPrototypeOf(TransitionsManager.prototype), "centralityMetrics", _this43).call(_this43).get(association);
+                            var value = _get(TransitionsManager.prototype.__proto__ || Object.getPrototypeOf(TransitionsManager.prototype), "centralityMetrics", _this42).call(_this42).get(association);
                             if (value === undefined) {
                                 return;
                             }
@@ -21606,14 +21615,14 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                 }, {
                     key: "generators",
                     value: function generators() {
-                        var _this44 = this;
+                        var _this43 = this;
 
                         var baseMap = new Map();
                         var tick = this.tick;
                         if (tick) {
                             baseMap.set("sdk", function () {
                                 var sdkMap = new Map([["loom_ios_version", new Feature_1.Feature(tick.sdkVersion || "unknown")], ["loom_core_version", new Feature_1.Feature(Loom_1.default.version())]]);
-                                var initDate = _this44.initDate;
+                                var initDate = _this43.initDate;
                                 if (initDate) {
                                     var interval = luxon_1.DateTime.fromISO(tick.timestamp).diff(luxon_1.DateTime.fromISO(initDate)).as("seconds");
                                     sdkMap.set("timestamp", new Feature_1.Feature(initDate || "unknown"));
@@ -22046,29 +22055,18 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
             function _save(loom) {
                 var pretty = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : false;
 
+                if (typeof __save !== "function") {
+                    return;
+                }
                 var state = void 0;
                 try {
-                    state = JSON.stringify({
-                        gpsManager: loom.gpsManager,
-                        wifiManager: loom.wifiManager,
-                        wifiVisits: loom.wifiVisits,
-                        stateManager: loom.stateManager.serialize(),
-                        systemPublisher: loom.systemPublisher.serialize(),
-                        places: loom.places,
-                        transitions: loom.transitions,
-                        circularHistograms: loom.circularHistograms.serialize(),
-                        linearHistograms: loom.linearHistograms.serialize()
-                    }, undefined, pretty ? 4 : 0);
+                    state = JSON.stringify(loom.serialize(), undefined, pretty ? 4 : 0);
                 } catch (error) {
                     rug.log(error);
                 }
-                if (!state) {
-                    return;
-                }
-                if (typeof __save === "function") {
+                if (state) {
                     __save(state);
                 }
-                return state;
             }
             exports.default = _save;
         }, { "@textile/rug": 21 }], 86: [function (require, module, exports) {
@@ -22076,7 +22074,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
             Object.defineProperty(exports, "__esModule", { value: true });
             var rug = require("@textile/rug");
-            function _stream(features, timestamp, callback) {
+            function _stream(features, timestamp) {
                 var set = {};
                 var _iteratorNormalCompletion76 = true;
                 var _didIteratorError76 = false;
@@ -22143,20 +22141,19 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                 }
 
                 var result = { timestamp: timestamp, features: set };
-                var payload = void 0;
-                try {
-                    payload = JSON.stringify(result);
-                } catch (error) {
-                    rug.log(error);
-                }
-                if (!payload) {
-                    return;
-                }
                 if (typeof __stream === "function") {
-                    __stream(payload);
+                    var payload = void 0;
+                    try {
+                        payload = JSON.stringify(result);
+                    } catch (error) {
+                        rug.log(error);
+                    }
+                    if (payload) {
+                        __stream(payload);
+                    }
                 }
-                callback(result);
+                return result;
             }
-            exports.default = _stream;
+            exports._stream = _stream;
         }, { "@textile/rug": 21 }] }, {}, [1])(1);
 });

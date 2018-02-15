@@ -7670,7 +7670,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
 
           _classCallCheck(this, Loom);
 
-          this.features = new Map(), this.gpsManager = e.gpsManager ? GPSManager_1.GPSManager.fromJSON(e.gpsManager) : new GPSManager_1.GPSManager(), this.wifiManager = e.wifiManager ? WiFiManager_1.WiFiManager.fromJSON(e.wifiManager) : new WiFiManager_1.WiFiManager(), this.wifiVisits = e.wifiVisits ? needlepoint_1.WiFi.Visits.fromJSON(e.wifiVisits) : new needlepoint_1.WiFi.Visits(), this.stateManager = e.stateManager ? StateManager_1.StateManager.fromJSON(e.stateManager) : new StateManager_1.StateManager(), this.systemPublisher = e.systemPublisher ? SystemPublisher_1.SystemPublisher.fromJSON(e.systemPublisher) : new SystemPublisher_1.SystemPublisher(), this.places = e.places ? places_1.Places.Manager.fromJSON(e.places) : new places_1.Places.Manager([]), this.transitions = e.transitions ? TransitionsManager_1.TransitionsManager.fromJSON(e.transitions) : new TransitionsManager_1.TransitionsManager([]), this.tags = e.tags ? TagsManager_1.TagsManager.fromJSON(e.tags) : new TagsManager_1.TagsManager([]), this.cycles = e.cycles ? CyclesManager_1.CyclesManager.fromJSON(e.cycles) : new CyclesManager_1.CyclesManager([]), this.circularHistograms = e.circularHistograms ? CircularHistograms_1.CircularHistograms.fromJSON(e.circularHistograms) : new CircularHistograms_1.CircularHistograms(new Map()), this.linearHistograms = e.linearHistograms ? LinearHistograms_1.LinearHistograms.fromJSON(e.linearHistograms) : new LinearHistograms_1.LinearHistograms(new Map()), this.models = new ModelManager_1.ModelManager(), pubsub.subscribe("features", function (e, a) {
+          this.features = new Map(), pubsub.clearAllSubscriptions(), this.gpsManager = e.gpsManager ? GPSManager_1.GPSManager.fromJSON(e.gpsManager) : new GPSManager_1.GPSManager(), this.wifiManager = e.wifiManager ? WiFiManager_1.WiFiManager.fromJSON(e.wifiManager) : new WiFiManager_1.WiFiManager(), this.wifiVisits = e.wifiVisits ? needlepoint_1.WiFi.Visits.fromJSON(e.wifiVisits) : new needlepoint_1.WiFi.Visits(), this.stateManager = e.stateManager ? StateManager_1.StateManager.fromJSON(e.stateManager) : new StateManager_1.StateManager(), this.systemPublisher = e.systemPublisher ? SystemPublisher_1.SystemPublisher.fromJSON(e.systemPublisher) : new SystemPublisher_1.SystemPublisher(), this.places = e.places ? places_1.Places.Manager.fromJSON(e.places) : new places_1.Places.Manager([]), this.transitions = e.transitions ? TransitionsManager_1.TransitionsManager.fromJSON(e.transitions) : new TransitionsManager_1.TransitionsManager([]), this.tags = e.tags ? TagsManager_1.TagsManager.fromJSON(e.tags) : new TagsManager_1.TagsManager([]), this.cycles = e.cycles ? CyclesManager_1.CyclesManager.fromJSON(e.cycles) : new CyclesManager_1.CyclesManager([]), this.circularHistograms = e.circularHistograms ? CircularHistograms_1.CircularHistograms.fromJSON(e.circularHistograms) : new CircularHistograms_1.CircularHistograms(new Map()), this.linearHistograms = e.linearHistograms ? LinearHistograms_1.LinearHistograms.fromJSON(e.linearHistograms) : new LinearHistograms_1.LinearHistograms(new Map()), this.models = new ModelManager_1.ModelManager(), pubsub.subscribe("features", function (e, a) {
             var s = e.split(".").slice(1).join(".");_this22.features.set(s, a);
           });
         }
@@ -7678,13 +7678,11 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
         _createClass(Loom, [{
           key: "updateWith",
           value: function updateWith(e) {
-            var a = Tick_1.getTickFrom(e);a && this.update(a);
+            var a = Tick_1.getTickFrom(e);return a ? this.update(a) : void 0;
           }
         }, {
           key: "update",
           value: function update(e) {
-            var _this23 = this;
-
             switch (e.type) {case Tick_1.TickType.silentPush:
                 break;case Tick_1.TickType.gpsVisit:
                 if (e.gpsVisit) {
@@ -7693,9 +7691,12 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                 e.gpsRoute && this.gpsManager.updateTrip(e.gpsRoute, e.activityRecords);break;case Tick_1.TickType.customEvent:
                 e.customEvent && EventManager_1.EventManager.publish(e.customEvent);}var a = this.wifiVisits.update(e.wifiRecord);switch (a && this.wifiManager.add(a, a.bssid), e.batteryState.state) {case Tick_1.UIBatteryState.full:case Tick_1.UIBatteryState.charging:
                 this.stateManager.update("charging", !0, e.batteryState.timestamp);break;case Tick_1.UIBatteryState.unplugged:case Tick_1.UIBatteryState.unknown:
-                this.stateManager.update("charging", !1, e.batteryState.timestamp);}this.systemPublisher.publishCurrent(e), this.stateManager.generate("states"), this.gpsManager.publishCurrent(e.timestamp), this.wifiManager.publishCurrent(e.timestamp), this.models.update(this.features, this.gpsManager.association()), stream_1.default(this.features, e.timestamp, function (e) {
-              _this23.streamListener && _this23.streamListener(e);
-            }), this.features.clear(), save_1.default(this);
+                this.stateManager.update("charging", !1, e.batteryState.timestamp);}this.systemPublisher.publishCurrent(e), this.stateManager.generate("states"), this.gpsManager.publishCurrent(e.timestamp), this.wifiManager.publishCurrent(e.timestamp), this.models.update(this.features, this.gpsManager.association());var s = stream_1._stream(this.features, e.timestamp);return this.features.clear(), save_1.default(this), s;
+          }
+        }, {
+          key: "serialize",
+          value: function serialize() {
+            return { gpsManager: this.gpsManager, wifiManager: this.wifiManager, wifiVisits: this.wifiVisits, stateManager: this.stateManager.serialize(), systemPublisher: this.systemPublisher.serialize(), places: this.places, transitions: this.transitions, circularHistograms: this.circularHistograms.serialize(), linearHistograms: this.linearHistograms.serialize() };
           }
         }], [{
           key: "version",
@@ -7901,28 +7902,28 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
         }, {
           key: "generators",
           value: function generators(e, t, r) {
-            var _this26 = this;
+            var _this25 = this;
 
             return new Map([["association", function () {
               return new Map([["id", new Feature_1.Feature(t)]]);
             }], ["count", function () {
-              var e = _this26.itemCount,
-                  t = _this26.nearestBin(r),
+              var e = _this25.itemCount,
+                  t = _this25.nearestBin(r),
                   a = t ? t.count / e : 0;return new Map([["value", new Feature_1.Feature(e)], ["proportional", new Feature_1.Feature(a)], ["new", new Feature_1.Feature(e < 2)], ["familiar", new Feature_1.Feature(e >= 2 && e <= 10)], ["known", new Feature_1.Feature(e > 10)]]);
             }], ["mean", function () {
-              var e = _this26.mean();if (void 0 === e) return;var t = -_this26.shortestDistance(_this26.toRadians(r), _this26.toRadians(e)),
-                  a = t / crochet_1.CircularHistogram.Unit.radians;return new Map([["value", new Feature_1.Feature(Math.round(e))], ["distance_to", new Feature_1.Feature(_this26.fromRadians(t))], ["scaled_distance_to", new Feature_1.Feature(a)], ["earlier_than", new Feature_1.Feature(a > 0)], ["later_than", new Feature_1.Feature(a < 0)]]);
+              var e = _this25.mean();if (void 0 === e) return;var t = -_this25.shortestDistance(_this25.toRadians(r), _this25.toRadians(e)),
+                  a = t / crochet_1.CircularHistogram.Unit.radians;return new Map([["value", new Feature_1.Feature(Math.round(e))], ["distance_to", new Feature_1.Feature(_this25.fromRadians(t))], ["scaled_distance_to", new Feature_1.Feature(a)], ["earlier_than", new Feature_1.Feature(a > 0)], ["later_than", new Feature_1.Feature(a < 0)]]);
             }], ["mode", function () {
-              var e = _this26.largestBin();if (void 0 === e) return;var t = e.center,
-                  a = -_this26.shortestDistance(_this26.toRadians(r), t),
-                  s = a / crochet_1.CircularHistogram.Unit.radians;return new Map([["value", new Feature_1.Feature(Math.round(_this26.fromRadians(t)))], ["distance_to", new Feature_1.Feature(_this26.fromRadians(a))], ["scaled_distance_to", new Feature_1.Feature(s)], ["is_earlier", new Feature_1.Feature(s > 0)], ["is_later", new Feature_1.Feature(s < 0)]]);
+              var e = _this25.largestBin();if (void 0 === e) return;var t = e.center,
+                  a = -_this25.shortestDistance(_this25.toRadians(r), t),
+                  s = a / crochet_1.CircularHistogram.Unit.radians;return new Map([["value", new Feature_1.Feature(Math.round(_this25.fromRadians(t)))], ["distance_to", new Feature_1.Feature(_this25.fromRadians(a))], ["scaled_distance_to", new Feature_1.Feature(s)], ["is_earlier", new Feature_1.Feature(s > 0)], ["is_later", new Feature_1.Feature(s < 0)]]);
             }], ["consistency", function () {
-              var e = _this26.resultantLength();if (void 0 !== e) return new Map([["score", new Feature_1.Feature(e)], ["is_singular", new Feature_1.Feature(e > 1 - 1e-6)], ["is_consistent", new Feature_1.Feature(e >= .8)], ["is_variable", new Feature_1.Feature(e < .8)]]);
+              var e = _this25.resultantLength();if (void 0 !== e) return new Map([["score", new Feature_1.Feature(e)], ["is_singular", new Feature_1.Feature(e > 1 - 1e-6)], ["is_consistent", new Feature_1.Feature(e >= .8)], ["is_variable", new Feature_1.Feature(e < .8)]]);
             }], ["normality", function () {
-              var e = _this26.largestBin();if (void 0 === e) return;var t = _this26.shortestDistance(r, e.center),
-                  a = _this26.density(r) * (t < 0 ? -1 : 1);return new Map([["score", new Feature_1.Feature(a)], ["is_earlier", new Feature_1.Feature(t < 0 && a < .2)], ["is_later", new Feature_1.Feature(t > 0 && a < .2)]]);
+              var e = _this25.largestBin();if (void 0 === e) return;var t = _this25.shortestDistance(r, e.center),
+                  a = _this25.density(r) * (t < 0 ? -1 : 1);return new Map([["score", new Feature_1.Feature(a)], ["is_earlier", new Feature_1.Feature(t < 0 && a < .2)], ["is_later", new Feature_1.Feature(t > 0 && a < .2)]]);
             }], ["seven_windows", function () {
-              var e = _this26.modulo / 7,
+              var e = _this25.modulo / 7,
                   t = [].concat(_toConsumableArray(Array(7))).map(function (t, r) {
                 return r * e + e;
               });var a = void 0,
@@ -7933,7 +7934,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
               try {
                 for (var _iterator53 = t[Symbol.iterator](), _step53; !(_iteratorNormalCompletion53 = (_step53 = _iterator53.next()).done); _iteratorNormalCompletion53 = true) {
                   var _e21 = _step53.value;
-                  var _t29 = _this26.countItems(s, _e21) / _this26.itemCount;r > s && r <= _e21 && (a = _t29), n.push(_t29), s = _e21;
+                  var _t29 = _this25.countItems(s, _e21) / _this25.itemCount;r > s && r <= _e21 && (a = _t29), n.push(_t29), s = _e21;
                 }
               } catch (err) {
                 _didIteratorError53 = true;
@@ -7955,7 +7956,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
                 o.set(i[t], new Feature_1.Feature(e));
               }), o;
             }], ["eight_windows", function () {
-              var e = _this26.modulo / 8,
+              var e = _this25.modulo / 8,
                   t = [].concat(_toConsumableArray(Array(8))).map(function (t, r) {
                 return r * e + e;
               });var a = void 0,
@@ -7966,7 +7967,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
               try {
                 for (var _iterator54 = t[Symbol.iterator](), _step54; !(_iteratorNormalCompletion54 = (_step54 = _iterator54.next()).done); _iteratorNormalCompletion54 = true) {
                   var _e22 = _step54.value;
-                  var _t30 = _this26.countItems(s, _e22) / _this26.itemCount;r > s && r <= _e22 && (a = _t30), n.push(_t30), s = _e22;
+                  var _t30 = _this25.countItems(s, _e22) / _this25.itemCount;r > s && r <= _e22 && (a = _t30), n.push(_t30), s = _e22;
                 }
               } catch (err) {
                 _didIteratorError54 = true;
@@ -8046,54 +8047,54 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
         }, {
           key: "generators",
           value: function generators(e, t, a) {
-            var _this28 = this;
+            var _this27 = this;
 
             return new Map([["association", function () {
               return new Map([["id", new Feature_1.Feature(t)]]);
             }], ["count", function () {
-              var e = _this28.itemCount,
-                  t = _this28.mean();if (void 0 === t) return;var a = _this28.cumulativeCount(t);return e < 1 ? void 0 : new Map([["total", new Feature_1.Feature(e)], ["above_mean", new Feature_1.Feature(e - a)], ["below_mean", new Feature_1.Feature(a)]]);
+              var e = _this27.itemCount,
+                  t = _this27.mean();if (void 0 === t) return;var a = _this27.cumulativeCount(t);return e < 1 ? void 0 : new Map([["total", new Feature_1.Feature(e)], ["above_mean", new Feature_1.Feature(e - a)], ["below_mean", new Feature_1.Feature(a)]]);
             }], ["summary", function () {
-              var e = _this28.mean(),
-                  t = _this28.median(),
-                  a = _this28.standardDeviation(),
-                  r = _this28.variance(),
-                  n = _this28.max(),
-                  i = _this28.min();if (void 0 === e || void 0 === t || void 0 === a || void 0 === r || void 0 === n || void 0 === i) return;var s = e * _this28.itemCount;return new Map([["mean", new Feature_1.Feature(e)], ["median", new Feature_1.Feature(t)], ["standard_deviation", new Feature_1.Feature(a)], ["variance", new Feature_1.Feature(r)], ["minimum", new Feature_1.Feature(i)], ["maximum", new Feature_1.Feature(n)], ["total_sum", new Feature_1.Feature(s)]]);
+              var e = _this27.mean(),
+                  t = _this27.median(),
+                  a = _this27.standardDeviation(),
+                  r = _this27.variance(),
+                  n = _this27.max(),
+                  i = _this27.min();if (void 0 === e || void 0 === t || void 0 === a || void 0 === r || void 0 === n || void 0 === i) return;var s = e * _this27.itemCount;return new Map([["mean", new Feature_1.Feature(e)], ["median", new Feature_1.Feature(t)], ["standard_deviation", new Feature_1.Feature(a)], ["variance", new Feature_1.Feature(r)], ["minimum", new Feature_1.Feature(i)], ["maximum", new Feature_1.Feature(n)], ["total_sum", new Feature_1.Feature(s)]]);
             }], ["shape", function () {
               var e = new Map(),
-                  t = _this28.limits;var a = 0;void 0 !== t.max && void 0 !== t.min && (a = t.max - t.min, e.set("large_sigma", new Feature_1.Feature((_this28.standardDeviation() || 0) > a / 4)));var r = _this28.mean(),
-                  n = _this28.standardDeviation();if (void 0 !== r && void 0 !== n) {
+                  t = _this27.limits;var a = 0;void 0 !== t.max && void 0 !== t.min && (a = t.max - t.min, e.set("large_sigma", new Feature_1.Feature((_this27.standardDeviation() || 0) > a / 4)));var r = _this27.mean(),
+                  n = _this27.standardDeviation();if (void 0 !== r && void 0 !== n) {
                 var _t31 = Math.pow(n, 2),
-                    _a8 = _this28.cumulativeCount(r - 2 * n),
-                    _i6 = _this28.itemCount - _this28.cumulativeCount(r + 2 * n);e.set("two_sigma_proportion", new Feature_1.Feature((_a8 + _i6) / _this28.itemCount)), e.set("variance_greater_than_sigma", new Feature_1.Feature(_t31 > n));
-              }var i = _this28.median(),
-                  s = _this28.min(),
-                  u = _this28.max();if (void 0 !== i && void 0 !== r && void 0 !== s && void 0 !== u) {
+                    _a8 = _this27.cumulativeCount(r - 2 * n),
+                    _i6 = _this27.itemCount - _this27.cumulativeCount(r + 2 * n);e.set("two_sigma_proportion", new Feature_1.Feature((_a8 + _i6) / _this27.itemCount)), e.set("variance_greater_than_sigma", new Feature_1.Feature(_t31 > n));
+              }var i = _this27.median(),
+                  s = _this27.min(),
+                  u = _this27.max();if (void 0 !== i && void 0 !== r && void 0 !== s && void 0 !== u) {
                 var _t32 = Math.abs(r - i),
                     _a9 = u - s;e.set("is_symmetric_looking", new Feature_1.Feature(_t32 < .05 * _a9));
               }return e;
             }], ["mean", function () {
-              var e = _this28.mean();if (void 0 === e) return;var t = e - a,
-                  r = _this28.max(),
-                  n = _this28.min();if (void 0 === r || void 0 === n) return;var i = t / (r - n),
+              var e = _this27.mean();if (void 0 === e) return;var t = e - a,
+                  r = _this27.max(),
+                  n = _this27.min();if (void 0 === r || void 0 === n) return;var i = t / (r - n),
                   s = Math.abs(e - 86400) < Math.abs(e - 604800),
                   u = Math.abs(e - 604800) < Math.abs(e - 2592e3);return new Map([["value", new Feature_1.Feature(e)], ["distance_to", new Feature_1.Feature(t)], ["scaled_distance_to", new Feature_1.Feature(i)], ["less_than", new Feature_1.Feature(i > 0)], ["more_than", new Feature_1.Feature(i < 0)], ["is_daily_frequency", new Feature_1.Feature(s)], ["is_weekly_frequency", new Feature_1.Feature(u)], ["is_monthly_frequency", new Feature_1.Feature(!1 === s && !1 === u)]]);
             }], ["mode", function () {
-              var e = _this28.largestBin();if (void 0 === e) return;var t = e.center,
+              var e = _this27.largestBin();if (void 0 === e) return;var t = e.center,
                   r = t - a,
-                  n = _this28.max(),
-                  i = _this28.min();if (void 0 === n || void 0 === i) return;var s = r / (n - i),
+                  n = _this27.max(),
+                  i = _this27.min();if (void 0 === n || void 0 === i) return;var s = r / (n - i),
                   u = Math.abs(t - 86400) < Math.abs(t - 604800),
                   o = Math.abs(t - 604800) < Math.abs(t - 2592e3);return new Map([["value", new Feature_1.Feature(t)], ["distance_to", new Feature_1.Feature(r)], ["scaled_distance_to", new Feature_1.Feature(s)], ["less_than", new Feature_1.Feature(s > 0)], ["more_than", new Feature_1.Feature(s < 0)], ["is_daily_frequency", new Feature_1.Feature(u)], ["is_weekly_frequency", new Feature_1.Feature(o)], ["is_monthly_frequency", new Feature_1.Feature(!1 === u && !1 === o)]]);
             }], ["normality", function () {
-              var e = _this28.largestBin();if (void 0 === e) return;var t = e.center - a,
-                  r = _this28.density(a) * (t < 0 ? -1 : 1);return new Map([["score", new Feature_1.Feature(r)], ["is_shorter", new Feature_1.Feature(t > 0 && r < .2)], ["is_longer", new Feature_1.Feature(t < 0 && r < .2)]]);
+              var e = _this27.largestBin();if (void 0 === e) return;var t = e.center - a,
+                  r = _this27.density(a) * (t < 0 ? -1 : 1);return new Map([["score", new Feature_1.Feature(r)], ["is_shorter", new Feature_1.Feature(t > 0 && r < .2)], ["is_longer", new Feature_1.Feature(t < 0 && r < .2)]]);
             }], ["binned_entropy", function () {
-              var e = _this28.bins.filter(function (e) {
+              var e = _this27.bins.filter(function (e) {
                 return 0 !== e.center;
               }).map(function (e) {
-                var t = e.count / _this28.itemCount;return t * Math.log(t);
+                var t = e.count / _this27.itemCount;return t * Math.log(t);
               }).reduce(function (e, t) {
                 return e + t;
               }, 0);return new Map([["score", new Feature_1.Feature(-e)]]);
@@ -8284,23 +8285,23 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
         }]);
 
         function CyclesManager(e, r) {
-          var _this31;
+          var _this30;
 
           _classCallCheck(this, CyclesManager);
 
-          (_this31 = _possibleConstructorReturn(this, (CyclesManager.__proto__ || Object.getPrototypeOf(CyclesManager)).call(this, e, r)), _this31), pubsub.subscribe(HistogramManager_1.Topic.placesMerge, function (e, r) {
-            _this31.merge(r.updated, r.removed);
+          (_this30 = _possibleConstructorReturn(this, (CyclesManager.__proto__ || Object.getPrototypeOf(CyclesManager)).call(this, e, r)), _this30), pubsub.subscribe(HistogramManager_1.Topic.placesMerge, function (e, r) {
+            _this30.merge(r.updated, r.removed);
           }), pubsub.subscribe(HistogramManager_1.Topic.placesRemove, function (e, r) {
-            _this31.remove(r);
+            _this30.remove(r);
           }), pubsub.subscribe(HistogramManager_1.Topic.tripsSummary, function (e, r) {
-            var s = r;_this31.add(s.from, s.to, s.start, s.end), _this31.generate("cycles", s.to, 0);
+            var s = r;_this30.add(s.from, s.to, s.start, s.end), _this30.generate("cycles", s.to, 0);
           }), pubsub.subscribe(HistogramManager_1.Topic.placesTouch, function (e, r) {
-            _this31.generate("cycles", r.association, r.duration);
+            _this30.generate("cycles", r.association, r.duration);
           }), pubsub.subscribe(HistogramManager_1.Topic.tripsTouch, function (e, r) {
-            _this31.generate("cycles", r.association, -1);
+            _this30.generate("cycles", r.association, -1);
           }), pubsub.subscribe("features.models.home.association", function (e, r) {
-            _this31.setInitialAssociation(r.value.toString());
-          });return _this31;
+            _this30.setInitialAssociation(r.value.toString());
+          });return _this30;
         }
 
         _createClass(CyclesManager, [{
@@ -8316,12 +8317,12 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
         }, {
           key: "generators",
           value: function generators(e, r, s) {
-            var _this32 = this;
+            var _this31 = this;
 
             return new Map([["association", function () {
               return new Map([["id", new Feature_1.Feature(r)]]);
             }], ["stops_left", function () {
-              var e = [].concat.apply([], _get(CyclesManager.prototype.__proto__ || Object.getPrototypeOf(CyclesManager.prototype), "getCurrentCycles", _this32).call(_this32).map(function (e) {
+              var e = [].concat.apply([], _get(CyclesManager.prototype.__proto__ || Object.getPrototypeOf(CyclesManager.prototype), "getCurrentCycles", _this31).call(_this31).map(function (e) {
                 return e.stopsLeft(r);
               })).filter(function (e) {
                 return void 0 !== e;
@@ -8330,7 +8331,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
               }) : 0,
                   t = Math.round(s / e.length);return new Map([["mean", new Feature_1.Feature(t)]]);
             }], ["time_left", function () {
-              var e = [].concat.apply([], _get(CyclesManager.prototype.__proto__ || Object.getPrototypeOf(CyclesManager.prototype), "getCurrentCycles", _this32).call(_this32).map(function (e) {
+              var e = [].concat.apply([], _get(CyclesManager.prototype.__proto__ || Object.getPrototypeOf(CyclesManager.prototype), "getCurrentCycles", _this31).call(_this31).map(function (e) {
                 return e.timeAfter(r);
               })).filter(function (e) {
                 return void 0 !== e;
@@ -8357,14 +8358,14 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
       }(Topic = exports.Topic || (exports.Topic = {}));
       var HistogramManager = function () {
         function HistogramManager(s, e) {
-          var _this33 = this;
+          var _this32 = this;
 
           _classCallCheck(this, HistogramManager);
 
           this.histograms = s, this.configs = e;
           var _loop4 = function _loop4(_s8, _e24) {
             pubsub.subscribe(_e24.addOrCreateOn, function (t, a) {
-              _this33.add(_s8, a, _e24);
+              _this32.add(_s8, a, _e24);
             });var _iteratorNormalCompletion63 = true;
             var _didIteratorError63 = false;
             var _iteratorError63 = undefined;
@@ -8373,7 +8374,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
               for (var _iterator63 = _e24.generateOn[Symbol.iterator](), _step63; !(_iteratorNormalCompletion63 = (_step63 = _iterator63.next()).done); _iteratorNormalCompletion63 = true) {
                 var t = _step63.value;
                 pubsub.subscribe(t, function (t, a) {
-                  var i = _e24.getValue(a);if (!i) return;var r = _this33.histograms.get(_s8);if (!r) return;var n = r.get(a.association);n && (n.instance.generate(_s8, a.association, i.value), _this33.generate(_s8, a.association, i.value));
+                  var i = _e24.getValue(a);if (!i) return;var r = _this32.histograms.get(_s8);if (!r) return;var n = r.get(a.association);n && (n.instance.generate(_s8, a.association, i.value), _this32.generate(_s8, a.association, i.value));
                 });
               }
             } catch (err) {
@@ -8428,9 +8429,9 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
             var _iteratorError59 = undefined;
 
             try {
-              for (var _iterator59 = _this33.histograms.keys()[Symbol.iterator](), _step59; !(_iteratorNormalCompletion59 = (_step59 = _iterator59.next()).done); _iteratorNormalCompletion59 = true) {
+              for (var _iterator59 = _this32.histograms.keys()[Symbol.iterator](), _step59; !(_iteratorNormalCompletion59 = (_step59 = _iterator59.next()).done); _iteratorNormalCompletion59 = true) {
                 var _s9 = _step59.value;
-                _this33.merge(_s9, e.updated, e.removed);
+                _this32.merge(_s9, e.updated, e.removed);
               }
             } catch (err) {
               _didIteratorError59 = true;
@@ -8452,9 +8453,9 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
             var _iteratorError60 = undefined;
 
             try {
-              for (var _iterator60 = _this33.histograms.keys()[Symbol.iterator](), _step60; !(_iteratorNormalCompletion60 = (_step60 = _iterator60.next()).done); _iteratorNormalCompletion60 = true) {
+              for (var _iterator60 = _this32.histograms.keys()[Symbol.iterator](), _step60; !(_iteratorNormalCompletion60 = (_step60 = _iterator60.next()).done); _iteratorNormalCompletion60 = true) {
                 var _s10 = _step60.value;
-                _this33.remove(_s10, e);
+                _this32.remove(_s10, e);
               }
             } catch (err) {
               _didIteratorError60 = true;
@@ -8476,9 +8477,9 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
             var _iteratorError61 = undefined;
 
             try {
-              for (var _iterator61 = _this33.histograms.keys()[Symbol.iterator](), _step61; !(_iteratorNormalCompletion61 = (_step61 = _iterator61.next()).done); _iteratorNormalCompletion61 = true) {
+              for (var _iterator61 = _this32.histograms.keys()[Symbol.iterator](), _step61; !(_iteratorNormalCompletion61 = (_step61 = _iterator61.next()).done); _iteratorNormalCompletion61 = true) {
                 var _s11 = _step61.value;
-                _this33.merge(_s11, e.updated, e.removed);
+                _this32.merge(_s11, e.updated, e.removed);
               }
             } catch (err) {
               _didIteratorError61 = true;
@@ -8500,9 +8501,9 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
             var _iteratorError62 = undefined;
 
             try {
-              for (var _iterator62 = _this33.histograms.keys()[Symbol.iterator](), _step62; !(_iteratorNormalCompletion62 = (_step62 = _iterator62.next()).done); _iteratorNormalCompletion62 = true) {
+              for (var _iterator62 = _this32.histograms.keys()[Symbol.iterator](), _step62; !(_iteratorNormalCompletion62 = (_step62 = _iterator62.next()).done); _iteratorNormalCompletion62 = true) {
                 var _s12 = _step62.value;
-                _this33.remove(_s12, e);
+                _this32.remove(_s12, e);
               }
             } catch (err) {
               _didIteratorError62 = true;
@@ -8808,12 +8809,12 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
         _createClass(LinearHistograms, [{
           key: "generators",
           value: function generators(e, a, r) {
-            var _this35 = this;
+            var _this34 = this;
 
             return new Map([["association", function () {
               return new Map([["id", new Feature_1.Feature(a)]]);
             }], ["ordered_sum", function () {
-              var r = _this35.histograms.get(e);if (!r) return;var n = [];var _iteratorNormalCompletion71 = true;
+              var r = _this34.histograms.get(e);if (!r) return;var n = [];var _iteratorNormalCompletion71 = true;
               var _didIteratorError71 = false;
               var _iteratorError71 = undefined;
 
@@ -8893,21 +8894,21 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
         }]);
 
         function TagsManager(e) {
-          var _this36;
+          var _this35;
 
           _classCallCheck(this, TagsManager);
 
-          (_this36 = _possibleConstructorReturn(this, (TagsManager.__proto__ || Object.getPrototypeOf(TagsManager)).call(this, e)), _this36), pubsub.subscribe(HistogramManager_1.Topic.placesMerge, function (e, a) {
-            _this36.merge(a.updated, a.removed);
+          (_this35 = _possibleConstructorReturn(this, (TagsManager.__proto__ || Object.getPrototypeOf(TagsManager)).call(this, e)), _this35), pubsub.subscribe(HistogramManager_1.Topic.placesMerge, function (e, a) {
+            _this35.merge(a.updated, a.removed);
           }), pubsub.subscribe(HistogramManager_1.Topic.placesRemove, function (e, a) {
-            _this36.remove(a);
+            _this35.remove(a);
           }), pubsub.subscribe("features.models.home.association", function (e, a) {
-            _this36.add(a.value, a.created, !0, "home"), _this36.generate("tags", a.value, "place");
+            _this35.add(a.value, a.created, !0, "home"), _this35.generate("tags", a.value, "place");
           }), pubsub.subscribe(HistogramManager_1.Topic.placesTouch, function (e, a) {
-            _this36.generate("tags", a.association, "place");
+            _this35.generate("tags", a.association, "place");
           }), pubsub.subscribe(HistogramManager_1.Topic.tripsTouch, function (e, a) {
-            _this36.generate("tags", a.association, "trip");
-          });return _this36;
+            _this35.generate("tags", a.association, "trip");
+          });return _this35;
         }
 
         _createClass(TagsManager, [{
@@ -8923,17 +8924,17 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
         }, {
           key: "generators",
           value: function generators(e, a, r) {
-            var _this37 = this;
+            var _this36 = this;
 
             return new Map([["association", function () {
               return new Map([["id", new Feature_1.Feature(a)]]);
             }], ["at", function () {
-              if ("place" === r && _get(TagsManager.prototype.__proto__ || Object.getPrototypeOf(TagsManager.prototype), "exists", _this37).call(_this37, "home")) {
-                var _e31 = _get(TagsManager.prototype.__proto__ || Object.getPrototypeOf(TagsManager.prototype), "exists", _this37).call(_this37, "home", a);return new Map([["home", new Feature_1.Feature(_e31)]]);
+              if ("place" === r && _get(TagsManager.prototype.__proto__ || Object.getPrototypeOf(TagsManager.prototype), "exists", _this36).call(_this36, "home")) {
+                var _e31 = _get(TagsManager.prototype.__proto__ || Object.getPrototypeOf(TagsManager.prototype), "exists", _this36).call(_this36, "home", a);return new Map([["home", new Feature_1.Feature(_e31)]]);
               }
             }], ["departed", function () {
-              if ("trip" === r && _get(TagsManager.prototype.__proto__ || Object.getPrototypeOf(TagsManager.prototype), "exists", _this37).call(_this37, "home")) {
-                var _e32 = _get(TagsManager.prototype.__proto__ || Object.getPrototypeOf(TagsManager.prototype), "exists", _this37).call(_this37, "home", a);return new Map([["home", new Feature_1.Feature(_e32)]]);
+              if ("trip" === r && _get(TagsManager.prototype.__proto__ || Object.getPrototypeOf(TagsManager.prototype), "exists", _this36).call(_this36, "home")) {
+                var _e32 = _get(TagsManager.prototype.__proto__ || Object.getPrototypeOf(TagsManager.prototype), "exists", _this36).call(_this36, "home", a);return new Map([["home", new Feature_1.Feature(_e32)]]);
               }
             }]]);
           }
@@ -8966,23 +8967,23 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
         }]);
 
         function TransitionsManager(e) {
-          var _this38;
+          var _this37;
 
           _classCallCheck(this, TransitionsManager);
 
-          (_this38 = _possibleConstructorReturn(this, (TransitionsManager.__proto__ || Object.getPrototypeOf(TransitionsManager)).call(this, e)), _this38), pubsub.subscribe(HistogramManager_1.Topic.placesMerge, function (e, r) {
-            _this38.merge(r.updated, r.removed);
+          (_this37 = _possibleConstructorReturn(this, (TransitionsManager.__proto__ || Object.getPrototypeOf(TransitionsManager)).call(this, e)), _this37), pubsub.subscribe(HistogramManager_1.Topic.placesMerge, function (e, r) {
+            _this37.merge(r.updated, r.removed);
           }), pubsub.subscribe(HistogramManager_1.Topic.placesRemove, function (e, r) {
-            _this38.remove(r);
+            _this37.remove(r);
           }), pubsub.subscribe(HistogramManager_1.Topic.tripsSummary, function (e, r) {
             var a = r,
                 n = a.fromDwell ? a.fromDwell.duration / 1e3 : 0,
-                t = a.duration / 1e3;_this38.add(a.from, a.to, n, t, a.end);
+                t = a.duration / 1e3;_this37.add(a.from, a.to, n, t, a.end);
           }), pubsub.subscribe(HistogramManager_1.Topic.placesTouch, function (e, r) {
-            _this38.generate("trips", r.association, r.duration);
+            _this37.generate("trips", r.association, r.duration);
           }), pubsub.subscribe(HistogramManager_1.Topic.tripsTouch, function (e, r) {
-            _this38.generate("trips", r.association, r.duration);
-          });return _this38;
+            _this37.generate("trips", r.association, r.duration);
+          });return _this37;
         }
 
         _createClass(TransitionsManager, [{
@@ -8998,18 +8999,18 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
         }, {
           key: "generators",
           value: function generators(e, r, a) {
-            var _this39 = this;
+            var _this38 = this;
 
             return new Map([["association", function () {
               return new Map([["id", new Feature_1.Feature(r)]]);
             }], ["inbound", function () {
-              var e = _get(TransitionsManager.prototype.__proto__ || Object.getPrototypeOf(TransitionsManager.prototype), "rankInboundPercentileForPlaceId", _this39).call(_this39, r),
-                  a = _get(TransitionsManager.prototype.__proto__ || Object.getPrototypeOf(TransitionsManager.prototype), "rankInboundPercentileForPlaceId", _this39).call(_this39, r, 20);if (void 0 !== e && void 0 !== a) return new Map([["rank", new Feature_1.Feature(e)], ["normalized", new Feature_1.Feature(a)]]);
+              var e = _get(TransitionsManager.prototype.__proto__ || Object.getPrototypeOf(TransitionsManager.prototype), "rankInboundPercentileForPlaceId", _this38).call(_this38, r),
+                  a = _get(TransitionsManager.prototype.__proto__ || Object.getPrototypeOf(TransitionsManager.prototype), "rankInboundPercentileForPlaceId", _this38).call(_this38, r, 20);if (void 0 !== e && void 0 !== a) return new Map([["rank", new Feature_1.Feature(e)], ["normalized", new Feature_1.Feature(a)]]);
             }], ["outbound", function () {
-              var e = _get(TransitionsManager.prototype.__proto__ || Object.getPrototypeOf(TransitionsManager.prototype), "rankOutboundPercentileForPlaceId", _this39).call(_this39, r),
-                  a = _get(TransitionsManager.prototype.__proto__ || Object.getPrototypeOf(TransitionsManager.prototype), "rankOutboundPercentileForPlaceId", _this39).call(_this39, r, 20);if (void 0 !== e && void 0 !== a) return new Map([["rank", new Feature_1.Feature(e)], ["normalized", new Feature_1.Feature(a)]]);
+              var e = _get(TransitionsManager.prototype.__proto__ || Object.getPrototypeOf(TransitionsManager.prototype), "rankOutboundPercentileForPlaceId", _this38).call(_this38, r),
+                  a = _get(TransitionsManager.prototype.__proto__ || Object.getPrototypeOf(TransitionsManager.prototype), "rankOutboundPercentileForPlaceId", _this38).call(_this38, r, 20);if (void 0 !== e && void 0 !== a) return new Map([["rank", new Feature_1.Feature(e)], ["normalized", new Feature_1.Feature(a)]]);
             }], ["centrality", function () {
-              var e = _get(TransitionsManager.prototype.__proto__ || Object.getPrototypeOf(TransitionsManager.prototype), "centralityMetrics", _this39).call(_this39).get(r);if (void 0 !== e) return new Map([["degree", new Feature_1.Feature(e.degree || 0)], ["eigenvector", new Feature_1.Feature(e.eigenvector || 0)]]);
+              var e = _get(TransitionsManager.prototype.__proto__ || Object.getPrototypeOf(TransitionsManager.prototype), "centralityMetrics", _this38).call(_this38).get(r);if (void 0 !== e) return new Map([["degree", new Feature_1.Feature(e.degree || 0)], ["eigenvector", new Feature_1.Feature(e.eigenvector || 0)]]);
             }]]);
           }
         }]);
@@ -9212,13 +9213,13 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
         }, {
           key: "generators",
           value: function generators() {
-            var _this40 = this;
+            var _this39 = this;
 
             var e = new Map(),
                 t = this.tick;if (t) {
               e.set("sdk", function () {
                 var e = new Map([["loom_ios_version", new Feature_1.Feature(t.sdkVersion || "unknown")], ["loom_core_version", new Feature_1.Feature(Loom_1.default.version())]]),
-                    a = _this40.initDate;if (a) {
+                    a = _this39.initDate;if (a) {
                   var _r9 = luxon_1.DateTime.fromISO(t.timestamp).diff(luxon_1.DateTime.fromISO(a)).as("seconds");e.set("timestamp", new Feature_1.Feature(a || "unknown")), e.set("interval", new Feature_1.Feature(_r9 || "unknown"));
                 }return e;
               });var a = this.lastUpdate;if (a) {
@@ -9347,17 +9348,17 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
     }, {}], 85: [function (require, module, exports) {
       "use strict";
       Object.defineProperty(exports, "__esModule", { value: !0 });var rug = require("@textile/rug");function _save(e) {
-        var i = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : !1;
-        var s = void 0;try {
-          s = JSON.stringify({ gpsManager: e.gpsManager, wifiManager: e.wifiManager, wifiVisits: e.wifiVisits, stateManager: e.stateManager.serialize(), systemPublisher: e.systemPublisher.serialize(), places: e.places, transitions: e.transitions, circularHistograms: e.circularHistograms.serialize(), linearHistograms: e.linearHistograms.serialize() }, void 0, i ? 4 : 0);
+        var t = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : !1;
+        if ("function" != typeof __save) return;var r = void 0;try {
+          r = JSON.stringify(e.serialize(), void 0, t ? 4 : 0);
         } catch (e) {
           rug.log(e);
-        }if (s) return "function" == typeof __save && __save(s), s;
+        }r && __save(r);
       }exports.default = _save;
     }, { "@textile/rug": 21 }], 86: [function (require, module, exports) {
       "use strict";
-      Object.defineProperty(exports, "__esModule", { value: !0 });var rug = require("@textile/rug");function _stream(t, e, s) {
-        var o = {};var _iteratorNormalCompletion76 = true;
+      Object.defineProperty(exports, "__esModule", { value: !0 });var rug = require("@textile/rug");function _stream(t, e) {
+        var s = {};var _iteratorNormalCompletion76 = true;
         var _didIteratorError76 = false;
         var _iteratorError76 = undefined;
 
@@ -9368,15 +9369,15 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
             var _ref56 = _slicedToArray(_ref55, 2);
 
             var _e40 = _ref56[0];
-            var _s16 = _ref56[1];
-            var _t41 = _e40.split(".");if (0 === _t41.length) continue;var _r11 = [].concat(_t41[0].split("_"), _t41.slice(1));var _c = o;var _iteratorNormalCompletion77 = true;
+            var _r11 = _ref56[1];
+            var _t41 = _e40.split(".");if (0 === _t41.length) continue;var o = [].concat(_t41[0].split("_"), _t41.slice(1));var n = s;var _iteratorNormalCompletion77 = true;
             var _didIteratorError77 = false;
             var _iteratorError77 = undefined;
 
             try {
-              for (var _iterator77 = _r11[Symbol.iterator](), _step77; !(_iteratorNormalCompletion77 = (_step77 = _iterator77.next()).done); _iteratorNormalCompletion77 = true) {
-                var _t42 = _step77.value;
-                _c[_t42] || (_c[_t42] = {}), _c = _c[_t42];
+              for (var _iterator77 = o[Symbol.iterator](), _step77; !(_iteratorNormalCompletion77 = (_step77 = _iterator77.next()).done); _iteratorNormalCompletion77 = true) {
+                var _t43 = _step77.value;
+                n[_t43] || (n[_t43] = {}), n = n[_t43];
               }
             } catch (err) {
               _didIteratorError77 = true;
@@ -9393,7 +9394,7 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
               }
             }
 
-            _c.value = _s16.value;
+            n.value = _r11.value;
           }
         } catch (err) {
           _didIteratorError76 = true;
@@ -9410,11 +9411,13 @@ function _classCallCheck(instance, Constructor) { if (!(instance instanceof Cons
           }
         }
 
-        var r = { timestamp: e, features: o };var c = void 0;try {
-          c = JSON.stringify(r);
-        } catch (t) {
-          rug.log(t);
-        }c && ("function" == typeof __stream && __stream(c), s(r));
-      }exports.default = _stream;
+        var r = { timestamp: e, features: s };if ("function" == typeof __stream) {
+          var _t42 = void 0;try {
+            _t42 = JSON.stringify(r);
+          } catch (t) {
+            rug.log(t);
+          }_t42 && __stream(_t42);
+        }return r;
+      }exports._stream = _stream;
     }, { "@textile/rug": 21 }] }, {}, [1])(1);
 });

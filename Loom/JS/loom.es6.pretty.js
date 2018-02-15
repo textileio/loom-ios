@@ -17313,6 +17313,7 @@ const pack = require("../package.json");
 class Loom {
     constructor(json) {
         this.features = new Map();
+        pubsub.clearAllSubscriptions();
         this.gpsManager = json.gpsManager ? GPSManager_1.GPSManager.fromJSON(json.gpsManager) : new GPSManager_1.GPSManager();
         this.wifiManager = json.wifiManager ? WiFiManager_1.WiFiManager.fromJSON(json.wifiManager) : new WiFiManager_1.WiFiManager();
         this.wifiVisits = json.wifiVisits ? needlepoint_1.WiFi.Visits.fromJSON(json.wifiVisits) : new needlepoint_1.WiFi.Visits();
@@ -17337,9 +17338,7 @@ class Loom {
     }
     updateWith(json) {
         const tick = Tick_1.getTickFrom(json);
-        if (tick) {
-            this.update(tick);
-        }
+        return tick ? this.update(tick) : undefined;
     }
     update(tick) {
         switch (tick.type) {
@@ -17394,15 +17393,25 @@ class Loom {
         // Run models
         this.models.update(this.features, this.gpsManager.association());
         // Stream features
-        stream_1.default(this.features, tick.timestamp, (set) => {
-            if (this.streamListener) {
-                this.streamListener(set);
-            }
-        });
+        const featureSet = stream_1._stream(this.features, tick.timestamp);
         // Clear features
         this.features.clear();
         // Save state
         save_1.default(this);
+        return featureSet;
+    }
+    serialize() {
+        return {
+            gpsManager: this.gpsManager,
+            wifiManager: this.wifiManager,
+            wifiVisits: this.wifiVisits,
+            stateManager: this.stateManager.serialize(),
+            systemPublisher: this.systemPublisher.serialize(),
+            places: this.places,
+            transitions: this.transitions,
+            circularHistograms: this.circularHistograms.serialize(),
+            linearHistograms: this.linearHistograms.serialize(),
+        };
     }
 }
 exports.default = Loom;
@@ -19281,30 +19290,19 @@ exports.applyMixins = applyMixins;
 Object.defineProperty(exports, "__esModule", { value: true });
 const rug = require("@textile/rug");
 function _save(loom, pretty = false) {
+    if (typeof __save !== "function") {
+        return;
+    }
     let state;
     try {
-        state = JSON.stringify({
-            gpsManager: loom.gpsManager,
-            wifiManager: loom.wifiManager,
-            wifiVisits: loom.wifiVisits,
-            stateManager: loom.stateManager.serialize(),
-            systemPublisher: loom.systemPublisher.serialize(),
-            places: loom.places,
-            transitions: loom.transitions,
-            circularHistograms: loom.circularHistograms.serialize(),
-            linearHistograms: loom.linearHistograms.serialize(),
-        }, undefined, pretty ? 4 : 0);
+        state = JSON.stringify(loom.serialize(), undefined, pretty ? 4 : 0);
     }
     catch (error) {
         rug.log(error);
     }
-    if (!state) {
-        return;
-    }
-    if (typeof __save === "function") {
+    if (state) {
         __save(state);
     }
-    return state;
 }
 exports.default = _save;
 
@@ -19312,7 +19310,7 @@ exports.default = _save;
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const rug = require("@textile/rug");
-function _stream(features, timestamp, callback) {
+function _stream(features, timestamp) {
     const set = {};
     for (const [name, feature] of features) {
         const names = name.split(".");
@@ -19330,22 +19328,21 @@ function _stream(features, timestamp, callback) {
         level.value = feature.value;
     }
     const result = { timestamp, features: set };
-    let payload;
-    try {
-        payload = JSON.stringify(result);
-    }
-    catch (error) {
-        rug.log(error);
-    }
-    if (!payload) {
-        return;
-    }
     if (typeof __stream === "function") {
-        __stream(payload);
+        let payload;
+        try {
+            payload = JSON.stringify(result);
+        }
+        catch (error) {
+            rug.log(error);
+        }
+        if (payload) {
+            __stream(payload);
+        }
     }
-    callback(result);
+    return result;
 }
-exports.default = _stream;
+exports._stream = _stream;
 
 },{"@textile/rug":21}]},{},[1])(1)
 });
