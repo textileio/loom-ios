@@ -15,6 +15,8 @@ public class Loom {
     case authorized
   }
 
+  public static var featureSetCallback: (([String : Any]) -> Void)?
+
   internal static let triggerMinInterval: TimeInterval = 1.0
   internal static let touchInterval: TimeInterval = 3600.0
   internal static let internalEvents: [String] = ["sdk-launch", "app-active", "app-inactive"]

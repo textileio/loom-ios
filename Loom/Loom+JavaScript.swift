@@ -65,7 +65,8 @@ internal extension Loom {
 
     let stream: @convention(block) (String) -> Void = { [unowned self] input in
       if let data = input.data(using: .utf8) {
-        self.featureSetsQueue?.enqueue(item: data)
+        self.persistFeatureSetData(data)
+        self.notifyFeatureSetData(data)
       }
     }
     context?.setObject(stream, forKeyedSubscript: "__stream" as NSString)
@@ -74,6 +75,19 @@ internal extension Loom {
     _ = context?.evaluateScript(js)
 
     return context
+  }
+
+  private func persistFeatureSetData(_ input: Data) {
+    self.featureSetsQueue?.enqueue(item: input)
+  }
+
+  private func notifyFeatureSetData(_ input: Data) {
+    if let object = try? JSONSerialization.jsonObject(with: input),
+      let dict = object as? [String : Any],
+      authorizationState == .authorized
+    {
+      Loom.featureSetCallback?(dict)
+    }
   }
 }
 
