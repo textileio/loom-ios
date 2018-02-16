@@ -82,8 +82,8 @@ extension LoomAPI {
       ]
     case .getStreamData(_, _, let start, let stop, let types):
       return [
-        "start": start.milliseconds,
-        "stop": stop.milliseconds,
+        "start": start.iso8601,
+        "stop": stop.iso8601,
         "types": types.map { $0.rawValue }.joined(separator: ",")
       ]
     case .uploadStreamData(_, _, let dataJSON):
