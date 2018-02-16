@@ -84,19 +84,24 @@ internal final class LoomAPIClient {
   }
 
   func getStreamData(start: Date, stop: Date, types: StreamType..., completion: @escaping (StreamRequest?, HTTPURLResponse?, Error?) -> Void) {
-    configuration.network.request(.getStreamData(clientId: credentials.clientId, userId: configuration.userId, start: start, stop: stop, types: types)) { data, response, error in
+    configuration.network.request(.getStreamData(clientId: credentials.clientId, userId: configuration.userId, start: start, stop: stop, types: types)) { d, response, error in
       if let error = error {
         completion(nil, response, error)
         return
       }
-      guard
-        let jsonData = data,
-        let json = try? JSONSerialization.jsonObject(with: jsonData, options: .allowFragments),
-        let dict = json as? [String : Any],
-        let ticksJSON = dict["ticks"] as? [[String : Any]]
-      else {
+      guard let data = d, let stringResponse = String(data: data, encoding: .utf8) else {
         completion(StreamRequest(), response, nil)
         return
+      }
+      let strings: [String] = stringResponse.components(separatedBy: "\n")
+      let ticksJSON: [[String : Any]] = strings.flatMap { string in
+        guard let jsonData = string.data(using: .utf8),
+          let json = try? JSONSerialization.jsonObject(with: jsonData, options: .allowFragments),
+          let dict = json as? [String : Any]
+        else {
+          return nil
+        }
+        return dict
       }
       let ticks = ticksJSON.flatMap { tickJSON -> Tick? in
         let timestampISO = Date.fromJSON(value: tickJSON["timestamp_iso"])
