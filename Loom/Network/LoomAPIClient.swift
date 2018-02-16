@@ -89,7 +89,7 @@ internal final class LoomAPIClient {
         completion(nil, response, error)
         return
       }
-      guard let data = d, let stringResponse = String.init(data: data, encoding: .utf8) else {
+      guard let data = d, let stringResponse = String(data: data, encoding: .utf8) else {
         completion(StreamRequest(), response, nil)
         return
       }
