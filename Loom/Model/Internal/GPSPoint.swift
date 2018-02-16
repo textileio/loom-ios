@@ -56,7 +56,7 @@ extension GPSPoint {
     }
     self.timestamp = timestamp
     guard let _timestamp = Date.fromJSON(value: location["timestamp"]),
-          let coordinates = location["location"] as? [Double],
+          let coordinates = location["coordinate"] as? [Double],
           let longitude = coordinates[safe: 0],
           let latitude = coordinates[safe: 1],
           let altitude = location["altitude"] as? Double,
