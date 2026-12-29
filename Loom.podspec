@@ -7,7 +7,7 @@ Pod::Spec.new do |s|
     s.social_media_url  = 'https://twitter.com/Textile10'
 
     s.authors           = { 'Textile' => 'contact@textile.io' }
-    s.license           = { :type => 'Commercial', :file => 'LICENSE' }
+    s.license           = { :type => 'MIT', :file => 'LICENSE' }
 
     s.platform          = :ios
     s.source            = { :http => 'https://s3.amazonaws.com/loom-ios/SDKVERSION/Loom.zip' }

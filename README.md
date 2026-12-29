@@ -1,3 +1,5 @@
+> **Archived.** This is the source of the Set and Loom iOS SDKs from 2017 and 2018, kept for reference. It is not maintained and will not build as is: test data, bundled libraries and the dashboard app were removed from the history, and the later core lived in a separate repository. The on-device neural nets are in the [0.9.14 release](https://github.com/textileio/loom-ios/tree/0.9.14/Set/Interpreters/NeuralNets), November 2017. The links and support addresses below are from that time.
+
 ![Logo](https://s3.amazonaws.com/set-static-assets/logos/readme.png)
 
 ## Introduction
